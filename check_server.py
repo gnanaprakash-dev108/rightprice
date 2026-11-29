@@ -689,6 +689,7 @@ def main():
         library_checks(c, check)        # the Fab library (GP, 28 Nov 2026): after stage 2's, which change the deployed extract in memory
         every_line_checks(c, check)     # every row of a purchase file stored (GP, 28 Nov 2026)
         every_line_extra_checks(c, check)   # GP's decisions on the stored lines: order types, units, imports and exchange rates, the list
+        upgrade_checks(c, check)        # a history read before every line was stored (the live site's): read again with every line
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 
@@ -2212,6 +2213,13 @@ def period_checks(c, check):
           str(y24.get("range")))
     # a fabric type's range on the last 12 months: a pilot code bought also long ago counts only its purchases of the last 12 months
     rows_now = [r for r in purchases.pilot_rows()[1] if r["PO price Rs/m"] is not None and r["Should-cost Rs/m"] is not None]
+    twelve = dashboard.in_period(rows_now, fab_groups.period())
+    win = fab_groups.default_period()
+    _, by_all, _ = purchases.bought_lines()
+    check(f"{k} Right cost's purchase-order rows rest on the last 12 months, as the Dashboard's fabric types do: the Dashboard's rows for "
+          "the 12 months are Right cost's own, and every line a row counts is dated in them",
+          [r["Fabric code"] for r in twelve] == [r["Fabric code"] for r in rows_now] and all(a_ is b_ for a_, b_ in zip(twelve, rows_now))
+          and all(win[0] <= x[2] <= win[1] for ls in by_all.values() for x in ls), str(win))
     sep_p = fab_groups.period("2026-09", "2026-09")
     in_sep = dashboard.in_period(rows_now, sep_p)
     _, by_code, _ = purchases.bought_lines()
@@ -2301,6 +2309,99 @@ def every_line_checks(c, check):
           u2["status"] == "done" and any(l["po"] == "9500000002" and l["price"] == 104 for l in later["lines"]) and "9500000002" not in oth2
           and oth2.get("9500000001", {}).get("deletion") == "L" and oth2["9500000001"]["price"] == 101 and not any(l["po"] == "9500000001" for l in later["lines"]),
           str(sorted(oth2)) + str(u2.get("error")))
+
+
+def upgrade_checks(c, check):
+    """The live site's upgrade: its files were read before every row was stored (main up to stage 2), so the rows that do
+    not count are held as bare marks (no fabric, date, currency or price) and an upload has no rows_stored. Simulated
+    here on a file of every kind (as main left it: every row that is not a bulk order in rupees per metre a mark, a yard
+    line too, since main did not convert yards), then: the page says so and offers to read them again; a second upload of
+    the same file gives the marks their figures (its word kept); "read again with every line" gives the same lines as a
+    fresh reading (the yard line counted, converted), and is refused once every upload has been read so."""
+    import pandas as pd
+    import store
+    if store.get().kind == "files":
+        return
+    st = store.get()
+    k = f"[{st.kind}] The upgrade (files read before every line was stored):"
+    a1, a2, a3, b1, inc = _stage2_codes()
+
+    def wait(uid, limit=300):
+        for _ in range(limit * 4):
+            u = c.get(f"/api/purchases/uploads/{uid}").json()
+            if u["status"] in ("done", "failed"):
+                return u
+            time.sleep(0.25)
+        raise SystemExit(f"upload {uid} was not read in {limit} s")
+
+    def settled():
+        for _ in range(1200):
+            if not any(u["status"] in ("queued", "working") for u in c.get("/api/purchases/uploads").json()["uploads"]):
+                return
+            time.sleep(0.25)
+    row = lambda po, typ, price, **kw: dict({"Purchasing Document": float(po), "Item": 10.0, "Material": a2, "Plant": "F007",
+                                             "Document Date": pd.Timestamp("2026-11-05"), "Name of Supplier": "1200094    ARVIND LTD",
+                                             "Order Quantity": 300, "Net Price": price, "Purchasing Doc. Type": typ, "Currency": "INR",
+                                             "Order Unit": "M", "Short Text": "made up for the checks"}, **kw)
+    rows = [row(9510000001, "BO", 120), row(9510000002, "BA", 310), row(9510000003, "BO", 2.1, Currency="EUR"),
+            row(9510000004, "BO", 480, **{"Order Unit": "KG"}), row(9510000005, "BO", 110, **{"Order Unit": "YD"}),
+            row(9510000006, "YB", 0), row(9510000007, "BO", 118, **{"Deletion Indicator": "L"})]
+    blob = _stage2_file(rows, saved="2026-11-27T14:00:00")
+    u = wait(c.post("/api/purchases/upload", files={"file": ("orders read before 2b.xlsx", io.BytesIO(blob))}).json()["id"])
+    pos = [str(int(r["Purchasing Document"])) for r in rows]
+    cols = ("po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, qty_po, price_po, currency, unit, deletion, "
+            "not_counted, removed_upload_id IS NULL")
+
+    def lines():
+        with st.tx() as cur:
+            return sorted(tuple(r) for r in cur.all(f"SELECT {cols} FROM purchase_line WHERE po_number IN {store._in(len(pos))}", pos))
+    fresh = lines()
+
+    def as_main_left_it():
+        """Every row of the file but the bulk orders in rupees per metre turned into a bare mark, and the upload without
+        rows_stored: what main's reading left (the yard line too: main did not convert yards)."""
+        with st.tx(write="purchases") as cur:
+            cur.run("UPDATE purchase_line SET doc_date = NULL, doc_type = NULL, fabric_id = NULL, mill_id = NULL, supplier = NULL, qty_m = NULL, "
+                    "price = NULL, qty_po = NULL, price_po = NULL, currency = NULL, unit = NULL, deletion = NULL, not_counted = NULL, "
+                    f"removed_upload_id = %s, removed_why = %s WHERE po_number IN {store._in(len(pos) - 1)}",
+                    [u["id"], "orders read before 2b.xlsx: as main left it"] + pos[1:])
+            cur.run("UPDATE upload SET rows_stored = NULL, rows_other = NULL WHERE id = %s", (u["id"],))
+    as_main_left_it()
+    marks = lines()
+    page = c.get("/api/purchases/uploads").json()
+    shown = c.get("/api/purchases/lines", params={"code": a2, "month": "2026-11", "size": 500}).json()
+    check(f"{k} as main left it, the rows that do not count are bare marks (Purchase lines shows only the bulk order of the file); "
+          "Purchase files lists the upload as read before every line was stored",
+          sum(1 for x in marks if x[4] is None) == 6 and page["read_before_every_line"] == [u["id"]]
+          and not any(r["po"] in pos[1:] for r in shown["rows"]) and any(r["po"] == pos[0] for r in shown["rows"]),
+          str(page["read_before_every_line"]) + str([x[:5] for x in marks]))
+    # the same file uploaded again: the marks get their figures, each keeping its word
+    u2 = wait(c.post("/api/purchases/upload", files={"file": ("orders read before 2b, again.xlsx", io.BytesIO(blob))}).json()["id"])
+    det = c.get(f"/api/purchases/uploads/{u2['id']}").json()
+    again = lines()
+    shown2 = {r["po"]: r for r in c.get("/api/purchases/lines", params={"code": a2, "month": "2026-11", "size": 500}).json()["rows"]}
+    check(f"{k} the same file uploaded again gives every mark its figures (sampling, the import, per kg, the stock transfer, the deleted "
+          "line: in Purchase lines, in no figure), says so, and its word is kept: the marks stay out of the figures",
+          u2["status"] == "done" and all(x[4] is not None for x in again) and det["summary"].get("marks_filled") == 6
+          and {"9510000002", "9510000003", "9510000004", "9510000006", "9510000007"} <= set(shown2)
+          and shown2["9510000003"]["currency"] == "EUR" and shown2["9510000004"]["unit"] == "KG" and not shown2["9510000002"]["counts"]
+          and sum(1 for x in again if x[-1]) == 1,
+          str(det["summary"].get("marks_filled")) + str([x[:5] + x[-3:] for x in again]))
+    # back as main left it (and the second upload's own word on them taken away too), then read again with every line
+    as_main_left_it()
+    with st.tx(write="purchases") as cur:
+        cur.run("UPDATE purchase_line SET state_upload_id = %s WHERE po_number IN " + store._in(len(pos)), [u["id"]] + pos)
+    r = c.post("/api/purchases/read-again", json={})
+    settled()
+    after = lines()
+    page2 = c.get("/api/purchases/uploads").json()
+    refused = c.post("/api/purchases/read-again", json={})
+    check(f"{k} read again with every line (an admin's action): the upload's lines are as a fresh reading has them, the yard line "
+          "counted (converted to metres), the page no longer lists it, and asking again is refused in plain words",
+          r.status_code == 200 and r.json()["read_again"] == [u["id"]] and after == fresh and page2["read_before_every_line"] == []
+          and refused.status_code == 409 and "already" in refused.json()["detail"]
+          and bool(next(x for x in after if x[0] == "9510000005")[-1]),
+          str(r.json()) + str([x for x in after if x not in fresh])[:400] + str([x for x in fresh if x not in after])[:400])
 
 
 def every_line_extra_checks(c, check):
@@ -3288,6 +3389,7 @@ def assistant_files_checks():
                     (call("upload_purchase_file", file_base64=base64.b64encode(xl_).decode(), file_name="orders.xlsx"),
                      c.post("/api/purchases/upload", headers=gp, files={"file": ("orders.xlsx", io.BytesIO(xl_))})),
                     (call("load_shipped_purchase_file"), web("POST", "/api/purchases/load-shipped")),
+                    (call("read_purchase_files_again"), web("POST", "/api/purchases/read-again", json={})),
                     (call("settle_purchase_disagreements", upload_id=1, take="file"), web("POST", "/api/purchases/disagreements", json={"upload_id": 1, "take": "file"})),
                     (call("count_price_to_check", line_id=1), web("POST", "/api/purchases/price-check", json={"line_id": 1, "count": True})),
                     (call("merge_fab_groups", code="Fab-0001", into="Fab-0002"), web("POST", "/api/groups/merge", json={"code": "Fab-0001", "into": "Fab-0002"})),
@@ -3432,7 +3534,7 @@ def assistant_checks():
                   "change_role_permissions": "POST /api/users/permissions",
                   # stage 2: the purchase history and Fab groups
                   "purchase_upload_status": "GET /api/purchases/uploads/{upload_id}", "upload_purchase_file": "POST /api/purchases/upload",
-                  "load_shipped_purchase_file": "POST /api/purchases/load-shipped", "settle_purchase_disagreements": "POST /api/purchases/disagreements", "count_price_to_check": "POST /api/purchases/price-check",
+                  "load_shipped_purchase_file": "POST /api/purchases/load-shipped", "read_purchase_files_again": "POST /api/purchases/read-again", "settle_purchase_disagreements": "POST /api/purchases/disagreements", "count_price_to_check": "POST /api/purchases/price-check",
                   "merge_fab_groups": "POST /api/groups/merge", "unmerge_fab_group": "POST /api/groups/unmerge",
                   # the Fab library (GP, 28 Nov 2026)
                   "fab_library_code": "GET /api/fab-library/code/{code}", "find_in_fab_library": "GET /api/fab-library/search",
@@ -4213,6 +4315,13 @@ def assistant_checks():
         sh_up = read_(sh_m["upload_id"] if "upload_id" in sh_m else sh_m["id"])
         check(tag + "load_shipped_purchase_file loads the purchase file that came with the code as Purchase files does, uploaded by \"AI assistant\"",
               sh_up["status"] == "done" and sh_up["rows_loaded"] == 6265 and sh_up["uploaded_by"] == AI, str(sh_up)[:300])
+        ra_m = call("read_purchase_files_again", upload_id=sh_up["id"])
+        ra_up = read_(sh_up["id"])
+        ra_none_m, ra_none_w = call("read_purchase_files_again"), web("POST", "/api/purchases/read-again", json={})
+        check(tag + "read_purchase_files_again reads an upload again from its file kept, as Purchase files' \"Read them again with every line\" "
+                    "does, asked by \"AI assistant\" (the same lines); with every upload read so already it is refused in the page's words",
+              ra_m.get("read_again") == [sh_up["id"]] and ra_m.get("asked_by") == AI and ra_up["status"] == "done" and ra_up["rows_loaded"] == 6265
+              and ra_up["rows_new"] == 0 and same_refusal(ra_none_m, ra_none_w), str(ra_m)[:200] + str(ra_none_m)[:200])
 
         # the Fab library (GP, 28 Nov 2026): the upload beside the page's, and the reading tools beside the page's addresses
         from rules import fab_library, purchases as purchases_

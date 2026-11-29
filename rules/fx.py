@@ -198,5 +198,10 @@ def import_file(filename, data, who=""):
     if not rows:
         raise common.Refused(400, f"{filename} has no rate in it.")
     done = [add(p_, who=who) for p_ in rows]
+    held = {x["id"] for x in table().values()}          # in force once the whole table is in (a later row of the same month takes its place)
+    for d in done:
+        d["in_force"] = d["id"] in held
+    same_file = len(done) - len({(d["currency"], d["month"], kind_of(d["source"])) for d in done})
     return {"entered": len(done), "in_force": sum(1 for d in done if d["in_force"]), "replaced": sum(d["replaced"] for d in done),
+            "repeated_in_file": same_file,
             "currencies": sorted({d["currency"] for d in done}), "months": sorted({d["month"] for d in done}), "rows": done}

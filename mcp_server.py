@@ -1348,6 +1348,17 @@ def load_shipped_purchase_file() -> dict:
                 next="purchase_upload_status with this upload_id says where it stands")
 
 
+@tool(mirrors="POST /api/purchases/read-again", writes=True)
+def read_purchase_files_again(upload_id: int | None = None) -> dict:
+    """Read again, from the files kept, the purchase files read before every row of a file was stored (GP, 28 Nov 2026:
+    they hold only the lines that count), as Purchase files' "Read them again with every line" does; or one upload
+    (upload_id). In the background, oldest first; each line keeps the newest file's word. THIS CHANGES THE PURCHASE
+    HISTORY EVERYONE SEES (Purchase lines, imports, per-kg lines); the person must confirm first. Recorded as asked by
+    "AI assistant"."""
+    return dict(_purch()[0].read_again({"upload_id": upload_id} if upload_id is not None else None, who=ASSISTANT), recorded_as=ASSISTANT,
+                next="purchase_upload_status with each upload_id says where it stands")
+
+
 @tool(mirrors="POST /api/purchases/disagreements", writes=True)
 def settle_purchase_disagreements(upload_id: int, take: str) -> dict:
     """Settle what an upload and the purchase history disagree on (which is newer could not be told from what they cover,

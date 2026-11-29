@@ -578,12 +578,14 @@ def shoulds(fabrics, lines=()):
     its own lines (rows of the history with fabric_code, doc_date and qty_m; ZLOI left out) as Right cost works it out.
     Kept while the rates, the dated rates and the history are unchanged."""
     st = store.get()
-    key = (st.version("rates"), st.version(dp.KIND), data_dated.version())
+    win = default_period()              # as Right cost: on the last 12 months' lines (their order month), whatever the slider
+    key = (st.version("rates"), st.version(dp.KIND), data_dated.version(), win)
     if _memo.get("should", (None,))[0] != key:
         _memo["should"] = (key, {})
     kept, m, table, by = _memo["should"][1], None, None, {}
     for r in lines:
-        by.setdefault(r["fabric_code"], []).append((r["doc_date"], float(r["qty_m"])))
+        if r["doc_date"] is not None and win[0] <= r["doc_date"] <= win[1]:
+            by.setdefault(r["fabric_code"], []).append((r["doc_date"], float(r["qty_m"])))
     for code, f in fabrics.items():
         if code not in kept:
             if m is None:
@@ -640,10 +642,24 @@ def apart(others, p):
     if rng.get("enough"):
         rng["above"] = sum(1 for o in kg if o["price"] > rng["upper"])
     imp = [o for o in others if o["import"]]
+    ip = [o for o in imp if in_period(o["date"], p)]
+    from rules import purchases
+    to_m = lambda o: purchases.TO_METRES.get(o["unit"] or "M")
+    rs_m = [o["price_rs_m"] for o in ip if o["price_rs_m"] is not None]
+    by_cur = {}
+    for o in ip:
+        if o["price"] is not None:
+            by_cur.setdefault((o["currency"], o["unit"]), []).append(o["price"])
     return {"per_kg": {"lines": len(kg), "kg": round(sum(o["qty"] or 0 for o in kg), 2), "orders": len({o["po"] for o in kg}), "range": rng,
                        "should": "no should-cost per kg yet (GP will give the logic for fabrics bought by weight)"},
-            "imports": {"lines": len(imp), "in_period": sum(1 for o in imp if in_period(o["date"], p)),
-                        "currencies": sorted({o["currency"] for o in imp}), "no_rate": sum(1 for o in imp if o["price_rs"] is None),
+            "imports": {"lines": len(imp), "in_period": len(ip), "orders": len({o["po"] for o in ip}),
+                        # in the period: metres (lines in metres, yards or centimetres), the median in rupees per metre (converted
+                        # on each line's month) and in each currency as ordered
+                        "metres": round(sum(float(o["qty"]) * to_m(o) for o in ip if o["qty"] is not None and to_m(o)), 2),
+                        "median_rs_m": round(statistics.median(rs_m), 2) if rs_m else None, "with_rs": len(rs_m),
+                        "median_by_currency": [{"currency": c_, "unit": u_, "median": round(statistics.median(v), 4), "lines": len(v)}
+                                               for (c_, u_), v in sorted(by_cur.items())],
+                        "currencies": sorted({o["currency"] for o in imp}), "no_rate": sum(1 for o in ip if o["price_rs"] is None),
                         "note": "Imports are shown converted to rupees on their order month's exchange rate, apart: never in the rupee usual ranges or verdicts."}}
 
 
@@ -809,8 +825,7 @@ def listing():
             continue
         rows.append({"code": g["code"], "name": g["name"], "codes": p["codes"], "purchases": p["lines"], "metres": round(p["metres"], 2),
                      "orders": len({po for _, po in p["prices"]}),
-                     "median": round(statistics.median([x for x, _ in p["recent"]]), 2) if p["recent"] else None, "last": p["last"],
-                     "route": g["route"], "weave": g["weave"], "content": g["content"]})
+                     "median": round(statistics.median([x for x, _ in p["recent"]]), 2) if p["recent"] else None, "last": p["last"]})
     merged = [{"code": g["code"], "name": g["name"], "into": groups[final(groups, gid)]["code"], "merged_at": g["merged_at"],
                "merged_by": g["merged_by"]} for gid, g in groups.items() if g["merged_into"] is not None]
     why = {}

@@ -90,7 +90,7 @@
         f.more ? h("p", { class: "muted" }, `The first ${f.limit} are shown: more codes match. Add a word to narrow it.`) : null];
     fillP(main, top, title,
       h("p", { class: "muted" }, "The PLM fabric code list: every code with its construction, its Fab group and its purchases. Once a list is uploaded, the purchase history takes each code's PLM specification from here (in place of the file deployed with the code), and a code whose specification a later list corrects is moved to its Fab group and costed again at once."),
-      h("div", { class: "stiles" }, tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : "no list uploaded yet"),
+      h("div", { class: "stiles" }, tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : (d.uploads || []).some(u => u.status === "working") ? "written so far: the first list is being read" : "no list uploaded yet"),
         tile("Latest list", latest ? `#${latest.id}` : "None", latest ? `${day(latest.uploaded_at)}${latest.uploaded_by ? " by " + latest.uploaded_by : ""}` : ""),
         tile("Specifications come from", d.latest ? "The Fab library" : "The deployed file", d.source)),
       h("section", { class: "sec" }, h("h2", {}, "Find a code"),
@@ -129,7 +129,9 @@
     return h("tr", { class: lib.open === u.id ? "picked" : null },
       h("td", {}, h("button", { type: "button", class: "code", onclick: async () => { lib.open = lib.open === u.id ? null : u.id; lib.detail = null; if (lib.open) { try { lib.detail = await api("/api/fab-library/uploads/" + u.id); } catch (e) { toast(e.message, false); } } render(); } }, `#${u.id}`)),
       h("td", { class: "w" }, u.filename, h("div", { class: "muted" }, `${day(u.uploaded_at)}${u.uploaded_by ? " by " + u.uploaded_by : ""} · ${mb(u.file_bytes)}` + (u.content_bytes && u.content_bytes !== u.file_bytes ? ` (${mb(u.content_bytes)} unzipped)` : ""))),
-      h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
+      // read, but the purchase history not yet grouped and costed again on it: not "Read" until that is done too
+      u.status === "done" && !rg ? h("td", { class: "w" }, h("span", { class: "upst working" }, "Read; grouping again"), h("div", { class: "muted" }, "The purchase history is being grouped and costed again on this list…"))
+        : h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
       h("td", { class: "w" }, kept(u), rg ? h("div", { class: "muted" }, regroupWords(rg)) : null));
   }
   const regroupWords = rg => !rg.fabrics ? "No purchase history yet to group again." :
@@ -175,7 +177,7 @@
       h("div", { class: "acts noprint" }, b && (b.lines || b.other_lines) && popupOk() && window.RP_PURCH ? h("button", { type: "button", class: "btn line", onclick: () => RP_PURCH.openHistory(d.code) }, "Price over time") : null,
         g.code && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => { location.hash = "#group/" + encodeURIComponent(g.code); } }, `Open Fab group ${g.code}`) : null),
       h("section", { class: "sec" }, h("h2", {}, "Its PLM specification"),
-        h("dl", { class: "kv gfields" }, d.values.map(v => [h("dt", {}, v.label), h("dd", {}, String(v.value).trim() ? v.value : h("span", { class: "muted" }, "blank"))])),
+        h("dl", { class: "kv gfields" }, d.values.map(v => [h("dt", {}, v.label), h("dd", {}, v.zero_blank ? h("span", { class: "muted" }, `blank (${v.value} in the PLM)`) : String(v.value).trim() ? v.value : h("span", { class: "muted" }, "blank"))])),
         h("p", { class: "muted" }, `As the PLM fabric code list gives it (${up(d.spec_from)}); first in ${up(d.first_in)}. A blank stays blank: a code without EPI, PPI, width or counts is not put in a Fab group.`)),
       d.changes.length ? h("section", { class: "sec" }, h("h2", {}, "Corrected by later lists"), h("ul", { class: "mon" }, d.changes.map(x => h("li", {}, `Upload #${x.upload} (${x.filename}) on ${day(x.at)}${x.by ? " by " + x.by : ""}: ${x.what}.`)))) : null,
       d.same_construction.codes > 1 ? h("section", { class: "sec" }, h("h2", {}, "The same construction in the library"),

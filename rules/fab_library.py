@@ -604,13 +604,26 @@ def resume_at_start():
 
 
 # ------------------------------------------------------------------ the page
+NUMERIC = {"weight", "epi", "ppi", "finishedwidth", "developmentpurchasecost"}     # a 0 (or 0.0) here is the PLM's blank
+
+
+def _zero_blank(k, v):
+    """Whether a value is blank, or a 0 the PLM keeps in a numeric field for a blank ("Weight 0.0 gsm")."""
+    t = str(v or "").strip()
+    if not t:
+        return True
+    k = k.replace("article_cust_", "")
+    return k in NUMERIC and re.fullmatch(r"0+(\.0+)?", t) is not None
+
+
 def _construction(s):
     """A code's construction in one line, as the PLM writes it."""
     num = lambda v: (f"{float(v):g}" if re.fullmatch(r"\s*\d+(\.\d+)?\s*", str(v or "")) else str(v or "").strip())
+    has = lambda k: not _zero_blank(k, s.get(k))          # a 0 the PLM keeps for a blank EPI, PPI or width is shown blank
     parts = [s.get("blend_name"), s.get("dyemethod_name"), s.get("weavetype_name"),
              f"{s.get('warpcount', '').strip()} x {s.get('weftcount', '').strip()}" if (s.get("warpcount", "").strip() or s.get("weftcount", "").strip()) else "",
-             f"{num(s.get('epi'))} x {num(s.get('ppi'))}" if (s.get("epi", "").strip() or s.get("ppi", "").strip()) else "",
-             f"{num(s.get('finishedwidth'))} {s.get('finishedwidth_uom', '')}".strip() if s.get("finishedwidth", "").strip() else "",
+             f"{num(s.get('epi')) if has('epi') else 'blank'} x {num(s.get('ppi')) if has('ppi') else 'blank'}" if (has("epi") or has("ppi")) else "",
+             f"{num(s.get('finishedwidth'))} {s.get('finishedwidth_uom', '')}".strip() if has("finishedwidth") else "",
              re.sub(r"^F\s*-\s*", "", str(s.get("finish_name") or "").strip())]
     return " · ".join(p.strip() for p in parts if p and str(p).strip())
 
@@ -705,7 +718,7 @@ def code_page(code):
     out = _card(row, b, groups, by_rest)
     word = lambda uid: None if uid not in ups else {"id": uid, "filename": ups[uid]["filename"], "at": ups[uid]["uploaded_at"], "by": ups[uid]["uploaded_by"]}
     spec = dict(zip(COLUMNS, row["spec"]))
-    out.update(values=[{"column": k, "label": label(k), "value": spec[k]} for k in COLUMNS], spec_from=word(row["upload_id"]), first_in=word(row["first_upload_id"]),
+    out.update(values=[{"column": k, "label": label(k), "value": spec[k], "zero_blank": bool(str(spec[k] or "").strip()) and _zero_blank(k, spec[k])} for k in COLUMNS], spec_from=word(row["upload_id"]), first_in=word(row["first_upload_id"]),
                last_in=word(row["seen_upload_id"]), in_latest=row["seen_upload_id"] == latest, latest=latest,
                changes=[{"upload": x["upload_id"], "filename": x["filename"], "by": x["uploaded_by"], "at": x["at"], "what": x["what"]} for x in changes],
                same_construction={"codes": same[0], "first": same[1]})

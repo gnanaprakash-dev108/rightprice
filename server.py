@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import threading
+import time
 from contextlib import asynccontextmanager
 
 import anyio.to_thread
@@ -240,6 +241,48 @@ class AccessGate:
 
 
 app.add_middleware(AccessGate)      # outside McpGate: it sees every request first, and lets /mcp through to it
+
+
+class TimingLog:
+    """For the checks only: with the setting RIGHTPRICE_CHECK_TIMINGS (a file's path), each request is written to that
+    file as one JSON line when it ends: its path, when it started (epoch seconds), how long it took, its status, and
+    whether Right cost's background pass (purchases) and its verdict worker (rightcost) were running when it started and
+    when it ended. check_browser.py prints the slow ones around a timing check that fails, so a failure explains itself
+    (a CI run of 28 Nov 2026: Right cost took 13.8 s once on a 2-CPU runner, and nothing said why). Off when not set."""
+
+    def __init__(self, inner):
+        self.inner, self.path = inner, os.environ.get("RIGHTPRICE_CHECK_TIMINGS", "").strip()
+        self.lock = threading.Lock()
+
+    @staticmethod
+    def _busy():
+        try:
+            from rules import purchases, rightcost
+            return {"pass": bool(purchases._rows_memo.get("running")), "verdicts": bool(rightcost._briefs.get("running"))}
+        except Exception:
+            return {}
+
+    async def __call__(self, scope, receive, send):
+        if not self.path or scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+        start, t0, at_start, status = time.time(), time.monotonic(), self._busy(), {}
+
+        async def note(message):
+            if message["type"] == "http.response.start":
+                status["code"] = message.get("status")
+            await send(message)
+        try:
+            await self.inner(scope, receive, note)
+        finally:
+            line = json.dumps({"path": scope.get("path"), "method": scope.get("method"), "start": round(start, 3),
+                               "seconds": round(time.monotonic() - t0, 3), "status": status.get("code"), "at_start": at_start, "at_end": self._busy(),
+                               "threads": threading.active_count()})
+            with self.lock:
+                with open(self.path, "a") as f:
+                    f.write(line + "\n")
+
+
+app.add_middleware(TimingLog)       # outermost: the whole time a request takes (the checks only)
 
 
 @app.exception_handler(store.StoreUnavailable)
@@ -611,6 +654,11 @@ async def purchase_upload(request: Request, file: UploadFile = File(...)):
 @app.post("/api/purchases/load-shipped")
 def purchase_load_shipped(request: Request = None):
     return purchases.upload_shipped(who=_who(request))
+
+
+@app.post("/api/purchases/read-again")
+def purchase_read_again(payload: dict = Body(None), request: Request = None):
+    return purchases.read_again(payload, who=_who(request))
 
 
 @app.get("/api/purchases/uploads/{upload_id}")

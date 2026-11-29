@@ -161,7 +161,8 @@ def specs(c, codes_):
 
 
 def search(c, words, limit, typed=""):
-    """Codes whose search text holds every word (small letters), the code typed first when it is one; at most `limit` + 1
+    """Codes whose search text holds every word (small letters), the code typed first when it is one, then the codes bought
+    before the others; at most `limit` + 1
     (so the page can say there are more)."""
     exact = []
     for t in dict.fromkeys([typed.strip(), typed.strip().upper()]):
@@ -169,7 +170,10 @@ def search(c, words, limit, typed=""):
             exact = _dicts(c, f"SELECT {CODE} FROM fab_code WHERE code = %s", (t,))
     pats = ["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words]
     where = " AND ".join(["search LIKE %s ESCAPE '\\'"] * len(pats)) or "1 = 1"
-    rows = _dicts(c, f"SELECT {CODE} FROM fab_code WHERE {where} ORDER BY code LIMIT {int(limit) + 1}", pats)
+    # the codes bought (a purchase line that counts) first, then the others, each by code
+    bought = ("EXISTS (SELECT 1 FROM fabric f JOIN purchase_line l ON l.fabric_id = f.id WHERE f.code = fab_code.code "
+              "AND l.removed_upload_id IS NULL)")
+    rows = _dicts(c, f"SELECT {CODE} FROM fab_code WHERE {where} ORDER BY CASE WHEN {bought} THEN 0 ELSE 1 END, code LIMIT {int(limit) + 1}", pats)
     have = {r["code"] for r in exact}
     return [_code(r) for r in exact] + [_code(r) for r in rows if r["code"] not in have]
 
