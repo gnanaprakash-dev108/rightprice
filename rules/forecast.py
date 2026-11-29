@@ -271,11 +271,13 @@ def yarn_view(run=None):
     yr = common.get_masters()["Yarn_Rates"]
     rows = []
     pairs = []
+    scoped = yarn_data.today_rates()        # today's rate: the scope's price in rupees a kilo where it holds one
     for _, r in yr.iterrows():
         key, fibre = str(r["Yarn key"]), yarn_data.fibre_of(r["Blend"])
         scope, site = yarn_data.scope_of(fibre, st)
         cands = candidates(key, r["Blend"], r["Count"], fibre, scope, site, meta)
-        pairs.append((key, float(r["Rate Rs/kg"]), str(r["Basis"]), fibre, scope, site, cands))
+        hit = scoped.get(key)
+        pairs.append((key, hit["rate"] if hit else float(r["Rate Rs/kg"]), hit["basis"] if hit else str(r["Basis"]), fibre, scope, site, cands))
     pairs.append((RAW_COTTON, None, "", "cotton", yarn_data.scope_of("cotton", st)[0], "", raw_cotton_candidates()))
     hist = _history({s for p in pairs for s, _ in p[6]})
     for key, rate, basis, fibre, scope, site, cands in pairs:
@@ -331,8 +333,9 @@ def page():
             "yarns": yarn_view(run) if run else yarn_view({}), "series": sorted(series, key=lambda s: s["label"]),
             "too_short": res.get("too_short") or [], "origins": res.get("origins"), "backtest_from": res.get("backtest_from"),
             "drivers": res.get("drivers"), "features": res.get("features"), "seconds": res.get("seconds"),
-            "note": ("A forecast never changes a rate or a verdict: today's should-cost stays on the rate master's yarn rates. "
-                     "This page and the Budget view are the only places the forecast shows.")}
+            "note": ("A forecast never changes a rate or a verdict: it shows only on this page and the Budget view. Today's "
+                     "should-cost follows each fibre's scope where the scope holds a price in rupees a kilo (our mills' prices, "
+                     "a price site's; GP, 29 Nov 2026), else the rate master's rate; the rate master itself is never changed.")}
 
 
 def series_detail(key):

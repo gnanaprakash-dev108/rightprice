@@ -1,6 +1,7 @@
 /* Prices > Yarn forecast and Prices > Budget (stage 6, GP's decision of 29 Nov 2026): yarn prices a year ahead, for
    budgeting, and fabric costs worked out from them. Every figure comes from the server (rules/forecast.py,
-   rules/yarn_data.py); nothing is worked out here but the drawing. A forecast never changes a rate or a verdict.
+   rules/yarn_data.py); nothing is worked out here but the drawing. A forecast never changes a rate or a verdict; a fibre's scope that
+   holds a price in rupees a kilo sets today's yarn rate (GP, 29 Nov 2026).
    Yarn forecast's tabs: the forecast (each yarn: its history and forecast with the interval, the model used, its backtest
    against the baseline, the series it rests on and through which month), Data sources (each source, read into a review
    table and kept), Our mills' prices (typed), Backtest report (on the page and as Excel), Settings (the sources'
@@ -177,7 +178,7 @@
     };
     addLine();
     const form = can("do:edit_rates") ? h("div", { class: "card" }, h("h2", {}, "Add prices"),
-      h("p", { class: "sub", style: "margin:6px 0 12px" }, "A yarn of the yarn master, the month, rupees a kilo, and the mill it is from. These feed the forecast of the fibres whose scope is \"Our mills' prices\" (or that price site); they never change the rate master."),
+      h("p", { class: "sub", style: "margin:6px 0 12px" }, "A yarn of the yarn master, the month, rupees a kilo, and the mill it is from. These feed the forecast of the fibres whose scope is \"Our mills' prices\" (or that price site), and today's should-cost of their yarns: the latest month's price becomes today's rate (the rate master itself is not changed)."),
       h("div", { class: "field", style: "max-width:320px" }, h("label", { for: "ym-whose" }, "Whose prices"), whose),
       h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Prices to add", style: "margin-top:12px" },
         h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Yarn", "Month", "Rs/kg", "Mill", "GST", "Note", ""].map(c => h("th", { scope: "col" }, c)))), lines)), msg,
@@ -226,7 +227,12 @@
     const fibreRows = s.fibres.map(f => {
       const sel = h("select", { "aria-label": `Scope for ${f.fibre}`, disabled: !edit || null }, s.scopes.map(x => h("option", { value: x.scope, selected: x.scope === f.scope || null }, `${x.scope}. ${x.name}`)));
       const site = h("select", { "aria-label": `Price site for ${f.fibre}`, disabled: !edit || null, hidden: f.scope !== 2 || null }, h("option", { value: "" }, "Choose a site"), siteOpts.map(n => h("option", { value: n, selected: n === f.site || null }, n)));
-      const go = () => { site.hidden = Number(sel.value) !== 2; if (Number(sel.value) !== 2 || site.value) send({ fibres: { [f.fibre]: { scope: Number(sel.value), site: site.value } } }); };
+      const go = () => {
+        site.hidden = Number(sel.value) !== 2;
+        if (Number(sel.value) === 2 && !site.value) return;
+        if (!confirm(`Change ${f.fibre} to scope ${sel.value}? Today's should-cost of its yarns follows the scope where it holds a price in rupees a kilo, for everyone; Right cost is worked out again.`)) { sel.value = f.scope; site.hidden = f.scope !== 2; return; }
+        send({ fibres: { [f.fibre]: { scope: Number(sel.value), site: site.value } } });
+      };
       sel.addEventListener("change", go); site.addEventListener("change", go);
       return h("tr", {}, h("td", {}, f.fibre), h("td", {}, sel, " ", site), h("td", { class: "sub" }, f.scope === f.default ? "the default" : `default: ${f.default}`));
     });
@@ -242,6 +248,10 @@
         h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Fibres" }, h("table", {}, h("thead", {}, h("tr", {}, ["Fibre", "Scope", ""].map(c => h("th", { scope: "col" }, c)))), h("tbody", {}, fibreRows))),
         edit ? h("div", { class: "row-actions" }, h("div", { class: "field", style: "max-width:240px" }, h("label", { for: "yf-add-fibre" }, "Add a fibre"), fibreName),
           h("button", { class: "btn", type: "button", style: "align-self:end", onclick: () => send({ add_fibre: fibreName.value }) }, "Add")) : null),
+      h("div", { class: "card" }, h("h2", {}, "Today's yarn rates from the scope"),
+        h("p", { class: "sub", style: "margin:6px 0 12px" }, "The yarns today's should-cost takes from their fibre's scope instead of the rate master (the rate master itself is not changed). Every other yarn is on the rate master's rate."),
+        s.today.length ? dataTable({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate, ml(t.month), t.basis]) }, { label: "Today's yarn rates from the scope" })
+          : h("p", { class: "empty" }, "None: every yarn is on the rate master's rate.")),
       h("div", { class: "card" }, h("h2", {}, "Price sites"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "A site's name, its address, and if you subscribe, its API's address and the header its key goes in. The key itself is never kept: type it on Bring in prices each time you call the API."),
         h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Price sites" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Name", "Address", "API address", "Key header", ""].map(c => h("th", { scope: "col" }, c)))), sites)),
         edit ? h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => siteLine({}) }, "Add a site"),

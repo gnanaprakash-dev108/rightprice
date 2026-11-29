@@ -59,7 +59,9 @@ RATE_RULE = ("RULE: change a rate only when the person has explicitly asked for 
              "figure you will change, the old figure and the new one, and get their yes. Never change a rate to make a costing "
              "match a price, and never on your own initiative.")
 
-FORECAST_RULE_TEXT = ("A forecast never changes a rate or a verdict: today's should-cost stays on the rate master's yarn rates. "
+FORECAST_RULE_TEXT = ("A forecast never changes a rate or a verdict. Today's should-cost follows each fibre's scope in the forecast's "
+                      "Settings only where the scope holds a price in rupees a kilo (our mills' or a price site's), else the "
+                      "rate master's rate; the rate master is never changed. "
                       "Say so when you quote a forecast, with the model used (or 'price stays as today') and its interval.")
 
 mcp = MCPServer(
@@ -1597,7 +1599,9 @@ def change_yarn_forecast_settings(sources: dict | None = None, fibres: dict | No
     unless GP has said so in his own words), fibres {fibre: {"scope": 1|2|3, "site": name for 2}}, add_fibre (a new
     fibre's name), sites (the whole list of price sites: [{"name", "address", "api_url", "header_name"}]; a site's key is
     never given here or kept: GP types it on the screen). Changes which yarn prices the forecast and the budget view rest
-    on, for everyone, and starts a training: THIS CHANGES THE FORECAST'S SETTINGS FOR EVERYONE; the person must confirm
+    on, and today's should-cost of a fibre whose scope holds a price in rupees a kilo, for everyone, and starts a
+    training: THIS CHANGES THE FORECAST'S SETTINGS AND TODAY'S SHOULD-COST FOR EVERYONE (only GP decides a scope: never on
+    your own initiative); [RATE RULE] the person must confirm
     first. Recorded as changed by "AI assistant"."""
     payload = {k: v for k, v in (("sources", sources), ("fibres", fibres), ("add_fibre", add_fibre)) if v}
     if sites is not None:
@@ -1656,15 +1660,16 @@ def yarn_scope_prices(scope: str = "mills") -> dict:
 def add_yarn_scope_prices(rows: list[dict], scope: str = "mills", site: str = "") -> dict:
     """Add yarn prices to our mills' prices (scope 'mills': each row {"yarn_key", "month" YYYY-MM, "rate" Rs/kg, "mill",
     "gst", "note"}) or to a price site's data (scope 'site', with the site's name). THIS ADDS YARN PRICES the forecast of
-    the fibres whose scope is 'our mills' prices' (or that site) rests on, for everyone; they never change the rate
-    master. [RATE RULE] The person must confirm each figure first. Recorded as entered by "AI assistant"."""
+    the fibres whose scope is 'our mills' prices' (or that site) rests on, AND TODAY'S SHOULD-COST of those fibres' yarns
+    (the latest month's price is today's rate: every costing, verdict and brief moves with it), for everyone; the rate
+    master itself is not changed. [RATE RULE] The person must confirm each figure first. Recorded as entered by "AI assistant"."""
     return dict(_fc()[1].add_prices({"scope": scope, "site": site, "rows": rows, "via": "AI assistant"}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
 @tool(mirrors="POST /api/yarn-data/prices/remove", writes=True)
 def remove_yarn_scope_price(price_id: int) -> dict:
     """Take one of our mills' or a price site's figures out (kept, marked removed); the forecast is trained again. THIS
-    REMOVES A YARN PRICE the forecast rests on, for everyone. [RATE RULE] The person must confirm the yarn, month and
+    REMOVES A YARN PRICE the forecast rests on, and today's should-cost where it was the latest, for everyone. [RATE RULE] The person must confirm the yarn, month and
     figure first. Recorded as removed by "AI assistant"."""
     return dict(_fc()[1].remove_price({"id": price_id}, who=ASSISTANT), recorded_as=ASSISTANT)
 

@@ -94,9 +94,10 @@ def _verdicts(rows):
     as at the last working-out keeps that costing (the costing is nearly all of the time: 1,696 of them took minutes on a
     slow machine, the stage 4 run of 28 Nov); its verdict is worked out again, as the usual ranges may have moved."""
     m, out = common.get_masters(), {}
+    rk = common.rates_key()          # stage 6: today's yarn rates follow the Settings' scope too, not only the rate master
     months, table = dated.order_months(), data_dated.table()
     last_m, last_table, last = _costed["hit"]
-    last = last if last_m is m and last_table == table else {}
+    last = last if isinstance(last_m, tuple) and last_m[0] is m and last_m[1] == rk and last_table == table else {}
     now = {}
     for r in rows:
         om = months.get(str(r["code"]))
@@ -120,7 +121,7 @@ def _verdicts(rows):
             out[r["code"]] = v
         except Exception as e:      # a costing that no longer works on today's rates
             out[r["code"]] = {"stance": "error", "weak": [str(e)]}
-    _costed["hit"] = (m, table, now)
+    _costed["hit"] = ((m, rk), table, now)
     return out
 
 
@@ -172,7 +173,7 @@ def costs():
                 # the choices the price popup costs too (stage 2): the purchase history's, from the code's PLM specification
                 "choices": r["Costing choices"] if "Costing choices" in r else _pilot_choices(r, L["Pattern"], list(yarn_seed.CONTENTS)),
                 "outliers": r["Outliers (ZLOI)"], "worked_out_again": r["Worked out again"]})
-    version = store.get().version("rates")
+    version = common.rates_key()
     po_rows = [r for r in out if r["source"] == "Purchase orders"]
     # the verdicts rest on each row's choices and metres (and the rates): rows served while new ones are worked out
     # (purchases.pilot_rows) with the same choices need no second round

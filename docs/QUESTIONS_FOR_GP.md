@@ -1,20 +1,24 @@
 # Questions for GP
 
-## Asked 29 Nov 2026, stage 6 (yarn forecast and budget): built one way meanwhile, each can be changed
+## Answered 29 Nov 2026, stage 6 (yarn forecast and budget)
 
-- **S6-1. What a fibre's scope sets: the movement or the price level?** Built: (a) the scope's series sets only the
-  movement, applied to today's rate in the rate master (so "current" is today's should-cost and the budget moves only
-  with the forecast). Other options: (b) the scope's own latest price is the level (our mills' Rs 330 replaces the rate
-  master's Rs 345 in the budget); (c) both shown side by side. Recommendation: (a).
-- **S6-2. Today's should-cost and the scope setting.** Built: the setting applies to the Yarn forecast and Budget only;
-  today's should-cost, Right cost and every verdict stay on the rate master (rule 2). Options: (a) as built; (b) let
-  scope 3 (our mills' prices) feed today's costing too, as a proposal GP applies. Recommendation: (a).
-- **S6-3. CAI and the Textile Commissioner.** Off (your decision). Their data does not change the result today (no model
-  passes your rule with them on either). Options: (a) write to the Textile Commissioner for permission (with the credit)
-  and to CAI for consent, then turn them on; (b) keep both off; (c) turn on the Textile Commissioner only after asking.
-  Recommendation: (a), the Textile Commissioner first (its yarn table is the only free count-by-count cotton series).
-- **S6-4. Newer data.** The market file ends Jun 2026, so a yarn resting on it reaches only Jun 2027. Options: (a) send
-  the newer market file monthly; (b) type mills' prices each month; (c) both. Recommendation: (c).
+- **S6-1. What a fibre's scope sets: (a) only the movement**, applied to today's rate, for the forecast and the Budget
+  view. As built.
+- **S6-2. Today's should-cost follows the scope: yes** ("should cost to be linked to setting selection"; GP's own
+  request, so rule 2 holds). Built: for each yarn, today's rate is the scope's latest price in rupees a kilo where the
+  scope holds one (scope 3: the latest month of our mills' prices, their average that month, prices without GST where
+  the month has both; scope 2: the latest month brought in from the chosen site), else the rate master's rate (scope 1
+  gives indices and US dollars, no sourced rupees-a-kilo level, so the rate master stands). A dated rate of an order's
+  month still comes first for that order. Every costing names the source and month per yarn (Create cost, the list,
+  Right cost, verdicts, briefs, alerts, supplier pages, the dashboard's live panels; Settings lists the yarns it applies
+  to). The rate master itself is never changed. A change of the setting or a new mills' price makes Right cost and the
+  caches work everything out again in the background; each is recorded with who and when. **With the defaults (cotton
+  scope 1; every other fibre scope 3 with no mills' price typed) nothing changes**: check_server.py checks every Right
+  cost row (1,696 purchase orders and the list) and Create cost's example identical before and after.
+- **S6-3. CAI and the Textile Commissioner: kept in the repository, switched off**; GP switches them on for his own
+  learning and off for commercial use. The setting keeps saying their terms.
+- **S6-4. Newer data: (c) both**, a monthly market file and mills' prices typed each month.
+
 ## Built 28 Nov 2026 (GP's decisions of 28 Nov: the Fab library; what we usually pay over time)
 
 - **The Fab library** (user icon > Purchase history > Fab library): the PLM fabric code list, uploaded by an admin (Admin and
