@@ -4613,6 +4613,122 @@ def _finish(p, label, show=False):
     return p.returncode == 0, stdout + stderr
 
 
+def background_lock_checks(check, kind, s):
+    """A background job on a connection of its own holding a kind's write lock (a long write of the purchase history):
+    pages still answer, a page's write of that kind is told Busy within the wait, never a raw database error; the job's
+    own wait for a page's lock ends in its write, not a failure; the job's heartbeat runs on a connection of its own
+    (review of PR 38: it used the pages' connection, waited there on the job's lock, and every page got Busy)."""
+    import store
+    from rules import purchases, fab_library
+    import data_purchases, data_fab_library
+    if kind == "postgres":
+        waits = s._read(lambda c: c.one("SHOW lock_timeout")[0])
+        bounded = waits.endswith("s") and float(re.sub(r"[a-z]+$", "", waits)) * (0.001 if waits.endswith("ms") else 1) <= store.SqlStore.WAIT
+    else:
+        waits = s._read(lambda c: c.one("PRAGMA busy_timeout")[0])
+        bounded = int(waits) <= store.SqlStore.WAIT * 1000
+    check(f"[{kind}] A page's connection waits for no database lock longer than a page waits for the store ({store.SqlStore.WAIT} s)",
+          bounded, f"{waits}")
+    job = store.SqlStore(s.url, folder=s.folder, start=False)
+    job.wait = getattr(store.SqlStore, "WAIT_OWN", 600)
+    s.wait, hold = 4, 7             # the page's wait made short for the check (WAIT itself: 20 s)
+    held, out = threading.Event(), {}
+
+    def long_write():
+        with job.tx(write="purchases"):
+            held.set()
+            time.sleep(hold)
+    t = threading.Thread(target=long_write)
+    t.start()
+    held.wait(10)
+    t0 = time.monotonic()
+
+    def page_write():
+        try:
+            with s.tx(write="purchases"):
+                out["write"] = "wrote"
+        except Exception as e:
+            out["write"] = e
+        out["write_s"] = time.monotonic() - t0
+    w = threading.Thread(target=page_write)
+    w.start()
+    time.sleep(1)
+    t1 = time.monotonic()
+    try:
+        out["read"] = s.version("rates")
+    except Exception as e:
+        out["read"] = e
+    out["read_s"] = time.monotonic() - t1
+    w.join()
+    t.join()
+    e = out["write"]
+    check(f"[{kind}] While a background job holds the purchase history's write lock, another page reads at once and a page's write "
+          f"of it is told Busy (503) within the wait, never a raw database error (500)",
+          isinstance(e, store.Busy) and out["write_s"] <= s.wait + 1 and not isinstance(out["read"], Exception) and out["read_s"] < 1,
+          f"write: {type(e).__module__}.{type(e).__name__} after {out['write_s']:.1f} s; read: {out['read']!r} after {out['read_s']:.2f} s")
+    s.wait = None          # back to WAIT
+    # the other way round: a page holds the lock a moment; the job's write waits its turn and is made
+    got = {}
+
+    def job_write():
+        try:
+            with job.tx(write="purchases"):
+                got["ok"] = True
+        except Exception as e:
+            got["ok"] = e
+    with s.tx(write="purchases"):
+        j = threading.Thread(target=job_write)
+        j.start()
+        time.sleep(1.5)
+    j.join(30)
+    check(f"[{kind}] A background job that finds a kind's lock held waits its turn and writes, rather than fail", got.get("ok") is True, f"{got}")
+    # the heartbeats, as a reading job starts them, while the job holds its kind's lock
+    was, s_main = store._store, s
+    store._store = s
+    try:
+        for mod, dmod, what in ((purchases, data_purchases, "purchases"), (fab_library, data_fab_library, "library")):
+            beats, real, beat_was = [], dmod.set_upload, mod.BEAT
+            mod.BEAT = 0.3
+            dmod.set_upload = lambda c, uid, **f: (beats.append((threading.current_thread().name, store.get(), time.monotonic())), real(c, uid, **f))
+            box = {}
+
+            def reading():
+                box["job"] = store.get()
+                beat = mod._Beat(987654)
+                with store.get().tx(write=what):
+                    beat.start()
+                    time.sleep(2)
+                    box["read_s"] = None
+                    t_ = time.monotonic()
+                    try:
+                        s_main.version("rates")
+                        box["read_s"] = time.monotonic() - t_
+                    except Exception as e_:
+                        box["read_s"] = e_
+                    box["end"] = time.monotonic()
+                time.sleep(1)
+                beat.stop.set()
+                beat.join(5)
+            r = threading.Thread(target=store.in_own("uploads" if what == "purchases" else "library", reading))
+            r.start()
+            r.join(60)
+            dmod.set_upload, mod.BEAT = real, beat_was
+            on = {id(b[1]) for b in beats}
+            during = [b for b in beats if b[2] < box.get("end", 0)]
+            check(f"[{kind}] The {what} job's heartbeat runs on a connection of its own (not the pages', not the job's), "
+                  f"and a page reads at once meanwhile" + (", its sign of life landing while the job holds the lock" if kind == "postgres" else ""),
+                  beats and id(s_main) not in on and id(box.get("job")) not in on and isinstance(box.get("read_s"), float) and box["read_s"] < 1
+                  and (kind != "postgres" or len(during) >= 2),
+                  f"{len(beats)} beats, {len(during)} during the hold, page read {box.get('read_s')}")
+    finally:
+        store._store = was
+        with store._own_lock:
+            for x in store._own.values():
+                x._drop()
+            store._own.clear()
+        job._drop()
+
+
 def store_checks(check, kinds, fresh, pg_url=None):
     """The data layer on its own, on each database: tables added once, writers waiting for each other across
     connections, steps removed in order, the list's columns kept, a dropped connection made again."""
@@ -4640,6 +4756,7 @@ def store_checks(check, kinds, fresh, pg_url=None):
         [t.join() for t in ts]
         check(f"[{kind}] Six pages recording a first step at once: one is recorded, five are told to look again",
               len(wins) == 1 and len(fails) == 5 and len(s.read_negotiations()["Fabric list|race"]["events"]) == 1, f"{wins} {fails}")
+        background_lock_checks(check, kind, s)
         for n in (2, 3, 4):
             s.add_step("Fabric list|race", {}, {"id": f"s{n}", "at": "x", "date": "2026-11-27", "kind": "Our counter", "price": 90.0, "note": "", "by": "GP"})
         s.remove_step("Fabric list|race", "s4", "2026-11-27T11:00:00", "GP")
