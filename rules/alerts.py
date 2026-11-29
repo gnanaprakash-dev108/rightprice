@@ -85,6 +85,12 @@ def _alerts_all():
 
 
 def alerts():
+    """_alerts, each kind's version read once for the whole answer (store.same_versions)."""
+    with store.same_versions():
+        return _alerts()
+
+
+def _alerts():
     """The alerts still to look at, grouped by mill and the upload they came in with; and every flag, for the fabric pages."""
     every = _alerts_all()
     live = [a for a in every if not a["seen"] and not a["agreed"]]
