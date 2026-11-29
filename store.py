@@ -526,7 +526,12 @@ class SqlStore:
                 c.run("INSERT INTO schema_migration (name, applied_at) VALUES (%s, %s)", (name, _now()))
 
     def version(self, what):
-        return self._read(lambda c: c.one("SELECT version FROM store_state WHERE kind = %s", (what,))[0])
+        kept = getattr(_local, "versions", None)
+        if kept is None:
+            return self._read(lambda c: c.one("SELECT version FROM store_state WHERE kind = %s", (what,))[0])
+        if what not in kept:            # within same_versions(): every kind's version read once, in one statement
+            kept.update(self._read(lambda c: dict(c.all("SELECT kind, version FROM store_state"))))
+        return kept.get(what)
 
     def describe(self):
         def get(c):
@@ -963,9 +968,17 @@ _store = None
 _store_lock = threading.Lock()
 
 
+_local = threading.local()      # per thread: a background worker's own store (own_connection), versions kept (same_versions)
+_own, _own_lock = {}, threading.Lock()
+
+
 def get():
-    """The store this process uses: the database when DATABASE_URL is set, the files otherwise."""
+    """The store this process uses: the database when DATABASE_URL is set, the files otherwise (in a background worker
+    within own_connection(), the same database through a connection of its own)."""
     global _store
+    own = getattr(_local, "store", None)
+    if own is not None:
+        return own
     if _store is None:
         with _store_lock:
             if _store is None:
@@ -980,6 +993,55 @@ def reset():
     if isinstance(_store, SqlStore):
         _store._drop()
     _store = None
+    with _own_lock:
+        for s in _own.values():
+            s._drop()
+        _own.clear()
+
+
+@contextlib.contextmanager
+def own_connection(role):
+    """Meanwhile, the calling thread (a background worker: Right cost's rows pass or its verdicts, a file being read)
+    reaches the database through a connection of its own for `role`, so no page's reading queues behind its
+    transactions: the store serves one transaction at a time on each connection, and pages waited up to 17 s for the
+    background work after a change of rates (GitHub run 46244727472). On the files store, or before the database is in
+    use: the store as it is."""
+    main = get()
+    if not isinstance(main, SqlStore) or not main.started or getattr(_local, "store", None) is not None:
+        yield main
+        return
+    with _own_lock:
+        s = _own.get(role)
+        if s is None or s.url != main.url:
+            if s is not None:
+                s._drop()
+            s = _own[role] = SqlStore(main.url, folder=main.folder, start=False)
+    _local.store = s
+    try:
+        yield s
+    finally:
+        _local.store = None
+
+
+def in_own(role, fn):
+    """fn, run within own_connection(role): a background thread's target."""
+    def run(*a, **k):
+        with own_connection(role):
+            return fn(*a, **k)
+    return run
+
+
+@contextlib.contextmanager
+def same_versions(on=True):
+    """Meanwhile, in this thread, each kind's version is read from the database once (every kind in one statement) and
+    kept: a page worked out from many parts asks for the versions many times (Right cost: about fifteen), and each was a
+    transaction of its own, waiting its turn. on=False: read afresh meanwhile (a check of what is held now)."""
+    prev = getattr(_local, "versions", None)
+    _local.versions = {} if on else None
+    try:
+        yield
+    finally:
+        _local.versions = prev
 
 
 def store_folder():

@@ -526,7 +526,7 @@ def _kick():
     with _jobs_lock:
         t = _jobs["thread"]
         if t is None or not t.is_alive():
-            t = threading.Thread(target=_worker, daemon=True, name="rightprice-purchase-uploads")
+            t = threading.Thread(target=store.in_own("uploads", _worker), daemon=True, name="rightprice-purchase-uploads")
             _jobs["thread"] = t
             t.start()
 
@@ -776,8 +776,9 @@ def recost(st, fabric_ids):
             with _job_tx(st) as c:
                 fabs, met, top = dp.fabrics(c, ids=part, read=False), dp.metres(c, part, fab_groups.default_period()), dp.top_suppliers(c, part)
             fabs = {code: dp.fabric_of(f) for code, f in fabs.items()}
-            rows = []
+            rows, give_way = [], common.GiveWay()
             for code, f in fabs.items():
+                give_way()
                 metres = float(met.get(f["id"]) or 0)
                 sel, problems = costing_choices(code, f["spec"], metres, m, ctx, patterns, supplier=top.get(f["id"]))
                 rows.append({"id": f["id"], "choices": sel, "problems": problems, "lists": fp, "metres": metres, "spec": f["spec_sha"],
@@ -819,10 +820,10 @@ def refresh_choices(wait=False):
 
     def work():
         try:
-            fp = lists_fingerprint()
-            ids = stale(st)
+            fp, st_ = lists_fingerprint(), store.get()      # (its own connection, in the background)
+            ids = stale(st_)
             if ids:
-                recost(st, ids)
+                recost(st_, ids)
             _refresh["fp"] = fp
         except Exception:           # the database busy or not reachable: the next look tries again
             print("RightPrice: the costing choices could not be worked out again; the next look tries again:\n"
@@ -833,7 +834,7 @@ def refresh_choices(wait=False):
         _refresh_lock.acquire()
         work()
     elif _refresh_lock.acquire(blocking=False):
-        threading.Thread(target=work, daemon=True, name="rightprice-costing-choices").start()
+        threading.Thread(target=store.in_own("choices", work), daemon=True, name="rightprice-costing-choices").start()
 
 
 def _load(st, uid):
@@ -1646,7 +1647,7 @@ def _bring_up_to_date():
             return
         _rows_memo["running"] = True
     try:
-        threading.Thread(target=_passes, daemon=True, name="rightprice-purchase-order-rows").start()
+        threading.Thread(target=store.in_own("rows", _passes), daemon=True, name="rightprice-purchase-order-rows").start()
     except Exception:
         with _rows_lock:
             _rows_memo["running"] = False
@@ -1730,8 +1731,9 @@ def _work_rows(key, by_code, src, fp, held):
     on = (common._mtime(common.PILOT), plm_key(), src["history"], src["shipped_loaded"], fp, src.get("period", {}).get("from"))
     last_m, last_on, last = _row_memo["hit"]
     last = last if last_m is m and last_on == on else {}
-    out, now = [], {}
+    out, now, give_way = [], {}, common.GiveWay()
     for i, r in enumerate(pilot_records()):
+        give_way()
         code = str(r["Fabric code"])
         ls, h = by_code.get(code, []), held.get(code)
         if h is not None and h[4] != fp and _refresh["fp"] != fp:
