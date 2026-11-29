@@ -3035,10 +3035,14 @@ def forecast_checks(c, check):
        and mv == {"s": {"2026-10": 100.0}}, str(vb(v3)))
     lst = c.post("/api/list", json={"yarn_pct": {"Viscose 40/2": 10}})
     m_now = rules_common.get_masters()
-    sim = dict(m_now)
-    yr_ = m_now["Yarn_Rates"].copy()
-    yr_.loc[yr_["Yarn key"] == "Viscose 40/2", "Rate Rs/kg"] = 300 * 1.1
-    sim["Yarn_Rates"] = yr_
+    from rules import fabric_list as _fl
+    sim = _fl.moved_masters(m_now, {"Viscose 40/2": 10})
+    other = _fl.moved_masters(m_now, {"Cotton 40S": 5})
+    ck("a what-if on another yarn leaves a scoped yarn as today's view has it: the same rate and the scope's basis, so the "
+       "Placeholder column of the what-if list matches today's", vb(masters.cost(dict(vsel), other))["Value"] == 300
+       and vb(masters.cost(dict(vsel), other))["Basis"] == vb(v3)["Basis"], str(vb(masters.cost(dict(vsel), other))))
+    ck("a moved scope price carries the scope's basis, not the rate master's", "what-if +10%" in vb(masters.cost(dict(vsel), sim))["Basis"]
+       and not vb(masters.cost(dict(vsel), sim))["Basis"].startswith("Placeholder"), str(vb(masters.cost(dict(vsel), sim))))
     draft = dict(m_now)
     yd_ = m_now["Yarn_Rates"].copy()
     yd_.loc[yd_["Yarn key"] == "Viscose 40/2", "Rate Rs/kg"] = 333.0
