@@ -119,6 +119,30 @@ def list_upload(filename, data, who=""):
 _list_memo = {"key": None, "val": None}
 
 
+def moved_masters(m, moves):
+    """A copy of the masters with the yarn moves (% by yarn key, '*' for all) on today's rates."""
+    sim = dict(m)
+    yr = m["Yarn_Rates"].copy()
+    from rules import yarn_data        # stage 6: the move is on today's rate, the scope's where it gives one
+    today = {k: v for k, v in yarn_data.today_rates().items() if v.get("rate") is not None}
+    # a yarn with no move keeps the rate master's row, so resolve() applies its scope with the scope's own basis; a moved
+    # yarn is costed on today's rate (the scope's where it gives one) times the move, and a moved scope price carries the
+    # scope's basis, not the rate master's (else its Placeholder flag would be the master's)
+    rates, bases = list(yr["Rate Rs/kg"]), list(yr["Basis"])
+    for i, k in enumerate(yr["Yarn key"]):
+        x = moves.get(k, moves.get("*", 0.0))
+        if not x:
+            continue
+        hit = today.get(k)
+        if hit is not None:
+            rates[i], bases[i] = float(hit["rate"]) * (1 + x / 100), f"{hit['basis']} (what-if {x:+g}%)"
+        else:
+            rates[i] = float(rates[i]) * (1 + x / 100)
+    yr["Rate Rs/kg"], yr["Basis"] = rates, bases
+    sim["Yarn_Rates"] = yr
+    return sim
+
+
 def list_view(options: dict = None):
     """The list, newest first, each row re-costed on today's rates. options.yarn_pct = {yarn key or '*': % change}
     also costs every row with those yarn rates moved, to show what a yarn price move would do."""
@@ -133,10 +157,7 @@ def list_view(options: dict = None):
         raise common.Refused(400, "A yarn move is limited to 50% either way")
     sim = None
     if moves:
-        sim = dict(m)
-        yr = m["Yarn_Rates"].copy()
-        yr["Rate Rs/kg"] = [float(r) * (1 + moves.get(k, moves.get("*", 0.0)) / 100) for k, r in zip(yr["Yarn key"], yr["Rate Rs/kg"])]
-        sim["Yarn_Rates"] = yr
+        sim = moved_masters(m, moves)
     out = []
     log = common.read_log().iloc[::-1]
     for _, r in log.iterrows():

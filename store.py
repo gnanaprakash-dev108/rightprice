@@ -60,11 +60,13 @@ KINDS += ("dated",)         # stage 5: dated yarn rates (db/005_dated_rates.sql)
 KINDS += ("purchases",)     # stage 2: the purchase history and Fab groups (db/002_purchases_and_fab_groups.sql), on a database only
 KINDS += ("library",)       # the Fab library: the PLM fabric code list (db/006_fab_library.sql), on a database only
 KINDS += ("fx",)            # exchange rates by month (db/007_every_po_line.sql), on a database only
+KINDS += ("yarndata", "forecast")   # stage 6: the yarn price data and settings, the forecast's trainings (db/008_yarn_forecast.sql)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
 # a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself
 # holds that kind's lock in a long write (else another process takes the job for stopped, and the beat waited on it)
-LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purchase_alive": None, "library_alive": None}
+LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purchase_alive": None, "library_alive": None,
+              "yarn_progress": "yarndata", "forecast_progress": "forecast"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
          "seen": "alerts_seen.json", "sheets": "cost_sheets.json"}
@@ -292,6 +294,13 @@ class _Cursor:
 
     def run(self, sql, params=()):
         self.cur.execute(sql if self.kind == "postgres" else sql.replace("%s", "?"), tuple(params))
+        return self
+
+    def many(self, sql, rows):
+        """One statement for many rows (stage 6: a source's figures kept in one go, not one round trip each)."""
+        rows = [tuple(r) for r in rows]
+        if rows:
+            self.cur.executemany(sql if self.kind == "postgres" else sql.replace("%s", "?"), rows)
         return self
 
     def all(self, sql, params=()):

@@ -59,7 +59,8 @@ DESK, PHONE = {"width": 1366, "height": 900}, {"width": 390, "height": 844}
 # the pages of the shell: address, the heading it shows
 PAGES = [("dashboard", "Dashboard"), ("pilot", "Pilot results"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
          ("intake", "Bring in prices"), ("rates", "Rate tables"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
-         ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates")]
+         ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Budget"),          # stage 6
+         ("forecast/sources", "Yarn forecast"), ("forecast/mills", "Yarn forecast"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast")]
 POPUP_TABS = [("cost", "Create cost"), ("bulk", "Bulk upload"), ("compare", "Compare"), ("pack", "Negotiation pack")]
 # the colours each theme gives (computed): the page's background, a page's text, a card
 THEME = {"light": ("rgb(246, 244, 238)", "rgb(29, 37, 33)", "rgb(255, 255, 255)"), "dark": ("rgb(15, 21, 19)", "rgb(232, 237, 233)", "rgb(22, 30, 27)")}
@@ -97,7 +98,9 @@ NEEDS = {"dashboard": "page:dashboard", "pilot": "page:pilot", "yarn": "page:pri
          "cost": "page:cost", "compare": "page:cost", "bulk": "page:list", "pack": "page:pack",
          "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/purchases.js)
          "fab-library": "page:fab_library",                                                               # the Fab library (web/library.js)
-         "purchase-lines": "page:purchase_lines", "fx": "page:prices"}                                     # every purchase line; Prices > Exchange rates
+         "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Prices > Exchange rates
+         "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
+         "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
 # what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
 OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)).filter(x => !x.startsWith('lib/')),
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
@@ -889,6 +892,61 @@ def main():
                   and {("Cotton 40S", month2, 352), ("Cotton 60S", month2, 430)} <= entries and not page.errors, f"{added!r} {page.errors[:3]}")
             page.context.close()
 
+            # stage 6: a source read from its saved copy into the review table and kept; the training that follows; a yarn's
+            # forecast with its chart, months ahead and backtest; the budget view of a purchase-order fabric; our mills' prices
+            page = tab()
+            open_at(page, "forecast/sources")
+            card = page.locator(".pg .yf-src", has_text="World Bank")
+            card.locator("button", has_text="Read the saved copy").click()
+            page.wait_for_selector(".pg button:has-text('Keep these figures')", timeout=120000)
+            review = page.inner_text(".pg .yf-body")
+            held_before = app.api("/api/yarn-data")["sources"][0]["held"]["points"]
+            page.click(".pg button:has-text('Keep these figures')")
+            page.wait_for_function("() => { const b = document.querySelector('.pg .yf-body'); return !!b && /2 series, 404 monthly figures/.test(b.textContent); }", timeout=60000)
+            check("Yarn forecast: a source's saved copy is read on the server into a review table (nothing kept until Keep), then kept",
+                  "404 new" in review and held_before == 0 and app.api("/api/yarn-data")["sources"][0]["held"]["points"] == 404 and not page.errors,
+                  f"{review[:200]!r} {page.errors[:3]}")
+            page.context.close()
+            for _ in range(600):
+                st6 = app.api("/api/forecast/status")
+                if not st6["training"]:
+                    break
+                time.sleep(1)
+            page = tab("dark")
+            open_at(page, "forecast")
+            page.wait_for_selector(".pg #yf-yarn")
+            page.select_option(".pg #yf-yarn", "Cotton 40S")
+            page.wait_for_selector(".pg .card h2:has-text('Cotton 40S: the 12 months ahead')")
+            text6 = page.inner_text(".pg .yf-body")
+            check("Yarn forecast: after the training a yarn shows its rate today and ahead, the model used or 'price stays as today' with why, "
+                  "what it rests on and through which month, its 12 months ahead (in dark)",
+                  st6["runs"][0]["status"] == "done" and "Rests on" in text6 and ("Price stays as today" in text6 or "clearly better" in text6)
+                  and "Data through" in text6 and "Today's rate" in text6 and not page.errors, f"{st6['runs'][:1]} {text6[:300]!r} {page.errors[:3]}")
+            page.context.close()
+            page = tab()
+            code6 = next(r["code"] for r in app.costs() if r["source"] == "Purchase orders" and r["warp"] == "Cotton 40S")
+            open_at(page, "budget")
+            page.fill(".pg #bg-codes", code6)
+            page.click(".pg button:has-text('Work out')")
+            page.wait_for_selector(".pg .yf-rests .notice", timeout=120000)
+            bt = page.inner_text(".pgbox > .pg")
+            check("Budget: a purchase-order fabric costed on a previous month, today and a month ahead, with what each figure rests on",
+                  "Predicted" in bt and code6 in bt and "Cotton 40S" in page.inner_text(".pg .yf-rests") and "With the mill cost sheets" in bt and not page.errors,
+                  f"{bt[:300]!r} {page.errors[:3]}")
+            page.context.close()
+            page = tab("light", PHONE)
+            open_at(page, "forecast/mills")
+            page.select_option(".pg table.edit select[aria-label='Yarn']", "Polyester 75D")
+            page.fill(".pg table.edit input[aria-label='Month']", "2026-10")
+            page.fill(".pg table.edit input[aria-label='Rs/kg']", "151")
+            page.fill(".pg table.edit input[aria-label='Mill']", "Browser Mill")
+            page.click(".pg button:has-text('Add'):not(:has-text('line'))")
+            page.wait_for_selector(".pg td:has-text('Browser Mill')", timeout=60000)
+            wide = page.evaluate("document.documentElement.scrollWidth")
+            check("Our mills' prices: a price typed on a phone is added and listed (it feeds the fibres whose scope is our mills' prices)",
+                  any(r["mill"] == "Browser Mill" for r in app.api("/api/yarn-data/prices")["rows"]) and wide <= 390 and not page.errors, f"{wide} {page.errors[:3]}")
+            page.context.close()
+
             # a bookmark of the retired earlier screens
             page = tab()
             page.goto(f"{app.base}/classic/")
@@ -1168,7 +1226,7 @@ def main():
                     if addr == "dashboard":
                         page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                         menus = set(page.evaluate(OFFERED))
-                        want = {a for a in ["dashboard", "pilot", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "cost", "bulk", "compare", "pack"] if may(a)}
+                        want = {a for a in ["dashboard", "pilot", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "forecast", "budget", "cost", "bulk", "compare", "pack"] if may(a)}
                         if menus != want:
                             wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                 page.context.close()

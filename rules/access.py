@@ -100,6 +100,9 @@ PERMISSIONS = [
     ("page:purchase_lines", "Purchase lines: every line of the purchase files, filtered and downloaded (to look at)", "see the purchase lines",
      "Unticked, Purchase lines is not offered. The lines that count still show in the price popup, on the Fab group pages and in Right "
      "cost; the others in the price popup and on the Fab group pages."),
+    # stage 6: the yarn forecast and the budget view
+    ("page:forecast", "Prices: yarn forecast, its data sources and backtest report, and the budget view (to look at)", "see the yarn forecast",
+     "Unticked, Yarn forecast and Budget are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
     ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types", "edit rates", ""),
     ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
@@ -112,6 +115,8 @@ PERMISSIONS = [
     ("do:merge_groups", "Merge two Fab groups, or undo a merge (an admin action)", "merge Fab groups", ""),
     ("do:upload_fab_library", "Upload the PLM fabric code list to the Fab library (an admin action: the purchase history is grouped and "
      "costed again on it)", "upload the PLM fabric code list", ""),
+    ("do:yarn_data", "Read the public yarn price sources, keep or discard what was read, train the yarn forecast, and change its "
+     "settings: each source's switch, each fibre's scope, the price sites (an admin action)", "read yarn price sources or change the forecast's settings", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
@@ -224,6 +229,26 @@ ROUTES = {
     "GET /api/fx-rates": "page:prices",
     "POST /api/fx-rates": "do:edit_rates",
     "POST /api/fx-rates/import": "do:edit_rates",        # a table of rates brought in as it is (the RBI monthly averages)
+    # stage 6: the yarn forecast (reading a source, keeping it, training and the settings are admin actions: Admin and
+    # Rates editor); our mills' and a price site's prices are yarn prices: Edit rates
+    "GET /api/forecast": "page:forecast",
+    "GET /api/forecast/status": "page:forecast",
+    "GET /api/forecast/series": "page:forecast",
+    "GET /api/forecast/report": "page:forecast",
+    "GET /api/forecast/report/download": "page:forecast",
+    "GET /api/budget/choices": "page:forecast",
+    "POST /api/budget": "page:forecast",             # costs the fabrics asked for on the forecast; keeps nothing
+    "GET /api/yarn-data": "page:forecast",
+    "GET /api/yarn-data/settings": "page:forecast",
+    "GET /api/yarn-data/fetch/{fetch_id}": "page:forecast",
+    "GET /api/yarn-data/prices": "page:forecast",
+    "POST /api/forecast/train": "do:yarn_data",
+    "POST /api/yarn-data/settings": "do:yarn_data",
+    "POST /api/yarn-data/fetch": "do:yarn_data",
+    "POST /api/yarn-data/keep": "do:yarn_data",
+    "POST /api/yarn-data/discard": "do:yarn_data",
+    "POST /api/yarn-data/prices": "do:edit_rates",
+    "POST /api/yarn-data/prices/remove": "do:edit_rates",
 }
 
 # what each page reads (the addresses with a page's permission or MEMBER's), from the screens' own code: web/pages/<page>.js
@@ -251,6 +276,11 @@ PAGE_USES = {
     "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}"],
     # every purchase line (web/purchases.js); the exchange rates on Prices (web/pages/fx.js)
     "page:purchase_lines": ["GET /api/purchases/lines", "GET /api/purchases/lines/download", "GET /api/purchases/order-types"],
+    # stage 6 (web/pages/forecast.js): Yarn forecast (its tabs: the forecast, the data sources, our mills' prices, the
+    # backtest report, the settings) and Budget
+    "page:forecast": ["GET /api/meta", "GET /api/forecast", "GET /api/forecast/status", "GET /api/forecast/series", "GET /api/forecast/report",
+                      "GET /api/forecast/report/download", "GET /api/budget/choices", "POST /api/budget", "GET /api/yarn-data",
+                      "GET /api/yarn-data/settings", "GET /api/yarn-data/fetch/{fetch_id}", "GET /api/yarn-data/prices"],
 }
 
 # the AI assistant (the MCP token): a fixed role. Each tool names the address it mirrors (mcp_server.py) and runs only if

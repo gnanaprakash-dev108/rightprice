@@ -1727,7 +1727,7 @@ def _rows_key():
     st = store.get()
     codes = {str(r["Fabric code"]) for r in pilot_records()}
     held, held_digest = _held_fabrics(codes)
-    key = (digest, st.version("rates"), common._mtime(common.PILOT), held_digest, plm_key(),
+    key = (digest, common.rates_key(), common._mtime(common.PILOT), held_digest, plm_key(),
            src["history"], src["shipped_loaded"], fp)
     return key, by_code, src, fp, held
 
@@ -1754,7 +1754,8 @@ def _work_rows(key, by_code, src, fp, held):
     patterns, contents = masters.lists(m)["Pattern"], list(yarn_seed.CONTENTS)
     ctx, specs = pilot.inputs_context(m), plm_specs({str(r["Fabric code"]) for r in pilot_records()})
     group_of = m["Weaves"].set_index("Weave")["Weave group"]
-    on = (common._mtime(common.PILOT), plm_key(), src["history"], src["shipped_loaded"], fp, src.get("period", {}).get("from"))
+    on = (common._mtime(common.PILOT), plm_key(), src["history"], src["shipped_loaded"], fp, src.get("period", {}).get("from"),
+          common.rates_key())         # stage 6: today's yarn rates follow the Settings' scope too
     last_m, last_on, last = _row_memo["hit"]
     last = last if last_m is m and last_on == on else {}
     out, now, give_way = [], {}, common.GiveWay()
