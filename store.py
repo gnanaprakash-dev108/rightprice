@@ -61,8 +61,10 @@ KINDS += ("purchases",)     # stage 2: the purchase history and Fab groups (db/0
 KINDS += ("library",)       # the Fab library: the PLM fabric code list (db/006_fab_library.sql), on a database only
 KINDS += ("fx",)            # exchange rates by month (db/007_every_po_line.sql), on a database only
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
-# progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in
-LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library"}
+# progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
+# a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself
+# holds that kind's lock in a long write (else another process takes the job for stopped, and the beat waited on it)
+LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purchase_alive": None, "library_alive": None}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
          "seen": "alerts_seen.json", "sheets": "cost_sheets.json"}
@@ -314,13 +316,15 @@ class SqlStore:
     LOCK_KEY = 727274190        # PostgreSQL advisory locks: this one for adding tables and copying in, +1 ... +5 for each kind
     RETRY, RETRY_REFUSED = 15, 300      # seconds between tries to start: while unreachable; after a refusal
     WAIT = 20                   # seconds a request waits for another one using the database before it is told to try again
+    WAIT_OWN = 600              # the same for a background worker on a connection of its own (own_connection): no page waits on it
+    SLICE = 0.25                # seconds a writer waits in the database for its kind's lock before it lets the connection go a moment
 
     def __init__(self, url, folder=None, start=True):
         self.url, self.folder = url, folder or data_dir()
         self._lock, self._conn, self.imported, self._secret = threading.RLock(), None, None, ""
         self.error, self.refused, self._tried, self._starter, self._unreadable = None, False, time.monotonic(), None, False
         self.kind, self.path, self._pg = "postgres" if url.startswith(("postgresql://", "postgres://")) else "sqlite", None, {}
-        self.started = not start
+        self.started, self.wait = not start, self.WAIT
         try:
             self._parse(url)
         except Refusal as e:
@@ -404,11 +408,14 @@ class SqlStore:
                               tcp_user_timeout=30000, application_name="rightprice")
                 params.update(self._pg)
                 # timeouts first; any options in the setting come after them (and win only where they name the same one)
-                params["options"] = ("-c statement_timeout=120000 -c lock_timeout=30000 " + self._pg.get("options", "")).strip()
+                # (no wait for a lock longer than a page waits for the store: tx() sets it lower still, to what is left)
+                params["options"] = (f"-c statement_timeout=120000 -c lock_timeout={self.WAIT * 1000} " + self._pg.get("options", "")).strip()
                 self._conn = psycopg.connect(**params)
             else:
                 os.makedirs(os.path.dirname(self.path), exist_ok=True)
-                self._conn = sqlite3.connect(self.path, timeout=30, check_same_thread=False, isolation_level=None)
+                # (rollback journal, not WAL: WAL needs shared memory, which a network share such as Azure's /home does not
+                # give safely; tx() sets the busy wait to what is left of the request's WAIT)
+                self._conn = sqlite3.connect(self.path, timeout=self.WAIT, check_same_thread=False, isolation_level=None)
                 self._conn.execute("PRAGMA foreign_keys = ON")
         except Exception as e:
             self._conn = None
@@ -449,42 +456,97 @@ class SqlStore:
             raise (Refusal if self.refused else StoreUnavailable)(
                 self.error or "The database is being made ready (tables added, or the files copied in): try again in a moment")
 
+    def _waited(self, e):
+        """Whether this error is a wait for another writer that ran out (the connection is fine)."""
+        if self.kind == "postgres":
+            from psycopg import errors
+            return isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled))
+        return isinstance(e, sqlite3.OperationalError) and any(w in str(e).lower() for w in ("locked", "busy"))
+
+    def _begin(self, conn, write, end):
+        """Begin a transaction; for a writer, with its kind's lock. Waits in the database at most SLICE (and never past
+        `end`) for that lock: None when it is still held by another writer, so tx() lets the connection go meanwhile (a
+        page waiting on a background job's lock otherwise held this process's connection, and every page waited behind it).
+        Every later wait for a lock in this transaction ends by `end` too."""
+        left = lambda: max(1, int((end - time.monotonic()) * 1000))
+        cur = conn.cursor()
+        if self.kind == "sqlite":
+            cur.execute(f"PRAGMA busy_timeout = {min(left(), int(self.SLICE * 1000)) if write else left()}")
+            try:
+                cur.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+            except sqlite3.OperationalError as e:
+                if write and self._waited(e) and not conn.in_transaction:
+                    return None
+                raise
+            if write:
+                cur.execute(f"PRAGMA busy_timeout = {left()}")
+            return cur
+        if not write:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            return cur
+        lock = LOCKS_WITH.get(write, write)
+        if lock is not None:
+            from psycopg import errors
+            cur.execute("SELECT set_config('lock_timeout', %s, true)", (f"{min(left(), int(self.SLICE * 1000))}ms",))
+            try:
+                cur.execute("SELECT pg_advisory_xact_lock(%s)", (self.LOCK_KEY + 1 + KINDS.index(lock) if lock in KINDS else self.LOCK_KEY,))
+            except errors.LockNotAvailable:
+                conn.rollback()
+                return None
+        cur.execute("SELECT set_config('lock_timeout', %s, true)", (f"{min(left(), self.WAIT * 1000)}ms",))
+        return cur
+
+    def _failed(self, conn, e):
+        """After an error in a transaction: rolled back, and what to raise instead (None: the error as it is)."""
+        try:
+            conn.rollback()
+        except Exception:
+            self._drop()
+        if self._waited(e):
+            return Busy("The database is busy with another change; try again in a moment")
+        if self._broken(e):
+            self._drop()
+            return StoreUnavailable(self.scrub(f"The database at {self.where()} stopped answering ({type(e).__name__}: "
+                                               f"{str(e).splitlines()[0] if str(e) else ''}); try again"))
+        return None
+
     @contextlib.contextmanager
     def tx(self, write=None):
         """A transaction. write names the kind being changed: writers of a kind wait for each other, across processes.
-        A read sees one moment of the database throughout."""
+        A read sees one moment of the database throughout. Waits at most self.wait in all (WAIT for a page: Busy after),
+        for this process's connection and for any lock in the database, and never holds the connection while it waits
+        for another writer's lock longer than SLICE."""
         self._ready()
-        if not self._lock.acquire(timeout=self.WAIT):
-            raise Busy("The database is busy with another request; try again in a moment")
-        try:
-            conn = self._connect()
+        end = time.monotonic() + self.wait
+        while True:
+            if not self._lock.acquire(timeout=max(0.0, end - time.monotonic())):
+                raise Busy("The database is busy with another request; try again in a moment")
+            conn = cur = None
             try:
-                cur = conn.cursor()
-                if self.kind == "sqlite":
-                    cur.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-                elif write:
-                    lock = LOCKS_WITH.get(write, write)
-                    cur.execute("SELECT pg_advisory_xact_lock(%s)", (self.LOCK_KEY + 1 + KINDS.index(lock) if lock in KINDS else self.LOCK_KEY,))
-                else:
-                    cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-                yield _Cursor(cur, self.kind)
-                if write and write in KINDS:
-                    cur.execute("UPDATE store_state SET version = version + 1 WHERE kind = " + ("%s" if self.kind == "postgres" else "?"), (write,))
-                conn.commit()
+                conn = self._connect()
+                cur = self._begin(conn, write, end)
             except BaseException as e:
-                try:
-                    conn.rollback()
-                except Exception:
-                    self._drop()
-                if self.kind == "postgres" and not self._broken(e):
-                    from psycopg import errors
-                    if isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled)):
-                        raise Busy("The database is busy with another change; try again in a moment") from e
-                if self._broken(e):
-                    self._drop()
-                    raise StoreUnavailable(self.scrub(f"The database at {self.where()} stopped answering ({type(e).__name__}: "
-                                                      f"{str(e).splitlines()[0] if str(e) else ''}); try again")) from e
+                self._lock.release()
+                instead = self._failed(conn, e) if conn is not None else None
+                if instead is not None:
+                    raise instead from e
                 raise
+            if cur is not None:
+                break
+            self._lock.release()        # another writer holds this kind: the connection is free for others meanwhile
+            if time.monotonic() >= end:
+                raise Busy("The database is busy with another change; try again in a moment")
+            time.sleep(0.005)
+        try:
+            yield _Cursor(cur, self.kind)
+            if write and write in KINDS:
+                cur.execute("UPDATE store_state SET version = version + 1 WHERE kind = " + ("%s" if self.kind == "postgres" else "?"), (write,))
+            conn.commit()
+        except BaseException as e:
+            instead = self._failed(conn, e)
+            if instead is not None:
+                raise instead from e
+            raise
         finally:
             self._lock.release()
 
@@ -1016,6 +1078,7 @@ def own_connection(role):
             if s is not None:
                 s._drop()
             s = _own[role] = SqlStore(main.url, folder=main.folder, start=False)
+            s.wait = SqlStore.WAIT_OWN      # a background job waits its turn (and then tries again) rather than fail
     _local.store = s
     try:
         yield s
