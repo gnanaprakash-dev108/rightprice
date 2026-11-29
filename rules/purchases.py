@@ -572,19 +572,28 @@ def _status(uid, **fields):
         dp.set_upload(c, uid, **fields)
 
 
+ALIVE = "purchase_alive"      # store.LOCKS_WITH: the sign of life takes no lock of a kind (the job holds the history's in its writes)
+BUSY_TRIES = 3              # a job that waited too long for the store is read again from the start this many times, then failed
+_busy_tries = {}
+
+
 class _Beat(threading.Thread):
-    """A running job's sign of life every BEAT seconds, whatever step it is in."""
+    """A running job's sign of life every BEAT seconds, whatever step it is in: on a connection of its own (so it never
+    holds the pages' one), written with no lock of a kind (so it lands while the job itself holds that lock in a long write:
+    on the pages' connection it waited up to half a minute on the job's lock, and every page got Busy meanwhile)."""
 
     def __init__(self, uid):
         super().__init__(daemon=True, name=f"rightprice-upload-{uid}-alive")
         self.uid, self.stop = uid, threading.Event()
 
     def run(self):
-        while not self.stop.wait(BEAT):
-            try:
-                _status(self.uid, alive_at=_now())
-            except Exception:
-                pass
+        with store.own_connection("upload-alive"):
+            while not self.stop.wait(BEAT):
+                try:
+                    with store.get().tx(write=ALIVE) as c:
+                        dp.set_upload(c, self.uid, alive_at=_now())
+                except Exception:
+                    pass
 
 
 def run(uid):
@@ -605,6 +614,23 @@ def run(uid):
     beat.start()
     try:
         _load(st, uid)
+        _busy_tries.pop(uid, None)
+    except store.Busy as e:
+        # waited too long for another writer (WAIT_OWN), not a fault of the file: read again from the start (safe, as after
+        # a restart), a few times before it is called failed
+        tries = _busy_tries[uid] = _busy_tries.get(uid, 0) + 1
+        try:
+            if tries > BUSY_TRIES:
+                _busy_tries.pop(uid, None)
+                _status(uid, status="failed", error=f"The database stayed busy with other work; upload the file again. ({e})"[:2000],
+                        step="", finished_at=_now(), alive_at=_now())
+            else:
+                time.sleep(5)
+                with st.tx(write=STATUS) as c:
+                    c.run("UPDATE upload SET status = 'queued', runner = NULL, step = %s WHERE id = %s AND status = 'working'",
+                          ("The database was busy with other work: it is read again from the start", uid))
+        except store.StoreUnavailable:
+            pass
     except Exception as e:
         text = e.detail if isinstance(e, common.Refused) else f"{type(e).__name__}: {e}"
         text = st.scrub(text) if hasattr(st, "scrub") else text
