@@ -238,6 +238,16 @@ GP's answer S6-2 today's should-cost follows a fibre's scope where it holds a pr
   master's version and a fingerprint of those prices; with the defaults nothing changes, checked row by row); S6-3 CAI and
   the Textile Commissioner kept, off (GP switches them on for his own learning); S6-4 both a monthly market file and
   mills' prices. Recorded in docs/QUESTIONS_FOR_GP.md.
+- **Cold review of 78c816f (29 Nov), fixed with a check each:** a mills' price of any past month became today's rate
+  (now only a month not earlier than the rate master's rate date; history never moves today's cost); GST-only months
+  were used (now the rate master stands; the forecast's history prefers prices without GST too); the list's yarn
+  what-if and a yarn draft were overridden by the scope (now the what-if moves today's rate, scoped or not, and a copy
+  with its own figure keeps it); a fetched issuing certificate was trusted as a root (now used only if it is a CA's, in
+  date, signed the site's certificate and is signed by a trusted root, and the temporary file is deleted: so
+  eaindustry.nic.in, whose issuer YR1 hangs from ISRG Root YR, which certifi does not hold yet, is refused and the WPI is
+  read from its saved copy); a label in the chart's markup and tooltip is escaped, and the Excel report writes text, never
+  formulas; a keep is one transaction (a failed keep leaves the reading for review) and writes in batches; readings and
+  the training's watcher run on connections of their own (store.own_connection); the budget tool's description.
 - **Left as they are:** the budget's "previous" month uses a dated rate of that month where there is one, else today's
   rate moved back by the yarn's series; a yarn resting on the market file (data through Jun 2026) reaches only Jun
   2027; scope 2's API fetch goes through Bring in prices (its address is noted in Settings, not pre-filled there); the

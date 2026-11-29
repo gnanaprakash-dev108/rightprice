@@ -2873,8 +2873,21 @@ def forecast_checks(c, check):
     ck("CAI: Shankar-6 is Gujarat ICS-105, 29 mm, averaged over the days asked in the month: 62 months, Oct 2021 to Nov 2026",
        len(cai) == 62 and cai[0]["month"] == "2021-10" and cai[-1]["month"] == "2026-11" and all(p["detail"]["days"] for p in cai))
     leaf = open(os.path.join(HERE, "inputs", "public_sources", "eaindustry_leaf_certificate.der"), "rb").read()
-    ck("a site that sends its certificate without its issuer's (eaindustry.nic.in) is completed from the address its certificate names",
-       pi.issuer_address(leaf) == "http://yr1.i.lencr.org/")
+    import certifi
+    import warnings
+    from cryptography import x509 as _x509
+    inter = _x509.load_der_x509_certificate(open(os.path.join(HERE, "inputs", "public_sources", "letsencrypt_yr1_intermediate.der"), "rb").read())
+    leaf_c = _x509.load_der_x509_certificate(leaf)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        roots = open(certifi.where(), "rb").read()
+        ok_inter = [pi.intermediate_ok(inter, roots, leaf_c), pi.intermediate_ok(leaf_c, roots), pi.intermediate_ok(inter, roots + b"\n" + inter.public_bytes(
+            __import__("cryptography.hazmat.primitives.serialization", fromlist=["Encoding"]).Encoding.PEM), leaf_c)]
+    ck("a site that sends its certificate without its issuer's (eaindustry.nic.in): the issuer's address is read from its certificate, "
+       "and a fetched issuer is used only when it is a certificate authority's, in date, that signed the site's certificate and is "
+       "signed by a trusted root; Let's Encrypt's YR1 is signed by ISRG Root YR, which certifi does not hold yet, so it is refused "
+       "(the WPI is then read from its saved copy); a site's own certificate is refused; the fetched certificate is never itself a root",
+       pi.issuer_address(leaf) == "http://yr1.i.lencr.org/" and ok_inter == [False, False, False], str(ok_inter))
     # ---- GP's rule, on made-up series: a strongly seasonal price is better forecast by the same month last year; a random walk is not
     import math as _m
     import random as _r
@@ -2974,18 +2987,19 @@ def forecast_checks(c, check):
        rc1 == rc0 and ex_full() == ex0 and c.get("/api/yarn-data/settings").json()["today"] == [], str([k for k in rc0 if rc0[k] != rc1.get(k)][:5]))
     c.post("/api/yarn-data/settings", json={"fibres": {"cotton": {"scope": 3}}})
     ck("with cotton on our mills' prices and none typed, nothing changes either", snap(_ready_costs(c)) == rc0 and ex_full() == ex0)
-    c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [{"yarn_key": "Cotton 40S", "month": "2026-09", "rate": 340, "mill": "Old Mill"},
-                                                                     {"yarn_key": "Cotton 40S", "month": "2026-10", "rate": 362, "mill": "Check Mill A"},
-                                                                     {"yarn_key": "Cotton 40S", "month": "2026-10", "rate": 366, "mill": "Check Mill B"}]})
+    now_m = fr._this_month()
+    c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [{"yarn_key": "Cotton 40S", "month": fr._add(now_m, -1), "rate": 340, "mill": "Old Mill"},
+                                                                     {"yarn_key": "Cotton 40S", "month": now_m, "rate": 362, "mill": "Check Mill A"},
+                                                                     {"yarn_key": "Cotton 40S", "month": now_m, "rate": 366, "mill": "Check Mill B"}]})
     ex1 = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
     warp = next(u for u in ex1["rates_used"] if u["Item"] == "Warp yarn")
     rc2 = snap(_ready_costs(c))
     rows2 = {(r["source"], r["code"], r.get("id")): r for r in _ready_costs(c)["rows"]}
     uses40 = {k for k, r in rows2.items() if r.get("choices") and "Cotton 40S" in (r["choices"].get("Warp yarn"), r["choices"].get("Weft yarn"))}
     moved = {k for k in rc0 if rc0[k] != rc2.get(k)}
-    ck("with cotton on our mills' prices, Cotton 40S is costed today on the latest month's price (the average of Oct 2026's two, Rs 364), "
+    ck("with cotton on our mills' prices, Cotton 40S is costed today on the latest month's price (the average of this month's two, Rs 364), "
        "and Create cost says so per yarn; Right cost is worked out again: only rows on Cotton 40S move, and they do",
-       abs(warp["Value"] - 364) < 1e-9 and "Our mills' prices" in warp["Basis"] and "Oct 2026" in warp["Basis"] and ex1["total_per_m"] != ex0["total_per_m"]
+       abs(warp["Value"] - 364) < 1e-9 and "Our mills' prices" in warp["Basis"] and masters.month_label(now_m) in warp["Basis"] and ex1["total_per_m"] != ex0["total_per_m"]
        and moved and moved <= uses40, f"{warp} moved {len(moved)} of {len(uses40)} on Cotton 40S")
     log = c.get("/api/yarn-data/settings").json()["log"]
     c.post("/api/yarn-data/settings", json={"fibres": {"cotton": {"scope": 1}}})
@@ -2995,6 +3009,75 @@ def forecast_checks(c, check):
        str([k for k in rc0 if rc0[k] != rc3.get(k)][:5]))
     for r in c.get("/api/yarn-data/prices?scope=mills").json()["rows"]:
         c.post("/api/yarn-data/prices/remove", json={"id": r["id"]})
+    # ---- the cold review of 29 Nov: old prices, prices with GST, a what-if and a draft on top of today's rate
+    vis = next(r for r in c.get("/api/table/Yarn_Rates").json()["rows"] if r[0] == "Viscose 40/2")
+    vis_cols = c.get("/api/table/Yarn_Rates").json()["columns"]
+    vis_rate = vis[vis_cols.index("Rate Rs/kg")]
+    vsel = dict(masters.EXAMPLE_ROW, **{"Warp yarn": "Viscose 40/2", "Weft yarn": "Viscose 40/2"})
+    v0 = c.post("/api/cost", json=vsel).json()
+    vb = lambda res: next(u for u in res["rates_used"] if u["Item"] == "Warp yarn")
+    c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [{"yarn_key": "Viscose 40/2", "month": "2012-01", "rate": 60, "mill": "History"}]})
+    v1 = c.post("/api/cost", json=vsel).json()
+    ck("a mills' price older than the rate master's rate (Viscose 40/2, Jan 2012, Rs 60, typed as history) never moves today's cost: "
+       "the rate master's rate stands and the costing says why", v1["total_per_m"] == v0["total_per_m"] and vb(v1)["Value"] == vis_rate
+       and "older than the rate master's rate" in vb(v1)["Basis"], str(vb(v1)))
+    this_m = fr._this_month()
+    c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [{"yarn_key": "Viscose 40/2", "month": this_m, "rate": 330, "mill": "GST Mill", "gst": True}]})
+    v2 = c.post("/api/cost", json=vsel).json()
+    ck("a latest month with prices with GST only is not used (the rate master is without GST): its rate stands, and the costing says so",
+       v2["total_per_m"] == v0["total_per_m"] and "GST only" in vb(v2)["Basis"], str(vb(v2)))
+    c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [{"yarn_key": "Viscose 40/2", "month": this_m, "rate": 300, "mill": "Ex Mill"}]})
+    v3 = c.post("/api/cost", json=vsel).json()
+    mv = yd.month_values([{"series": "s", "month": "2026-10", "value": 100.0, "detail": {"gst": False}},
+                          {"series": "s", "month": "2026-10", "value": 118.0, "detail": {"gst": True}}])
+    ck("with a price without GST in the latest month it is today's rate (the one with GST left out, said); the forecast's history reads "
+       "a month the same way (without GST where it has both)", vb(v3)["Value"] == 300 and "with GST left out" in vb(v3)["Basis"]
+       and mv == {"s": {"2026-10": 100.0}}, str(vb(v3)))
+    lst = c.post("/api/list", json={"yarn_pct": {"Viscose 40/2": 10}})
+    m_now = rules_common.get_masters()
+    sim = dict(m_now)
+    yr_ = m_now["Yarn_Rates"].copy()
+    yr_.loc[yr_["Yarn key"] == "Viscose 40/2", "Rate Rs/kg"] = 300 * 1.1
+    sim["Yarn_Rates"] = yr_
+    draft = dict(m_now)
+    yd_ = m_now["Yarn_Rates"].copy()
+    yd_.loc[yd_["Yarn key"] == "Viscose 40/2", "Rate Rs/kg"] = 333.0
+    draft["Yarn_Rates"] = yd_
+    ck("a yarn what-if moves today's rate, the scope's where it gives one (Rs 300 + 10% = Rs 330), and a copy of the rate master with "
+       "a yarn's own figure (a mill cost sheet's draft) is costed on that figure, never overridden by the scope",
+       lst.status_code == 200 and vb(masters.cost(dict(vsel), sim))["Value"] == 330.0 and vb(masters.cost(dict(vsel), draft))["Value"] == 333.0,
+       str([vb(masters.cost(dict(vsel), sim))["Value"], vb(masters.cost(dict(vsel), draft))["Value"]]))
+    for r in c.get("/api/yarn-data/prices?scope=mills").json()["rows"]:
+        c.post("/api/yarn-data/prices/remove", json={"id": r["id"]})
+    ck("with those prices taken out, the Viscose fabric costs as before", c.post("/api/cost", json=vsel).json()["total_per_m"] == v0["total_per_m"])
+    # a keep is one transaction: a reading kept, or a failed keep left waiting for review
+    rk = read("worldbank")
+    import data_yarn as _dy
+    n_before = len(_dy.points(include_removed=True))
+    bad_pts = [dict(p) for p in (_dy.fetch(rk["id"])["result"]["points"][:3])] + [{"series": "wb.cotton_a", "month": "2099-01", "value": "not a number"}]
+    try:
+        _dy.keep_points("worldbank", bad_pts, {}, "check", fetch_id=rk["id"])
+        failed = False
+    except Exception:
+        failed = True
+    ck("keeping a reading is one transaction: a keep that fails writes nothing and leaves the reading waiting for review (kept later), "
+       "and a reading kept already is not kept twice",
+       failed and _dy.fetch(rk["id"])["status"] == "review" and len(_dy.points(include_removed=True)) == n_before
+       and c.post("/api/yarn-data/keep", json={"fetch_id": rk["id"]}).status_code == 200
+       and _dy.keep_points("worldbank", bad_pts[:1], {}, "check", fetch_id=rk["id"]) is None)
+    # the report as Excel writes every text as text: a name that starts with '=' is never a formula
+    real = fr.report
+    try:
+        fr.report = lambda: dict(real(), summary="=1+1", disagree=[{"label": "=HYPERLINK(\"http://x\")"}])
+        book_x = __import__("openpyxl").load_workbook(io.BytesIO(fr.report_xlsx().data))
+    finally:
+        fr.report = real
+    cells = [cl for ws in book_x.worksheets for row in ws.iter_rows() for cl in row if cl.value is not None]
+    ck("the report as Excel writes a name that starts with '=' as text, never a formula", cells and not [cl for cl in cells if cl.data_type == "f"]
+       and any(cl.value == "=1+1" for cl in cells))
+    js = open(os.path.join(HERE, "web", "pages", "forecast.js"), encoding="utf8").read()
+    ck("the forecast page escapes a series' label and unit before they go into the chart's markup and its tooltip (a price site's name is free text)",
+       "${esc(label)}" in js and "${esc(unit)}" in js and "${esc(unit)}</b>" in js and "${label}" not in js and "${unit}" not in js)
     # ---- today's costing unchanged
     ck("nothing of it changes today's costing: Qlty-1 costs the same, the rate master is not saved again, its yarn rates are as they were",
        c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] == before["cost"] and store.get().version("rates") == before["rates"]

@@ -244,8 +244,14 @@ def resolve(sel, masters, on=None, dated=None):
         basis = "Typed override"
         if rate is None:
             rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
-            if key in scoped:           # today's rate from the scope chosen for the yarn's fibre (stage 6)
-                rate, basis = float(scoped[key]["rate"]), scoped[key]["basis"]
+            hit = scoped.get(key)
+            # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose
+            # rate for this yarn was changed (a what-if, a mill cost sheet's draft) is costed on its own figure
+            if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
+                if hit.get("rate") is not None:
+                    rate, basis = float(hit["rate"]), hit["basis"]
+                else:
+                    basis = f"{basis}; {hit['note']}"
             today_rate = rate
             if month is not None:           # a costing on a date: the dated rate of that month, where there is one
                 hit = (dated.get(key) or {}).get(month)

@@ -6,8 +6,10 @@
   view. As built.
 - **S6-2. Today's should-cost follows the scope: yes** ("should cost to be linked to setting selection"; GP's own
   request, so rule 2 holds). Built: for each yarn, today's rate is the scope's latest price in rupees a kilo where the
-  scope holds one (scope 3: the latest month of our mills' prices, their average that month, prices without GST where
-  the month has both; scope 2: the latest month brought in from the chosen site), else the rate master's rate (scope 1
+  scope holds one (scope 3: the latest month of our mills' prices, the average of its prices without GST; scope 2: the
+  latest month brought in from the chosen site; only when that month is not earlier than the rate master's own rate
+  date for the yarn, the last two months when it has none, so history typed for the forecast never moves today's cost,
+  and only from prices without GST: otherwise the rate master stands and the costing says why; cold review, 29 Nov), else the rate master's rate (scope 1
   gives indices and US dollars, no sourced rupees-a-kilo level, so the rate master stands). A dated rate of an order's
   month still comes first for that order. Every costing names the source and month per yarn (Create cost, the list,
   Right cost, verdicts, briefs, alerts, supplier pages, the dashboard's live panels; Settings lists the yarns it applies

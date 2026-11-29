@@ -93,7 +93,8 @@ def start(why="asked for", who="", quiet=False, queued=False):
             data_yarn.set_run(rid, done=True, status="failed", finished_at=data_yarn.now(), error=f"Could not start the training: {e}")
             raise common.Refused(500, f"The training could not be started: {e}")
         _job["proc"] = p
-        threading.Thread(target=_watch, args=(rid, p), daemon=True, name=f"rightprice-forecast-{rid}").start()
+        import store
+        threading.Thread(target=store.in_own("forecast-watch", _watch), args=(rid, p), daemon=True, name=f"rightprice-forecast-{rid}").start()
     return {"run_id": rid, "already": False}
 
 
@@ -253,10 +254,8 @@ def _value_at(res_s, history, month):
 
 
 def _history(series_keys):
-    out = {}
-    for p in data_yarn.points(series=series_keys):
-        out.setdefault(p["series"], {}).setdefault(p["month"], []).append(p["value"])
-    return {s: {m: sum(v) / len(v) for m, v in ms.items()} for s, ms in out.items()}
+    """The months held of these series, as the training reads them (yarn_data.month_values: without GST where a month has both)."""
+    return yarn_data.month_values(data_yarn.points(series=series_keys))
 
 
 def yarn_view(run=None):
@@ -276,7 +275,7 @@ def yarn_view(run=None):
         key, fibre = str(r["Yarn key"]), yarn_data.fibre_of(r["Blend"])
         scope, site = yarn_data.scope_of(fibre, st)
         cands = candidates(key, r["Blend"], r["Count"], fibre, scope, site, meta)
-        hit = scoped.get(key)
+        hit = scoped.get(key) if (scoped.get(key) or {}).get("rate") is not None else None
         pairs.append((key, hit["rate"] if hit else float(r["Rate Rs/kg"]), hit["basis"] if hit else str(r["Basis"]), fibre, scope, site, cands))
     pairs.append((RAW_COTTON, None, "", "cotton", yarn_data.scope_of("cotton", st)[0], "", raw_cotton_candidates()))
     hist = _history({s for p in pairs for s, _ in p[6]})
@@ -333,6 +332,10 @@ def page():
             "yarns": yarn_view(run) if run else yarn_view({}), "series": sorted(series, key=lambda s: s["label"]),
             "too_short": res.get("too_short") or [], "origins": res.get("origins"), "backtest_from": res.get("backtest_from"),
             "drivers": res.get("drivers"), "features": res.get("features"), "seconds": res.get("seconds"),
+            "caveats": ("Two limits of the backtest, said plainly: the wholesale price index's recent months are provisional and "
+                        "revised later, and the backtest uses the index as revised now, not as it was first published; and GP's rule "
+                        "picks a model from the same backtest that measures it (with four models the chance of one passing by luck "
+                        "is small, and none passes today)."),
             "note": ("A forecast never changes a rate or a verdict: it shows only on this page and the Budget view. Today's "
                      "should-cost follows each fibre's scope where the scope holds a price in rupees a kilo (our mills' prices, "
                      "a price site's; GP, 29 Nov 2026), else the rate master's rate; the rate master itself is never changed.")}
@@ -565,7 +568,8 @@ def report_xlsx():
               "Why that series": y["reference_why"] or "", "Data through": y["data_through"] or "", "Model": y["model_label"], "Why": y["why"],
               **{f"{masters.month_label(f['month'])} Rs/kg": f.get("rate") for f in y["forecast"]}} for y in r["yarns"]]
     buf = io.BytesIO()
-    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+    # every text is written as text: a series' or a site's name that starts with '=' is never taken for a formula
+    with pd.ExcelWriter(buf, engine="xlsxwriter", engine_kwargs={"options": {"strings_to_formulas": False, "strings_to_urls": False}}) as xw:
         pd.DataFrame([{"": r["summary"]}, {"": r["rule"]}, {"": REF_RULE}]).to_excel(xw, sheet_name="About", index=False)
         pd.DataFrame(rows).to_excel(xw, sheet_name="Backtest", index=False)
         pd.DataFrame(r["disagree"] or [{"label": "No model disagrees with the baseline by 5% or more a year ahead"}]).to_excel(xw, sheet_name="Disagreements", index=False)
