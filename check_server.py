@@ -4666,7 +4666,7 @@ def background_lock_checks(check, kind, s):
           f"of it is told Busy (503) within the wait, never a raw database error (500)",
           isinstance(e, store.Busy) and out["write_s"] <= s.wait + 1 and not isinstance(out["read"], Exception) and out["read_s"] < 1,
           f"write: {type(e).__module__}.{type(e).__name__} after {out['write_s']:.1f} s; read: {out['read']!r} after {out['read_s']:.2f} s")
-    s.wait = store.SqlStore.WAIT
+    s.wait = None          # back to WAIT
     # the other way round: a page holds the lock a moment; the job's write waits its turn and is made
     got = {}
 
