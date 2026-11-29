@@ -413,6 +413,11 @@ def today_rates():
             return _today["val"]
     if not data_yarn.available():
         return {}
+    import store
+    if not getattr(store.get(), "started", True):
+        # the database is still being made ready (the files copied in and checked, costing every list row on the rate
+        # master as the files did): no price of a scope can be held yet, and asking the database would wait on its start
+        return {}
     key = (data_yarn.version("yarndata"), store_rates_version())
     with _today_lock:
         if _today["key"] == key:
