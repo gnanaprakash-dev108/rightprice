@@ -324,7 +324,7 @@ class SqlStore:
         self._lock, self._conn, self.imported, self._secret = threading.RLock(), None, None, ""
         self.error, self.refused, self._tried, self._starter, self._unreadable = None, False, time.monotonic(), None, False
         self.kind, self.path, self._pg = "postgres" if url.startswith(("postgresql://", "postgres://")) else "sqlite", None, {}
-        self.started, self.wait = not start, self.WAIT
+        self.started, self._wait = not start, None
         try:
             self._parse(url)
         except Refusal as e:
@@ -455,6 +455,15 @@ class SqlStore:
         if not self.started:
             raise (Refusal if self.refused else StoreUnavailable)(
                 self.error or "The database is being made ready (tables added, or the files copied in): try again in a moment")
+
+    @property
+    def wait(self):
+        """Seconds a transaction waits in all: WAIT (as the class or this store says it now), or what own_connection set."""
+        return self.WAIT if self._wait is None else self._wait
+
+    @wait.setter
+    def wait(self, v):
+        self._wait = v
 
     def _waited(self, e):
         """Whether this error is a wait for another writer that ran out (the connection is fine)."""
