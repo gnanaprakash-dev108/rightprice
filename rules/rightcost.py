@@ -58,7 +58,7 @@ def _pilot_briefs(rows, key, start=True):
                 return None             # the one running takes this up when it ends
             _briefs["running"] = True
         try:
-            threading.Thread(target=_work_briefs, daemon=True, name="rightprice-purchase-order-verdicts").start()
+            threading.Thread(target=store.in_own("verdicts", _work_briefs), daemon=True, name="rightprice-purchase-order-verdicts").start()
         except Exception:
             with _briefs_lock:
                 _briefs["running"] = False
@@ -97,8 +97,9 @@ def _verdicts(rows):
     months, table = dated.order_months(), data_dated.table()
     last_m, last_table, last = _costed["hit"]
     last = last if last_m is m and last_table == table else {}
-    now = {}
+    now, give_way = {}, common.GiveWay()
     for r in rows:
+        give_way()
         om = months.get(str(r["code"]))
         try:
             on = (json.dumps(r["choices"], sort_keys=True, default=str), om["month"] if om else None)
@@ -129,6 +130,12 @@ STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask bre
 
 
 def costs():
+    """Right cost (_costs), each kind's version read once for the whole answer (store.same_versions)."""
+    with store.same_versions():
+        return _costs()
+
+
+def _costs():
     """Right cost: every purchase-order fabric of the pilot (1,696), costed on the rates in use (the order month's dated yarn
     rate where there is one) and worked out again at every rate edit or applied cost-sheet draft (GP, 28 Nov 2026), plus the rows of the fabric list,
     each with what the list page shows and the choices to open it in Cost a fabric. Read-only."""
@@ -255,7 +262,8 @@ def costs():
         if r["source"] == "Purchase orders":
             g = groups.get(str(r["code"])) or {}
             r["fab_group"], r["fab_group_name"] = g.get("code"), g.get("name") or g.get("why")
-    fresh = purchases.rows_up_to_date(pkey)     # the purchase-order rows are worked out again in the background after a change
+    with store.same_versions(False):            # what is held now, not at the answer's start
+        fresh = purchases.rows_up_to_date(pkey)     # the purchase-order rows are worked out again in the background after a change
     val = {"rows": out, "ready": verdicts is not None and fresh, "updating": not fresh, "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
                                     "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}
     if verdicts is None and fresh and _pilot_briefs(po_rows, bkey) is not None:

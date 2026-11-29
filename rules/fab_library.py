@@ -339,7 +339,7 @@ def _kick():
     with _jobs_lock:
         t = _jobs["thread"]
         if t is None or not t.is_alive():
-            t = threading.Thread(target=_worker, daemon=True, name="rightprice-fab-library")
+            t = threading.Thread(target=store.in_own("library", _worker), daemon=True, name="rightprice-fab-library")
             _jobs["thread"] = t
             t.start()
 
@@ -597,7 +597,7 @@ def _regroup_if_left():
 
 def resume_at_start():
     _resume_quietly()
-    threading.Thread(target=_regroup_if_left, daemon=True, name="rightprice-fab-library-regroup").start()
+    threading.Thread(target=store.in_own("library", _regroup_if_left), daemon=True, name="rightprice-fab-library-regroup").start()
     later = threading.Timer(STALE + 10, _resume_quietly)
     later.daemon = True
     later.start()
