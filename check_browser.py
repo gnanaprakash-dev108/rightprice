@@ -93,7 +93,9 @@ NEEDS = {"dashboard": "page:dashboard", "pilot": "page:pilot", "yarn": "page:pri
          "ratecard": "page:prices", "settings": "page:prices", "costsheets": "page:costsheets", "intake": "do:edit_rates",
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
          "cost": "page:cost", "compare": "page:cost", "bulk": "page:list", "pack": "page:pack",
-         "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files"}         # stage 2 (web/purchases.js)
+         "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/purchases.js)
+         "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
+         "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
 # what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
 OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)).filter(x => !x.startsWith('lib/')),
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
@@ -1045,7 +1047,7 @@ def main():
                     if addr == "dashboard":
                         page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                         menus = set(page.evaluate(OFFERED))
-                        want = {a for a in ["dashboard", "pilot", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "cost", "bulk", "compare", "pack"] if may(a)}
+                        want = {a for a in ["dashboard", "pilot", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "forecast", "budget", "cost", "bulk", "compare", "pack"] if may(a)}
                         if menus != want:
                             wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                 page.context.close()
