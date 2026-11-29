@@ -324,7 +324,10 @@ def keep(payload: dict, who: str = ""):
     """Keep a reading's figures (each series and month it gives takes the place of the one held from that source, which
     is kept, marked replaced), then train the forecast again."""
     _need_db()
-    fid = int(payload.get("fetch_id") or 0)
+    try:
+        fid = int(payload.get("fetch_id") or 0)
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Say which reading (its id)")
     f = data_yarn.fetch(fid)
     if f is None:
         raise common.Refused(404, "There is no such reading")
@@ -343,7 +346,10 @@ def keep(payload: dict, who: str = ""):
 
 def discard(payload: dict, who: str = ""):
     _need_db()
-    fid = int(payload.get("fetch_id") or 0)
+    try:
+        fid = int(payload.get("fetch_id") or 0)
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Say which reading (its id)")
     if not data_yarn.decide_fetch(fid, "discarded", who):
         raise common.Refused(409, "Only a reading waiting for review can be discarded")
     return {"discarded": fid}
@@ -417,7 +423,11 @@ def add_prices(payload: dict, who: str = ""):
 
 def remove_price(payload: dict, who: str = ""):
     _need_db()
-    n = data_yarn.remove_point(payload.get("id"), who, sorted(SCOPE_SOURCES))
+    try:
+        pid = int(payload.get("id"))
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Say which price to remove (its id)")
+    n = data_yarn.remove_point(pid, who, sorted(SCOPE_SOURCES))
     if not n:
         raise common.Refused(404, "That price is not there (removed already, or not one of our mills' or a site's)")
     from rules import forecast

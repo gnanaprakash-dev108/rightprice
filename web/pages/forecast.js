@@ -66,7 +66,14 @@
           try { await postJSON("/api/forecast/train", {}); toast("Training started in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
         } }, st.training ? "Training…" : "Train again") : null),
       st.runs.some(r => r.status === "failed") && st.runs[0].status === "failed" ? note(`The last training failed: ${st.runs[0].error || "it stopped"}`, "err") : null);
-    if (st.training) setTimeout(() => { if (ctx.root && ctx.root.isConnected && location.hash.startsWith("#forecast")) ctx.reload(); }, 5000);
+    if (st.training) {         // the training runs in the background: ask how it is going, and draw the page again once it ends
+      const poll = async () => {
+        if (!(ctx.root && ctx.root.isConnected && location.hash.startsWith("#forecast"))) return;
+        try { if (!(await getJSON("/api/forecast/status")).training) return ctx.reload(); } catch (e) { /* asked again */ }
+        setTimeout(poll, 5000);
+      };
+      setTimeout(poll, 5000);
+    }
     const chips = h("div", { class: "chips", role: "tablist", "aria-label": "Yarn forecast" }, TABS.map(([id, label]) =>
       h("a", { class: "chip", role: "tab", href: "#forecast/" + id, "aria-selected": String(id === tab) }, label)));
     const body = h("div", { class: "yf-body" });

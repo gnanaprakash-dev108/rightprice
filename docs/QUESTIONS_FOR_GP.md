@@ -1,5 +1,21 @@
 # Questions for GP
 
+## Asked 29 Nov 2026, stage 6 (yarn forecast and budget): built one way meanwhile, each can be changed
+
+- **S6-1. What a fibre's scope sets: the movement or the price level?** Built: (a) the scope's series sets only the
+  movement, applied to today's rate in the rate master (so "current" is today's should-cost and the budget moves only
+  with the forecast). Other options: (b) the scope's own latest price is the level (our mills' Rs 330 replaces the rate
+  master's Rs 345 in the budget); (c) both shown side by side. Recommendation: (a).
+- **S6-2. Today's should-cost and the scope setting.** Built: the setting applies to the Yarn forecast and Budget only;
+  today's should-cost, Right cost and every verdict stay on the rate master (rule 2). Options: (a) as built; (b) let
+  scope 3 (our mills' prices) feed today's costing too, as a proposal GP applies. Recommendation: (a).
+- **S6-3. CAI and the Textile Commissioner.** Off (your decision). Their data does not change the result today (no model
+  passes your rule with them on either). Options: (a) write to the Textile Commissioner for permission (with the credit)
+  and to CAI for consent, then turn them on; (b) keep both off; (c) turn on the Textile Commissioner only after asking.
+  Recommendation: (a), the Textile Commissioner first (its yarn table is the only free count-by-count cotton series).
+- **S6-4. Newer data.** The market file ends Jun 2026, so a yarn resting on it reaches only Jun 2027. Options: (a) send
+  the newer market file monthly; (b) type mills' prices each month; (c) both. Recommendation: (c).
+
 ## Answered 28 Nov 2026 (the AI assistant, MCP)
 
 - Switching off an admin, or taking Admin away: **stays with a person**. The assistant is refused it, so the admins

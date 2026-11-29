@@ -655,6 +655,8 @@ def main():
         check("Unknown file type refused", c.post("/api/intake/file", files={"file": ("x.exe", io.BytesIO(b"x"))}).status_code == 400)
         stage5 = dated_checks(c, check)         # (called first: `ok &= f()` would read ok before f could clear it)
         ok &= stage5
+        stage6 = forecast_checks(c, check)      # stage 6: the yarn forecast and the budget view
+        ok &= stage6
         stage2_checks(c, check)         # stage 2: purchase history and Fab groups (last: it loads purchase files)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
@@ -2074,6 +2076,205 @@ def dated_checks(c, check):
 
 
 # ===================================================================== stage 3: users, roles and permissions
+def _wait(c, path, until, limit=600, step=1.0):
+    """Ask an address until its answer passes until(answer) (a background job); the last answer."""
+    t0 = time.time()
+    while True:
+        a = c.get(path).json()
+        if until(a) or time.time() - t0 > limit:
+            return a
+        time.sleep(step)
+
+
+def forecast_checks(c, check):
+    """Stage 6 (GP's decision, 29 Nov 2026): yarn prices a year ahead, for budgeting. The public sources read from the copies
+    saved with the code (inputs/public_sources/) exactly as from the web, into a review table, kept only when kept; the
+    switches (CAI and the Textile Commissioner off until GP turns them on); the models' backtest and GP's rule; each yarn's
+    reference and its months ahead; the budget view; our mills' prices; and that nothing of it changes today's costing.
+    In the database only: on the files every address says so. The figures typed here are made up for the checks."""
+    import data_yarn
+    import forecast as fc
+    import store
+    import yarn_sources as ys
+    import price_import as pi
+    from rules import forecast as fr, yarn_data as yd
+    good = True
+
+    def ck(name, cond, detail=""):
+        nonlocal good
+        good &= bool(cond)
+        check("Yarn forecast: " + name, cond, detail)
+    # ---- the readers, on the saved copies (the same functions a reading from the web runs)
+    wb, wbm, _ = ys.read_saved("worldbank")
+    wpi, wpim, _ = ys.read_saved("wpi")
+    note, notem, _ = ys.read_saved("txc_note")
+    lint, lintm, _ = ys.read_saved("txc_lint")
+    cai, caim, _ = ys.read_saved("cai")
+    val = lambda pts, s, m: next((p["value"] for p in pts if p["series"] == s and p["month"] == m), None)
+    ck("the World Bank workbook gives the Cotton A Index and Brent monthly from Jan 2010 (no earlier) to Oct 2026, with their units",
+       {p["series"] for p in wb} == {"wb.cotton_a", "wb.brent"} and min(p["month"] for p in wb) == "2010-01" and max(p["month"] for p in wb) == "2026-10"
+       and val(wb, "wb.cotton_a", "2026-10") == 2.0 and wbm["wb.cotton_a"]["unit"] == "US$ /kg" and wbm["wb.brent"]["kind"] == "driver")
+    ck("the WPI's two bases are linked: 11 item series, cotton yarn from Apr 2012 to Oct 2026 on the 2022-23 base, the older months "
+       "times the item's own linking factor (said), the blended yarns from Apr 2023 only",
+       len(wpim) == 11 and min(p["month"] for p in wpi if p["series"] == "wpi.cotton_yarn") == "2012-04"
+       and val(wpi, "wpi.cotton_yarn", "2026-10") == 98.5 and "times" in wpim["wpi.cotton_yarn"]["note"]
+       and min(p["month"] for p in wpi if p["series"] == "wpi.pc_yarn") == "2023-04", str({k: v.get("note") for k, v in list(wpim.items())[:2]}))
+    ck("the Textile Commissioner's note is read table by table: cone combed 40s, Coimbatore, Rs 270 in Jan 2021 and Rs 405 in Feb 2022; "
+       "the last row of a table read where it stops short (Ahmedabad 40s, Jun 2025, Rs 278); hosiery yarn kept apart",
+       val(note, "txc.cone.coimbatore.40s", "2021-01") == 270 and val(note, "txc.cone.coimbatore.40s", "2022-02") == 405
+       and val(note, "txc.cone.ahmedabad.40s", "2025-06") == 278 and "txc.hosiery.coimbatore.30s" in notem and len(notem) == 19, str(len(notem)))
+    ck("the lint cotton workbook: Shankar-6 by season, October 2018 (season 2018-19) Rs 12,990 a quintal, Jan 2019 Rs 12,048",
+       val(lint, "txc.lint.s_6", "2018-10") == 12990 and val(lint, "txc.lint.s_6", "2019-01") == 12048 and lintm["txc.lint.s_6"]["unit"] == "Rs/quintal")
+    ck("CAI: Shankar-6 is Gujarat ICS-105, 29 mm, averaged over the days asked in the month: 62 months, Oct 2021 to Nov 2026",
+       len(cai) == 62 and cai[0]["month"] == "2021-10" and cai[-1]["month"] == "2026-11" and all(p["detail"]["days"] for p in cai))
+    leaf = open(os.path.join(HERE, "inputs", "public_sources", "eaindustry_leaf_certificate.der"), "rb").read()
+    ck("a site that sends its certificate without its issuer's (eaindustry.nic.in) is completed from the address its certificate names",
+       pi.issuer_address(leaf) == "http://yr1.i.lencr.org/")
+    # ---- GP's rule, on made-up series: a strongly seasonal price is better forecast by the same month last year; a random walk is not
+    import math as _m
+    import random as _r
+    rnd = _r.Random(6)
+    months = [f"{2010 + k // 12}-{k % 12 + 1:02d}" for k in range(180)]
+    walk, x = {}, 100.0
+    for mo in months:
+        x *= _m.exp(rnd.gauss(0, 0.03))
+        walk[mo] = x
+    seas = {mo: 100 * (1 + 0.25 * _m.sin(2 * _m.pi * k / 12)) * _m.exp(rnd.gauss(0, 0.01)) for k, mo in enumerate(months)}
+    meta = {"t.walk": {"label": "walk", "unit": "Rs/kg", "fibre": "cotton", "kind": "price"},
+            "t.seas": {"label": "seasonal", "unit": "Rs/kg", "fibre": "cotton", "kind": "price"},
+            "t.short": {"label": "short", "unit": "Rs/kg", "fibre": "cotton", "kind": "price"}}
+    rr = fc.run({"t.walk": walk, "t.seas": seas, "t.short": {mo: 100.0 for mo in months[-20:]}}, meta, stride=3)
+    w, sz = rr["series"]["t.walk"], rr["series"]["t.seas"]
+    rule_ok = all((s["chosen"] == "naive") or (s["models"][s["chosen"]]["gain"] >= 2 and s["models"][s["chosen"]]["ci"][0] > 0
+                                              and s["models"][s["chosen"]]["origins"] >= 12) for s in rr["series"].values())
+    ck("GP's rule on made-up series: a seasonal price takes the model that wins by at least 2 points with the 95% interval above zero; a "
+       "random walk stays 'price stays as today' and says why; a series of 20 months is not forecast; every forecast has its interval",
+       sz["chosen"] != "naive" and w["chosen"] == "naive" and w["why"].startswith("Price stays as today") and rule_ok and "t.short" in rr["too_short"]
+       and all(f["lo"] is not None and f["lo"] <= f["value"] <= f["hi"] for f in sz["forecast"]),
+       f"{sz['chosen']} {sz['models'][sz['chosen']]} | {w['why'][:120]}")
+    if STORE == "files":
+        bad = [(p, r.status_code) for p, r in ((p, c.get(p)) for p in ("/api/forecast", "/api/yarn-data", "/api/yarn-data/settings", "/api/budget/choices", "/api/forecast/report"))
+               if r.status_code != 503 or "DATABASE_URL" not in r.json()["detail"]]
+        bad += [(p, r.status_code) for p, r in ((p, c.post(p, json=b)) for p, b in (("/api/yarn-data/fetch", {"source": "worldbank"}), ("/api/forecast/train", {}),
+                                                                                     ("/api/budget", {"codes": ["x"]})))
+                if r.status_code != 503]
+        ck("on the files every address of the forecast says plainly it needs a database (503); today's costing is as it was", not bad, str(bad))
+        return good
+    # ---- the settings: GP's defaults
+    st = c.get("/api/yarn-data/settings").json()
+    on = {x["id"]: x["on"] for x in st["sources"]}
+    ck("GP's defaults: CAI and the Textile Commissioner's two sources are off, each saying why; the others on; cotton takes RightPrice's "
+       "combined dataset, every other fibre our mills' prices",
+       on == {"worldbank": True, "wpi": True, "txc_note": False, "txc_lint": False, "cai": False, "market_file": True, "rate_master_cotton": True}
+       and all("GP" in x["why_off"] for x in st["sources"] if not x["on"]) and {f["fibre"]: f["scope"] for f in st["fibres"]} ==
+       {"cotton": 1, "polyester": 3, "linen": 3, "viscose": 3, "wool": 3, "others": 3})
+    before = {"cost": c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"], "rates": store.get().version("rates"),
+              "yarn": c.get("/api/table/Yarn_Rates").json()}
+    off = c.post("/api/yarn-data/fetch", json={"source": "cai", "how": "saved copy"})
+    ck("a source that is off is not read (409, saying why); nothing is recorded", off.status_code == 409 and "personal, non-commercial" in off.json()["detail"]
+       and not data_yarn.fetches())
+    # ---- reading into review, keeping
+    def read(source, how="saved copy"):
+        r = c.post("/api/yarn-data/fetch", json={"source": source, "how": how}).json()
+        return _wait(c, f"/api/yarn-data/fetch/{r['fetch_id']}", lambda a: a["status"] != "reading", 300, 0.3)
+    rv = read("worldbank")
+    ck("a reading of the World Bank's saved copy waits for review: 2 series, 404 new figures, nothing kept yet, where it is from said",
+       rv["status"] == "review" and rv["counts"] == {"new": 404, "changed": 0, "same": 0} and not data_yarn.points()
+       and rv["about"]["files"][0]["taken"] == "2026-11-29", str(rv)[:300])
+    kp = c.post("/api/yarn-data/keep", json={"fetch_id": rv["id"]}).json()
+    again = c.post("/api/yarn-data/keep", json={"fetch_id": rv["id"]})
+    ck("kept: 404 figures, a training started by the new data; kept twice is refused", kp["kept"] == 404 and kp["training"] and again.status_code == 409, str(kp))
+    for src in ("wpi", "market_file", "rate_master_cotton"):
+        r = read(src)
+        c.post("/api/yarn-data/keep", json={"fetch_id": r["id"]})
+    rv2 = read("worldbank")
+    k2 = c.post("/api/yarn-data/keep", json={"fetch_id": rv2["id"]}).json()
+    ds = read("wpi")
+    dd = c.post("/api/yarn-data/discard", json={"fetch_id": ds["id"]})
+    ck("read again, the same figures are said to be the same and keeping them adds nothing and starts no training; a reading can be "
+       "discarded (and then not kept)",
+       rv2["counts"] == {"new": 0, "changed": 0, "same": 404} and k2["kept"] == 0 and k2["training"] is None and dd.status_code == 200
+       and c.post("/api/yarn-data/keep", json={"fetch_id": ds["id"]}).status_code == 409, str(k2))
+    # ---- training: in the background, stored with when, on data through which month, and its backtest
+    stt = _wait(c, "/api/forecast/status", lambda a: not a["training"], 1200, 2)
+    pg = c.get("/api/forecast").json()
+    res = data_yarn.run(None)["result"]
+    rule_ok = all((s["chosen"] == "naive" and s["why"].startswith("Price stays as today")) or
+                  (s["models"][s["chosen"]]["gain"] >= 2 and s["models"][s["chosen"]]["ci"][0] > 0) for s in res["series"].values())
+    ck("trainings ran in the background and are stored: when, why, data through Oct 2026, every series' backtest of the four models on "
+       "rolling origins from Jan 2014, GP's rule followed for each; every yarn of the yarn master on the page with 12 months ahead",
+       stt["runs"][0]["status"] == "done" and pg["run"]["data_through"] == "2026-10" and res["backtest_from"] == "2014-01"
+       and len(res["series"]) >= 25 and rule_ok and all(set(s["models"]) == set(fc.MODELS) for s in res["series"].values())
+       and len(pg["yarns"]) == len(before["yarn"]["rows"]) + 1 and all(len(y["forecast"]) == 12 for y in pg["yarns"] if y["today"] is not None),
+       str([(r["status"], r.get("error")) for r in stt["runs"]][:4]))
+    y = {v["yarn"]: v for v in pg["yarns"]}
+    c40, pol, lin = y["Cotton 40S"], y["Polyester 75D"], y["Linen 40 Lea"]
+    ck("each yarn says what it rests on: Cotton 40S on a cotton series of RightPrice's combined dataset (scope 1); Polyester 75D and Linen "
+       "on our mills' prices (scope 3, GP's default), with none held their price stays as today and says so",
+       c40["scope"] == 1 and c40["reference"] in ("mkt.cotton_yarn_cotton_40_s_semi_combed_mu_spin_a", "wpi.cotton_yarn") and c40["data_through"]
+       and pol["scope"] == 3 and pol["reference"] is None and all(f["rate"] == pol["today"] for f in pol["forecast"]) and "Price stays as today" in pol["why"]
+       and lin["reference"] is None, str({k: (v["reference"], v["why"][:60]) for k, v in (("c40", c40), ("pol", pol))}))
+    f6 = next(f for f in c40["forecast"] if f.get("ratio") is not None)
+    ck("a yarn's rate ahead is today's rate times its series' movement, with the interval", abs(f6["rate"] - round(c40["today"] * f6["ratio"], 2)) < 0.011
+       and (f6["lo"] is None or f6["lo"] <= f6["rate"] <= f6["hi"]), str(f6))
+    # ---- today's costing unchanged
+    ck("nothing of it changes today's costing: Qlty-1 costs the same, the rate master is not saved again, its yarn rates are as they were",
+       c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] == before["cost"] and store.get().version("rates") == before["rates"]
+       and c.get("/api/table/Yarn_Rates").json() == before["yarn"])
+    # ---- the budget view
+    rows = _ready_costs(c)["rows"]
+    pick = [r for r in rows if r["source"] == "Purchase orders" and r["choices"]][:4]
+    month = fr._add(fr._this_month(), 6)
+    b = c.post("/api/budget", json={"codes": [r["code"] for r in pick], "month": month}).json()
+    m_ = rules_common.get_masters()
+    cur = {r["code"]: round(masters.cost(dict(r["choices"]), m_)["total_per_m"], 2) for r in pick}
+    ck("the budget view costs the fabrics on a year ago, today and six months ahead: today's figure is today's should-cost; a yarn whose "
+       "price stays as today gives the same figure ahead, and every figure names the yarn prices it rests on",
+       len(b["rows"]) == len({r["code"] for r in pick}) and all(abs(r["current"] - cur[r["code"]]) < 0.011 for r in b["rows"])
+       and all(r["rests_on"]["predicted"] and r["rests_on"]["previous"] for r in b["rows"]) and b["month"] == month
+       and all((abs(r["predicted"] - r["current"]) < 0.011) == all(y[k]["forecast"][5]["ratio"] in (1.0, None) for k in {r["warp"], r["weft"]}) for r in b["rows"]),
+       json.dumps(b["rows"][:1])[:400])
+    refused = [c.post("/api/budget", json={"codes": [pick[0]["code"]], "month": fr._add(fr._this_month(), 13)}).status_code,
+               c.post("/api/budget", json={"month": month}).status_code, c.post("/api/budget", json={"codes": ["NOT-A-CODE"], "month": month}).status_code]
+    ck("the budget view refuses a month beyond 12 ahead, no fabrics, or fabrics Right cost does not have", refused == [400, 400, 404], str(refused))
+    # ---- our mills' prices and the settings
+    add = c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [{"yarn_key": "Polyester 75D", "month": "2026-10", "rate": 151, "mill": "Check Mill"}]})
+    bad = [c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [r]}).status_code for r in
+           ({"yarn_key": "Not a yarn", "month": "2026-10", "rate": 150, "mill": "M"}, {"yarn_key": "Polyester 75D", "month": "2026-10", "rate": 5, "mill": "M"},
+            {"yarn_key": "Polyester 75D", "month": "2099-01", "rate": 150, "mill": "M"}, {"yarn_key": "Polyester 75D", "month": "2026-10", "rate": 150})]
+    held = c.get("/api/yarn-data/prices?scope=mills").json()["rows"]
+    rm = c.post("/api/yarn-data/prices/remove", json={"id": held[0]["id"]})
+    ck("our mills' prices: a yarn of the yarn master, a month begun, Rs 50 to 5,000 a kilo and the mill's name; added, listed and removed "
+       "(kept, marked removed); anything else refused",
+       add.status_code == 200 and bad == [400] * 4 and held[0]["rate"] == 151 and held[0]["mill"] == "Check Mill" and rm.status_code == 200
+       and not c.get("/api/yarn-data/prices?scope=mills").json()["rows"] and data_yarn.points(sources=["mills"], include_removed=True)[0]["removed_why"] == "removed")
+    sbad = [c.post("/api/yarn-data/settings", json=p_).status_code for p_ in
+            ({"sites": [{"name": "YarnPriceLive", "api_url": "https://api.example.com/x", "header_name": "x-api-key", "key": "secret"}]},
+             {"sites": [{"name": "Local", "api_url": "http://127.0.0.1/prices"}]}, {"fibres": {"polyester": {"scope": 2, "site": "Nowhere"}}},
+             {"sources": {"nothing": True}})]
+    ok_ = c.post("/api/yarn-data/settings", json={"sites": [{"name": "YarnPriceLive", "address": "yarnpricelive.com"}], "add_fibre": "nylon"}).json()
+    sc = c.post("/api/yarn-data/settings", json={"fibres": {"polyester": {"scope": 2, "site": "YarnPriceLive"}}}).json()
+    st2 = c.get("/api/yarn-data/settings").json()
+    ck("settings: a price site's key is never kept (refused, nothing saved), an API at a private address is refused, scope 2 needs a site "
+       "added first; a site and a fibre are added, a fibre's scope changed, each change recorded with who made it",
+       sbad == [400] * 4 and ok_["changed"] and {f["fibre"]: f["scope"] for f in st2["fibres"]}["polyester"] == 2 and "nylon" in [f["fibre"] for f in st2["fibres"]]
+       and st2["sites"] == [{"name": "YarnPriceLive", "address": "https://yarnpricelive.com", "api_url": "", "header_name": ""}]
+       and "secret" not in json.dumps(st2) and len(st2["log"]) >= 3 and sc["training"], str(sbad) + str(sc))
+    c.post("/api/yarn-data/settings", json={"fibres": {"polyester": {"scope": 3}}})
+    rep = c.get("/api/forecast/report").json()
+    xl = c.get("/api/forecast/report/download")
+    import pandas as pd
+    book = pd.read_excel(io.BytesIO(xl.content), sheet_name=None)
+    ck("the disagreement and backtest report: on the page and as Excel (About, Backtest, Disagreements, Yarns), each series with each model "
+       "against the baseline", rep["run"] and len(rep["series"]) == len(res["series"]) and set(book) == {"About", "Backtest", "Disagreements", "Yarns"}
+       and len(book["Backtest"]) == len(rep["series"]), str(set(book)))
+    one = c.get("/api/forecast/series", params={"key": "wpi.cotton_yarn"}).json()
+    ck("one series: its history as held (Apr 2012 on), its forecast and every model's backtest", one["history"][0][0] == "2012-04" and one["result"]["forecast"]
+       and c.get("/api/forecast/series", params={"key": "nothing"}).status_code == 404)
+    _wait(c, "/api/forecast/status", lambda a: not a["training"], 1200, 2)
+    return good
+
+
 def front_end_calls(routes):
     """Every address each page's own code calls, read from the front-end files: {permission of the page: {"METHOD /path"}}.
     web/pages/<page>.js: each page of the shell (stage 4), with what it uses of web/pages/common.js and the drop-down lists
@@ -2735,7 +2936,7 @@ def assistant_checks():
         exempt = lambda k: k in ms.NOT_MIRRORED or f"* {k.split(' ', 1)[1]}" in ms.NOT_MIRRORED
         missing = sorted(k for k, need in keys.items() if str(need).startswith("do:") and k not in set(mirrors.values()) and not exempt(k))
         reads_on_actions = {"intake_map_columns"}         # an action's step that keeps nothing and reaches nothing outside
-        sends_out = {"intake_page", "draft_message_to_mill"}      # the server fetches an address, or figures go to Anthropic
+        sends_out = {"intake_page", "draft_message_to_mill", "read_yarn_source"}      # the server fetches an address, or figures go to Anthropic
         on_actions = {n for n in names if str(access.ROUTES[mirrors[n]]).startswith("do:")}
         rate_tools = {n for n in writes if access.ROUTES[mirrors[n]] in ("do:edit_rates", "do:apply_drafts") and ann[n].get("destructiveHint")}
         check(tag + "GP's decision: every action an Admin can take in the app (each address needing a do: permission) has a tool mirroring it, or "
@@ -2772,7 +2973,16 @@ def assistant_checks():
                   # stage 2: the purchase history and Fab groups
                   "purchase_upload_status": "GET /api/purchases/uploads/{upload_id}", "upload_purchase_file": "POST /api/purchases/upload",
                   "load_shipped_purchase_file": "POST /api/purchases/load-shipped", "settle_purchase_disagreements": "POST /api/purchases/disagreements", "count_price_to_check": "POST /api/purchases/price-check",
-                  "merge_fab_groups": "POST /api/groups/merge", "unmerge_fab_group": "POST /api/groups/unmerge"}
+                  "merge_fab_groups": "POST /api/groups/merge", "unmerge_fab_group": "POST /api/groups/unmerge",
+                  # stage 6: the yarn forecast and the budget view
+                  "yarn_forecast": "GET /api/forecast", "yarn_forecast_status": "GET /api/forecast/status", "yarn_forecast_series": "GET /api/forecast/series",
+                  "yarn_forecast_report": "GET /api/forecast/report", "budget_choices": "GET /api/budget/choices", "budget_costing": "POST /api/budget",
+                  "yarn_data_sources": "GET /api/yarn-data", "yarn_forecast_settings": "GET /api/yarn-data/settings",
+                  "change_yarn_forecast_settings": "POST /api/yarn-data/settings", "read_yarn_source": "POST /api/yarn-data/fetch",
+                  "yarn_source_review": "GET /api/yarn-data/fetch/{fetch_id}", "keep_yarn_source": "POST /api/yarn-data/keep",
+                  "discard_yarn_source": "POST /api/yarn-data/discard", "train_yarn_forecast": "POST /api/forecast/train",
+                  "yarn_scope_prices": "GET /api/yarn-data/prices", "add_yarn_scope_prices": "POST /api/yarn-data/prices",
+                  "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove"}
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -3547,6 +3757,40 @@ def assistant_checks():
         check(tag + "load_shipped_purchase_file loads the purchase file that came with the code as Purchase files does, uploaded by \"AI assistant\"",
               sh_up["status"] == "done" and sh_up["rows_loaded"] == 6265 and sh_up["uploaded_by"] == AI, str(sh_up)[:300])
 
+        # stage 6: the yarn forecast's tools beside the screens' routes (each reading, keeping and training in the background)
+        fdone = lambda fid: _wait(c, f"/api/yarn-data/fetch/{fid}", lambda a: a.get("status") != "reading", 300, 0.3)
+        tdone = lambda: _wait(c, "/api/forecast/status", lambda a: not a["training"], 1200, 2)
+        off_m, off_w = call("read_yarn_source", source="cai", how="saved copy"), web("POST", "/api/yarn-data/fetch", json={"source": "cai", "how": "saved copy"})
+        rd_m = call("read_yarn_source", source="worldbank", how="saved copy")
+        rv_m = fdone(rd_m["fetch_id"])
+        kp_m = call("keep_yarn_source", fetch_id=rd_m["fetch_id"])
+        kp_again_m, kp_again_w = call("keep_yarn_source", fetch_id=rd_m["fetch_id"]), web("POST", "/api/yarn-data/keep", json={"fetch_id": rd_m["fetch_id"]})
+        rd2_m = call("read_yarn_source", source="wpi", how="saved copy")
+        fdone(rd2_m["fetch_id"])
+        dc_m = call("discard_yarn_source", fetch_id=rd2_m["fetch_id"])
+        tdone()
+        tr_m = call("train_yarn_forecast")
+        tdone()
+        ad_m = call("add_yarn_scope_prices", rows=[{"yarn_key": "Polyester 75D", "month": "2026-10", "rate": 152, "mill": "AI Mill"}])
+        pid = web("GET", "/api/yarn-data/prices").json()["rows"][0]["id"]
+        rm_m = call("remove_yarn_scope_price", price_id=pid)
+        cs_m = call("change_yarn_forecast_settings", add_fibre="silk")
+        key_m = call("change_yarn_forecast_settings", sites=[{"name": "Site", "api_url": "https://api.example.com/p", "key": "k"}])
+        key_w = web("POST", "/api/yarn-data/settings", json={"sites": [{"name": "Site", "api_url": "https://api.example.com/p", "key": "k"}]})
+        tdone()
+        bys = {tuple(r) for r in sql("SELECT DISTINCT entered_by FROM yarn_point")} | {tuple(r) for r in sql("SELECT DISTINCT changed_by FROM yarn_setting_log")} \
+            | {tuple(r) for r in sql("SELECT DISTINCT asked_by FROM yarn_fetch")} | {tuple(r) for r in sql("SELECT DISTINCT decided_by FROM yarn_fetch WHERE decided_by IS NOT NULL")}
+        check(tag + "Stage 6: the yarn forecast's tools do what its screens do: a source that is off refused in the same words; a reading of a saved "
+                    "copy kept (404 figures), kept twice refused alike; another discarded; a training asked for runs; our mills' price added and "
+                    "removed; a fibre added; a price site's key refused alike, never kept; every change recorded as \"AI assistant\"",
+              same_refusal(off_m, off_w) and rv_m["status"] == "review" and kp_m.get("kept") == 404 and same_refusal(kp_again_m, kp_again_w)
+              and dc_m.get("discarded") == rd2_m["fetch_id"] and tr_m.get("run_id") and ad_m.get("added") == 1 and rm_m.get("removed") == 1
+              and cs_m.get("changed") and same_refusal(key_m, key_w) and bys == {(AI,)}, str([off_m, kp_m, dc_m, tr_m, ad_m, rm_m, cs_m, key_m, bys])[:600])
+        po_code = next(r["code"] for r in c.get("/api/costs", headers=gp).json()["rows"] if r["source"] == "Purchase orders" and r["choices"])
+        bud_m = call("budget_costing", month=f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", codes=[po_code])
+        bud_w = web("POST", "/api/budget", json={"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]}).json()
+        check(tag + "Stage 6: budget_costing gives the budget view's figures", bud_m.get("rows") == json.loads(json.dumps(bud_w["rows"])), str(bud_m)[:200])
+
         # every tool that only reads, called for real, watched: the store does not move
         fresh_tok = call("intake_file", file_base64=b64(csv), file_name="list.csv")["token"]
         READ = {"list_choices": {}, "cost_fabric": {"choices": dict(masters.EXAMPLE_ROW)}, "find_fabrics": {"search": "AI"}, "fabric_brief": {"key": key3},
@@ -3555,7 +3799,10 @@ def assistant_checks():
                 "list_suppliers": {}, "fabric_list": {"yarn_move_pct": {"*": 5}}, "mill_cost_sheets": {}, "users_and_roles": {},
                 "cost_template_file": {"file_base64": b64(tpl), "file_name": "t.xlsx"}, "dated_rates": {}, "dated_market_preview": {},
                 "intake_map_columns": {"token": fresh_tok, "table": sheet, "count_column": "Count", "rate_column": "Rate"},
-                "purchase_upload_status": {"upload_id": m_up["id"]}}
+                "purchase_upload_status": {"upload_id": m_up["id"]},
+                "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
+                "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
+                "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {}}
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}
