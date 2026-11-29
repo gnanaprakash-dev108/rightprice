@@ -19,10 +19,11 @@ import json
 import os
 import sys
 import threading
+import time
 from contextlib import asynccontextmanager
 
 import anyio.to_thread
-from fastapi import Body, FastAPI, File, Request, UploadFile
+from fastapi import Body, FastAPI, File, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -48,6 +49,8 @@ async def lifespan(_app):
     await asyncio.to_thread(store.get)      # with DATABASE_URL set: connect, add any new tables, copy the files in on the first start
     from rules import purchases as _purchases       # stage 2: purchase files left half-read by a restart are read again
     threading.Thread(target=_purchases.resume_at_start, daemon=True).start()
+    from rules import fab_library as _library        # the Fab library: a list left half-read by a restart is read again
+    threading.Thread(target=_library.resume_at_start, daemon=True).start()
     if _mcp_app is not None:
         async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
             yield
@@ -64,7 +67,10 @@ try:
     from mcp.server.transport_security import TransportSecuritySettings
     # one JSON answer per request and no sessions kept: nothing to lose on a restart. The token is the protection,
     # so the host check meant for servers on a developer's own machine is off.
+    # requests up to mcp_server.MAX_REQUEST_BYTES (a file of MAX_FILE_MB as base64), not the package's 4 MiB: the package
+    # still refuses anything larger with 413, also a body sent without a Content-Length (McpGate words that refusal)
     _mcp_app = mcp_server.mcp.streamable_http_app(streamable_http_path="/mcp", json_response=True, stateless_http=True,
+                                                  max_request_body_size=mcp_server.MAX_REQUEST_BYTES,
                                                   transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
 except Exception as _e:        # the package missing or changed must never take the site down: MCP is simply off
     mcp_server, _mcp_app = None, None
@@ -108,7 +114,22 @@ class McpGate:
             return await answer(200, {"ok": True, "app": "RightPrice", "code": _code_version(), "store": store.get().kind,
                                       "rate_master_version": version, "store_unavailable": unavailable,
                                       "tools": len(await mcp_server.mcp.list_tools())})
-        return await _mcp_app(dict(scope, path="/mcp", raw_path=b"/mcp"), receive, send)
+        limit = mcp_server.MAX_REQUEST_BYTES
+        too_big = {"detail": f"The request is larger than the MCP endpoint takes ({limit / 1048576:.1f} MB: a file of up to "
+                             f"{mcp_server.MAX_FILE_MB} MB as base64). Nothing was done."}
+        declared = dict(scope.get("headers") or []).get(b"content-length", b"")
+        if declared.strip().isdigit() and int(declared) > limit:        # refused before its body is read
+            return await answer(413, too_big)
+        state = {"replaced": False}
+
+        async def send_worded(message):         # the package's own 413 (a body without a Content-Length), in these words
+            if message["type"] == "http.response.start" and message.get("status") == 413:
+                state["replaced"] = True
+                return await answer(413, too_big)
+            if state["replaced"]:
+                return
+            await send(message)
+        return await _mcp_app(dict(scope, path="/mcp", raw_path=b"/mcp"), receive, send_worded)
 
 
 def _code_version():
@@ -221,6 +242,48 @@ class AccessGate:
 
 
 app.add_middleware(AccessGate)      # outside McpGate: it sees every request first, and lets /mcp through to it
+
+
+class TimingLog:
+    """For the checks only: with the setting RIGHTPRICE_CHECK_TIMINGS (a file's path), each request is written to that
+    file as one JSON line when it ends: its path, when it started (epoch seconds), how long it took, its status, and
+    whether Right cost's background pass (purchases) and its verdict worker (rightcost) were running when it started and
+    when it ended. check_browser.py prints the slow ones around a timing check that fails, so a failure explains itself
+    (a CI run of 28 Nov 2026: Right cost took 13.8 s once on a 2-CPU runner, and nothing said why). Off when not set."""
+
+    def __init__(self, inner):
+        self.inner, self.path = inner, os.environ.get("RIGHTPRICE_CHECK_TIMINGS", "").strip()
+        self.lock = threading.Lock()
+
+    @staticmethod
+    def _busy():
+        try:
+            from rules import purchases, rightcost
+            return {"pass": bool(purchases._rows_memo.get("running")), "verdicts": bool(rightcost._briefs.get("running"))}
+        except Exception:
+            return {}
+
+    async def __call__(self, scope, receive, send):
+        if not self.path or scope["type"] != "http":
+            return await self.inner(scope, receive, send)
+        start, t0, at_start, status = time.time(), time.monotonic(), self._busy(), {}
+
+        async def note(message):
+            if message["type"] == "http.response.start":
+                status["code"] = message.get("status")
+            await send(message)
+        try:
+            await self.inner(scope, receive, note)
+        finally:
+            line = json.dumps({"path": scope.get("path"), "method": scope.get("method"), "start": round(start, 3),
+                               "seconds": round(time.monotonic() - t0, 3), "status": status.get("code"), "at_start": at_start, "at_end": self._busy(),
+                               "threads": threading.active_count()})
+            with self.lock:
+                with open(self.path, "a") as f:
+                    f.write(line + "\n")
+
+
+app.add_middleware(TimingLog)       # outermost: the whole time a request takes (the checks only)
 
 
 @app.exception_handler(store.StoreUnavailable)
@@ -685,6 +748,11 @@ def purchase_load_shipped(request: Request = None):
     return purchases.upload_shipped(who=_who(request))
 
 
+@app.post("/api/purchases/read-again")
+def purchase_read_again(payload: dict = Body(None), request: Request = None):
+    return purchases.read_again(payload, who=_who(request))
+
+
 @app.get("/api/purchases/uploads/{upload_id}")
 def purchase_upload_detail(upload_id: int):
     return purchases.upload_detail(upload_id)
@@ -706,8 +774,9 @@ def purchase_upload_skipped(upload_id: int):
 
 
 @app.get("/api/purchases/history")
-def purchase_history(code: str):
-    return purchases.history(code)
+def purchase_history(code: str, frm: str = Query(None, alias="from"), to: str = None):
+    # from / to: the period "what we usually pay" rests on (the popup's time slider); none: the last 12 months
+    return purchases.history(code, frm, to)
 
 
 @app.get("/api/groups")
@@ -716,8 +785,9 @@ def groups_list():
 
 
 @app.get("/api/groups/{code}")
-def group_page(code: str):
-    return fab_groups.page(code)
+def group_page(code: str, frm: str = Query(None, alias="from"), to: str = None):
+    # from / to: the period "what we usually pay" rests on (the page's time slider); none: the last 12 months
+    return fab_groups.page(code, frm, to)
 
 
 @app.post("/api/groups/merge")
@@ -729,6 +799,84 @@ def groups_merge(payload: dict = Body(...), request: Request = None):
 def groups_unmerge(payload: dict = Body(...), request: Request = None):
     return fab_groups.unmerge(payload, who=_who(request))
 
+
+
+# ------------------------------------------------------------------ every purchase line (GP, 28 Nov 2026): the list, the order types
+from rules import purchase_lines  # noqa: E402
+
+
+@app.get("/api/purchases/lines")
+def purchase_lines_page(request: Request):
+    return purchase_lines.listing(dict(request.query_params))
+
+
+@app.get("/api/purchases/lines/download")
+def purchase_lines_download(request: Request):
+    return _file(purchase_lines.download(dict(request.query_params)))
+
+
+@app.get("/api/purchases/order-types")
+def order_types_page():
+    return purchases.order_types_page()
+
+
+@app.post("/api/purchases/order-types")
+def order_type_set(payload: dict = Body(...), request: Request = None):
+    return purchases.set_order_type(payload, who=_who(request))
+
+
+# ------------------------------------------------------------------ exchange rates by month (GP, 28 Nov 2026), on a database only
+from rules import fx as fx_rules  # noqa: E402
+
+
+@app.get("/api/fx-rates")
+def fx_rates():
+    return fx_rules.rates()
+
+
+@app.post("/api/fx-rates")
+def fx_rate_add(payload: dict = Body(...), request: Request = None):
+    return fx_rules.add(payload, who=_who(request))
+
+
+@app.post("/api/fx-rates/import")
+async def fx_rates_import(request: Request, file: UploadFile = File(...)):
+    data = await file.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        return JSONResponse({"detail": "A table of exchange rates is a small file: this one is over 5 MB."}, status_code=413)
+    return await asyncio.to_thread(fx_rules.import_file, file.filename, data, _who(request))
+
+
+# ------------------------------------------------------------------ the Fab library: the PLM fabric code list (on a database only)
+# Who may look and who may upload: rules/access.py (ROUTES).
+from rules import fab_library  # noqa: E402
+
+
+@app.get("/api/fab-library")
+def fab_library_status():
+    return fab_library.status()
+
+
+@app.get("/api/fab-library/search")
+def fab_library_search(q: str = "", limit: int = 50):
+    return fab_library.search(q, limit)
+
+
+@app.get("/api/fab-library/code/{code}")
+def fab_library_code(code: str):
+    return fab_library.code_page(code)
+
+
+@app.get("/api/fab-library/uploads/{upload_id}")
+def fab_library_upload_detail(upload_id: int):
+    return fab_library.upload_detail(upload_id)
+
+
+@app.post("/api/fab-library/upload")
+async def fab_library_upload(request: Request, file: UploadFile = File(...)):
+    # the file as the browser sent it (kept on disk by the server while it comes): read, checked and kept in a worker
+    # thread, a .csv compressed as it is read, so a large list is never held whole; over the limit, refused at once
+    return await asyncio.to_thread(fab_library.upload, file.filename, file.file, _who(request))
 
 
 # ------------------------------------------------------------------ the front end
@@ -752,7 +900,7 @@ def _page(file, assets):
 def index():
     """The app: one shell (left rail, Right cost, the "+" popup) with every page in it; each page is a file in web/pages/."""
     pages = sorted("pages/" + f for f in os.listdir(os.path.join(WEB, "pages")) if f.endswith((".js", ".css")))
-    return _page("rightcost.html", ("rightcost.css", "rightcost.js", "access.css", "access.js", "dated.css", "dated.js", "purchases.css", "purchases.js", *pages))
+    return _page("rightcost.html", ("rightcost.css", "rightcost.js", "access.css", "access.js", "dated.css", "dated.js", "purchases.css", "purchases.js", "library.js", *pages))
 
 
 app.mount("/", FreshFiles(directory=WEB), name="web")
