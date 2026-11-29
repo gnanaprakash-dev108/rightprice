@@ -14,7 +14,8 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    on a phone nothing reaches past the screen's edge (the page, its own box, or a part cut off where it cannot be
    scrolled to), and the console stays empty; and stage 2's screens in the same three looks: a Fab group opened from
    Right cost's Fab group column (its chart drawn, its codes listed), the price popup from the same row (its chart with
-   the group's other codes; Escape closes it), the list of Fab groups and Purchase files;
+   the group's other codes; Escape closes it), the list of Fab groups and Purchase files; the Fab library (GP, 28 Nov
+   2026: a list made of the deployed extract loaded first) found by a code, and a code's page;
 2. the main paths: Create cost (the example, Qlty-1, is Rs 181.40, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Bulk upload (a
    mill sheet's rows, its alert and the rail's count); a row opened in Create cost at the list's should-cost; Compare of
@@ -31,10 +32,12 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    group's page, a group found on the list of Fab groups, an upload's detail on Purchase files and the purchase file
    loaded again from that page (read in the background, changing nothing), and a purchase-order file chosen and uploaded
    on that page; Create cost, the pack and a page of the shell printed in dark colours come out on white paper (no dark
-   edge with background graphics ticked), and Yarn prices' table starts on page 1;
+   edge with background graphics ticked), and Yarn prices' table starts on page 1; the usual range over time: the group
+   page's slider and the popup's (a period chosen works the figures out again, every purchase stays on the chart); the
+   Fab library: a code found, its page and its Fab group, a list uploaded from the page;
 3. with users and roles on (stage 3): a Viewer, a Buyer, a Rates editor and an Admin each see only the buttons their role
    may use; each walks every address (every page, every tab of the popup, Right cost, a fabric's page, a supplier's
-   page, a setup list, Users and roles, a Fab group, the list of Fab groups, Purchase files): what the role may open draws, what it may not says so, the menus offer exactly
+   page, a setup list, Users and roles, a Fab group, the list of Fab groups, Purchase files, the Fab library): what the role may open draws, what it may not says so, the menus offer exactly
    what it may open, and the server is asked for nothing it refuses; and the same walk for a Buyer with each page
    unticked in turn; someone signed in but never added gets no New cost popup from its address.
 A crash fails the run like any check, and whenever something failed the data folder and the servers' logs are kept.
@@ -56,7 +59,7 @@ DESK, PHONE = {"width": 1366, "height": 900}, {"width": 390, "height": 844}
 # the pages of the shell: address, the heading it shows
 PAGES = [("dashboard", "Dashboard"), ("pilot", "Pilot results"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
          ("intake", "Bring in prices"), ("rates", "Rate tables"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
-         ("costsheets", "Mill cost sheets")]
+         ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates")]
 POPUP_TABS = [("cost", "Create cost"), ("bulk", "Bulk upload"), ("compare", "Compare"), ("pack", "Negotiation pack")]
 # the colours each theme gives (computed): the page's background, a page's text, a card
 THEME = {"light": ("rgb(246, 244, 238)", "rgb(29, 37, 33)", "rgb(255, 255, 255)"), "dark": ("rgb(15, 21, 19)", "rgb(232, 237, 233)", "rgb(22, 30, 27)")}
@@ -92,7 +95,9 @@ NEEDS = {"dashboard": "page:dashboard", "pilot": "page:pilot", "yarn": "page:pri
          "ratecard": "page:prices", "settings": "page:prices", "costsheets": "page:costsheets", "intake": "do:edit_rates",
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
          "cost": "page:cost", "compare": "page:cost", "bulk": "page:list", "pack": "page:pack",
-         "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files"}         # stage 2 (web/purchases.js)
+         "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/purchases.js)
+         "fab-library": "page:fab_library",                                                               # the Fab library (web/library.js)
+         "purchase-lines": "page:purchase_lines", "fx": "page:prices"}                                     # every purchase line; Prices > Exchange rates
 # what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
 OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)).filter(x => !x.startsWith('lib/')),
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
@@ -207,6 +212,31 @@ def load_shipped(app):
     return {"status": "still being read after 10 minutes"}
 
 
+def post_file(app, path, name, data):
+    """A file sent as the page sends it (multipart form), its answer."""
+    import uuid
+    b = uuid.uuid4().hex
+    body = (f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").encode() + data + f"\r\n--{b}--\r\n".encode()
+    req = urllib.request.Request(app.base + path, data=body, headers={"Content-Type": f"multipart/form-data; boundary={b}"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return json.loads(r.read())
+
+
+def load_library(app):
+    """The Fab library: a PLM fabric code list made of the extract deployed with the code (its 19,669 codes, as they are, so
+    nothing in the purchase history changes), uploaded through the app as an admin would and read in the background."""
+    import pandas as pd
+    plm = pd.read_csv(os.path.join(HERE, "data", "plm_specs_for_po.csv"), dtype=str).fillna("")
+    up = post_file(app, "/api/fab-library/upload", "PLM list, as deployed.csv", plm.to_csv(index=False).encode("utf-8-sig"))
+    for _ in range(900):
+        u = app.api(f"/api/fab-library/uploads/{up['id']}")
+        if u["status"] == "failed" or (u["status"] == "done" and (u["summary"] or {}).get("regroup")):
+            app.costs()
+            return u
+        time.sleep(1)
+    return {"status": "still being read after 15 minutes"}
+
+
 def rich_row(app):
     """A purchase order of Right cost in the Fab group with the most codes (and purchases): its code and its group. The
     group page and the price popup then have other codes and many dots to draw."""
@@ -226,7 +256,12 @@ class App:
         self.base = f"http://127.0.0.1:{self.port}"
         env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "RIGHTPRICE_DATA", "ANTHROPIC_API_KEY", "RIGHTPRICE_MCP_TOKEN",
                                                                 "RIGHTPRICE_ADMINS", "WEBSITE_SITE_NAME", "WEBSITE_AUTH_ENABLED")}
-        env.update(RIGHTPRICE_DATA=data, DATABASE_URL=f"sqlite:///{os.path.join(data, 'rightprice.db')}", PYTHONUNBUFFERED="1", **(extra or {}))
+        # what we usually pay rests on the last 12 months ending today (GP, 28 Nov 2026): today fixed, so the pages read the same whenever this runs
+        env.setdefault("RIGHTPRICE_TODAY", "2026-11-28")
+        # every request's time, and whether Right cost's background work was running, for a timing check that fails
+        self.timings = os.path.join(data, f"timings-{self.port}.jsonl")
+        env.update(RIGHTPRICE_DATA=data, DATABASE_URL=f"sqlite:///{os.path.join(data, 'rightprice.db')}", PYTHONUNBUFFERED="1",
+                   RIGHTPRICE_CHECK_TIMINGS=self.timings, **(extra or {}))
         self.log = open(os.path.join(data, f"server-{self.port}.log"), "w")
         self.proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", str(self.port)],
                                      cwd=HERE, env=env, stdout=self.log, stderr=subprocess.STDOUT)
@@ -248,6 +283,21 @@ class App:
         with urllib.request.urlopen(req, timeout=120) as r:
             raw = r.read()
             return json.loads(raw) if r.headers.get("content-type", "").startswith("application/json") else raw
+
+    def slow_requests(self, since, until, over=0.5, most=30):
+        """The app server's own record of the requests that ended between since and until (epoch seconds) and took over
+        `over` seconds, the slowest first: path, start, seconds, and whether Right cost's background pass and its verdict
+        worker were running when each started and ended (server.py TimingLog)."""
+        try:
+            with open(self.timings) as f:
+                rows = [json.loads(x) for x in f if x.strip()]
+        except OSError as e:
+            return f"(no timing record: {e})"
+        hit = sorted((r for r in rows if since <= r["start"] + r["seconds"] and r["start"] <= until and r["seconds"] > over), key=lambda r: -r["seconds"])
+        busy = lambda b: ",".join(k for k, v in (b or {}).items() if v) or "idle"
+        return "\n".join(f"    {r['method']} {r['path']}: {r['seconds']:.2f} s from {time.strftime('%H:%M:%S', time.gmtime(r['start']))}"
+                         f".{int(r['start'] % 1 * 1000):03d} UTC (status {r['status']}; at start {busy(r['at_start'])}, at end {busy(r['at_end'])}; "
+                         f"{r.get('threads')} threads)" for r in hit[:most]) or f"    (no request over {over} s then)"
 
     def costs(self, who=None):
         """Right cost's rows once their verdicts are worked out (in the background after a start or a change of rates;
@@ -300,6 +350,10 @@ def main():
         check("Stage 2: the purchase file that came with the code loads through the app, and Right cost's purchase orders carry their Fab group",
               shipped["status"] == "done" and shipped["rows_loaded"] and rich, f"{shipped.get('status')} {shipped.get('error') or ''} {rich}")
         n_groups = app.api("/api/groups")["counts"]["groups"]
+        library = load_library(app)
+        check("The Fab library: a PLM fabric code list (the deployed extract's codes) loads through the app, and the Fab groups stay as they were",
+              library["status"] == "done" and library["codes_total"] == 19669 and app.api("/api/groups")["counts"]["groups"] == n_groups,
+              f"{library.get('status')} {library.get('error') or ''} {library.get('codes_total')}")
         where = {"group": "group/" + rich["group"]}           # a fabric's page, a supplier's page and a Fab group, for the walks of section 3
         with sync_playwright() as p:
             browser = p.chromium.launch()
@@ -408,6 +462,7 @@ def main():
                 wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                 hue, got = stage2_colours(page, theme, ".main", ".main .stile")
                 good = (in_cell == rich["group"] and page.inner_text(".main .dhead h1") == rich["group"] and page.url.endswith("#group/" + rich["group"])
+                        and "the last 12 months" in page.inner_text(".main .pbar .pwords")
                         and page.title() == rich["group"] + " - RightPrice" and active_rail(page) == ["costs"] and dots >= 2
                         and rich["code"] in page.inner_text(".main") and not page.errors and wide[0] <= 1 and hue)
                 check(f"Stage 2: a Fab group opens from Right cost's Fab group column, its chart drawn and its codes listed ({look})", good,
@@ -427,7 +482,32 @@ def main():
                 check(f"Stage 2: the price popup opens from the same row, its chart drawn with the group's other codes, and Escape closes it ({look})", good,
                       "" if good else f"{head!r}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
                 page.context.close()
-                for addr, title, sel in (("groups", "Fab groups", ".main .toolbar"), ("purchase-files", "Purchase files", ".main .stiles")):
+                # the Fab library (web/library.js): its page, a search, a code's page
+                page = tab(theme, size)
+                open_at(page, "fab-library", None)
+                page.wait_for_selector(".main .rp-lib .stiles")
+                page.fill(".main .toolbar input.search", rich["code"])
+                page.press(".main .toolbar input.search", "Enter")
+                page.wait_for_selector(".main .libfound .grid tbody tr button.code")
+                first_hit = page.locator(".main .libfound .grid tbody tr").first.inner_text()
+                wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
+                hue, got = stage2_colours(page, theme, ".main", ".main .stile")
+                good = (page.inner_text(".main .ptitle") == "Fab library" and page.title() == "Fab library - RightPrice" and first_hit.startswith(rich["code"])
+                        and rich["group"] in first_hit and "19,669" in page.inner_text(".main .stiles") and not page.errors and wide[0] <= 1 and hue)
+                check(f"The Fab library opens, and finds a code with its construction, Fab group and purchases ({look})", good,
+                      "" if good else f"{page.title()!r} {first_hit[:200]!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
+                page.click(f".main .libfound .grid tbody tr button.code:has-text('{rich['code']}')")
+                page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
+                page.wait_for_timeout(300)
+                wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
+                hue, got = stage2_colours(page, theme, ".main", ".main .stile")
+                good = (page.url.endswith("#fab-library/" + rich["code"]) and page.locator(".main .gfields dt").count() == 26 and rich["group"] in page.inner_text(".main .stiles")
+                        and page.title() == rich["code"] + " - RightPrice" and not page.errors and wide[0] <= 1 and hue)
+                check(f"The Fab library: a code's page, its 26 values and its Fab group ({look})", good,
+                      "" if good else f"{page.url} {page.locator('.main .gfields dt').count()} values, sideways {wide}, colours {got}, console {page.errors[:3]}")
+                page.context.close()
+                for addr, title, sel in (("groups", "Fab groups", ".main .toolbar"), ("purchase-files", "Purchase files", ".main .stiles"),
+                                         ("purchase-lines", "Purchase lines", ".main .plfilters")):
                     page = tab(theme, size)
                     open_at(page, addr, None)
                     page.wait_for_selector(sel)
@@ -436,7 +516,9 @@ def main():
                     wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                     hue, got = stage2_colours(page, theme, ".main", ".main .stile" if addr != "groups" else None)
                     good = (page.inner_text(".main .ptitle") == title and page.title() == title + " - RightPrice" and not page.errors and wide[0] <= 1 and hue
-                            and (page.inner_text(".main .toolbar .count") == f"{n_groups:,} groups" if addr == "groups" else page.locator(".main .grid .upst.done").count() >= 1))
+                            and (page.inner_text(".main .toolbar .count") == f"{n_groups:,} groups" if addr == "groups"
+                                 else " lines of " in page.inner_text(".main .toolbar .count") and page.locator(".main .grid tbody tr").count() >= 10 if addr == "purchase-lines"
+                                 else page.locator(".main .grid .upst.done").count() >= 1))
                     check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
                     page.context.close()
 
@@ -702,14 +784,15 @@ def main():
                   and not page.errors, f"{asked!r} {page.errors[:3]}")
             # a change of rates (the draft just applied) holds up no page: Right cost is worked out again in the background,
             # showing the rows last worked out meanwhile, so Create cost, Right cost and the Dashboard answer at once
-            took = {}
+            took, t_from = {}, time.time()
             for name, path, body in (("Create cost's costing", "/api/cost", masters.EXAMPLE_ROW), ("Right cost", "/api/costs", None),
                                      ("the Dashboard", "/api/insights", None), ("the quote alerts", "/api/alerts", None)):
                 t0 = time.time()
                 app.api(path, body)
                 took[name] = round(time.time() - t0, 1)
+            fast = max(took.values()) <= 10
             check("After a change of rates every page answers at once (within 10 s each; Right cost is worked out again in the background)",
-                  max(took.values()) <= 10, str(took))
+                  fast, str(took) + ("" if fast else "\n  the app server's slow requests then (its own record):\n" + app.slow_requests(t_from - 60, time.time() + 1)))
             page.context.close()
 
             # the rate master's lists are read afresh for each popup: a yarn added since (by someone else) shows without a reload
@@ -836,6 +919,98 @@ def main():
             check("Stage 2: on a Fab group's page, a code of the group opens its price popup", page.inner_text(".pdialog .phead h2") == "Price over time: " + code
                   and rich["codes"] >= 2 and not page.errors, f"{code} {page.errors[:3]}")
             page.context.close()
+            # the usual range over time (GP, 28 Nov 2026): on the group page, a period chosen with the slider works the figures
+            # out again (a view only), every purchase stays on the chart (those outside faded); "Last 12 months" puts it back; the
+            # price popup has the same slider
+            page = tab()
+            open_at(page, where["group"], None)
+            page.wait_for_selector(".main .pbar input[type=range]")
+            page.wait_for_selector(".main .pchart svg circle.dotm")
+            tile = lambda: page.inner_text(".main .stiles .stile:first-child .sb")
+            dots0, n0_ = page.locator(".main .pchart svg circle.dotm").count(), tile()
+            months = page.evaluate("() => +document.querySelector(\".main .pbar input[aria-label='From the month']\").max + 1")
+            slide = """([label, v]) => { const i = document.querySelector(`.main .pbar input[aria-label='${label}']`); i.value = String(v);
+                i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }"""
+            page.evaluate(slide, ["From the month", months - 1])
+            page.wait_for_function("() => /the period chosen/.test((document.querySelector('.main .pbar .pwords') || {}).textContent || '')")
+            page.wait_for_selector(".main .pchart svg circle.dotm")
+            page.wait_for_timeout(300)
+            dots1, n1_, faded = page.locator(".main .pchart svg circle.dotm").count(), tile(), page.locator(".main .pchart svg g.pt.out").count()
+            last_m = app.api(f"/api/groups/{rich['group']}")["months"][-1]
+            wanted = app.api(f"/api/groups/{rich['group']}?from={last_m}&to={last_m}")
+            page.click(".main .pbar button:has-text('Last 12 months')")
+            page.wait_for_function("() => /the last 12 months/.test((document.querySelector('.main .pbar .pwords') || {}).textContent || '')")
+            page.wait_for_selector(".main .pchart svg circle.dotm")
+            back_ = tile()
+            check("The usual range over time: the group page's slider chooses a period (its last month) and the figures are worked out again for it; "
+                  "every purchase stays on the chart, those outside faded; Last 12 months puts it back",
+                  months >= 2 and n1_ == f"{wanted['purchases']:,}" and dots1 == dots0 and (faded > 0) == (wanted["outside_period"] > 0) and back_ == n0_ and not page.errors,
+                  f"{months} months, {n0_} then {n1_} (want {wanted['purchases']}), dots {dots0}/{dots1}, faded {faded}, back {back_}, {page.errors[:3]}")
+            other = page.locator(".main button.code[title='Price over time for this code']").first
+            code = other.inner_text()
+            other.click()
+            page.wait_for_selector(".pdialog .pbar input[type=range]")
+            page.evaluate(slide.replace(".main .pbar", ".pdialog .pbar"), ["From the month", months - 1])
+            page.wait_for_function("() => /the period chosen/.test((document.querySelector('.pdialog .pbar .pwords') || {}).textContent || '')")
+            page.wait_for_selector(".pdialog .pchart svg circle.dotm")
+            check("The usual range over time: the price popup has the same slider; a period chosen redraws it for that period, every purchase still on its chart",
+                  page.inner_text(".pdialog .phead h2") == "Price over time: " + code and page.locator(".pdialog .pchart svg circle.dotm").count() >= 1 and not page.errors,
+                  str(page.errors[:3]))
+            page.context.close()
+            # every row of a purchase file stored (GP, 28 Nov 2026): a code with sample or yardage orders (or deleted lines) shows them
+            # in its price popup by type, in no figure, those in rupees per metre as hollow dots; Purchase files says what was stored
+            gp_ = app.api(f"/api/groups/{rich['group']}")
+            with_other = next((o["code"] for o in gp_.get("others", []) if o.get("plotted")), None) or next((o["code"] for o in gp_.get("others", [])), None)
+            if with_other is None:          # the busiest group has none: any code of the history that has one
+                for g_ in app.api("/api/groups")["groups"][:200]:
+                    page_ = app.api(f"/api/groups/{g_['code']}")
+                    if page_.get("others"):
+                        with_other = page_["others"][0]["code"]
+                        break
+            hx = app.api(f"/api/purchases/history?code={with_other}") if with_other else {"others": []}
+            page = tab()
+            open_at(page, "dashboard", ".pgbox > .pg")
+            page.evaluate("c => RP_PURCH.openHistory(c)", with_other)
+            page.wait_for_selector(".pdialog .othl tbody tr")
+            rows_o = page.locator(".pdialog .othl tbody tr").count()
+            hollow = page.locator(".pdialog .pchart circle.dotm.oth").count()
+            plotted = sum(1 for o in hx["others"] if o["plotted"])
+            open_at(page, "purchase-files", None)
+            page.wait_for_selector(".main .grid tbody tr")
+            page.click(".main .grid tbody tr button.code:has-text('#')")
+            page.wait_for_selector(".main .updetail h3")
+            stored_words = page.inner_text(".main .updetail")
+            check("Every purchase-order line stored: a code's price popup lists its other order lines (sample, yardage, deleted ...) by type, in no "
+                  "figure, and draws those in rupees per metre as hollow dots; an upload's page says how many rows were stored and how many count",
+                  with_other and rows_o == len(hx["others"]) and (hollow >= 1) == (plotted >= 1) and "Stored: " in stored_words and "in no figure" in stored_words
+                  and not page.errors, f"{with_other} {rows_o}/{len(hx['others'])} hollow {hollow} plotted {plotted} {page.errors[:3]}")
+            page.context.close()
+            # the Fab library: a code found, its page, its Fab group; a list uploaded from the page and read in the background
+            page = tab()
+            open_at(page, "fab-library", None)
+            page.wait_for_selector(".main .rp-lib .uprow input[type=file]")
+            page.fill(".main .toolbar input.search", rich["code"].lower())
+            page.click(".main .toolbar button:has-text('Search')")
+            page.wait_for_selector(".main .libfound .grid tbody tr button.code")
+            page.click(f".main .libfound .grid tbody tr button.code:has-text('{rich['code']}')")
+            page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
+            page.click(f".main .acts button:has-text('Open Fab group {rich['group']}')")
+            page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
+            via = page.url
+            import pandas as pd
+            one = pd.read_csv(os.path.join(HERE, "data", "plm_specs_for_po.csv"), dtype=str).fillna("")
+            one = one[one["article_code"] == rich["code"]]
+            open_at(page, "fab-library", None)
+            page.wait_for_selector(".main .rp-lib .uprow input[type=file]")
+            page.set_input_files(".main .rp-lib .uprow input[type=file]", files=[{"name": "PLM list, one code.csv", "mimeType": "text/csv", "buffer": one.to_csv(index=False).encode("utf-8-sig")}])
+            page.click(".main .rp-lib .uprow button:has-text('Upload')")
+            page.wait_for_function("() => { const t = document.querySelector('.main .libups .grid'); return !!t && t.tBodies[0].rows.length === 2 && t.querySelectorAll('.upst.done').length === 2 && /grouped again/.test(t.tBodies[0].rows[0].textContent) }", timeout=300000)
+            newest = page.locator(".main .libups .grid tbody tr").first.inner_text()
+            check("The Fab library: a code found by its code in small letters opens its page, and from it its Fab group; a list uploaded from the page is "
+                  "read in the background, its counts shown (one code, the same)",
+                  via.endswith("#group/" + rich["group"]) and "Uploaded" in page.inner_text("#toast") and "1 code ·" in newest and "0 new, 0 corrected, 1 the same" in newest
+                  and not page.errors, f"{via} {newest[:200]!r} {page.errors[:3]}")
+            page.context.close()
             # with no frame, stage 2's own look stays on its pages: no box round a stat's note on Pilot results (the profile's
             # notes: section 3); and Pilot results says it is the pilot as it was run (stage 2's line, carried from the frame)
             page = tab()
@@ -952,6 +1127,9 @@ def main():
                 seen["intake page"] = page.locator(".main .ua-nopage", has_text="not open to your role").count() == 0
                 seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=..").locator(".mergerow").count() > 0          # stage 2
                 seen["purchase upload"] = at("purchase-files", ".main .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0
+                seen["library upload"] = at("fab-library", ".main .rp-lib .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
+                seen["order types"] = at("purchase-lines", ".main .plfilters").locator("xpath=..").locator("select[aria-label^='Order type of']").count() > 0
+                seen["exchange rate entry"] = at("fx").locator("#fx-rate").count() > 0
                 page.context.close()
                 return seen, page.refused + page.errors
 
@@ -959,7 +1137,8 @@ def main():
             addresses = [(a, a, ".pgbox > .pg") for a, _ in PAGES] + [("rightcost", "rightcost", ".grid tbody tr td .code"),
                          ("item", where["item"], ".dhead h1"), ("supplier", where["supplier"], ".dhead h1"), (None, "lib/Payment terms", ".main .title"),
                          ("users", "users", ".main .ua-card"), ("group", where["group"], ".main .dhead h1"), ("groups", "groups", ".main .toolbar"),
-                         ("purchase-files", "purchase-files", ".main .stiles")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]
+                         ("purchase-files", "purchase-files", ".main .stiles"), ("fab-library", "fab-library", ".main .rp-lib .stiles"),
+                         ("purchase-lines", "purchase-lines", ".main .plfilters")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]
 
             def walk(who):
                 """Every address as this person, each from a fresh load: what the role may open draws, what it may not says so
@@ -989,7 +1168,7 @@ def main():
                     if addr == "dashboard":
                         page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                         menus = set(page.evaluate(OFFERED))
-                        want = {a for a in ["dashboard", "pilot", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "cost", "bulk", "compare", "pack"] if may(a)}
+                        want = {a for a in ["dashboard", "pilot", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "cost", "bulk", "compare", "pack"] if may(a)}
                         if menus != want:
                             wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                 page.context.close()
@@ -998,7 +1177,7 @@ def main():
             want = {"Viewer": set(), "Buyer": {"mark seen", "list upload", "list remove", "add to list", "cost sheet upload"}}
             want["Rates editor"] = want["Admin"] = {"edit rates", "bring in prices", "dated rate entry", "rate tables edit", "add cotton", "cost sheet upload",
                                                     "apply drafts", "mark seen", "list upload", "list remove", "add to list", "intake page",
-                                                    "merge groups", "purchase upload"}
+                                                    "merge groups", "purchase upload", "library upload", "order types", "exchange rate entry"}
             for who, role in people:
                 seen, refused = offered(who)
                 got = {k for k, v in seen.items() if v}

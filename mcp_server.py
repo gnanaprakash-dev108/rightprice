@@ -11,7 +11,8 @@ never a second version, and every change it makes goes through the same checks a
 GP's decision, 27 Nov 2026: "if I ask something through the MCP connector it should execute everything including the
 admin role". The token is an admin key: its fixed role, "AI assistant" (rules/access.py ASSISTANT_ALLOWED), holds the
 Admin role's permissions. So there is a tool for every change an Admin can make in the app: rate tables, cotton prices,
-Bring in prices, dated yarn rates (stage 5), purchase files and Fab group merges (stage 2), uploads to the fabric list and
+Bring in prices, dated yarn rates (stage 5), purchase files and Fab group merges (stage 2), the PLM fabric code list to the
+Fab library (GP, 28 Nov 2026), uploads to the fabric list and
 removing its rows, mill cost sheets and their drafts, quote alerts seen, tracker steps, drafts to mills, and users and
 roles. Two things stay with a person (GP, 28 Nov 2026): switching off an admin or taking Admin away (rules/access.py
 change_person), and bringing in prices from a price service, which takes the service's key, and a key is never given in a
@@ -48,6 +49,11 @@ from mcp.types import ToolAnnotations
 TOKEN_ENV = "RIGHTPRICE_MCP_TOKEN"
 ASSISTANT = "AI assistant"          # how every change made through these tools is recorded (rules/access.py ASSISTANT)
 MAX_FILE_MB = 25
+# the largest request /mcp takes: a file of MAX_FILE_MB as base64 (4 bytes for every 3) plus 1 MiB for the rest of the
+# request. The mcp package's own limit is 4 MiB (max_request_body_size of streamable_http_app), which refused GP's year of
+# purchase files and his PLM list well under MAX_FILE_MB (28 Nov 2026); server.py passes this to it instead, and refuses
+# a larger request before reading its body, saying the limit.
+MAX_REQUEST_BYTES = MAX_FILE_MB * 1024 * 1024 * 4 // 3 + 1024 * 1024
 # rule 2 (never change a rate unless GP asks), as every tool that changes the rate master says it
 RATE_RULE = ("RULE: change a rate only when the person has explicitly asked for this change. Before calling, tell them each "
              "figure you will change, the old figure and the new one, and get their yes. Never change a rate to make a costing "
@@ -1342,6 +1348,17 @@ def load_shipped_purchase_file() -> dict:
                 next="purchase_upload_status with this upload_id says where it stands")
 
 
+@tool(mirrors="POST /api/purchases/read-again", writes=True)
+def read_purchase_files_again(upload_id: int | None = None) -> dict:
+    """Read again, from the files kept, the purchase files read before every row of a file was stored (GP, 28 Nov 2026:
+    they hold only the lines that count), as Purchase files' "Read them again with every line" does; or one upload
+    (upload_id). In the background, oldest first; each line keeps the newest file's word. THIS CHANGES THE PURCHASE
+    HISTORY EVERYONE SEES (Purchase lines, imports, per-kg lines); the person must confirm first. Recorded as asked by
+    "AI assistant"."""
+    return dict(_purch()[0].read_again({"upload_id": upload_id} if upload_id is not None else None, who=ASSISTANT), recorded_as=ASSISTANT,
+                next="purchase_upload_status with each upload_id says where it stands")
+
+
 @tool(mirrors="POST /api/purchases/disagreements", writes=True)
 def settle_purchase_disagreements(upload_id: int, take: str) -> dict:
     """Settle what an upload and the purchase history disagree on (which is newer could not be told from what they cover,
@@ -1378,6 +1395,118 @@ def unmerge_fab_group(code: str) -> dict:
     THE FAB GROUPS EVERYONE SEES; the person must confirm first. Recorded on the group's page as undone by "AI assistant"."""
     return dict(_purch()[1].unmerge({"code": code}, who=ASSISTANT), recorded_as=ASSISTANT)
 
+
+
+# ------------------------------------------------------------------ the Fab library: the PLM fabric code list (a database only)
+def _library():
+    from rules import fab_library
+    return fab_library
+
+
+@tool(mirrors="GET /api/fab-library/code/{code}")
+def fab_library_code(code: str) -> dict:
+    """One fabric code of the Fab library (the PLM fabric code list), as the Fab library page shows it: its 26 values as
+    the PLM gives them (content, dye method, weave, counts, EPI, PPI, finished width, finish ...), its construction in one
+    line, its Fab group (the one it is in, or, for a code never bought, the group its construction is), its purchases
+    (ZLOI left out), which upload gave its specification, and every change a later upload made to it. Changes nothing."""
+    return _library().code_page(code)
+
+
+@tool(mirrors="GET /api/fab-library/search")
+def find_in_fab_library(search: str, limit: int = 20) -> dict:
+    """Find codes in the Fab library: every word must match the code or its construction ('twill 40s', '136 x 90',
+    'yarn dyed oxford'); each with its construction, its Fab group and its purchases. Changes nothing."""
+    return _library().search(search, limit)
+
+
+@tool(mirrors="GET /api/fab-library/uploads/{upload_id}")
+def fab_library_upload_status(upload_id: int) -> dict:
+    """Where one upload of the PLM fabric code list stands, as the Fab library page shows it: waiting, being read, read or
+    failed; the codes new, corrected, the same, kept from earlier uploads, the rows repeated or without a code, the codes
+    with blank EPI, PPI, width or counts; and the purchase history grouped and costed again on it. Changes nothing."""
+    up = _library().upload_detail(upload_id)
+    return up
+
+
+@tool(mirrors="POST /api/fab-library/upload", writes=True)
+def upload_fab_library(file_base64: str, file_name: str) -> dict:
+    """Upload the PLM fabric code list to the Fab library, as the Fab library page does: a .csv with the 26 columns
+    plm_extract.py keeps, a .zip holding that one .csv (send the .zip: the full list is about 4 MB zipped, and a file sent
+    here may be at most 25 MB), or an .xlsx; sent as base64 with its name, read in the background
+    (fab_library_upload_status says where it stands). THIS CHANGES THE SPECIFICATIONS EVERYONE SEES: from then on the
+    purchase history takes every code's PLM specification from the library; codes whose specification changed are moved to
+    their Fab group and costed again at once (the Fab groups, the price popup and Right cost's purchase-order rows follow).
+    The person must confirm the file first. Recorded as uploaded by "AI assistant"."""
+    out = _library().upload(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT)
+    return dict(out, recorded_as=ASSISTANT, next="fab_library_upload_status with this id says where it stands")
+
+
+
+# ------------------------------------------------------------------ every purchase line, order types, exchange rates (GP, 28 Nov 2026)
+@tool(mirrors="GET /api/purchases/lines")
+def purchase_lines(order_type: str = "", sourcing: str = "", unit: str = "", currency: str = "", mill: str = "", month: str = "",
+                   group: str = "", code: str = "", counts: str = "", page: int = 1, size: int = 100) -> dict:
+    """Every stored line of the purchase files, as Purchase lines shows it, filtered: order_type (Bulk, Letter of intent,
+    Sampling, Stock transfer, Return, Other), sourcing (Domestic or Import), unit (M, KG ...), currency (INR, USD ...), mill
+    (its name), month (YYYY-MM), group (a Fab group code), code (a fabric code), counts ("counts": in the figures; "apart":
+    not). Each line with its SAP type and order type, quantity and unit, price in the PO's currency per its unit, the exchange
+    rate of its month and its price and value in rupees (blank, with why, where no rate is entered), its Fab group and its
+    construction. Only domestic bulk orders per metre count in prices, ranges and verdicts. Changes nothing."""
+    from rules import purchase_lines as pl
+    args = {"order_type": order_type, "sourcing": sourcing, "unit": unit, "currency": currency, "mill": mill, "month": month, "group": group,
+            "code": code, "counts": counts, "page": page, "size": size}
+    return pl.listing({k: v for k, v in args.items() if v not in ("", None)})
+
+
+@tool(mirrors="GET /api/purchases/order-types")
+def order_types() -> dict:
+    """The table of order types (Purchase lines): each SAP purchasing document type, its order type (Bulk counts; ZLOI, a
+    letter of intent, is kept apart; Sampling, Stock transfer, Return, Other are stored and shown, in no figure), where the
+    mapping is from and how many lines have it; and the types the history has that the table does not (Other). Changes nothing."""
+    return _purch()[0].order_types_page()
+
+
+@tool(mirrors="POST /api/purchases/order-types", writes=True)
+def set_order_type(sap_type: str, category: str) -> dict:
+    """Put a SAP purchasing document type in an order type (Bulk, Letter of intent, Sampling, Stock transfer, Return, Other),
+    as Purchase lines does. THIS CHANGES WHAT COUNTS IN EVERY PRICE, RANGE AND VERDICT EVERYONE SEES: the lines of that type
+    are counted again at once (a type moved into Bulk counts from then on). The person must confirm the type and the order
+    type first. Recorded as changed by "AI assistant". [RATE RULE]"""
+    return dict(_purch()[0].set_order_type({"sap_type": sap_type, "category": category}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="GET /api/fx-rates")
+def exchange_rates() -> dict:
+    """The exchange rates by month (Prices > Exchange rates): rupees per unit of each currency, each with its source (the RBI
+    reference rate by default; the rate actually paid where one is entered, which holds for that month), the ones kept but
+    replaced, and the months and currencies the purchase history's import lines need, with or without a rate. Changes nothing."""
+    from rules import fx
+    return fx.rates()
+
+
+@tool(mirrors="POST /api/fx-rates", writes=True)
+def add_exchange_rate(currency: str, month: str, rate: float, source: str = "", note: str = "") -> dict:
+    """Enter an exchange rate, as Prices > Exchange rates does: currency (USD, EUR ...), month (YYYY-MM), rate (rupees per unit
+    of the currency), source ("RBI reference rate", or "rate paid" for the rate actually paid; none: a Placeholder), note
+    (where the figure is from). It takes the place of the month's rate of the same source (kept, marked replaced); a rate
+    paid holds over the RBI rate. THIS CHANGES THE RUPEE PRICES OF IMPORT LINES EVERYONE SEES. RULE: enter a rate only when
+    the person has given it and its source; never make one up. The person must confirm the rate first. Recorded as entered by
+    "AI assistant". [RATE RULE]"""
+    from rules import fx
+    return dict(fx.add({"currency": currency, "month": month, "rate": rate, "source": source, "note": note}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+
+@tool(mirrors="POST /api/fx-rates/import", writes=True)
+def import_exchange_rates(file_base64: str, file_name: str) -> dict:
+    """Bring in a table of exchange rates as it is (.csv or .xlsx, sent as base64 with its name), as Prices > Exchange rates
+    does: one rate per row, with the columns month (YYYY-MM), currency, rate or rate_inr (rupees per unit), and a source
+    column, or days or method for RBI's monthly average ("RBI reference rate (average of 19 daily FBIL rates)"), and a note
+    or source_url. Every row is checked first; nothing is entered unless all read. THIS CHANGES THE RUPEE PRICES OF IMPORT
+    LINES EVERYONE SEES. RULE: bring in only a table the person has given, from its source; never make one up. The person
+    must confirm the table first. Recorded as entered by "AI assistant". [RATE RULE]"""
+    from rules import fx
+    return dict(fx.import_file(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT), recorded_as=ASSISTANT)
 
 if __name__ == "__main__":
     mcp.run()           # stdio: for an assistant on the same machine as the data

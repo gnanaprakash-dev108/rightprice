@@ -58,7 +58,8 @@ window.RP = (function () {
   const tidy = (v, d) => (Math.abs(Number(v)) < 0.5 / 10 ** d ? 0 : Number(v));          // never "-0.00"
   const fmt = (v, d = 2) => tidy(v, d).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }).replace("-", "−");
   const rs = (v, d = 2) => (tidy(v, d) < 0 ? "−" : "") + "Rs " + fmt(Math.abs(v), d);
-  const day = iso => { const d = new Date(iso); return isNaN(d) ? String(iso ?? "") : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }); };
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];    // "Sep", as the server writes it (en-IN writes "Sept")
+  const day = iso => { const d = new Date(iso); return isNaN(d) ? String(iso ?? "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
   const pct = (v, d = 1) => (v * 100).toFixed(d) + "%";
   const pctSigned = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%";
   const plural = (n, w) => `${fmt(n, 0)} ${w}${n === 1 ? "" : "s"}`;

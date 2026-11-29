@@ -6,6 +6,7 @@ reached on the files store (the purchase history needs a database).
 ZLOI order lines are kept like any other, but every figure worked out here leaves them out (GP's decision, 27 Nov
 2026); `outliers` reads them apart."""
 import json
+import re
 
 import store
 
@@ -255,7 +256,7 @@ def set_merged(c, group_id, into_id, at, who):
 # ------------------------------------------------------------------ uploads
 UPLOAD = ("id, kind, filename, uploaded_by, uploaded_at, status, step, started_at, finished_at, alive_at, runner, error, file_date, "
           "file_date_from, covers_from, covers_to, covers_saved, report_date, report_used, saved_at, rows_total, rows_loaded, rows_new, rows_changed, rows_same, "
-          "rows_removed, rows_dropped, rows_older, rows_disagree, rows_outliers, rows_skipped, fabrics_new, groups_new, mills_new, summary, sha256")
+          "rows_removed, rows_dropped, rows_older, rows_disagree, rows_outliers, rows_skipped, rows_stored, rows_other, fabrics_new, groups_new, mills_new, summary, sha256")
 
 
 def add_upload(c, kind, filename, who, data, sha, at):
@@ -352,11 +353,13 @@ def lines_of_orders(c, pos):
 
 
 def add_lines(c, rows):
-    """rows: dicts with the line's columns (its state: state_upload_id, state_from, state_to, state_saved, included)."""
+    """rows: dicts with the line's columns (its state: state_upload_id, state_from, state_to, state_saved, included): a bulk
+    order in rupees per metre, that counts."""
     _many(c, "INSERT INTO purchase_line (po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, upload_id, "
-             "state_upload_id, state_from, state_to, state_saved) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+             "state_upload_id, state_from, state_to, state_saved, currency, unit, qty_po, price_po) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'INR', %s, %s, %s)",
           [(r["po_number"], r["item"], r["doc_date"], r["doc_type"], r["fabric_id"], r["mill_id"], r["supplier"], r["qty_m"], r["price"],
-            r["upload_id"], r["state_upload_id"], r["state_from"], r["state_to"], r["state_saved"]) for r in rows])
+            r["upload_id"], r["state_upload_id"], r["state_from"], r["state_to"], r["state_saved"], r.get("unit") or "M",
+            r.get("qty_po", r["qty_m"]), r.get("price_po", r["price"])) for r in rows])
 
 
 def add_marks(c, rows):
@@ -366,13 +369,48 @@ def add_marks(c, rows):
              "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)", [(po, item, s[0], s[0], why, s[0], s[1], s[2], s[3]) for po, item, why, s in rows])
 
 
+def add_other_lines(c, rows):
+    """rows: dicts with a line's columns as a file gives them (its currency, unit, deletion indicator, why it counts in no
+    figure), and its state: a row that is not a bulk order in rupees per metre, stored all the same (GP, 28 Nov 2026) and
+    shown in the price history by its type. It is marked removed by its own file (removed_upload_id, removed_why), so every
+    figure that leaves removed lines out leaves it out."""
+    _many(c, "INSERT INTO purchase_line (po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, qty_po, price_po, currency, "
+             "unit, deletion, not_counted, upload_id, removed_upload_id, removed_why, state_upload_id, state_from, state_to, state_saved) "
+             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+          [(r["po_number"], r["item"], r["doc_date"], r["doc_type"], r["fabric_id"], r["mill_id"], r["supplier"], r["qty_m"], r["price"], r["qty_po"],
+            r["price_po"], r["currency"], r["unit"], r["deletion"], r["not_counted"], r["upload_id"], r["upload_id"], r["removed_why"], r["state_upload_id"],
+            r["state_from"], r["state_to"], r["state_saved"]) for r in rows])
+
+
+def set_other_figures(c, rows):
+    """rows: dicts with id and a line's figures as a newer file gives them, where that file shows it counted in no figure
+    (deleted, not bulk, another currency or unit ...): the line keeps being left out of every figure, with these figures."""
+    _many(c, "UPDATE purchase_line SET doc_date = %s, doc_type = %s, fabric_id = %s, mill_id = %s, supplier = %s, qty_m = %s, price = %s, "
+             "qty_po = %s, price_po = %s, currency = %s, unit = %s, deletion = %s, not_counted = %s, removed_why = %s WHERE id = %s",
+          [(r["doc_date"], r["doc_type"], r["fabric_id"], r["mill_id"], r["supplier"], r["qty_m"], r["price"], r["qty_po"], r["price_po"], r["currency"],
+            r["unit"], r["deletion"], r["not_counted"], r["removed_why"], r["id"]) for r in rows])
+
+
+def fill_marks(c, rows):
+    """rows: dicts with id and a line's figures: a line held only as a mark (no figures: a file read before every line was
+    stored, GP 28 Nov 2026) given its figures by a file whose word does not replace the mark's. Its word (removed, why, by
+    which file) stays as it is."""
+    _many(c, "UPDATE purchase_line SET doc_date = %s, doc_type = %s, fabric_id = %s, mill_id = %s, supplier = %s, qty_m = %s, price = %s, "
+             "qty_po = %s, price_po = %s, currency = %s, unit = %s, deletion = %s, not_counted = %s WHERE id = %s AND fabric_id IS NULL",
+          [(r["doc_date"], r["doc_type"], r["fabric_id"], r["mill_id"], r["supplier"], r["qty_m"], r["price"], r.get("qty_po"), r.get("price_po"),
+            r["currency"], r.get("unit"), r.get("deletion"), r.get("not_counted"), r["id"]) for r in rows])
+
+
 def change_lines(c, rows):
-    """rows: dicts with id and the line's columns: a newer file's figures, the line counted again."""
+    """rows: dicts with id and the line's columns: a newer file's figures, the line counted again (a bulk order in rupees
+    per metre, live)."""
     _many(c, "UPDATE purchase_line SET doc_date = %s, doc_type = %s, fabric_id = %s, mill_id = %s, supplier = %s, qty_m = %s, price = %s, "
              "upload_id = %s, removed_upload_id = NULL, removed_why = NULL, state_upload_id = %s, state_from = %s, state_to = %s, state_saved = %s, "
+             "currency = 'INR', unit = %s, qty_po = %s, price_po = %s, deletion = NULL, not_counted = NULL, "
              "price_check = NULL, price_ok_by = NULL, price_ok_at = NULL WHERE id = %s",      # new figures: their price judged afresh
           [(r["doc_date"], r["doc_type"], r["fabric_id"], r["mill_id"], r["supplier"], r["qty_m"], r["price"], r["upload_id"],
-            r["state_upload_id"], r["state_from"], r["state_to"], r["state_saved"], r["id"]) for r in rows])
+            r["state_upload_id"], r["state_from"], r["state_to"], r["state_saved"], r.get("unit") or "M", r.get("qty_po", r["qty_m"]),
+            r.get("price_po", r["price"]), r["id"]) for r in rows])
 
 
 def touch_lines(c, rows):
@@ -425,6 +463,26 @@ def lines(c, fabric_ids, outliers=False):
     return out
 
 
+def lines_other(c, fabric_ids):
+    """The lines of these fabrics stored but counted in no figure (GP, 28 Nov 2026: every row of a purchase file is stored):
+    sample and yardage orders, lines deleted or blocked, other currencies or units, no price; and lines a newer file
+    removed. With the fabric code, the mill, why, oldest first."""
+    out = []
+    for part in _chunks(sorted(set(fabric_ids))):
+        out += _dicts(c, "SELECT l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_m, l.price, l.qty_po, l.price_po, l.currency, l.unit, l.deletion, l.not_counted, "
+                         "l.removed_why, l.supplier, l.fabric_id, f.code AS fabric_code, l.mill_id, m.name AS mill, m.key AS mill_key "
+                         "FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id JOIN mill m ON m.id = l.mill_id "
+                         f"WHERE l.removed_upload_id IS NOT NULL AND l.fabric_id IN {store._in(len(part))}", part)
+    out.sort(key=lambda r: (r["doc_date"] or "", r["po_number"], r["item"]))
+    return out
+
+
+def stored_by_kind(c):
+    """{why: lines} of the lines stored but counted in no figure, with their figures."""
+    return dict(c.all("SELECT coalesce(not_counted, 'Removed by a newer file'), count(*) FROM purchase_line WHERE removed_upload_id IS NOT NULL "
+                      "AND fabric_id IS NOT NULL GROUP BY coalesce(not_counted, 'Removed by a newer file')"))
+
+
 def lines_for_codes(c, codes):
     """Every line held for these fabric codes, removed and ZLOI ones included (Right cost's purchase-order rows are
     worked out from them): (code, po, item, date, type, supplier, qty, price, removed)."""
@@ -462,13 +520,28 @@ def prices_by_group(c):
     return out
 
 
-def metres(c, fabric_ids):
-    """{fabric id: metres on the lines still counted, ZLOI left out}"""
+def metres(c, fabric_ids, period=None):
+    """{fabric id: metres on the lines still counted, ZLOI left out}; period (from, to: ISO days, both included): of the
+    lines dated in it only (the costing choices' quantity band rests on the last 12 months: GP's 12-month rule)."""
     out = {}
+    when = "" if period is None else " AND l.doc_date >= %s AND l.doc_date <= %s"
     for part in _chunks(sorted(set(fabric_ids))):
         out.update(dict(c.all(f"SELECT l.fabric_id, sum(l.qty_m) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER} "
-                              f"AND l.fabric_id IN {store._in(len(part))} GROUP BY l.fabric_id", part)))
+                              f"AND l.fabric_id IN {store._in(len(part))}{when} GROUP BY l.fabric_id", list(part) + list(period or ()))))
     return out
+
+
+PLANT = re.compile(r"^[A-Z]\d{3}\s")         # an own plant as SAP names it: its plant code first (F006 ..., W511 ...)
+
+
+def is_plant(name):
+    return bool(PLANT.match(str(name or "").strip().upper()))
+
+
+def _mills_and_plants(c):
+    names = [n for (n,) in c.all("SELECT name FROM mill")]
+    plants = sum(1 for n in names if is_plant(n))
+    return {"mills": len(names) - plants, "plants": plants}
 
 
 def counts(c):
@@ -482,9 +555,30 @@ def counts(c):
             "fabrics": one("SELECT count(*) FROM fabric"), "fabrics_grouped": one("SELECT count(*) FROM fabric WHERE fab_group_id IS NOT NULL"),
             "groups": one("SELECT count(*) FROM fab_group g WHERE g.merged_into IS NULL AND EXISTS (SELECT 1 FROM fabric f WHERE f.fab_group_id = g.id)"),
             "groups_merged": one("SELECT count(*) FROM fab_group WHERE merged_into IS NOT NULL"),
-            "mills": one("SELECT count(*) FROM mill"),
+            # the mills, apart from the company's own plants (F006 GP's company Lifestyle Brands ...: stock transfers between
+            # plants, stored since every line is: GP, 28 Nov 2026)
+            **_mills_and_plants(c),
+            # every line stored (those that count, ZLOI, and those in no figure), beside those that count
+            "stored": one("SELECT count(*) FROM purchase_line WHERE fabric_id IS NOT NULL"),
             "first": one(f"SELECT min(l.doc_date) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER}"),
             "last": one(f"SELECT max(l.doc_date) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER}")}
+
+
+# ------------------------------------------------------------------ the usual range over time (GP, 28 Nov 2026)
+def span(c):
+    """(first, last) document date of the lines still counted, ZLOI left out: the months the history holds."""
+    return tuple(c.one(f"SELECT min(l.doc_date), max(l.doc_date) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER}"))
+
+
+def prices_by_group_dated(c, since, until):
+    """{Fab group id of the fabric: [(price, order number)]} over the lines still counted dated from `since` to `until`
+    (ISO days, both included), ZLOI left out."""
+    out = {}
+    for g, p, po in c.all("SELECT f.fab_group_id, l.price, l.po_number FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id "
+                          f"WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER} AND f.fab_group_id IS NOT NULL AND l.doc_date >= %s AND l.doc_date <= %s",
+                          (since, until)):
+        out.setdefault(g, []).append((p, po))
+    return out
 
 
 # ------------------------------------------------------------------ prices held apart to check in SAP
