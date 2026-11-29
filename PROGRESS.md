@@ -180,7 +180,25 @@ faults; all were fixed the same day (below, "After the cold review").
 
 ### Where things stand
 
-- **28 Nov, 17:50 UTC: where everything stands. Start here.**
+- **29 Nov, 09:00 UTC: update. Start here, then read the 28 Nov 17:50 bullet below.**
+  - **Stage 2b is live** (PR 35, merged 735c1eb, deploy green, `/mcp/health` 08:32 UTC, 63 tools). On the live site,
+    by the AI assistant: "read again with every line" of the 7 stored uploads (114,350 lines held: INR 88,224, USD 25,887,
+    EUR 236; per metre 102,830, per kg 11,075; counted 15,677 as before); GP's PLM list into the Fab library (418,877
+    codes, 6 min read, regroup 21 s: 17,512 codes moved, 5,303 new groups, 21,833 costed again); the RBI rates (26, Nov 2025
+    to Nov 2026). Right cost ready afterwards. The assistant's request limit is now 25 MB (no more splitting).
+  - Also merged: PR 36 (Right cost never left stale). The 13.8 s Right cost wait after a rate edit seen once on GitHub
+    was not reproducible here; check_browser now prints the app's slow requests when a timing check fails.
+  - **Open small faults in stage 2b** (second review, none wrong in price): 4 Right cost rows (MUFAB0007 to 7811)
+    miss the "older lines" note; a supplier page caps imports at 300 lines in its heading; Purchase files offers
+    "Load the shipped file" while a read-again runs; "Rs 0.00" for stock transfers in the popup and group page tables;
+    import-only codes read "Price paid None"; `counts.lines_removed` now counts every line in no figure.
+  - **Stage 6** (GP, 29 Nov): yarn price prediction a year ahead with ML, fabric cost from it and the mill cost inputs,
+    budget and variance; four public sources (CAI and the Textile Commissioner off until GP has their permission);
+    Settings per fibre: 1 combined dataset (cotton default), 2 a price site's data (PDF/Excel/manual/API), 3 our mills'
+    prices (other fibres default). Builder on `claude/sleepy-dirac-dknzrp-stage6` (worktree /home/user/wt-stage6).
+  - GP: SAP's unit `"` taken as inches (one sampling line); asked GP.
+
+- **28 Nov, 17:50 UTC: where everything stood then.**
   - **Live (main 2602e35, `/mcp/health` code 17:40 UTC, postgres, 52 tools):** stage 2 (PR 28, merged df2a9d2,
     deploy green) and stage 4 (PR 29, merged 2602e35, deploy green). Streamlit and the framed screens are retired.
   - **GP's year of purchases is loaded on the live site** (by the AI assistant, 28 Nov 16:4x UTC): the shipped
