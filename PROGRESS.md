@@ -181,9 +181,9 @@ faults; all were fixed the same day (below, "After the cold review").
 ### Stage 6 as built (29 Nov, branch claude/sleepy-dirac-dknzrp-stage6)
 
 GP's decision (29 Nov 2026): stage 6 is **yarn price prediction with real machine learning, a year ahead, for budgeting**,
-and fabric costs worked out from the predicted yarn prices and the mill cost inputs. **Built so; no rate, verdict or
-costing anyone sees changed**: today's should-cost stays on the rate master's yarn rates; the forecast shows only on
-Prices > Yarn forecast and Prices > Budget (and the assistant's stage 6 tools).
+and fabric costs worked out from the predicted yarn prices and the mill cost inputs. **Built so; the rate master is never
+changed**; the forecast shows only on Prices > Yarn forecast and Prices > Budget (and the assistant's stage 6 tools); since
+GP's answer S6-2 today's should-cost follows a fibre's scope where it holds a price in rupees a kilo (below).
 - **Data** (`yarn_sources.py`, `rules/yarn_data.py`, `data_yarn.py`, `db/008_yarn_forecast.sql`; 006 and 007 are stage
   2b's): monthly from 2010 where it exists, each figure kept with its source and the reading it came from. Sources: World
   Bank Pink Sheet (Cotton A Index, Brent, Jan 2010 to Oct 2026), the WPI item indices (11 items, Apr 2012 to Oct 2026,
@@ -232,6 +232,12 @@ Prices > Yarn forecast and Prices > Budget (and the assistant's stage 6 tools).
   sheets' inputs, their drafts without yarn applied in memory; every figure names its yarn prices). Bring in prices
   gains "Add as a price site's data". Permissions: `page:forecast`, `do:yarn_data` (Admin and Rates editor); our mills'
   prices need `do:edit_rates`. 17 assistant tools.
+- **GP's answers (29 Nov, later):** S6-1 movement only (as built); **S6-2 today's should-cost follows the scope** (built:
+  `masters.TODAY_YARN`, set by `rules/common.py` to `rules/yarn_data.today_rates`; a scope holding a price in rupees a kilo
+  gives today's yarn rate, else the rate master's; every cache of today's costings keys on `common.rates_key()`, the rate
+  master's version and a fingerprint of those prices; with the defaults nothing changes, checked row by row); S6-3 CAI and
+  the Textile Commissioner kept, off (GP switches them on for his own learning); S6-4 both a monthly market file and
+  mills' prices. Recorded in docs/QUESTIONS_FOR_GP.md.
 - **Left as they are:** the budget's "previous" month uses a dated rate of that month where there is one, else today's
   rate moved back by the yarn's series; a yarn resting on the market file (data through Jun 2026) reaches only Jun
   2027; scope 2's API fetch goes through Bring in prices (its address is noted in Settings, not pre-filled there); the

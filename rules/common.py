@@ -133,12 +133,19 @@ def _mtime(path):
         return None
 
 
+def rates_key():
+    """What today's rates are: the rate master's version and, since stage 6, the yarn prices the Settings' scope gives
+    today (a fingerprint of them: keeping public data that changes no yarn's price today moves nothing)."""
+    from rules import yarn_data
+    return (store.get().version("rates"), yarn_data.today_digest())
+
+
 def _state_key():
     """What the list and Right cost are worked out from: the fabric list, the rate master, and the purchase history.
     While none of them changes, the answer is kept (the pages ask every half minute)."""
     ins = _cache.get(PILOT + "#insights")
     st = store.get()
-    return (st.version("list"), st.version("rates"), bool(ins and ins[1]), ins[0] if ins else None, _mtime(PILOT))
+    return (st.version("list"), rates_key(), bool(ins and ins[1]), ins[0] if ins else None, _mtime(PILOT))
 
 
 def _inr(v, d=2):
@@ -155,3 +162,11 @@ def _day(iso):
         return f"{dt.date.fromisoformat(str(iso)[:10]):%d %b %Y}".lstrip("0")
     except ValueError:
         return str(iso)
+
+
+def _today_yarn():
+    from rules import yarn_data
+    return yarn_data.today_rates()
+
+
+masters.TODAY_YARN = _today_yarn        # stage 6: today's yarn rate follows the Settings' scope (masters.resolve)

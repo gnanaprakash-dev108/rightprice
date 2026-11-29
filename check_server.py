@@ -2915,6 +2915,9 @@ def forecast_checks(c, check):
        {"cotton": 1, "polyester": 3, "linen": 3, "viscose": 3, "wool": 3, "others": 3})
     before = {"cost": c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"], "rates": store.get().version("rates"),
               "yarn": c.get("/api/table/Yarn_Rates").json()}
+    snap = lambda d: {(r["source"], r["code"], r.get("id")): (r["should"], r["band"], r["gap"], r["placeholders"], r["rates_of"]) for r in d["rows"]}
+    ex_full = lambda: {k: v for k, v in c.post("/api/cost", json=masters.EXAMPLE_ROW).json().items() if k != "brief"}
+    rc0, ex0 = snap(_ready_costs(c)), ex_full()
     off = c.post("/api/yarn-data/fetch", json={"source": "cai", "how": "saved copy"})
     ck("a source that is off is not read (409, saying why); nothing is recorded", off.status_code == 409 and "personal, non-commercial" in off.json()["detail"]
        and not data_yarn.fetches())
@@ -2964,6 +2967,34 @@ def forecast_checks(c, check):
     f6 = next(f for f in c40["forecast"] if f.get("ratio") is not None)
     ck("a yarn's rate ahead is today's rate times its series' movement, with the interval", abs(f6["rate"] - round(c40["today"] * f6["ratio"], 2)) < 0.011
        and (f6["lo"] is None or f6["lo"] <= f6["rate"] <= f6["hi"]), str(f6))
+    # ---- GP, 29 Nov 2026: today's should-cost follows the scope where it holds a price in rupees a kilo
+    rc1 = snap(_ready_costs(c))
+    ck(f"with GP's defaults (cotton on the combined dataset, every other fibre on our mills' prices, none typed) every Right cost row "
+       f"({len(rc1)}, every purchase order included) and Create cost's example are identical to before the data was kept and trained",
+       rc1 == rc0 and ex_full() == ex0 and c.get("/api/yarn-data/settings").json()["today"] == [], str([k for k in rc0 if rc0[k] != rc1.get(k)][:5]))
+    c.post("/api/yarn-data/settings", json={"fibres": {"cotton": {"scope": 3}}})
+    ck("with cotton on our mills' prices and none typed, nothing changes either", snap(_ready_costs(c)) == rc0 and ex_full() == ex0)
+    c.post("/api/yarn-data/prices", json={"scope": "mills", "rows": [{"yarn_key": "Cotton 40S", "month": "2026-09", "rate": 340, "mill": "Old Mill"},
+                                                                     {"yarn_key": "Cotton 40S", "month": "2026-10", "rate": 362, "mill": "Check Mill A"},
+                                                                     {"yarn_key": "Cotton 40S", "month": "2026-10", "rate": 366, "mill": "Check Mill B"}]})
+    ex1 = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
+    warp = next(u for u in ex1["rates_used"] if u["Item"] == "Warp yarn")
+    rc2 = snap(_ready_costs(c))
+    rows2 = {(r["source"], r["code"], r.get("id")): r for r in _ready_costs(c)["rows"]}
+    uses40 = {k for k, r in rows2.items() if r.get("choices") and "Cotton 40S" in (r["choices"].get("Warp yarn"), r["choices"].get("Weft yarn"))}
+    moved = {k for k in rc0 if rc0[k] != rc2.get(k)}
+    ck("with cotton on our mills' prices, Cotton 40S is costed today on the latest month's price (the average of Oct 2026's two, Rs 364), "
+       "and Create cost says so per yarn; Right cost is worked out again: only rows on Cotton 40S move, and they do",
+       abs(warp["Value"] - 364) < 1e-9 and "Our mills' prices" in warp["Basis"] and "Oct 2026" in warp["Basis"] and ex1["total_per_m"] != ex0["total_per_m"]
+       and moved and moved <= uses40, f"{warp} moved {len(moved)} of {len(uses40)} on Cotton 40S")
+    log = c.get("/api/yarn-data/settings").json()["log"]
+    c.post("/api/yarn-data/settings", json={"fibres": {"cotton": {"scope": 1}}})
+    rc3 = snap(_ready_costs(c))
+    ck("set back to the combined dataset, every row and Create cost's example are as before; each change of the setting is recorded with when",
+       rc3 == rc0 and ex_full() == ex0 and any(l["name"] == "scope:cotton" for l in log) and all(l["at"] for l in log),
+       str([k for k in rc0 if rc0[k] != rc3.get(k)][:5]))
+    for r in c.get("/api/yarn-data/prices?scope=mills").json()["rows"]:
+        c.post("/api/yarn-data/prices/remove", json={"id": r["id"]})
     # ---- today's costing unchanged
     ck("nothing of it changes today's costing: Qlty-1 costs the same, the rate master is not saved again, its yarn rates are as they were",
        c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] == before["cost"] and store.get().version("rates") == before["rates"]

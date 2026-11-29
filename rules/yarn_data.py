@@ -98,8 +98,9 @@ def settings_view():
             "fibres": [{"fibre": f, "scope": scope_of(f, st)[0], "site": scope_of(f, st)[1], "default": DEFAULT_SCOPE.get(f, 3),
                         "added": f not in ys.FIBRES} for f in fibres(st)],
             "sites": sites(st), "log": data_yarn.setting_log(),
-            "note": ("These choices decide which yarn prices the Yarn forecast and the Budget view rest on. Today's should-cost "
-                     "is not changed by them: the rate master's yarn rates stay its source.")}
+            "note": ("These choices decide which yarn prices the Yarn forecast and the Budget view rest on, and today's should-cost "
+                     "too (GP, 29 Nov 2026): " + TODAY_RULE),
+            "today": [{"yarn": k, **v} for k, v in sorted(today_rates().items())]}
 
 
 def _site_entry(s):
@@ -161,6 +162,7 @@ def change_settings(payload: dict, who: str = ""):
             raise common.Refused(400, f"Choose a price site for {f} (add the site first)")
         if data_yarn.set_setting("scope:" + f, {"scope": scope, "site": site if scope == 2 else ""}, who):
             changed.append(f"{f}: {SCOPES[scope][0]}" + (f" ({site})" if scope == 2 else ""))
+    _today_reset()
     started = None
     if any(not c.startswith(("price sites", "fibre added")) for c in changed):
         from rules import forecast
@@ -355,6 +357,93 @@ def discard(payload: dict, who: str = ""):
     return {"discarded": fid}
 
 
+# ------------------------------------------------------------------ today's yarn rate from the scope (GP, 29 Nov 2026)
+TODAY_RULE = ("Today's should-cost follows the scope chosen for each fibre (GP, 29 Nov 2026): with 'Our mills' prices' a "
+              "yarn is costed today on the latest month of our mills' prices for it (their average that month; prices "
+              "without GST where the month has both), with 'A price site's data' on the latest month brought in from that "
+              "site; with 'RightPrice's combined dataset' (indices and US dollars, no rupees a kilo level) and wherever the "
+              "scope holds no price for the yarn, on the rate master's rate. A dated rate of an order's month still comes "
+              "first for that order. The rate master itself is never changed; every costing says per yarn which source and "
+              "month it used.")
+_today = {"key": None, "checked": 0.0, "val": {}, "digest": ""}
+_today_lock = threading.Lock()
+
+
+def _today_compute():
+    if not data_yarn.available():
+        return {}
+    st = _settings()
+    yr = common.get_masters()["Yarn_Rates"]
+    want = {}
+    for _, r in yr.iterrows():
+        key = str(r["Yarn key"])
+        scope, site = scope_of(fibre_of(r["Blend"]), st)
+        if scope == 3:
+            want[f"mills.{key}"] = (key, scope, "")
+        elif scope == 2 and site:
+            want[f"site.{site}.{key}"] = (key, scope, site)
+    if not want:
+        return {}
+    by = {}
+    for p in data_yarn.points(series=list(want), sources=sorted(SCOPE_SOURCES)):
+        by.setdefault(p["series"], []).append(p)
+    out = {}
+    for series, pts in by.items():
+        key, scope, site = want[series]
+        month = max(p["month"] for p in pts)
+        last = [p for p in pts if p["month"] == month]
+        if any(not p["detail"].get("gst") for p in last):
+            last = [p for p in last if not p["detail"].get("gst")]
+        rate = round(sum(p["value"] for p in last) / len(last), 2)
+        who = sorted({p["detail"].get("mill") or p["detail"].get("site") or "" for p in last} - {""})
+        label = "Our mills' prices" if scope == 3 else f"{site}'s prices"
+        out[key] = {"rate": rate, "scope": scope, "month": month, "prices": len(last), "source": label, "gst": any(p["detail"].get("gst") for p in last),
+                    "basis": (f"{label} (Settings, scope {scope}): Rs {rate:,.2f}, {masters.month_label(month)}"
+                              + (f", the average of {len(last)}" if len(last) > 1 else "") + (f" ({', '.join(who)})" if who else "")
+                              + (", with GST" if any(p['detail'].get('gst') for p in last) else ""))}
+    return out
+
+
+def today_rates():
+    """{yarn key: {'rate', 'basis', 'scope', 'month', ...}}: the yarns whose fibre's scope holds a price in rupees a kilo
+    today (TODAY_RULE). Read again when the yarn data or the rate master has changed (asked at most once a second)."""
+    import time
+    with _today_lock:
+        if time.time() - _today["checked"] < 1.0 and _today["key"] is not None:
+            return _today["val"]
+    if not data_yarn.available():
+        return {}
+    key = (data_yarn.version("yarndata"), store_rates_version())
+    with _today_lock:
+        if _today["key"] == key:
+            _today["checked"] = time.time()
+            return _today["val"]
+    val = _today_compute()
+    import hashlib
+    import json as _json
+    with _today_lock:
+        _today.update(key=key, checked=time.time(), val=val,
+                      digest=hashlib.sha256(_json.dumps(val, sort_keys=True).encode()).hexdigest()[:16] if val else "")
+    return val
+
+
+def store_rates_version():
+    import store
+    return store.get().version("rates")
+
+
+def _today_reset():
+    """This process's own change (a setting, a price): read again at the next ask, not a second later."""
+    with _today_lock:
+        _today["checked"] = 0.0
+
+
+def today_digest():
+    """A fingerprint of today_rates() ('' when no scope gives a price: as before stage 6)."""
+    today_rates()
+    return _today["digest"]
+
+
 # ------------------------------------------------------------------ our mills' prices, a price site's data
 def _yarn_rows():
     return {str(r["Yarn key"]): r for _, r in common.get_masters()["Yarn_Rates"].iterrows()}
@@ -417,6 +506,7 @@ def add_prices(payload: dict, who: str = ""):
         raise common.Refused(400, "No rows to add")
     for p in good:
         data_yarn.add_point(p, who)
+    _today_reset()
     from rules import forecast
     return {"added": len(good), "training": forecast.start("new data", who, quiet=True)}
 
@@ -430,5 +520,6 @@ def remove_price(payload: dict, who: str = ""):
     n = data_yarn.remove_point(pid, who, sorted(SCOPE_SOURCES))
     if not n:
         raise common.Refused(404, "That price is not there (removed already, or not one of our mills' or a site's)")
+    _today_reset()
     from rules import forecast
     return {"removed": n, "training": forecast.start("new data", who, quiet=True)}
