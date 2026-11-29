@@ -620,6 +620,31 @@ def main():
         check("MCP: the first quote cannot be removed while later steps rest on it; a stream cannot be opened on the endpoint",
               "first quote" in keep_first.get("error", "") and len(call("tracker_steps", key=qk)["steps"]) == 1
               and c.get("/mcp", headers=hd).status_code == 405 and c.delete("/mcp", headers=hd).status_code == 405)
+        # the request limit: a file of MAX_FILE_MB as base64 goes through (the mcp package's own 4 MiB refused GP's files,
+        # 28 Nov 2026); a larger request is refused with 413 saying the limit, before its body is read, and only after the token
+        lim, mb = server.mcp_server.MAX_REQUEST_BYTES, server.mcp_server.MAX_FILE_MB
+        env = lambda b64: json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                      "params": {"name": "cost_template_file", "arguments": {"file_base64": b64, "file_name": "big.xlsx"}}}).encode()
+        full = base64.b64encode(os.urandom(mb * 1024 * 1024)).decode()          # a file of exactly MAX_FILE_MB, as base64
+        under = env(full)
+        r_full = c.post("/mcp", headers=hd, content=under)
+        near = env("A" * (lim - len(env(""))))                                  # the largest request taken, to the byte
+        r_near = c.post("/mcp", headers=hd, content=near)
+        over = env("A" * (lim - len(env("")) + 1))                              # one byte over
+        r_over = c.post("/mcp", headers=hd, content=over)
+        r_over_chunked = c.post("/mcp", headers=hd, content=iter([over[:len(over) // 2], over[len(over) // 2:]]))      # no Content-Length
+        r_over_notoken = c.post("/mcp", headers={k: v for k, v in hd.items() if k != "Authorization"}, content=over)
+        said = lambda r: r.status_code == 413 and f"{lim / 1048576:.1f} MB" in r.json().get("detail", "") and f"{mb} MB" in r.json()["detail"]
+        tool_text = lambda r: json.loads(r.json()["result"]["content"][0]["text"]) if r.status_code == 200 else {"status": r.status_code}
+        check(f"MCP: a request of up to {lim:,} bytes (a {mb} MB file as base64, {len(under):,} bytes in all) reaches the tool, not the "
+              "package's 4 MiB limit; one byte more is refused with 413 saying the limit, with or without a Content-Length, and a "
+              "request without the token is refused for that first",
+              len(near) == lim and len(under) <= lim and r_full.status_code == 200 and "larger than" not in str(tool_text(r_full))
+              and r_near.status_code == 200 and f"larger than {mb} MB" in tool_text(r_near).get("error", "")
+              and said(r_over) and said(r_over_chunked) and r_over_notoken.status_code == 401,
+              str([len(under), lim, r_full.status_code, str(tool_text(r_full))[:120], r_near.status_code, str(tool_text(r_near))[:120],
+                   r_over.status_code, r_over.text[:160], r_over_chunked.status_code, r_over_chunked.text[:160], r_over_notoken.status_code]))
+        del full, under, near, over
         check("MCP: a typed number that is not a number is refused", "plain positive numbers" in call("cost_fabric", choices=dict(ex, **{"Order quantity (m)": "5,000"})).get("error", "")
               and "plain positive numbers" in call("cost_fabric", choices=dict(ex, **{"Quoted price (Rs/m)": "inf"})).get("error", ""))
         check("MCP: a warning on the step just recorded is passed back, and the assistant can undo its own step",
