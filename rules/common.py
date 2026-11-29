@@ -7,6 +7,7 @@ import math
 import os
 import re
 import threading
+import time
 import pandas as pd
 import masters
 import store
@@ -22,6 +23,22 @@ class Refused(Exception):
 
 
 _one = threading.RLock()
+
+
+class GiveWay:
+    """A background working-out's pauses (Right cost's rows and verdicts): after every SLICE seconds of its work it sleeps
+    PAUSE, so a page's request in the same process gets the interpreter. Pure-Python work in a background thread
+    otherwise takes half of it or more, and a page asking just after a change of rates waited 13.8 s, then 17.5 s, on GitHub's runner
+    (runs 46217098565 and 46244727472); with the pauses the work takes about a fifth longer when nothing else asks."""
+    SLICE, PAUSE = 0.025, 0.005
+
+    def __init__(self):
+        self.since = time.monotonic()
+
+    def __call__(self):
+        if time.monotonic() - self.since >= self.SLICE:
+            time.sleep(self.PAUSE)
+            self.since = time.monotonic()
 
 
 def one_at_a_time(fn):
