@@ -71,7 +71,7 @@ def data_key():
 
 
 # ------------------------------------------------------------------ training, in the background
-def start(why="asked for", who="", quiet=False):
+def start(why="asked for", who="", quiet=False, queued=False):
     """Start a training (one at a time: asked while one runs, it runs again once that one ends). Returns its state."""
     if not data_yarn.available():
         if quiet:
@@ -83,6 +83,8 @@ def start(why="asked for", who="", quiet=False):
             _job["again"] = (why, who)
             return {"run_id": running[0]["id"], "already": True, "again": True}
         rid = data_yarn.new_run(why, who, data_key(), _settings_snapshot())
+        if queued:
+            _job["again"] = None
         env = dict(os.environ, OMP_NUM_THREADS="1", PYTHONUNBUFFERED="1")
         try:
             p = subprocess.Popen([sys.executable, os.path.join(HERE, "forecast_job.py"), str(rid)], cwd=HERE, env=env,
@@ -107,12 +109,13 @@ def _watch(rid, p):
     except Exception:
         pass
     with _job["lock"]:
-        again, _job["again"] = _job["again"], None
+        again = _job["again"]
     if again:
         try:
-            start(*again, quiet=True)
+            start(*again, quiet=True, queued=True)     # it stays asked for (status says training) until the next one has begun
         except Exception:
-            pass
+            with _job["lock"]:
+                _job["again"] = None
 
 
 def train(rid):
@@ -144,7 +147,9 @@ def status():
     for r in rs:
         r["stale"] = _stale(r)
     last = data_yarn.run(None, full=False)
-    return {"runs": rs, "training": any(r["status"] == "training" and not r["stale"] for r in rs),
+    proc = _job["proc"]
+    busy = _job["again"] is not None or (proc is not None and proc.poll() is None)      # between one training and the next
+    return {"runs": rs, "training": busy or any(r["status"] == "training" and not r["stale"] for r in rs),
             "latest": last and {k: last[k] for k in ("id", "finished_at", "data_through", "why", "asked_by")},
             "out_of_date": bool(last and last["data_key"] != data_key()), "rule": fc.RULE}
 

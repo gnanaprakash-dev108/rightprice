@@ -2076,11 +2076,11 @@ def dated_checks(c, check):
 
 
 # ===================================================================== stage 3: users, roles and permissions
-def _wait(c, path, until, limit=600, step=1.0):
+def _wait(c, path, until, limit=600, step=1.0, headers=None):
     """Ask an address until its answer passes until(answer) (a background job); the last answer."""
     t0 = time.time()
     while True:
-        a = c.get(path).json()
+        a = c.get(path, headers=headers).json()
         if until(a) or time.time() - t0 > limit:
             return a
         time.sleep(step)
@@ -2201,12 +2201,14 @@ def forecast_checks(c, check):
     res = data_yarn.run(None)["result"]
     rule_ok = all((s["chosen"] == "naive" and s["why"].startswith("Price stays as today")) or
                   (s["models"][s["chosen"]]["gain"] >= 2 and s["models"][s["chosen"]]["ci"][0] > 0) for s in res["series"].values())
-    ck("trainings ran in the background and are stored: when, why, data through Oct 2026, every series' backtest of the four models on "
+    ck("trainings ran in the background and are stored: when, why, data through Oct 2026 or later (a cotton price added above), every series' backtest of the four models on "
        "rolling origins from Jan 2014, GP's rule followed for each; every yarn of the yarn master on the page with 12 months ahead",
-       stt["runs"][0]["status"] == "done" and pg["run"]["data_through"] == "2026-10" and res["backtest_from"] == "2014-01"
+       stt["runs"][0]["status"] == "done" and pg["run"]["data_through"] >= "2026-10" and res["backtest_from"] == "2014-01"
        and len(res["series"]) >= 25 and rule_ok and all(set(s["models"]) == set(fc.MODELS) for s in res["series"].values())
        and len(pg["yarns"]) == len(before["yarn"]["rows"]) + 1 and all(len(y["forecast"]) == 12 for y in pg["yarns"] if y["today"] is not None),
-       str([(r["status"], r.get("error")) for r in stt["runs"]][:4]))
+       str([(r["status"], r.get("error")) for r in stt["runs"]][:4]) + f" through {pg['run']['data_through']}, from {res['backtest_from']}, "
+       f"{len(res['series'])} series, rule {rule_ok}, {len(pg['yarns'])} yarns against {len(before['yarn']['rows'])} + 1, "
+       f"{[y['yarn'] for y in pg['yarns'] if y['today'] is not None and len(y['forecast']) != 12]}")
     y = {v["yarn"]: v for v in pg["yarns"]}
     c40, pol, lin = y["Cotton 40S"], y["Polyester 75D"], y["Linen 40 Lea"]
     ck("each yarn says what it rests on: Cotton 40S on a cotton series of RightPrice's combined dataset (scope 1); Polyester 75D and Linen "
@@ -3758,8 +3760,8 @@ def assistant_checks():
               sh_up["status"] == "done" and sh_up["rows_loaded"] == 6265 and sh_up["uploaded_by"] == AI, str(sh_up)[:300])
 
         # stage 6: the yarn forecast's tools beside the screens' routes (each reading, keeping and training in the background)
-        fdone = lambda fid: _wait(c, f"/api/yarn-data/fetch/{fid}", lambda a: a.get("status") != "reading", 300, 0.3)
-        tdone = lambda: _wait(c, "/api/forecast/status", lambda a: not a["training"], 1200, 2)
+        fdone = lambda fid: _wait(c, f"/api/yarn-data/fetch/{fid}", lambda a: a.get("status") != "reading", 300, 0.3, headers=gp)
+        tdone = lambda: _wait(c, "/api/forecast/status", lambda a: not a["training"], 1200, 2, headers=gp)
         off_m, off_w = call("read_yarn_source", source="cai", how="saved copy"), web("POST", "/api/yarn-data/fetch", json={"source": "cai", "how": "saved copy"})
         rd_m = call("read_yarn_source", source="worldbank", how="saved copy")
         rv_m = fdone(rd_m["fetch_id"])
