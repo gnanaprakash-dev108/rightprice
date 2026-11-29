@@ -411,12 +411,11 @@ def today_rates():
     with _today_lock:
         if time.time() - _today["checked"] < 1.0 and _today["key"] is not None:
             return _today["val"]
-    if not data_yarn.available():
-        return {}
     import store
-    if not getattr(store.get(), "started", True):
-        # the database is still being made ready (the files copied in and checked, costing every list row on the rate
-        # master as the files did): no price of a scope can be held yet, and asking the database would wait on its start
+    s = store._store            # never store.get() here: while the store is being made, get() waits on its own making
+    if s is None or s.kind == "files" or not getattr(s, "started", True):
+        # no store yet, the files, or a database still being made ready (the files copied in and checked, costing every
+        # list row on the rate master as the files did): no price of a scope can be held, and nothing is asked of it
         return {}
     key = (data_yarn.version("yarndata"), store_rates_version())
     with _today_lock:
