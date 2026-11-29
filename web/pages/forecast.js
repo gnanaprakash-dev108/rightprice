@@ -13,6 +13,7 @@
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const ml = m => m ? `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : "—";
   const sgn = v => v === null || v === undefined ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), 1);
+  const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const err = (box, e) => fill(box, h("div", { class: "notice err", role: "alert" }, e.message || String(e)));
   const note = (text, kind) => h("div", { class: "notice" + (kind ? " " + kind : "") }, text);
   const TABS = [["forecast", "Forecast"], ["sources", "Data sources"], ["mills", "Our mills' prices"], ["report", "Backtest report"], ["settings", "Settings"]];
@@ -36,7 +37,7 @@
     const last = pts[pts.length - 1];
     const fl = last ? [last].concat(f.map(x => [x.month, x.value])) : f.map(x => [x.month, x.value]);
     const bandPath = band.length ? "M" + band.map(x => `${X(x.month).toFixed(1)} ${Y(x.hi).toFixed(1)}`).join("L") + "L" + band.slice().reverse().map(x => `${X(x.month).toFixed(1)} ${Y(x.lo).toFixed(1)}`).join("L") + "Z" : "";
-    const el = h("div", { class: "chart yf-chart", html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}: history and forecast, ${unit}">${g}` +
+    const el = h("div", { class: "chart yf-chart", html: `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}: history and forecast, ${esc(unit)}">${g}` +
       (bandPath ? `<path class="yf-band" d="${bandPath}"/>` : "") + `<path class="line" d="${line(pts)}"/>` + (f.length ? `<path class="yf-fc" d="${line(fl)}"/>` : "") +
       `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/></svg>` });
     const all2 = pts.map(p => ({ month: p[0], v: p[1], kind: "held" })).concat(f.map(x => ({ month: x.month, v: x.value, lo: x.lo, hi: x.hi, kind: "forecast" })));
@@ -44,7 +45,7 @@
     rect.addEventListener("mousemove", e => {
       const r = el.getBoundingClientRect(), t = x0 + ((e.clientX - r.left) / r.width * W - m.l) / (W - m.l - m.r) * (x1 - x0);
       const best = all2.reduce((a, b) => Math.abs(idx(b.month) - t) < Math.abs(idx(a.month) - t) ? b : a);
-      showTip(`<b>${fmt(best.v, 2)} ${unit}</b>${ml(best.month)}, ${best.kind}` + (best.lo ? `<br>95% interval ${fmt(best.lo, 2)} to ${fmt(best.hi, 2)}` : ""), e.clientX, e.clientY);
+      showTip(`<b>${fmt(best.v, 2)} ${esc(unit)}</b>${ml(best.month)}, ${best.kind}` + (best.lo ? `<br>95% interval ${fmt(best.lo, 2)} to ${fmt(best.hi, 2)}` : ""), e.clientX, e.clientY);
     });
     rect.addEventListener("mouseleave", hideTip);
     return el;
@@ -81,7 +82,7 @@
     const views = { forecast: () => forecastTab(p, body), sources: () => sourcesTab(body, ctx), mills: () => millsTab(body, ctx), report: () => reportTab(body), settings: () => settingsTab(body, ctx) };
     try { await views[tab](); } catch (e) { err(body, e); }
     return [...pageHead("Yarn forecast", "Yarn prices a year ahead, for budgeting: each yarn's history and forecast with its interval, the model used, its backtest against \"price stays as today\", and the data it rests on."),
-      note(p.note, "info"), head, h("div", { style: "margin:16px 0" }, chips), body];
+      note(p.note, "info"), p.caveats ? note(p.caveats, "info") : null, head, h("div", { style: "margin:16px 0" }, chips), body];
   });
 
   function forecastTab(p, body) {
@@ -250,7 +251,7 @@
           h("button", { class: "btn", type: "button", style: "align-self:end", onclick: () => send({ add_fibre: fibreName.value }) }, "Add")) : null),
       h("div", { class: "card" }, h("h2", {}, "Today's yarn rates from the scope"),
         h("p", { class: "sub", style: "margin:6px 0 12px" }, "The yarns today's should-cost takes from their fibre's scope instead of the rate master (the rate master itself is not changed). Every other yarn is on the rate master's rate."),
-        s.today.length ? dataTable({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate, ml(t.month), t.basis]) }, { label: "Today's yarn rates from the scope" })
+        s.today.length ? dataTable({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate === null ? "rate master's rate" : t.rate, ml(t.month), t.basis || t.note]) }, { label: "Today's yarn rates from the scope" })
           : h("p", { class: "empty" }, "None: every yarn is on the rate master's rate.")),
       h("div", { class: "card" }, h("h2", {}, "Price sites"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "A site's name, its address, and if you subscribe, its API's address and the header its key goes in. The key itself is never kept: type it on Bring in prices each time you call the API."),
         h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Price sites" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Name", "Address", "API address", "Key header", ""].map(c => h("th", { scope: "col" }, c)))), sites)),

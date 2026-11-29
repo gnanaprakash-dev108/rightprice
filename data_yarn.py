@@ -75,31 +75,37 @@ def series_meta():
 
 def keep_points(source, pts, meta, who, fetch_id=None, replace_series=True):
     """Keep a reading's points in one transaction: for each series and month it gives, the figure in force from the same
-    source is marked replaced (kept); months it does not give stay as they were. Returns (added, replaced, unchanged)."""
+    source is marked replaced (kept); months it does not give stay as they were. With fetch_id, the reading is marked
+    kept in the same transaction, and only if it is still waiting for review (else nothing is written: None). Returns
+    (added, replaced, unchanged). The figures go in batches (one statement for many rows)."""
     added = replaced = same = 0
     at = now()
     with store.get().tx(write="yarndata") as c:
-        for s, m in meta.items():
-            if c.one("SELECT series FROM yarn_series WHERE series = %s", (s,)):
-                c.run("UPDATE yarn_series SET source = %s, meta = %s WHERE series = %s", (source, json.dumps(m, default=str), s))
-            else:
-                c.run("INSERT INTO yarn_series (series, source, meta) VALUES (%s, %s, %s)", (s, source, json.dumps(m, default=str)))
+        if fetch_id is not None:
+            if c.run("UPDATE yarn_fetch SET status = 'kept', decided_by = %s, decided_at = %s WHERE id = %s AND status = 'review'",
+                     (who, at, int(fetch_id))).rowcount != 1:
+                return None
+        known = {r[0] for r in c.all("SELECT series FROM yarn_series")}
+        c.many("UPDATE yarn_series SET source = %s, meta = %s WHERE series = %s",
+               [(source, json.dumps(m, default=str), s) for s, m in meta.items() if s in known])
+        c.many("INSERT INTO yarn_series (series, source, meta) VALUES (%s, %s, %s)",
+               [(s, source, json.dumps(m, default=str)) for s, m in meta.items() if s not in known])
         held = {}
         for r in c.all("SELECT id, series, month, value FROM yarn_point WHERE source = %s AND removed_at IS NULL", (source,)):
             held.setdefault((r[1], r[2]), []).append((r[0], float(r[3])))
+        gone, rows = [], []
         for p in pts:
             old = held.get((p["series"], p["month"]), [])
             if len(old) == 1 and abs(old[0][1] - float(p["value"])) < 1e-9:
                 same += 1
                 continue
-            for oid, _ in old:
-                c.run("UPDATE yarn_point SET removed_at = %s, removed_by = %s, removed_why = 'replaced' WHERE id = %s", (at, who, oid))
-                replaced += 1
-            c.run("INSERT INTO yarn_point (series, month, value, unit, source, fetch_id, detail, entered_by, entered_at) "
-                  "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                  (p["series"], p["month"], float(p["value"]), p.get("unit") or meta.get(p["series"], {}).get("unit", ""), source,
-                   fetch_id, json.dumps(p.get("detail") or {}, default=str), who, at))
-            added += 1
+            gone += [(at, who, oid) for oid, _ in old]
+            rows.append((p["series"], p["month"], float(p["value"]), p.get("unit") or meta.get(p["series"], {}).get("unit", ""), source,
+                         fetch_id, json.dumps(p.get("detail") or {}, default=str), who, at))
+        c.many("UPDATE yarn_point SET removed_at = %s, removed_by = %s, removed_why = 'replaced' WHERE id = %s", gone)
+        c.many("INSERT INTO yarn_point (series, month, value, unit, source, fetch_id, detail, entered_by, entered_at) "
+               "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)", rows)
+        added, replaced = len(rows), len(gone)
     return added, replaced, same
 
 

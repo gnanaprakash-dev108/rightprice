@@ -135,7 +135,9 @@ def list_view(options: dict = None):
     if moves:
         sim = dict(m)
         yr = m["Yarn_Rates"].copy()
-        yr["Rate Rs/kg"] = [float(r) * (1 + moves.get(k, moves.get("*", 0.0)) / 100) for k, r in zip(yr["Yarn key"], yr["Rate Rs/kg"])]
+        from rules import yarn_data        # stage 6: the move is on today's rate, the scope's where it gives one
+        today = {k: v["rate"] for k, v in yarn_data.today_rates().items() if v.get("rate") is not None}
+        yr["Rate Rs/kg"] = [float(today.get(k, r)) * (1 + moves.get(k, moves.get("*", 0.0)) / 100) for k, r in zip(yr["Yarn key"], yr["Rate Rs/kg"])]
         sim["Yarn_Rates"] = yr
     out = []
     log = common.read_log().iloc[::-1]

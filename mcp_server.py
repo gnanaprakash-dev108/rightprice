@@ -1569,8 +1569,8 @@ def budget_choices() -> dict:
 def budget_costing(month: str, codes: list[str] | None = None, group: str = "", list_ids: list[str] | None = None,
                    previous: str = "") -> dict:
     """The budget view (Prices > Budget): the fabrics asked for (fabric codes of Right cost, a Fab group's code such as
-    Fab-0001, or fabric-list row ids) costed on a previous month's yarn prices (default a year ago), today's (the rate
-    master) and the chosen month ahead's (YYYY-MM, one of the next 12), and with the latest mill cost sheets' inputs:
+    Fab-0001, or fabric-list row ids) costed on a previous month's yarn prices (default a year ago), today's (the yarn
+    price setting's: a fibre's scope that holds a price in rupees a kilo, else the rate master) and the chosen month ahead's (YYYY-MM, one of the next 12), and with the latest mill cost sheets' inputs:
     each cost, the change and how much of it is yarn, and the yarn prices each figure rests on. Changes nothing.
     [FORECAST RULE]"""
     return _fc()[0].budget({"month": month, "codes": codes or [], "group": group, "list_ids": list_ids or [], "previous": previous})

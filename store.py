@@ -296,6 +296,13 @@ class _Cursor:
         self.cur.execute(sql if self.kind == "postgres" else sql.replace("%s", "?"), tuple(params))
         return self
 
+    def many(self, sql, rows):
+        """One statement for many rows (stage 6: a source's figures kept in one go, not one round trip each)."""
+        rows = [tuple(r) for r in rows]
+        if rows:
+            self.cur.executemany(sql if self.kind == "postgres" else sql.replace("%s", "?"), rows)
+        return self
+
     def all(self, sql, params=()):
         return self.run(sql, params).cur.fetchall()
 

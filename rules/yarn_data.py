@@ -171,16 +171,27 @@ def change_settings(payload: dict, who: str = ""):
 
 
 # ------------------------------------------------------------------ what is held
+def month_values(points):
+    """{series: {month: value}}: several figures of a series in a month count as their average, those without GST only
+    where the month has both (stage 5's rule; our mills' and the sites' prices say whether they include GST)."""
+    by = {}
+    for p in points:
+        by.setdefault(p["series"], {}).setdefault(p["month"], []).append(p)
+    out = {}
+    for s, ms in by.items():
+        for m, ps in ms.items():
+            ex = [p for p in ps if not (p.get("detail") or {}).get("gst")] or ps
+            out.setdefault(s, {})[m] = sum(p["value"] for p in ex) / len(ex)
+    return out
+
+
 def held():
     """{series: {month: value}} in force, and the series' meta, of the sources that are on and the person's own figures.
     Several figures of a series in one month (our mills' prices) count as their average."""
     st = _settings()
     on = [k for k in ys.SOURCES if source_on(k, st)] + sorted(SCOPE_SOURCES)
     meta = data_yarn.series_meta()
-    by = {}
-    for p in data_yarn.points(sources=on):
-        by.setdefault(p["series"], {}).setdefault(p["month"], []).append(p["value"])
-    series = {s: {m: sum(v) / len(v) for m, v in ms.items()} for s, ms in by.items()}
+    series = month_values(data_yarn.points(sources=on))
     for s in series:
         if s not in meta:
             meta[s] = {"label": s, "unit": "", "fibre": "others", "kind": "price"}
@@ -279,7 +290,9 @@ def start_fetch(payload: dict, who: str = ""):
     if busy:
         return {"fetch_id": busy[0]["id"], "already": True}
     fid = data_yarn.new_fetch(source, how, who)
-    t = threading.Thread(target=_work, args=(fid, source, how), daemon=True, name=f"rightprice-yarn-read-{fid}")
+    import store
+    # on a connection of its own (store.own_connection), so no page queues behind the reading's writes
+    t = threading.Thread(target=store.in_own("yarn-read", _work), args=(fid, source, how), daemon=True, name=f"rightprice-yarn-read-{fid}")
     _threads[fid] = t
     t.start()
     return {"fetch_id": fid, "already": False}
@@ -337,10 +350,12 @@ def keep(payload: dict, who: str = ""):
         raise common.Refused(409, f"This reading is {f['status']}: only a reading waiting for review can be kept")
     if not source_on(f["source"]):
         raise common.Refused(409, f"{ys.SOURCES[f['source']]['name']} is off in Settings; nothing was kept")
-    if not data_yarn.decide_fetch(fid, "kept", who):
-        raise common.Refused(409, "This reading was kept or discarded meanwhile")
     res = f["result"]
-    added, replaced, same = data_yarn.keep_points(f["source"], res.get("points") or [], res.get("meta") or {}, who, fetch_id=fid)
+    # marked kept and its figures written in one transaction: a keep that fails leaves the reading waiting for review
+    got = data_yarn.keep_points(f["source"], res.get("points") or [], res.get("meta") or {}, who, fetch_id=fid)
+    if got is None:
+        raise common.Refused(409, "This reading was kept or discarded meanwhile")
+    added, replaced, same = got
     from rules import forecast
     started = forecast.start("new data", who, quiet=True) if added else None
     return {"kept": added, "replaced": replaced, "unchanged": same, "training": started}
@@ -359,9 +374,12 @@ def discard(payload: dict, who: str = ""):
 
 # ------------------------------------------------------------------ today's yarn rate from the scope (GP, 29 Nov 2026)
 TODAY_RULE = ("Today's should-cost follows the scope chosen for each fibre (GP, 29 Nov 2026): with 'Our mills' prices' a "
-              "yarn is costed today on the latest month of our mills' prices for it (their average that month; prices "
-              "without GST where the month has both), with 'A price site's data' on the latest month brought in from that "
-              "site; with 'RightPrice's combined dataset' (indices and US dollars, no rupees a kilo level) and wherever the "
+              "yarn is costed today on the latest month of our mills' prices for it (the average of its prices without GST), "
+              "with 'A price site's data' on the latest month brought in from that site; only when that month is not "
+              "earlier than the month of the rate master's own rate for the yarn (the last two months when the rate master "
+              "gives no date), so history typed for the forecast never moves today's cost, and only when the month has a "
+              "price without GST (the rate master is without GST); otherwise the rate master's rate stands and the costing "
+              "says why; with 'RightPrice's combined dataset' (indices and US dollars, no rupees a kilo level) and wherever the "
               "scope holds no price for the yarn, on the rate master's rate. A dated rate of an order's month still comes "
               "first for that order. The rate master itself is never changed; every costing says per yarn which source and "
               "month it used.")
@@ -369,14 +387,29 @@ _today = {"key": None, "checked": 0.0, "val": {}, "digest": ""}
 _today_lock = threading.Lock()
 
 
+def _month_or_none(v):
+    try:
+        return masters.month_of(v) if v is not None and str(v).strip() not in ("", "nan", "NaT", "None") else None
+    except ValueError:
+        return None
+
+
+def _add_months(month, k):
+    n = int(month[:4]) * 12 + int(month[5:7]) - 1 + k
+    return f"{n // 12:04d}-{n % 12 + 1:02d}"
+
+
 def _today_compute():
+    """TODAY_RULE, yarn by yarn. An entry with a rate takes the rate master's place; one with rate None says why the rate
+    master's rate stands although the scope holds prices (too old, or only with GST)."""
     if not data_yarn.available():
         return {}
     st = _settings()
     yr = common.get_masters()["Yarn_Rates"]
-    want = {}
+    want, rows = {}, {}
     for _, r in yr.iterrows():
         key = str(r["Yarn key"])
+        rows[key] = r
         scope, site = scope_of(fibre_of(r["Blend"]), st)
         if scope == 3:
             want[f"mills.{key}"] = (key, scope, "")
@@ -387,20 +420,35 @@ def _today_compute():
     by = {}
     for p in data_yarn.points(series=list(want), sources=sorted(SCOPE_SOURCES)):
         by.setdefault(p["series"], []).append(p)
+    this = masters.month_of(dt.date.today())
     out = {}
     for series, pts in by.items():
         key, scope, site = want[series]
+        row = rows[key]
+        label = "Our mills' prices" if scope == 3 else f"{site}'s prices"
+        master_rate = float(row["Rate Rs/kg"])
+        rm_month = _month_or_none(row.get("Rate date"))
+        floor = rm_month or _add_months(this, -1)
         month = max(p["month"] for p in pts)
         last = [p for p in pts if p["month"] == month]
-        if any(not p["detail"].get("gst") for p in last):
-            last = [p for p in last if not p["detail"].get("gst")]
-        rate = round(sum(p["value"] for p in last) / len(last), 2)
-        who = sorted({p["detail"].get("mill") or p["detail"].get("site") or "" for p in last} - {""})
-        label = "Our mills' prices" if scope == 3 else f"{site}'s prices"
-        out[key] = {"rate": rate, "scope": scope, "month": month, "prices": len(last), "source": label, "gst": any(p["detail"].get("gst") for p in last),
-                    "basis": (f"{label} (Settings, scope {scope}): Rs {rate:,.2f}, {masters.month_label(month)}"
-                              + (f", the average of {len(last)}" if len(last) > 1 else "") + (f" ({', '.join(who)})" if who else "")
-                              + (", with GST" if any(p['detail'].get('gst') for p in last) else ""))}
+        ex = [p for p in last if not p["detail"].get("gst")]
+        entry = {"rate": None, "scope": scope, "month": month, "source": label, "master_rate": master_rate, "prices": len(last)}
+        if month < floor:
+            entry["note"] = (f"{label} for it are of {masters.month_label(month)}, older than the rate master's rate of "
+                             f"{masters.month_label(rm_month)}: the rate master's rate stands" if rm_month else
+                             f"{label} for it are of {masters.month_label(month)}, older than the last two months, and the rate "
+                             "master's rate has no date: the rate master's rate stands")
+        elif not ex:
+            entry["note"] = (f"{label} of {masters.month_label(month)} include GST only, and the rate master is without GST: "
+                             "the rate master's rate stands")
+        else:
+            rate = round(sum(p["value"] for p in ex) / len(ex), 2)
+            who = sorted({p["detail"].get("mill") or p["detail"].get("site") or "" for p in ex} - {""})
+            entry.update(rate=rate, prices=len(ex),
+                         basis=(f"{label} (Settings, scope {scope}): Rs {rate:,.2f}, {masters.month_label(month)}"
+                                + (f", the average of {len(ex)}" if len(ex) > 1 else "") + (f" ({', '.join(who)})" if who else "")
+                                + (f"; {len(last) - len(ex)} with GST left out" if len(last) > len(ex) else "")))
+        out[key] = entry
     return out
 
 

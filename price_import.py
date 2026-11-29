@@ -266,7 +266,25 @@ def _get(url, headers=None, timeout=20, method="GET", fields=None):
         default = (scheme, port) in (("https", 443), ("http", 80))
         hosted = (f"[{host}]" if ":" in host else host) + ("" if default else f":{port}")
         verb, data, extra = ("POST", *_form(fields)) if method == "POST" and host == first and fields is not None else ("GET", None, {})
-        ca = os.environ.get("RIGHTPRICE_CA_BUNDLE") or certifi.where()
+        roots = os.environ.get("RIGHTPRICE_CA_BUNDLE") or certifi.where()
+        r, body = _fetch_once(urllib3, scheme, ip, port, host, hosted, path, verb, data, extra, mine, roots, timeout)
+        if len(body) > MAX_FETCH:
+            raise ValueError("the page is larger than 20 MB")
+        hd = {k.lower(): v for k, v in r.headers.items()}
+        if r.status in (301, 302, 303, 307, 308) and hd.get("location"):
+            url = urljoin(url, hd["location"])
+            continue
+        if r.status >= 400:
+            raise ValueError(f"the address answered {r.status}")
+        return _Reply(r.status, hd, body), url
+    raise ValueError("the page sends RightPrice on too many times")
+
+
+def _fetch_once(urllib3, scheme, ip, port, host, hosted, path, verb, data, extra, mine, roots, timeout):
+    """One request to the checked address; once more with the site's missing issuer when its chain was incomplete. The
+    temporary bundle that carries that issuer is deleted afterwards."""
+    ca, tmp = roots, None
+    try:
         for attempt in range(2):
             if scheme == "https":
                 pool = urllib3.HTTPSConnectionPool(ip, port, server_hostname=host, assert_hostname=host, cert_reqs="CERT_REQUIRED",
@@ -278,25 +296,21 @@ def _get(url, headers=None, timeout=20, method="GET", fields=None):
                                  redirect=False, preload_content=False, assert_same_host=False)
                 body = r.read(MAX_FETCH + 1, decode_content=True)
                 r.release_conn()
-                break
+                return r, body
             except urllib3.exceptions.SSLError as e:
                 if attempt or scheme != "https" or "unable to get local issuer" not in str(e):
                     raise
-                ca = _issuer_bundle(ip, port, host, ca, timeout)        # the certificate came without its issuer's
+                tmp = ca = _issuer_bundle(ip, port, host, roots, timeout)        # the certificate came without its issuer's
                 if ca is None:
                     raise
             finally:
                 pool.close()
-        if len(body) > MAX_FETCH:
-            raise ValueError("the page is larger than 20 MB")
-        hd = {k.lower(): v for k, v in r.headers.items()}
-        if r.status in (301, 302, 303, 307, 308) and hd.get("location"):
-            url = urljoin(url, hd["location"])
-            continue
-        if r.status >= 400:
-            raise ValueError(f"the address answered {r.status}")
-        return _Reply(r.status, hd, body), url
-    raise ValueError("the page sends RightPrice on too many times")
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 def _form(fields):
@@ -315,6 +329,33 @@ def issuer_address(der):
     except Exception:
         return None
     return next((d.access_location.value for d in aia if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS), None)
+
+
+def intermediate_ok(inter, roots_pem, leaf=None):
+    """Whether a fetched issuing certificate may complete a site's chain: it is a certificate authority's (basic
+    constraints CA), in its validity dates, signed directly by one of the trusted roots (roots_pem), and, given the
+    site's own certificate, the one that signed it. Nothing fetched is trusted on its own word."""
+    import datetime as _dt
+    from cryptography import x509
+    try:
+        bc = inter.extensions.get_extension_for_class(x509.BasicConstraints).value
+        if not bc.ca:
+            return False
+        now = _dt.datetime.now(_dt.timezone.utc)
+        if not (inter.not_valid_before_utc <= now <= inter.not_valid_after_utc):
+            return False
+        if leaf is not None:
+            leaf.verify_directly_issued_by(inter)
+        for root in x509.load_pem_x509_certificates(roots_pem):
+            if root.subject == inter.issuer:
+                try:
+                    inter.verify_directly_issued_by(root)
+                    return True
+                except Exception:
+                    continue
+    except Exception:
+        return False
+    return False
 
 
 def _issuer_bundle(ip, port, host, ca, timeout):
@@ -337,11 +378,13 @@ def _issuer_bundle(ip, port, host, ca, timeout):
         from cryptography import x509
         from cryptography.hazmat.primitives.serialization import Encoding
         try:
-            pem = x509.load_der_x509_certificate(got.content).public_bytes(Encoding.PEM)
+            inter = x509.load_der_x509_certificate(got.content)
         except ValueError:
-            pem = x509.load_pem_x509_certificate(got.content).public_bytes(Encoding.PEM)
+            inter = x509.load_pem_x509_certificate(got.content)
+        if not intermediate_ok(inter, open(ca, "rb").read(), leaf=x509.load_der_x509_certificate(leaf)):
+            return None
         f = tempfile.NamedTemporaryFile("wb", suffix=".pem", delete=False)
-        f.write(open(ca, "rb").read() + b"\n" + pem)
+        f.write(open(ca, "rb").read() + b"\n" + inter.public_bytes(Encoding.PEM))
         f.close()
         return f.name
     except Exception:
