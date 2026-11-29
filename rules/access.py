@@ -92,11 +92,19 @@ PERMISSIONS = [
     ("page:purchase_files", "Purchase files: the uploads of purchase-order files and what each held (to look at)", "see the purchase files",
      "Unticked, Purchase files is not offered. The purchase history the files filled still shows in Right cost and on the "
      "Fab group pages."),
+    # the Fab library (GP, 28 Nov 2026): the PLM fabric code list
+    ("page:fab_library", "Fab library: every code of the PLM fabric code list with its construction, Fab group and purchases (to look at)",
+     "see the Fab library",
+     "Unticked, the Fab library is not offered. The construction it gives still shows in Right cost, on the Fab group pages and "
+     "in a fabric's price over time."),
+    ("page:purchase_lines", "Purchase lines: every line of the purchase files, filtered and downloaded (to look at)", "see the purchase lines",
+     "Unticked, Purchase lines is not offered. The lines that count still show in the price popup, on the Fab group pages and in Right "
+     "cost; the others in the price popup and on the Fab group pages."),
     # stage 6: the yarn forecast and the budget view
     ("page:forecast", "Prices: yarn forecast, its data sources and backtest report, and the budget view (to look at)", "see the yarn forecast",
      "Unticked, Yarn forecast and Budget are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
-    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices", "edit rates", ""),
+    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types", "edit rates", ""),
     ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
     ("do:upload", "Upload and change: mill sheets, Add to list, update or remove list rows, mill cost sheets", "upload or change the fabric list and mill cost sheets", ""),
     ("do:record_steps", "Record and remove negotiation steps in the tracker", "record or remove negotiation steps", ""),
@@ -105,6 +113,8 @@ PERMISSIONS = [
     ("do:upload_purchases", "Upload purchase-order files, load the one that came with the code, and settle what a file and the purchase "
      "history disagree on (an admin action)", "upload purchase files", ""),
     ("do:merge_groups", "Merge two Fab groups, or undo a merge (an admin action)", "merge Fab groups", ""),
+    ("do:upload_fab_library", "Upload the PLM fabric code list to the Fab library (an admin action: the purchase history is grouped and "
+     "costed again on it)", "upload the PLM fabric code list", ""),
     ("do:yarn_data", "Read the public yarn price sources, keep or discard what was read, train the yarn forecast, and change its "
      "settings: each source's switch, each fibre's scope, the price sites (an admin action)", "read yarn price sources or change the forecast's settings", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
@@ -200,10 +210,25 @@ ROUTES = {
     "GET /api/purchases/skipped/{upload_id}": "page:purchase_files",
     "POST /api/purchases/upload": "do:upload_purchases",
     "POST /api/purchases/load-shipped": "do:upload_purchases",
+    "POST /api/purchases/read-again": "do:upload_purchases",             # uploads read before every line was stored, read again
     "POST /api/purchases/disagreements": "do:upload_purchases",          # settle what a file and the history disagree on
     "POST /api/purchases/price-check": "do:upload_purchases",            # count a price held apart to check in SAP, or hold it again
     "POST /api/groups/merge": "do:merge_groups",
     "POST /api/groups/unmerge": "do:merge_groups",
+    # the Fab library: the PLM fabric code list (an upload is an admin action: Admin and Rates editor, as purchase files)
+    "GET /api/fab-library": "page:fab_library",
+    "GET /api/fab-library/search": "page:fab_library",
+    "GET /api/fab-library/code/{code}": "page:fab_library",
+    "GET /api/fab-library/uploads/{upload_id}": "page:fab_library",
+    "POST /api/fab-library/upload": "do:upload_fab_library",
+    # every purchase line (GP, 28 Nov 2026); the table of order types and the exchange rates are changed by a rates editor or an admin
+    "GET /api/purchases/lines": "page:purchase_lines",
+    "GET /api/purchases/lines/download": "page:purchase_lines",
+    "GET /api/purchases/order-types": "page:purchase_lines",
+    "POST /api/purchases/order-types": "do:edit_rates",
+    "GET /api/fx-rates": "page:prices",
+    "POST /api/fx-rates": "do:edit_rates",
+    "POST /api/fx-rates/import": "do:edit_rates",        # a table of rates brought in as it is (the RBI monthly averages)
     # stage 6: the yarn forecast (reading a source, keeping it, training and the settings are admin actions: Admin and
     # Rates editor); our mills' and a price site's prices are yarn prices: Edit rates
     "GET /api/forecast": "page:forecast",
@@ -240,12 +265,17 @@ PAGE_USES = {
     "page:list": ["GET /api/meta", "POST /api/list", "POST /api/list/download", "GET /api/template"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
-                    "GET /api/dated-rates", "GET /api/dated-rates/market"],          # stage 5: web/dated.js on Yarn prices
+                    "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
+                    "GET /api/fx-rates"],                                           # Prices > Exchange rates (GP, 28 Nov 2026)
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
     "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}"],
+    # the Fab library (web/library.js)
+    "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}"],
+    # every purchase line (web/purchases.js); the exchange rates on Prices (web/pages/fx.js)
+    "page:purchase_lines": ["GET /api/purchases/lines", "GET /api/purchases/lines/download", "GET /api/purchases/order-types"],
     # stage 6 (web/pages/forecast.js): Yarn forecast (its tabs: the forecast, the data sources, our mills' prices, the
     # backtest report, the settings) and Budget
     "page:forecast": ["GET /api/meta", "GET /api/forecast", "GET /api/forecast/status", "GET /api/forecast/series", "GET /api/forecast/report",

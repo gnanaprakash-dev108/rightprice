@@ -85,7 +85,38 @@ VENDOR_NO = re.compile(r"^\d+\s+")
 # a newer file showing a line like this removes it from what was bought
 REMOVING = {"Deleted or blocked in SAP", "Not a bulk order", "Not in rupees", "Not per metre", "No price", "No quantity"}
 need_db = fab_groups.need_db
-Line = namedtuple("Line", "row po item date type code supplier qty price")
+Line = namedtuple("Line", "row po item date type code supplier qty price unit qty_po price_po", defaults=("M", None, None))
+# qty and price of a Line are in metres and rupees per metre (a yard or a centimetre converted exactly: GP, 28 Nov 2026);
+# unit, qty_po and price_po are as the file gives them
+# a row stored though it counts in no figure (GP, 28 Nov 2026: every row of a purchase file is stored): a sample or yardage
+# order, a line deleted or blocked, another currency or unit, no price or quantity; kind: why, in a few words
+Other = namedtuple("Other", "row po item date type code supplier qty price currency unit deletion kind")
+# the order types (GP, 28 Nov 2026): SAP's purchasing document type and what it is, kept in the table order_type (seeded with
+# these, read from the data; corrected on Purchase lines). Bulk counts; ZLOI, a letter of intent, is kept apart as before; a
+# type not in the table is Other, and the upload lists it
+CATEGORIES = ("Bulk", "Letter of intent", "Sampling", "Stock transfer", "Return", "Other")
+SEED_TYPES = {"BO": "Bulk", "BF": "Bulk", "ZLOI": "Letter of intent", "BA": "Sampling", "YB": "Stock transfer", "ZB": "Stock transfer",
+              "UB1": "Stock transfer", "UB": "Stock transfer", "UBRF": "Stock transfer", "RK": "Return"}
+TO_METRES = {"M": 1.0, "YD": 0.9144, "CM": 0.01}     # exact: a yard is 0.9144 m by definition
+
+
+def order_types(c=None):
+    """{SAP type: order type} from the table (a database), else the seed."""
+    st = store.get()
+    if st.kind == "files":
+        return dict(SEED_TYPES)
+
+    def read(cur):
+        return dict(cur.all("SELECT sap_type, category FROM order_type"))
+    try:
+        return read(c) if c is not None else st._read(read)
+    except store.StoreUnavailable:
+        return dict(SEED_TYPES)
+
+
+def counted_types(types):
+    """The SAP types whose lines are kept (they count, or as ZLOI are kept apart): the Bulk ones, and ZLOI where it is a letter of intent."""
+    return {t for t, cat in types.items() if cat == "Bulk"} | {t for t in OUTLIER_TYPES if types.get(t) == "Letter of intent"}
 
 
 def _now():
@@ -293,9 +324,10 @@ class Read:
         self.latest = self.report = None         # its latest document date, any row; a report date it carries
         self.future = 0                          # rows dated after the file was saved (or uploaded): left out
         self.dating = {}
+        self.unknown_types = {}                  # SAP types not in the table of order types (Other): listed on the upload
 
 
-def read_po_file(data, filename="", at=None):
+def read_po_file(data, filename="", at=None, types=None):
     """Read a purchase-order file row by row (little memory, whatever its size). Refused when it is not a workbook in the
     SAP export's shape. `at`: when it was uploaded, UTC (else now). A row dated after the file was saved (as a day in
     India; with no saved date that can be used, after the upload's day) is a forward-dated order or a typo: it is left
@@ -326,7 +358,8 @@ def read_po_file(data, filename="", at=None):
                                       f"column{'s' if len(missing) > 1 else ''} {', '.join(missing)} {'are' if len(missing) > 1 else 'is'} missing. "
                                       "It needs the SAP columns Purchasing Document, Item, Document Date, Material, Short Text, Order "
                                       "Quantity, Order Unit, Net Price, Name of Supplier, Currency, Purchasing Doc. Type and Deletion Indicator.")
-        bulk, first, names = set(pilot.BULK_TYPES), {}, {}
+        types = types if types is not None else dict(SEED_TYPES)
+        bulk, first, names = counted_types(types), {}, {}
         text_col = col.get("Short Text")
         report_col = next((i for h, i in col.items() if h.lower() in REPORT_COLUMNS), None)
         for n, values in enumerate(rows):
@@ -338,11 +371,11 @@ def read_po_file(data, filename="", at=None):
             po, item = _text_id(get("Purchasing Document")), _text_id(get("Item"))
             material = "" if _blank(get("Material")) else str(get("Material")).strip()
 
-            def skip(kind, why):
+            def skip(kind, why, stored=False):
                 if len(out.skipped) < MAX_LISTED:
-                    out.skipped.append((row, po, item, material, kind, why))
+                    out.skipped.append((row, po, item, material, kind, why, stored))
                 else:
-                    out.skipped.append((None, None, None, None, kind, None))       # counted, not listed
+                    out.skipped.append((None, None, None, None, kind, None, stored))       # counted, not listed
             if not po or not item:
                 skip("No order number", "No order number or item: a total line or an empty row")
                 continue
@@ -353,6 +386,8 @@ def read_po_file(data, filename="", at=None):
             first[(po, item)] = row
             text = lambda c: "" if _blank(get(c)) else str(get(c)).strip()
             dtype, flag, cur, unit = text("Purchasing Doc. Type"), text("Deletion Indicator"), text("Currency"), text("Order Unit")
+            if dtype not in types:
+                out.unknown_types[dtype] = out.unknown_types.get(dtype, 0) + 1
             price, qty = _number(get("Net Price")), _number(get("Order Quantity"))
             supplier = text("Name of Supplier")
             day, day_why = _date(get("Document Date"))
@@ -370,11 +405,12 @@ def read_po_file(data, filename="", at=None):
             if flag:
                 why = ("Deleted or blocked in SAP", f"Deletion indicator {flag} in SAP ({'deleted' if flag == 'L' else 'blocked' if flag == 'S' else 'marked'})")
             elif dtype not in bulk:
-                why = ("Not a bulk order", f"Order type {dtype or '(blank)'} is not a bulk order (bulk: {', '.join(pilot.BULK_TYPES)})")
+                cat = types.get(dtype, "Other")
+                why = ("Not a bulk order", f"Order type {dtype or '(blank)'}: {cat if cat != 'Other' else 'not in the table of order types (Other)'}, not a bulk order")
             elif cur != "INR":
-                why = ("Not in rupees", f"Priced in {cur or '(no currency)'}, not rupees")
-            elif unit != "M":
-                why = ("Not per metre", f"Ordered in {unit or '(no unit)'}, not metres")
+                why = ("Not in rupees", f"Priced in {cur or '(no currency)'}: an import, kept apart from the rupee figures")
+            elif unit not in TO_METRES:
+                why = ("Not per metre", f"Ordered per {unit or '(no unit)'}" + (": per kg, its own per-kg figures" if unit == "KG" else ", not metres: kept apart"))
             elif price is None or price <= 0:
                 why = ("No price", "No net price")
             elif qty is None or qty <= 0:
@@ -386,12 +422,23 @@ def read_po_file(data, filename="", at=None):
             elif day is None:
                 why = ("Date not read", day_why)
             if why:
-                skip(*why)
+                # stored all the same (GP, 28 Nov 2026), shown in the price history by its type, in no figure: what a line needs
+                # to be shown is its fabric, its mill and its date
+                stored = why[0] in REMOVING and bool(material and supplier and day)
+                skip(*why, stored=stored)
                 if why[0] in REMOVING:
-                    out.removing.append((po, item, why[1]))
+                    other = None
+                    if stored:
+                        other = Other(row, po, item, day, dtype, names.setdefault(material, material), names.setdefault(supplier, supplier),
+                                      qty, price, cur or None, unit or None, flag or None, why[0])
+                        st_ = "" if text_col is None or _blank(values[text_col] if text_col < len(values) else None) else str(values[text_col]).strip()
+                        if st_ and material not in out.texts:
+                            out.texts[material] = ((day, po, item), st_)
+                    out.removing.append((po, item, why[1], other))
                 continue
             supplier = names.setdefault(supplier, supplier)            # one string per spelling, not one per line
-            out.kept.append(Line(row, po, item, day, dtype, names.setdefault(material, material), supplier, qty, price))
+            f_ = TO_METRES[unit]                                       # a yard or a centimetre: converted to metres exactly
+            out.kept.append(Line(row, po, item, day, dtype, names.setdefault(material, material), supplier, qty * f_, price / f_, unit, qty, price))
             st = "" if text_col is None or _blank(values[text_col] if text_col < len(values) else None) else str(values[text_col]).strip()
             if st:
                 k = (day, po, item)
@@ -407,7 +454,7 @@ def read_po_file(data, filename="", at=None):
 _plm = {"key": None, "rows": None}
 
 
-def plm_specs():
+def deployed_specs():
     """{material code: its row of the PLM extract deployed with the code (pilot.PLM_SPECS: data/plm_specs_for_po.csv in the
     code's own folder, not the data folder; a corrected extract goes in with a code change), as received}, read again only
     when the file changes."""
@@ -421,6 +468,26 @@ def plm_specs():
                 rows[str(r[code]).strip()] = r
         _plm.update(key=key, rows=rows)
     return _plm["rows"]
+
+
+def plm_specs(codes=None):
+    """{material code: its PLM specification, as received} for these codes (None: the codes of the file deployed with the
+    code). From the Fab library once it holds an upload read in full (rules/fab_library.py, GP's decision of 28 Nov 2026):
+    every code it has, with the latest upload's specification; before any upload, from the PLM extract deployed with the
+    code (deployed_specs), as before. A code the source does not have is simply not in the answer."""
+    from rules import fab_library
+    shipped = deployed_specs()
+    want = set(shipped) if codes is None else {str(c) for c in codes}
+    lib = fab_library.specs_for(want)
+    if lib is not None:
+        return lib
+    return shipped if codes is None else {c: shipped[c] for c in want if c in shipped}
+
+
+def plm_key():
+    """What the specifications rest on now: the deployed extract's time, and the library's latest upload read in full."""
+    from rules import fab_library
+    return common._mtime(pilot.PLM_SPECS), fab_library.source()
 
 
 def quantity_terms(route, metres, m):
@@ -707,7 +774,7 @@ def recost(st, fabric_ids):
         for i in range(0, len(todo), 500):
             part = todo[i:i + 500]
             with _job_tx(st) as c:
-                fabs, met, top = dp.fabrics(c, ids=part, read=False), dp.metres(c, part), dp.top_suppliers(c, part)
+                fabs, met, top = dp.fabrics(c, ids=part, read=False), dp.metres(c, part, fab_groups.default_period()), dp.top_suppliers(c, part)
             fabs = {code: dp.fabric_of(f) for code, f in fabs.items()}
             rows = []
             for code, f in fabs.items():
@@ -716,7 +783,7 @@ def recost(st, fabric_ids):
                 rows.append({"id": f["id"], "choices": sel, "problems": problems, "lists": fp, "metres": metres, "spec": f["spec_sha"],
                              "supplier": top.get(f["id"])})
             with _job_tx(st, KIND) as c:
-                basis, met, top = dp.choices_basis(c, part), dp.metres(c, part), dp.top_suppliers(c, part)
+                basis, met, top = dp.choices_basis(c, part), dp.metres(c, part, fab_groups.default_period()), dp.top_suppliers(c, part)
                 still = [r for r in rows if r["id"] in basis and basis[r["id"]][3] == r["spec"] and abs(float(met.get(r["id"]) or 0) - r["metres"]) <= 1e-6
                          and top.get(r["id"]) == r["supplier"]]
                 dp.set_choices(c, still, _now())
@@ -733,7 +800,7 @@ def stale(st, fabric_ids=None):
     fp = lists_fingerprint()
     with st.tx() as c:
         basis = dp.choices_basis(c, None if fabric_ids is None else sorted(set(fabric_ids) - {None}))
-        met = dp.metres(c, list(basis))
+        met = dp.metres(c, list(basis), fab_groups.default_period())
     return sorted(i for i, (lists, metres, spec, sha) in basis.items()
                   if lists != fp or spec != sha or metres is None or abs(metres - float(met.get(i) or 0)) > 1e-6)
 
@@ -773,7 +840,7 @@ def _load(st, uid):
     with _job_tx(st, KIND) as c:            # a fresh start (also after a restart): this upload's own evidence is written again
         data, up = dp.upload_file(c, uid), dp.upload(c, uid)
         dp.forget_evidence(c, uid)
-    rd = read_po_file(data or b"", up["filename"], utc_of(up["uploaded_at"]))
+    rd = read_po_file(data or b"", up["filename"], utc_of(up["uploaded_at"]), types=order_types())
     data = None
     name, dating_ = up["filename"], rd.dating
     kinds = {}
@@ -781,13 +848,13 @@ def _load(st, uid):
         kinds[s[4]] = kinds.get(s[4], 0) + 1
     _status(uid, step="Matching the mills", rows_total=rd.total, rows_skipped=len(rd.skipped),
             rows_outliers=sum(1 for l in rd.kept if l.type in OUTLIER_TYPES), **{k: v for k, v in dating_.items() if k != "notes"},
-            skipped=[{"row": s[0], "po": s[1], "item": s[2], "material": s[3], "kind": s[4], "why": s[5]} for s in rd.skipped if s[0] is not None])
+            skipped=[{"row": s[0], "po": s[1], "item": s[2], "material": s[3], "kind": s[4], "why": s[5], "stored": s[6]} for s in rd.skipped if s[0] is not None])
     at = _now()
 
     # mills: one each, every spelling kept
     with _job_tx(st, KIND) as c:
         known, held = dp.aliases(c), dp.mills(c)
-        spellings = sorted({l.supplier for l in rd.kept})
+        spellings = sorted({l.supplier for l in rd.kept} | {o.supplier for *_, o in rd.removing if o})
         new_sp = [s for s in spellings if s not in known]
         plain = lambda s: VENDOR_NO.sub("", s).strip()
         learned = mills.mill_aliases({plain(s) for s in set(known) | set(spellings)})
@@ -820,13 +887,14 @@ def _load(st, uid):
     # fabrics: one per material code; then every fabric's Fab group worked out again (new codes placed, corrected ones
     # moved, a group whose codes' specification was corrected renamed), each change recorded
     first = {}
-    for l in rd.kept:
+    others = [o for *_, o in rd.removing if o]           # rows stored though they count in no figure (GP, 28 Nov 2026)
+    for l in list(rd.kept) + others:
         k = (l.date, l.po, l.item)
         if l.code not in first or k < first[l.code]:
             first[l.code] = k
-    specs = plm_specs()
     with _job_tx(st) as c:                                  # the signatures are worked out before the store is held for writing
         codes = set(dp.fabric_index(c)) | set(first)
+    specs = plm_specs(codes)                                # from the Fab library once it holds an upload, else the deployed file
     ready = fab_groups.signatures(specs, codes)
     new_codes, order = [], sorted(first, key=lambda x: (first[x], x))
     for i in range(0, len(order), CHUNK):           # new codes added, and descriptions brought up to date, CHUNK at a time
@@ -851,7 +919,7 @@ def _load(st, uid):
     me = (uid, dating_["covers_from"], dating_["covers_to"], dating_["covers_saved"])
     vs = lambda old: newer(me[1:], (old["state_from"], old["state_to"], old["state_saved"]))
     # (disagree: lines this file keeps that the history holds otherwise; listed: every disagreement, removals included)
-    n = {"new": 0, "changed": 0, "same": 0, "older": 0, "disagree": 0, "listed": 0, "removed": 0, "own": 0}
+    n = {"new": 0, "changed": 0, "same": 0, "older": 0, "disagree": 0, "listed": 0, "removed": 0, "own": 0, "filled": 0}
     # decided by the saved date alone, for the upload's page: {other upload: lines} where this file's word replaced that
     # one's (this file saved later), and where that one's word stood against this file's (that one saved later)
     won, lost = {}, {}
@@ -862,10 +930,11 @@ def _load(st, uid):
         part = rd.kept[i:i + CHUNK]
         with _job_tx(st, KIND) as c:
             have = dp.lines_by_key(c, [(l.po, l.item) for l in part])
-            add, change, touch, disagree = [], [], [], []
+            add, change, touch, disagree, fill = [], [], [], [], []
             for l in part:
                 line = {"po_number": l.po, "item": l.item, "doc_date": l.date, "doc_type": l.type, "fabric_id": fabric_id[l.code],
-                        "mill_id": mill_of[l.supplier], "supplier": l.supplier, "qty_m": float(l.qty), "price": float(l.price),
+                        "mill_id": mill_of[l.supplier], "supplier": l.supplier, "qty_m": float(l.qty), "price": float(l.price), "unit": l.unit or "M",
+                        "qty_po": float(l.qty_po if l.qty_po is not None else l.qty), "price_po": float(l.price_po if l.price_po is not None else l.price),
                         "upload_id": uid, "state_upload_id": uid, "state_from": me[1], "state_to": me[2], "state_saved": me[3]}
                 old = have.get((l.po, l.item))
                 if old is None:                 # never held: taken, whatever other files have of its order (GP, 28 Nov 2026)
@@ -874,7 +943,12 @@ def _load(st, uid):
                     continue
                 if old["state_upload_id"] == uid:   # written by this file's own first reading, before a restart
                     n["own"] += 1
-                o, by = vs(old)
+                # this file's own word (read again: after a restart, or "read again with every line") is taken as it reads now
+                o, by = (1, "own") if old["state_upload_id"] == uid else vs(old)
+                if old["fabric_id"] is None and o <= 0:
+                    # a line held only as a mark (a file read before every line was stored: GP, 28 Nov 2026): its figures from
+                    # this file, its word (removed, by whom) as it stands
+                    fill.append(dict(line, id=old["id"], currency="INR", deletion=None, not_counted=None))
                 if o > 0:
                     if _same(old, line):
                         touch.append((me, old["id"]))
@@ -897,7 +971,9 @@ def _load(st, uid):
             dp.add_lines(c, add)
             dp.change_lines(c, change)
             dp.touch_lines(c, touch)
+            dp.fill_marks(c, fill)
             dp.add_disagreements(c, uid, disagree)
+            n["filled"] += len(fill)
             n["new"] += len(add)
             n["changed"] += len(change)
             n["disagree"] += len(disagree)
@@ -908,18 +984,38 @@ def _load(st, uid):
     # lines this file shows as no longer bought (deleted, blocked, not bulk, not rupees ...): removed where it is newer,
     # and marked where no file has given them yet, so an older file does not bring them back. A line simply not in a file
     # is never taken as cancelled (GP, 28 Nov 2026): the history keeps it.
+    # Each such row is stored with its figures (GP, 28 Nov 2026: every row of a purchase file is stored), and shown in the
+    # price history by its type; it counts in no figure.
+    def figures(o_, why):
+        f_ = TO_METRES.get(o_.unit or "")              # metres and rupees per metre where the unit and currency allow it
+        return {"po_number": o_.po, "item": o_.item, "doc_date": o_.date, "doc_type": o_.type or None, "fabric_id": fabric_id[o_.code],
+                "mill_id": mill_of[o_.supplier], "supplier": o_.supplier, "qty_m": None if o_.qty is None or not f_ else float(o_.qty) * f_,
+                "price": None if o_.price is None or not f_ or o_.currency != "INR" else float(o_.price) / f_,
+                "qty_po": None if o_.qty is None else float(o_.qty), "price_po": None if o_.price is None else float(o_.price),
+                "currency": o_.currency, "unit": o_.unit, "deletion": o_.deletion,
+                "not_counted": o_.kind, "removed_why": f"{name}: {why}", "upload_id": uid, "state_upload_id": uid, "state_from": me[1],
+                "state_to": me[2], "state_saved": me[3]}
+    n["other_new"] = 0
     for i in range(0, len(rd.removing), CHUNK):
         part = rd.removing[i:i + CHUNK]
         with _job_tx(st, KIND) as c:
-            have = dp.lines_by_key(c, [(po, item) for po, item, _ in part])
-            gone, touch, marks, disagree = [], [], [], []
-            for po, item, why in part:
+            have = dp.lines_by_key(c, [(po, item) for po, item, _, _ in part])
+            gone, touch, marks, disagree, stored, refig, fill = [], [], [], [], [], [], []
+            for po, item, why, o_ in part:
+                fig = None if o_ is None else figures(o_, why)
                 old = have.get((po, item))
                 if old is None:
-                    marks.append((po, item, f"{name}: {why}", me))
+                    if fig:
+                        stored.append(fig)              # stored with its figures, in no figure
+                    else:
+                        marks.append((po, item, f"{name}: {why}", me))
                     continue
-                o, by = vs(old)
+                o, by = (1, "own") if old["state_upload_id"] == uid else vs(old)
+                if fig and old["fabric_id"] is None and o <= 0:
+                    fill.append(dict(fig, id=old["id"]))        # a mark of another file: its figures from this one, its word kept
                 if o > 0:
+                    if fig:
+                        refig.append(dict(fig, id=old["id"]))       # this newer file's figures, still in no figure
                     if old["removed_upload_id"] is None:
                         gone.append((f"{name}: {why}", old["id"]))
                         touched.add(old["fabric_id"])
@@ -934,17 +1030,24 @@ def _load(st, uid):
                 elif o < 0 and by == "saved" and old["removed_upload_id"] is None:
                     count(lost, old["state_upload_id"])
             dp.add_marks(c, marks)
+            dp.add_other_lines(c, stored)
             dp.remove_lines(c, gone, me)
             dp.touch_lines(c, touch)
+            dp.set_other_figures(c, refig)
+            dp.fill_marks(c, fill)
             dp.add_disagreements(c, uid, disagree)
+            n["filled"] += len(fill) + sum(1 for r in refig if have[(r["po_number"], r["item"])]["fabric_id"] is None)
             n["removed"] += len(gone)
             n["listed"] += len(disagree)
+            n["other_new"] += len(stored)
     # a price ten times its code's other purchases (or a tenth): held apart to check in SAP (the build lead's guard, 28 Nov)
     price_checks = check_prices(st, set(fabric_id.values()))
     touched |= {x["fabric_id"] for x in price_checks}
     _status(uid, step="Working out the costing choices", rows_new=n["new"], rows_changed=n["changed"], rows_same=n["same"], rows_older=n["older"],
             rows_removed=n["removed"], rows_dropped=0, rows_disagree=n["disagree"],
-            rows_loaded=n["new"] + n["changed"] + n["same"] + n["older"] + n["disagree"])
+            rows_loaded=n["new"] + n["changed"] + n["same"] + n["older"] + n["disagree"],
+            # what was stored (every row of the file that has its order, fabric, mill and date: GP, 28 Nov 2026) and what counts
+            rows_stored=n["new"] + n["changed"] + n["same"] + n["older"] + n["disagree"] + len(others), rows_other=len(others))
 
     # the costing choices of every fabric of this file, or whose lines or specification changed, that are not worked out
     # on what they rest on now (its metres, which set the quantity band; its specification; the rate master's lists). Not
@@ -970,11 +1073,18 @@ def _load(st, uid):
                    "not_grouped": sorted(not_grouped.items(), key=lambda x: -x[1]), "grouped": grouped, "costed": costed,
                    "regrouped": sum(1 for m_ in rg["moves"] if m_[1] != m_[2]), "respecified": len(rg["respecified"]), "renamed": len(rg["renamed"]),
                    "disagreements": n["listed"], "listed": min(len(rd.skipped), MAX_LISTED),
+                   # the rows stored though they count in no figure, by why, and how many of them were new to the history
+                   "other_by_kind": sorted(((k_, sum(1 for o_ in others if o_.kind == k_)) for k_ in {o_.kind for o_ in others}), key=lambda x: -x[1]),
+                   "other_new": n["other_new"],
+                   # SAP types not in the table of order types: Other, listed for an admin to put in it (Purchase lines)
+                   "unknown_types": sorted(rd.unknown_types.items(), key=lambda x: -x[1]),
                    # rows dated in the future: kept as they are, not used to date the file
                    "changed_lines": changed_lines, "dating_notes": dating_["notes"], "future_count": rd.future,
                    "price_checks": [{k: x[k] for k in ("id", "po", "item", "code", "price", "reference", "why")} for x in price_checks[:300]],
                    # read again after a restart: the lines its first reading had written count as already in
-                   "read_again_own": n["own"]}
+                   "read_again_own": n["own"],
+                   # lines held only as a mark until now (read before every line was stored) whose figures this file gave
+                   "marks_filled": n["filled"]}
         # which uploads the saved date decided against, with when each was saved, for the upload's page
         others = dp.upload_dates(c, set(won) | set(lost))
         said = lambda d: [dict(others.get(u, {"id": u}), lines=k) for u, k in sorted(d.items())]
@@ -1089,6 +1199,37 @@ def upload_shipped(who=""):
     return {"id": uid, "status": "queued"}
 
 
+def read_again(payload=None, who=""):
+    """An admin's "read again with every line": the uploads read before every row of a file was stored (GP, 28 Nov 2026;
+    they hold only the lines that count, and a bare mark for each line a file left out) are read again from the files
+    kept, oldest first, as any upload is read (each line ends with the newest file's word; a line held as a mark gets its
+    figures). Never done by itself. payload {upload_id}: that upload only (any upload read in full); else every upload
+    read before. An action of do:upload_purchases."""
+    st = need_db()
+    p = payload or {}
+    with st.tx(write=KIND) as c:            # the history is to be read again: its version moves
+        if p.get("upload_id") not in (None, ""):
+            try:
+                ids = [int(p["upload_id"])]
+            except (TypeError, ValueError):
+                raise common.Refused(400, "upload_id is the upload's number.")
+            got = c.one("SELECT status, file IS NOT NULL FROM upload WHERE id = %s", (ids[0],))
+            if got is None:
+                raise common.Refused(404, "No such upload.")
+            if got[0] != "done" or not got[1]:
+                raise common.Refused(409, "Only an upload read in full, whose file is kept, can be read again.")
+        else:
+            ids = [i for (i,) in c.all("SELECT id FROM upload WHERE status = 'done' AND rows_stored IS NULL AND file IS NOT NULL ORDER BY id")]
+        if not ids:
+            raise common.Refused(409, "Every upload has been read with every line already.")
+        for i in ids:
+            c.run("UPDATE upload SET status = 'queued', runner = NULL, error = NULL, step = %s WHERE id = %s AND status = 'done'",
+                  (f"Waiting to be read again with every line (asked by {who or 'an admin'})", i))
+    _kick()
+    return {"read_again": ids, "status": "queued", "asked_by": who or "",
+            "note": "Read again in the background, oldest first, from the files kept: each line keeps the word of the newest file, and every row is stored."}
+
+
 def uploads():
     """The uploads, newest first, with where each stands; and what the purchase history holds."""
     st = need_db()
@@ -1099,7 +1240,10 @@ def uploads():
         history = c.one("SELECT count(*) FROM purchase_line")[0] > 0
         loaded = sha is not None and dp.shipped_loaded(c, sha)
     # Right cost's purchase-order rows: the file that came with the code until the history holds a file, then the history's
+    # uploads read before every row of a file was stored (GP, 28 Nov 2026): they hold only the lines that count
+    before = sorted(u["id"] for u in ups if u["status"] == "done" and u.get("rows_stored") is None)
     return {"uploads": ups, "counts": counts, "shipped": {"name": SHIPPED_NAME, "available": sha is not None, "loaded": loaded, "history": history},
+            "read_before_every_line": before,
             "max_bytes": MAX_BYTES,
             "who_may": "Uploading and merging are admin actions (rules/access.py: do:upload_purchases, do:merge_groups)."}
 
@@ -1188,8 +1332,9 @@ def skipped_download(uid):
     if up is None:
         raise common.Refused(404, "No such upload.")
     df = pd.DataFrame([{"Row": s["row"], "Purchasing Document": s["po"], "Item": s["item"], "Material": s["material"],
-                        "Left out": s["kind"], "Why": s["why"]} for s in up["skipped"]],
-                      columns=["Row", "Purchasing Document", "Item", "Material", "Left out", "Why"])
+                        "Not counted": s["kind"], "Why": s["why"], "Stored": "stored, shown in the price history" if s.get("stored") else "left out"}
+                       for s in up["skipped"]],
+                      columns=["Row", "Purchasing Document", "Item", "Material", "Not counted", "Why", "Stored"])
     buf = io.BytesIO()
     df.to_excel(buf, index=False)
     return common.Download(buf.getvalue(), f"Rows left out of upload {up['id']}.xlsx")
@@ -1214,14 +1359,18 @@ def _shown_spec(s):
     return out
 
 
-def history(code):
+def history(code, frm=None, to=None):
     """Price over time for one fabric code: each purchase (date, mill, metres, price) and its should-cost as Right cost
     has it (on the yarn rates of its order month, today's where none is dated); and, since most codes were ordered once,
     its Fab group's purchases (every code of the same construction). ZLOI lines are in none of it: they are listed
-    apart, as outliers."""
+    apart, as outliers. What we usually pay (the group's median and usual range, and this code's own figures beside it)
+    rests on the purchases of the period asked for, by default the last 12 months ending today (GP, 28 Nov 2026: the
+    popup's time slider); every purchase stays on the chart and in the table."""
     st = need_db()
     code = str(code or "").strip()
+    p = fab_groups.period(frm, to)
     with st.tx() as c:
+        first_, last_ = dp.span(c)
         fab = dp.fabrics(c, codes=[code]).get(code)
         if fab is None:
             raise common.Refused(404, f"No purchase of {code} is in the purchase history yet." + (
@@ -1229,16 +1378,30 @@ def history(code):
         own = dp.lines(c, [fab["id"]])
         lines = [fab_groups._line(r) for r in own]
         outliers = [fab_groups._line(r) for r in dp.lines(c, [fab["id"]], outliers=True)]
+        types_ = order_types(c)
+        others_rows = dp.lines_other(c, [fab["id"]])
         to_check = [_held_view(r) for r in dp.held_lines(c, fabric_ids=[fab["id"]])]
         groups = dp.groups(c)
         gid = fab_groups.final(groups, fab["fab_group_id"]) if fab["fab_group_id"] is not None else None
         got = fab_groups.gather(c, gid, groups) if gid is not None else None
         moves = dp.regroups_of(c, fab["id"])
-    grp = fab_groups.history(got) if got is not None else None
+    grp = fab_groups.history(got, p) if got is not None else None
     should, why, on = fab_groups.shoulds({code: fab}, own)[code]          # on its order month's yarn rates, as in Right cost
     s = fab_groups.short_spec(fab["spec"]) if fab["spec"] else {}
-    out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "to_check": to_check, "should": should, "should_why": why, "should_on": on,
-           "metres": round(sum(x["metres"] for x in lines), 2), "orders": len({x["po"] for x in lines}),
+    from rules import fx
+    rates_ = fx.table()
+    others = [fab_groups.other_line(r, types_, rates_) for r in others_rows]
+    out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "to_check": to_check, "others": others[-300:][::-1], "others_count": len(others),
+           **fab_groups.apart(others, p),
+           "should": should, "should_why": why, "should_on": on,
+           # metres and orders as Right cost has them: the last 12 months, ending today (GP's 12-month rule); the period
+           # chosen on the slider has its own figures (in_period)
+           **(lambda ls: {"metres": round(sum(x["metres"] for x in ls), 2), "orders": len({x["po"] for x in ls}), "lines_12_months": len(ls)})(
+               [x for x in lines if fab_groups.in_period(x["date"], fab_groups.period())]),
+           "period": p, "months": fab_groups.months_held(first_, last_),
+           "in_period": (lambda ls: {"lines": len(ls), "metres": round(sum(x["metres"] for x in ls), 2), "orders": len({x["po"] for x in ls}),
+                                     "low": min((x["price"] for x in ls), default=None), "high": max((x["price"] for x in ls), default=None)})(
+               [x for x in lines if fab_groups.in_period(x["date"], p)]),
            "spec": _shown_spec(s) if s else None,
            "not_grouped": None if gid is not None else (fab["not_grouped"] or "Not grouped"), "group": None,
            "moved": [{"from": groups[m["from_group_id"]]["code"] if m["from_group_id"] else None,
@@ -1246,7 +1409,7 @@ def history(code):
     if grp is not None:
         g0 = groups[fab["fab_group_id"]]
         out["group"] = {k: grp[k] for k in ("code", "name", "purchases", "metres", "orders", "range", "mills", "should", "min_for_range",
-                                            "first", "last")}
+                                            "first", "last", "period", "purchases_all", "outside_period")}
         out["group"]["lines"] = grp["lines"]
         out["group"]["codes"] = len(grp["fabrics"])
         out["group"]["via"] = None if g0["id"] == gid else g0["code"]          # its own group was merged into this one
@@ -1323,7 +1486,10 @@ def _bought():
     """(bought_lines(), lines_source()) read together, from one reading."""
     st = store.get()
     dbv = st.version(KIND) if st.kind != "files" else None
-    key = (dbv, common._mtime(pilot.PO_FILE), common._mtime(common.PILOT))
+    # Right cost's purchase-order rows rest on the purchases of the last 12 months, ending today, as the usual ranges and
+    # the Dashboard do (GP's 12-month rule, 28 Nov 2026); older lines stay on the price popup's chart
+    win = fab_groups.default_period()
+    key = (dbv, common._mtime(pilot.PO_FILE), common._mtime(common.PILOT), win)
     hit = _lines_memo["hit"]
     if hit is not None and hit[0] == key:
         return hit[1], hit[2]
@@ -1349,11 +1515,19 @@ def _bought():
             lines[(po, item)] = (code, po, item, day, typ, sup, float(qty), float(price))
     for code, po, item, day, typ, sup, qty, price in zl:
         outl[(po, item)] = (code, po, item, day, typ, sup, float(qty), float(price))
+    inside = lambda x: x[3] is not None and win[0] <= x[3] <= win[1]
+    older = {}
+    for x in lines.values():
+        if not inside(x):
+            older[x[0]] = older.get(x[0], 0) + 1
+    lines = {k: x for k, x in lines.items() if inside(x)}
+    # (the ZLOI lines of every code stay whole: a mill's page lists them all, apart)
     by_code = {}
     for code, po, item, day, typ, sup, qty, price in sorted(lines.values(), key=lambda x: (x[3], x[1], x[2])):
         by_code.setdefault(code, []).append((po, item, day, typ, sup, qty, price))
-    val = (hashlib.sha256(repr(sorted(lines.values())).encode()).hexdigest(), by_code, sorted(outl.values(), key=lambda x: (x[3], x[1], x[2])))
-    hit = (key, val, {"history": any_lines, "shipped_loaded": loaded, "shipped_available": sha is not None})
+    val = (hashlib.sha256(repr((win, sorted(lines.values()))).encode()).hexdigest(), by_code, sorted(outl.values(), key=lambda x: (x[3], x[1], x[2])))
+    hit = (key, val, {"history": any_lines, "shipped_loaded": loaded, "shipped_available": sha is not None, "period": fab_groups.period(),
+                      "older": older})
     _lines_memo["hit"] = hit
     return hit[1], hit[2]
 
@@ -1526,7 +1700,7 @@ def _rows_key():
     st = store.get()
     codes = {str(r["Fabric code"]) for r in pilot_records()}
     held, held_digest = _held_fabrics(codes)
-    key = (digest, st.version("rates"), common._mtime(common.PILOT), held_digest, common._mtime(pilot.PLM_SPECS),
+    key = (digest, st.version("rates"), common._mtime(common.PILOT), held_digest, plm_key(),
            src["history"], src["shipped_loaded"], fp)
     return key, by_code, src, fp, held
 
@@ -1551,9 +1725,9 @@ def _work_rows(key, by_code, src, fp, held):
     of 28 Nov; a rate edit still works out every row)."""
     m = common.get_masters()
     patterns, contents = masters.lists(m)["Pattern"], list(yarn_seed.CONTENTS)
-    ctx, specs = pilot.inputs_context(m), plm_specs()
+    ctx, specs = pilot.inputs_context(m), plm_specs({str(r["Fabric code"]) for r in pilot_records()})
     group_of = m["Weaves"].set_index("Weave")["Weave group"]
-    on = (common._mtime(common.PILOT), common._mtime(pilot.PLM_SPECS), src["history"], src["shipped_loaded"], fp)
+    on = (common._mtime(common.PILOT), plm_key(), src["history"], src["shipped_loaded"], fp, src.get("period", {}).get("from"))
     last_m, last_on, last = _row_memo["hit"]
     last = last if last_m is m and last_on == on else {}
     out, now = [], {}
@@ -1562,6 +1736,8 @@ def _work_rows(key, by_code, src, fp, held):
         ls, h = by_code.get(code, []), held.get(code)
         if h is not None and h[4] != fp and _refresh["fp"] != fp:
             refresh_choices()                   # the history's choices worked out again in the background
+        elif h is not None and h[3] is not None and abs(h[3] - sum(x[5] for x in ls if x[3] not in OUTLIER_TYPES)) > 1e-6:
+            refresh_choices()                   # the 12 months moved on (a line dropped out): worked out again on them
         inputs = (repr(ls), repr(h))
         row = last[i][1] if i in last and last[i][0] == inputs else _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, fp)
         now[i] = (inputs, row)
@@ -1603,8 +1779,14 @@ def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, f
     if _costed_on(sel) != _costed_on(pilots):     # what differs, never why (its specification or the rate master's lists)
         why.append(("costed on choices that differ from the pilot's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
                    else "not costed now: " + "; ".join(problems or ["no costing choices"]))
-    if not ls and src["history"]:           # the purchase history holds files, and none has this code
+    old_n = (src.get("older") or {}).get(code, 0)
+    if not ls and old_n:                    # bought, but not in the last 12 months
+        why[:1] = [f"no purchase in {src['period']['label']}, so no price paid"]
+    elif not ls and src["history"]:         # the purchase history holds files, and none has this code
         why[:1] = [NOT_IN_HISTORY + ("" if src["shipped_loaded"] else NOT_LOADED)]
+    if old_n:                               # bought before the last 12 months: on the price popup, not in the price paid
+        why.append(f"price paid and metres on the purchases of {src['period']['label']}; {old_n} older "
+                   f"{'line' if old_n == 1 else 'lines'} on the price popup's chart")
     sup = max(top, key=lambda s: (top[s], s)) if top else r["Supplier"]
     nr.update({"PO metres": metres or None, "PO price Rs/m": price, "PO lines": len(regular), "Rate card quantity": band, "Order size": slab,
                "Supplier": sup, "Outliers (ZLOI)": zl, "Costing choices": quoted(sel, sup),
@@ -1654,3 +1836,130 @@ def outliers_for_mill(key):
     _, _, zl = bought_lines()
     return [_outlier(code, po, item, day, sup, qty, price) for code, po, item, day, typ, sup, qty, price in reversed(zl)
             if mills.mill_key(VENDOR_NO.sub("", sup).strip()) == key]
+
+
+# ------------------------------------------------------------------ the order types (GP, 28 Nov 2026)
+def classify(dtype, flag, cur, unit, price, qty, types):
+    """Why a line counts in no rupees-per-metre figure, as read_po_file says it: (kind, words), or None when it counts (a
+    bulk order, or ZLOI kept apart, in rupees, per metre or converted to metres, priced, with a quantity)."""
+    if flag:
+        return "Deleted or blocked in SAP", f"Deletion indicator {flag} in SAP"
+    if dtype not in counted_types(types):
+        cat = types.get(dtype, "Other")
+        return "Not a bulk order", f"Order type {dtype or '(blank)'}: {cat if cat != 'Other' else 'not in the table of order types (Other)'}, not a bulk order"
+    if (cur or "") != "INR":
+        return "Not in rupees", f"Priced in {cur or '(no currency)'}: an import, kept apart from the rupee figures"
+    if (unit or "") not in TO_METRES:
+        return "Not per metre", f"Ordered per {unit or '(no unit)'}"
+    if price is None or price <= 0:
+        return "No price", "No net price"
+    if qty is None or qty <= 0:
+        return "No quantity", "No order quantity"
+    return None
+
+
+def order_types_page():
+    """The table of order types on Purchase lines: each SAP type, its order type, where the mapping is from, and how many
+    lines of the purchase history have it; and the types the history has that the table does not (Other)."""
+    st = need_db()
+    with st.tx() as c:
+        rows = c.all("SELECT sap_type, category, basis, changed_by, changed_at FROM order_type ORDER BY sap_type")
+        n = dict(c.all("SELECT coalesce(doc_type, ''), count(*) FROM purchase_line WHERE fabric_id IS NOT NULL GROUP BY coalesce(doc_type, '')"))
+    held = {r[0] for r in rows}
+    return {"categories": list(CATEGORIES), "types": [{"sap_type": t, "category": cat, "basis": b, "changed_by": by, "changed_at": at, "lines": n.get(t, 0)}
+                                                       for t, cat, b, by, at in rows],
+            "not_in_table": [{"sap_type": t, "lines": k} for t, k in sorted(n.items(), key=lambda x: -x[1]) if t not in held],
+            "rule": "Only Bulk counts in prices, ranges and verdicts (domestic, per metre); ZLOI, a letter of intent, is kept apart; every "
+                    "other order type is stored and shown by its type, in no figure. A type not in the table is Other."}
+
+
+def set_order_type(payload, who=""):
+    """An admin or rates editor puts a SAP type in an order type ({sap_type, category}). The lines of that type are counted
+    again on it at once (a type moved into Bulk counts from now on; one moved out of it, in no figure), and their fabrics'
+    costing choices worked out again. An action of do:edit_rates."""
+    st = need_db()
+    p = payload or {}
+    t = str(p.get("sap_type") or "").strip().upper()
+    cat = str(p.get("category") or "").strip()
+    if not re.fullmatch(r"[A-Z0-9]{1,8}", t):
+        raise common.Refused(400, "Give the SAP purchasing document type as it is written (BO, BA, YB ...).")
+    hit = next((x for x in CATEGORIES if x.lower() == cat.lower()), None)
+    if hit is None:
+        raise common.Refused(400, "The order type is one of " + ", ".join(CATEGORIES) + ".")
+    with st.tx(write=KIND) as c:
+        old = c.one("SELECT category FROM order_type WHERE sap_type = %s", (t,))
+        if old:
+            c.run("UPDATE order_type SET category = %s, basis = %s, changed_by = %s, changed_at = %s WHERE sap_type = %s",
+                  (hit, "Set by a person", who or "", _now(), t))
+        else:
+            c.run("INSERT INTO order_type (sap_type, category, basis, changed_by, changed_at) VALUES (%s, %s, %s, %s, %s)", (t, hit, "Set by a person", who or "", _now()))
+    moved = recount(t)
+    return {"sap_type": t, "category": hit, "was": old[0] if old else "Other (not in the table)", "lines_now_counted": moved["counted"],
+            "lines_now_apart": moved["apart"], "recorded_as": who or ""}
+
+
+def recount(sap_type):
+    """The lines of one SAP type counted again on the table of order types, from what is stored of each (its type,
+    deletion indicator, currency, unit, price and quantity as its newest file gave them). A line removed by a newer file
+    without figures of its own (or settled so) is left as it is."""
+    st = store.get()
+    types = order_types()
+    with st.tx() as c:
+        rows = c.all("SELECT id, doc_date, doc_type, deletion, currency, unit, qty_po, price_po, removed_upload_id, not_counted, state_upload_id, fabric_id "
+                     "FROM purchase_line WHERE fabric_id IS NOT NULL AND doc_type = %s", (sap_type,))
+    to_count, to_apart, touched, moved_apart = [], [], set(), 0
+    for i, day, dtype, flag, cur, unit, qty, price, removed, kind, state_uid, fid in rows:
+        if removed is not None and kind is None:
+            continue                            # removed by a newer file (or settled): stays as it is
+        why = classify(dtype, flag, cur, unit, price, qty, types)
+        if why is None and removed is not None:
+            f_ = TO_METRES[unit]
+            to_count.append((float(qty) * f_, float(price) / f_, i))
+            touched.add(fid)
+        elif why is not None and (removed is None or kind != why[0]):
+            to_apart.append((state_uid, f"order types: {why[1]}", why[0], i))
+            if removed is None:                 # counted until now: it moves out of the figures
+                touched.add(fid)
+                moved_apart += 1
+    for k in range(0, len(to_count), CHUNK):
+        with _job_tx(st, KIND) as c:
+            dp._many(c, "UPDATE purchase_line SET qty_m = %s, price = %s, removed_upload_id = NULL, removed_why = NULL, not_counted = NULL WHERE id = %s",
+                     to_count[k:k + CHUNK])
+    for k in range(0, len(to_apart), CHUNK):
+        with _job_tx(st, KIND) as c:
+            dp._many(c, "UPDATE purchase_line SET removed_upload_id = %s, removed_why = %s, not_counted = %s WHERE id = %s", to_apart[k:k + CHUNK])
+    if touched:
+        touched |= {x["fabric_id"] for x in check_prices(st, touched)}     # a line counted now may be a price slip (held apart)
+        recost(st, stale(st, touched))
+        kick_right_cost()
+    # the lines that moved: into the figures, and out of them (a line already apart whose reason is reworded did not move)
+    return {"counted": len(to_count), "apart": moved_apart}
+
+
+def mill_in_history(key):
+    """The name of the purchase history's mill with this key (mills.mill_key), or None."""
+    st = store.get()
+    if st.kind == "files" or not key:
+        return None
+    with st.tx() as c:
+        for m_ in dp.mills(c).values():
+            if m_["key"] == key or mills.mill_key(m_["name"]) == key:
+                return m_["name"]
+    return None
+
+
+def imports_for_mill(key, limit=300):
+    """A mill's import lines (GP, 28 Nov 2026): bulk orders priced in another currency, kept apart from every rupee figure,
+    shown converted on their order month's exchange rate (blank, with why, where none is entered); the newest first."""
+    st = store.get()
+    if st.kind == "files":
+        return []
+    from rules import fx
+    with st.tx() as c:
+        rows = dp._dicts(c, "SELECT l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_m, l.price, l.qty_po, l.price_po, l.currency, l.unit, l.deletion, "
+                            "l.not_counted, l.removed_why, l.supplier, l.fabric_id, f.code AS fabric_code, l.mill_id, m.name AS mill, m.key AS mill_key "
+                            "FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id JOIN mill m ON m.id = l.mill_id "
+                            f"WHERE m.key = %s AND l.not_counted = 'Not in rupees' AND l.price_po > 0 ORDER BY l.doc_date DESC, l.po_number DESC LIMIT {int(limit)}", (key,))
+        types = order_types(c)
+    rates = fx.table()
+    return [fab_groups.other_line(r, types, rates) for r in rows]
