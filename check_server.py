@@ -15,6 +15,7 @@ It never touches the live database: DATABASE_URL is ignored. PostgreSQL is used 
 a test server: a throwaway database is made on it for each run and dropped after. The "checks" job on GitHub runs one,
 and sets RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1 so that a missing PostgreSQL fails instead of being skipped.
 """
+import base64
 import datetime as _dt
 import hashlib
 import io
