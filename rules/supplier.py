@@ -124,7 +124,9 @@ def supplier(mill: str):
     zl = _outliers(key) if key else []       # a mill of the purchase history with ZLOI lines only has a page too: 0 bought
     from rules import purchases
     to_check = purchases.to_check_for_mill(key) if key else []      # prices held apart to check in SAP: counted nowhere
-    if not key or (not rows and not zl and not to_check):
+    imports = _imports(key) if key else []
+    held_name = purchases.mill_in_history(key) if key else None     # every mill of the purchase history has a page (an import mill too)
+    if not key or (not rows and not zl and not to_check and not imports and not held_name):
         raise common.Refused(404, "No fabric bought from or quoted by that mill")
     m = common.get_masters()
     po = [r for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None]     # ZLOI-only codes: listed apart, not bought
@@ -296,7 +298,7 @@ def supplier(mill: str):
     slim = lambda r: {k: r.get(k) for k in ("source", "id", "code", "description", "route", "weave_group", "should", "price", "gap", "gap_pct", "metres", "excess",
                                               "band", "range", "duplicate_of", "problems", "why_unsure", "placeholders", "above_range", "tracked", "sheet_price", "first_quote",
                                               "rates")}
-    names = _mill_names(rows) if rows else [(zl or to_check)[0]["mill"]]
+    names = _mill_names(rows) if rows else [(zl or to_check or imports)[0]["mill"] if (zl or to_check or imports) else held_name]
     return {"key": key, "name": names[0], "names": names, "ready": d["ready"],
             "bought": dict(b_side, rows=[slim(r) for r in sorted(po, key=lambda r: (-r["above_range"], -(r["excess"] or 0)))],
                            rates=_bought_rates(po) if d["ready"] else {"of": len(po), "known": 0, "dated": 0, "by_month": {}, "text": ""}),
@@ -304,7 +306,15 @@ def supplier(mill: str):
             "sums": sums, "hint": hint, "today": common._day(dt.date.today().isoformat()),
             "tracker": {"fabrics": len(track), "agreed": agreed, "open": open_, "won": round(won), "lost": round(lost), "items": track},
             "questions": {"quoted": quoted_q, "bought": bought_q, "general": general},
-            "outliers": zl, "to_check": to_check}
+            "outliers": zl, "to_check": to_check, "imports": imports,
+            # bought from only on lines in no rupee figure (imports, sampling, stock transfers ...): said, not guessed
+            "history_only": not rows}
+
+
+def _imports(key):
+    """The mill's import lines (GP, 28 Nov 2026), converted on their month's exchange rate: in none of the figures above."""
+    from rules import purchases
+    return purchases.imports_for_mill(key)
 
 
 def _outliers(key):

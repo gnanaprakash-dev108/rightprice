@@ -1,5 +1,64 @@
 # Questions for GP
 
+## Built 28 Nov 2026 (GP's decisions of 28 Nov: the Fab library; what we usually pay over time)
+
+- **The Fab library** (user icon > Purchase history > Fab library): the PLM fabric code list, uploaded by an admin (Admin and
+  Rates editor: a new action permission, do:upload_fab_library, given as purchase files are), read in the background like a
+  purchase file (its progress shown; read again from the start after a restart), kept with every upload (who, when, its file
+  and its counts). A .csv with the 26 columns plm_extract.py keeps, a .zip holding that one .csv (the real list: 3.7 MB
+  zipped, 80 MB unzipped, 418,877 codes), or an .xlsx; up to 200 MB for the list itself (a .zip's list counted unzipped),
+  refused on the screen at once with the limit named. Every code is found by its code or words of its construction, with its
+  construction, its Fab group (the one it is in, or, for a code never bought, the group its construction is) and its
+  purchases; a code's page shows its 26 values, which list gave them and what later lists corrected.
+- **Where the specifications come from:** once the library holds a list read in full, the purchase history takes every
+  code's PLM specification from it (in place of data/plm_specs_for_po.csv deployed with the code); before any list, from the
+  deployed file as before, so nothing changes on the live site until GP uploads the list. The real list holds every one of
+  the deployed file's 19,669 codes with exactly the same values (checked by check_server.py when the file is on the
+  machine). A code's specification is the latest list's that holds it (lists go in the order they were uploaded, so an older
+  list read again never undoes a later one). Codes with a blank EPI, PPI, width or count are kept with the blanks and not
+  grouped (8,741 have no EPI or PPI and 23,267 no width in the real list).
+- **A list that gives a code a specification, or corrects one, groups and costs it again at once** (stage 2's own path, as a
+  purchase upload takes it): a code bought before the library had it is grouped and costed when the list is read, without
+  another purchase upload; a corrected EPI moves the code and the group page says what changed.
+- **What we usually pay over time:** a Fab group's and a fabric type's usual range, median and "priced above its group / its
+  range" rest by default on the purchases of the last 12 months, ending today (29 Nov 2025 to 28 Nov 2026 today: the same
+  day a year back, the day after). The Fab group page and the price popup have a time slider over the months the history
+  holds (from the start of a month to the end of a month); the figures are worked out again for the period chosen. A view
+  only: Right cost, the brief, quote alerts, supplier pages and the Dashboard stay on the last 12 months. Every purchase stays
+  on the price-over-time chart (those outside the period faded). For a fabric type, a fabric bought both inside and outside
+  the 12 months counts its purchases inside them alone (its price and metres there, costed for those metres). With the
+  history of Aug to Nov 2026 nothing changes today (checked: every page's figures as before; the brief says "bought in the
+  last 12 months").
+
+- **Every row of a purchase file stored** (GP's decisions, 28 Nov 2026): every row with its order, item, fabric code, mill and
+  date is kept with its figures. Each line carries its SAP type and its **order type** (Bulk: BO, BF; Letter of intent: ZLOI,
+  kept apart as before; Sampling: BA; Stock transfer: YB, ZB, UB1, UB, UBRF; Return: RK; Other), from a table seeded with these
+  and marked as read from the data, which a rates editor or an admin corrects on Purchase lines (the lines of a type changed
+  are counted again at once; a type not in the table is Other and is listed on the upload: ZSRO, SC, NB, ZJRO, ZINC and ZSYM
+  in the real files); its **mode of sourcing** (Domestic: INR; Import: any other currency); its **unit** (a yard or a
+  centimetre converted to metres exactly, 0.9144 and 0.01, and said; per kg; PC and others kept apart as they are); and its
+  **price in three columns**: in the PO's currency per its unit, the order month's exchange rate, and in rupees (price and
+  value). What counts: domestic bulk orders per metre, in the woven figures, as before. Imports are kept apart, shown converted
+  on the price popup's chart, the Fab group page and the mill's page, marked "Import, USD", never in a rupee range or verdict.
+  Domestic bulk lines per kg have their own per-kg figures (median, usual range, never mixed with metres); no should-cost per
+  kg yet (GP will give the logic). Left out, not stored, only: total lines, a row repeated in the same file, a row with no
+  material or no supplier, a date that cannot be read. The upload's page says how many rows were stored, how many count, how
+  many are ZLOI and how many are in no rupees-per-metre figure, by why. **Purchase lines** (under Purchase history) lists every
+  stored line with these columns, its Fab group and its construction from the Fab library, filtered on each (order type, mode
+  of sourcing, unit, currency, mill, month, Fab group, code), paged and filtered on the server, downloaded to Excel as filtered.
+  None of the real files has a bulk rupee line in yards or centimetres, so the conversion changes no figure today.
+
+## Answered 28 Nov 2026 (the Fab library)
+
+- L-1. **A code missing from a later list keeps its last specification** (GP: as built). The Fab library page says which list it
+  was last seen in, and that it is not in the latest list.
+- L-2. **The 12 months are rolling, ending today** (GP: as built): 29 Nov 2025 to 28 Nov 2026 today; the slider chooses whole months.
+- L-3. **The AI assistant's upload of the list stays at 25 MB** (GP: keep as now): the list is sent zipped (3.7 MB).
+- **Exchange rates** (GP, 28 Nov): the RBI (FBIL) reference rate, the month's average, by default; the rate actually paid, where a
+  person enters it for a month, takes its place for that month (the RBI rate kept, marked replaced). No per-line override.
+  GP is getting the RBI monthly figures for Nov 2025 to Nov 2026; until they are entered the table is empty and an import
+  line's rupee price is blank, with why.
+
 ## Answered 28 Nov 2026 (the AI assistant, MCP)
 
 - Switching off an admin, or taking Admin away: **stays with a person**. The assistant is refused it, so the admins
