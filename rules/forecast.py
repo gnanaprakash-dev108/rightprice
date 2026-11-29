@@ -513,7 +513,9 @@ def report():
     _need_db()
     run = data_yarn.run(None)
     if not run:
-        raise common.Refused(404, "No training has been done yet: train the forecast first")
+        return {"run": None, "rule": fc.RULE, "series": [], "passing": [], "disagree": [], "yarns": yarn_view({}), "origins": None,
+                "backtest_from": None, "summary": "No training has been done yet: read and keep a source on Data sources (a training "
+                                                  "starts by itself), or train the forecast."}
     res = run["result"] or {}
     series = list((res.get("series") or {}).values())
     passing = [s for s in series if s["chosen"] != "naive"]
@@ -538,6 +540,8 @@ def report():
 
 def report_xlsx():
     r = report()
+    if not r["run"]:
+        raise common.Refused(404, r["summary"])
     rows = []
     for s in r["series"]:
         m = s["models"]

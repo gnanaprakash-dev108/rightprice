@@ -1467,7 +1467,8 @@ def change_yarn_forecast_settings(sources: dict | None = None, fibres: dict | No
     unless GP has said so in his own words), fibres {fibre: {"scope": 1|2|3, "site": name for 2}}, add_fibre (a new
     fibre's name), sites (the whole list of price sites: [{"name", "address", "api_url", "header_name"}]; a site's key is
     never given here or kept: GP types it on the screen). Changes which yarn prices the forecast and the budget view rest
-    on, for everyone, and starts a training; the person must confirm first. Recorded as changed by "AI assistant"."""
+    on, for everyone, and starts a training: THIS CHANGES THE FORECAST'S SETTINGS FOR EVERYONE; the person must confirm
+    first. Recorded as changed by "AI assistant"."""
     payload = {k: v for k, v in (("sources", sources), ("fibres", fibres), ("add_fibre", add_fibre)) if v}
     if sites is not None:
         payload["sites"] = sites
@@ -1479,7 +1480,8 @@ def read_yarn_source(source: str, how: str = "web") -> dict:
     """Read one source into a review table, in the background on the server, as the Data sources tab does: source one of
     worldbank, wpi, txc_note, txc_lint, cai, market_file, rate_master_cotton; how 'web' (public addresses only) or
     'saved copy' (the copy saved with the code). A source that is off is refused. Nothing is kept until keep_yarn_source.
-    Returns the reading's id; see yarn_source_review."""
+    The server fetches the source's public address: the person must confirm first. Returns the reading's id; see
+    yarn_source_review. Recorded as asked by "AI assistant"."""
     return dict(_fc()[1].start_fetch({"source": source, "how": how}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
@@ -1493,21 +1495,23 @@ def yarn_source_review(fetch_id: int) -> dict:
 @tool(mirrors="POST /api/yarn-data/keep", writes=True)
 def keep_yarn_source(fetch_id: int) -> dict:
     """Keep a reading's figures (show the person yarn_source_review first): each series and month it gives takes the place
-    of the one held from that source (kept, marked replaced); then the forecast is trained again. Changes the data the
-    forecast and the budget view rest on, for everyone; the person must confirm first. Recorded as kept by "AI assistant"."""
+    of the one held from that source (kept, marked replaced); then the forecast is trained again. THIS CHANGES THE DATA THE
+    FORECAST AND THE BUDGET VIEW REST ON, FOR EVERYONE; the person must confirm first. Recorded as kept by "AI assistant"."""
     return dict(_fc()[1].keep({"fetch_id": fetch_id}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
-@tool(mirrors="POST /api/yarn-data/discard", writes=True, destructive=False)
+@tool(mirrors="POST /api/yarn-data/discard", writes=True)
 def discard_yarn_source(fetch_id: int) -> dict:
-    """Discard a reading waiting for review (nothing of it is kept). Recorded as discarded by "AI assistant"."""
+    """Discard a reading waiting for review (nothing of it is kept). THIS CHANGES THE READING'S STATE FOR EVERYONE (it can
+    no longer be kept); the person must confirm first. Recorded as discarded by "AI assistant"."""
     return dict(_fc()[1].discard({"fetch_id": fetch_id}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
-@tool(mirrors="POST /api/forecast/train", writes=True, destructive=False)
+@tool(mirrors="POST /api/forecast/train", writes=True)
 def train_yarn_forecast() -> dict:
     """Train the yarn forecast again now, in the background (one at a time; asked while one runs, it runs again after).
-    Changes no rate or verdict. Recorded as asked by "AI assistant"."""
+    THIS CHANGES THE FORECAST EVERYONE SEES once it ends (no rate or verdict); the person must confirm first. Recorded as
+    asked by "AI assistant"."""
     return dict(_fc()[0].start("asked for", who=ASSISTANT), recorded_as=ASSISTANT)
 
 
@@ -1521,16 +1525,17 @@ def yarn_scope_prices(scope: str = "mills") -> dict:
 @tool(mirrors="POST /api/yarn-data/prices", writes=True)
 def add_yarn_scope_prices(rows: list[dict], scope: str = "mills", site: str = "") -> dict:
     """Add yarn prices to our mills' prices (scope 'mills': each row {"yarn_key", "month" YYYY-MM, "rate" Rs/kg, "mill",
-    "gst", "note"}) or to a price site's data (scope 'site', with the site's name). These feed the forecast of the fibres
-    whose scope is 'our mills' prices' or that site; they never change the rate master. [RATE RULE] The person must
-    confirm each figure first. Recorded as entered by "AI assistant"."""
+    "gst", "note"}) or to a price site's data (scope 'site', with the site's name). THIS ADDS YARN PRICES the forecast of
+    the fibres whose scope is 'our mills' prices' (or that site) rests on, for everyone; they never change the rate
+    master. [RATE RULE] The person must confirm each figure first. Recorded as entered by "AI assistant"."""
     return dict(_fc()[1].add_prices({"scope": scope, "site": site, "rows": rows, "via": "AI assistant"}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
 @tool(mirrors="POST /api/yarn-data/prices/remove", writes=True)
 def remove_yarn_scope_price(price_id: int) -> dict:
-    """Take one of our mills' or a price site's figures out (kept, marked removed); the forecast is trained again. The
-    person must confirm the yarn, month and figure first. Recorded as removed by "AI assistant"."""
+    """Take one of our mills' or a price site's figures out (kept, marked removed); the forecast is trained again. THIS
+    REMOVES A YARN PRICE the forecast rests on, for everyone. [RATE RULE] The person must confirm the yarn, month and
+    figure first. Recorded as removed by "AI assistant"."""
     return dict(_fc()[1].remove_price({"id": price_id}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 

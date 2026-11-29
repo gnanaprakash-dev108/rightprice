@@ -78,7 +78,9 @@ share.
 | Compare | Two costings side by side on today's rates: every group and sub-cost, the difference, and the choices that differ |
 | Bulk upload and list | Upload a mill's price sheet as it comes, or the RightPrice template. One list of every fabric costed, in the mill sheet's headings, with should-cost, the gap and a check of the mill's sums; tick rows to open, compare or remove; move a yarn price across the whole list |
 | Yarn prices | Yarn master and market reference, both editable; master against market; dated yarn rates (each yarn by month, gaps left as gaps, entered, brought in or loaded from the market history; database only) |
-| Bring in prices | Yarn prices from Excel, CSV, PDF, a picture, a web page or a price service, into a review table and then the market reference, or as dated yarn rates |
+| Bring in prices | Yarn prices from Excel, CSV, PDF, a picture, a web page or a price service, into a review table and then the market reference, or as dated yarn rates, or as a price site's data (stage 6) |
+| Yarn forecast (stage 6, a database only) | Each yarn's price a year ahead with its 95% interval, the model used (only where it beats "price stays as today" by GP's rule), its backtest, and the series it rests on; tabs: Data sources (the public sources read into a review table and kept), Our mills' prices, Backtest report (and as Excel), Settings (each source's switch, each fibre's scope, the price sites). Never changes a rate or a verdict |
+| Budget (stage 6) | Fabrics (Right cost codes, a Fab group, fabric-list rows) on a previous month's, today's and a month ahead's yarn prices, and with the latest mill cost sheets' inputs; the change and how much of it is yarn; what each figure rests on |
 | Cotton prices | Shankar-6 history and chart |
 | Rate tables | Weaving, sizing, dyeing, finishing, print method, dobby, weft, rate card quantity, defaults, weave list, content groups |
 | Mill rate card | The rate card tables: print method, dobby, weft, quantity terms, finish upcharges |
@@ -140,6 +142,8 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `calibrate.py` | Drafts rate changes from the pilot with a held-back test; applies nothing |
 | `calibrate_splits.py` | The draft's held-back test again, split by construction and by order month (stage 5); writes `pilot/Held_Back_Splits.xlsx`, applies nothing |
 | `construction.py` | A fabric's construction as one text (the nine fields of a Fab group); stands in for stage 2's Fab groups |
+| `forecast.py`, `forecast_job.py`, `rules/forecast.py` | Stage 6: the models and their backtest (numbers in, numbers out), a training in its own process, each yarn's reference series and months ahead, the budget view, the backtest report |
+| `yarn_sources.py`, `rules/yarn_data.py`, `data_yarn.py` | Stage 6: the public sources' readers (copies saved in `inputs/public_sources/`), reading into review and keeping, the settings, our mills' prices; the tables (`db/008_yarn_forecast.sql`) |
 | `rules/dated.py`, `data_dated.py` | Dated yarn rates (stage 5): the rate of a month, the purchase orders' months, the market history in hand; the table `yarn_rate_dated` (`db/005_dated_rates.sql`) |
 | `apply_proposals.py` | Applies the draft to the rate master, after saving a dated backup |
 | `data/Rate_Master.xlsx` | **The source of truth for every rate.** Edited through the app or in Excel. |
