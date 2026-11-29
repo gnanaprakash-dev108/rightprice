@@ -258,7 +258,10 @@ class App:
                                                                 "RIGHTPRICE_ADMINS", "WEBSITE_SITE_NAME", "WEBSITE_AUTH_ENABLED")}
         # what we usually pay rests on the last 12 months ending today (GP, 28 Nov 2026): today fixed, so the pages read the same whenever this runs
         env.setdefault("RIGHTPRICE_TODAY", "2026-11-28")
-        env.update(RIGHTPRICE_DATA=data, DATABASE_URL=f"sqlite:///{os.path.join(data, 'rightprice.db')}", PYTHONUNBUFFERED="1", **(extra or {}))
+        # every request's time, and whether Right cost's background work was running, for a timing check that fails
+        self.timings = os.path.join(data, f"timings-{self.port}.jsonl")
+        env.update(RIGHTPRICE_DATA=data, DATABASE_URL=f"sqlite:///{os.path.join(data, 'rightprice.db')}", PYTHONUNBUFFERED="1",
+                   RIGHTPRICE_CHECK_TIMINGS=self.timings, **(extra or {}))
         self.log = open(os.path.join(data, f"server-{self.port}.log"), "w")
         self.proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", str(self.port)],
                                      cwd=HERE, env=env, stdout=self.log, stderr=subprocess.STDOUT)
@@ -280,6 +283,21 @@ class App:
         with urllib.request.urlopen(req, timeout=120) as r:
             raw = r.read()
             return json.loads(raw) if r.headers.get("content-type", "").startswith("application/json") else raw
+
+    def slow_requests(self, since, until, over=0.5, most=30):
+        """The app server's own record of the requests that ended between since and until (epoch seconds) and took over
+        `over` seconds, the slowest first: path, start, seconds, and whether Right cost's background pass and its verdict
+        worker were running when each started and ended (server.py TimingLog)."""
+        try:
+            with open(self.timings) as f:
+                rows = [json.loads(x) for x in f if x.strip()]
+        except OSError as e:
+            return f"(no timing record: {e})"
+        hit = sorted((r for r in rows if since <= r["start"] + r["seconds"] and r["start"] <= until and r["seconds"] > over), key=lambda r: -r["seconds"])
+        busy = lambda b: ",".join(k for k, v in (b or {}).items() if v) or "idle"
+        return "\n".join(f"    {r['method']} {r['path']}: {r['seconds']:.2f} s from {time.strftime('%H:%M:%S', time.gmtime(r['start']))}"
+                         f".{int(r['start'] % 1 * 1000):03d} UTC (status {r['status']}; at start {busy(r['at_start'])}, at end {busy(r['at_end'])}; "
+                         f"{r.get('threads')} threads)" for r in hit[:most]) or f"    (no request over {over} s then)"
 
     def costs(self, who=None):
         """Right cost's rows once their verdicts are worked out (in the background after a start or a change of rates;
@@ -766,14 +784,15 @@ def main():
                   and not page.errors, f"{asked!r} {page.errors[:3]}")
             # a change of rates (the draft just applied) holds up no page: Right cost is worked out again in the background,
             # showing the rows last worked out meanwhile, so Create cost, Right cost and the Dashboard answer at once
-            took = {}
+            took, t_from = {}, time.time()
             for name, path, body in (("Create cost's costing", "/api/cost", masters.EXAMPLE_ROW), ("Right cost", "/api/costs", None),
                                      ("the Dashboard", "/api/insights", None), ("the quote alerts", "/api/alerts", None)):
                 t0 = time.time()
                 app.api(path, body)
                 took[name] = round(time.time() - t0, 1)
+            fast = max(took.values()) <= 10
             check("After a change of rates every page answers at once (within 10 s each; Right cost is worked out again in the background)",
-                  max(took.values()) <= 10, str(took))
+                  fast, str(took) + ("" if fast else "\n  the app server's slow requests then (its own record):\n" + app.slow_requests(t_from - 60, time.time() + 1)))
             page.context.close()
 
             # the rate master's lists are read afresh for each popup: a yarn added since (by someone else) shows without a reload

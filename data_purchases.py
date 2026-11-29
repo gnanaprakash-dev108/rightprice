@@ -6,6 +6,7 @@ reached on the files store (the purchase history needs a database).
 ZLOI order lines are kept like any other, but every figure worked out here leaves them out (GP's decision, 27 Nov
 2026); `outliers` reads them apart."""
 import json
+import re
 
 import store
 
@@ -390,6 +391,16 @@ def set_other_figures(c, rows):
             r["unit"], r["deletion"], r["not_counted"], r["removed_why"], r["id"]) for r in rows])
 
 
+def fill_marks(c, rows):
+    """rows: dicts with id and a line's figures: a line held only as a mark (no figures: a file read before every line was
+    stored, GP 28 Nov 2026) given its figures by a file whose word does not replace the mark's. Its word (removed, why, by
+    which file) stays as it is."""
+    _many(c, "UPDATE purchase_line SET doc_date = %s, doc_type = %s, fabric_id = %s, mill_id = %s, supplier = %s, qty_m = %s, price = %s, "
+             "qty_po = %s, price_po = %s, currency = %s, unit = %s, deletion = %s, not_counted = %s WHERE id = %s AND fabric_id IS NULL",
+          [(r["doc_date"], r["doc_type"], r["fabric_id"], r["mill_id"], r["supplier"], r["qty_m"], r["price"], r.get("qty_po"), r.get("price_po"),
+            r["currency"], r.get("unit"), r.get("deletion"), r.get("not_counted"), r["id"]) for r in rows])
+
+
 def change_lines(c, rows):
     """rows: dicts with id and the line's columns: a newer file's figures, the line counted again (a bulk order in rupees
     per metre, live)."""
@@ -509,13 +520,28 @@ def prices_by_group(c):
     return out
 
 
-def metres(c, fabric_ids):
-    """{fabric id: metres on the lines still counted, ZLOI left out}"""
+def metres(c, fabric_ids, period=None):
+    """{fabric id: metres on the lines still counted, ZLOI left out}; period (from, to: ISO days, both included): of the
+    lines dated in it only (the costing choices' quantity band rests on the last 12 months: GP's 12-month rule)."""
     out = {}
+    when = "" if period is None else " AND l.doc_date >= %s AND l.doc_date <= %s"
     for part in _chunks(sorted(set(fabric_ids))):
         out.update(dict(c.all(f"SELECT l.fabric_id, sum(l.qty_m) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER} "
-                              f"AND l.fabric_id IN {store._in(len(part))} GROUP BY l.fabric_id", part)))
+                              f"AND l.fabric_id IN {store._in(len(part))}{when} GROUP BY l.fabric_id", list(part) + list(period or ()))))
     return out
+
+
+PLANT = re.compile(r"^[A-Z]\d{3}\s")         # an own plant as SAP names it: its plant code first (F006 ..., W511 ...)
+
+
+def is_plant(name):
+    return bool(PLANT.match(str(name or "").strip().upper()))
+
+
+def _mills_and_plants(c):
+    names = [n for (n,) in c.all("SELECT name FROM mill")]
+    plants = sum(1 for n in names if is_plant(n))
+    return {"mills": len(names) - plants, "plants": plants}
 
 
 def counts(c):
@@ -529,7 +555,11 @@ def counts(c):
             "fabrics": one("SELECT count(*) FROM fabric"), "fabrics_grouped": one("SELECT count(*) FROM fabric WHERE fab_group_id IS NOT NULL"),
             "groups": one("SELECT count(*) FROM fab_group g WHERE g.merged_into IS NULL AND EXISTS (SELECT 1 FROM fabric f WHERE f.fab_group_id = g.id)"),
             "groups_merged": one("SELECT count(*) FROM fab_group WHERE merged_into IS NOT NULL"),
-            "mills": one("SELECT count(*) FROM mill"),
+            # the mills, apart from the company's own plants (F006 GP's company Lifestyle Brands ...: stock transfers between
+            # plants, stored since every line is: GP, 28 Nov 2026)
+            **_mills_and_plants(c),
+            # every line stored (those that count, ZLOI, and those in no figure), beside those that count
+            "stored": one("SELECT count(*) FROM purchase_line WHERE fabric_id IS NOT NULL"),
             "first": one(f"SELECT min(l.doc_date) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER}"),
             "last": one(f"SELECT max(l.doc_date) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER}")}
 

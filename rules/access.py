@@ -101,7 +101,7 @@ PERMISSIONS = [
      "Unticked, Purchase lines is not offered. The lines that count still show in the price popup, on the Fab group pages and in Right "
      "cost; the others in the price popup and on the Fab group pages."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
-    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices", "edit rates", ""),
+    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types", "edit rates", ""),
     ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
     ("do:upload", "Upload and change: mill sheets, Add to list, update or remove list rows, mill cost sheets", "upload or change the fabric list and mill cost sheets", ""),
     ("do:record_steps", "Record and remove negotiation steps in the tracker", "record or remove negotiation steps", ""),
@@ -205,6 +205,7 @@ ROUTES = {
     "GET /api/purchases/skipped/{upload_id}": "page:purchase_files",
     "POST /api/purchases/upload": "do:upload_purchases",
     "POST /api/purchases/load-shipped": "do:upload_purchases",
+    "POST /api/purchases/read-again": "do:upload_purchases",             # uploads read before every line was stored, read again
     "POST /api/purchases/disagreements": "do:upload_purchases",          # settle what a file and the history disagree on
     "POST /api/purchases/price-check": "do:upload_purchases",            # count a price held apart to check in SAP, or hold it again
     "POST /api/groups/merge": "do:merge_groups",

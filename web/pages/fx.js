@@ -5,7 +5,8 @@
 (function () {
   "use strict";
   const { $, h, fmt, day, getJSON, postJSON, toast, dataTable, pageHead, can } = RP.kit;
-  const monthWords = ym => new Date(ym + "-01T00:00:00").toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthWords = ym => `${MON[+String(ym).slice(5, 7) - 1]} ${String(ym).slice(0, 4)}`;
 
   RP.page("fx", { title: "Exchange rates", section: "Prices" }, async (arg, ctx) => {
     let d;
@@ -39,7 +40,8 @@
         const r = await fetch("/api/fx-rates/import", { method: "POST", body: fd });
         const b = await r.json();
         if (!r.ok) throw new Error(b.detail || r.statusText);
-        toast(`${b.entered} rates entered (${b.currencies.join(", ")}, ${monthWords(b.months[0])} to ${monthWords(b.months[b.months.length - 1])})`); ctx.reload();
+        toast(`${b.entered} ${b.entered === 1 ? "row" : "rows"} read: ${b.in_force} ${b.in_force === 1 ? "rate" : "rates"} in force (${b.currencies.join(", ")}, ${monthWords(b.months[0])} to ${monthWords(b.months[b.months.length - 1])})` +
+          (b.entered > b.in_force ? `; ${b.entered - b.in_force} kept, not in force` + (b.repeated_in_file ? ` (${b.repeated_in_file} repeat a month of the same file: the later row holds)` : " (a rate paid holds for its month)") : "")); ctx.reload();
       } catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
     } }, h("h3", {}, "Bring in a table of rates"),
       h("p", { class: "sub" }, "A .csv or .xlsx with one rate per row: month (YYYY-MM), currency, rate or rate_inr (rupees per unit), and its source (a source column, or days or method for RBI's monthly average), and a note or source_url. Every row is checked first: nothing is entered unless all read."),
