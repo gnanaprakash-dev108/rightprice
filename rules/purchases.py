@@ -15,22 +15,24 @@ review, 27 Nov 2026): a file can have been taken no earlier than its latest docu
 in a column of its own) and no later than when it was saved; one file is newer for certain when it can have been taken
 no earlier than the other was at the latest, and that decides. Where that cannot tell (a correction of the same orders,
 the same file saved again), the file saved later wins (GP's decision, 28 Nov 2026, "saved later wins"), exactly as a
-file certainly newer does: its figures, its removals, its marks. Nothing dated after the upload is trusted (the second
-reviews, 28 Nov 2026): a saved date after it (a clock set wrong) or before the file's latest order is not used, and the
-file is dated by its upload instead; a report date counts only between its latest order and its saved date; a document
-date after the upload's day does not date the file (the row is kept and listed). Document dates are days in India,
-saved and upload times UTC (dating()). Files go in order by (covers_to, covers_saved), which each order line's state
-(state_to, state_saved), each mark and a settled line carry, so the comparison is made the same way whenever, and in
-whichever process, a file is read: an older or earlier-saved file read after a newer one, or at the same moment in
-another server process, never brings back or changes what the newer one decided.
+file certainly newer does: its figures, its removals, its marks; both files need a saved date that can be used. The last
+round of the reviews (28 Nov 2026) set the dates literally (dating()): a row dated after its file was saved is left out
+(listed: check it in SAP), so the file keeps its saved date; a saved date after the upload is not used, and such a file,
+like one with no saved date, is taken by its upload at the latest and never wins by a saved date; a report date counts
+only between the latest order and the saved date. Document dates are days in India, saved and upload times UTC. Each
+order line's state (state_from, state_to, state_saved), each mark and a settled line carry the covering file's dates, so
+the comparison is made the same way whenever, and in whichever process, a file is read: an older or earlier-saved file
+read after a newer one, or at the same moment in another server process, never brings back or changes what the newer
+one decided.
 
 Every order line keeps the evidence of the newest file that covered it: its figures, or that it was shown deleted,
 blocked, no longer bulk, not in rupees, not per metre, with no price or quantity. That holds before any file gave the
 line's figures (a mark). A newer file changes or removes a line; a line simply not in a newer file of the same order is
 never taken as cancelled (GP, 28 Nov 2026): the history keeps it. The upload's page says how many lines were already in,
-and which this file updated. Only where two files carry the very same dates, to the second, and disagree on a line, the
-history's figures stand and the disagreement is listed on the file's page, for an admin to keep them or to take the
-file's (settle; POST /api/purchases/disagreements, the assistant's settle_purchase_disagreements).
+and which this file updated. Only where nothing can tell (the same saved moment, or either file without a saved date
+that can be used) and a file disagrees on a line, the history's figures stand and the disagreement is listed on the
+file's page, for an admin to keep them or to take the file's (settle; POST /api/purchases/disagreements, the
+assistant's settle_purchase_disagreements).
 
 The purchase history always starts from the purchase file that came with the code (GP, 28 Nov 2026): when the first
 file is uploaded and that one is not in yet, it is loaded first, as its own upload (upload()). Every kept line is
@@ -49,8 +51,10 @@ import json
 import os
 import re
 import socket
+import sys
 import threading
 import time
+import traceback
 import warnings
 import zipfile
 from collections import namedtuple
@@ -236,17 +240,18 @@ def utc_of(local):
 
 
 def dating(latest, report, saved, at=None, future=0):
-    """What a file covers, as the history puts files in order (the second reviews, 28 Nov 2026): {file_date,
-    file_date_from (in words), covers_from, covers_to, covers_saved, report_date, report_used, saved_at, notes}. Every
-    time is UTC; a document date is a day in India. Nothing after the upload (`at`, UTC) is trusted:
-    - its saved date counts when it is not after the upload (a clock set wrong) and not before its latest order;
-    - a report date it carries counts only when its latest order <= the report date <= its saved date (or, with no saved
-      date that counts, the upload);
-    - covers_from: the earliest it can have been taken (the report date's start, else its latest order's day's start);
-      covers_to: the latest (the report date's end, else its saved date, else the upload, never after either);
-    - covers_saved: what puts it in order where what it covers cannot (GP, 28 Nov 2026, saved later wins): its saved
-      date, else the upload. Files are put in order by (covers_to, covers_saved), which agrees with what they cover
-      wherever that can tell (newer()).
+    """What a file covers, as the history puts files in order (GP's rule, set literally on 28 Nov 2026 after the reviews):
+    {file_date, file_date_from (in words), covers_from, covers_to, covers_saved, report_date, report_used, saved_at,
+    notes}. Every time is UTC; a document date is a day in India. `at`: when it was uploaded.
+    - Its saved date can be used when it is there and not after the upload (else a clock set wrong). Rows dated after it
+      are left out when the file is read (read_po_file), so its latest order is never after it.
+    - A report date it carries counts only when its latest order <= the report date <= its saved date (with no saved
+      date that can be used, its upload); it only raises covers_from.
+    - covers_from: the start of its latest order's day, or of its report date when that is later;
+      covers_to: its saved date; with none that can be used, its upload.
+    - covers_saved: its saved date that can be used, else None. One file is newer than another for certain when it can
+      have been taken no earlier than the other at the latest; else the one saved later wins, when both have a saved
+      date that can be used and they differ; else nothing can tell (newer()).
     Each date not used is said in `notes`, with why."""
     at = at or utc_now()
     notes, saved_ok, report_ok = [], saved, None
@@ -255,32 +260,32 @@ def dating(latest, report, saved, at=None, future=0):
         notes.append(f"saved {shown(saved)}, after it was uploaded ({shown(at)}): the workbook's clock was wrong, so that date is not used")
         saved_ok = None
     orders_from = _day_start(latest) if latest else "0001-01-01T00:00:00"
-    if saved_ok and saved_ok < orders_from:
+    if saved_ok and latest and latest > india_day(saved_ok):      # (read_po_file leaves such rows out; a date given here)
         notes.append(f"saved {shown(saved)}, before its latest order ({latest}, a day in India): that date is not used")
         saved_ok = None
     if report:
         r_lo = _iso(dt.datetime.fromisoformat(report) - IST) if "T" in report else _day_start(report)
-        r_hi = r_lo if "T" in report else _day_end(report)
         why = ("before its latest order" if latest and report[:10] < latest else
                "after it was saved" if saved_ok and r_lo > saved_ok else "after it was uploaded" if not saved_ok and r_lo > at else None)
         if why:
             notes.append(f"its report date {report[:10]} is {why}: not used")
         else:
-            report_ok = (r_lo, min(r_hi, saved_ok or at))
-    lo, hi = report_ok or (orders_from, saved_ok or at)
+            report_ok = r_lo
+    lo, hi = max(orders_from, report_ok or orders_from), saved_ok or at
     if report_ok:
         words = f"taken on {report[:10]}, the report date it carries"
     elif latest:
         words = f"orders up to {latest}"
     else:
         words = "no document date read"
-    words += f"; saved {shown(saved_ok)}" if saved_ok else f"; no saved date it can be dated by: dated by its upload ({shown(at)})"
+    words += (f"; saved {shown(saved_ok)}" if saved_ok else
+              f"; no saved date it can be dated by: taken by its upload ({shown(at)}) at the latest, and never put after a file by a saved date")
     if future:
-        notes.append(f"{future:,} {'row' if future == 1 else 'rows'} dated after it was uploaded: not used to date it")
+        notes.append(f"{future:,} {'row' if future == 1 else 'rows'} dated after the file was {'saved' if saved_ok else 'uploaded'}: left out (check them in SAP)")
     if notes:
         words += " (" + "; ".join(notes) + ")"
     return {"report_date": report, "report_used": report if report_ok else None, "saved_at": saved, "file_date": (report if report_ok else latest),
-            "covers_from": lo, "covers_to": hi, "covers_saved": saved_ok or at, "file_date_from": words, "notes": notes}
+            "covers_from": lo, "covers_to": hi, "covers_saved": saved_ok, "file_date_from": words, "notes": notes}
 
 
 def order_of(a, b):
@@ -296,17 +301,16 @@ def order_of(a, b):
 
 def newer(a, b):
     """Which of two files is newer, and how that was told: (+1 or -1, "covers") when what they cover says so for certain
-    (order_of); else, GP's decision of 28 Nov 2026, the file saved later: (+1 or -1, "saved"), by (covers_to,
-    covers_saved) of each: when it was saved where that counts (else when it was uploaded), a report date it carries
-    first; (0, None) when both are the same. Each is (covers_from, covers_to, covers_saved). covers_to is never before
-    covers_from, so a file certainly newer also comes later this way: the two never pull apart, and files never go round
-    in a circle, whatever order they are read in."""
+    (order_of); else, GP's decision of 28 Nov 2026, the file saved later: (+1 or -1, "saved"), when both have a saved
+    date that can be used and they differ; else (0, None): the same saved moment, or either without a saved date that
+    can be used (such a file never wins by a saved date). Each is (covers_from, covers_to, covers_saved). Ordering by
+    saved date never pulls against what files cover, since covers_from <= the saved date of every file that has one, so
+    files never go round in a circle, whatever order they are read in."""
     o = order_of(a, b)
     if o:
         return o, "covers"
-    ka, kb = (a[1], a[2]), (b[1], b[2])
-    if None not in ka + kb and ka != kb:
-        return (1 if ka > kb else -1), "saved"
+    if a[2] and b[2] and a[2] != b[2]:
+        return (1 if a[2] > b[2] else -1), "saved"
     return 0, None
 
 
@@ -318,20 +322,25 @@ class Read:
     def __init__(self):
         self.kept, self.skipped, self.removing, self.orders, self.total, self.texts = [], [], [], {}, 0, {}
         self.latest = self.report = None         # its latest document date, any row; a report date it carries
-        self.future = []                         # rows dated in the future (after it was uploaded): not used to date it
+        self.future = 0                          # rows dated after the file was saved (or uploaded): left out
         self.dating = {}
         self.unknown_types = {}                  # SAP types not in the table of order types (Other): listed on the upload
 
 
 def read_po_file(data, filename="", at=None, types=None):
     """Read a purchase-order file row by row (little memory, whatever its size). Refused when it is not a workbook in the
-    SAP export's shape. `at`: when it was uploaded, UTC (else now). A document date after the upload's day in India
-    cannot be real (a mistyped year): it would otherwise date the file after every export saved before that day. Such
-    rows are kept as they are, listed (Read.future) and left out of the file's dating (the second reviews, 28 Nov 2026)."""
+    SAP export's shape. `at`: when it was uploaded, UTC (else now). A row dated after the file was saved (as a day in
+    India; with no saved date that can be used, after the upload's day) is a forward-dated order or a typo: it is left
+    out, listed with why ("check it in SAP"), and does not date the file, so the file keeps its saved date (the
+    orchestrator's rule of 28 Nov 2026, the last round of the reviews)."""
     from openpyxl import load_workbook
     out = Read()
     saved, at = _saved_at(data), at or utc_now()
-    bound = india_day(at)               # the last day a real document date can have
+    usable = saved if saved and saved <= at else None
+    # the last day a document date can have: the day in India the file was saved (its saved date when that can be used),
+    # and never after the upload's day
+    bound = min(india_day(usable), india_day(at)) if usable else india_day(at)
+    after = "after the file was saved" if usable else "after the file was uploaded"
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     except Exception as e:
@@ -382,10 +391,11 @@ def read_po_file(data, filename="", at=None, types=None):
             price, qty = _number(get("Net Price")), _number(get("Order Quantity"))
             supplier = text("Name of Supplier")
             day, day_why = _date(get("Document Date"))
-            if day and day > bound:
-                if len(out.future) < MAX_LISTED:
-                    out.future.append((row, po, item, material, day))
-            elif day and (out.latest is None or day > out.latest):
+            if day and day > bound:             # a forward-dated order or a typo: left out, so the file keeps its dating
+                out.future += 1
+                skip("Dated after the file was saved", f"Document date {day} is {after} ({bound}, a day in India): check it in SAP")
+                continue
+            if day and (out.latest is None or day > out.latest):
                 out.latest = day                        # what the file covers: every row with a date, kept or not
             if report_col is not None and report_col < len(values):
                 rep = _stamp(values[report_col])
@@ -436,7 +446,7 @@ def read_po_file(data, filename="", at=None, types=None):
                     out.texts[material] = (k, st)
     finally:
         wb.close()
-    out.dating = dating(out.latest, out.report, saved, at, future=len(out.future))
+    out.dating = dating(out.latest, out.report, saved, at, future=out.future)
     return out
 
 
@@ -617,6 +627,98 @@ def _kept_view(old):
             "figures": None if old["fabric_id"] is None else {k: old[k] for k in FIGURES}}
 
 
+PRICE_FACTOR = 10           # a price this many times its code's others (or under 1/this): held apart to check in SAP
+
+
+def _median(xs):
+    xs = sorted(xs)
+    n = len(xs)
+    return None if not n else (xs[n // 2] if n % 2 else (xs[n // 2 - 1] + xs[n // 2]) / 2)
+
+
+def check_prices(st, fabric_ids):
+    """Bulk lines priced more than PRICE_FACTOR times, or under a tenth of, the median of their code's other counted
+    lines (with fewer than two others, of those and its Fab group's other codes' lines; nothing to compare with: left
+    alone) are held apart as "price to check in SAP": stored, counted nowhere (as ZLOI) until an admin counts them (the
+    build lead's guard, 28 Nov 2026: GP's one-year file has one line at Rs 6,500.00 a metre where the same order was
+    raised again at Rs 755). One at a time, the most extreme first, so a slip never makes the right price look wrong;
+    two lines a tenfold apart with nothing else to tell: the higher is held. A line an admin counted is never held again.
+    Returns what was held."""
+    import math
+    held = []
+    with _job_tx(st, KIND) as c:
+        # a few statements however many codes the file has: a statement per code held the store for 40 s on a slow machine,
+        # and every page waited (the CI run of 4e1f6f0)
+        lines = dp.counted_prices(c, fabric_ids)
+        index = {f["id"]: (code, f["fab_group_id"]) for code, f in dp.fabric_index(c).items() if f["id"] in lines}
+        in_group = dp.group_prices(c, {g for _, g in index.values()})
+        rows = []
+        for fid, live in lines.items():
+            if len(live) < 2 and index.get(fid, (None, None))[1] is None:
+                continue                            # one line and no group: nothing to compare it with
+            gp = None
+            while True:
+                best = None
+                whole = _median([p for _, p, _ in live]) if len(live) >= 6 else None     # many lines: one line hardly moves it
+                for lid, p, ok in live:
+                    if ok or p <= 0:
+                        continue
+                    others = [q for i, q, _ in live if i != lid]
+                    if len(others) < 2:
+                        if gp is None:
+                            gp = [q for f, q in in_group.get(index.get(fid, (None, None))[1], []) if f != fid]
+                        pool, whose = others + gp, "this code's other purchases and its Fab group's"
+                    else:
+                        pool, whose = others, "this code's other purchases"
+                    ref = whole if whole is not None else _median(pool)
+                    if not ref or ref <= 0:
+                        continue
+                    r = p / ref
+                    if r > PRICE_FACTOR or r < 1 / PRICE_FACTOR:
+                        key = (abs(math.log(r)), p)
+                        if best is None or key > best[0]:
+                            best = (key, lid, p, ref, r, whose)
+                if best is None:
+                    break
+                _, lid, p, ref, r, whose = best
+                why = (f"price to check in SAP: Rs {p:,.2f} a metre is {r:,.0f} times the median of {whose} (Rs {ref:,.2f})" if r > 1 else
+                       f"price to check in SAP: Rs {p:,.2f} a metre is under a tenth of the median of {whose} (Rs {ref:,.2f})")
+                rows.append((why, lid))
+                held.append({"id": lid, "fabric_id": fid, "code": index.get(fid, (None,))[0], "price": p, "reference": round(ref, 2), "why": why})
+                live = [x for x in live if x[0] != lid]
+        dp.hold_prices(c, rows)
+        if held:                                     # their order and item, for the upload's page
+            got = {r["id"]: r for r in dp.held_lines(c, line_ids=[x["id"] for x in held])}
+            for x in held:
+                x.update(po=got.get(x["id"], {}).get("po_number"), item=got.get(x["id"], {}).get("item"))
+    return held
+
+
+def count_held_price(payload, who=""):
+    """An admin counts a price held apart to check in SAP after all (count true), or holds it apart again (count false).
+    An admin action (do:upload_purchases, rules/access.py). Recorded with who and when."""
+    st = need_db()
+    payload = payload or {}
+    try:
+        lid = int(payload.get("line_id"))
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Say which line (line_id), as the upload or the price popup lists it.")
+    count = payload.get("count", True)
+    if count not in (True, False):
+        raise common.Refused(400, 'Say "count": true to count it after all, or false to hold it apart again.')
+    with st.tx(write=KIND) as c:
+        got = dp.held_lines(c, line_ids=[lid])
+        if not got:
+            raise common.Refused(404, "No line held apart as a price to check has that number.")
+        if bool(got[0]["price_ok_by"]) == count:
+            raise common.Refused(409, "That line is counted already." if count else "That line is held apart already.")
+        dp.count_price(c, lid, who, _now(), count)
+    recost(st, [got[0]["fabric_id"]])
+    kick_right_cost()
+    return {"line_id": lid, "code": got[0]["fabric_code"], "po": got[0]["po_number"], "item": got[0]["item"], "price": got[0]["price"],
+            "now": "counted" if count else "held apart to check in SAP"}
+
+
 def _brief(line):
     """A line in a few words, for the upload's page: its date, type, metres and price, or why it is not counted."""
     if line.get("removed_upload_id") is not None or line.get("fabric_id") is None:
@@ -660,20 +762,35 @@ def lists_fingerprint(m=None):
 def recost(st, fabric_ids):
     """The costing choices of these fabrics worked out again (their metres set the quantity band; their specification
     the rest), a few hundred to a transaction; each kept with what it was worked out on (the lists' fingerprint, the
-    metres, the specification's SHA-256), so a stale one can be told (stale())."""
+    metres, the specification's SHA-256), so a stale one can be told (stale()). They are worked out with the store free and
+    written in a short transaction, each only if its metres, specification and main supplier are still what it was worked
+    out on (else it is worked out again): working out a few hundred inside the transaction held the store for half a
+    minute on a slow machine, and every page waited (the CI run of 4e1f6f0)."""
     m = common.get_masters()
     ctx, patterns, fp = pilot.inputs_context(m), masters.lists(m)["Pattern"], lists_fingerprint(m)
-    ids = sorted(set(fabric_ids))
-    for i in range(0, len(ids), 500):
-        with _job_tx(st, KIND) as c:
-            part = ids[i:i + 500]
-            fabs, met, top = dp.fabrics(c, ids=part), dp.metres(c, part), dp.top_suppliers(c, part)
+    todo = sorted(set(fabric_ids) - {None})
+    for _ in range(5):                  # a fabric whose lines or specification another file changed meanwhile: again
+        again = []
+        for i in range(0, len(todo), 500):
+            part = todo[i:i + 500]
+            with _job_tx(st) as c:
+                fabs, met, top = dp.fabrics(c, ids=part, read=False), dp.metres(c, part), dp.top_suppliers(c, part)
+            fabs = {code: dp.fabric_of(f) for code, f in fabs.items()}
             rows = []
             for code, f in fabs.items():
                 metres = float(met.get(f["id"]) or 0)
                 sel, problems = costing_choices(code, f["spec"], metres, m, ctx, patterns, supplier=top.get(f["id"]))
-                rows.append({"id": f["id"], "choices": sel, "problems": problems, "lists": fp, "metres": metres, "spec": f["spec_sha"]})
-            dp.set_choices(c, rows, _now())
+                rows.append({"id": f["id"], "choices": sel, "problems": problems, "lists": fp, "metres": metres, "spec": f["spec_sha"],
+                             "supplier": top.get(f["id"])})
+            with _job_tx(st, KIND) as c:
+                basis, met, top = dp.choices_basis(c, part), dp.metres(c, part), dp.top_suppliers(c, part)
+                still = [r for r in rows if r["id"] in basis and basis[r["id"]][3] == r["spec"] and abs(float(met.get(r["id"]) or 0) - r["metres"]) <= 1e-6
+                         and top.get(r["id"]) == r["supplier"]]
+                dp.set_choices(c, still, _now())
+            again += sorted({r["id"] for r in rows} - {r["id"] for r in still})
+        if not again:
+            return
+        todo = again
 
 
 def stale(st, fabric_ids=None):
@@ -707,8 +824,9 @@ def refresh_choices(wait=False):
             if ids:
                 recost(st, ids)
             _refresh["fp"] = fp
-        except Exception:
-            pass                    # the database not reachable: the next look tries again
+        except Exception:           # the database busy or not reachable: the next look tries again
+            print("RightPrice: the costing choices could not be worked out again; the next look tries again:\n"
+                  + traceback.format_exc(limit=8), file=sys.stderr, flush=True)
         finally:
             _refresh_lock.release()
     if wait:
@@ -778,16 +896,21 @@ def _load(st, uid):
         codes = set(dp.fabric_index(c)) | set(first)
     specs = plm_specs(codes)                                # from the Fab library once it holds an upload, else the deployed file
     ready = fab_groups.signatures(specs, codes)
-    with _job_tx(st, KIND) as c:
-        held = dp.ids_of(c, list(first))
-        new_codes = [code for code in sorted(first, key=lambda x: (first[x], x)) if code not in held]
-        dp.add_fabrics(c, [{"code": code, "description": rd.texts.get(code, (None, ""))[1]} for code in new_codes], at)
-        old_text = {}
-        for part in dp._chunks(sorted(held.values())):            # a few hundred to a statement, however many codes
-            old_text.update(dict(c.all(f"SELECT code, description FROM fabric WHERE id IN {store._in(len(part))}", part)))
-        dp.set_fabrics(c, [{"id": held[code], "description": rd.texts[code][1]} for code in held
-                           if code in rd.texts and rd.texts[code][1] != old_text.get(code)], at)
-        rg = fab_groups.regroup(c, specs, first, set(new_codes), at, uid, ready)
+    new_codes, order = [], sorted(first, key=lambda x: (first[x], x))
+    for i in range(0, len(order), CHUNK):           # new codes added, and descriptions brought up to date, CHUNK at a time
+        these = order[i:i + CHUNK]
+        with _job_tx(st, KIND) as c:
+            held = dp.ids_of(c, these)
+            new = [code for code in these if code not in held]
+            dp.add_fabrics(c, [{"code": code, "description": rd.texts.get(code, (None, ""))[1]} for code in new], at)
+            old_text = {}
+            for part in dp._chunks(sorted(held.values())):        # a few hundred to a statement
+                old_text.update(dict(c.all(f"SELECT code, description FROM fabric WHERE id IN {store._in(len(part))}", part)))
+            dp.set_fabrics(c, [{"id": held[code], "description": rd.texts[code][1]} for code in held
+                               if code in rd.texts and rd.texts[code][1] != old_text.get(code)], at)
+        new_codes += new
+    rg = fab_groups.regroup(lambda write=None: _job_tx(st, write), specs, first, set(new_codes), at, uid, ready)
+    with _job_tx(st) as c:
         fabric_id = dp.ids_of(c, list(first))
     _status(uid, step="Writing the order lines", fabrics_new=len(new_codes), groups_new=rg["groups_new"])
 
@@ -796,7 +919,7 @@ def _load(st, uid):
     me = (uid, dating_["covers_from"], dating_["covers_to"], dating_["covers_saved"])
     vs = lambda old: newer(me[1:], (old["state_from"], old["state_to"], old["state_saved"]))
     # (disagree: lines this file keeps that the history holds otherwise; listed: every disagreement, removals included)
-    n = {"new": 0, "changed": 0, "same": 0, "older": 0, "disagree": 0, "listed": 0, "removed": 0}
+    n = {"new": 0, "changed": 0, "same": 0, "older": 0, "disagree": 0, "listed": 0, "removed": 0, "own": 0}
     # decided by the saved date alone, for the upload's page: {other upload: lines} where this file's word replaced that
     # one's (this file saved later), and where that one's word stood against this file's (that one saved later)
     won, lost = {}, {}
@@ -818,6 +941,8 @@ def _load(st, uid):
                     add.append(line)
                     touched.add(line["fabric_id"])
                     continue
+                if old["state_upload_id"] == uid:   # written by this file's own first reading, before a restart
+                    n["own"] += 1
                 o, by = vs(old)
                 if o > 0:
                     if _same(old, line):
@@ -904,7 +1029,11 @@ def _load(st, uid):
             n["removed"] += len(gone)
             n["listed"] += len(disagree)
             n["other_new"] += len(stored)
-    _status(uid, step="Working out the costing choices", rows_removed=n["removed"], rows_dropped=0, rows_disagree=n["disagree"],
+    # a price ten times its code's other purchases (or a tenth): held apart to check in SAP (the build lead's guard, 28 Nov)
+    price_checks = check_prices(st, set(fabric_id.values()))
+    touched |= {x["fabric_id"] for x in price_checks}
+    _status(uid, step="Working out the costing choices", rows_new=n["new"], rows_changed=n["changed"], rows_same=n["same"], rows_older=n["older"],
+            rows_removed=n["removed"], rows_dropped=0, rows_disagree=n["disagree"],
             rows_loaded=n["new"] + n["changed"] + n["same"] + n["older"] + n["disagree"],
             # what was stored (every row of the file that has its order, fabric, mill and date: GP, 28 Nov 2026) and what counts
             rows_stored=n["new"] + n["changed"] + n["same"] + n["older"] + n["disagree"] + len(others), rows_other=len(others))
@@ -939,12 +1068,16 @@ def _load(st, uid):
                    # SAP types not in the table of order types: Other, listed for an admin to put in it (Purchase lines)
                    "unknown_types": sorted(rd.unknown_types.items(), key=lambda x: -x[1]),
                    # rows dated in the future: kept as they are, not used to date the file
-                   "changed_lines": changed_lines, "dating_notes": dating_["notes"], "future_count": len(rd.future), "future": [{"row": r_[0], "po": r_[1], "item": r_[2], "material": r_[3], "date": r_[4]} for r_ in rd.future[:300]]}
+                   "changed_lines": changed_lines, "dating_notes": dating_["notes"], "future_count": rd.future,
+                   "price_checks": [{k: x[k] for k in ("id", "po", "item", "code", "price", "reference", "why")} for x in price_checks[:300]],
+                   # read again after a restart: the lines its first reading had written count as already in
+                   "read_again_own": n["own"]}
         # which uploads the saved date decided against, with when each was saved, for the upload's page
         others = dp.upload_dates(c, set(won) | set(lost))
         said = lambda d: [dict(others.get(u, {"id": u}), lines=k) for u, k in sorted(d.items())]
         summary.update(saved_later_than=said(won), saved_earlier_than=said(lost))
         dp.set_upload(c, uid, status="done", step="", finished_at=_now(), alive_at=_now(), summary=summary)
+    kick_right_cost()           # a fresh pass that covers this file's lines, whoever asks next
 
 
 def _pid_alive(pid):
@@ -1010,7 +1143,8 @@ FIRST_NAME = SHIPPED_NAME[:-1] + ", loaded first: the history starts from it)"
 
 def too_big(size, name):
     """What a file over the limit is told, on the screen at once (web/purchases.js tooBig says the same before sending it)."""
-    return (f"{name} is {size / 1048576:.1f} MB: larger than {MAX_BYTES // 1048576} MB, the most read at once. "
+    mb = f"{size / 1048576:.1f}".removesuffix(".0")
+    return (f"{name} is {mb} MB: larger than {MAX_BYTES // 1048576} MB, the most read at once. "
             "Split it in SAP by 6 months or by year, and upload each part.")
 
 
@@ -1139,6 +1273,7 @@ def settle(payload, who=""):
             dp.remove_lines(c, gone, state)
         dp.settle_disagreements(c, [r["id"] for r in rows], _now(), who or "", take)
     recost(st, touched - {None})
+    kick_right_cost()
     return {"upload_id": uid, "settled": len(rows), "took": "this file's figures" if take == "file" else "the history's figures",
             "left_as_they_are": changed_since}
 
@@ -1156,6 +1291,25 @@ def skipped_download(uid):
     buf = io.BytesIO()
     df.to_excel(buf, index=False)
     return common.Download(buf.getvalue(), f"Rows left out of upload {up['id']}.xlsx")
+
+
+def _shown_spec(s):
+    """A code's PLM specification as the popup shows it: blank where the Fab group and the costing take a value as
+    missing (an EPI or PPI of 20 or less, a width outside 30 to 130 in), so the popup never shows a figure beside
+    "EPI, PPI missing" (the re-review of d438c21)."""
+    out = {k: s.get(k, "") for k in ("blend_name", "dyemethod_name", "weavetype_name", "warpcount", "weftcount", "epi", "ppi",
+                                     "finishedwidth", "finishedwidth_uom", "finish_name", "pattern_name")}
+    try:
+        epi, ppi, width = pilot.plm_numbers(s)
+    except KeyError:
+        epi = ppi = width = 0
+    if epi <= 20:
+        out["epi"] = ""
+    if ppi <= 20:
+        out["ppi"] = ""
+    if not 30 <= width <= 130:
+        out["finishedwidth"], out["finishedwidth_uom"] = "", ""
+    return out
 
 
 def history(code, frm=None, to=None):
@@ -1179,6 +1333,7 @@ def history(code, frm=None, to=None):
         outliers = [fab_groups._line(r) for r in dp.lines(c, [fab["id"]], outliers=True)]
         types_ = order_types(c)
         others_rows = dp.lines_other(c, [fab["id"]])
+        to_check = [_held_view(r) for r in dp.held_lines(c, fabric_ids=[fab["id"]])]
         groups = dp.groups(c)
         gid = fab_groups.final(groups, fab["fab_group_id"]) if fab["fab_group_id"] is not None else None
         got = fab_groups.gather(c, gid, groups) if gid is not None else None
@@ -1189,7 +1344,7 @@ def history(code, frm=None, to=None):
     from rules import fx
     rates_ = fx.table()
     others = [fab_groups.other_line(r, types_, rates_) for r in others_rows]
-    out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "others": others[-300:][::-1], "others_count": len(others),
+    out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "to_check": to_check, "others": others[-300:][::-1], "others_count": len(others),
            **fab_groups.apart(others, p),
            "should": should, "should_why": why, "should_on": on,
            "metres": round(sum(x["metres"] for x in lines), 2), "orders": len({x["po"] for x in lines}),
@@ -1197,8 +1352,7 @@ def history(code, frm=None, to=None):
            "in_period": (lambda ls: {"lines": len(ls), "metres": round(sum(x["metres"] for x in ls), 2), "orders": len({x["po"] for x in ls}),
                                      "low": min((x["price"] for x in ls), default=None), "high": max((x["price"] for x in ls), default=None)})(
                [x for x in lines if fab_groups.in_period(x["date"], p)]),
-           "spec": {k: s.get(k, "") for k in ("blend_name", "dyemethod_name", "weavetype_name", "warpcount", "weftcount", "epi", "ppi",
-                                              "finishedwidth", "finishedwidth_uom", "finish_name", "pattern_name")} if s else None,
+           "spec": _shown_spec(s) if s else None,
            "not_grouped": None if gid is not None else (fab["not_grouped"] or "Not grouped"), "group": None,
            "moved": [{"from": groups[m["from_group_id"]]["code"] if m["from_group_id"] else None,
                       "to": groups[m["to_group_id"]]["code"] if m["to_group_id"] else None, "why": m["why"], "at": m["at"]} for m in moves]}
@@ -1226,8 +1380,8 @@ def status():
 # paid, metres, quantity band, should-cost and verdict are worked out again from the order lines bought, ZLOI left out
 # (GP, 27 Nov 2026): from the purchase history; until the purchase file that came with the code has been loaded into
 # it, that file is read the same way as well (the history's lines win). A fabric whose lines are the pilot's own (no ZLOI,
-# nothing bought since) keeps the pilot's figures exactly.
-_lines_memo = {"key": None, "val": None, "source": None}
+# nothing bought since) keeps the pilot's lines and choices (its should-cost follows the rates in use: rightcost.costs).
+_lines_memo = {"hit": None}          # (key, bought_lines(), lines_source()), replaced whole
 _shipped_memo = {"key": None, "val": None}
 _sha_memo = {"key": None, "val": None}
 
@@ -1242,7 +1396,7 @@ def shipped_sha():
                 val = hashlib.sha256(f.read()).hexdigest()
         _sha_memo.update(key=key, val=val)
     return _sha_memo["val"]
-_rows_memo = {"key": None, "val": None, "stale": False, "running": False}
+_rows_memo = {"key": None, "val": None, "running": False, "asked": 0, "failing": False}
 _rows_lock = threading.Lock()
 
 
@@ -1275,11 +1429,17 @@ def bought_lines():
     they are the lines of the purchase file that came with the code, as the pilot was run on them; from the first file
     on, the purchase history's alone, as the price popup and the Fab group pages read them, so Right cost and the popup
     always read the same lines (the second review, 28 Nov 2026). lines_source() says which."""
+    return _bought()[0]
+
+
+def _bought():
+    """(bought_lines(), lines_source()) read together, from one reading."""
     st = store.get()
     dbv = st.version(KIND) if st.kind != "files" else None
     key = (dbv, common._mtime(pilot.PO_FILE), common._mtime(common.PILOT))
-    if _lines_memo["key"] == key:
-        return _lines_memo["val"]
+    hit = _lines_memo["hit"]
+    if hit is not None and hit[0] == key:
+        return hit[1], hit[2]
     codes = {str(r["Fabric code"]) for r in pilot_records()}
     held, zl, loaded, any_lines = [], [], False, False
     sha = shipped_sha()
@@ -1306,16 +1466,16 @@ def bought_lines():
     for code, po, item, day, typ, sup, qty, price in sorted(lines.values(), key=lambda x: (x[3], x[1], x[2])):
         by_code.setdefault(code, []).append((po, item, day, typ, sup, qty, price))
     val = (hashlib.sha256(repr(sorted(lines.values())).encode()).hexdigest(), by_code, sorted(outl.values(), key=lambda x: (x[3], x[1], x[2])))
-    _lines_memo.update(key=key, val=val, source={"history": any_lines, "shipped_loaded": loaded, "shipped_available": sha is not None})
-    return val
+    hit = (key, val, {"history": any_lines, "shipped_loaded": loaded, "shipped_available": sha is not None})
+    _lines_memo["hit"] = hit
+    return hit[1], hit[2]
 
 
 def lines_source():
     """Where Right cost's purchase-order rows come from: {"history": True once the purchase history holds a file (they
     come from it alone), "shipped_loaded": whether the purchase file that came with the code is among its files,
     "shipped_available": whether that file is on this server}."""
-    bought_lines()
-    return dict(_lines_memo["source"])
+    return dict(_bought()[1])
 
 
 def _outlier(code, po, item, day, sup, qty, price):
@@ -1323,21 +1483,26 @@ def _outlier(code, po, item, day, sup, qty, price):
 
 
 def _held_fabrics(codes):
-    """{code: (choices, problems, spec, the metres and the lists' fingerprint they were worked out on)} of the codes the
-    purchase history holds (its choices are what the price popup costs), kept until the history changes."""
+    """({code: (choices, problems, spec, the metres and the lists' fingerprint they were worked out on)}, their digest) of
+    the codes the purchase history holds (its choices are what the price popup costs), kept until the history changes.
+    The two are read together: a digest from another thread's newer read would let rows worked out on older choices pass
+    for up to date."""
     st = store.get()
     if st.kind == "files":
-        return {}
+        return {}, None
     key = st.version(KIND)
-    if _held_memo["key"] != key:
+    hit = _held_memo["hit"]
+    if hit is None or hit[0] != key:
         with st.tx() as c:
-            fabs = dp.fabrics(c, codes=sorted(codes))
+            fabs = dp.fabrics(c, codes=sorted(codes), read=False)
+        fabs = {code: dp.fabric_of(f) for code, f in fabs.items()}          # read once the store is free
         val = {code: (f["choices"], f["problems"], f["spec"], f["choices_metres"], f["choices_lists"]) for code, f in fabs.items()}
-        _held_memo.update(key=key, val=val, digest=hashlib.sha256(json.dumps(val, sort_keys=True, default=str).encode()).hexdigest())
-    return _held_memo["val"]
+        hit = (key, val, hashlib.sha256(json.dumps(val, sort_keys=True, default=str).encode()).hexdigest() if val else None)
+        _held_memo["hit"] = hit
+    return hit[1], hit[2]
 
 
-_held_memo = {"key": None, "val": None}
+_held_memo = {"hit": None}
 
 
 def _costed_on(sel):
@@ -1388,119 +1553,213 @@ def pilot_rows():
     history's (worked out from each code's PLM specification by pilot.py's own functions), else the same worked out from
     the PLM list here. Each row keeps the pilot's columns, plus "Costing choices", "Outliers (ZLOI)" and "Worked out
     again" (why, or None when the pilot's own figures stand: the same lines and the same choices). Kept until the lines,
-    the rates, the history or the PLM list change."""
-    digest, by_code, _ = bought_lines()
-    src = lines_source()
-    fp = lists_fingerprint()
-    st = store.get()
-    codes = {str(r["Fabric code"]) for r in pilot_records()}
-    held = _held_fabrics(codes)
-    key = (digest, st.version("rates"), common._mtime(common.PILOT), _held_memo.get("digest") if held else None, plm_key(),
-           src["history"], src["shipped_loaded"], fp)
+    the rates, the history or the PLM list change. Once worked out, a change is worked out in the background and the last
+    complete answer served meanwhile: rows_up_to_date(key) says whether the rows a caller got rest on what is held now."""
+    key, by_code, src, fp, held = _rows_key()
     if _rows_memo["key"] == key:
-        _rows_memo["stale"] = False
         return _rows_memo["val"]
-    job = lambda: _work_rows(key, by_code, src, fp, held)
     if _rows_memo["val"] is None:           # the first time: worked out here, once (a request at the same time waits for it)
-        with _rows_lock:
+        with _work_lock:
             if _rows_memo["val"] is None:
-                job()
+                _work_rows(*_rows_key())        # on what is held once it has the lock (a pass may have worked meanwhile)
         return _rows_memo["val"]
-    # since then: worked out again in the background, one at a time, and the last complete answer served meanwhile, so no
-    # page waits for it (after a save to the rate master, every page waited half a minute: the stage 4 builder, 28 Nov)
-    _rows_memo["stale"] = True
-    with _rows_lock:
-        if not _rows_memo["running"]:
-            _rows_memo["running"] = True
-
-            def work():
-                try:
-                    job()
-                finally:
-                    _rows_memo["running"] = False
-            threading.Thread(target=work, daemon=True, name="rightprice-purchase-order-rows").start()
+    # since then: worked out again in the background, and the last complete answer served meanwhile, so no page waits for
+    # it (after a save to the rate master, every page waited half a minute: the stage 4 builder, 28 Nov)
+    _bring_up_to_date()
     return _rows_memo["val"]
 
 
-def rows_up_to_date():
-    """Whether the purchase-order rows last served are worked out on what they rest on now (pilot_rows)."""
-    return not _rows_memo.get("stale")
+# one working-out of the rows at a time, each on what is held when it takes this lock, so an answer worked out on older
+# lines never replaces a newer one (a pass started by an upload before the first page asked raced that page's own)
+_work_lock = threading.Lock()
+RETRY_ROWS = (2, 120)           # seconds before a failed pass is tried again: the first wait, doubled each time up to the second
+
+
+def _bring_up_to_date():
+    """Rows found stale: make sure a pass runs in this process. Every ask is counted, and the pass ends only when no ask
+    came while it worked and the rows rest on what is held now: an ask that comes as a pass ends is never lost (stale rows
+    with no pass running: the CI run of 4e1f6f0)."""
+    with _rows_lock:
+        _rows_memo["asked"] += 1
+        if _rows_memo["running"]:
+            return
+        _rows_memo["running"] = True
+    try:
+        threading.Thread(target=_passes, daemon=True, name="rightprice-purchase-order-rows").start()
+    except Exception:
+        with _rows_lock:
+            _rows_memo["running"] = False
+        raise
+
+
+def _passes():
+    """The background passes: each works on what is held when it starts (never on what an earlier caller saw), and they go
+    on while the rows are stale or someone asked meanwhile. A pass that fails (the store busy or unreachable) is logged and
+    tried again after a wait, so stale rows always end up worked out."""
+    wait = RETRY_ROWS[0]
+    while True:
+        with _rows_lock:
+            asked = _rows_memo["asked"]
+        try:
+            with _work_lock:
+                key, by_code, src, fp, held = _rows_key()
+                if _rows_memo["key"] != key:
+                    _work_rows(key, by_code, src, fp, held)
+            now = _rows_key()[0]            # what is held may have moved while it worked, with no one asking
+            wait, _rows_memo["failing"] = RETRY_ROWS[0], False
+        except Exception:
+            _rows_memo["failing"] = True
+            print(f"RightPrice: Right cost's purchase-order rows could not be worked out; tried again in {wait} s:\n"
+                  + traceback.format_exc(limit=8), file=sys.stderr, flush=True)
+            time.sleep(wait)
+            wait = min(wait * 2, RETRY_ROWS[1])
+            continue
+        with _rows_lock:
+            if _rows_memo["asked"] == asked and _rows_memo["key"] == now:
+                _rows_memo["running"] = False
+                return
+
+
+def rows_failing():
+    """Whether the last background pass of the purchase-order rows failed (it is being tried again)."""
+    return _rows_memo["failing"]
+
+
+def kick_right_cost():
+    """An upload read (or its disagreements settled, or a held price counted): Right cost's purchase-order rows start on the
+    new lines at once, in the background, without waiting for a page to ask (the verdicts follow when one does)."""
+    _bring_up_to_date()
+
+
+def _rows_key():
+    """(key, lines by code, where they come from, the lists' fingerprint, the history's choices): what the purchase-order
+    rows rest on now. Each part is kept until what it reads changes, so this is quick."""
+    (digest, by_code, _), src = _bought()          # the lines and where they come from, of one reading
+    fp = lists_fingerprint()
+    st = store.get()
+    codes = {str(r["Fabric code"]) for r in pilot_records()}
+    held, held_digest = _held_fabrics(codes)
+    key = (digest, st.version("rates"), common._mtime(common.PILOT), held_digest, plm_key(),
+           src["history"], src["shipped_loaded"], fp)
+    return key, by_code, src, fp, held
+
+
+def rows_up_to_date(key):
+    """Whether purchase-order rows with this key (pilot_rows()[0]) rest on what is held now: worked out afresh for the
+    caller's own rows, never read from a flag another thread could have set meanwhile (the CI run of d438c21: a verdict
+    thread asking for the rows at the moment new ones were ready let a page take the old ones for up to date). Rows found
+    stale are being brought up to date when this returns: what is held may have moved since the caller got them."""
+    now = _rows_key()[0]
+    if key == now:
+        return True
+    if _rows_memo["key"] != now:
+        _bring_up_to_date()
+    return False
 
 
 def _work_rows(key, by_code, src, fp, held):
-    """pilot_rows' work: every pilot fabric's row worked out on these lines, this history and these lists."""
+    """pilot_rows' work: every pilot fabric's row worked out on these lines, this history and these lists. A row whose
+    lines and choices are as at the last pass, on the same rates, pilot, PLM list and lists, is that pass's row: after an
+    upload only the codes it touched are worked out again (all of them took minutes on a slow machine, the stage 4 run
+    of 28 Nov; a rate edit still works out every row)."""
     m = common.get_masters()
     patterns, contents = masters.lists(m)["Pattern"], list(yarn_seed.CONTENTS)
     ctx, specs = pilot.inputs_context(m), plm_specs({str(r["Fabric code"]) for r in pilot_records()})
     group_of = m["Weaves"].set_index("Weave")["Weave group"]
-    out = []
-    for r in pilot_records():
+    on = (common._mtime(common.PILOT), plm_key(), src["history"], src["shipped_loaded"], fp)
+    last_m, last_on, last = _row_memo["hit"]
+    last = last if last_m is m and last_on == on else {}
+    out, now = [], {}
+    for i, r in enumerate(pilot_records()):
         code = str(r["Fabric code"])
-        ls = by_code.get(code, [])
-        regular = [x for x in ls if x[3] not in OUTLIER_TYPES]
-        zl = [_outlier(code, po, item, day, sup, qty, price) for po, item, day, typ, sup, qty, price in ls if typ in OUTLIER_TYPES]
-        metres = sum(x[5] for x in regular)
-        value = sum(x[5] * x[6] for x in regular)
-        price = round(value / metres, 2) if metres else None
-        h = held.get(code)
-        if h is not None and h[3] is not None and abs(h[3] - metres) < 1e-6 and h[4] == fp:
-            sel, problems = h[0], h[1]
-        else:                   # not held, or held choices not worked out on these metres or these lists: worked out here
-            if h is not None and h[4] != fp and _refresh["fp"] != fp:
-                refresh_choices()               # and the history's are worked out again in the background
-            sel, problems = costing_choices(code, h[2] if h is not None else specs.get(code), metres, m, ctx, patterns)
-        # the choices Right cost opens in Cost a fabric: with the row's supplier as written (the pilot's, or the one most of
-        # its metres were bought from) and the price paid
-        quoted = lambda s, sup: None if s is None else dict(s, Supplier=sup, **({"Quoted price (Rs/m)": price} if price is not None else {}))
-        pilots = rightcost._pilot_choices(dict(r, **{"PO price Rs/m": None}), patterns, contents)
-        same = (not zl and len(regular) == r["PO lines"] and abs(metres - float(r["PO metres"] or 0)) < 1e-6
-                and price is not None and r["PO price Rs/m"] is not None and abs(price - round(float(r["PO price Rs/m"]), 2)) < 0.005
-                and _costed_on(sel) == _costed_on(pilots))
-        if same:
-            out.append(dict(r, **{"Costing choices": quoted(sel, r["Supplier"]), "Outliers (ZLOI)": [], "Worked out again": None}))
-            continue
-        nr = dict(r)
-        band, slab = quantity_terms(r["Route"], metres, m)
-        top = {}
-        for x in regular:
-            top[x[4]] = top.get(x[4], 0) + x[5]
-        why = [("ZLOI lines left out (the pilot's figures included them)" if zl else "purchases since the pilot")] if (zl or len(regular) != r["PO lines"] or abs(metres - float(r["PO metres"] or 0)) >= 1e-6
-                                                                                  or price is None or abs(price - round(float(r["PO price Rs/m"] or 0), 2)) >= 0.005) else []
-        if _costed_on(sel) != _costed_on(pilots):     # what differs, never why (its specification or the rate master's lists)
-            why.append(("costed on choices that differ from the pilot's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
-                       else "not costed now: " + "; ".join(problems or ["no costing choices"]))
-        if not ls and src["history"]:           # the purchase history holds files, and none has this code
-            why[:1] = [NOT_IN_HISTORY + ("" if src["shipped_loaded"] else NOT_LOADED)]
-        sup = max(top, key=lambda s: (top[s], s)) if top else r["Supplier"]
-        nr.update({"PO metres": metres or None, "PO price Rs/m": price, "PO lines": len(regular), "Rate card quantity": band, "Order size": slab,
-                   "Supplier": sup, "Outliers (ZLOI)": zl, "Costing choices": quoted(sel, sup),
-                   "Worked out again": "; ".join(why) + ("; no other purchase, so no price paid" if not regular and ls else "")})
-        if sel is None:                         # nothing to cost: the row says why, with no should-cost
-            nr.update({"Should-cost Rs/m": None, "Should-cost Rs/kg": None, "PO minus should-cost Rs/m": None, "PO above should-cost %": None, "Excess Rs": None})
-            nr.update(_spec_columns(h[2] if h is not None else specs.get(code)))      # its construction now, not the pilot's
-            nr.update({k: None for k in nr if k.endswith(" Rs/m") and k != "PO price Rs/m"})
-            nr["Placeholder rates used"] = None
-            out.append(nr)
-            continue
-        if _costed_on(sel) != _costed_on(pilots):       # the row's construction follows its choices
-            nr.update({col: sel.get(k) for col, k in FROM_CHOICES.items()})
-            nr["Weave group"] = group_of.get(sel.get("Weave"), r["Weave group"])
-            nr.update({"Rate card quantity": sel.get("Rate card quantity"), "Order size": sel.get("Order size")})
-        try:
-            res = masters.cost(quoted(sel, sup), m)
-        except Exception as e:                  # a choice no longer on today's lists
-            nr["Worked out again"] += f"; not costed on today's rates: {e}"
-            out.append(nr)
-            continue
-        nr.update({"Should-cost Rs/m": round(res["total_per_m"], 2), "Should-cost Rs/kg": round(res["per_kg"], 1), "GSM": round(res["gsm"], 1),
-                   "Placeholder rates used": ", ".join(res["placeholders"]) or None})
-        for b in res["buckets"]:
-            nr[f"{b['name']} Rs/m"] = round(b["amount"], 2)
-        gap = None if price is None else round(price - res["total_per_m"], 2)
-        nr.update({"PO minus should-cost Rs/m": gap, "PO above should-cost %": None if gap is None else round((price / res["total_per_m"] - 1) * 100, 1),
-                   "Excess Rs": None if gap is None else gap * metres})
-        out.append(nr)
+        ls, h = by_code.get(code, []), held.get(code)
+        if h is not None and h[4] != fp and _refresh["fp"] != fp:
+            refresh_choices()                   # the history's choices worked out again in the background
+        inputs = (repr(ls), repr(h))
+        row = last[i][1] if i in last and last[i][0] == inputs else _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, fp)
+        now[i] = (inputs, row)
+        out.append(row)
+    _row_memo["hit"] = (m, on, now)
     _rows_memo.update(key=key, val=(key, out))
+
+
+_row_memo = {"hit": (None, None, {})}     # (the rate master, what every row rests on, {pilot row: (its inputs, its row)})
+
+
+def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, fp):
+    """One pilot fabric's purchase-order row (_work_rows)."""
+    regular = [x for x in ls if x[3] not in OUTLIER_TYPES]
+    zl = [_outlier(code, po, item, day, sup, qty, price) for po, item, day, typ, sup, qty, price in ls if typ in OUTLIER_TYPES]
+    metres = sum(x[5] for x in regular)
+    value = sum(x[5] * x[6] for x in regular)
+    price = round(value / metres, 2) if metres else None
+    if h is not None and h[3] is not None and abs(h[3] - metres) < 1e-6 and h[4] == fp:
+        sel, problems = h[0], h[1]
+    else:                   # not held, or held choices not worked out on these metres or these lists: worked out here
+        sel, problems = costing_choices(code, h[2] if h is not None else specs.get(code), metres, m, ctx, patterns)
+    # the choices Right cost opens in Cost a fabric: with the row's supplier as written (the pilot's, or the one most of
+    # its metres were bought from) and the price paid
+    quoted = lambda s, sup: None if s is None else dict(s, Supplier=sup, **({"Quoted price (Rs/m)": price} if price is not None else {}))
+    pilots = rightcost._pilot_choices(dict(r, **{"PO price Rs/m": None}), patterns, contents)
+    same = (not zl and len(regular) == r["PO lines"] and abs(metres - float(r["PO metres"] or 0)) < 1e-6
+            and price is not None and r["PO price Rs/m"] is not None and abs(price - round(float(r["PO price Rs/m"]), 2)) < 0.005
+            and _costed_on(sel) == _costed_on(pilots))
+    if same:
+        return dict(r, **{"Costing choices": quoted(sel, r["Supplier"]), "Outliers (ZLOI)": [], "Worked out again": None})
+    nr = dict(r)
+    band, slab = quantity_terms(r["Route"], metres, m)
+    top = {}
+    for x in regular:
+        top[x[4]] = top.get(x[4], 0) + x[5]
+    why = [("ZLOI lines left out (the pilot's figures included them)" if zl else "purchases since the pilot")] if (zl or len(regular) != r["PO lines"] or abs(metres - float(r["PO metres"] or 0)) >= 1e-6
+                                                                              or price is None or abs(price - round(float(r["PO price Rs/m"] or 0), 2)) >= 0.005) else []
+    if _costed_on(sel) != _costed_on(pilots):     # what differs, never why (its specification or the rate master's lists)
+        why.append(("costed on choices that differ from the pilot's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
+                   else "not costed now: " + "; ".join(problems or ["no costing choices"]))
+    if not ls and src["history"]:           # the purchase history holds files, and none has this code
+        why[:1] = [NOT_IN_HISTORY + ("" if src["shipped_loaded"] else NOT_LOADED)]
+    sup = max(top, key=lambda s: (top[s], s)) if top else r["Supplier"]
+    nr.update({"PO metres": metres or None, "PO price Rs/m": price, "PO lines": len(regular), "Rate card quantity": band, "Order size": slab,
+               "Supplier": sup, "Outliers (ZLOI)": zl, "Costing choices": quoted(sel, sup),
+               "Worked out again": "; ".join(why) + ("; no other purchase, so no price paid" if not regular and ls else "")})
+    if sel is None:                         # nothing to cost: the row says why, with no should-cost
+        nr.update({"Should-cost Rs/m": None, "Should-cost Rs/kg": None, "PO minus should-cost Rs/m": None, "PO above should-cost %": None, "Excess Rs": None})
+        nr.update(_spec_columns(h[2] if h is not None else specs.get(code)))      # its construction now, not the pilot's
+        nr.update({k: None for k in nr if k.endswith(" Rs/m") and k != "PO price Rs/m"})
+        nr["Placeholder rates used"] = None
+        return nr
+    if _costed_on(sel) != _costed_on(pilots):       # the row's construction follows its choices
+        nr.update({col: sel.get(k) for col, k in FROM_CHOICES.items()})
+        nr["Weave group"] = group_of.get(sel.get("Weave"), r["Weave group"])
+        nr.update({"Rate card quantity": sel.get("Rate card quantity"), "Order size": sel.get("Order size")})
+    try:
+        res = masters.cost(quoted(sel, sup), m)
+    except Exception as e:                  # a choice no longer on today's lists
+        nr["Worked out again"] += f"; not costed on today's rates: {e}"
+        return nr
+    nr.update({"Should-cost Rs/m": round(res["total_per_m"], 2), "Should-cost Rs/kg": round(res["per_kg"], 1), "GSM": round(res["gsm"], 1),
+               "Placeholder rates used": ", ".join(res["placeholders"]) or None})
+    for b in res["buckets"]:
+        nr[f"{b['name']} Rs/m"] = round(b["amount"], 2)
+    gap = None if price is None else round(price - res["total_per_m"], 2)
+    nr.update({"PO minus should-cost Rs/m": gap, "PO above should-cost %": None if gap is None else round((price / res["total_per_m"] - 1) * 100, 1),
+               "Excess Rs": None if gap is None else gap * metres})
+    return nr
+
+
+def _held_view(r):
+    return {"id": r["id"], "code": r["fabric_code"], "po": r["po_number"], "item": r["item"], "date": r["doc_date"], "type": r["doc_type"],
+            "mill": r["mill"], "metres": r["qty_m"], "price": r["price"], "why": r["price_check"], "counted_by": r["price_ok_by"], "counted_at": r["price_ok_at"]}
+
+
+def to_check_for_mill(key):
+    """The lines of one mill held apart as prices to check in SAP (an admin's counted ones marked so)."""
+    st = store.get()
+    if st.kind == "files":
+        return []
+    with st.tx() as c:
+        rows = dp.held_lines(c)
+    return [_held_view(r) for r in rows if mills.mill_key(VENDOR_NO.sub("", r["supplier"] or "").strip()) == key or r["mill_key"] == key]
 
 
 def outliers_for_mill(key):
@@ -1600,7 +1859,9 @@ def recount(sap_type):
         with _job_tx(st, KIND) as c:
             dp._many(c, "UPDATE purchase_line SET removed_upload_id = %s, removed_why = %s, not_counted = %s WHERE id = %s", to_apart[k:k + CHUNK])
     if touched:
+        touched |= {x["fabric_id"] for x in check_prices(st, touched)}     # a line counted now may be a price slip (held apart)
         recost(st, stale(st, touched))
+        kick_right_cost()
     return {"counted": len(to_count), "apart": sum(1 for x in to_apart if x[2] == "Not a bulk order")}
 
 

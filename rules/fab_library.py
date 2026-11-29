@@ -513,15 +513,18 @@ def regroup_history(wait_for_purchases=600):
     specs = purchases.plm_specs(codes)
     ready = fab_groups.signatures(specs, codes)
     t = time.monotonic()
-    with _job_tx(st, dp.KIND) as c:
+    with _job_tx(st) as c:
         before = {code: (f["fab_group_id"], f["not_grouped"]) for code, f in dp.fabric_index(c).items()}
-        rg = fab_groups.regroup(c, specs, first, set(), _now(), None, ready)
+    # in short transactions, as a purchase upload does it (one transaction over ~42k fabrics kept pages waiting 13 s)
+    rg = fab_groups.regroup(lambda write=None: _job_tx(st, write), specs, first, set(), _now(), None, ready)
+    with _job_tx(st) as c:
         after = dp.fabric_index(c)
     grouped_now = sum(1 for code, f in after.items() if f["fab_group_id"] is not None and before.get(code, (None,))[0] is None)
     ungrouped_now = sum(1 for code, f in after.items() if f["fab_group_id"] is None and before.get(code, (None,))[0] is not None)
     regroup_s = time.monotonic() - t
     ids = purchases.stale(st)
     purchases.recost(st, ids)
+    purchases.kick_right_cost()         # Right cost's purchase-order rows on the new groups and choices, whoever asks next
     return {"fabrics": len(codes), "with_spec": sum(1 for code in codes if code in specs), "moved": sum(1 for m in rg["moves"] if m[1] != m[2]),
             "grouped_now": grouped_now, "not_grouped_now": ungrouped_now, "respecified": len(rg["respecified"]), "renamed": len(rg["renamed"]),
             "groups_new": rg["groups_new"], "costed_again": len(ids), "regroup_seconds": round(regroup_s, 1)}
