@@ -49,6 +49,11 @@ from mcp.types import ToolAnnotations
 TOKEN_ENV = "RIGHTPRICE_MCP_TOKEN"
 ASSISTANT = "AI assistant"          # how every change made through these tools is recorded (rules/access.py ASSISTANT)
 MAX_FILE_MB = 25
+# the largest request /mcp takes: a file of MAX_FILE_MB as base64 (4 bytes for every 3) plus 1 MiB for the rest of the
+# request. The mcp package's own limit is 4 MiB (max_request_body_size of streamable_http_app), which refused GP's year of
+# purchase files and his PLM list well under MAX_FILE_MB (28 Nov 2026); server.py passes this to it instead, and refuses
+# a larger request before reading its body, saying the limit.
+MAX_REQUEST_BYTES = MAX_FILE_MB * 1024 * 1024 * 4 // 3 + 1024 * 1024
 # rule 2 (never change a rate unless GP asks), as every tool that changes the rate master says it
 RATE_RULE = ("RULE: change a rate only when the person has explicitly asked for this change. Before calling, tell them each "
              "figure you will change, the old figure and the new one, and get their yes. Never change a rate to make a costing "

@@ -65,7 +65,10 @@ try:
     from mcp.server.transport_security import TransportSecuritySettings
     # one JSON answer per request and no sessions kept: nothing to lose on a restart. The token is the protection,
     # so the host check meant for servers on a developer's own machine is off.
+    # requests up to mcp_server.MAX_REQUEST_BYTES (a file of MAX_FILE_MB as base64), not the package's 4 MiB: the package
+    # still refuses anything larger with 413, also a body sent without a Content-Length (McpGate words that refusal)
     _mcp_app = mcp_server.mcp.streamable_http_app(streamable_http_path="/mcp", json_response=True, stateless_http=True,
+                                                  max_request_body_size=mcp_server.MAX_REQUEST_BYTES,
                                                   transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False))
 except Exception as _e:        # the package missing or changed must never take the site down: MCP is simply off
     mcp_server, _mcp_app = None, None
@@ -109,7 +112,22 @@ class McpGate:
             return await answer(200, {"ok": True, "app": "RightPrice", "code": _code_version(), "store": store.get().kind,
                                       "rate_master_version": version, "store_unavailable": unavailable,
                                       "tools": len(await mcp_server.mcp.list_tools())})
-        return await _mcp_app(dict(scope, path="/mcp", raw_path=b"/mcp"), receive, send)
+        limit = mcp_server.MAX_REQUEST_BYTES
+        too_big = {"detail": f"The request is larger than the MCP endpoint takes ({limit / 1048576:.1f} MB: a file of up to "
+                             f"{mcp_server.MAX_FILE_MB} MB as base64). Nothing was done."}
+        declared = dict(scope.get("headers") or []).get(b"content-length", b"")
+        if declared.strip().isdigit() and int(declared) > limit:        # refused before its body is read
+            return await answer(413, too_big)
+        state = {"replaced": False}
+
+        async def send_worded(message):         # the package's own 413 (a body without a Content-Length), in these words
+            if message["type"] == "http.response.start" and message.get("status") == 413:
+                state["replaced"] = True
+                return await answer(413, too_big)
+            if state["replaced"]:
+                return
+            await send(message)
+        return await _mcp_app(dict(scope, path="/mcp", raw_path=b"/mcp"), receive, send_worded)
 
 
 def _code_version():
