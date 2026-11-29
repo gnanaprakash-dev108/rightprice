@@ -247,10 +247,14 @@ class _Reply:
 MAX_FETCH = 20 * 1024 * 1024        # a price page or reply larger than this is not read
 
 
-def _get(url, headers=None, timeout=20):
+def _get(url, headers=None, timeout=20, method="GET", fields=None):
     """GET a public address, connecting to the address checked by _target (never a second lookup), following where it
     sends RightPrice on at most five times, each checked the same way. A header given by the person goes to the first
-    host only. No proxy is used: the connection goes straight to the checked address."""
+    host only. No proxy is used: the connection goes straight to the checked address. method="POST" with fields (a form)
+    posts it to the first address (stage 6: CAI's spot rates). The certificates trusted are certifi's, or the bundle the
+    app setting RIGHTPRICE_CA_BUNDLE names (a company proxy's); a site that sends its certificate without the one that
+    signed it (eaindustry.nic.in, 29 Nov 2026) is completed from the address its certificate names (_issuer_bundle), as a
+    browser does, and checked in full as before."""
     import certifi
     import urllib3
     from urllib.parse import urljoin
@@ -261,18 +265,28 @@ def _get(url, headers=None, timeout=20):
         mine = (headers or {}) if host == first else {}
         default = (scheme, port) in (("https", 443), ("http", 80))
         hosted = (f"[{host}]" if ":" in host else host) + ("" if default else f":{port}")
-        if scheme == "https":
-            pool = urllib3.HTTPSConnectionPool(ip, port, server_hostname=host, assert_hostname=host, cert_reqs="CERT_REQUIRED",
-                                               ca_certs=certifi.where(), timeout=timeout, retries=False, maxsize=1)
-        else:
-            pool = urllib3.HTTPConnectionPool(ip, port, timeout=timeout, retries=False, maxsize=1)
-        try:
-            r = pool.urlopen("GET", path, headers=dict({"Host": hosted, "User-Agent": "Mozilla/5.0 (price reader)", "Accept-Encoding": "identity"}, **mine),
-                             redirect=False, preload_content=False, assert_same_host=False)
-            body = r.read(MAX_FETCH + 1, decode_content=True)
-            r.release_conn()
-        finally:
-            pool.close()
+        verb, data, extra = ("POST", *_form(fields)) if method == "POST" and host == first and fields is not None else ("GET", None, {})
+        ca = os.environ.get("RIGHTPRICE_CA_BUNDLE") or certifi.where()
+        for attempt in range(2):
+            if scheme == "https":
+                pool = urllib3.HTTPSConnectionPool(ip, port, server_hostname=host, assert_hostname=host, cert_reqs="CERT_REQUIRED",
+                                                   ca_certs=ca, timeout=timeout, retries=False, maxsize=1)
+            else:
+                pool = urllib3.HTTPConnectionPool(ip, port, timeout=timeout, retries=False, maxsize=1)
+            try:
+                r = pool.urlopen(verb, path, body=data, headers=dict({"Host": hosted, "User-Agent": "Mozilla/5.0 (price reader)", "Accept-Encoding": "identity"}, **extra, **mine),
+                                 redirect=False, preload_content=False, assert_same_host=False)
+                body = r.read(MAX_FETCH + 1, decode_content=True)
+                r.release_conn()
+                break
+            except urllib3.exceptions.SSLError as e:
+                if attempt or scheme != "https" or "unable to get local issuer" not in str(e):
+                    raise
+                ca = _issuer_bundle(ip, port, host, ca, timeout)        # the certificate came without its issuer's
+                if ca is None:
+                    raise
+            finally:
+                pool.close()
         if len(body) > MAX_FETCH:
             raise ValueError("the page is larger than 20 MB")
         hd = {k.lower(): v for k, v in r.headers.items()}
@@ -283,6 +297,55 @@ def _get(url, headers=None, timeout=20):
             raise ValueError(f"the address answered {r.status}")
         return _Reply(r.status, hd, body), url
     raise ValueError("the page sends RightPrice on too many times")
+
+
+def _form(fields):
+    import urllib3
+    body, ctype = urllib3.encode_multipart_formdata({k: (None, str(v)) for k, v in fields.items()})
+    return body, {"Content-Type": ctype}
+
+
+def issuer_address(der):
+    """The address a certificate names for the certificate that signed it (its Authority Information Access, CA
+    Issuers), or None. Read with the cryptography package."""
+    from cryptography import x509
+    from cryptography.x509.oid import AuthorityInformationAccessOID, ExtensionOID
+    try:
+        aia = x509.load_der_x509_certificate(der).extensions.get_extension_for_oid(ExtensionOID.AUTHORITY_INFORMATION_ACCESS).value
+    except Exception:
+        return None
+    return next((d.access_location.value for d in aia if d.access_method == AuthorityInformationAccessOID.CA_ISSUERS), None)
+
+
+def _issuer_bundle(ip, port, host, ca, timeout):
+    """A trust bundle that adds the issuing certificate a site left out: its certificate is read (not trusted: nothing
+    from that connection is used but the address of its issuer), the issuer fetched from that public address (plain
+    http, as certificate authorities publish them), and the site then checked in full against the trusted roots plus it.
+    None when it cannot be completed."""
+    import socket
+    import ssl
+    import tempfile
+    try:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+        with socket.create_connection((ip, port), timeout=timeout) as raw, ctx.wrap_socket(raw, server_hostname=host) as tls:
+            leaf = tls.getpeercert(binary_form=True)
+        where = issuer_address(leaf)
+        if not where or not where.startswith("http://"):
+            return None
+        got, _ = _get(where, timeout=timeout)
+        from cryptography import x509
+        from cryptography.hazmat.primitives.serialization import Encoding
+        try:
+            pem = x509.load_der_x509_certificate(got.content).public_bytes(Encoding.PEM)
+        except ValueError:
+            pem = x509.load_pem_x509_certificate(got.content).public_bytes(Encoding.PEM)
+        f = tempfile.NamedTemporaryFile("wb", suffix=".pem", delete=False)
+        f.write(open(ca, "rb").read() + b"\n" + pem)
+        f.close()
+        return f.name
+    except Exception:
+        return None
 
 
 def fetch_link(url, timeout=20):

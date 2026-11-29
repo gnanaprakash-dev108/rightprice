@@ -92,6 +92,9 @@ PERMISSIONS = [
     ("page:purchase_files", "Purchase files: the uploads of purchase-order files and what each held (to look at)", "see the purchase files",
      "Unticked, Purchase files is not offered. The purchase history the files filled still shows in Right cost and on the "
      "Fab group pages."),
+    # stage 6: the yarn forecast and the budget view
+    ("page:forecast", "Prices: yarn forecast, its data sources and backtest report, and the budget view (to look at)", "see the yarn forecast",
+     "Unticked, Yarn forecast and Budget are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
     ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices", "edit rates", ""),
     ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
@@ -102,6 +105,8 @@ PERMISSIONS = [
     ("do:upload_purchases", "Upload purchase-order files, load the one that came with the code, and settle what a file and the purchase "
      "history disagree on (an admin action)", "upload purchase files", ""),
     ("do:merge_groups", "Merge two Fab groups, or undo a merge (an admin action)", "merge Fab groups", ""),
+    ("do:yarn_data", "Read the public yarn price sources, keep or discard what was read, train the yarn forecast, and change its "
+     "settings: each source's switch, each fibre's scope, the price sites (an admin action)", "read yarn price sources or change the forecast's settings", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
@@ -199,6 +204,26 @@ ROUTES = {
     "POST /api/purchases/price-check": "do:upload_purchases",            # count a price held apart to check in SAP, or hold it again
     "POST /api/groups/merge": "do:merge_groups",
     "POST /api/groups/unmerge": "do:merge_groups",
+    # stage 6: the yarn forecast (reading a source, keeping it, training and the settings are admin actions: Admin and
+    # Rates editor); our mills' and a price site's prices are yarn prices: Edit rates
+    "GET /api/forecast": "page:forecast",
+    "GET /api/forecast/status": "page:forecast",
+    "GET /api/forecast/series": "page:forecast",
+    "GET /api/forecast/report": "page:forecast",
+    "GET /api/forecast/report/download": "page:forecast",
+    "GET /api/budget/choices": "page:forecast",
+    "POST /api/budget": "page:forecast",             # costs the fabrics asked for on the forecast; keeps nothing
+    "GET /api/yarn-data": "page:forecast",
+    "GET /api/yarn-data/settings": "page:forecast",
+    "GET /api/yarn-data/fetch/{fetch_id}": "page:forecast",
+    "GET /api/yarn-data/prices": "page:forecast",
+    "POST /api/forecast/train": "do:yarn_data",
+    "POST /api/yarn-data/settings": "do:yarn_data",
+    "POST /api/yarn-data/fetch": "do:yarn_data",
+    "POST /api/yarn-data/keep": "do:yarn_data",
+    "POST /api/yarn-data/discard": "do:yarn_data",
+    "POST /api/yarn-data/prices": "do:edit_rates",
+    "POST /api/yarn-data/prices/remove": "do:edit_rates",
 }
 
 # what each page reads (the addresses with a page's permission or MEMBER's), from the screens' own code: web/pages/<page>.js
@@ -221,6 +246,11 @@ PAGE_USES = {
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
     "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}"],
+    # stage 6 (web/pages/forecast.js): Yarn forecast (its tabs: the forecast, the data sources, our mills' prices, the
+    # backtest report, the settings) and Budget
+    "page:forecast": ["GET /api/meta", "GET /api/forecast", "GET /api/forecast/status", "GET /api/forecast/series", "GET /api/forecast/report",
+                      "GET /api/forecast/report/download", "GET /api/budget/choices", "POST /api/budget", "GET /api/yarn-data",
+                      "GET /api/yarn-data/settings", "GET /api/yarn-data/fetch/{fetch_id}", "GET /api/yarn-data/prices"],
 }
 
 # the AI assistant (the MCP token): a fixed role. Each tool names the address it mirrors (mcp_server.py) and runs only if
