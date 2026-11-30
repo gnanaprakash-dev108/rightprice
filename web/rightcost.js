@@ -351,9 +351,15 @@ function railOpen(open) { document.body.classList.toggle("rail-open", open); con
 const onPhone = phone;          // one meaning of "a phone" for the shell and Right cost: under 700 px wide or 500 px high (PHONE_Q)
 // a tap beside the open panel or sheet folds it, and only that: the click it makes is not let through to the page beneath
 let swallowTap = 0;
+// inside or beside is decided by where the finger is, not by e.target: a touch on the dimmed strip just outside the sheet
+// can be retargeted onto the sheet (GP, 30 Nov 2026, as in Mailhub; phones only)
+const under = (el, e) => { if (!el || el.hidden) return false; const b = el.getBoundingClientRect();
+  return b.width > 0 && b.height > 0 && e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom; };
 document.addEventListener("pointerdown", e => {
-  if (!onPhone() || $("#rail").contains(e.target)) return;
-  const fly = $("#flyout"), flyOpen = !fly.hidden && !fly.contains(e.target), railIsOpen = document.body.classList.contains("rail-open") && !fly.contains(e.target);
+  if (!onPhone()) return;
+  const fly = $("#flyout"), onFly = under(fly, e);
+  if (!onFly && under($("#rail"), e)) return;
+  const flyOpen = !fly.hidden && !onFly, railIsOpen = document.body.classList.contains("rail-open") && !onFly;
   if (!flyOpen && !railIsOpen) return;
   swallowTap = Date.now() + 800;
   if (railIsOpen) railOpen(false);

@@ -451,6 +451,30 @@ def phones_and_offline(browser, p, app, rich, check):
               through == [False, "rightcost"] and x and x["width"] >= 44 and x["height"] >= 44 and by_x == [False, "rightcost"]
               and by_back == [False, "rightcost", True] and lit_menu and beside == [False, "rightcost"] and not page.errors,
               f"through {through} close {x} by× {by_x} back {by_back} lit {lit_menu} beside {beside} {page.errors[:3]}")
+        # the dimmed strip a few px outside the sheet (its left edge, and below it): decided by where the finger is, so a
+        # touch Chromium retargets onto the sheet still folds it, and nothing beneath opens, whatever lies there
+        strip = []
+        for menu in ("#avatar", '.rail .item[data-id="prices"]'):
+            page.tap(menu); page.wait_for_timeout(400)
+            fly = page.locator("#flyout").bounding_box()
+            spots = [("left", fly["x"] - 4, fly["y"] + fly["height"] / 2)]
+            if vh - (fly["y"] + fly["height"]) >= 6: spots.append(("below", fly["x"] + fly["width"] / 2, fly["y"] + fly["height"] + 4))
+            for side, sx, sy in spots:
+                if not sheet_open(): page.tap(menu); page.wait_for_timeout(400)
+                page.touchscreen.tap(sx, sy); page.wait_for_timeout(700)
+                real = [sheet_open(), is_open(), page.url.split("#")[1], page.locator(".scrim").count()]
+                # the same touch as Chromium may deliver it: aimed at the sheet's first link, the finger beside the sheet
+                page.tap(menu); page.wait_for_timeout(400)
+                page.evaluate("""([x, y]) => { const t = document.querySelector('#flyout .lnk');
+                    t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }));
+                    t.click(); }""", [sx, sy]); page.wait_for_timeout(700)
+                aimed = [sheet_open(), is_open(), page.url.split("#")[1], page.locator(".scrim").count()]
+                strip.append((menu[:7], side, real, aimed))
+            if sheet_open(): page.tap("#flyout .flyx"); page.wait_for_timeout(400)
+        check(f"Phones: a tap on the dimmed strip a few px outside the sheet (its left edge, and below it) folds the sheet and opens nothing, even when the touch lands on the sheet's own links ({device})",
+              len(strip) >= 2 and (device != "iPhone SE" or any(s[1] == "below" for s in strip))
+              and all(r == [False, False, "rightcost", 0] and a == [False, False, "rightcost", 0] for _, _, r, a in strip) and not page.errors,
+              f"{strip} {page.errors[:3]}")
         # the price popup: a step in the history
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card")
