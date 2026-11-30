@@ -17,8 +17,9 @@
     return body;
   };
   const day = iso => iso ? dayOf(String(iso).slice(0, 10)) : "";
-  const crumbs = (...parts) => h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }),
-    parts.map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])]));
+  // the crumb: home › Purchases (the rail's entry these pages are under) › the page
+  const crumbs = (...parts) => h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
+    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])]));
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const table = (heads, rows, numeric) => h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } },
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
@@ -44,6 +45,8 @@
   // a page's explanation and its filters fold on a phone (web/phone.js); on a computer they are as they were
   const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
   const folded = (label, body) => typeof RPPhone !== "undefined" ? RPPhone.fold(label, body) : body;
+  // a page's method, folded under its one-line lead ("How this is worked out", web/phone.js)
+  const how = (...kids) => typeof RPPhone !== "undefined" ? RPPhone.how(...kids) : h("div", {}, kids);
 
   // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
   // series: [{key, name, cls}] in a fixed order; points: [{date, price, metres, series, text}]; band: {lower, upper, label};
@@ -109,7 +112,7 @@
       // labels of the lines, on the right, inside the plot; kept apart if two are close
       let lastY = -99; const taken = [];
       for (const k of (o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
-        let y = Y(k.y) - 5; if (y - lastY < 13) y = lastY + 13; lastY = y;
+        let y = Y(k.y) - 5; if (y - lastY < 16) y = lastY + 16; lastY = y;          // 16 px apart: two lines close together never print over each other
         const words = `${k.label} ${n2(k.y)}`;
         s.append(el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, words));
         taken.push({ x0: W - m.r - 8 - words.length * 6.6, x1: W - m.r, y0: y - 12, y1: y + 3 });
@@ -182,7 +185,7 @@
 
   // every other row of the purchase files (GP, 28 Nov 2026): stored and shown by its type, in no rupees-per-metre figure;
   // imports converted on their month's exchange rate, kept apart; domestic bulk lines per kg with their own per-kg figures
-  const OTHER_WORDS = "Every row of the purchase files is stored (GP's decision, 28 Nov 2026): sampling orders, stock transfers, returns, lines deleted or blocked in SAP, imports, other units. Only domestic bulk orders (BO, BF) per metre count in prices, ranges and verdicts; ZLOI is kept apart; imports are shown in rupees on their month's exchange rate, apart; lines per kg have their own per-kg figures.";
+  const OTHER_WORDS = "Every row of the purchase files is stored: sampling orders, stock transfers, returns, lines deleted or blocked in SAP, imports, other units. Only domestic bulk orders (BO, BF) per metre count in prices, ranges and verdicts; ZLOI is kept apart; imports are shown in rupees on their month's exchange rate, apart; lines per kg have their own per-kg figures.";
   // a unit as the filter offers it: blank said so, and SAP's sign for inches (") said in words
   const unitLabel = u => !u ? "(no unit given)" : u === '"' ? '" (inch, as SAP writes it)' : u;
   const unitWords = u => u === "M" ? "m" : u === "KG" ? "kg" : (u || "").toLowerCase();
@@ -218,7 +221,7 @@
       o.rate === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : n2(o.rate), rsWords(o), o.value_rs === null ? "" : n0(o.value_rs)]), [3, 4, 5, 7])) : null;
 
   // ZLOI order lines: kept, in no figure, listed apart (GP, 27 Nov 2026)
-  const ZLOI_WORDS = "ZLOI order lines are left out of every figure on this page (price paid, metres, medians, ranges, should-cost): GP's decision of 27 Nov 2026.";
+  const ZLOI_WORDS = "ZLOI order lines are left out of every figure on this page (price paid, metres, medians, ranges, should-cost).";
   // prices held apart to check in SAP (more than ten times, or under a tenth of, the code's other purchases): counted
   // nowhere until an admin counts them (the build lead's guard, 28 Nov 2026)
   function toCheck(list, whose, withCode, after) {
@@ -309,7 +312,7 @@
   function renderGroup(main) {
     tip.hidden = true;
     const p = page.group || {}, d = p.data;
-    const top = crumbs(["Right cost", "#rightcost"], ["Fab groups", "#groups"], (d && d.code) || p.code || "");
+    const top = crumbs(["Fab groups", "#groups"], (d && d.code) || p.code || "");
     $("#selbar").hidden = true;
     if (p.error) return fillP(main, top, h("div", { class: "empty" }, p.error));
     if (!d) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
@@ -372,7 +375,7 @@
         d.moved_in.length || d.moved_out.length ? [h("h3", {}, "Codes moved since"), h("ul", { class: "mon" },
           d.moved_in.map(m => h("li", {}, `${m.code} came in${m.from ? " from " + m.from : ""} on ${day(m.at)}: ${m.why}.`)),
           d.moved_out.map(m => h("li", {}, `${m.code} went ${m.to ? "to " + m.to : "out of every group"} on ${day(m.at)}: ${m.why}.`)))] : null),
-      h("p", { class: "muted", style: "margin-top:18px" }, `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today; GP, 28 Nov 2026), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} Should-cost is as Right cost has it: each code for the metres bought, on the yarn rates of its order month (today's where none is dated) and today's other rates.`));
+      h("p", { class: "muted", style: "margin-top:18px" }, `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} Should-cost is as Right cost has it: each code for the metres bought, on the yarn rates of its order month (today's where none is dated) and today's other rates.`));
   }
 
   // ---------------------------------------------------------------- #groups: every Fab group, and the admin merge
@@ -385,7 +388,7 @@
   }
   function renderGroups(main) {
     tip.hidden = true;
-    const top = crumbs(["Right cost", "#rightcost"], "Fab groups");
+    const top = crumbs("Fab groups");
     $("#selbar").hidden = true;
     if (list.error) return fillP(main, top, h("h1", { class: "ptitle" }, "Fab groups"), h("p", { class: needsDb(list.error) ? "note" : "err" }, list.error));
     if (!list.data) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
@@ -421,8 +424,9 @@
     };
     const c = d.counts;
     fillP(main, top, h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Fab groups")),
-      about(h("p", { class: "muted" }, `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes (the same construction in any colour, across mills), from ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ".",
-        " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)),
+      about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, `Each Fab group is one cloth: the same construction in any colour, from any mill. ${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`),
+        how(h("p", {}, `From ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ". A group is the nine fields of the PLM specification: content, route, weave, warp and weft count, EPI, PPI, finished width (within half an inch) and finish.",
+          " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)))),
       h("div", { class: "toolbar" }, search, h("button", { type: "button", class: "btn line", onclick: () => { list.q = search.value; list.shown = 100; render(); } }, "Search"), h("span", { class: "count" }, `${n0(rows.length)} ${rows.length === 1 ? "group" : "groups"}`)),
       rows.length ? table(["Fab group", "Construction", "Codes", "Purchases", "Metres", "Median Rs/m, last 12 months", "Last bought"],
         rows.slice(0, list.shown).map(g => [groupLink(g.code), wide(g.name), n0(g.codes), n0(g.purchases), n0(g.metres), g.median === null ? "" : n2(g.median), day(g.last)]), [2, 3, 4, 5]) : h("div", { class: "empty" }, c.groups ? "No group matches." : "No Fab groups yet: load a purchase file first."),
@@ -499,13 +503,14 @@
         u.rows_skipped !== null ? `${n0(u.rows_skipped - (u.rows_other || 0))} left out, not stored` : null].filter(Boolean).join(" · ") : "";
       return h("tr", { class: files.open === u.id ? "picked" : null },
         h("td", {}, h("button", { type: "button", class: "code", onclick: async () => { files.open = files.open === u.id ? null : u.id; files.detail = null; if (files.open) { try { files.detail = await api("/api/purchases/uploads/" + u.id); } catch (e) { toast(e.message, false); } } render(); } }, `#${u.id}`)),
-        h("td", { class: "w" }, u.filename, h("div", { class: "muted" }, `${day(u.uploaded_at)}${u.uploaded_by ? " by " + u.uploaded_by : ""}` + (u.file_date_from ? ` · ${u.file_date_from}` : ""))),
+        h("td", { class: "w" }, u.filename, h("div", { class: "muted" }, `${day(u.uploaded_at)}${u.uploaded_by ? " by " + u.uploaded_by : ""}` + (u.file_date_from ? ` · ${isoWords(u.file_date_from)}` : ""))),
         h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
         h("td", { class: "w" }, counts, u.status === "done" ? h("div", { class: "muted" }, `${n0(u.fabrics_new || 0)} new fabric codes, ${n0(u.groups_new || 0)} new Fab groups, ${n0(u.mills_new || 0)} new mills`) : null));
     };
     const det = files.open && files.detail && files.detail.id === files.open ? files.detail : null;
     fillP(main, top, title,
-      about(h("p", { class: "muted" }, "Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line. Uploading is an admin action (Admin and Rates editor; see Users and roles).")),
+      about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "The purchase-order files from SAP that the purchase history is read from. Uploading is for an admin or a rates editor."),
+        how("Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line."))),
 
       h("div", { class: "stiles" }, tile("Purchase lines counted", n0(c.lines), (c.first ? `${day(c.first)} to ${day(c.last)}; ` : "none yet; ") + `${n0(c.stored)} stored in all (with ${n0(c.outliers)} ZLOI and every line in no figure: see Purchase lines)`),
         tile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
@@ -513,7 +518,7 @@
       // where Right cost's purchase-order rows come from: the file that came with the code until the history holds a file, then the history alone
       d.shipped.available && !d.shipped.loaded ? h("p", { class: "note" }, d.shipped.history
         ? "The purchase file that came with the code (the pilot's purchases, 1 Aug to 23 Nov 2026) is not loaded. Right cost's purchase-order rows, the price popup and the Fab groups read only the files uploaded here, so a pilot fabric that is in none of them shows no price paid." + (may("do:upload_purchases") ? " Load it below to have them all." : " An admin can load it here.")
-        : "Nothing is loaded yet: Right cost's purchase-order rows show the pilot's purchases as the purchase file that came with the code has them. The purchase history always starts from that file (GP, 28 Nov 2026): it is loaded first, as its own upload, when the first file is uploaded here (or with the button below), and from then on Right cost, the price popup and the Fab groups read the history.") : null,
+        : "Nothing is loaded yet: Right cost's purchase-order rows show the pilot's purchases as the purchase file that came with the code has them. The purchase history always starts from that file: it is loaded first, as its own upload, when the first file is uploaded here (or with the button below), and from then on Right cost, the price popup and the Fab groups read the history.") : null,
       (d.read_before_every_line || []).length ? h("div", { class: "note readagain" },
         h("p", {}, `${d.read_before_every_line.length === 1 ? "Upload" : "Uploads"} ${d.read_before_every_line.map(i => "#" + i).join(", ")} ${d.read_before_every_line.length === 1 ? "was" : "were"} read before every row of a file was stored (28 Nov 2026): ${d.read_before_every_line.length === 1 ? "it holds" : "they hold"} only the lines that count, so Purchase lines, the imports, the per-kg lines and the sampling and stock-transfer orders of ${d.read_before_every_line.length === 1 ? "that file" : "those files"} are not shown. ` +
           (may("do:upload_purchases") ? "Reading them again from the files kept stores every row; each line keeps the word of the newest file. It is never done by itself." : "An admin can read them again with every line.")),
@@ -528,7 +533,7 @@
         d.uploads.length ? h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(row))))
           : h("p", { class: "muted" }, "No file uploaded yet."),
         det ? skippedView(det) : null),
-      h("p", { class: "muted", style: "margin-top:14px" }, "Every row of a file is stored (GP, 28 Nov 2026) and shown in the price history by its type; what counts in prices, ranges and verdicts is as the pilot keeps it: bulk orders (BO, BF), priced, in rupees, per metre, not deleted or blocked in SAP; ZLOI lines are kept apart and left out of every figure. The newest file wins. Which is newer is read first from what a file covers: a file was taken no earlier than its latest document date (or the report date it carries in a column of its own) and no later than it was saved; one file taken after the other for certain is newer, and that decides. Where what they cover cannot tell (a correction of the same orders, the same file saved again), the file saved later wins, exactly as a newer file does (GP's decision, 28 Nov 2026). A saved date after the upload (a clock set wrong) is not used: such a file, or one with no saved date, is taken by its upload at the latest and never wins by a saved date. A row dated after the file was saved (a forward-dated order, or a typo) is left out, listed with why, so the file keeps its saved date; a report date counts only between its latest order and its saved date. Document dates are days in India; saved times are UTC. The upload's page says which file won and why, with both saved times, and every date it did not use. Every order line keeps the word of the newest file that covered it: its figures, or that it was deleted, blocked, no longer bulk, not in rupees or not per metre; an older or earlier-saved file never changes it or brings it back. A line simply not in a newer file is never taken as cancelled: the history keeps it (GP, 28 Nov 2026), so a later download covering a longer span takes each line once. Only where nothing can tell (saved at the very same moment, or either file without a saved date it can be dated by) and a file disagrees with the history, the history stands and the upload lists the disagreement, for an admin to keep or to take the file's figures. A date written as text is read as year-month-day (2026-04-03 is 3 April); one that could be read two ways is left out with why. Fabric codes are matched to their PLM specification and Fab group; a code whose specification is missing or incomplete is not grouped. The PLM specifications come from the Fab library once the PLM fabric code list is uploaded there (a list that corrects a code moves it to its Fab group and costs it again at once); before that, from the extract deployed with the code (data/plm_specs_for_po.csv in the code's own folder, not the data folder)."));
+      h("details", { class: "howfold", style: "margin-top:14px" }, h("summary", {}, "How the files are read, and which file wins"), h("p", {}, "Every row of a file is stored and shown in the price history by its type; what counts in prices, ranges and verdicts is as the first test of the tool kept it: bulk orders (BO, BF), priced, in rupees, per metre, not deleted or blocked in SAP; ZLOI lines are kept apart and left out of every figure. The newest file wins. Which is newer is read first from what a file covers: a file was taken no earlier than its latest document date (or the report date it carries in a column of its own) and no later than it was saved; one file taken after the other for certain is newer, and that decides. Where what they cover cannot tell (a correction of the same orders, the same file saved again), the file saved later wins, exactly as a newer file does. A saved date after the upload (a clock set wrong) is not used: such a file, or one with no saved date, is taken by its upload at the latest and never wins by a saved date. A row dated after the file was saved (a forward-dated order, or a typo) is left out, listed with why, so the file keeps its saved date; a report date counts only between its latest order and its saved date. Document dates are days in India; saved times are UTC. The upload's page says which file won and why, with both saved times, and every date it did not use. Every order line keeps the word of the newest file that covered it: its figures, or that it was deleted, blocked, no longer bulk, not in rupees or not per metre; an older or earlier-saved file never changes it or brings it back. A line simply not in a newer file is never taken as cancelled: the history keeps it, so a later download covering a longer span takes each line once. Only where nothing can tell (saved at the very same moment, or either file without a saved date it can be dated by) and a file disagrees with the history, the history stands and the upload lists the disagreement, for an admin to keep or to take the file's figures. A date written as text is read as year-month-day (2026-04-03 is 3 April); one that could be read two ways is left out with why. Fabric codes are matched to their PLM specification and Fab group; a code whose specification is missing or incomplete is not grouped. The PLM specifications come from the Fab library once the PLM fabric code list is uploaded there (a list that corrects a code moves it to its Fab group and costs it again at once); before that, from the extract deployed with the code (data/plm_specs_for_po.csv in the code's own folder, not the data folder).")));
   }
   // FILE BOX: the file box and the words under it are made once and kept across the page's redraws (it redraws every two
   // seconds while a file is read, and redrew on choosing a file: the chosen file was lost, the cold review of 28 Nov), so a
@@ -559,8 +564,10 @@
   // END TOO BIG
   // what the saved date decided (GP, 28 Nov 2026): where what two files cover cannot tell which is newer, the file saved
   // later wins; the upload's page says which won and why, with both saved times
-  const utc = t => `${t.slice(0, 16).replace("T", " ")} UTC`;
-  const savedWhen = x => (x.report_used ? `taken on ${x.report_used.slice(0, 10)} (the report date it carries), ` : "") +
+  const utc = t => `${day(t.slice(0, 10))}, ${t.slice(11, 16)} UTC`;
+  // the server's words about a file carry ISO dates ("orders up to 2026-11-25; saved 2026-11-23 05:48 UTC"): said as "25 Nov 2026"
+  const isoWords = text => String(text || "").replace(/\b(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?/g, (m, d, t) => day(d) + (t ? ", " + t : ""));
+  const savedWhen = x => (x.report_used ? `taken on ${day(x.report_used.slice(0, 10))} (the report date it carries), ` : "") +
     (x.covers_saved ? `saved ${utc(x.covers_saved)}` : "with no saved date it can be dated by");
   const upName = x => `upload #${x.id}${x.filename ? " (" + x.filename + ")" : ""}`;
   const nLines = k => `${n0(k)} ${k === 1 ? "line" : "lines"}`;
@@ -573,7 +580,7 @@
     const s = u.summary || {}, later = s.saved_later_than || [], earlier = s.saved_earlier_than || [];
     if (!later.length && !earlier.length) return null;
     return [h("h3", {}, "Decided by when the files were saved"),
-      h("p", { class: "muted" }, "What these files cover cannot tell which is newer (each could have been taken before the other), so the file saved later wins, as a newer file does: its figures, and the lines it shows deleted or no longer bulk (GP's decision, 28 Nov 2026)."),
+      h("p", { class: "muted" }, "What these files cover cannot tell which is newer (each could have been taken before the other), so the file saved later wins, as a newer file does: its figures, and the lines it shows deleted or no longer bulk."),
       later.map(x => h("p", {}, `This file won on ${nLines(x.lines)} over ${upName(x)}, because it was saved later: this file ${savedWhen(u)}; ${upName(x)} ${savedWhen(x)}. This file's word replaced that one's.`)),
       earlier.map(x => h("p", {}, `${upName(x)} won on ${nLines(x.lines)} where this file says otherwise, because it was saved later: ${upName(x)} ${savedWhen(x)}; this file ${savedWhen(u)}. Its word stands there; this file's is not used.`))];
   }
@@ -628,7 +635,16 @@
   const LINE_FILTERS = [["order_type", "Order type"], ["sourcing", "Mode of sourcing"], ["unit", "Unit"], ["currency", "Currency"], ["month", "Month"], ["mill", "Mill"], ["counts", "Counts"]];
   const plQuery = (extra) => Object.entries(Object.assign({}, pl.f, extra || {})).filter(([, v]) => v !== "" && v !== null && v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
   // the filters and the page are kept in the address (#purchase-lines/<filters>), so a reload, a bookmark or Back keeps them
-  const plAddress = () => { const q = plQuery(pl.page > 1 ? { page: pl.page } : {}); return "#purchase-lines" + (q ? "/" + encodeURIComponent(q) : ""); };
+  // it opens on the lines that count (domestic bulk orders per metre, priced: what prices, ranges and verdicts rest on);
+  // "All lines" is one click away and its own address (#purchase-lines/all)
+  const PL_DEFAULT = { counts: "counts" };
+  const plIsDefault = () => Object.keys(pl.f).filter(k => pl.f[k]).join() === "counts" && pl.f.counts === "counts";
+  const plAddress = () => {
+    const none = !Object.values(pl.f).some(v => v !== "" && v !== null && v !== undefined);
+    if (plIsDefault() && pl.page <= 1) return "#purchase-lines";
+    const q = plQuery(pl.page > 1 ? { page: pl.page } : {});
+    return "#purchase-lines/" + (none ? "all" + (q ? "&" + q : "") : encodeURIComponent(q));
+  };
   const plGo = () => { const to = plAddress(); if (location.hash !== to) location.hash = to; else enterLines(); };
   async function enterLines() {
     await known(); if (!may("page:purchase_lines")) return;
@@ -636,8 +652,8 @@
     if (arg !== pl.arg) {               // the address's filters (the route has decoded it once: what is left is the query)
       pl.arg = arg;
       const q = new URLSearchParams(arg);
-      pl.f = {};
-      for (const [k, v] of q) if (k !== "page") pl.f[k] = v;
+      pl.f = arg ? {} : Object.assign({}, PL_DEFAULT);
+      for (const [k, v] of q) if (k !== "page" && k !== "all") pl.f[k] = v;
       pl.page = Math.max(1, parseInt(q.get("page") || "1", 10) || 1);
     }
     pl.busy = true;
@@ -661,13 +677,19 @@
       return h("label", {}, sel[k]);
     }), [["group", "Fab group", "Fab-0012"], ["code", "Fabric code", "a code"]].map(([k, label, ph]) => { text[k] = h("input", { type: "text", "aria-label": label, placeholder: `${label}: ${ph}`, value: pl.f[k] || "" }); return h("label", {}, text[k]); }),
       h("button", { type: "button", class: "btn fill", onclick: () => { pl.f = {}; for (const k in sel) pl.f[k] = sel[k].value; for (const k in text) pl.f[k] = text[k].value.trim(); pl.page = 1; plGo(); } }, "Filter"),
-      h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "Clear"));
+      h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "Clear filters"));
     const go = n => { pl.page = n; plGo(); };
     // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
     const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
     const rs = r => noPrice(r) ? "" : r.price_rs === null ? h("span", { class: "muted", title: r.rate_why || "" }, r.rate_why ? "no rate yet" : "") : n2(r.price_rs);
     const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
-    fillP(main, top, title, about(h("p", { class: "muted" }, d.note)),
+    // what is shown, said plainly above the list, with the way to the rest
+    const allBtn = h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "All lines");
+    const shown = plIsDefault() ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced. ", allBtn)
+      : !active ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
+        h("button", { type: "button", class: "btn line", onclick: () => { pl.f = Object.assign({}, PL_DEFAULT); pl.page = 1; plGo(); } }, "Only the lines that count"))
+      : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(pl.f).filter(([, v]) => v).map(([k, v]) => `${(LINE_FILTERS.find(x => x[0] === k) || [k, k === "group" ? "Fab group" : k === "code" ? "Fabric code" : k])[1]} = ${k === "counts" ? (v === "counts" ? "counts in the figures" : "kept apart") : k === "month" ? monthWords(v) : v}`).join("; ") + ". ", allBtn);
+    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as SAP has it. Only some count in prices, ranges and verdicts."), how(d.note))), shown,
       folded(`Filters (${active})`, bar),
       h("div", { class: "toolbar" }, h("span", { class: "count" }, `${n0(d.total)} ${d.total === 1 ? "line" : "lines"} of ${n0(fc.total)}` + (d.pages > 1 ? ` · page ${d.page} of ${n0(d.pages)}` : "")),
         d.total && d.total <= d.excel_max ? h("a", { class: "btn line", href: "/api/purchases/lines/download?" + plQuery(), download: "" }, "Download Excel (what is filtered)") : h("span", { class: "muted" }, d.total ? "Too many lines for one Excel sheet: filter by month or order type first" : "")),
@@ -698,10 +720,10 @@
 
   // ---------------------------------------------------------------- what the shell sees
   window.RP_PAGES = {
-    group: { enter: enterGroup, render: renderGroup, title: p => p.arg || "Fab group", rail: "costs" },
-    groups: { enter: () => enterGroups(true), render: renderGroups, title: () => "Fab groups", rail: "costs" },
-    "purchase-files": { enter: enterFiles, render: renderFiles, title: () => "Purchase files", rail: null },
-    "purchase-lines": { enter: enterLines, render: renderLines, title: () => "Purchase lines", rail: null },
+    group: { enter: enterGroup, render: renderGroup, title: p => p.arg || "Fab group", rail: "purchases" },
+    groups: { enter: () => enterGroups(true), render: renderGroups, title: () => "Fab groups", rail: "purchases" },
+    "purchase-files": { enter: enterFiles, render: renderFiles, title: () => "Purchase files", rail: "purchases" },
+    "purchase-lines": { enter: enterLines, render: renderLines, title: () => "Purchase lines", rail: "purchases" },
   };
   window.RP_PURCH = {
     openHistory, outliers, toCheck, imports,

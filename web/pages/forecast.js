@@ -81,8 +81,10 @@
     const body = h("div", { class: "yf-body" });
     const views = { forecast: () => forecastTab(p, body), sources: () => sourcesTab(body, ctx), mills: () => millsTab(body, ctx), report: () => reportTab(body), settings: () => settingsTab(body, ctx) };
     try { await views[tab](); } catch (e) { err(body, e); }
-    return [...pageHead("Yarn forecast", "Yarn prices a year ahead, for budgeting: each yarn's history and forecast with its interval, the model used, its backtest against \"price stays as today\", and the data it rests on."),
-      note(p.note, "info"), p.caveats ? note(p.caveats, "info") : null, head, h("div", { style: "margin:16px 0" }, chips), body];
+    // one plain line; the method and the backtest's limits fold under it ("How this is worked out")
+    return [...pageHead("Yarn forecast", "Yarn prices a year ahead, for budgeting. A forecast never changes a rate or a verdict.",
+        "Each yarn's history and forecast with its interval, the model used, its backtest against \"price stays as today\", and the data it rests on.", p.note, p.caveats || null),
+      head, h("div", { style: "margin:16px 0" }, chips), body];
   });
 
   function forecastTab(p, body) {
@@ -205,7 +207,7 @@
     fill(body, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Disagreement and backtest report"),
       h("button", { class: "btn", type: "button", onclick: async () => { try { await download(await api("/api/forecast/report/download"), "RightPrice yarn forecast backtest.xlsx"); } catch (e) { toast(e.message, false); } } }, "Download as Excel")),
       h("p", { class: "sub", style: "margin:6px 0 0" }, r.summary), h("p", { class: "sub", style: "margin:6px 0 0" }, r.rule)),
-      h("div", { class: "card" }, h("h2", {}, "Which pass GP's rule"), r.passing.length ? dataTable({ columns: ["Series", "Model used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { label: "Passing" })
+      h("div", { class: "card" }, h("h2", {}, "Which pass the rule for using a model"), r.passing.length ? dataTable({ columns: ["Series", "Model used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { label: "Passing" })
         : h("p", { class: "empty" }, "None: every series' forecast is \"price stays as today\".")),
       h("div", { class: "card" }, h("h2", {}, "Where a model and the baseline disagree about the year ahead (5% or more)"),
         r.disagree.length ? dataTable({ columns: ["Series", "Model", "Says in 12 months (%)", "Used", "Its gain (points)", "95% interval"], rows: r.disagree.map(x => [x.label, x.model_label, x.change_12m, x.used ? "yes" : "no: not clearly better", x.gain, x.ci ? `${sgn(x.ci[0])} to ${sgn(x.ci[1])}` : ""]) }, { label: "Disagreements", filter: r.disagree.length > 12 })
@@ -271,6 +273,8 @@
     const out = h("div", { "aria-live": "polite" });
     if (arg) codes.value = decodeURIComponent(arg);
     const run = async () => {
+      // nothing chosen: said here, not sent to the server to be refused
+      if (!codes.value.trim() && !group.value && !list.selectedOptions.length) return fill(out, h("div", { class: "notice warn", role: "alert" }, "Choose the fabrics first: type fabric codes, pick a Fab group, or tick rows of the fabric list."));
       fill(out, h("p", { class: "empty" }, "Working it out…"));
       try {
         const r = await (await postJSON("/api/budget", { month: month.value, previous: prev.value, codes: codes.value.split(/[\s,;]+/).filter(Boolean), group: group.value, list_ids: [...list.selectedOptions].map(o => o.value) })).json();
@@ -294,7 +298,8 @@
     const rests = h("div", { class: "yf-rests" });
     const restsOn = (x, r) => h("div", { class: "notice info" }, h("b", {}, `${x.code}: what each figure rests on`),
       [["previous", `Previous (${r.previous_label})`], ["current", "Current"], ["predicted", `Predicted (${r.month_label})`]].map(([k, lbl]) => h("div", { style: "margin-top:6px" }, h("b", {}, lbl + ": "), x.rests_on[k].join("; "))));
-    return [...pageHead("Budget", "A fabric or a set of fabrics on a previous month's yarn prices, today's, and a month ahead's from the yarn forecast; and with the latest mill cost sheets' inputs. Every figure says which yarn prices it rests on."),
+    return [...pageHead("Budget", "What a fabric, or a set of fabrics, would cost on last month's, today's and a coming month's yarn prices.",
+        "A fabric or a set of fabrics on a previous month's yarn prices, today's, and a month ahead's from the yarn forecast; and with the latest mill cost sheets' inputs. Every figure says which yarn prices it rests on."),
       h("div", { class: "card" }, h("div", { class: "fields bg-fields" },
         h("div", { class: "field wide" }, h("label", { for: "bg-codes" }, "Fabric codes (Right cost rows)"), codes),
         h("div", { class: "field" }, h("label", { for: "bg-group" }, "or a Fab group"), group),

@@ -1,6 +1,6 @@
 # RightPrice: progress and handover
 
-As of 30 November 2026 (UI package C: phones and offline, below). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
@@ -177,6 +177,67 @@ faults; all were fixed the same day (below, "After the cold review").
   usual ranges stay on today's rates (said on the brief and the dashboard, not worked out again on dated rates); dashboard
   panel 3 is still cotton only; Right cost's purchase-order rows not on a dated rate show the pilot's stored figures, which
   predate any later rate edit (as before stage 5); a side-panel entry was not added (question S5-6).
+
+### UI package D: plain words, one style, Create cost's checks (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiD)
+
+From the cold reviews of 30 Nov (desktop and phone) on GP's data. **No costing number, rate, route or range changed; the
+rate master's data is not edited.** Package B (pull request 41, not merged when this was built) touches some of the same
+pages: merge main again after it lands.
+- **Side panel, its menu entries only (GP, 30 Nov):** a rail item "Purchases" (box icon; a flyout like Prices: Purchase
+  files, Purchase lines, Fab library, Fab groups; hidden for a role with none of them; the account menu keeps them too);
+  under Prices "Exchange rates" (Market prices) and "Yarn forecast" and "Budget" (a group "Forecast and budget"); the
+  eight setup lists kept in a browser (Rating scale types, Rating scales, Cost sheet types, Material cost configuration,
+  Seasonal exchange rates, Payment terms, Delivery terms, Sample type) hidden from the Prices menu, their pages and code
+  kept, with "Show unused setup lists" at its foot for an admin (`page:users`; everyone while permissions are off). The
+  rail lights Purchases on Purchase files, Purchase lines, the Fab library, Fab groups and a Fab group (was Right cost or
+  nothing), Prices on Yarn forecast, Budget and Exchange rates; Users and roles lights none (on a phone the avatar, as C).
+  The look is untouched: one rule added (`.rail .item[hidden]`). Desktop screenshots at 1440 x 900, folded, open, the
+  Prices flyout (folded and open panel) and the account menu, light and dark, before and after: the only pixels that
+  differ are the new Purchases item and the Prices flyout's entries.
+- **Wording:** process words gone from the screens (GP's decisions and dates, "pilot slab", "(not used: the quantity band
+  is)", "plm_extract.py", "Stage 2"); Users and roles says in plain words that it is switched off, with the app setting
+  and docs/AZURE_DEPLOY.md behind "Details for an admin" (and with permissions off it no longer asks the server, so no 403
+  in the console). Method prose folds under "How this is worked out" (`RP.kit.how`, `RPPhone.how`; `pageHead(title,
+  lead, ...method)`): the Dashboard (one line, then each panel its own one-line lead and fold), Fab groups, Purchase lines,
+  Purchase files (its long rules paragraph a fold of its own), Yarn forecast, Budget, Pilot results (the "as run" note
+  rewritten in plain words). On a phone the lead and the fold sit behind C's "About this page". The rate Basis "V1
+  workbook" is shown as "First costing workbook" (the value itself unchanged).
+- **"Usual range" gone outside Right cost:** "range against should-cost" (the verdict's band) in the assistant's tool
+  descriptions and answers (`mcp_server.py`; the JSON keys `usual_range_per_m` and `top_of_usual_range_per_m` are kept),
+  the e-mail drafts' reasons, the quote alerts, Create cost's brief, Bulk upload, the pack, the Dashboard, Right cost's
+  download header. Nothing worked out differently.
+- **Create cost:** a message under each typed figure out of range (README, "Create cost: what may be typed"), the box
+  marked, the list of what to put right where the cost would be; the cost waits. One quantity control said plainly
+  ("Order quantity is charged once. This costing uses the order size …" / "… the quantity band …"; the band's first
+  choice reads "Not chosen (use the order size)"); the costing is unchanged (the order size slab still adds its overhead
+  when no band is chosen, so it is not labelled "for comparison only"). A printed fabric's pattern starts as Print (all
+  pattern uplifts are 0 today, so no figure moves). Yarns listed by count (also the Dashboard's what-if). Zero groups and
+  lines that do not apply (Yarn dyeing on a piece-dyed cloth) are hidden unless "Lines at zero" is ticked. "Paid for
+  similar cloth" (read only): `GET /api/groups/similar` (`rules/fab_groups.similar`, permission page:groups or page:cost)
+  matches the construction to Fab groups (content, route, weave, counts, EPI, PPI, width within an inch, any finish).
+- **Purchase lines** opens on the lines that count (`counts=counts`: domestic bulk per metre, priced), a line above the
+  list says so, "All lines" is `#purchase-lines/all`. The price popup closing with the address (C) was verified.
+- **One style:** `<html lang="en-IN">`; the pages' tables (`cellText`) write Rs a metre with 2 decimals, % with 1, metres
+  with none, Indian grouping, "−", and ISO dates as "23 Nov 2026" (the yarn master's dates, the cotton table); the Log tab
+  "23 Nov 2026, 14:05"; a purchase file's dates; `common.inr` on the server.
+- **Polish:** "Image" column is "Route tag"; New cost stays at the right of the tabs on every page; crumbs: Dashboard
+  "⌂ › Dashboard", purchase pages "⌂ › Purchases › …"; Dashboard panel 1's headers stay in view; the chart's line labels
+  16 px apart; the cotton trend flags a price older than 60 days; an empty negotiation pack and an empty Budget say so
+  without a 400 (`empty_ok` on `/api/pack`, asked by the pack's page only).
+- **Contrast:** panel 2's labels black or white by colour (all ≥ 4.5:1), route tags darker (white text ≥ 5.2:1), Right
+  cost's title caret `--muted`.
+- **For GP:** (1) near-duplicate weaves shown once because they cost the same (one weave group): Ripstop/Ribstop, Broken
+  Twill/Twill-Broken, Herringbone/Twill-Herringbone, Herringbone 2/1, 2/2, 3/1 / Twill Herringbone 2/1, 2/2, 3/1. Left
+  as they are, as they may be different cloths: Matt and Matt 2/2, Satin and Sateen, Velvet/Velveteen (Cut, Uncut) and
+  Cut Pile / Warp Pile Cut, Twill and Twill-2/1. (2) "Rib Seamless Tubular" is a knit, not a woven: it is in the weave
+  list (weave group Plain). (3) The validation ranges above (README) are for GP to confirm.
+- **Checks:** `check_browser.py` section 5 (`package_d`): the menu entries and the lit item on every page, the crumbs,
+  Create cost's messages and the cost again after them, the quantity wording and the weave list, Print's pattern,
+  Purchase lines' default and All lines, figures and dates on eight pages, the Dashboard's folds, contrast and sticky
+  headers, Budget with nothing chosen, the phone's About fold. `check_server.py` `package_d_checks`: the weaves shown
+  once cost the same on every route, similar cloth, the empty pack, `inr`, "usual range" and process words gone.
+  Package C's phone check now expects Purchases lit on Purchase lines and the Fab library.
+- **Not yet seen by GP or a cold reviewer** (rule 7).
 
 ### UI package C: phones and offline (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiC)
 

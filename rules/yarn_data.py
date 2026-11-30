@@ -99,7 +99,7 @@ def settings_view():
                         "added": f not in ys.FIBRES} for f in fibres(st)],
             "sites": sites(st), "log": data_yarn.setting_log(),
             "note": ("These choices decide which yarn prices the Yarn forecast and the Budget view rest on, and today's should-cost "
-                     "too (GP, 29 Nov 2026): " + TODAY_RULE),
+                     "too: " + TODAY_RULE),
             "today": [{"yarn": k, **v} for k, v in sorted(today_rates().items())]}
 
 
@@ -373,7 +373,7 @@ def discard(payload: dict, who: str = ""):
 
 
 # ------------------------------------------------------------------ today's yarn rate from the scope (GP, 29 Nov 2026)
-TODAY_RULE = ("Today's should-cost follows the scope chosen for each fibre (GP, 29 Nov 2026): with 'Our mills' prices' a "
+TODAY_RULE = ("Today's should-cost follows the scope chosen for each fibre: with 'Our mills' prices' a "
               "yarn is costed today on the latest month of our mills' prices for it (the average of its prices without GST), "
               "with 'A price site's data' on the latest month brought in from that site; only when that month is not "
               "earlier than the month of the rate master's own rate for the yarn (the last two months when the rate master "

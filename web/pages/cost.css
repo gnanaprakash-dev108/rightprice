@@ -125,3 +125,7 @@
   .pg .print-stamp { display: block; color: #4f6077; font-size: 11px; margin: 0 0 8px; }
   .pg .card.brief { border-color: #0b7d57; }
 }
+/* a typed figure out of range (package D): its message under the box, in words */
+.pg .field .ferr { color: var(--red); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+.pg .field input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+.pg .similar table td .sub { color: var(--muted); }

@@ -3,7 +3,7 @@ from rules import common, fabric_list, mills, pack, tracker
 import store
 
 
-ALERT_KINDS = {"above": "Above its usual range", "sums": "Mill's sums off", "repeat": "Repeats an order", "low": "Far below should-cost"}
+ALERT_KINDS = {"above": "Above its range against should-cost", "sums": "Mill's sums off", "repeat": "Repeats an order", "low": "Far below should-cost"}
 
 
 def _seen():
@@ -42,7 +42,7 @@ def _alerts_all():
                                       "If it is a second order, the flags below apply to it as well; its rupees are not added to the totals."})
             if r["stance"] == "push" and r["above_band"] >= ALERT_MIN_ABOVE * r["should"]:
                 flags.append({"kind": "above", "money": 0 if dup else r["above_range_money"], "counted": not dup and bool(qty),
-                              "text": f"Quoted Rs {common._inr(r['quote'])}, Rs {common._inr(r['above_band'])} a metre above the top of its usual range (Rs {common._inr(r['upper'])}; should-cost Rs {common._inr(r['should'])})" + on(r["above_band"]) + "."})
+                              "text": f"Quoted Rs {common._inr(r['quote'])}, Rs {common._inr(r['above_band'])} a metre above the top of its range against should-cost (Rs {common._inr(r['upper'])}; should-cost Rs {common._inr(r['should'])})" + on(r["above_band"]) + "."})
             if r["stance"] == "check":
                 flags.append({"kind": "low", "money": 0, "counted": False,
                               "text": f"Quoted Rs {common._inr(r['quote'])}, {abs(r['gap_pct']):.0%} below the should-cost of Rs {common._inr(r['should'])}: check it is per metre and for this cloth before treating it as a saving."})

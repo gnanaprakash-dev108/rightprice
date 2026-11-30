@@ -402,9 +402,9 @@ def phones_and_offline(browser, p, app, rich, check):
     for addr in ("purchase-lines", "fab-library", "dashboard"):
         page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(500)
         lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id)")
-    check("Phones: the side panel opens over the page and folds at a tap beside it and once a page is picked; Prices is a sheet inside the screen, 44 px to tap; Purchase lines and the Fab library light no item",
+    check("Phones: the side panel opens over the page and folds at a tap beside it and once a page is picked; Prices is a sheet inside the screen, 44 px to tap; Purchase lines and the Fab library light Purchases (package D)",
           opened and outside and picked and box["x"] >= 0 and box["x"] + box["width"] <= 320 and min(tall) >= 44
-          and lit == {"purchase-lines": [], "fab-library": [], "dashboard": ["home"]} and not page.errors,
+          and lit == {"purchase-lines": ["purchases"], "fab-library": ["purchases"], "dashboard": ["home"]} and not page.errors,
           f"open {opened}, outside {outside}, picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
 
     # the price popup on a phone: its heading stays, its close is 44 px, it closes with the address
@@ -599,6 +599,156 @@ def phones_and_offline(browser, p, app, rich, check):
     ctx.close()
 
 
+def package_d(browser, p, app, check):
+    """Package D (30 Nov 2026), from the cold reviews of 30 Nov: the side panel's menu entries (Purchases with the purchase
+    history; Yarn forecast, Budget and Exchange rates under Prices; the setup lists kept in a browser hidden until an admin
+    shows them) and the item lit on every page; Create cost's messages for figures out of range, the cost waiting until
+    they are put right; one quantity control said plainly; Purchase lines opening on the lines that count with "All lines"
+    one click away; one style of figures and dates (en-IN, a true minus, "23 Nov 2026"); method folded under a one-line
+    lead; the Dashboard's labels at 4.5:1; the crumbs; an empty Budget asked for without a refusal in the console."""
+    def page_at(size=(1440, 900), device=None):
+        if device:
+            conf = dict(p.devices[device]); conf.pop("default_browser_type", None); ctx = browser.new_context(**conf)
+        else:
+            ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, locale="en-IN")
+        pg = ctx.new_page(); pg.errors = []
+        pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+        pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+        pg.set_default_timeout(60000)
+        return pg
+
+    # the side panel: its entries and the item lit
+    page = page_at()
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
+    rail = page.evaluate("[...document.querySelectorAll('.rail .item')].filter(b => !b.hidden).map(b => b.dataset.id)")
+    links = lambda: page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(b => b.textContent)")
+    page.click('.rail .item[data-id="purchases"]'); page.wait_for_timeout(300)
+    purch = links()
+    page.click('.rail .item[data-id="purchases"]'); page.wait_for_timeout(200)
+    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(300)
+    prices = links()
+    page.click("#flyout .lnk >> text=Show unused setup lists"); page.wait_for_timeout(300)
+    shown = links()
+    page.click("#flyout .lnk >> text=Hide unused setup lists"); page.wait_for_timeout(300)
+    hidden_again = links()
+    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(200)
+    page.click("#avatar"); page.wait_for_timeout(300)
+    account = links()
+    page.click("#avatar"); page.wait_for_timeout(200)
+    UNUSED = ["Rating scale types", "Rating scales", "Cost sheet types", "Material cost configuration", "Seasonal exchange rates", "Payment terms", "Delivery terms", "Sample type"]
+    check("Package D: the rail has Purchases (Purchase files, Purchase lines, Fab library, Fab groups); Prices offers Yarn forecast, Budget and Exchange rates; "
+          "the setup lists kept in a browser are hidden until an admin shows them; the account menu keeps the purchase history",
+          rail == ["home", "costs", "prices", "purchases"] and purch == ["Purchase files", "Purchase lines", "Fab library", "Fab groups"]
+          and all(x in prices for x in ("Yarn forecast", "Budget", "Exchange rates", "Yarn prices", "Rate tables")) and not any(x in prices for x in UNUSED)
+          and all(x in shown for x in UNUSED) and not any(x in hidden_again for x in UNUSED) and all(x in account for x in ("Fab groups", "Purchase lines")) and not page.errors,
+          f"rail {rail} purchases {purch} prices {prices} shown {len(shown)} account {account} {page.errors[:3]}")
+    lit, crumbs = {}, {}
+    for addr in ("dashboard", "pilot", "rightcost", "yarn", "forecast", "budget", "fx", "lib/Payment terms", "groups", "group/" + app.rich_group, "purchase-files", "purchase-lines", "fab-library", "users"):
+        page.evaluate(f"location.hash = {json.dumps('#' + addr)}"); page.wait_for_timeout(900)
+        lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join()")
+        crumbs[addr] = page.evaluate("(document.querySelector('.main .crumb') || {}).textContent || ''").replace(" ", " ").strip()
+    want = {"dashboard": "home", "pilot": "home", "rightcost": "costs", "yarn": "prices", "forecast": "prices", "budget": "prices", "fx": "prices", "lib/Payment terms": "prices",
+            "groups": "purchases", "group/" + app.rich_group: "purchases", "purchase-files": "purchases", "purchase-lines": "purchases", "fab-library": "purchases", "users": ""}
+    check("Package D: the rail lights the right item on every page (the purchase history lights Purchases; Users and roles none); "
+          "the crumbs say where a page is (Dashboard: no \"Home › Dashboard\"; Purchase files: Purchases › Purchase files)",
+          lit == want and crumbs["dashboard"] == "› Dashboard" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Prices › Exchange rates"
+          and crumbs["groups"] == "› Purchases › Fab groups" and not page.errors, f"{ {k: v for k, v in lit.items() if want[k] != v} } {crumbs}")
+
+    # Create cost: figures out of range said in words, the cost waiting until they are put right
+    page.goto(f"{app.base}/#dashboard?new=cost"); page.wait_for_selector(".cost-split")
+    page.click("text=Load the example"); page.wait_for_selector(".cost-out .hero")
+    page.click("[data-step=cons]"); page.wait_for_timeout(300)
+    for f, v in (("#f-epi", "5000"), ("#f-ppi", "-3"), ("#f-finished-width-in-", "0")):
+        page.fill(f, v); page.keyboard.press("Tab"); page.wait_for_timeout(300)
+    msgs = page.evaluate("[...document.querySelectorAll('.ferr')].filter(e => !e.hidden).map(e => e.textContent)")
+    invalid = page.evaluate("['f-epi', 'f-ppi', 'f-finished-width-in-'].map(i => document.getElementById(i).getAttribute('aria-invalid'))")
+    waiting = page.inner_text(".cost-out")
+    for f, v in (("#f-epi", "132"), ("#f-ppi", "84"), ("#f-finished-width-in-", "58")):
+        page.fill(f, v); page.keyboard.press("Tab"); page.wait_for_timeout(300)
+    page.wait_for_selector(".cost-out .hero"); page.wait_for_timeout(500)
+    back = page.inner_text(".cost-out .hero .big")
+    check("Package D: Create cost says in words when EPI, PPI or the width is out of range (EPI 5000, PPI −3, width 0), marks the boxes, "
+          "lists them where the cost would be, and costs again once they are put right (Qlty-1 Rs 181.40)",
+          msgs == ["Ends per inch (EPI) is from 20 to 400", "Picks per inch (PPI) is from 20 to 400", "Finished width is from 30 to 130 inches (inches, not centimetres)"]
+          and invalid == ["true", "true", "true"] and "Put these right first" in waiting and "181.40" in back and not page.errors,
+          f"{msgs} {invalid} {waiting[:200]!r} {back!r} {page.errors[:3]}")
+    page.click("[data-step=finish]"); page.wait_for_timeout(300)
+    qty = page.inner_text(".step.open")
+    labels = page.evaluate("[...document.querySelectorAll('.step.open label')].map(l => l.textContent)")
+    page.click("[data-step=cons]"); page.wait_for_timeout(300)
+    weaves = page.evaluate("[...document.querySelectorAll('#f-weave option')].map(o => o.textContent)")
+    check("Package D: Create cost's quantity is one clear choice (it says which of order size and quantity band the costing uses; no \"pilot slabs\"); "
+          "the weave list shows Ripstop/Ribstop and Broken Twill/Twill-Broken once each, as they cost the same",
+          "Order quantity is charged once" in qty and "This costing uses the order size" in qty and "pilot" not in qty.lower() and "Order size" in labels
+          and "Ripstop (also written Ribstop)" in weaves and "Ribstop" not in weaves and "Broken Twill (also written Twill-Broken)" in weaves and "Twill-Broken" not in weaves,
+          f"{qty[:300]!r} {labels} {[w for w in weaves if 'ip' in w or 'Broken' in w]}")
+    # a printed fabric's pattern
+    page.click("text=New fabric"); page.wait_for_timeout(600)
+    page.click("button.chip[data-v='100% cotton']"); page.wait_for_timeout(300)
+    page.click("button.chip[data-v='Printed']"); page.wait_for_timeout(300)
+    pattern = page.evaluate("RP.state.sel.Pattern")
+    check("Package D: a printed fabric's pattern starts as Print, not Solid", pattern == "Print", f"{pattern!r}")
+    page.context.close()
+
+    # Purchase lines: the lines that count first, all lines one click away
+    page = page_at()
+    page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
+    first = [page.inner_text(".plshown"), page.inner_text(".main .toolbar .count")]
+    page.click(".plshown button:has-text('All lines')"); page.wait_for_function("() => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '')")
+    after = [page.inner_text(".main .toolbar .count"), page.url.split("#")[1]]
+    nums = lambda t: [int(x.replace(",", "")) for x in re.findall(r"[\d,]+", t)[:2]]
+    a, b = nums(first[1]), nums(after[0])
+    check("Package D: Purchase lines opens on the lines that count (domestic bulk per metre), says so above the list, and \"All lines\" shows every line",
+          "Showing the lines that count in prices" in first[0] and a[0] < a[1] and b[0] == b[1] and after[1] == "purchase-lines/all" and not page.errors,
+          f"{first} {after} {page.errors[:3]}")
+    page.context.close()
+
+    # one style of figures and dates
+    page = page_at()
+    seen, bad = {}, []
+    for addr in ("dashboard", "pilot", "yarn", "cotton", "rates", "groups", "purchase-lines", "purchase-files"):
+        page.goto(f"{app.base}/#{addr}"); page.wait_for_timeout(2500)
+        page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); page.wait_for_timeout(300)
+        t = page.evaluate("document.querySelector('.main').innerText")
+        for line in t.splitlines():
+            if re.search(r"\b\d{4}-\d{2}-\d{2}\b", line) or re.search(r"(?<![\w/–-])-\d", line) or re.search(r"\b\d{3},\d{3}\b", line):
+                bad.append(f"{addr}: {line[:90]}")
+    lang = page.evaluate("document.documentElement.lang")
+    check("Package D: one style of figures and dates (Indian grouping, a true minus \"−\", \"23 Nov 2026\", never an ISO date) on the Dashboard, Pilot results, "
+          "Yarn prices, Cotton prices, Rate tables, Fab groups, Purchase lines and Purchase files; the page is en-IN",
+          not bad and lang == "en-IN" and not page.errors, f"{lang} {bad[:6]} {page.errors[:3]}")
+
+    # the Dashboard: one plain line a panel, the method folded; labels at 4.5:1; panel 1's headers stay in view
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
+    folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].map(d => d.open)")
+    lead = page.evaluate("document.querySelector('.pg .leadbox .lead').textContent")
+    ratios = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+        return [...document.querySelectorAll('.pg .stack-seg span')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(e.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); }""")
+    page.evaluate("document.querySelector('.pgbox').scrollTop = document.querySelector('.pg table.sticky').getBoundingClientRect().top - document.querySelector('.pgbox').getBoundingClientRect().top + 300"); page.wait_for_timeout(300)
+    stuck = page.evaluate("(() => { const th = document.querySelector('.pg table.sticky thead th'), box = document.querySelector('.pgbox'); return Math.abs(th.getBoundingClientRect().top - box.getBoundingClientRect().top) < 3; })()")
+    check("Package D: the Dashboard opens with one plain line, each panel's method folded under \"How this is worked out\"; panel 2's labels at 4.5:1 or more; "
+          "panel 1's headers stay in view as the page scrolls",
+          lead.startswith("What you pay against what it should cost") and len(lead) < 140 and len(folds) >= 4 and not any(folds) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
+          f"{lead!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
+    # Budget asked for with nothing chosen: said on the page, nothing refused in the console
+    page.goto(f"{app.base}/#budget"); page.wait_for_selector("#bg-codes")
+    page.click(".pg button:has-text('Work out')")
+    page.wait_for_timeout(800)
+    said = page.evaluate("(document.querySelector('.pg [role=alert]') || {}).textContent || ''")
+    check("Package D: Budget asked for with no fabric chosen says so on the page, with no refusal in the console", "Choose the fabrics first" in said and not page.errors, f"{said!r} {page.errors[:3]}")
+    page.context.close()
+
+    # phones: the lead and the method fold behind "About this page", as package C's pages do
+    page = page_at(device="iPhone SE")
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
+    hid = page.evaluate("getComputedStyle(document.querySelector('.pg .leadbox')).display === 'none' && !!document.querySelector('.pg .about-btn')")
+    page.tap(".pg .about-btn"); page.wait_for_timeout(300)
+    opened = page.evaluate("getComputedStyle(document.querySelector('.pg .leadbox')).display !== 'none' && !!document.querySelector('.pg .leadbox .howfold')")
+    wide = page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    check("Package D: on a phone the Dashboard's lead and method fold behind \"About this page\", nothing sideways", hid and opened and wide and not page.errors, f"{hid} {opened} {wide} {page.errors[:3]}")
+    page.context.close()
+
+
 def main():
     sys.path.insert(0, HERE)
     import masters
@@ -765,7 +915,7 @@ def main():
                 hue, got = stage2_colours(page, theme, ".main", ".main .stile")
                 good = (in_cell == rich["group"] and page.inner_text(".main .dhead h1") == rich["group"] and page.url.endswith("#group/" + rich["group"])
                         and "the last 12 months" in page.inner_text(".main .pbar .pwords")
-                        and page.title() == rich["group"] + " - RightPrice" and active_rail(page) == ["costs"] and dots >= 2
+                        and page.title() == rich["group"] + " - RightPrice" and active_rail(page) == ["purchases"] and dots >= 2
                         and rich["code"] in page.inner_text(".main") and not page.errors and wide[0] <= 1 and hue)
                 check(f"Stage 2: a Fab group opens from Right cost's Fab group column, its chart drawn and its codes listed ({look})", good,
                       "" if good else f"cell {in_cell!r}, {page.url}, {page.title()!r}, rail {active_rail(page)}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
@@ -1699,7 +1849,7 @@ def main():
             page = tab()
             open_at(page, "pilot")
             on_pilot = page.evaluate(BOXED, ".pg .stat .note")
-            as_run = page.locator(".pg .notice.info", has_text="the pilot as it was run").count()
+            as_run = page.locator(".pg .howfold", has_text="the first test of the tool, as it was run").count()          # package D: in its "How this is worked out"
             check("Stage 2's own look stays on its pages (no box round a stat's note on Pilot results); Pilot results says it is the pilot as run",
                   page.locator(".pg .stat .note").count() >= 4 and on_pilot == 0 and as_run == 1 and not page.errors, f"{on_pilot} boxed, {as_run} {page.errors[:3]}")
             page.context.close()
@@ -1748,6 +1898,8 @@ def main():
             page.context.close()
             app.costs()             # Right cost worked out again after the load, before the next checks
             phones_and_offline(browser, p, app, rich, check)
+            app.rich_group = rich.get("group") or ""
+            package_d(browser, p, app, check)
             browser.close()
         app.stop()
 
