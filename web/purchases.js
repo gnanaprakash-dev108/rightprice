@@ -24,11 +24,26 @@
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
     h("tbody", {}, rows.map(cells => h("tr", {}, cells.map((c, i) => h("td", { class: numeric.includes(i) ? "n" : (c && c.wide ? "w" : "") }, c && c.wide ? c.el : c)))))));
   const wide = el => ({ wide: true, el });
-  const groupLink = code => may("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { closePopups(); location.hash = "#group/" + encodeURIComponent(code); } }, code) : code;
+  const groupLink = code => may("page:groups") ? h("button", { type: "button", class: "code", onclick: () => leave("#group/" + encodeURIComponent(code)) }, code) : code;
   const codeLink = code => h("button", { type: "button", class: "code", title: "Price over time for this code", onclick: () => openHistory(code) }, code);
-  const closePopups = () => document.querySelectorAll(".scrim.pdlg").forEach(e => e.remove());
-  const millLink = (name, key) => (state.rows || []).some(r => r.mill === key) ? h("button", { type: "button", class: "code", onclick: () => { closePopups(); location.hash = "#supplier/" + encodeURIComponent(key); } }, name) : name;
+  const closePopups = () => { document.querySelectorAll(".scrim.pdlg").forEach(e => e.remove()); tip.hidden = true; };
+  addEventListener("hashchange", () => closePopups());          // Back, or a link: the price popup goes with the page it was over
+  /* The price popup is a step in the history (package C): opening it adds one, so Back closes the popup and only the popup
+     (on Android the home-screen app would otherwise close); × and a tap beside it give the step back; a link out of it
+     takes the step's place, so Back from there returns to the page under the popup. */
+  const popStep = () => !!(history.state && history.state.rpPop);
+  const closeByUser = () => { if (popStep() && document.querySelector(".scrim.pdlg")) history.back(); else closePopups(); };
+  const leave = hash => { closePopups(); if (popStep()) { history.replaceState(null, "", hash); dispatchEvent(new HashChangeEvent("hashchange")); } else location.hash = hash; };
+  addEventListener("popstate", e => {
+    const open = document.querySelector(".scrim.pdlg");
+    if (!(e.state && e.state.rpPop)) { if (open) closePopups(); }
+    else if (!open) history.back();            // a popup's step whose popup has gone (Back from a page opened out of it): passed over
+  });
+  const millLink = (name, key) => (state.rows || []).some(r => r.mill === key) ? h("button", { type: "button", class: "code", onclick: () => leave("#supplier/" + encodeURIComponent(key)) }, name) : name;
   const needsDb = msg => /kept in the database/.test(msg || "");
+  // a page's explanation and its filters fold on a phone (web/phone.js); on a computer they are as they were
+  const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
+  const folded = (label, body) => typeof RPPhone !== "undefined" ? RPPhone.fold(label, body) : body;
 
   // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
   // series: [{key, name, cls}] in a fixed order; points: [{date, price, metres, series, text}]; band: {lower, upper, label};
@@ -67,19 +82,47 @@
       const dots = {};
       for (const p of o.points) { const key = p.series + "|" + p.date + "|" + p.price + "|" + (p.inside === false ? "out" : "in"); (dots[key] = dots[key] || Object.assign({ n: 0, metres: 0, texts: [] }, p)).n++; dots[key].metres += p.metres || 0; dots[key].texts.push(p.text); }
       const order = o.series.map(x => x.key);
-      for (const p of Object.values(dots).sort((a, b) => order.indexOf(b.series) - order.indexOf(a.series))) {
-        const ser = o.series.find(x => x.key === p.series) || {}, cx = X(t(p.date)), cy = Y(p.price);
+      const drawn = Object.values(dots).sort((a, b) => order.indexOf(b.series) - order.indexOf(a.series)).map(p => Object.assign(p, { cx: X(t(p.date)), cy: Y(p.price),
+        words: `${day(p.date)} · Rs ${n2(p.price)} · ${n0(p.metres)} m` + (p.n > 1 ? ` (${p.n} lines)` : "") + " · " + [...new Set(p.texts)].slice(0, 3).join("; ") + (p.inside === false ? " · outside the period chosen" : "") }));
+      // points that sit on one another (within 7 px): one pile, that says how many purchases it holds (package C, 30 Nov 2026)
+      const piles = [];
+      for (const p of drawn) { const near = piles.find(q => Math.hypot(q.cx - p.cx, q.cy - p.cy) < 7); if (near) { near.dots.push(p); near.n += p.n; } else piles.push({ cx: p.cx, cy: p.cy, n: p.n, dots: [p] }); }
+      const pileOf = p => piles.find(q => q.dots.includes(p));
+      const pileWords = q => q.dots.length === 1 ? q.dots[0].words : `${q.n} purchases here:\n` + q.dots.slice(0, 8).map(d => d.words).join("\n") + (q.dots.length > 8 ? `\n… and ${q.dots.length - 8} more (in the table below)` : "");
+      for (const p of drawn) {
+        const ser = o.series.find(x => x.key === p.series) || {}, cx = p.cx, cy = p.cy;
         const g = el("g", { class: "pt" + (p.inside === false ? " out" : "") }, el("circle", { cx, cy, r: ser.big ? 5.5 : 4.5, class: "dotm " + (ser.cls || "") }), el("circle", { cx, cy, r: 10, class: "hit" }));
-        const words = `${day(p.date)} · Rs ${n2(p.price)} · ${n0(p.metres)} m` + (p.n > 1 ? ` (${p.n} lines)` : "") + " · " + [...new Set(p.texts)].slice(0, 3).join("; ") + (p.inside === false ? " · outside the period chosen" : "");
-        g.addEventListener("mouseenter", ev => { tip.textContent = words; tip.hidden = false; tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; });
-        g.addEventListener("mouseleave", () => { tip.hidden = true; });
+        g.addEventListener("mouseenter", ev => { tip.classList.remove("tapped"); tip.textContent = p.words; tip.hidden = false; tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; });
+        g.addEventListener("mouseleave", () => { if (!tip.classList.contains("tapped")) tip.hidden = true; });
+        // a tap (a phone has no pointer to rest on a point): the value of the point, or of every purchase in its pile
+        g.addEventListener("click", ev => {
+          ev.stopPropagation();
+          const r = g.getBoundingClientRect();
+          tip.classList.add("tapped"); tip.style.whiteSpace = "pre-line"; tip.textContent = pileWords(pileOf(p)); tip.hidden = false;
+          tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8)) + "px";
+          tip.style.top = (r.top - tip.offsetHeight - 8 > 8 ? r.top - tip.offsetHeight - 8 : r.bottom + 8) + "px";
+          const off = e2 => { if (!g.contains(e2.target)) { tip.hidden = true; tip.classList.remove("tapped"); tip.style.whiteSpace = ""; removeEventListener("pointerdown", off, true); } };
+          setTimeout(() => addEventListener("pointerdown", off, true), 0);
+        });
         s.append(g);
       }
       // labels of the lines, on the right, inside the plot; kept apart if two are close
-      let lastY = -99;
+      let lastY = -99; const taken = [];
       for (const k of (o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
         let y = Y(k.y) - 5; if (y - lastY < 13) y = lastY + 13; lastY = y;
-        s.append(el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, `${k.label} ${n2(k.y)}`));
+        const words = `${k.label} ${n2(k.y)}`;
+        s.append(el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, words));
+        taken.push({ x0: W - m.r - 8 - words.length * 6.6, x1: W - m.r, y0: y - 12, y1: y + 3 });
+      }
+      // how many purchases a pile holds: over the pile, inside the plot, never on a line's label (moved under the pile, or left of it)
+      const clash = b => taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+      for (const q of piles) if (q.n > 1) {
+        const words = "×" + q.n, w = words.length * 7 + 2;
+        const at = (cx, cy) => { const x = Math.max(m.l + w / 2 + 2, Math.min(W - m.r - w / 2 - 2, cx)); return { x, y: cy, x0: x - w / 2, x1: x + w / 2, y0: cy - 11, y1: cy + 2 }; };
+        const tries = [at(q.cx, q.cy - 9), at(q.cx, q.cy + 19), at(q.cx - w / 2 - 9, q.cy + 4)];
+        const b = tries.find(t => !clash(t) && t.y0 >= m.t - 4 && t.y1 <= H - m.b) || tries[0];
+        taken.push(b);
+        s.append(el("text", { x: b.x, y: b.y, class: "pcount", "text-anchor": "middle" }, words));
       }
       fill(box, legend, s);
     };
@@ -206,10 +249,11 @@
     closePopups();
     const body = h("div", { class: "pbody" }, h("div", { class: "empty" }, "Loading…"));
     const d = h("div", { class: "dialog pdialog rp-purch", role: "dialog", "aria-modal": "true", "aria-label": "Price over time: " + code },
-      h("div", { class: "phead" }, h("h2", {}, "Price over time: " + code), ib("x", "Close", () => s.remove())), body);
-    const s = h("div", { class: "scrim pdlg", onmousedown: e => { if (e.target === s) s.remove(); } }, d);
+      h("div", { class: "phead" }, h("h2", {}, "Price over time: " + code), ib("x", "Close", closeByUser)), body);
+    const s = h("div", { class: "scrim pdlg", onmousedown: e => { if (e.target === s) closeByUser(); } }, d);
     $("#layer").append(s);
-    d.querySelector("button").focus();
+    if (!popStep()) history.pushState({ rpPop: 1 }, "", location.href);
+    if (!matchMedia("(pointer: coarse)").matches) d.querySelector("button").focus();          // on a touch screen no "Close" tip over the heading
     let x;
     try { x = await api("/api/purchases/history?code=" + encodeURIComponent(code) + (per ? "&" + periodQuery(per) : "")); }
     catch (e) { fill(body, h("p", { class: needsDb(e.message) ? "muted" : "err" }, e.message)); return; }
@@ -250,7 +294,7 @@
       toCheck(x.to_check, "this code", false, () => { s.remove(); openHistory(code, per); }),
       apartTiles(x),
       otherTable(x.others, "this code", false, x.others_count),
-      h("div", { class: "acts" }, g && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => { s.remove(); location.hash = "#group/" + encodeURIComponent(g.code); } }, `Open Fab group ${g.code}`) : null,
+      h("div", { class: "acts" }, g && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => leave("#group/" + encodeURIComponent(g.code)) }, `Open Fab group ${g.code}`) : null,
         h("button", { type: "button", class: "btn line", onclick: () => s.remove() }, "Close")),
       h("p", { class: "muted" }, "Should-cost is as Right cost has it: for the metres bought (ZLOI left out), on the yarn rates of the order month (today's where none is dated) and today's other rates. Prices are the net price on each purchase-order line (ex-mill, Rs per metre)."));
   }
@@ -410,8 +454,8 @@
     };
     const c = d.counts;
     fillP(main, top, h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Fab groups")),
-      h("p", { class: "muted" }, `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes (the same construction in any colour, across mills), from ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ".",
-        " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null),
+      about(h("p", { class: "muted" }, `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes (the same construction in any colour, across mills), from ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ".",
+        " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)),
       h("div", { class: "toolbar" }, search, h("button", { type: "button", class: "btn line", onclick: () => { list.q = search.value; list.shown = 100; render(); } }, "Search"), h("span", { class: "count" }, `${n0(rows.length)} ${rows.length === 1 ? "group" : "groups"}`)),
       rows.length ? table(["Fab group", "Construction", "Codes", "Purchases (all dates)", "Metres (all dates)", "Median Rs/m, last 12 months", "Last bought"],
         rows.slice(0, list.shown).map(g => [groupLink(g.code), wide(g.name), n0(g.codes), n0(g.purchases), n0(g.metres), g.median === null ? "" : n2(g.median), day(g.last)]), [2, 3, 4, 5]) : h("div", { class: "empty" }, c.groups ? "No group matches." : "No Fab groups yet: load a purchase file first."),
@@ -494,7 +538,8 @@
     };
     const det = files.open && files.detail && files.detail.id === files.open ? files.detail : null;
     fillP(main, top, title,
-      h("p", { class: "muted" }, "Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line. Uploading is an admin action (Admin and Rates editor; see Users and roles)."),
+      about(h("p", { class: "muted" }, "Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line. Uploading is an admin action (Admin and Rates editor; see Users and roles).")),
+
       h("div", { class: "stiles" }, tile("Purchase lines counted", n0(c.lines), (c.first ? `${day(c.first)} to ${day(c.last)}; ` : "none yet; ") + `${n0(c.stored)} stored in all (with ${n0(c.outliers)} ZLOI and every line in no figure: see Purchase lines)`),
         tile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
         tile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""), tile("Mills", n0(c.mills), "every spelling kept" + (c.plants ? `; and ${n0(c.plants)} of our own plants (stock transfers), not counted as mills` : ""))),
@@ -654,8 +699,9 @@
     // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
     const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
     const rs = r => noPrice(r) ? "" : r.price_rs === null ? h("span", { class: "muted", title: r.rate_why || "" }, r.rate_why ? "no rate yet" : "") : n2(r.price_rs);
-    fillP(main, top, title, h("p", { class: "muted" }, d.note),
-      bar,
+    const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
+    fillP(main, top, title, about(h("p", { class: "muted" }, d.note)),
+      folded(`Filters (${active})`, bar),
       h("div", { class: "toolbar" }, h("span", { class: "count" }, `${n0(d.total)} ${d.total === 1 ? "line" : "lines"} of ${n0(fc.total)}` + (d.pages > 1 ? ` · page ${d.page} of ${n0(d.pages)}` : "")),
         d.total && d.total <= d.excel_max ? h("a", { class: "btn line", href: "/api/purchases/lines/download?" + plQuery(), download: "" }, "Download Excel (what is filtered)") : h("span", { class: "muted" }, d.total ? "Too many lines for one Excel sheet: filter by month or order type first" : "")),
       d.rows.length ? table(["Date", "Order", "Fabric code", "Mill", "SAP type", "Order type", "Sourcing", "Quantity", "Price", "Rate", "Price Rs", "Value Rs", "Counts", "Fab group", "Construction"],

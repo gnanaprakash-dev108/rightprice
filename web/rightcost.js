@@ -134,7 +134,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("rc-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("rc-" + k, JSON.stringify(v)); } catch (e) { /* private window: kept for this visit only */ } },
 };
-// a phone (under 600 px wide): the page scrolls as a whole, cards are the first view, only the fabric code stays put in the list
+// a phone (under 700 px wide or 500 px high): the page scrolls as a whole, cards are the first view, only the fabric code stays put in the list
 const PHONE_Q = matchMedia("(max-width: 699.98px), (max-height: 499.98px)"), phone = () => PHONE_Q.matches;      // landscape phones too
 const priceHead = () => ({ "Purchase orders": "Paid Rs/m", "Fabric list": "Quoted Rs/m" })[state.cls] || "Paid or quoted Rs/m";
 const viewKey = () => phone() ? "viewPhone" : "view", viewFirst = () => store.get(viewKey(), phone() ? "card" : "list");
@@ -199,8 +199,8 @@ function tipOn(el, text) {
   return el;
 }
 const ib = (icon, label, onclick, extra = {}) => ibIcon(icon, label, onclick, extra);
-const ibIcon = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon) }, extra)), label);
-function closeLayers() { document.querySelectorAll(".menu, .scrim, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); }
+const ibIcon = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon) }, extra)), label);      // tipOn names it (aria-label); on a touch screen a fabric's page adds its words (.lbl2)
+function closeLayers(going) { const sheet = !$("#flyout").hidden && sheetStep(); document.querySelectorAll(".menu, .scrim, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); if (sheet && !going) history.back(); }
 function menu(anchor, items, opts = {}) {
   document.querySelectorAll(".menu").forEach(e => e.remove());
   const m = h("div", { class: "menu", role: "menu" }, items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, onclick: () => { m.remove(); it.run(); } }, it.label)));
@@ -319,9 +319,13 @@ function rerunWithSkeleton() { state.loading = true; state.shown = CONFIG.pageSi
 
 // ================================================================== RENDER
 function railActive(id) {
-  const first = decodeURIComponent(location.hash.slice(1)).split("/")[0] || "dashboard";
-  const now = id || (first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
+  const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
+  // a page of the account menu (Users and roles, Purchase lines, Purchase files, the Fab library) lights no item: it is not under Home
+  const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
+  const now = id || (first === "groups" && onPhone() ? null : own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
   document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
+  // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
+  const av = $("#avatar"); if (av) av.classList.toggle("here", onPhone() && (now === null || now === "profile"));
 }
 function renderRail() {
   const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, onclick: e => {
@@ -332,29 +336,55 @@ function renderRail() {
     h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.label),
     it.fly ? null : h("span", { class: "rtip", "aria-hidden": "true" }, it.label)));
   // the panel floats beside the page: folded it shows icons, the arrow opens it to icons with their names
-  const setOpen = open => { document.body.classList.toggle("rail-open", open); const t = $("#railToggle"); if (t) { t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", open ? "Fold the side panel" : "Open the side panel"); } };
-  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); store.set("railOpen", open); closeLayers(); setOpen(open); },
+  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); railOpen(open); },
     html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' });
   fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, CONFIG.rail.map(item)),
     h("div", { class: "grp bottom" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Settings and account", onclick: e => openFly("profile", e.currentTarget) }, state.me.initials),
       h("button", { type: "button", class: "lbl racct", tabindex: "-1", "aria-hidden": "true", onclick: () => $("#avatar").click() }, "Settings and account")));
-  setOpen(store.get("railOpen", false));
+  railOpen(store.get("railOpen", false) && !onPhone());        // on a phone it starts folded: open, it lies over the page
   railActive();
 }
+function railOpen(open) { document.body.classList.toggle("rail-open", open); const t = $("#railToggle"); if (t) { t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", open ? "Fold the side panel" : "Open the side panel"); } }
+/* On a phone (package C, allowed by GP on 30 Nov 2026 for the panel's phone behaviour only) the open panel lies over the
+   page: it folds again once a page is picked and at a tap outside it; a menu of it (Prices, Settings and account) is a
+   sheet across the screen (web/phone.css); on a computer nothing of this applies. */
+const onPhone = phone;          // one meaning of "a phone" for the shell and Right cost: under 700 px wide or 500 px high (PHONE_Q)
+// a tap beside the open panel or sheet folds it, and only that: the click it makes is not let through to the page beneath
+let swallowTap = 0;
+document.addEventListener("pointerdown", e => {
+  if (!onPhone() || $("#rail").contains(e.target)) return;
+  const fly = $("#flyout"), flyOpen = !fly.hidden && !fly.contains(e.target), railIsOpen = document.body.classList.contains("rail-open") && !fly.contains(e.target);
+  if (!flyOpen && !railIsOpen) return;
+  swallowTap = Date.now() + 800;
+  if (railIsOpen) railOpen(false);
+  if (flyOpen) closeSheet();
+}, true);
+document.addEventListener("click", e => {
+  if (!swallowTap) return;
+  const late = Date.now() > swallowTap; swallowTap = 0;
+  if (!late && !$("#rail").contains(e.target)) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+// a sheet (the side panel's menu on a phone) is a step in the history: Back closes it, and closing it gives the step back
+const sheetStep = () => !!(history.state && history.state.rpSheet);
+function closeSheet() { const fly = $("#flyout"); if (fly.hidden) return; fly.hidden = true; railActive(); if (sheetStep()) history.back(); }
+addEventListener("popstate", e => { if (!(e.state && e.state.rpSheet) && !$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); } });
 function go(href) {
-  closeLayers();
-  if (href === "theme:toggle") return toggleTheme();
-  if (href.startsWith("#")) { if (location.hash === href) route(); else location.hash = href; return; }
+  const sheet = !$("#flyout").hidden && sheetStep();
+  closeLayers(true);
+  if (href === "theme:toggle") { if (sheet) history.back(); return toggleTheme(); }
+  // from a phone's sheet the page picked takes the sheet's step, so Back returns to the page before it
+  if (href.startsWith("#")) { if (sheet) { history.replaceState(null, "", href); route(); } else if (location.hash === href) route(); else location.hash = href; return; }
   if (href.startsWith("detail:")) { const r = state.rows.find(x => keyOf(x) === href.slice(7)); if (r) return openDetail(r); }
   location.href = href;
 }
 function openFly(name, anchor, hover, keep) {
   const fly = $("#flyout");
+  if (hover && onPhone()) return;          // a phone has no pointer to rest: its menus open on a tap, as a sheet
   if (!keep && !fly.hidden && openFly.last === name && !hover) {
     if (openFly.hover) { openFly.hover = false; return; }         // a click on what the pointer opened: keep it open
-    fly.hidden = true; railActive(); return;
+    closeSheet(); return;
   }
-  openFly.last = name; railActive(name === "profile" ? null : name);
+  openFly.last = name; railActive(name === "profile" ? (onPhone() ? "profile" : null) : name);
   const cfg = CONFIG.flyouts[name], kids = [], here = location.hash;
   const link = (label, href) => h("button", { type: "button", class: "lnk" + (here === href || here === encodeURI(href) ? " on" : ""), onclick: () => go(href) }, label);
   if (cfg) { kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` })); for (const [g, links] of cfg.groups) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href))); }
@@ -369,9 +399,13 @@ function openFly(name, anchor, hover, keep) {
       can("page:purchase_lines") ? link("Purchase lines", "#purchase-lines") : null,         // every purchase line (GP, 28 Nov 2026)
       can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
       h("div", { class: "g" }, "Account"), profileExtras(),
-      h("button", { type: "button", class: "lnk", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
+      h("button", { type: "button", class: "lnk", "data-logout": "", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
   }
+  // on a phone the menu is a sheet with its own close button, and a step in the history (Back closes it)
+  if (onPhone()) kids.unshift(h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
+  const wasOpen = !fly.hidden;
   fill(fly, ...kids); fly.hidden = false;
+  if (onPhone() && !wasOpen && !sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
   if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
   openFly.hover = !!hover;
 }
@@ -390,6 +424,7 @@ function route() {
   else if (want && open && open.dataset.tab !== want) open.switchTo(want, true);
   if (route.page === hsh && (want || open)) return;            // only the popup changed
   route.page = hsh;
+  if (onPhone()) railOpen(false);          // a page picked on a phone: the panel folds away from over it
   const [id, ...rest] = hsh.split("/");
   document.querySelectorAll(".menu, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true;
   state.frame = null; state.library = null; state.supplier = id === "supplier" && rest.join("/") ? { key: rest.join("/"), data: state.supplier && state.supplier.key === rest.join("/") ? state.supplier.data : null } : null;
@@ -419,8 +454,11 @@ for (const p of Object.values(RP.pages)) if (!p.popup && !CONFIG.frames[p.id]) {
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), [section, title] = CONFIG.frames[id], inSection = CONFIG.sections[section] || [];
   const tabs = inSection.length ? h("div", { class: "tabs", role: "tablist" }, inSection.map(k => h("button", { type: "button", role: "tab", class: "tab" + (k === id ? " on" : ""), "aria-selected": String(k === id), onclick: () => { location.hash = "#" + k; } }, CONFIG.frames[k][1]))) : null;
+  // on a phone the section's pages are a drop-down with whole names, not a strip cut mid-word (web/phone.css shows one or the other)
+  const pick = inSection.length > 1 ? h("select", { class: "tabpick", "aria-label": (section || "Section") + ": pages", onchange: e => { location.hash = "#" + e.target.value; } },
+    inSection.map(k => h("option", { value: k, selected: k === id || null }, CONFIG.frames[k][1]))) : null;
   const head = h("div", { class: "framehead" }, h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), section ? ["\u00A0\u203A\u00A0", section] : null, "\u00A0\u203A\u00A0", h("span", {}, title)),
-    h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs), newCostButton()));
+    h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs, pick), newCostButton()));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
   if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) main.firstElementChild.replaceWith(head);
@@ -1478,7 +1516,7 @@ function openDrawer() {
 }
 
 addEventListener("keydown", e => {
-  if (e.key === "Escape") { const pop = document.querySelector(".scrim"); if (pop) { if (pop.dataset.popup) pop.close(); else pop.remove(); return; } closeLayers(); }
+  if (e.key === "Escape") { const pop = document.querySelector(".scrim"); if (pop) { if (pop.dataset.popup) pop.close(); else if (pop.classList.contains("pdlg") && history.state && history.state.rpPop) history.back(); else pop.remove(); return; } closeLayers(); }
   // Ctrl+F finds in the list when the list is what is in view; everywhere else it is the browser's own find
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !state.detail && !state.frame && !state.library && !state.supplier && !state.users && !document.querySelector(".scrim")) {
     const s = $("#search"); if (s && s.offsetParent) { e.preventDefault(); s.focus(); } }

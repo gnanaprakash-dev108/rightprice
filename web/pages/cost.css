@@ -100,7 +100,8 @@
 /* ---------- narrower */
 @container (max-width: 1000px) {
   .pg .cost-split { grid-template-columns: 1fr; height: auto; }
-  .pg .pane { overflow: visible; padding-right: 0; }
+  .pg .pane { overflow: visible; }
+  .pg .pane:not(.pane-in) { padding-right: 0; }          /* the form's card keeps its own padding, so its right edge shows */
   .pg .pie { grid-template-columns: 1fr; }
   .pg .pie-svg { max-width: 240px; margin: 0 auto; }
   .pg .treemap { aspect-ratio: 1 / 1 !important; }
