@@ -1436,7 +1436,7 @@ def history(code, frm=None, to=None):
     if grp is not None:
         g0 = groups[fab["fab_group_id"]]
         out["group"] = {k: grp[k] for k in ("code", "name", "purchases", "metres", "orders", "range", "mills", "should", "min_for_range",
-                                            "first", "last", "period", "purchases_all", "outside_period")}
+                                            "first", "last", "period", "purchases_all", "outside_period", "benchmark")}
         out["group"]["lines"] = grp["lines"]
         out["group"]["codes"] = len(grp["fabrics"])
         out["group"]["via"] = None if g0["id"] == gid else g0["code"]          # its own group was merged into this one

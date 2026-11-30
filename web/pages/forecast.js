@@ -64,9 +64,9 @@
         h("div", {}, p.run ? h("b", {}, `Training ${p.run.id}: ${day(p.run.finished_at)}, data through ${ml(p.run.data_through)}`) : h("b", {}, "No training yet"),
           h("div", { class: "sub", style: "margin:4px 0 0" }, st.training ? "A training is running in the background; this page shows the last one until it ends."
             : st.out_of_date ? "The data has changed since this training; a new one starts when data is kept." : p.run ? `Why: ${p.run.why}${p.run.asked_by ? ", " + p.run.asked_by : ""}.` : "Read and keep a source on Data sources: a training starts by itself.")),
-        can("do:yarn_data") ? h("button", { class: "btn", type: "button", disabled: st.training || null, onclick: async () => {
+        can("do:yarn_data") && (p.trained || st.training) ? h("button", { class: "btn", type: "button", disabled: st.training || null, onclick: async () => {
           try { await postJSON("/api/forecast/train", {}); toast("Training started in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
-        } }, st.training ? "Training…" : "Train again") : null),
+        } }, st.training ? "Training…" : p.trained ? "Train again" : "Train now") : null),
       st.runs.some(r => r.status === "failed") && st.runs[0].status === "failed" ? note(`The last training failed: ${st.runs[0].error || "it stopped"}`, "err") : null);
     if (st.training) {         // the training runs in the background: ask how it is going, and draw the page again once it ends
       const poll = async () => {
@@ -82,9 +82,20 @@
     const views = { forecast: () => forecastTab(p, body), sources: () => sourcesTab(body, ctx), mills: () => millsTab(body, ctx), report: () => reportTab(body), settings: () => settingsTab(body, ctx) };
     try { await views[tab](); } catch (e) { err(body, e); }
     return [...pageHead("Yarn forecast", "Yarn prices a year ahead, for budgeting: each yarn's history and forecast with its interval, the model used, its backtest against \"price stays as today\", and the data it rests on."),
-      note(p.note, "info"), p.caveats ? note(p.caveats, "info") : null, head, h("div", { style: "margin:16px 0" }, chips), body];
+      p.trained ? null : emptyState(p, st, ctx), note(p.note, "info"), p.caveats ? note(p.caveats, "info") : null, head, h("div", { style: "margin:16px 0" }, chips), body];
   });
 
+  // no training yet: say so plainly, and show no figure ahead (a flat line shown as a prediction misled: UI review, 30 Nov 2026)
+  function emptyState(p, st, ctx) {
+    return h("div", { class: "card yf-empty", role: "status" }, h("h2", {}, "No forecast yet — no model has been trained"),
+      h("p", { style: "margin:6px 0 0" }, "Nothing on this page is a prediction yet: the months ahead are left blank until a training has run. Today's rates are shown as they are. " +
+        (can("do:yarn_data") ? "Train the forecast now (it runs in the background), or read and keep a source on Data sources, which starts a training by itself." : "An admin starts a training (or keeps a source on Data sources, which starts one).")),
+      can("do:yarn_data") ? h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "button", disabled: st.training || null, onclick: async () => {
+        try { await postJSON("/api/forecast/train", {}); toast("Training started in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
+      } }, st.training ? "Training…" : "Train now")) : null);
+  }
+  const ahead = (p, y, f) => !p.trained ? "—" : f && f.rate !== null && f.rate !== undefined ? (y.today === null ? fmt(f.rate, 0) : rs(f.rate)) : "—";
+  const aheadSub = (p, y, f) => !p.trained ? "No forecast yet" : y.flat ? y.flat_label : ml((f || {}).month);
   function forecastTab(p, body) {
     const yarns = p.yarns;
     const pick = h("select", { id: "yf-yarn", "aria-label": "Yarn" }, yarns.map(y => h("option", { value: y.yarn }, y.yarn)));
@@ -96,22 +107,29 @@
       const unit = y.today === null ? (y.ref_unit || "") : "Rs/kg";
       fill(detail, h("div", { class: "grid g4" },
         stat("Today's rate", y.today === null ? (y.now_value ? fmt(y.now_value, 0) + " " + (y.ref_unit || "") : "—") : rs(y.today), y.today === null ? "the series' latest" : "the rate master: today's should-cost"),
-        stat("In 6 months", y.forecast[5] && y.forecast[5].rate !== null ? (y.today === null ? fmt(y.forecast[5].rate, 0) : rs(y.forecast[5].rate)) : "—", ml((y.forecast[5] || {}).month)),
-        stat("In 12 months", y.forecast[11] && y.forecast[11].rate !== null ? (y.today === null ? fmt(y.forecast[11].rate, 0) : rs(y.forecast[11].rate)) : "—", ml((y.forecast[11] || {}).month)),
+        stat("In 6 months", ahead(p, y, y.forecast[5]), aheadSub(p, y, y.forecast[5])),
+        stat("In 12 months", ahead(p, y, y.forecast[11]), aheadSub(p, y, y.forecast[11])),
         stat("Data through", ml(y.data_through), y.ref_source || "no series")),
-      h("div", { class: "card" }, h("h2", {}, y.model_label), h("p", { class: "sub", style: "margin:6px 0 0" }, y.why),
+      h("div", { class: "card" }, h("h2", {}, !p.trained ? p.no_forecast : y.flat ? y.flat_label : y.model_label),
+        p.trained && y.flat ? h("p", { class: "yf-flat", style: "margin:6px 0 0;font-weight:600" }, `No model beat "price stays as today" for ${y.yarn}, so its months ahead are today's rate, flat: they are not a prediction that the price will hold.`) : null,
+        h("p", { class: "sub", style: "margin:6px 0 0" }, y.why),
         h("p", { class: "sub", style: "margin:10px 0 0" }, h("b", {}, "Rests on: "), y.reference ? `${y.ref_label} (${y.ref_unit}), ${y.ref_source}; ${y.reference_why}. Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.` : `no series (scope: ${y.scope_name}).`),
         y.reference ? chart(hist, res ? res.forecast : [], y.ref_unit || "", y.ref_label) : null,
         y.reference ? h("p", { class: "sub", style: "margin:8px 0 0" }, "The solid line is the series as held; the dashed line its forecast; the shaded band the 95% interval (from the backtest's errors at each horizon).") : null),
       y.backtest ? h("div", { class: "card" }, h("h2", {}, "Backtest against the baseline"), h("p", { class: "sub", style: "margin:6px 0 12px" }, p.rule), modelTable(y.backtest, p.models)) : null,
-      h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead`), h("p", { class: "sub", style: "margin:6px 0 12px" }, y.today === null ? "In the series' own unit." : p.ref_rule),
-        dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "95% low", "95% high", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.lo, f.hi, f.ratio === null || f.ratio === undefined ? (f.why || "") : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })),
+      !p.trained ? null : h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead` + (y.flat ? ` (${y.flat_label.toLowerCase()})` : "")), h("p", { class: "sub", style: "margin:6px 0 12px" }, y.today === null ? "In the series' own unit." : p.ref_rule),
+        y.forecast.some(f => f.lo !== null && f.lo !== undefined)
+          ? dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "95% low", "95% high", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.lo, f.hi, f.ratio === null || f.ratio === undefined ? (f.why || "") : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })
+          : dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.ratio === null || f.ratio === undefined ? (f.why || "") : y.flat ? "flat: today's rate" : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })),
       y.candidates && y.candidates.length ? h("details", { class: "card" }, h("summary", {}, "The series this yarn could rest on, and why this one"),
         dataTable({ columns: ["Series", "Why it is close", "Used", "Why not"], rows: y.candidates.map(c => [c.series, c.why, c.used ? "yes" : "", c.note]) }, { label: "Candidates" })) : null);
     };
     pick.addEventListener("change", show);
-    const all = dataTable({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Data through", "Used", "Today Rs/kg", "In 6 months", "In 12 months"],
-      rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", ml(y.data_through), y.model === "naive" ? "Price stays as today" : y.model_label, y.today, (y.forecast[5] || {}).rate ?? null, (y.forecast[11] || {}).rate ?? null]) },
+    const all = p.trained ? dataTable({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Data through", "Used", "Today Rs/kg", "In 6 months", "In 12 months"],
+      rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", ml(y.data_through), y.flat ? y.flat_label : y.model_label, y.today, (y.forecast[5] || {}).rate ?? null, (y.forecast[11] || {}).rate ?? null]) },
+      { label: "Every yarn", filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } })
+      : dataTable({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Today Rs/kg", "Months ahead"],
+      rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", y.today, "No forecast yet"]) },
       { label: "Every yarn", filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } });
     fill(body, h("div", { class: "card" }, h("div", { class: "field", style: "max-width:360px" }, h("label", { for: "yf-yarn" }, "Yarn"), pick)), detail,
       h("div", { class: "card" }, h("h2", {}, "Every yarn of the yarn master"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a row to see it above."), all));
@@ -270,21 +288,29 @@
     const list = h("select", { id: "bg-list", multiple: true, size: "4" }, c.list_rows.map(r => h("option", { value: r.id }, `${r.code} · ${r.supplier || ""}`)));
     const out = h("div", { "aria-live": "polite" });
     if (arg) codes.value = decodeURIComponent(arg);
+    // the months shown are always the ones chosen: a change of either worked out again once a result is shown
+    for (const sel of [month, prev]) sel.addEventListener("change", () => { if (out.childElementCount) run(); });
     const run = async () => {
       fill(out, h("p", { class: "empty" }, "Working it out…"));
       try {
         const r = await (await postJSON("/api/budget", { month: month.value, previous: prev.value, codes: codes.value.split(/[\s,;]+/).filter(Boolean), group: group.value, list_ids: [...list.selectedOptions].map(o => o.value) })).json();
         const t = r.total;
         const pctTag = v => v === null || v === undefined ? "—" : h("span", { class: "tag " + (v > 0.05 ? "down" : v < -0.05 ? "up" : "flat") }, sgn(v) + "%");
-        fill(out, h("div", { class: "grid g4" }, stat(`Previous (${r.previous_label})`, t.previous === null ? "—" : rs(t.previous), "per metre, " + r.weighted),
-          stat("Current (today's rates)", t.current === null ? "—" : rs(t.current), t.from_previous_pct === null ? "" : `${sgn(t.from_previous_pct)}% from ${r.previous_label}`),
-          stat(`Predicted (${r.month_label})`, t.predicted === null ? "—" : rs(t.predicted), t.change_pct === undefined ? "" : `${sgn(t.change_pct)}% from today, all of it yarn`),
-          stat("With the mill cost sheets", t.with_sheets ? rs(t.with_sheets) : "—", t.with_sheets ? `${sgn(t.with_sheets_pct)}% from today` : "no mill input changed")),
+        const none = !!r.no_forecast, allFlat = !none && r.rows.length && t.flat === r.rows.length;
+        fill(out, none ? h("div", { class: "card yf-empty", role: "status" }, h("h2", {}, r.no_forecast.replace(": ", " — ")),
+            h("p", { style: "margin:6px 0 0" }, `So there is no predicted cost for ${r.month_label}: only the previous month and today's are worked out. ` + (can("do:yarn_data") ? "Train the forecast on Prices > Yarn forecast." : "An admin trains it on Prices > Yarn forecast."))) : null,
+          h("div", { class: "grid g4" }, stat(`Previous (${r.previous_label})`, t.previous === null ? "—" : rs(t.previous), t.previous_is_today ? "the same as today's: no dated yarn rate of that month" : "per metre, " + r.weighted),
+          stat("Current (today's rates)", t.current === null ? "—" : rs(t.current), t.previous_is_today ? "today's rates; the previous month could not be told apart" : t.from_previous_pct === null || t.from_previous_pct === undefined ? "" : `${sgn(t.from_previous_pct)}% from ${r.previous_label}`),
+          stat(`Predicted (${r.month_label})`, none || t.predicted === null ? "—" : rs(t.predicted), none ? "No forecast yet" : allFlat ? r.flat_label : t.change_pct === undefined ? "" : `${sgn(t.change_pct)}% from today, all of it yarn` + (t.flat ? `; ${t.flat} of ${r.rows.length} flat` : "")),
+          stat("With the mill cost sheets", t.with_sheets ? rs(t.with_sheets) : "—", t.with_sheets ? `${sgn(t.with_sheets_pct)}% from today` : !(r.sheets && r.sheets.length) ? "no mill cost sheet changes a mill cost input" : none ? "no forecast yet: this figure is the month ahead's, with the mill cost sheets' inputs" : "no mill input changed")),
+          r.previous_note ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.previous_label}: `), r.previous_note + ". Add dated yarn rates (Prices > Yarn prices) or keep a price series reaching back to it to tell the two apart.") : null,
+          !none && t.flat ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.flat_label}: `), allFlat ? `no model beat "price stays as today" for the yarns of these fabrics, so the predicted cost is today's cost. It is not a prediction that prices will hold.` : `${t.flat} of these ${r.rows.length} fabrics rest only on yarns for which no model beat "price stays as today"; their predicted cost is today's (marked flat in the table).`) : null,
           note(r.note, "info"), note(r.sheets_note, "info"),
-          r.run ? null : note("No training has been done: every yarn is at today's rate (price stays as today)."),
           h("div", { class: "card" }, h("h2", {}, `${r.rows.length} fabrics`),
+            none ? dataTable({ columns: ["Code", "Source", "Supplier", "Warp", "Weft", "Metres", `Previous (${r.previous_label})`, "Current", "Change from previous %"],
+              rows: r.rows.map(x => [x.code, x.source, x.supplier, x.warp, x.weft, x.metres, x.previous, x.current, x.previous_is_today ? "the same: no dated rate" : x.from_previous_pct]) }, { label: "Budget", filter: r.rows.length > 12, onRow: row => { const x = r.rows.find(y => y.code === row[0]); if (x) fill(rests, restsOn(x, r)); rests.scrollIntoView({ block: "nearest" }); } }) :
             dataTable({ columns: ["Code", "Source", "Supplier", "Warp", "Weft", "Metres", `Previous (${r.previous_label})`, "Current", `Predicted (${r.month_label})`, "Change %", "Of which yarn Rs/m", "With mill cost sheets", "Its change %"],
-              rows: r.rows.map(x => [x.code, x.source, x.supplier, x.warp, x.weft, x.metres, x.previous, x.current, x.predicted, x.change_pct, x.yarn_part, x.with_sheets ?? null, x.with_sheets_pct ?? null]) },
+              rows: r.rows.map(x => [x.code, x.source, x.supplier, x.warp, x.weft, x.metres, x.previous, x.current, x.flat ? `${fmt(x.predicted, 2)} (flat)` : x.predicted, x.change_pct, x.yarn_part, x.with_sheets ?? null, x.with_sheets_pct ?? null]) },
               { label: "Budget", filter: r.rows.length > 12, onRow: row => { const x = r.rows.find(y => y.code === row[0]); if (x) fill(rests, restsOn(x, r)); rests.scrollIntoView({ block: "nearest" }); } }),
             h("p", { class: "sub", style: "margin:8px 0 0" }, "Click a fabric to see the yarn prices each of its figures rests on."), rests),
           r.skipped.length ? h("details", { class: "card" }, h("summary", {}, `${r.skipped.length} not costed`), dataTable({ columns: ["Code", "Why"], rows: r.skipped.map(s => [s.code, s.why]) }, { label: "Not costed" })) : null);

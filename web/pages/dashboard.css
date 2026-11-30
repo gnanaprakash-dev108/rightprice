@@ -15,3 +15,6 @@
 .pg .wontable { width: 100%; }
 .pg .wontable td, .pg .wontable th { white-space: normal; padding: 9px 8px; }
 @container (max-width: 820px) { .pg .stack-row { grid-template-columns: 1fr; gap: 4px; } .pg .stack-note { text-align: left; } }
+
+/* the firm rupees by supplier (UI package B): each mill's link a 44 px target on a touch screen */
+@media (pointer: coarse) { .pg .firm-sup a { display: inline-block; padding: 12px 0; margin: -12px 0; } }

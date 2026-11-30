@@ -104,10 +104,11 @@ PERMISSIONS = [
     ("page:forecast", "Prices: yarn forecast, its data sources and backtest report, and the budget view (to look at)", "see the yarn forecast",
      "Unticked, Yarn forecast and Budget are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
-    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types", "edit rates", ""),
+    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types, and Right cost's \"Tool unsure\" thresholds", "edit rates", ""),
     ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
     ("do:upload", "Upload and change: mill sheets, Add to list, update or remove list rows, mill cost sheets", "upload or change the fabric list and mill cost sheets", ""),
-    ("do:record_steps", "Record and remove negotiation steps in the tracker", "record or remove negotiation steps", ""),
+    ("do:record_steps", "Record and remove negotiation steps in the tracker, and set a fabric's status and remarks in Right cost",
+     "record or remove negotiation steps, or change a fabric's status and remarks", ""),
     ("do:mark_seen", "Mark quote alerts seen for everyone, or bring them back", "mark quote alerts seen", ""),
     ("do:draft", "Draft messages to mills (e-mail and WhatsApp; nothing is sent)", "draft messages to mills", ""),
     ("do:upload_purchases", "Upload purchase-order files, load the one that came with the code, and settle what a file and the purchase "
@@ -156,7 +157,10 @@ ROUTES = {
     "GET /api/costs": "page:rightcost",
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
-    "GET /api/suppliers": "page:rightcost",
+    "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
+    "GET /api/app-settings": "page:prices",             # the trust flag's thresholds (Prices > Calculation settings)
+    "GET /api/item-status/log": "page:rightcost",
+    "GET /api/suppliers": "page:dashboard",             # the Dashboard's firm rupees above the range by supplier (the Suppliers tab works them out from /api/costs)
     "GET /api/supplier": "page:rightcost",
     "GET /api/alerts": ("page:rightcost", "page:dashboard"),         # the Dashboard shows the alerts first
     "POST /api/cost": ("page:cost", "page:rightcost"),               # Right cost's Costing and Negotiation tabs cost the fabric
@@ -195,6 +199,8 @@ ROUTES = {
     "POST /api/costsheet/remove": "do:upload",
     "POST /api/negotiations/event": "do:record_steps",
     "POST /api/negotiations/remove": "do:record_steps",
+    "POST /api/item-status": "do:record_steps",
+    "POST /api/app-settings": "do:edit_rates",          # an admin or a rates editor
     "POST /api/alerts/seen": "do:mark_seen",
     "POST /api/draft": "do:draft",
     "POST /api/users/add": "do:manage_users",
@@ -257,16 +263,18 @@ ROUTES = {
 # check_server.py compares this with the addresses each page's code calls, both ways, and checks that each page's
 # permission opens every address on its list, so unticking another page cannot break it.
 PAGE_USES = {
-    "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary"],
+    "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary", "GET /api/suppliers"],
     "page:pilot": ["GET /api/meta", "GET /api/pilot"],
     "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier",
+                       "GET /api/item-status", "GET /api/item-status/log",
                        "POST /api/costs/download", "GET /api/purchases/history"],         # stage 2: the price popup (web/purchases.js)
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list"],     # Create cost and Compare
     "page:list": ["GET /api/meta", "POST /api/list", "POST /api/list/download", "GET /api/template"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
-                    "GET /api/fx-rates"],                                           # Prices > Exchange rates (GP, 28 Nov 2026)
+                    "GET /api/fx-rates",                                            # Prices > Exchange rates (GP, 28 Nov 2026)
+                    "GET /api/app-settings"],                                       # Calculation settings: the trust flag's thresholds
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
@@ -294,8 +302,9 @@ ASSISTANT_NOTE = ("The MCP token: one fixed role with the Admin role's permissio
                   "price service, as its key is never given in a chat). Each tool goes through "
                   "the permission of the screen's address it mirrors, and every change is recorded as \"AI assistant\". It is "
                   "not changed here: it is switched on and off by the app setting RIGHTPRICE_MCP_TOKEN.")
-MARKS_NOTE = ("Each person's own marks (Status and Remarks in Right cost, saved searches, Library lists) are still kept in "
-              "their own browser, as before; they are not shared and not part of these permissions.")
+MARKS_NOTE = ("Status and Remarks in Right cost are kept on the server (everyone sees the same; changing them needs "
+              "\"Record and remove negotiation steps\"). Each person's own marks (saved searches, Library lists) are still kept "
+              "in their own browser, as before; they are not shared and not part of these permissions.")
 OFF_WORDS = ("Permissions are off: everyone signed in may use everything. They are switched on by the app setting "
              f"{ADMINS_ENV} (the first admins' sign-in addresses).")
 FILES_WORDS = (f"Permissions are on (the app setting {ADMINS_ENV}), but RightPrice is keeping its data in files, which cannot "

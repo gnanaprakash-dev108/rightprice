@@ -258,6 +258,11 @@ def _history(series_keys):
     return yarn_data.month_values(data_yarn.points(series=series_keys))
 
 
+# what the page and the budget say where there is no prediction to show (UI review, 30 Nov 2026)
+NO_FORECAST = "No forecast yet: no model has been trained"
+FLAT_LABEL = "No better than today's price: shown flat"
+
+
 def yarn_view(run=None):
     """Each yarn of the yarn master (and raw cotton): its fibre and scope, the series it rests on and why, the model used
     (or 'price stays as today', with why), its backtest against the baseline, and its rate for each of the 12 months
@@ -287,12 +292,16 @@ def yarn_view(run=None):
         item = {"yarn": key, "fibre": fibre, "scope": scope, "scope_name": yarn_data.SCOPES[scope][0], "site": site, "today": rate,
                 "basis": basis, "reference": ref, "reference_why": why, "candidates": said, "unit": "Rs/kg" if rate is not None else None}
         if rs is None:
+            # no training yet: no figure ahead at all (a flat line shown as a prediction misled: the UI review of 30 Nov
+            # 2026); after a training, a yarn with no series of its own is shown flat, and says so (flat_label)
             item.update(model="naive", model_label=fc.MODEL_LABEL["naive"],
                         why=("Price stays as today: " + ("no series of its own in this scope holds 24 months or more"
                                                          if cands else "no public series follows this yarn (no free monthly history was found)")
                              + ("" if run else "; and no training has been done yet")),
-                        forecast=[{"month": _add(now, k), "rate": rate, "lo": None, "hi": None, "ratio": 1.0} for k in range(1, 13)] if rate else [],
-                        backtest=None, data_through=None, ref_label=None, ref_unit=None, ref_source=None)
+                        forecast=([{"month": _add(now, k), "rate": rate, "lo": None, "hi": None, "ratio": 1.0} for k in range(1, 13)] if run else
+                                  [{"month": _add(now, k), "rate": None, "lo": None, "hi": None, "ratio": None, "why": NO_FORECAST} for k in range(1, 13)]) if rate else [],
+                        backtest=None, data_through=None, ref_label=None, ref_unit=None, ref_source=None,
+                        trained=bool(run), flat=bool(run), flat_label=FLAT_LABEL if run else None)
             rows.append(item)
             continue
         h = hist.get(ref, {})
@@ -316,6 +325,7 @@ def yarn_view(run=None):
                         "series_value": v[0], "kind": v[1]})
         item["forecast"] = fcs
         item["now_value"] = base and base[0]
+        item.update(trained=True, flat=rs["chosen"] == "naive", flat_label=FLAT_LABEL if rs["chosen"] == "naive" else None)
         rows.append(item)
     return rows
 
@@ -329,13 +339,14 @@ def page():
     series = [{k: v for k, v in s.items() if k != "forecast"} for s in (res.get("series") or {}).values()]
     return {"run": run and {k: run[k] for k in ("id", "finished_at", "started_at", "data_through", "why", "asked_by", "settings")},
             "status": st, "rule": fc.RULE, "ref_rule": REF_RULE, "models": fc.MODEL_LABEL, "this_month": _this_month(),
+            "trained": bool(run), "no_forecast": None if run else NO_FORECAST, "flat_label": FLAT_LABEL,
             "yarns": yarn_view(run) if run else yarn_view({}), "series": sorted(series, key=lambda s: s["label"]),
             "too_short": res.get("too_short") or [], "origins": res.get("origins"), "backtest_from": res.get("backtest_from"),
             "drivers": res.get("drivers"), "features": res.get("features"), "seconds": res.get("seconds"),
             "caveats": ("Two limits of the backtest, said plainly: the wholesale price index's recent months are provisional and "
                         "revised later, and the backtest uses the index as revised now, not as it was first published; and GP's rule "
                         "picks a model from the same backtest that measures it (with four models the chance of one passing by luck "
-                        "is small, and none passes today)."),
+                        "is small)."),
             "note": ("A forecast never changes a rate or a verdict: it shows only on this page and the Budget view. Today's "
                      "should-cost follows each fibre's scope where the scope holds a price in rupees a kilo (our mills' prices, "
                      "a price site's; GP, 29 Nov 2026), else the rate master's rate; the rate master itself is never changed.")}
@@ -417,40 +428,41 @@ def budget(payload: dict):
         y = yarns.get(key)
         today = y["today"]
         if at == now:
-            return today, f"{key}: today's rate Rs {today:,.2f} ({y['basis']})"
+            return today, f"{key}: today's rate Rs {today:,.2f} ({y['basis']})", "today"
         if at > now:
             f = next((x for x in y["forecast"] if x["month"] == at), None)
             if not f or f.get("rate") is None:
-                return today, f"{key}: today's rate Rs {today:,.2f}; " + ((f or {}).get("why") or "no forecast for that month")
+                return today, f"{key}: today's rate Rs {today:,.2f}; " + ((f or {}).get("why") or "no forecast for that month"), "none"
             ref = f"{y['ref_label']} (data through {masters.month_label(y['data_through'])})" if y["reference"] else "no series"
             iv = f", 95% interval Rs {f['lo']:,.2f} to {f['hi']:,.2f}" if f.get("lo") is not None else ""
             return f["rate"], (f"{key}: Rs {f['rate']:,.2f} = today's Rs {today:,.2f} x {f['ratio']:.4f}, the movement of {ref}, "
                                f"{y['model_label'].lower()}; {y['scope_name']}{iv}" if y["reference"] else
-                               f"{key}: Rs {today:,.2f}, {y['why']}")
+                               f"{key}: Rs {today:,.2f}, {y['why']}"), "flat" if y.get("flat") else "forecast"
         hit = (dated.get(key) or {}).get(at)
         if hit:
-            return float(hit["rate"]), f"{key}: dated rate of {masters.month_label(at)} Rs {float(hit['rate']):,.2f} ({hit['basis']})"
+            return float(hit["rate"]), f"{key}: dated rate of {masters.month_label(at)} Rs {float(hit['rate']):,.2f} ({hit['basis']})", "dated"
         rs = res.get(y["reference"]) if y["reference"] else None
         h = hist.get(y["reference"], {})
         a, b = _value_at(rs, h, at), _value_at(rs, h, now)
         if rs and a and b and min(h) <= at:
             r = today * a[0] / b[0]
             return r, (f"{key}: Rs {r:,.2f} = today's Rs {today:,.2f} x {a[0] / b[0]:.4f}, the movement of {y['ref_label']} from "
-                       f"{masters.month_label(at)} to this month (no dated rate of that month)")
-        return today, f"{key}: today's rate Rs {today:,.2f} (no dated rate of {masters.month_label(at)} and no series reaching back to it)"
+                       f"{masters.month_label(at)} to this month (no dated rate of that month)"), "series"
+        return today, f"{key}: today's rate Rs {today:,.2f} (no dated rate of {masters.month_label(at)} and no series reaching back to it)", "today"
 
     def cost_on(f, at, mm):
         ch = dict(f["choices"] or {})
         keys = [k for k in (ch.get("Warp yarn"), ch.get("Weft yarn")) if k in yarns]
-        table, words = {}, []
+        table, words, kinds = {}, [], set()
         for k in dict.fromkeys(keys):
-            r, w = rate_of(k, at)
+            r, w, kind = rate_of(k, at)
             table[k] = {at: {"rate": r, "basis": w}}
             words.append(w)
+            kinds.add(kind)
         for side in ("Warp", "Weft"):
             if ch.get(f"{side} yarn price override"):
                 words.append(f"{side} yarn: a typed price of Rs {ch[f'{side} yarn price override']} (kept as typed)")
-        return masters.cost(ch, mm, on=at + "-01", dated=table)["total_per_m"], words
+        return masters.cost(ch, mm, on=at + "-01", dated=table)["total_per_m"], words, kinds
 
     m_sheet, sheet_log = _sheet_masters(m)
     out, skipped = [], []
@@ -459,9 +471,9 @@ def budget(payload: dict):
             skipped.append({"code": f["code"], "why": "not costed (no construction)"})
             continue
         try:
-            p_cost, p_words = cost_on(f, prev, m)
-            c_cost, c_words = cost_on(f, now, m)
-            n_cost, n_words = cost_on(f, month, m)
+            p_cost, p_words, p_kinds = cost_on(f, prev, m)
+            c_cost, c_words, _ = cost_on(f, now, m)
+            n_cost, n_words, n_kinds = cost_on(f, month, m)
             s_cost = cost_on(f, month, m_sheet)[0] if m_sheet is not None else None
         except Exception as e:
             skipped.append({"code": f["code"], "why": f"not costed on today's lists: {e}"})
@@ -471,8 +483,12 @@ def budget(payload: dict):
                "weft": (f["choices"] or {}).get("Weft yarn"), "previous": round(p_cost, 2), "current": round(c_cost, 2),
                "predicted": round(n_cost, 2), "change_pct": round((n_cost / c_cost - 1) * 100, 2),
                "from_previous_pct": round((c_cost / p_cost - 1) * 100, 2), "yarn_part": round(n_cost - c_cost, 2),
-               "rests_on": {"previous": p_words, "current": c_words, "predicted": n_words}}
-        if s_cost is not None:
+               "rests_on": {"previous": p_words, "current": c_words, "predicted": n_words},
+               # said in the main text (UI review, 30 Nov 2026): a figure that is today's only because nothing else exists
+               "previous_is_today": p_kinds <= {"today"}, "flat": bool(n_kinds) and n_kinds <= {"flat", "today"}}
+        if run is None:         # no training: no figure ahead (the month ahead would only repeat today's)
+            row.update(predicted=None, change_pct=None, yarn_part=None, rests_on=dict(row["rests_on"], predicted=[NO_FORECAST]), flat=False)
+        if s_cost is not None and run is not None:
             row.update(with_sheets=round(s_cost, 2), with_sheets_pct=round((s_cost / c_cost - 1) * 100, 2),
                        sheets_part=round(s_cost - n_cost, 2))
         out.append(row)
@@ -482,12 +498,18 @@ def budget(payload: dict):
         mt = sum(x for _, x in w)
         return round(sum(v * x for v, x in w) / mt, 2) if mt else (round(sum(v for v, _ in w) / len(w), 2) if w else None)
     tot = {c: total(c) for c in ("previous", "current", "predicted", "with_sheets")}
+    tot["previous_is_today"] = bool(out) and all(r["previous_is_today"] for r in out)
+    tot["flat"] = sum(1 for r in out if r["flat"])
     if tot["current"]:
-        tot["change_pct"] = round((tot["predicted"] / tot["current"] - 1) * 100, 2)
+        if tot["predicted"] is not None:
+            tot["change_pct"] = round((tot["predicted"] / tot["current"] - 1) * 100, 2)
         tot["from_previous_pct"] = round((tot["current"] / tot["previous"] - 1) * 100, 2) if tot["previous"] else None
         tot["with_sheets_pct"] = round((tot["with_sheets"] / tot["current"] - 1) * 100, 2) if tot["with_sheets"] else None
     return {"month": month, "month_label": masters.month_label(month), "previous": prev, "previous_label": masters.month_label(prev),
-            "this_month": now, "rows": out, "skipped": skipped, "total": tot,
+            "this_month": now, "rows": out, "skipped": skipped, "total": tot, "no_forecast": None if run else NO_FORECAST,
+            "flat_label": FLAT_LABEL,
+            "previous_note": (f"The same as today's: there is no dated yarn rate of {masters.month_label(prev)} and no price series "
+                              "reaching back to it, so the previous month is costed on today's rates" if tot["previous_is_today"] else None),
             "weighted": "by metres" if any(r["metres"] for r in out) else "a plain average (no metres)",
             "sheets": sheet_log, "sheets_note": ("With the latest mill cost sheets' inputs: their drafts (the middle of the mills' "
                                                  "figures where they differ from the rate master), yarn rates left out, applied "

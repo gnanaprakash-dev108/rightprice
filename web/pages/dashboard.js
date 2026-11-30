@@ -69,7 +69,8 @@
         box.hidden = !a.count && !a.seen; box.classList.toggle("quiet", !a.count);
         if (!a.count) { box.replaceChildren(h("p", { class: "sub", style: "margin:0" }, `No quote alerts to look at. ${plural(a.seen, "alert")} marked seen. `, marks ? h("button", { type: "button", class: "linkish", onclick: () => seen({ restore: true }) }, "Bring them back") : null)); return; }
         const kinds = Object.entries(a.by_kind).filter(([, n]) => n).map(([k, n]) => `${n} ${a.kinds[k].toLowerCase()}`).join("; ");
-        const money = [a.above_rows ? `Rs ${fmt(a.above_money, 0)} is quoted above the usual ranges on ${plural(a.above_rows, "row")}.` : null,
+        const money = [a.above_rows ? `Rs ${fmt(a.above_money, 0)} is quoted above the usual ranges on ${plural(a.above_rows, "row")} the tool is sure of.` : null,
+          a.above_unsure_rows ? `Apart, and not in that figure: Rs ${fmt(a.above_unsure_money, 0)} above the ranges on ${plural(a.above_unsure_rows, "row")} the tool is unsure of (a placeholder rate could change the advice: ask the mill for its charge first).` : null,
           a.sums_rows ? `On ${plural(a.sums_rows, "row")} the mills' own sums come to Rs ${fmt(a.sums_money, 0)} less than they ask` + (a.above_rows ? " (largely the same rupees seen another way: do not add the two)." : ".") : null,
           a.no_quantity ? `${plural(a.no_quantity, "flagged row")} with no quantity ${a.no_quantity === 1 ? "is" : "are"} in neither figure.` : null,
           a.repeat_rows ? `${plural(a.repeat_rows, "row")} repeating another order ${a.repeat_rows === 1 ? "is" : "are"} in neither figure either: if one is a real second order, its rupees are on its own line below.` : null].filter(Boolean).join(" ");
@@ -165,13 +166,30 @@
     const unsure = p ? p.suppliers.filter(s => s.gap > 5 && s.trust === "weak").sort((a, b) => b.gap - a.gap) : [];
     const above = firm.map(s => `${s.supplier} ${pctSigned(s.gap)} on ${s.fabrics} fabrics`).join(", ");
     const qty = p ? p.quantity.filter(x => x.paid).map(x => `${x.band}: Rs ${fmt(x.paid, 0)}`).join("; ") : "";
+    // the firm rupees above the range by supplier, purchases only (rules/supplier.py), the unsure ones apart
+    const firmSlot = h("span", { class: "firm-sup" }, "working them out\u2026");
+    const fillFirm = async (tries = 0) => {
+      try {
+        const d = await getJSON("/api/suppliers");
+        if (!d.ready && tries < 60) {
+          firmSlot.textContent = `(the purchase-order verdicts are still being worked out after the server's start, about a minute; this fills in by itself${tries ? `, ${tries * 3} s so far` : ""}).`;
+          setTimeout(() => fillFirm(tries + 1), 3000); return;
+        }
+        const top = d.suppliers.filter(x => x.bought_above_range > 0 || x.bought_above_range_unsure > 0).sort((a, b) => b.bought_above_range - a.bought_above_range || b.bought_above_range_unsure - a.bought_above_range_unsure);
+        const link = x => h("a", { href: "#supplier/" + encodeURIComponent(x.key) }, x.name);
+        firmSlot.replaceChildren(...(top.length ? top.flatMap((x, i) => [i ? "; " : "", link(x), ` Rs ${fmt(x.bought_above_range, 0)} on ${x.bought_push} Push ${x.bought_push === 1 ? "fabric" : "fabrics"}`,
+          x.bought_push_unsure ? ` (apart: Rs ${fmt(x.bought_above_range_unsure, 0)} on ${x.bought_push_unsure} Push the tool is unsure of)` : ""]).concat(["."]) : ["none."]));
+      } catch (e) { firmSlot.textContent = "could not be read (" + e.message + ")."; }
+    };
+    fillFirm();
     const items = [
       ["What should this fabric cost, and how sure is the figure?", `Cost it on Create cost, or load the mill's sheet under Bulk upload. ${p ? `Across ${fmt(p.fabrics, 0)} of your cotton purchases the should-cost lands within 10% of the price paid for ${pct(p.within10, 0)} of fabrics, with a median gap of ${pctSigned(p.median_gap)}.` : ""} What counts as in line depends on the fabric type: the negotiation brief uses the range where half your past purchases of that type were priced (panel 1, middle half), kept between 5% and 10% either way.`],
       ["The mill says yarn has gone up. How much should the fabric go up?", `Not by the same percentage. On the reference shirting 5% on yarn is about ${(share * 5).toFixed(1)}% on the fabric, and each Rs 10 a kilo is ${rs(ref.warp_per_10 + ref.weft_per_10)} a metre for warp and weft together. Ask which count went up, from what rate to what, and on what date; then move that yarn in “If yarn prices move”.`],
       ["What is the base price, for which construction, and what do I pay for each extra end and pick?", "Ask for the standard EPI and PPI behind the base price. On MU Arc's rate card an extra end is Rs 0.60 and an extra pick Rs 0.90 (Rs 1.00 above 90 picks); on their sheet the base for 40s yarn dyed twill is Rs 164 at 122 × 76. Other mills will have their own figures: ask for them in the same form. The list under Bulk upload checks every row of a mill's sheet: base plus upcharges must equal the price."],
       ["Am I paying for a small order, or missing a volume discount?", `MU Arc's rate card adds ${small || "a percentage"} for yarn dyed lots below 800 m, and takes off ${disc || "a few rupees"} a metre for volume. The card gives no volume discount on its basic 40s quality, split deliveries or end-of-season orders. ${qty ? `Your median price paid by order size: ${qty}.` : ""} Ask whether lots of the same fabric code can be clubbed to reach the next band.`],
       ["Which finish, print and dobby charges are in the price?", `Ask for each as its own line. MU Arc's card: rotary print Rs ${ins.card.print.Rotary}, digital Rs ${ins.card.print.Digital} a metre; dobby 9 to 12 shafts Rs 8, 13 and above Rs 10, top beam Rs 10; ETI or Easy Care Rs 4, liquid ammonia Rs 10. A charge with no process behind it is the first to challenge.`],
-      ["Which suppliers are above should-cost?", (above ? `More than 5% above should-cost, where the tool fits well: ${above}.` : "No supplier is more than 5% above should-cost on fabrics where the tool fits well.") + (unsure.length ? ` Also above, but the tool fits this supplier's own fabrics poorly, so ask for the break-up before raising it: ${unsure.map(s => `${s.supplier} ${pctSigned(s.gap)} (mostly ${s.mostly}; the tool is within 10% on ${pct(s.within10, 0)} of its fabrics)`).join(", ")}.` : "") + " Panel 5 has every supplier."],
+      ["Which suppliers are above should-cost?", [h("span", {}, "Rupees paid above the range against should-cost, on Push verdicts the tool is sure of (as on each supplier's page): "), firmSlot,
+        h("span", {}, " On the median fabric: " + (above ? `more than 5% above should-cost, where the tool fits well: ${above}.` : "no supplier's median fabric is more than 5% above should-cost where the tool fits well (a few fabrics can still be far above: the rupees above count those).") + (unsure.length ? ` On the median fabric also above, but the tool fits this supplier's fabrics poorly overall, so ask for the break-up before raising the median (its single Push rows the tool is sure of are still counted in the rupees above): ${unsure.map(s => `${s.supplier} ${pctSigned(s.gap)} (mostly ${s.mostly}; the tool is within 10% on ${pct(s.within10, 0)} of its fabrics)`).join(", ")}.` : "") + " Panel 5 has every supplier.")]],
       ["What break-up should I ask the mill for?", "Yarn count and rate per kilo for warp and weft; wastage per cent; weaving charge per pick; dyeing per kilo; finish; process loss; overhead and margin. With those seven the gap between the quote and the should-cost can be put on one line, instead of argued as a total."],
       ["Is there a financing charge in the price?", "The mill's sheet carries an early-payment column (C2FO at 2.84%). Compare ex-mill prices, not the financed ones, and decide the payment terms separately."],
       ["Where is the tool's figure weak, so I do not push on the wrong point?", `${ins.placeholders} rates are placeholders, mostly finishes; the cost view says so whenever one is used. Yarn dyed plain is over-costed by about 10% (most of it is in Amsler or slub yarn), and printed twill and plain by more. Poly cotton and linen run on placeholder yarn rates. On those, ask for the break-up before quoting a number.`],
