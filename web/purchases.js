@@ -26,9 +26,13 @@
   const wide = el => ({ wide: true, el });
   const groupLink = code => may("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { closePopups(); location.hash = "#group/" + encodeURIComponent(code); } }, code) : code;
   const codeLink = code => h("button", { type: "button", class: "code", title: "Price over time for this code", onclick: () => openHistory(code) }, code);
-  const closePopups = () => document.querySelectorAll(".scrim.pdlg").forEach(e => e.remove());
+  const closePopups = () => { document.querySelectorAll(".scrim.pdlg").forEach(e => e.remove()); tip.hidden = true; };
+  addEventListener("hashchange", () => closePopups());          // Back, or a link: the price popup goes with the page it was over
   const millLink = (name, key) => (state.rows || []).some(r => r.mill === key) ? h("button", { type: "button", class: "code", onclick: () => { closePopups(); location.hash = "#supplier/" + encodeURIComponent(key); } }, name) : name;
   const needsDb = msg => /kept in the database/.test(msg || "");
+  // a page's explanation and its filters fold on a phone (web/phone.js); on a computer they are as they were
+  const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
+  const folded = (label, body) => typeof RPPhone !== "undefined" ? RPPhone.fold(label, body) : body;
 
   // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
   // series: [{key, name, cls}] in a fixed order; points: [{date, price, metres, series, text}]; band: {lower, upper, label};
@@ -67,14 +71,31 @@
       const dots = {};
       for (const p of o.points) { const key = p.series + "|" + p.date + "|" + p.price + "|" + (p.inside === false ? "out" : "in"); (dots[key] = dots[key] || Object.assign({ n: 0, metres: 0, texts: [] }, p)).n++; dots[key].metres += p.metres || 0; dots[key].texts.push(p.text); }
       const order = o.series.map(x => x.key);
-      for (const p of Object.values(dots).sort((a, b) => order.indexOf(b.series) - order.indexOf(a.series))) {
-        const ser = o.series.find(x => x.key === p.series) || {}, cx = X(t(p.date)), cy = Y(p.price);
+      const drawn = Object.values(dots).sort((a, b) => order.indexOf(b.series) - order.indexOf(a.series)).map(p => Object.assign(p, { cx: X(t(p.date)), cy: Y(p.price),
+        words: `${day(p.date)} · Rs ${n2(p.price)} · ${n0(p.metres)} m` + (p.n > 1 ? ` (${p.n} lines)` : "") + " · " + [...new Set(p.texts)].slice(0, 3).join("; ") + (p.inside === false ? " · outside the period chosen" : "") }));
+      // points that sit on one another (within 7 px): one pile, that says how many purchases it holds (package C, 30 Nov 2026)
+      const piles = [];
+      for (const p of drawn) { const near = piles.find(q => Math.hypot(q.cx - p.cx, q.cy - p.cy) < 7); if (near) { near.dots.push(p); near.n += p.n; } else piles.push({ cx: p.cx, cy: p.cy, n: p.n, dots: [p] }); }
+      const pileOf = p => piles.find(q => q.dots.includes(p));
+      const pileWords = q => q.dots.length === 1 ? q.dots[0].words : `${q.n} purchases here:\n` + q.dots.slice(0, 8).map(d => d.words).join("\n") + (q.dots.length > 8 ? `\n… and ${q.dots.length - 8} more (in the table below)` : "");
+      for (const p of drawn) {
+        const ser = o.series.find(x => x.key === p.series) || {}, cx = p.cx, cy = p.cy;
         const g = el("g", { class: "pt" + (p.inside === false ? " out" : "") }, el("circle", { cx, cy, r: ser.big ? 5.5 : 4.5, class: "dotm " + (ser.cls || "") }), el("circle", { cx, cy, r: 10, class: "hit" }));
-        const words = `${day(p.date)} · Rs ${n2(p.price)} · ${n0(p.metres)} m` + (p.n > 1 ? ` (${p.n} lines)` : "") + " · " + [...new Set(p.texts)].slice(0, 3).join("; ") + (p.inside === false ? " · outside the period chosen" : "");
-        g.addEventListener("mouseenter", ev => { tip.textContent = words; tip.hidden = false; tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; });
-        g.addEventListener("mouseleave", () => { tip.hidden = true; });
+        g.addEventListener("mouseenter", ev => { tip.classList.remove("tapped"); tip.textContent = p.words; tip.hidden = false; tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; });
+        g.addEventListener("mouseleave", () => { if (!tip.classList.contains("tapped")) tip.hidden = true; });
+        // a tap (a phone has no pointer to rest on a point): the value of the point, or of every purchase in its pile
+        g.addEventListener("click", ev => {
+          ev.stopPropagation();
+          const r = g.getBoundingClientRect();
+          tip.classList.add("tapped"); tip.style.whiteSpace = "pre-line"; tip.textContent = pileWords(pileOf(p)); tip.hidden = false;
+          tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8)) + "px";
+          tip.style.top = (r.top - tip.offsetHeight - 8 > 8 ? r.top - tip.offsetHeight - 8 : r.bottom + 8) + "px";
+          const off = e2 => { if (!g.contains(e2.target)) { tip.hidden = true; tip.classList.remove("tapped"); tip.style.whiteSpace = ""; removeEventListener("pointerdown", off, true); } };
+          setTimeout(() => addEventListener("pointerdown", off, true), 0);
+        });
         s.append(g);
       }
+      for (const q of piles) if (q.n > 1) s.append(el("text", { x: q.cx + 7, y: q.cy - 7, class: "pcount" }, "×" + q.n));
       // labels of the lines, on the right, inside the plot; kept apart if two are close
       let lastY = -99;
       for (const k of (o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
@@ -377,8 +398,8 @@
     };
     const c = d.counts;
     fillP(main, top, h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Fab groups")),
-      h("p", { class: "muted" }, `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes (the same construction in any colour, across mills), from ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ".",
-        " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null),
+      about(h("p", { class: "muted" }, `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes (the same construction in any colour, across mills), from ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ".",
+        " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)),
       h("div", { class: "toolbar" }, search, h("button", { type: "button", class: "btn line", onclick: () => { list.q = search.value; list.shown = 100; render(); } }, "Search"), h("span", { class: "count" }, `${n0(rows.length)} ${rows.length === 1 ? "group" : "groups"}`)),
       rows.length ? table(["Fab group", "Construction", "Codes", "Purchases", "Metres", "Median Rs/m, last 12 months", "Last bought"],
         rows.slice(0, list.shown).map(g => [groupLink(g.code), wide(g.name), n0(g.codes), n0(g.purchases), n0(g.metres), g.median === null ? "" : n2(g.median), day(g.last)]), [2, 3, 4, 5]) : h("div", { class: "empty" }, c.groups ? "No group matches." : "No Fab groups yet: load a purchase file first."),
@@ -621,8 +642,9 @@
     // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
     const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
     const rs = r => noPrice(r) ? "" : r.price_rs === null ? h("span", { class: "muted", title: r.rate_why || "" }, r.rate_why ? "no rate yet" : "") : n2(r.price_rs);
-    fillP(main, top, title, h("p", { class: "muted" }, d.note),
-      bar,
+    const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
+    fillP(main, top, title, about(h("p", { class: "muted" }, d.note)),
+      folded(`Filters (${active})`, bar),
       h("div", { class: "toolbar" }, h("span", { class: "count" }, `${n0(d.total)} ${d.total === 1 ? "line" : "lines"} of ${n0(fc.total)}` + (d.pages > 1 ? ` · page ${d.page} of ${n0(d.pages)}` : "")),
         d.total && d.total <= d.excel_max ? h("a", { class: "btn line", href: "/api/purchases/lines/download?" + plQuery(), download: "" }, "Download Excel (what is filtered)") : h("span", { class: "muted" }, d.total ? "Too many lines for one Excel sheet: filter by month or order type first" : "")),
       d.rows.length ? table(["Date", "Order", "Fabric code", "Mill", "SAP type", "Order type", "Sourcing", "Quantity", "Price", "Rate", "Price Rs", "Value Rs", "Counts", "Fab group", "Construction"],

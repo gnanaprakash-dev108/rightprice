@@ -1,0 +1,98 @@
+/* Phones and touch screens (package C, 30 Nov 2026), for every page; its look is web/phone.css. Loaded after
+   web/offline.js and before the pages; it only reads what the pages draw, and never changes a figure:
+   - "Rs" and its figure are kept on one line wherever they are written (a span that does not wrap);
+   - on a phone a big figure in a tile is said short in the Indian way (Rs 52.1 lakh, Rs 28.6 cr), the full figure in
+     its title and a tap away;
+   - on a touch screen a tap anywhere in a row's tick-box cell ticks it (the box itself is 16 px);
+   - RPPhone.about(text) and RPPhone.fold(label, body) give a page its "About this page" and "Filters (n)" folds: open
+     on a computer, folded on a phone. */
+"use strict";
+window.RPPhone = (function () {
+  const PHONE = "(max-width: 600px), (max-height: 500px)";
+  const phone = () => matchMedia(PHONE).matches;
+  const touch = () => matchMedia("(pointer: coarse)").matches;
+
+  // ---------------------------------------------------------------- folds
+  function button(label, body) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = body.classList.contains("about-txt") ? "about-btn" : "fold-btn"; b.textContent = label;
+    b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", () => { const open = !body.classList.contains("open"); body.classList.toggle("open", open); b.setAttribute("aria-expanded", String(open)); });
+    return b;
+  }
+  // the page's explanation, behind "About this page" on a phone; the same paragraph as before on a computer
+  function about(p) { p.classList.add("about-txt"); return [button("About this page", p), p]; }
+  // a part of a page (the filters) behind a button on a phone
+  function fold(label, body) { body.classList.add("fold-body"); return [button(label, body), body]; }
+
+  // ---------------------------------------------------------------- figures
+  const MONEY = /(?:−|-)?Rs\s[0-9][0-9,]*(?:\.[0-9]+)?(?:\s(?:lakh|cr|crore)\b)?/g;
+  const SKIP = new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "SELECT", "OPTION", "BUTTON"]);
+  function moneyIn(root) {
+    // every "Rs 1,23,456" in the text, wrapped so it cannot break between "Rs" and the figure
+    if (!root || root.nodeType !== 1 && root.nodeType !== 3) return;
+    const texts = [];
+    if (root.nodeType === 3) texts.push(root);
+    else {
+      if (root.closest && root.closest("svg, .money, textarea")) return;
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => {
+        const p = n.parentElement; if (!p || SKIP.has(p.tagName) || p.closest("svg, .money")) return NodeFilter.FILTER_REJECT;
+        return /Rs\s[0-9]/.test(n.data) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP; } });
+      while (w.nextNode()) texts.push(w.currentNode);
+    }
+    for (const t of texts) {
+      const p = t.parentElement; if (!p || SKIP.has(p.tagName) || p.closest("svg, .money")) continue;
+      const s = t.data; MONEY.lastIndex = 0;
+      if (!MONEY.test(s)) continue;
+      // a cell that is only the figure: the cell itself stays on one line
+      if (s.trim().match(MONEY) && s.trim().match(MONEY)[0] === s.trim() && p.childNodes.length === 1) { p.classList.add("money"); continue; }
+      const frag = document.createDocumentFragment(); let at = 0; MONEY.lastIndex = 0; let m;
+      while ((m = MONEY.exec(s))) {
+        if (m.index > at) frag.append(s.slice(at, m.index));
+        const span = document.createElement("span"); span.className = "money"; span.textContent = m[0]; frag.append(span);
+        at = m.index + m[0].length;
+      }
+      if (at < s.length) frag.append(s.slice(at));
+      t.replaceWith(frag);
+    }
+  }
+  // Rs 52,10,915 -> Rs 52.1 lakh; Rs 28,61,68,820 -> Rs 28.6 cr (one decimal; none from 100 up)
+  function short(text) {
+    const m = String(text).trim().match(/^(−|-)?Rs\s?([0-9][0-9,]*)(?:\.[0-9]+)?$/); if (!m) return null;
+    const v = Number(m[2].replace(/,/g, "")); if (!(v >= 1e5)) return null;
+    const one = x => (x >= 100 ? x.toFixed(0) : x.toFixed(1)).replace(/\.0$/, "");
+    return (m[1] ? "−" : "") + "Rs " + (v >= 1e7 ? one(v / 1e7) + " cr" : one(v / 1e5) + " lakh");
+  }
+  function tiles(root) {
+    if (!phone() || !root.querySelectorAll) return;
+    const els = root.matches && root.matches(".stile .sb, .pg .stat .val") ? [root] : root.querySelectorAll(".stile .sb, .pg .stat .val");
+    for (const el of els) {
+      const text = el.textContent.trim();
+      if (text === el.dataset.full || text === el.dataset.abbr) continue;          // already done (shown short or in full)
+      const s = short(text); if (!s) continue;
+      el.dataset.full = text; el.dataset.abbr = s; el.title = text + " (tap for the full figure)";
+      el.classList.add("figshort"); el.textContent = s;
+    }
+  }
+  // a tap on a shortened figure shows it in full, and back
+  document.addEventListener("click", e => {
+    const el = e.target.closest && e.target.closest(".figshort"); if (!el) return;
+    el.textContent = el.textContent.trim() === el.dataset.abbr ? el.dataset.full : el.dataset.abbr;
+  });
+
+  let queued = new Set(), timer = 0;
+  const run = () => { timer = 0; const list = [...queued]; queued = new Set(); for (const n of list) { if (!n.isConnected) continue; moneyIn(n); if (n.nodeType === 1) tiles(n); } };
+  new MutationObserver(recs => {
+    for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) queued.add(n.nodeType === 3 ? n.parentElement || n : n);
+    if (queued.size && !timer) timer = requestAnimationFrame(run);
+  }).observe(document.body, { childList: true, subtree: true });
+
+  // ---------------------------------------------------------------- a tick-box's whole cell, on a touch screen
+  document.addEventListener("click", e => {
+    if (!touch() || (e.target.matches && e.target.matches("input, label, button, a, select"))) return;
+    const cell = e.target.closest && e.target.closest("td"); if (!cell) return;
+    const box = cell.querySelector(":scope > input.cb[type=checkbox]"); if (box && !box.disabled) box.click();
+  });
+
+  return { about, fold, phone, touch, short };
+})();

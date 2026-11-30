@@ -15,6 +15,7 @@ front end and the Streamlit screens (/classic) are retired.
 """
 import asyncio
 import datetime as dt
+import hashlib
 import json
 import os
 import sys
@@ -896,11 +897,29 @@ def _page(file, assets):
     return Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
+def _web_version():
+    """The deployed version of the front end, for the service worker (web/sw.js): the code's version and the newest change
+    time among the files in web/. A deploy changes it, so the worker is replaced and its caches start afresh."""
+    newest = 0
+    for folder, _, files in os.walk(WEB):
+        for f in files:
+            try:
+                newest = max(newest, int(os.path.getmtime(os.path.join(folder, f))))
+            except OSError:
+                pass
+    return hashlib.sha256(f"{_code_version()}|{newest}".encode()).hexdigest()[:12]
+
+
 @app.get("/")
 def index():
     """The app: one shell (left rail, Right cost, the "+" popup) with every page in it; each page is a file in web/pages/."""
     pages = sorted("pages/" + f for f in os.listdir(os.path.join(WEB, "pages")) if f.endswith((".js", ".css")))
-    return _page("rightcost.html", ("rightcost.css", "rightcost.js", "access.css", "access.js", "dated.css", "dated.js", "purchases.css", "purchases.js", "library.js", *pages))
+    r = _page("rightcost.html", ("rightcost.css", "rightcost.js", "access.css", "access.js", "dated.css", "dated.js", "purchases.css", "purchases.js", "library.js",
+                                 "fonts.css", "phone.css", "offline.js", "phone.js", *pages))
+    # the version the service worker is registered with (web/offline.js reads it from <html data-v>)
+    r.body = r.body.replace(b'data-v=""', f'data-v="{_web_version()}"'.encode(), 1)
+    r.headers["content-length"] = str(len(r.body))
+    return r
 
 
 app.mount("/", FreshFiles(directory=WEB), name="web")
