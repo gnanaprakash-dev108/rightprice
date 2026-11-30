@@ -60,8 +60,8 @@ The people are kept in the database (`db/003_users_and_roles.sql`). Steps: [docs
 Since 26 Nov 2026 the app opens in one shell: a left rail with Home (Dashboard and Pilot results),
 Right cost (every costing) and Prices (market prices, the rate master tables and settings, and the
 costing and sourcing setup lists), and a "New cost" button that opens Create cost, Bulk upload,
-Compare and Negotiation pack as tabs in a popup. Light or dark, and settings, are under the user
-icon. The left panel floats and folds to icons; its arrow opens it to icons with their names. On a
+Compare and Negotiation pack as tabs in a popup. Colours (System, the default, follows the device; or Light, or Dark),
+and settings, are under the user icon. The left panel floats and folds to icons; its arrow opens it to icons with their names. On a
 phone, "Add to Home screen" in the browser gives it its own icon and a full-screen view.
 
 **On a phone and offline (30 Nov 2026).** A service worker (`web/sw.js`, registered by `web/offline.js` with the
@@ -70,12 +70,18 @@ connection the app still opens, shows the data last seen with "You're offline �
 and anything that would change data says it needs a connection. It never keeps anything but GET answers of this site
 (not /mcp, sign-in, downloads, uploads or anything sent with an Authorization header), and the kept answers are
 deleted when another person signs in on that browser and at Log out. Manrope is served by the app (`web/fonts/`, OFL).
-On a phone (`web/phone.css`, `web/phone.js`; under 700 px wide or under 500 px high, the same as Right cost's cards): the side panel folds after a page is picked or at a tap beside it and
-its menus are a sheet across the screen; the Dashboard's and Prices pages' heading scrolls away, their tabs a
+On a phone (`web/phone.css`, `web/phone.js`; under 700 px wide or under 500 px high, the same as Right cost's cards): since package E
+(30 Nov 2026, as GP's Mailhub app) the side panel is a bar of tabs at the foot of the screen (Home, Right cost, New cost,
+Prices, Account; the purchase history is in the Account sheet), clear of the iPhone's home bar; the Prices and Account menus,
+Right cost's Sort and filter and every ⋮ menu are one bottom sheet (handle, title, ×, Back closes only the sheet); Right cost
+shows compact three-line rows (⋮ > Compact rows / Detailed cards, kept in the browser); the Dashboard's and Prices pages' heading scrolls away, their tabs a
 drop-down; long explanations fold behind "About this page" and Purchase lines' filters behind "Filters (n)"; big
 figures in tiles are said short (Rs 52.1 lakh, Rs 28.6 cr; a tap shows the full figure); "Rs" never parts from its
 figure; things to tap are 44 px on a touch screen; the price popup keeps its heading and × in view, shows a point's
 value on a tap and says how many purchases a pile of points holds ("×9"), and closes when the address changes.
+Everywhere: a page shows its shape in grey while it comes, one empty and error state (an icon, a title, a line, a button,
+the detail behind "Details"), and messages that stay about 10 seconds (longer under a finger or the pointer) with Undo
+where a change can be undone (status and remarks, the columns' Reset to default).
 
 Each page is its own file in `web/pages/` (with its stylesheet where it has one), loaded by the shell
 (`web/rightcost.html`). A page registers itself with one call, `RP.page("<address>", { title, section },
@@ -142,7 +148,7 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `yarn_seed.py` | Placeholder yarn rates for poly cotton and linen, added once to the rate master |
 | `draft.py` | E-mail and WhatsApp drafts to a mill, written by Claude (app setting `ANTHROPIC_API_KEY`), with a fixed template when there is no key |
 | `mcp_server.py` | RightPrice as an MCP server for an AI assistant: at `/mcp` on the web app behind the token `RIGHTPRICE_MCP_TOKEN`, or `python mcp_server.py` on a laptop. The token is an admin key (GP, 27 Nov 2026): a tool for every change an Admin can make, each recorded as "AI assistant". See [docs/AZURE_DEPLOY.md](docs/AZURE_DEPLOY.md) |
-| `check_browser.py` | Opens every page of the shell in a browser (Chromium, through Playwright) on a temporary data folder and database, in light and dark and at phone width, and walks the main paths: cost a fabric (Qlty-1 = Rs 181.40), upload a mill sheet, open a Right cost row, the popup's tabs, print, the dated yarn rates; stage 2's Fab group page (from Right cost's Fab group column), price popup, list of Fab groups and Purchase files, with the purchase file that came with the code loaded; Right cost's money-first columns at 1280 px and its cards, list and Suppliers tab on an iPhone SE, an iPhone 13 and a Pixel 7; with users and roles on, walks every address as each role. Must print `ALL OK` |
+| `check_browser.py` | Opens every page of the shell in a browser (Chromium, through Playwright) on a temporary data folder and database, in light and dark and at phone width, and walks the main paths: cost a fabric (Qlty-1 = Rs 181.40), upload a mill sheet, open a Right cost row, the popup's tabs, print, the dated yarn rates; stage 2's Fab group page (from Right cost's Fab group column), price popup, list of Fab groups and Purchase files, with the purchase file that came with the code loaded; Right cost's money-first columns at 1280 px and its compact rows, cards, list and Suppliers tab on an iPhone SE, an iPhone 13 and a Pixel 7; package E's bottom bar, sheets, colours, toasts with Undo, grey outlines, empty state, and the computer's side panel measured as it was; with users and roles on, walks every address as each role. Must print `ALL OK` |
 | `rules/access.py`, `data_users.py` | Users and roles: who is signed in (Azure's sign-in headers), the four roles and their default permissions, which permission each address needs, the admin page's changes and their record (the SQL is in `data_users.py`) |
 | `web/access.js`, `web/access.css` | The Users and roles page, and what the shell hides from a role that may not use it |
 | `check_server.py` | Checks the server gives the engine's numbers and refuses bad input, on the files, SQLite and PostgreSQL (`RIGHTPRICE_TEST_DATABASE_URL`, never `DATABASE_URL`), and proves the move from files to a database changes no answer. Must print `ALL OK` |
