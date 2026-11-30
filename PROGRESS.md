@@ -198,7 +198,7 @@ menu and the account menu, light and dark, are pixel-identical).
   the app (`web/fonts/`, OFL 1.1, `web/fonts.css`, `font-display: swap`); Google Fonts is no longer used.
 - **Manifest and icons:** theme `#1B4D3E`, background `#F6F4EE`; icons (192, 512, maskable 192 and 512, the iPhone's 180)
   drawn from the in-app mark (dark green, amber R); `apple-mobile-web-app-*` meta. `start_url` unchanged (`./#cost`).
-- **Phones** (`web/phone.css`, `web/phone.js`; under 600 px wide, or under 500 px tall): the side panel starts folded,
+- **Phones** (`web/phone.css`, `web/phone.js`; under 700 px wide, or under 500 px tall since the merge with package A): the side panel starts folded,
   folds after a page is picked and at a tap beside it, its menus are a sheet across the screen, 44 px to tap; the rail lights
   no item on Purchase lines, Purchase files, the Fab library and Users and roles (was Home). The Dashboard's and Prices
   pages' heading is one compact bar that scrolls away, the section's tabs a drop-down with whole names. Long explanations
@@ -211,7 +211,15 @@ menu and the account menu, light and dark, are pixel-identical).
   icon buttons carry their words; a tick-box's whole cell ticks it. Text at least 12 px on phones.
 - **Checks:** `check_browser.py` section 4 (manifest, phone side panel, popup heading, no sideways scroll on SE and a phone
   on its side, offline after one visit).
-- Not done: Right cost's list on phones (package A); wording (package D); the From/To sliders' thumbs are the browser's own
+- **Merged with package A (main at 17bb8f9, 30 Nov):** one meaning of "a phone" for the shell and Right cost, package A's
+  `PHONE_Q` (under 700 px wide or under 500 px high): the side panel's phone behaviour (`onPhone` in `web/rightcost.js`),
+  `web/phone.css` and `web/phone.js` all use it, so a landscape phone and a 600 to 700 px screen get Right cost's cards
+  and the phone side panel together (before, the panel's folding in JavaScript was under 600 px wide only). A fabric's
+  page icons carry their words once, package A's `.lbl2` (package C's `::after` label is gone; C keeps only the frame
+  round them); the price-over-time button on a card is A's 44 px (C's larger tap area for it is gone). `ib` is A's (its
+  name comes from `tipOn`). The worker's version changes with the merge (new code version and file times). The desktop
+  side panel: folded, open, the Prices menu and the account menu, light and dark, at 1440 x 900, pixel-identical to main.
+- Not done: wording (package D); the From/To sliders' thumbs are the browser's own
   (their tracks are now one width).
 
 ### Stage 6 as built (29 Nov, branch claude/sleepy-dirac-dknzrp-stage6)
@@ -289,9 +297,221 @@ GP's answer S6-2 today's should-cost follows a fibre's scope where it holds a pr
   2027; scope 2's API fetch goes through Bring in prices (its address is noted in Settings, not pre-filled there); the
   market file and the rate master's cotton are read again only when someone presses Read.
 
+### UI package A: Right cost made readable (30 Nov, branch claude/sleepy-dirac-dknzrp-uiA)
+
+From two cold UI reviews of the running app on GP's real data (114k purchase lines). **No costing number changed; the side
+panel (GP's commit a5b9229) is untouched**: its rules in `web/rightcost.css` and its code in `web/rightcost.js` are as they
+were (the new CSS is appended at the end of the file and reaches only Right cost's list, cards, toolbar and Suppliers tab).
+- **Columns, money first.** CONFIG's column order is the default: Fabric code, Supplier, Paid (Quoted on the fabric list;
+  "Paid or quoted" on all costings) Rs/m, Should-cost Rs/m, Gap %, Gap Rs, Verdict: against range, Metres, Description,
+  then the rest. The select box, the code and the supplier are frozen (the Image column is no longer frozen, and is hidden
+  at first). A column empty for every row in view (all filtered rows, not just the 100 drawn) is hidden until ticked under
+  Columns, where it says "(empty here)"; the editable Status and Remarks never hide themselves. Headers wrap onto two lines.
+  A saved column order or a hidden column is kept (the frozen columns lead a saved order; the keys `rc-colOrder`,
+  `rc-colHidden`, `rc-colWidth` are as before, plus `rc-colShown` for a column ticked while empty); Columns > "Reset to
+  default". The column ids did not change. The sort and filter labels follow the headers ("Gap Rs (to should-cost)").
+- **Phones (under 600 px at first; since the cold reviews under 700 px wide or 500 px high).** Cards are the first view (kept apart from the desktop's choice,
+  `rc-viewPhone`): code, supplier and description, Paid, Should-cost, the gap (% and Rs) and the verdict with its usual
+  range. The toolbar is one row: the search and "Sort and filter" (a sheet with the view, how the search matches, the saved
+  search, the sort and its order, and Filters); the count goes below it; Columns is in the ⋮ menu (on the desktop too, in
+  the list). The whole page scrolls (the title and tabs go off the top); the list freezes only the code, never shows Image,
+  and its header row is a table of its own pinned at the top of the screen and moved sideways with the rows (sticky
+  needs `.main` and the grid to clip, not hide, what overflows). More rows come in as the page nears its end.
+- **Suppliers tab.** Its own columns, each with a header (the list button's is "In the list", the button "Its fabrics"),
+  wrapping on two lines; names have room (230 px at least, wrapping) and the ZLOI note sits under the name, whole. Its
+  sort control offers exactly its columns (no "Above should-cost, Rs"), and a header sorts too. On a phone a card per
+  supplier: name, fabrics and metres, average paid against should-cost with the gap, Push and the unsure counts.
+- **Figures never wrap mid-figure** in these tables and cards (`white-space: nowrap` on every figure).
+- **Checked:** `check_browser.py` gained section 1b (money-first columns, Paid and Should-cost in view at 1280 x 800, the
+  frozen columns after scrolling right, no header cut, no empty column shown, a ticked column and a saved order kept and
+  reset; the Suppliers tab's headers and sort; on an iPhone SE, iPhone 13 and Pixel 7: cards, the one-row toolbar, the
+  list's frozen code, Columns in the menu, the page scrolling with the header row pinned, supplier cards, nothing
+  sideways); at 390 px its Right cost check now expects cards, and the stage 2 walk picks the list through Sort and filter.
+  By eye with Playwright on a copy of GP's database at 1280, 1440 and 1920 and on the three phones. **Not yet seen by
+  GP or a cold reviewer** (rule 7).
+- **After the cold reviews of e064349 (desktop and phones, 30 Nov), fixed the same day:**
+  - The phone layout now applies up to 700 px wide **or** under 500 px high (landscape phones got the desktop table).
+  - **Two ranges, two names, nothing worked out differently.** The verdict's range is "range against should-cost" (a band of
+    percentages round should-cost for the fabric type); cards and the fabric's page give it in rupees ("fair up to Rs
+    176.69"). The Fab group's range of prices paid is "Fab group price range" (price popup, group page, and now the
+    fabric's page beside the verdict, read through the price popup's own address so no new permission is needed). The
+    Negotiation tab's brief says "range against should-cost" too.
+  - Cards: the whole card opens the fabric (its tick box a 44 px target of its own); the supplier (linked), a two-line
+    description, Paid, Should-cost, Gap % and "Overpaid, Rs total" (or "Gap Rs, total"), metres and the order month, the
+    verdict with its range in rupees, the Fab group link and its price-over-time button.
+  - Phones: New cost is in the ⋮ menu (Create cost), the crumb and subtitle are gone and the tabs sit beside the title, so
+    the first card starts at 199 of 568 on an SE; the one-row toolbar is pinned while scrolling (the list's header row
+    pins under it); the search is 16 px (no iOS zoom) with the placeholder "Search"; 44 px targets on the toolbar,
+    tabs, card ticks, "Its fabrics", filter values and the Columns tab on touch screens; the frozen code is 96 px.
+  - The selection bar: Clear is a tick in a 44 px target; on a phone Edit and Share fold into its ⋮ and it stays inside
+    the screen; on the desktop it shows the selection's total Gap Rs and metres, and the page leaves room under the list.
+  - Filters' Apply no longer asks to save the search; "Save this search" is a link beside the chips (and in Sort and filter).
+  - A search that finds nothing offers the filters whose values hold its words ("Route = Printed (219)").
+  - Suppliers tab: "Rs paid above range (Push)" (the supplier list's own rupee figure, sortable), "Average gap %", and
+    the verdicts named as in the Items tab (Push; Ask break-up, above range; Ask break-up); the ZLOI note says "letters of
+    intent"; a phone shows what it is sorted by; the supplier card's gap is no longer red.
+  - The supplier is a link to its page in the list, on cards and on the fabric's page (the Fab group too). Header sorts
+    name their column in the sort control and start largest first on figures. The desktop toolbar wraps instead of
+    spilling. "Gap Rs (total)"; one name for the price ("Paid Rs/m" in the column, sort and filter). The fabric's page
+    puts Paid and Should-cost first and labels its icons on touch screens. Description, Order size, Source and Rates of
+    wrap to two lines; Rates of is hidden at first. The Columns panel keeps its title and Reset in view. "1 record".
+    The class of costings is in the address (`#rightcost/fabric-list`, `#rightcost/all`) and an empty fabric list points
+    to New cost > Bulk upload. "Verdicts are being worked out" is said once above the list, not on every row.
+  - `check_browser.py` section 1c checks each of these (1280 x 720 and 1280 x 800; iPhone SE, iPhone 13, iPhone 13
+    landscape, Pixel 7 landscape).
+- **After the second cold review of a8af155 ("would merge, with follow-ups"), fixed the same day:**
+  - "Usual range" is gone from the supplier page, its questions (`rules/supplier.py`, `rules/pack.py`: also the negotiation
+    pack's questions) and the Fab group page and price popup (`web/purchases.js`, the imports note in
+    `rules/fab_groups.py`): "range against should-cost" for the verdict's range, "Fab group price range" for the group's.
+    Wording only. The assistant's tool descriptions (`mcp_server.py`), the e-mail drafts' reasons and other pages
+    (Dashboard, Create cost, Bulk upload, the pack page) still say "usual range": a later package.
+  - The Fab group price range is described as what it is: its median and the percentages either side (e.g. "the median,
+    Rs 251.00, −5.0% to +5.0%"), with "one mill only: no cross-mill check" where the group was bought from one mill.
+  - A price below the range says "below range (fair from Rs a): check the spec or the should-cost", whatever the verdict
+    (e.g. an "Ask break-up" paid 20.8% under should-cost); the verdict itself is unchanged.
+  - **The supplier page's rupees above the range are now summed unrounded and rounded once**, as the supplier list and
+    the Suppliers tab do (Arvind: Rs 52,10,920 on both, was 52,10,915 on the page; a sum of per-row roundings). No row's
+    figure, verdict or range changed.
+  - The search also looks in the Fab group ("Fab-1784"). "Save this search" is not offered over no results. The
+    selection bar shows the Gap Rs total on a phone (and metres from 420 px). A card's supplier, Fab group and chart
+    button have 44 px targets; the supplier is coloured as a link in the list; a verdict's fair range sits on its own
+    line; the supplier cards wrap "Its fabrics" under a long name; the ZLOI note and the "Fab group" label are 12 px; the
+    Suppliers table fits at 1280 px. On a landscape phone the toolbar scrolls away (the list's header row alone stays)
+    and the selection bar is 48 px.
+- **Left for later packages:** the side panel on phones (it takes 64 px of an iPhone SE's 320); dragging columns to reorder
+  does not work by touch (as before); a card shows the order month (the month its costing's rates are of), not the date of
+  the last order, which Right cost's rows do not carry.
+
 ### Where things stand
 
-- **28 Nov, early morning (UTC): where everything stands. Start here.**
+- **29 Nov, 09:00 UTC: update. Start here, then read the 28 Nov 17:50 bullet below.**
+  - **Stage 2b is live** (PR 35, merged 735c1eb, deploy green, `/mcp/health` 08:32 UTC, 63 tools). On the live site,
+    by the AI assistant: "read again with every line" of the 7 stored uploads (114,350 lines held: INR 88,224, USD 25,887,
+    EUR 236; per metre 102,830, per kg 11,075; counted 15,677 as before); GP's PLM list into the Fab library (418,877
+    codes, 6 min read, regroup 21 s: 17,512 codes moved, 5,303 new groups, 21,833 costed again); the RBI rates (26, Nov 2025
+    to Nov 2026). Right cost ready afterwards. The assistant's request limit is now 25 MB (no more splitting).
+  - Also merged: PR 36 (Right cost never left stale). The 13.8 s Right cost wait after a rate edit seen once on GitHub
+    was not reproducible here; check_browser now prints the app's slow requests when a timing check fails.
+  - **Open small faults in stage 2b** (second review, none wrong in price): 4 Right cost rows (F326LRSH7808 to 7811)
+    miss the "older lines" note; a supplier page caps imports at 300 lines in its heading; Purchase files offers
+    "Load the shipped file" while a read-again runs; "Rs 0.00" for stock transfers in the popup and group page tables;
+    import-only codes read "Price paid None"; `counts.lines_removed` now counts every line in no figure.
+  - **Stage 6** (GP, 29 Nov): yarn price prediction a year ahead with ML, fabric cost from it and the mill cost inputs,
+    budget and variance; four public sources (CAI and the Textile Commissioner off until GP has their permission);
+    Settings per fibre: 1 combined dataset (cotton default), 2 a price site's data (PDF/Excel/manual/API), 3 our mills'
+    prices (other fibres default). Builder on `claude/sleepy-dirac-dknzrp-stage6` (worktree /home/user/wt-stage6).
+  - GP: SAP's unit `"` taken as inches (one sampling line); asked GP.
+
+- **28 Nov, 17:50 UTC: where everything stood then.**
+  - **Live (main 2602e35, `/mcp/health` code 17:40 UTC, postgres, 52 tools):** stage 2 (PR 28, merged df2a9d2,
+    deploy green) and stage 4 (PR 29, merged 2602e35, deploy green). Streamlit and the framed screens are retired.
+  - **GP's year of purchases is loaded on the live site** (by the AI assistant, 28 Nov 16:4x UTC): the shipped
+    4-month file first (upload 1, 6,265 lines), then Fabric_Inward_Me2M_2 and _1, each split by order date into three
+    parts (uploads 2 to 7; rows unchanged) because the MCP transport refuses a request over 4 MB (the `mcp` package's
+    limit, not RightPrice's 25 MB). Totals as in the tests: 23,778 lines held (15,678 counted, 8,100 ZLOI), 6 changed,
+    6 removed, 0 for an admin. Right cost on the live site was up to date afterwards (verdicts ready).
+  - **Next, in order:**
+    1. **Ask GP to confirm each moved page by eye** on the live site (stage 4), and stage 2's pages (Fab groups,
+       Purchase files, the Fab group column, the price popup). He may delete the app setting `RIGHTPRICE_UI`.
+    2. **Stage 2 stall fix**: a fresh builder is on branch `claude/sleepy-dirac-dknzrp-stage2-fix` (worktree
+       `/home/user/wt-stage2fix`, from main). Fault: Right cost's purchase-order rows can be left "ready False, updating
+       False" (seen once on a quiet machine in stage 4's run, on PG; it heals at the next page's ask). Suspects from the
+       review of 201d084: `_passes` ends without re-checking the key (rules/purchases.py ~1480-1503); `kick_right_cost`
+       racing the first `_work_rows` without `_first_lock`; the verdict worker finishing on an older key. Open a PR
+       when pushed; merge on green.
+    3. **Stage 2b** (PR 35, now based on main, branch `claude/sleepy-dirac-dknzrp-stage2b`, head 054c69e; worktree
+       `/home/user/wt-stage2b-new`): merge main (stages 2 and 4 are in it now; keep stage 2's Purchase files upload fix,
+       drop 2b's duplicate), raise the MCP transport's 4 MB request limit (or let the Fab library tool take the zip in
+       parts) so the PLM zip (3.7 MB, 4.9 MB as base64) can go through the assistant, three checks, a cold review, merge.
+       Then load on the live site: the PLM list (`/home/user/plm-input/PLM_fabric_list_slim.zip`) and the RBI rates
+       (scratchpad `fx/rbi_reference_monthly.csv`). Open items found there: pages wait up to 13 s during a regroup of
+       ~42k fabrics (stage 2's fix moved regroup to short transactions; check 2b after the merge); Purchase lines' Fab
+       group filter 2.4 s at a million lines (an index).
+    4. **Stage 6**, the learned benchmark, last.
+  - Smaller, from the review of 201d084 (not urgent): a new code's Fab group placement can be recorded under another
+    upload, and group numbers come out of order, when two uploads interleave; recost gives up silently after 5 rounds of
+    another writer's changes.
+  - The scheduled task "resume every 5 hours" was deleted after stages 2 and 4 merged, as GP asked.
+  - GP's files exist only in this container (`/home/user/po-input`, `/home/user/plm-input`): a new container will not
+    have them; the purchase files are already in the live database.
+
+- **28 Nov, morning (UTC, second session of the day): where things stood then.** (The "early morning"
+  bullet below is the state this session started from.)
+  - **Live site: unchanged** (main a497405, `/mcp/health` ok, postgres, 45 tools). Nothing was merged this session yet.
+  - **GP's decisions today** (all to be recorded in docs/QUESTIONS_FOR_GP.md by the branch that builds them):
+    - Fab group widths: chain within half an inch, as built.
+    - Purchase files: what two files cover decides first; where it cannot tell, **the file saved later wins**; only what
+      still cannot be told (same saved moment, or no usable saved date) is listed for an admin. The simplified rule given
+      to the stage 2 builder (orchestrator's wording, data validity): from = latest usable document date (India days) or
+      a usable report date's start; to = usable saved date, else the upload time; certain when A.from > B.to; else saved
+      later wins when both have usable saved dates; else admin. A row dated after its file was saved (or the upload) is
+      left out and listed "check it in SAP".
+    - A line simply absent from a newer file is **kept** (never taken as cancelled). Unique line = (PO, item): GP said
+      "fabric & PO"; the 4-month file has 49 bulk (PO, fabric) pairs on two items each (e.g. 840 m + 1,400 m), so the
+      item number stays in the key and both count.
+    - The history always starts from the purchase file that came with the code (the first upload of any file loads it
+      first). Every PO is loaded whatever its construction (blanks).
+    - Right cost's purchase-order costings **follow the rates in use** (or the order month's dated rate).
+    - Usual range / median / "above its group": **the last 12 months, rolling, ending today**, with a time slider on the
+      Fab group page and the price popup (a view only).
+    - **Fab library** tab: GP's PLM list uploaded by an admin, stored in the database, the source of construction; a
+      code missing from a later list keeps its last specification.
+    - **Store every PO line**; only domestic bulk per-metre lines count. Each line: order type category (Bulk, Letter of
+      intent, Sampling, Stock transfer, Return, Other; editable table), mode of sourcing (Domestic INR / Import other
+      currencies), unit (per metre or per kg, both kept; knits' per-kg should-cost logic later from GP), price in the
+      PO's currency and unit, the month's exchange rate, price in Rs. Imports kept apart, shown converted. Exchange rates:
+      **RBI reference rate by default, editable where the rate paid differs** (a task collected RBI/FBIL monthly averages
+      Nov 2025 to Nov 2026 with sources into the scratchpad, `fx/rbi_reference_monthly.csv`; check it before loading).
+    - GP: the Claude API key **is set** on the web app (read a few real drafts on the live site after stage 2 merges).
+    - GP sent: the full PLM list (418,877 codes, CSV in a zip, 26 KEEP columns; identical to the deployed 19,669) and a
+      one-year PO dump (SAP ME2M, Nov 2025 to Nov 2026, two files, no saved date in either). Kept **outside the
+      repository** in this container only: `/home/user/plm-input/PLM_fabric_list_slim.zip`,
+      `/home/user/po-input/Fabric_Inward_Me2M_1.xlsx`, `_2.xlsx` (a new container will not have them: ask GP to send them
+      again). GP asked the build session to load them on the live site once the code is live (through the assistant's
+      upload tools: the shipped file first, then file 2, then file 1; the PLM zip once the Fab library is live). A deep
+      analysis of the year was sent to GP (summary: Rs 661.5 crore of domestic bulk per-metre buying; about 43% of bulk
+      spend in USD/EUR/kg; a typing slip PO 3310092944/10 at Rs 71,158.75 a metre = Rs 12.5 crore; a price-slip guard
+      was given to stage 2).
+  - **Update, 13:20 UTC.** Stage 2 pushed at 4e1f6f0 (CI race fixed: freshness per caller; the simplified dating
+    rule; price-slip guard holding exactly PO 3310092944/10 in GP's files, admin can count it; Purchase files upload
+    fixed (file box kept across redraws); ZLOI-only mill page; search by every word; light print of the group chart;
+    wording "PO costings follow the rates in use"). Full local check ALL OK (1,164). **GitHub's checks job FAILED on
+    4e1f6f0** (log in the scratchpad `ci_4e1f6f0.txt`): Right cost's PO rows "ready False, updating False" for 23 min in
+    the assistant section on sqlite and postgres (a liveness fault in the background pass: stale and nothing running), and
+    a 503 on Yarn prices for a Buyer (users and roles, postgres). A fresh builder is fixing it in `/home/user/wt-stage2b`
+    (reproduce under `taskset -c 0,1` with load, like GitHub's 2-CPU runner). GP's real files through the app on PG:
+    shipped 6,265 lines (10 s); file 2: 3,547 new, 6 changed, 6,253 already in, 6 removed (22 s); file 1: 13,972 new
+    (16 s); either order the same history: 15,678 lines (15,677 counted after the guard), 8,100 ZLOI, 0 for an admin,
+    12,123 codes, 2,225 groups, 86 mills; Right cost settles in 1 to 4 minutes after an upload or rate save (said on the
+    page). Stage 4 pushed b3440e6 (print in light colours, no popup for someone not let in, tables start on page 1, a
+    browser check uploading through Purchase files); merging stage 2's head next. Stage 2b: Fab library, the 12-month
+    window, every PO line, exchange rates (RBI monthly averages of daily FBIL rates, Nov 2025 to Nov 2026, collected with
+    sources in the scratchpad `fx/rbi_reference_monthly.csv`; Nov 2026 partial), Purchase lines page: built, checks
+    running. Handover PR 34 (this file) is a draft, green.
+  - **Stage 2** (PR 28, branch `claude/sleepy-dirac-dknzrp-stage2`, pushed head d438c21; builder's worktree
+    `/home/user/wt-stage2b`, local branch `stage2-work`). Confirmed fixed by running (three reviews): N1 to N6, width
+    tolerance, saved later wins on plain SAP exports, two processes at once, restarts mid-upload, the rate-save wait
+    (58 s to 1.7 s). GitHub's checks job FAILED on d438c21 once (postgres, assistant section: Right cost rows for
+    F327PRS811038 and F327PCS810616 after an own export first), suspected race with the background working-out; it passed
+    in stage 4's job on the same code. Being fixed: that race; the simplified dating rule; the price-slip guard (over 10x
+    or under a tenth of the code's other lines: held apart "price to check in SAP"); **the Purchase files page drops the
+    chosen file (cannot upload from the page)**; wording after "rates in use"; Fab groups search by every word; dark print
+    of the group chart; "Rs 208.00 to 208.00". Then: full check, a last short re-review, merge on green, confirm deploy.
+  - **Stage 4** (PR 29, branch `...-stage4`, head d59422a green; worktree `/home/user/wt-stage4`). Cold review in
+    Chromium against live main: everything moved matches figure for figure, side panel geometry identical; fixes asked:
+    dark print black frame (pack, Create cost), a person not let in opening the New cost popup by address, Yarn prices
+    print page 1, a browser check uploading through Purchase files. Merge after stage 2, then GP confirms pages by eye.
+  - **Stage 2b** (new; branch `claude/sleepy-dirac-dknzrp-stage2b` from stage 4 d59422a, head 01dc57d WIP, no PR yet;
+    worktree `/home/user/wt-stage2b-new`): Fab library (db/006, rules/fab_library.py, web/library.js), the 12-month window
+    and slider, every PO line stored (db/007, order types, sourcing, units, exchange rates page web/pages/fx.js, Purchase
+    lines page). Measured on the real files: PLM list 94 to 102 s, pages under 2 s meanwhile; 12,123 codes, 11,295
+    grouped, 5,043 costed, 3,625 groups. **Checks not yet ALL OK.** Merge after stage 4.
+  - **Stage 6**: not started (after 2b).
+  - **Scheduled task** "RightPrice stages 2 and 4: resume every 5 hours" (trig_015Yt2FBUfpCXipE2oZBSs2A) fires into
+    this session; delete it once stages 2 and 4 are merged.
+  - Review worktrees `/home/user/wt-review3`, `wt-review4`, `wt-main` are read-only copies; remove them when done.
+
+- **28 Nov, early morning (UTC): where everything stood at the start of the second session.**
   - **Live and checked on the live site (through `/mcp/health` and the read-only MCP tools):** stage 1 (database,
     PostgreSQL since 27 Nov 12:13 UTC), stage 3 (users and roles, merged PR 26, off until `RIGHTPRICE_ADMINS`), stage 5
     (dated yarn rates, PR 27), and the **Admin-level AI assistant** (PR 31, merge aabd614: 46 tools; `/mcp/health` showed
@@ -736,7 +956,7 @@ prices, Cotton prices, Bring in prices, Rate tables, Mill rate card, Settings, P
    applied without the owner's word.
 6. Merge when the pull request's "checks" job passes; then confirm the deploy run is green. If the
    live site goes down, revert the merge (or set the Azure app setting `RIGHTPRICE_UI` = `classic`).
-7. After building screens, run a cold review ("elephant and goldfish"): a fresh reviewer that has
+7. After building screens, run a cold review ("elephant and goldfish", the project skill `/elephant-goldfish` in `.claude/skills/`): a fresh reviewer that has
    not seen the code uses the running app and reports what would trip up or mislead a buyer. Fix
    what it finds before, or straight after, merging. Eight rounds so far (two on the fixes of the sixth); each found real problems.
 8. The live server keeps its own rate master in `/home/rightprice-data`. New tables reach it only

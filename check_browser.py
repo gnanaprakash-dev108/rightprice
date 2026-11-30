@@ -15,7 +15,15 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    scrolled to), and the console stays empty; and stage 2's screens in the same three looks: a Fab group opened from
    Right cost's Fab group column (its chart drawn, its codes listed), the price popup from the same row (its chart with
    the group's other codes; Escape closes it), the list of Fab groups and Purchase files; the Fab library (GP, 28 Nov
-   2026: a list made of the deployed extract loaded first) found by a code, and a code's page;
+   2026: a list made of the deployed extract loaded first) found by a code, and a code's page; on a phone Right cost shows
+   cards first (each with the price, the should-cost, the gap and its verdict), the list chosen in its Sort and filter;
+1b. Right cost made readable (GP's UI review, 30 Nov 2026): at 1280 x 800 the columns money first (fabric code, supplier,
+   paid, should-cost, gap %, gap Rs, verdict) with Paid and Should-cost in view, the code and the supplier frozen when
+   scrolled right, no header cut short, no column shown that is empty for every row; a column ticked under Columns and a
+   saved order kept after a reload, Reset to default; the Suppliers tab's headers whole and its sort offering exactly its
+   columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
+   freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
+   row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
 2. the main paths: Create cost (the example, Qlty-1, is Rs 181.40, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Bulk upload (a
    mill sheet's rows, its alert and the rail's count); a row opened in Create cost at the list's should-cost; Compare of
@@ -58,6 +66,7 @@ import sys
 import tempfile
 import time
 import traceback
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -112,6 +121,22 @@ OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => 
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
 # how many of these elements have a box drawn round them (a border or a background): stage 2's .note stays on its pages
 BOXED = """sel => [...document.querySelectorAll(sel)].map(e => getComputedStyle(e)).filter(c => c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)').length"""
+# Right cost's cards: the labels of each card's figures and whether it says its verdict; any figure broken over two lines;
+# every card inside the screen's width
+CARDS = """() => { const cs = [...document.querySelectorAll('.cards .card')].slice(0, 30);
+  const working = !!document.querySelector('.chips .working');
+  return { labels: cs.map(c => [...[...c.querySelectorAll('.mv small')].map(s => s.textContent), !!c.querySelector('.fig.range') || working]),
+    broken: [...document.querySelectorAll('.mv b, .grid td.n, .suptab td.n')].filter(b => b.getBoundingClientRect().height > parseFloat(getComputedStyle(b).fontSize) * 2.4 && b.tagName === 'B').length,
+    inside: cs.every(c => c.getBoundingClientRect().right <= innerWidth) } }"""
+# Right cost's list: the columns in order, which are frozen, any header cut short, where Paid and Should-cost sit, and a
+# column shown though empty for every row in view (its cells all blank)
+GRID = """() => { const t = document.querySelector('.gridscroll'), heads = [...document.querySelectorAll('.grid thead th')], cols = heads.map(x => x.dataset.col || '');
+  const box = (id, sel) => { const e = document.querySelector(sel || '.grid thead th[data-col=' + id + ']'); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; };
+  const rows = [...document.querySelectorAll('.grid tbody tr')];
+  const blank = cols.map((c, i) => c && !['status', 'remarks', 'rowstatus'].includes(c) && rows.length && rows.every(r => !(r.children[i] && r.children[i].textContent.trim())) ? c : null).filter(Boolean);
+  return { cols, pinned: heads.filter(x => x.classList.contains('pin')).map(x => x.dataset.col || 'select'), cut: [...document.querySelectorAll('.grid th .hl')].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent),
+    paid: box('price'), should: box('should'), code: box('code'), supplier: box('supplier'), box: t ? [Math.round(t.getBoundingClientRect().left), Math.round(t.getBoundingClientRect().right)] : null,
+    blank, sideways: document.documentElement.scrollWidth - innerWidth, wide: t ? t.scrollWidth - t.clientWidth : 0 } }"""
 # records whether Ctrl+F reached the browser (not prevented), and stands in for the print dialog
 INIT = """addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") setTimeout(() => { window.__ctrlF = e.defaultPrevented; }); });
 window.__printed = 0; window.print = () => { window.__printed++; };"""
@@ -507,10 +532,19 @@ def main():
                 want = THEME[theme]
                 return got[0] == want[0] and got[1] == want[1] and got[2] in (None, want[2]) and got[3] in (None, want[2]), got
 
+            def to_list(page):
+                """On a phone Right cost shows cards first: the list is chosen in its Sort and filter sheet (and kept)."""
+                page.wait_for_selector(".grid tbody tr td .code, .cards .card .code")
+                if page.locator(".cards .card").count():
+                    page.click(".rctool .sfbtn")
+                    page.click(".dialog.sheet .seg button:has-text('List')")
+                    page.click(".dialog.sheet button:has-text('Done')")
+
             def right_cost_row(page, code, fresh=True):
                 """Right cost found by a code in its search box (a fresh load at #rightcost first): that code's row."""
                 if fresh:
                     open_at(page, "rightcost", None)
+                    to_list(page)
                     page.wait_for_selector(".grid tbody tr td .code")
                     page.fill("#search", code)
                     page.press("#search", "Enter")
@@ -546,11 +580,23 @@ def main():
                     page.context.close()
                 page = tab(theme, size)
                 open_at(page, "rightcost", None)
-                page.wait_for_selector(".grid tbody tr td .code")
-                page.wait_for_timeout(500)
-                wide = page.evaluate(SIDEWAYS, ".main")
-                check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid tbody tr").count() >= 50 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
-                page.locator(".grid tbody tr td .code").first.click()
+                if size is PHONE:
+                    # a phone: cards first, each with the price, the should-cost, the gap and the verdict, no figure broken
+                    page.wait_for_selector(".cards .card .code")
+                    page.wait_for_timeout(500)
+                    wide = page.evaluate(SIDEWAYS, ".main")
+                    cards = page.evaluate(CARDS)
+                    good = (not page.errors and page.locator(".cards .card").count() >= 50 and wide[0] <= 1 and cards["broken"] == 0 and cards["inside"]
+                            and all(c[:2] in (["Paid Rs/m", "Should-cost"], ["Quoted Rs/m", "Should-cost"]) and c[2] == "Gap %" and c[3] in ("Overpaid, Rs total", "Gap Rs, total", "Gap Rs, total (quote)") and c[4] for c in cards["labels"]))
+                    check(f"Right cost lists the costings as cards on a phone, each with the price, the should-cost, the gap and its verdict ({look})", good,
+                          "" if good else f"{wide} {cards} {page.errors[:3]}")
+                    page.locator(".cards .card .code").first.click()
+                else:
+                    page.wait_for_selector(".grid tbody tr td .code")
+                    page.wait_for_timeout(500)
+                    wide = page.evaluate(SIDEWAYS, ".main")
+                    check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid tbody tr").count() >= 50 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
+                    page.locator(".grid tbody tr td .code").first.click()
                 page.wait_for_selector(".dhead h1")
                 wide = page.evaluate(SIDEWAYS, ".main")
                 check(f"A fabric's page opens ({look})", not page.errors and page.locator(".main .tabs .tab").count() == 4 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
@@ -634,6 +680,332 @@ def main():
                                  else page.locator(".main .grid .upst.done").count() >= 1))
                     check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
                     page.context.close()
+
+            # ---------------------------------------------------------------- 1b. Right cost made readable (GP's UI review, 30 Nov 2026)
+            # 1280 px: money first, Paid and Should-cost in view, the code and the supplier frozen, headers whole, empty columns
+            # hidden until ticked; a ticked column and a saved order kept, Reset to default; the Suppliers tab's columns and sort
+            page = tab(size={"width": 1280, "height": 800})
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.wait_for_timeout(500)
+            page.evaluate("() => { state.shown = 100000; render(); }")         # every row in view drawn, so "empty" means empty
+            g = page.evaluate(GRID)
+            MONEY = ["code", "supplier", "price", "should", "gap_pct", "excess", "band", "metres"]
+            lead = lambda cols: [c for c in cols if c and c != "rowstatus"]
+            seen = bool(g["paid"] and g["should"] and g["box"]) and g["paid"][0] >= g["box"][0] and g["should"][1] <= g["box"][1] <= 1280
+            check("Right cost at 1280 px: the columns money first (fabric code, supplier, paid, should-cost, gap %, gap Rs, verdict), Paid and Should-cost "
+                  "in view without scrolling sideways, the code and the supplier frozen, no header cut short, no column shown that is empty for every row "
+                  "(Negotiation and Quote alert hidden while empty, Image hidden at first), the page itself not scrolling sideways",
+                  lead(g["cols"])[:8] == MONEY and seen and g["pinned"] == ["select", "code", "supplier"] and not g["cut"] and not g["blank"]
+                  and not {"nego", "alert", "image"} & set(g["cols"]) and g["sideways"] == 0 and not page.errors, str(g)[:700])
+            page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
+            page.wait_for_timeout(200)
+            g2 = page.evaluate(GRID)
+            check("Right cost at 1280 px, scrolled to the far right: the fabric code and the supplier stay where they were",
+                  g["wide"] > 0 and g2["code"] == g["code"] and g2["supplier"] == g["supplier"], f"{g['code']} {g['supplier']} -> {g2['code']} {g2['supplier']}, {g['wide']}")
+            page.click(".colside button")
+            empty_note = page.locator(".colpanel label", has_text="Negotiation").inner_text()
+            page.locator(".colpanel label", has_text="Negotiation").locator("input").check()
+            page.wait_for_function("() => !!document.querySelector('.grid th[data-col=nego]')")
+            OLD = ["select", "image", "code", "band", "nego", "alert", "status", "description", "supplier", "fab_group", "route", "weave", "finish", "pattern", "warp", "weft",
+                   "epippi", "width", "should", "price", "gap_pct", "metres", "excess", "order_size", "rates_of", "source", "remarks", "rowstatus"]
+            page.evaluate("o => localStorage.setItem('rc-colOrder', JSON.stringify(o))", OLD)
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            g3 = page.evaluate(GRID)
+            page.click(".colside button")
+            page.click(".colpanel button:has-text('Reset to default')")
+            page.wait_for_function("() => !document.querySelector('.grid th[data-col=nego]')")
+            g4 = page.evaluate(GRID)
+            check("Right cost: a column empty for every row is offered under Columns (\"empty here\"); ticked, it shows and stays after a reload, as does a "
+                  "saved column order (the frozen columns leading it); Reset to default brings back the money-first default",
+                  "empty here" in empty_note and lead(g3["cols"])[:5] == ["code", "supplier", "band", "nego", "status"] and lead(g4["cols"])[:8] == MONEY
+                  and page.evaluate("localStorage.getItem('rc-colOrder')") in (None, "null") and page.evaluate("localStorage.getItem('rc-colShown')") == "[]",
+                  f"{empty_note!r} {lead(g3['cols'])[:6]} {lead(g4['cols'])[:8]}")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.wait_for_selector(".suptab tbody tr")
+            SUP = """() => ({ heads: [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim()),
+                cut: [...document.querySelectorAll('.suptab th, .suptab td, .suptab td .code')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.slice(0, 30)),
+                metres: [...document.querySelectorAll('.suptab tbody tr')].map(r => Number(r.children[2].textContent.replace(/,/g, ''))),
+                sideways: document.documentElement.scrollWidth - innerWidth })"""
+            sup = page.evaluate(SUP)
+            page.click(".rctool button[aria-label^='Sort by']")
+            options = page.locator(".menu button").all_inner_texts()
+            page.locator(".menu button", has_text="Metres").click()
+            page.wait_for_timeout(300)
+            sup2 = page.evaluate(SUP)
+            matched = all(any(hd.startswith(o.split(" (")[0]) for hd in sup["heads"]) for o in options)
+            check("Right cost's Suppliers tab at 1280 px: a header for every column, nothing cut short (names and headers whole), the sort offers exactly "
+                  "its columns (no \"Above should-cost, Rs\"), and sorting by Metres sorts the rows",
+                  all(sup["heads"]) and len(sup["heads"]) == 11 and not sup["cut"] and len(options) == 10 and matched and not any("Above should-cost" in o for o in options)
+                  and sup2["metres"] == sorted(sup2["metres"], reverse=True) and sup["sideways"] == 0 and not page.errors, f"{sup['heads']} {sup['cut'][:5]} {options}")
+            page.context.close()
+            # phones: cards first; the toolbar one row; the list freezes only the code, has no Image column, Columns is in the
+            # menu, the page scrolls with the header row pinned; the Suppliers tab as cards
+            for dev in ("iPhone SE", "iPhone 13", "Pixel 7"):
+                ctx = browser.new_context(**p.devices[dev])
+                ctx.add_init_script(INIT)
+                page = ctx.new_page()
+                page.errors = []
+                page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+                page.on("pageerror", lambda e: page.errors.append(str(e)))
+                page.set_default_timeout(30000)
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".cards .card .code")
+                page.wait_for_timeout(500)
+                cards = page.evaluate(CARDS)
+                bar = page.evaluate("""() => { const t = document.querySelector('.rctool'), r = t.getBoundingClientRect(), s = t.querySelector('.search').getBoundingClientRect(), b = t.querySelector('.sfbtn').getBoundingClientRect();
+                    return [Math.round(r.height), Math.round(s.width), Math.abs(s.top - b.top) < 8, !document.querySelector('.colside')] }""")
+                check(f"Right cost on {dev}: cards first, each with the price, the should-cost, the gap and its verdict, inside the screen, no figure broken over "
+                      f"two lines; the toolbar one row (the search and Sort and filter); the page not scrolling sideways",
+                      page.locator(".cards .card").count() >= 50 and cards["broken"] == 0 and cards["inside"] and bar[0] < 60 and bar[1] >= 60 and bar[2] and bar[3]
+                      and all(c[:2] in (["Paid Rs/m", "Should-cost"], ["Quoted Rs/m", "Should-cost"]) and c[2] == "Gap %" and c[3] in ("Overpaid, Rs total", "Gap Rs, total", "Gap Rs, total (quote)") and c[4] for c in cards["labels"])
+                      and page.evaluate("document.documentElement.scrollWidth === innerWidth"), f"{cards} {bar}")
+                to_list(page)
+                page.wait_for_selector(".grid tbody tr td .code")
+                page.click(".rctool button[aria-label='More']")
+                in_menu = page.locator(".menu button", has_text="Columns").count()
+                page.keyboard.press("Escape")
+                page.mouse.wheel(0, 700)
+                page.wait_for_timeout(400)
+                gp = page.evaluate("""() => ({ y: scrollY, head: Math.round(document.querySelector('.gridhead').getBoundingClientRect().top), bar: [Math.round(document.querySelector('.rctool').getBoundingClientRect().top), Math.round(document.querySelector('.rctool').getBoundingClientRect().bottom)], title: Math.round(document.querySelector('.main .title').getBoundingClientRect().bottom),
+                    pinned: [...document.querySelectorAll('.gridhead th.pin')].map(t => t.dataset.col), image: !!document.querySelector('.grid th[data-col=image]'),
+                    sideways: document.documentElement.scrollWidth - innerWidth })""")
+                check(f"Right cost on {dev}, the list: only the fabric code frozen, no Image column, Columns in the menu; the whole page scrolls (the title "
+                      f"goes off the top) with the one-row toolbar pinned at the top and the table's header row pinned under it",
+                      gp["pinned"] == ["code"] and not gp["image"] and in_menu == 1 and gp["y"] > 300 and gp["bar"][0] == 0 and abs(gp["head"] - gp["bar"][1]) <= 8 and gp["title"] < 0 and gp["sideways"] == 0, str(gp))
+                page.evaluate("scrollTo(0, 0)")
+                page.click(".main .tabs .tab:has-text('Suppliers')")
+                page.wait_for_selector(".supcards .card")
+                sc = page.evaluate("""() => [...document.querySelectorAll('.supcards .card')].slice(0, 20).map(c => [c.querySelector('.code') ? c.querySelector('.code').textContent : '',
+                    [...c.querySelectorAll('.mv small')].map(s => s.textContent).join('|'), /Push \\d/.test(c.textContent), [...c.querySelectorAll('.nw')].some(x => /\\d m$/.test(x.textContent)), c.getBoundingClientRect().right <= innerWidth])""")
+                check(f"Right cost's Suppliers tab on {dev}: a card per supplier with its name, metres, average paid against should-cost and its Push count",
+                      sc and all(c[0] and c[1] in ("Paid Rs/m|Should-cost|Average gap %", "Quoted Rs/m|Should-cost|Average gap %", "Paid or quoted Rs/m|Should-cost|Average gap %") and c[2] and c[3] and c[4] for c in sc)
+                      and page.evaluate("document.documentElement.scrollWidth === innerWidth") and not page.errors, f"{sc[:3]} {page.errors[:3]}")
+                ctx.close()
+
+            # ---------------------------------------------------------------- 1c. Right cost after the cold reviews of package A (30 Nov 2026)
+            def device(dev):
+                ctx = browser.new_context(**p.devices[dev]) if isinstance(dev, str) else browser.new_context(viewport=dev, device_scale_factor=1)
+                ctx.add_init_script(INIT)
+                pg_ = ctx.new_page()
+                pg_.errors = []
+                pg_.on("console", lambda m: pg_.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+                pg_.on("pageerror", lambda e: pg_.errors.append(str(e)))
+                pg_.set_default_timeout(30000)
+                return pg_
+            # desktop: header sorts name what they sort and start largest first on figures; the toolbar wraps rather than
+            # spill; Filters' Apply asks nothing (Save this search is a link); a search finding nothing offers filters; the
+            # supplier links to its page; the selection bar's sum, its tick and the room under the list; the fabric list in
+            # the address and its empty state; the Columns panel's title and Reset stay in view; Gap Rs is "(total)"
+            page = device({"width": 1280, "height": 720})
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
+            page.click(".grid th[data-col=weave]")
+            page.wait_for_timeout(500)
+            weave_label = page.inner_text(".rctool button[aria-label^='Sort by']").replace("▾", "").strip()
+            page.click(".grid th[data-col=metres]")
+            page.wait_for_timeout(500)
+            metres_dir = page.evaluate("state.sort")
+            route = page.evaluate("state.rows.find(r => r.route && r.source === 'Purchase orders').route")
+            page.fill("#search", route.lower() + " qqzzqq")
+            page.press("#search", "Enter")
+            page.wait_for_selector(".main .empty .offers button")
+            offers = page.locator(".main .empty .offers button").all_inner_texts()
+            spill = page.evaluate("() => { const t = document.querySelector('.rctool').getBoundingClientRect(); return [...document.querySelectorAll('.rctool > *')].filter(e => e.getBoundingClientRect().right > t.right + 1).length }")
+            save_over_none = page.locator(".chips .chiplink").count()
+            page.locator(".main .empty .offers button", has_text=f"Route = {route}").click()
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.click(".rctool button[aria-label=Filters]")
+            page.click("#drawer button:has-text('Apply')")
+            page.wait_for_timeout(900)
+            asked = page.locator(".scrim .dialog").count()
+            link = page.locator(".chips .chiplink", has_text="Save this search").count()
+            check("Right cost at 1280 px: a header click names its column in the sort (\"Weave\", not a key) and sorts figures largest first; a search finding "
+                  "nothing offers the filters whose values hold its words; the toolbar keeps everything inside it; Apply in Filters asks nothing and "
+                  "\"Save this search\" is offered as a link",
+                  weave_label == "Weave" and metres_dir == {"field": "metres", "dir": "desc"} and any(o.startswith(f"Route = {route}") for o in offers) and spill == 0
+                  and asked == 0 and link == 1 and save_over_none == 0 and page.locator(".chips .chip", has_text=f"Route: {route}").count() == 1,
+                  f"{weave_label!r} {metres_dir} {offers[:4]} spill {spill} asked {asked} link {link}")
+            page.locator(".grid tbody tr td .cb").nth(0).check()
+            page.locator(".grid tbody tr td .cb").nth(1).check()
+            sel = page.evaluate("""() => { const b = document.querySelector('#selbar'), c = b.querySelector('.clear').getBoundingClientRect(), rows = [...document.querySelectorAll('.grid tbody tr')].slice(0, 2);
+                return [b.querySelector('.selsum') ? b.querySelector('.selsum').textContent : '', Math.round(c.width), Math.round(c.height), b.querySelector('.clear .box').textContent,
+                        parseFloat(getComputedStyle(document.querySelector('.main')).paddingBottom), document.querySelector('.grid thead .cb').indeterminate || document.querySelector('.grid thead .cb').checked] }""")
+            picked = page.evaluate("() => state.rows.filter(r => state.selection.has(keyOf(r)))")
+            want_gap = "Gap Rs " + f"{round(sum(r['excess'] for r in picked if r['excess'] is not None)):,}".replace("-", "−")
+            check("Right cost: the selection bar shows the selection's total gap and metres, its Clear is a tick in a 44 px target, the list's own box shows "
+                  "the selection, and the page leaves room under the list for the bar",
+                  sel[0].startswith("Gap Rs") and " m" in sel[0] and sel[1] >= 44 and sel[2] >= 44 and sel[3] == "✓" and sel[4] >= 80 and sel[5]
+                  and (len(picked) != 2 or abs(int(sel[0].split("·")[0].replace("Gap Rs", "").replace(",", "").replace("−", "-").strip()) - round(sum(r["excess"] for r in picked if r["excess"] is not None))) <= 1),
+                  f"{sel} want {want_gap}")
+            page.click("#selbar .clear")
+            heads = page.evaluate("() => [...document.querySelectorAll('.grid thead th')].map(t => t.textContent.replace(/[▲▼▾]/g, '').trim())")
+            mill = page.locator(".grid tbody tr td .code.mill").first
+            mill.click()
+            page.wait_for_selector(".dhead h1")
+            check("Right cost: the supplier in a row opens its supplier page; Gap Rs is headed \"Gap Rs (total)\"",
+                  "#supplier/" in page.url and "Gap Rs (total)" in heads, f"{page.url} {heads[:8]}")
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.click(".main .title")
+            page.locator(".menu button", has_text="Fabric list").click()
+            page.wait_for_timeout(600)
+            fl_url, fl_empty = page.url, page.inner_text(".main .empty") if page.locator(".main .empty").count() else ""
+            page.click(".main .title")
+            page.locator(".menu button", has_text="Purchase-order costings").click()
+            page.wait_for_selector(".grid tbody tr td .code")
+            check("Right cost: the class of costings is in the address (#rightcost/fabric-list), and an empty fabric list points to New cost > Bulk upload",
+                  fl_url.endswith("#rightcost/fabric-list") and ("Bulk upload" in fl_empty or page.evaluate("(state.counts['Fabric list'] || 0) > 0")) and page.url.endswith("#rightcost"),
+                  f"{fl_url} {fl_empty[:80]!r} {page.url}")
+            page.click(".colside button")
+            cp = page.evaluate("""() => { const p = document.querySelector('.colpanel').getBoundingClientRect(), f = document.querySelector('.colpanel .cpfoot').getBoundingClientRect(), h = document.querySelector('.colpanel .cphead').getBoundingClientRect();
+                return [h.top >= p.top - 1, f.bottom <= Math.min(p.bottom, innerHeight) + 1, document.querySelector('.colpanel .cplist').scrollHeight > document.querySelector('.colpanel .cplist').clientHeight] }""")
+            check("Right cost at 1280 x 720: the Columns panel keeps its title and Reset to default in view while its list scrolls", cp[0] and cp[1], str(cp))
+            # a fabric's page: price and should-cost first, the verdict's range in rupees and the Fab group's price range named apart; supplier and
+            # Fab group linked
+            code = page.evaluate("state.rows.find(r => r.fab_group && r.range && r.price && r.source === 'Purchase orders').code")
+            open_at(page, "item/" + urllib.parse.quote("Purchase orders|" + code), None)
+            page.wait_for_selector(".form2 .f")
+            page.wait_for_function("() => [...document.querySelectorAll('.form2 .f')].some(f => /Fab group price range/.test(f.textContent) && /Rs \\d|Too few/.test(f.textContent))")
+            f = page.locator(".form2 .f").all_inner_texts()
+            labels = [x.split("\n")[0].strip() for x in f]
+            verdict = next((x for x in f if x.startswith("Verdict (range against should-cost)")), "")
+            check("A fabric's page: Paid and Should-cost come first (after the code and source), the verdict gives its range against should-cost in rupees "
+                  "(\"fair from Rs\"), the Fab group price range is shown apart under its own name, and the supplier and the Fab group are links",
+                  labels[2:6] == ["Fabric code", "Source", "Price paid Rs/m", "Should-cost Rs/m"] and "fair from Rs" in verdict and "Fab group price range" in labels
+                  and page.locator(".form2 .f", has_text="Supplier").locator("button.code").count() == 1 and page.locator(".form2 .f", has_text="Fab group").locator("button.code").count() >= 1
+                  and not page.errors, f"{labels[:8]} {verdict!r} {page.errors[:3]}")
+            page.context.close()
+            # the Suppliers tab's Rs paid above range (Push) adds up to what the supplier list (rules/supplier.py) counts
+            page = device({"width": 1280, "height": 800})
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.wait_for_selector(".suptab tbody tr")
+            col = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].findIndex(t => /above range \\(Push\\)/.test(t.textContent))")
+            tab_rs = page.evaluate("i => [...document.querySelectorAll('.suptab tbody tr')].map(r => Number(r.children[i].textContent.replace(/,/g, '')))", col)
+            api_rs = [x["above_range"] for x in app.api("/api/suppliers")["suppliers"]]
+            sup_heads = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim())")
+            check("Right cost's Suppliers tab: a sortable \"Rs paid above range (Push)\" column, adding up to the supplier list's own figure; \"Average gap %\"; "
+                  "the verdicts named as in the Items tab (Push, Ask break-up, above range, Ask break-up)",
+                  col > 0 and abs(sum(tab_rs) - sum(api_rs)) <= len(api_rs) and "Average gap %" in sup_heads
+                  and all(x in sup_heads for x in ("Push", "Ask break-up, above range", "Ask break-up")), f"{col} {sum(tab_rs)} {sum(api_rs)} {sup_heads}")
+            page.context.close()
+            # the second review (30 Nov 2026): the two ranges named apart on the supplier page, its questions and the Fab group page
+            # ("usual range" gone); the supplier page and the Suppliers tab agree on the rupees above the range; a search finds a
+            # Fab group; a price below the range says so; the supplier styled as a link; the Suppliers table whole at 1280 px
+            page = device({"width": 1280, "height": 800})
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            facts = page.evaluate("""() => { const po = state.rows.filter(r => r.source === 'Purchase orders' && r.price && r.should && r.range);
+                const below = po.find(r => r.price < r.should * (1 + r.range[0] / 100) - 0.01 && r.band !== 'Check quote');
+                const top = Object.entries(po.reduce((a, r) => (a[r.mill] = (a[r.mill] || 0) + aboveRange(r), a), {})).sort((x, y) => y[1] - x[1])[0];
+                return { group: (po.find(r => r.fab_group) || {}).fab_group, below: below ? below.code : null, mill: top ? top[0] : po[0].mill,
+                  link: [getComputedStyle(document.querySelector('.grid td .code.mill')).color, getComputedStyle(document.querySelector('.grid td[data-col], .grid td .code:not(.mill)')).color] } }""")
+            page.fill("#search", facts["group"])
+            page.press("#search", "Enter")
+            page.wait_for_timeout(700)
+            by_group = page.locator(".grid tbody tr").count()
+            below_ok = True
+            if facts["below"]:
+                page.fill("#search", facts["below"])
+                page.press("#search", "Enter")
+                page.wait_for_timeout(500)
+                page.evaluate("() => setView('card')")
+                page.wait_for_selector(".cards .card")
+                below_ok = "below range" in page.inner_text(".cards .card") and "check the spec or the should-cost" in page.inner_text(".cards .card")
+                page.evaluate("() => setView('list')")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.fill("#search", "")
+            page.press("#search", "Enter")
+            page.wait_for_selector(".suptab tbody tr")
+            whole = page.evaluate("() => { const g = document.querySelector('.supscroll'); return g.scrollWidth <= g.clientWidth + 1 }")
+            check("Right cost at 1280 px: a Fab group code finds its fabrics; a price below the range says \"below range: check the spec or the should-cost\"; "
+                  "the supplier is coloured as a link; the Suppliers table fits without its last column cut",
+                  by_group >= 1 and below_ok and facts["link"][0] == facts["link"][1] and whole, f"{facts} {by_group} {below_ok} {whole}")
+            sp = app.api(f"/api/supplier?mill={urllib.parse.quote(facts['mill'])}")
+            listed = next((x for x in app.api("/api/suppliers")["suppliers"] if x["key"] == facts["mill"]), {})
+            side_sum = sum(sp[k]["above_range"] + sp[k]["agreed_above_range"] for k in ("bought", "quoted"))
+            open_at(page, "supplier/" + urllib.parse.quote(facts["mill"]), None)
+            page.wait_for_selector(".main .stiles")
+            sup_text = page.text_content(".main")
+            open_at(page, "group/" + facts["group"], None)
+            page.wait_for_selector(".main .stiles")
+            page.wait_for_timeout(500)
+            grp_text = page.text_content(".main")
+            check("The supplier page and its questions say \"range against should-cost\", the Fab group page \"Fab group price range\" (its median and the "
+                  "percentages either side), and neither says \"usual range\"; the supplier page's rupees above the range agree with the Suppliers tab's",
+                  "usual range" not in sup_text.lower() and "range against should-cost" in sup_text and "usual range" not in grp_text.lower() and "Fab group price range" in grp_text
+                  and ("round the median" in grp_text or "needs at least" in grp_text) and abs(side_sum - listed.get("above_range", -99)) <= 1 and not page.errors,
+                  f"{facts['mill']} {side_sum} {listed.get('above_range')} {[l for l in (sup_text + grp_text).splitlines() if 'usual range' in l.lower()][:3]}")
+            page.context.close()
+            # phones and landscape phones: the phone layout up to 700 px wide or under 500 px high; cards open their fabric and carry the Fab
+            # group, metres, the order month and the range in rupees; the first card high on the screen; the toolbar pinned, its search at 16 px;
+            # the selection bar inside the screen with 44 px targets; touch targets on the tabs and toolbar; a narrow frozen code
+            for dev in ("iPhone SE", "iPhone 13", "iPhone 13 landscape", "Pixel 7 landscape"):
+                page = device(dev)
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".cards .card .code")
+                page.wait_for_timeout(400)
+                land = "landscape" in dev
+                c0 = page.evaluate("""() => { const c = document.querySelector('.cards .card'), t = document.querySelector('.rctool');
+                    return { top: Math.round(c.getBoundingClientRect().top), h: innerHeight, fab: !!(document.querySelector('.main .fab') || {}).offsetParent, fg: !!c.querySelector('.fgcell'),
+                      meta: (c.querySelector('.fig.meta') || {}).textContent || '', range: (c.querySelector('.fig.range') || {}).textContent || '', desc: !!c.querySelector('.desc2'),
+                      font: getComputedStyle(document.querySelector('#search')).fontSize, ph: document.querySelector('#search').placeholder,
+                      small: [...t.querySelectorAll('button, input')].filter(e => e.getBoundingClientRect().height < 44).length,
+                      tabs: [...document.querySelectorAll('.main .tabs .tab')].every(e => e.getBoundingClientRect().height >= 44),
+                      ck: Math.round(c.querySelector('.ck').getBoundingClientRect().width), labels: Math.min(...[...c.querySelectorAll('.mv small, .fgline small')].map(s => parseFloat(getComputedStyle(s).fontSize))),
+                      links: [...c.querySelectorAll('.csup .code, .fgline .code, .fgline .pib')].map(e => Math.round(Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width))) } }""")
+                page.mouse.wheel(0, 1500)
+                page.wait_for_timeout(400)
+                pinned = page.evaluate("[Math.round(document.querySelector('.rctool').getBoundingClientRect().top), scrollY, document.documentElement.scrollHeight > innerHeight]")
+                good = (c0["top"] <= (220 if land else 300) and not c0["fab"] and c0["fg"] and " m" in c0["meta"] and "order month" in c0["meta"] and c0["desc"]
+                        and ("fair up to Rs" in c0["range"] or "fair from Rs" in c0["range"] or page.locator(".chips .working").count()) and c0["links"] and min(c0["links"]) >= 44 and c0["font"] == "16px" and c0["ph"] == "Search" and c0["small"] == 0 and c0["tabs"]
+                        and c0["ck"] >= 44 and c0["labels"] >= 12 and (pinned[0] < 0 if land else pinned[0] == 0) and pinned[1] > 500 and pinned[2] and page.evaluate("document.documentElement.scrollWidth === innerWidth"))
+                check(f"Right cost on {dev}: the phone layout (cards, the whole page scrolling), the first card high on the screen with New cost in the menu, each card "
+                      f"with its Fab group, metres, order month, a two-line description and the range in rupees; the toolbar pinned (scrolling away on a landscape "
+                      f"phone's short screen), its search 16 px; 44 px targets, the card's links and chart button included; "
+                      f"labels 12 px and up", good, f"{c0} {pinned}")
+                page.evaluate("scrollTo(0, 0)")
+                page.locator(".cards .card .ck").nth(0).click()
+                page.locator(".cards .card .ck").nth(1).click()
+                bar = page.evaluate("() => [...document.querySelectorAll('#selbar button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width), Math.round(r.height)]; })")
+                sums = page.evaluate("() => { const s = document.querySelector('#selbar .selsum'), b = document.querySelector('#selbar').getBoundingClientRect(); return [s && s.getBoundingClientRect().width > 0 ? s.textContent : '', Math.round(b.height), Math.round(b.right)] }")
+                page.click("#selbar button[aria-label^='Actions']")
+                acts = page.locator(".menu button").all_inner_texts()
+                page.keyboard.press("Escape")
+                check(f"Right cost on {dev}: the selection bar stays inside the screen and shows the selection's Gap Rs, Clear and the actions 44 px, "
+                      f"Edit and Share in its menu" + ("; on a landscape phone the bar is no taller than 52 px" if land else ""),
+                      sums[0].startswith("Gap Rs") and sums[2] <= page.evaluate("innerWidth") and (sums[1] <= 52 if land else True) and bar and all(b[0] >= 0 and b[1] <= page.evaluate("innerWidth") and b[2] >= 44 and b[3] >= 44 for b in bar) and "Edit status" in acts and "Share" in acts, f"{sums} {bar} {acts[:4]}")
+                page.click("#selbar .clear")
+                page.locator(".cards .card").nth(1).locator(".figs").click()
+                page.wait_for_selector(".dhead h1")
+                opened = page.url
+                page.go_back()
+                to_list(page)
+                page.wait_for_selector(".grid tbody tr td .code")
+                cw = page.evaluate("Math.round(document.querySelector('.gridhead th[data-col=code]').getBoundingClientRect().width)")
+                check(f"Right cost on {dev}: a tap anywhere on a card opens its fabric; the list's frozen code column is narrow ({cw} px)",
+                      "#item/" in opened and cw <= 100 and not page.errors, f"{opened} {page.errors[:3]}")
+                page.context.close()
+            page = device("iPhone SE")
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".cards .card .code")
+            code = page.evaluate("state.rows[0].code")
+            page.click(".rctool .sfbtn")
+            page.click(".dialog.sheet .seg button:has-text('Exact code')")
+            page.click(".dialog.sheet button:has-text('Done')")
+            page.fill("#search", code)
+            page.press("#search", "Enter")
+            page.wait_for_function("() => /record/.test((document.querySelector('.chips .count') || {}).textContent || '')")
+            one = page.inner_text(".chips .count")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.wait_for_selector(".supcards .card")
+            sorted_note = page.inner_text(".chips .count")
+            check("Right cost on an iPhone SE: one record found says \"1 record\"; the Suppliers tab says what it is sorted by", one == "1 record" and sorted_note.startswith("Sorted by "), f"{one!r} {sorted_note!r}")
+            page.context.close()
 
             # ---------------------------------------------------------------- 2. the main paths, each in a fresh tab
             # Create cost: the example and the rates it is on; a chart's tooltip and Escape; Print (in dark: only the cost turns light)

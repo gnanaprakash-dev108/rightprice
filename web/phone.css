@@ -2,7 +2,8 @@
    where it must. On a computer with a mouse nothing here changes what is seen, except: money figures never break inside
    ("Rs" and its number stay on one line), a chart's piled-up points say how many they are, the price popup's heading
    stays in view, and the offline line.
-   "A phone" is under 600 px wide, or under 500 px tall (a phone on its side); "touch" is a coarse pointer, any size. */
+   "A phone" is under 700 px wide, or under 500 px tall (a phone on its side), as on Right cost (PHONE_Q in web/rightcost.js);
+   "touch" is a coarse pointer, any size. */
 
 /* ---------- offline (web/offline.js): one line at the top, with Retry */
 .offbar { position: fixed; bottom: 10px; right: 10px; z-index: 90; max-width: min(460px, calc(100vw - 84px)); display: flex; align-items: center; gap: 10px;
@@ -38,7 +39,6 @@
 @media (pointer: coarse) {
   /* small buttons get a larger area to tap, the same size to see */
   .ib::after { content: ""; position: absolute; inset: -5px; }
-  .fgcell .ib.pib::after { inset: -10px; }
   .code { padding-block: 13px; margin-block: -13px; }
   .pg .linkish { padding-block: 12px; }          /* inline: a larger area to tap, the lines where they were */
   .pdialog .phead .ib, .popup .ph .ib { width: 44px; height: 44px; }
@@ -48,17 +48,16 @@
   .pg .seg button { min-height: 44px; }
   .pg .btn.small { min-height: 40px; }
   .menu button { min-height: 44px; }
-  /* a fabric's page: its five icon buttons say what they do */
-  .dicons { flex-wrap: wrap; gap: 6px; }
-  .dicons .ib { width: auto; height: auto; min-height: 44px; max-width: 100%; padding: 6px 12px 6px 10px; display: inline-flex; gap: 6px; border: 1px solid var(--border); background: var(--panel); text-align: left; }
-  .dicons .ib::after { content: attr(aria-label); position: static; font-size: 13px; font-weight: 700; color: var(--text); white-space: normal; min-width: 0; }
+  /* a fabric's page: its icon buttons carry their words (.lbl2, package A's web/rightcost.css); here only the frame */
+  .dicons { gap: 6px; }
+  .dicons .ib { max-width: 100%; border: 1px solid var(--border); background: var(--panel); }
   /* the From and To sliders: one track width, one thumb size */
   .pbar .pslide label { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); }
   .pbar .pslide input[type=range], .pg input[type=range] { height: 36px; }
 }
 
 /* ================================================================= phones */
-@media (max-width: 600px), (max-height: 500px) {
+@media (max-width: 699.98px), (max-height: 499.98px) {
   /* Dashboard and the Prices pages: the heading scrolls away with the page instead of holding a third of the screen.
      The page's own box no longer scrolls by itself: the screen does. (Right cost's list is package A's: untouched.) */
   .main.fixed.framepage { height: auto; min-height: 100%; min-height: 100dvh; display: block; overflow: visible; overflow-x: clip; padding-bottom: 70px; }
