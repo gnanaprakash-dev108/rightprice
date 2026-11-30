@@ -13,6 +13,7 @@ The same five things, whichever way:
   alerts seen        alerts_seen.json               alert_seen
   mill cost sheets   cost_sheets.json               cost_sheet_row
   status and remarks item_status.json               item_status, item_status_change (db/009_item_status.sql)
+  app settings       app_settings.json              app_setting, app_setting_change (db/010_app_settings.sql)
 
 With a database set and empty, the app copies the files in at its first start (one transaction), checks that every
 file reads back from the database exactly as it reads from the file, and that every fabric on the list costs the same to
@@ -63,6 +64,7 @@ KINDS += ("library",)       # the Fab library: the PLM fabric code list (db/006_
 KINDS += ("fx",)            # exchange rates by month (db/007_every_po_line.sql), on a database only
 KINDS += ("yarndata", "forecast")   # stage 6: the yarn price data and settings, the forecast's trainings (db/008_yarn_forecast.sql)
 KINDS += ("items",)         # each fabric's Status and Remarks in Right cost, with who and when (db/009_item_status.sql)
+KINDS += ("settings",)      # the app's own settings that are not rates, with who and when (db/010_app_settings.sql)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
 # a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself
@@ -71,7 +73,8 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "yarn_progress": "yarndata", "forecast_progress": "forecast"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
-         "seen": "alerts_seen.json", "sheets": "cost_sheets.json", "items": "item_status.json"}
+         "seen": "alerts_seen.json", "sheets": "cost_sheets.json", "items": "item_status.json",
+         "settings": "app_settings.json"}
 
 
 class StoreUnavailable(Exception):
@@ -313,6 +316,39 @@ class FileStore:
             if done:
                 _write_atomic(self.paths["items"], json.dumps(d, default=str).encode("utf8"))
             return done, skipped
+
+    # ------------------------------------------------ the app's own settings (not rates: rules/app_settings.py)
+    def _settings_file(self):
+        try:
+            with open(self.paths["settings"], encoding="utf8") as f:
+                d = json.load(f)
+            return {"settings": dict(d.get("settings") or {}), "log": list(d.get("log") or [])}
+        except (OSError, ValueError):
+            return {"settings": {}, "log": []}
+
+    def read_settings(self):
+        """{name: {"value", "at", "by"}}: each setting someone has set (one never set is not here: its default applies)."""
+        return self._settings_file()["settings"]
+
+    def read_setting_log(self, limit=200):
+        """Every change, newest first: {"name", "old", "new", "at", "by"}."""
+        return self._settings_file()["log"][::-1][:limit]
+
+    def change_settings(self, values, who=""):
+        """Set settings ({name: value}); a value equal to what is held is no change. The names changed."""
+        with self._lock:
+            d, at, done = self._settings_file(), _now(), []
+            for name, v in values.items():
+                old = d["settings"].get(name)
+                if old is not None and old["value"] == v:
+                    continue
+                d["settings"][name] = {"value": v, "at": at, "by": who or ""}
+                d["log"].append({"name": name, "old": None if old is None else old["value"], "new": v, "at": at, "by": who or ""})
+                done.append(name)
+            if done:
+                os.makedirs(self.folder, exist_ok=True)
+                _write_atomic(self.paths["settings"], json.dumps(d, default=str).encode("utf8"))
+            return done
 
     def write_sheets(self, rows):
         with self._lock:
@@ -916,6 +952,40 @@ class SqlStore:
                 done.append(key)
             return done, skipped
 
+    # ------------------------------------------------ the app's own settings (not rates: rules/app_settings.py)
+    def _settings(self, c):
+        return {r[0]: {"value": json.loads(r[1]), "at": r[2], "by": r[3]}
+                for r in c.all("SELECT name, value, changed_at, changed_by FROM app_setting ORDER BY name")}
+
+    def read_settings(self):
+        return self._read(self._settings)
+
+    def _setting_log(self, c, limit=None):
+        rows = c.all("SELECT name, old_value, new_value, at, by_whom FROM app_setting_change ORDER BY id DESC"
+                     + ("" if limit is None else f" LIMIT {int(limit)}"))
+        return [{"name": r[0], "old": None if r[1] is None else json.loads(r[1]), "new": json.loads(r[2]), "at": r[3], "by": r[4]} for r in rows]
+
+    def read_setting_log(self, limit=200):
+        return self._read(lambda c: self._setting_log(c, limit))
+
+    def _put_setting(self, c, name, value, at, who):
+        c.run("INSERT INTO app_setting (name, value, changed_at, changed_by) VALUES (%s, %s, %s, %s) ON CONFLICT (name) DO UPDATE "
+              "SET value = excluded.value, changed_at = excluded.changed_at, changed_by = excluded.changed_by",
+              (name, json.dumps(value), at, who or ""))
+
+    def change_settings(self, values, who=""):
+        with self.tx(write="settings") as c:
+            at, done, held = _now(), [], self._settings(c)
+            for name, v in values.items():
+                old = held.get(name)
+                if old is not None and old["value"] == v:
+                    continue
+                self._put_setting(c, name, v, at, who)
+                c.run("INSERT INTO app_setting_change (name, old_value, new_value, at, by_whom) VALUES (%s, %s, %s, %s, %s)",
+                      (name, None if old is None else json.dumps(old["value"]), json.dumps(v), at, who or ""))
+                done.append(name)
+            return done
+
     # ------------------------------------------------ copying the files in, once
     def _source_files(self):
         """The data files as they are now: name -> (bytes, sha256). Only read."""
@@ -994,7 +1064,13 @@ class SqlStore:
             for e in held["log"]:       # the record of changes as the file kept it, oldest first
                 c.run("INSERT INTO item_status_change (key, status, remarks, at, by_whom, how) VALUES (%s, %s, %s, %s, %s, %s)",
                       (e["key"], e["status"], e["remarks"], e["at"], e.get("by") or "", e.get("how") or "typed"))
-            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"], FILES["items"]):
+            kept = fs._settings_file()
+            for name, v in kept["settings"].items():
+                self._put_setting(c, name, v["value"], v["at"], v.get("by") or "")
+            for e in kept["log"]:       # oldest first, as the file kept it
+                c.run("INSERT INTO app_setting_change (name, old_value, new_value, at, by_whom) VALUES (%s, %s, %s, %s, %s)",
+                      (e["name"], None if e.get("old") is None else json.dumps(e["old"]), json.dumps(e["new"]), e["at"], e.get("by") or ""))
+            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"], FILES["items"], FILES["settings"]):
                 if name in src:
                     files.append({"name": name, "bytes": len(src[name][0]), "sha256": src[name][1]})
             checked = self._check_copy(c, fs, src)
@@ -1072,6 +1148,9 @@ class SqlStore:
         if self._items(c) != fs.read_items() or self._item_log(c) != fs.read_item_log(limit=None):
             fail("the status and remarks of the fabrics read back differently")
         summary.append(f"status and remarks: {len(fs.read_items())} fabrics, the same")
+        if self._settings(c) != fs.read_settings() or self._setting_log(c) != fs.read_setting_log(limit=10 ** 9):
+            fail("the app's settings read back differently")
+        summary.append(f"app settings: {len(fs.read_settings())} set, the same")
         return {"summary": summary, "equal": True}
 
     def _baseline(self, c):
@@ -1246,6 +1325,10 @@ def export(folder, s=None):
     if items:
         log = s.read_item_log(limit=None)[::-1]
         _write_atomic(fs.paths["items"], json.dumps({"items": items, "log": log}, default=str).encode("utf8"))
+    settings = s.read_settings()
+    if settings:
+        log = s.read_setting_log(limit=10 ** 9)[::-1]
+        _write_atomic(fs.paths["settings"], json.dumps({"settings": settings, "log": log}, default=str).encode("utf8"))
     return sorted(os.listdir(folder))
 
 

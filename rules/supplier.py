@@ -48,6 +48,11 @@ def suppliers():
                     "push_unsure": sum(1 for r in rows if r["band"] == "Push" and not r.get("duplicate_of") and not rightcost.firm(r)),
                     "above_range": round(sum(_above_range(r) for r in po + fl)),
                     "above_range_unsure": round(sum(_above_range(r, unsure=True) for r in po + fl)),
+                    # the purchases alone (the supplier page's "Paid above the range" tile, the Dashboard): firm, and unsure apart
+                    "bought_push": sum(1 for r in po if r["band"] == "Push" and rightcost.firm(r)),
+                    "bought_above_range": round(sum(_above_range(r) for r in po)),
+                    "bought_push_unsure": sum(1 for r in po if r["band"] == "Push" and not rightcost.firm(r)),
+                    "bought_above_range_unsure": round(sum(_above_range(r, unsure=True) for r in po)),
                     "open": t.get("open", 0), "agreed": t.get("agreed", 0), "won": t.get("won", 0)})
     return {"ready": d["ready"], "suppliers": sorted(out, key=lambda s: (-s["above_range"], -s["bought"] - s["quoted"], s["name"]))}
 
