@@ -29,12 +29,14 @@ window.RPOffline = (function () {
     b.hidden = false;
     document.body.classList.add("is-offline");
   }
-  function hide() { const b = bar(); if (b) b.hidden = true; document.body.classList.remove("is-offline"); oldest = null; }
+  let off = false;          // showing kept answers, or no connection: a change cannot be made
+  function hide() { const b = bar(); if (b) b.hidden = true; document.body.classList.remove("is-offline"); oldest = null; off = false; }
   function saved(iso) {
+    off = true;
     if (!oldest || (iso && iso < oldest)) oldest = iso || oldest;
     show(`You're offline – showing data from ${when(oldest)}`, "Retry");
   }
-  function offline() { show(oldest ? `You're offline – showing data from ${when(oldest)}` : "You're offline", "Retry"); }
+  function offline() { off = true; show(oldest ? `You're offline – showing data from ${when(oldest)}` : "You're offline", "Retry"); }
 
   // ---------------------------------------------------------------- every request of the pages
   const plain = window.fetch.bind(window);
@@ -79,7 +81,23 @@ window.RPOffline = (function () {
   document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="/.auth/logout"], [data-logout]'); if (a) forget(); }, true);
 
   addEventListener("offline", offline);
-  addEventListener("online", () => { if (!bar() || bar().hidden) return; show("You're back online", "Refresh"); });
+  addEventListener("online", () => { off = false; if (!bar() || bar().hidden) return; show("You're back online", "Refresh"); });
+
+  // ---------------------------------------------------------------- offline, a change is refused at the first tap
+  // (Edit, Add, Save, Delete, Upload ... anywhere in the app): it says so at once, before any field opens; nothing is changed
+  const CHANGE = /^(edit|add|save|delete|remove|upload|apply|import|rename|merge|approve|replace|bring in|choose (a )?file)\b/i;
+  let back = 0;
+  document.addEventListener("click", e => {
+    if (!off && navigator.onLine !== false) return;
+    const b = e.target.closest && e.target.closest('button, [role="button"], input[type="file"], label.btn');
+    if (!b || b.closest("#offline, #rail, #flyout")) return;
+    const words = (b.getAttribute("aria-label") || b.textContent || "").trim();
+    if (!b.matches('input[type="file"]') && !CHANGE.test(words)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const was = bar() && !bar().hidden ? bar().firstChild && bar().firstChild.textContent : null;
+    show("You're offline: this change needs a connection. Nothing was changed.", "Retry");
+    clearTimeout(back); back = setTimeout(() => { if (off && was) show(was, "Retry"); }, 5000);
+  }, true);
 
   // ---------------------------------------------------------------- the worker
   const version = document.documentElement.dataset.v;

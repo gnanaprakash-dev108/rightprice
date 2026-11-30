@@ -24,11 +24,22 @@
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
     h("tbody", {}, rows.map(cells => h("tr", {}, cells.map((c, i) => h("td", { class: numeric.includes(i) ? "n" : (c && c.wide ? "w" : "") }, c && c.wide ? c.el : c)))))));
   const wide = el => ({ wide: true, el });
-  const groupLink = code => may("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { closePopups(); location.hash = "#group/" + encodeURIComponent(code); } }, code) : code;
+  const groupLink = code => may("page:groups") ? h("button", { type: "button", class: "code", onclick: () => leave("#group/" + encodeURIComponent(code)) }, code) : code;
   const codeLink = code => h("button", { type: "button", class: "code", title: "Price over time for this code", onclick: () => openHistory(code) }, code);
   const closePopups = () => { document.querySelectorAll(".scrim.pdlg").forEach(e => e.remove()); tip.hidden = true; };
   addEventListener("hashchange", () => closePopups());          // Back, or a link: the price popup goes with the page it was over
-  const millLink = (name, key) => (state.rows || []).some(r => r.mill === key) ? h("button", { type: "button", class: "code", onclick: () => { closePopups(); location.hash = "#supplier/" + encodeURIComponent(key); } }, name) : name;
+  /* The price popup is a step in the history (package C): opening it adds one, so Back closes the popup and only the popup
+     (on Android the home-screen app would otherwise close); × and a tap beside it give the step back; a link out of it
+     takes the step's place, so Back from there returns to the page under the popup. */
+  const popStep = () => !!(history.state && history.state.rpPop);
+  const closeByUser = () => { if (popStep() && document.querySelector(".scrim.pdlg")) history.back(); else closePopups(); };
+  const leave = hash => { closePopups(); if (popStep()) { history.replaceState(null, "", hash); dispatchEvent(new HashChangeEvent("hashchange")); } else location.hash = hash; };
+  addEventListener("popstate", e => {
+    const open = document.querySelector(".scrim.pdlg");
+    if (!(e.state && e.state.rpPop)) { if (open) closePopups(); }
+    else if (!open) history.back();            // a popup's step whose popup has gone (Back from a page opened out of it): passed over
+  });
+  const millLink = (name, key) => (state.rows || []).some(r => r.mill === key) ? h("button", { type: "button", class: "code", onclick: () => leave("#supplier/" + encodeURIComponent(key)) }, name) : name;
   const needsDb = msg => /kept in the database/.test(msg || "");
   // a page's explanation and its filters fold on a phone (web/phone.js); on a computer they are as they were
   const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
@@ -95,12 +106,23 @@
         });
         s.append(g);
       }
-      for (const q of piles) if (q.n > 1) s.append(el("text", { x: q.cx + 7, y: q.cy - 7, class: "pcount" }, "×" + q.n));
       // labels of the lines, on the right, inside the plot; kept apart if two are close
-      let lastY = -99;
+      let lastY = -99; const taken = [];
       for (const k of (o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
         let y = Y(k.y) - 5; if (y - lastY < 13) y = lastY + 13; lastY = y;
-        s.append(el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, `${k.label} ${n2(k.y)}`));
+        const words = `${k.label} ${n2(k.y)}`;
+        s.append(el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, words));
+        taken.push({ x0: W - m.r - 8 - words.length * 6.6, x1: W - m.r, y0: y - 12, y1: y + 3 });
+      }
+      // how many purchases a pile holds: over the pile, inside the plot, never on a line's label (moved under the pile, or left of it)
+      const clash = b => taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+      for (const q of piles) if (q.n > 1) {
+        const words = "×" + q.n, w = words.length * 7 + 2;
+        const at = (cx, cy) => { const x = Math.max(m.l + w / 2 + 2, Math.min(W - m.r - w / 2 - 2, cx)); return { x, y: cy, x0: x - w / 2, x1: x + w / 2, y0: cy - 11, y1: cy + 2 }; };
+        const tries = [at(q.cx, q.cy - 9), at(q.cx, q.cy + 19), at(q.cx - w / 2 - 9, q.cy + 4)];
+        const b = tries.find(t => !clash(t) && t.y0 >= m.t - 4 && t.y1 <= H - m.b) || tries[0];
+        taken.push(b);
+        s.append(el("text", { x: b.x, y: b.y, class: "pcount", "text-anchor": "middle" }, words));
       }
       fill(box, legend, s);
     };
@@ -227,10 +249,11 @@
     closePopups();
     const body = h("div", { class: "pbody" }, h("div", { class: "empty" }, "Loading…"));
     const d = h("div", { class: "dialog pdialog rp-purch", role: "dialog", "aria-modal": "true", "aria-label": "Price over time: " + code },
-      h("div", { class: "phead" }, h("h2", {}, "Price over time: " + code), ib("x", "Close", () => s.remove())), body);
-    const s = h("div", { class: "scrim pdlg", onmousedown: e => { if (e.target === s) s.remove(); } }, d);
+      h("div", { class: "phead" }, h("h2", {}, "Price over time: " + code), ib("x", "Close", closeByUser)), body);
+    const s = h("div", { class: "scrim pdlg", onmousedown: e => { if (e.target === s) closeByUser(); } }, d);
     $("#layer").append(s);
-    d.querySelector("button").focus();
+    if (!popStep()) history.pushState({ rpPop: 1 }, "", location.href);
+    if (!matchMedia("(pointer: coarse)").matches) d.querySelector("button").focus();          // on a touch screen no "Close" tip over the heading
     let x;
     try { x = await api("/api/purchases/history?code=" + encodeURIComponent(code) + (per ? "&" + periodQuery(per) : "")); }
     catch (e) { fill(body, h("p", { class: needsDb(e.message) ? "muted" : "err" }, e.message)); return; }
@@ -267,7 +290,7 @@
       toCheck(x.to_check, "this code", false, () => { s.remove(); openHistory(code, per); }),
       apartTiles(x),
       otherTable(x.others, "this code", false, x.others_count),
-      h("div", { class: "acts" }, g && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => { s.remove(); location.hash = "#group/" + encodeURIComponent(g.code); } }, `Open Fab group ${g.code}`) : null,
+      h("div", { class: "acts" }, g && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => leave("#group/" + encodeURIComponent(g.code)) }, `Open Fab group ${g.code}`) : null,
         h("button", { type: "button", class: "btn line", onclick: () => s.remove() }, "Close")),
       h("p", { class: "muted" }, "Should-cost is as Right cost has it: for the metres bought (ZLOI left out), on the yarn rates of the order month (today's where none is dated) and today's other rates. Prices are the net price on each purchase-order line (ex-mill, Rs per metre)."));
   }
@@ -482,7 +505,8 @@
     };
     const det = files.open && files.detail && files.detail.id === files.open ? files.detail : null;
     fillP(main, top, title,
-      h("p", { class: "muted" }, "Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line. Uploading is an admin action (Admin and Rates editor; see Users and roles)."),
+      about(h("p", { class: "muted" }, "Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line. Uploading is an admin action (Admin and Rates editor; see Users and roles).")),
+
       h("div", { class: "stiles" }, tile("Purchase lines counted", n0(c.lines), (c.first ? `${day(c.first)} to ${day(c.last)}; ` : "none yet; ") + `${n0(c.stored)} stored in all (with ${n0(c.outliers)} ZLOI and every line in no figure: see Purchase lines)`),
         tile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
         tile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""), tile("Mills", n0(c.mills), "every spelling kept" + (c.plants ? `; and ${n0(c.plants)} of our own plants (stock transfers), not counted as mills` : ""))),
