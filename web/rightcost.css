@@ -475,22 +475,96 @@ table.grid.suptab td { overflow: visible; text-overflow: clip; height: auto; pad
 .sfbtn { position: relative; }
 .sfbtn .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--above); }
 .chips .count { align-self: center; }
-@media (max-width: 599.98px) {
+@media (max-width: 699.98px), (max-height: 499.98px) {
   .main.fixed.listpage { height: auto; min-height: 100dvh; display: block; overflow: visible; overflow-x: clip; }
   .main.listpage .gridwrap.paged { display: block; overflow: clip; }
   .gridhead { position: sticky; top: 0; z-index: 6; overflow: hidden; background: var(--panel2); }
   .main.listpage .gridscroll { max-height: none; min-height: 0; overflow-x: auto; overflow-y: hidden; }
-  .main.listpage .cards { max-height: none; overflow: visible; grid-template-columns: 1fr !important; gap: 10px; }
+  .main.listpage .cards { max-height: none; overflow: visible; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)) !important; gap: 10px; }
   .card .img, .card .qv { display: none; }
-  .card .ck { opacity: 1; top: 13px; left: 10px; }
-  .cards .card .txt { padding-left: 36px; }
   .toolbar.rctool { flex-wrap: nowrap; padding: 5px 6px; gap: 6px; margin: 12px 0 6px; }
   .rctool .search { flex: 1 1 auto; width: auto; min-width: 0; }
   .rctool .sfbtn { flex: none; padding: 7px 8px; gap: 5px; }
 }
 @media (max-width: 359.98px) { .rctool .sfbtn .sft { display: none; } }
-@media (max-width: 599.98px) {
+@media (max-width: 699.98px), (max-height: 499.98px) {
   .colside { display: none; }
   .colpanel { position: fixed; top: 10px; right: 10px; bottom: 10px; max-height: none; width: min(280px, calc(100vw - 20px)); border-radius: 14px; border: 1px solid var(--border); z-index: 45; }
   .suppage .muted { overflow-wrap: anywhere; }
 }
+
+/* ---------- package A, after the cold reviews (30 Nov 2026): cards open their fabric, two named ranges, the selection
+   bar on a phone, a pinned one-row toolbar, 44 px targets on touch, text that wraps to two lines instead of cutting */
+.grid td.wrap { white-space: normal; }
+.grid td .c2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.25; font-size: 12px; }
+.code.mill { color: var(--text); font-weight: 600; }
+.code.mill:hover { color: var(--link); }
+.card { cursor: pointer; }
+.card:hover { border-color: var(--primary); }
+.card .ck { position: absolute; top: 2px; left: 2px; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; z-index: 2; }
+.card .ck:focus-within { opacity: 1; }
+.card .ctop > .code { flex: none; max-width: 70%; }
+.card .ctop .csup { min-width: 0; flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; text-align: right; }
+.card .ctop .csup .code { max-width: 100%; }
+.card .desc2 { font-size: 12px; color: var(--text2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 2px; }
+.mv small { font-size: 12px; }
+.card .fig { font-size: 12px; }
+.card .fig.meta { color: var(--text2); margin-top: 4px; }
+.card .fig.range { font-size: 12px; }
+.card .fgline { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.card .fgline small { color: var(--text2); }
+.card .fgline .fgcell { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.chiplink { background: none; border: 0; color: var(--link); font-weight: 700; font-size: 12.5px; cursor: pointer; padding: 3px 4px; text-decoration: underline; }
+.chip.working { background: var(--hover); color: var(--text2); }
+.empty .offers { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.toolbar.rctool { flex-wrap: wrap; row-gap: 6px; }
+.dicons .lbl2 { display: none; }
+.grange { color: var(--text); }
+/* the selection bar: Clear is a tick in a box (44 px to press); the selection's gap and metres beside the count */
+.selbar .clear { width: 44px; height: 44px; border: 0; display: grid; place-items: center; padding: 0; background: none; flex: none; }
+.selbar .clear .box { width: 22px; height: 22px; border-radius: 7px; background: var(--cta); color: var(--on-cta); display: grid; place-items: center; font-weight: 900; font-size: 14px; }
+.selbar .selsum { white-space: nowrap; }
+body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
+/* the columns panel: its title and Reset stay while its list scrolls */
+.colpanel { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.colpanel .cphead { flex: none; padding: 12px 12px 4px; background: var(--panel); }
+.colpanel .cplist { flex: 1 1 auto; overflow: auto; padding: 0 12px; min-height: 0; }
+.colpanel .cpfoot { flex: none; padding: 6px 12px 12px; border-top: 1px solid var(--border); background: var(--panel); }
+@media (pointer: coarse) {
+  .dicons .lbl2 { display: inline; font-size: 12px; font-weight: 700; }
+  .dicons .ib { width: auto; height: 44px; padding: 0 10px; display: inline-flex; gap: 6px; }
+  .dicons { flex-wrap: wrap; }
+  .colside { width: 44px; }
+  .colside button { padding: 12px 0; width: 44px; justify-content: center; }
+  .attr .vals label { min-height: 44px; }
+  .colpanel label { min-height: 44px; }
+}
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .main.listpage .crumb, .main.listpage .headsub, .main.listpage .tabsrow > .fab { display: none; }
+  .main.listpage .title { font-size: 21px; }
+  .main.listpage .tabs { margin-top: 8px; }
+  .main.listpage .tab { min-height: 44px; padding: 0 16px; }
+  .main.listpage { padding-top: 10px; }
+  .toolbar.rctool { position: sticky; top: 0; z-index: 7; flex-wrap: nowrap; margin: 8px 0 6px; box-shadow: 0 2px 8px rgba(0, 0, 0, .06); }
+  .rctool .search { height: 44px; font-size: 16px; }
+  .rctool .ib, .rctool .sfbtn { height: 44px; min-width: 44px; }
+  .gridhead { top: 58px; }
+  .btn.inlist { height: 44px; }
+  .supcard .ctop { align-items: flex-start; }
+  .selbar { height: auto; min-height: 58px; padding: 4px 8px; gap: 6px; overflow: visible; right: 8px; }
+  .selbar .lbl { font-size: 12px; }
+  .selbar .selsum { display: none; }
+  body.selbar-on .main.listpage { padding-bottom: 90px; }
+  .cards .card .txt { padding-left: 40px; }
+  .card .ck { opacity: 1; }
+  .selbar .ib { width: 44px; height: 44px; }
+  .main.listpage .tabsrow > div { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; }
+  .main.listpage .tabsrow .tabs { margin-top: 4px; }
+  /* a fabric's page: each label above its value; the icons with their words */
+  .form2 .f { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .form2 .f > span:last-child { font-weight: 600; }
+  .dicons .lbl2 { display: inline; font-size: 12px; font-weight: 700; }
+  .dicons .ib { width: auto; height: 44px; padding: 0 10px; display: inline-flex; gap: 6px; }
+  .dicons { flex-wrap: wrap; }
+}
+@media (max-width: 379.98px) { .selbar .n + .lbl { display: none; } }
