@@ -35,10 +35,10 @@ def _questions(r, b, m):
         if not w["margin"]["placeholder"]:
             alts.append(f"a margin of about {w['margin']['rate']:.1%} (we work on {w['margin']['now']:.1%})")
         if r["above_band"] < 0.02 * r["should"]:
-            q.append(f"{code} is only Rs {r['above_band']:,.2f} a metre above the top of the usual range: ask for Rs {r['upper']:,.2f}.")
+            q.append(f"{code} is only Rs {r['above_band']:,.2f} a metre above the top of the range against should-cost: ask for Rs {r['upper']:,.2f}.")
         else:
             q.append(f"{code} is Rs {r['gap']:,.2f} a metre above should-cost (Rs {r['should']:,.2f}), Rs {r['above_band']:,.2f} of it above "
-                     f"the usual range. Which explains the whole Rs {r['gap']:,.2f}" + (": " + "; or ".join(alts) + "?" if alts else "?"))
+                     f"the range against should-cost. Which explains the whole Rs {r['gap']:,.2f}" + (": " + "; or ".join(alts) + "?" if alts else "?"))
     elif stance == "ask":
         q.append(f"Send the break-up for {code} (yarn count and rate, wastage, weaving per pick, dyeing per kilo, finish, "
                  f"margin) before a price is named. Why: {b['weak'][0]}.")
@@ -46,7 +46,7 @@ def _questions(r, b, m):
         q.append(f"Confirm the quote for {code}: Rs {r['quote']:,.2f} is {abs(r['gap_pct']):.0%} below should-cost. "
                  "Is it per metre, for this construction and finish?")
     elif stance == "below":
-        q.append(f"{code} is below the usual range: confirm the yarn, the construction and the finish are as specified.")
+        q.append(f"{code} is below the range against should-cost: confirm the yarn, the construction and the finish are as specified.")
     if own_gap is not None and own_gap >= 0.01:
         q.append(f"{code}: your own sums give Rs {r['own_price']:,.2f}, not Rs {r['quote']:,.2f}. Bring the price to Rs {r['own_price']:,.2f}.")
     elif own_gap is not None and own_gap <= -0.01:

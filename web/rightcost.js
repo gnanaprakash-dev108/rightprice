@@ -19,18 +19,25 @@ const CONFIG = {
       crumbs: ["Costing", "Right cost"],
       classes: [["Purchase orders", "Purchase-order costings"], ["Fabric list", "Fabric list (mill sheets)"], ["*", "All costings"]],
       tabs: [["items", "Items"], ["suppliers", "Suppliers"]],
-      // id, header, width, pinned, type (num, link, band, edit-dd, edit-text, thumb, select, status), value
+      // id, header (head: a header that depends on the view), width, pinned, hidden (at first), type (num, link, band, edit-dd, edit-text,
+      // thumb, select, status), value. The order here is the default: money first (GP's UI review, 30 Nov 2026)
       columns: [
         { id: "select", header: "", width: 40, pinned: true, type: "select" },
-        { id: "image", header: "Image", width: 60, pinned: true, type: "thumb" },
         { id: "code", header: "Fabric code", width: 130, pinned: true, type: "link" },
-        { id: "band", header: "Against range", width: 120, type: "band", help: "The price on the row (the mill's quote, or the price paid) against the usual range for this fabric type (measured on today's rates; a quote is costed on today's rates, a purchase order on the yarn rates of its order month where a dated rate exists, see Rates of): in it, above it, below it, or unsure (a type the tool fits poorly, or placeholder rates). Where the talks have reached since is in the Negotiation column" },
+        { id: "supplier", header: "Supplier", width: 170, pinned: true, type: "mill", help: "The mill: click for its supplier page" },
+        { id: "price", header: "Paid or quoted Rs/m", head: () => priceHead(), width: 104, type: "num", fmt: n2, help: "Purchase orders: the price paid, averaged over the purchases of the last 12 months ending today (as the ranges and the Dashboard; older purchases are on the price popup's chart). Fabric list: the mill's quote, not yet paid" },
+        { id: "should", header: "Should-cost Rs/m", width: 104, type: "num", fmt: n2 },
+        { id: "gap_pct", header: "Gap %", width: 90, type: "num", fmt: pc, help: "Gap to should-cost: the price above (+) or below (\u2212) should-cost, as a share of should-cost" },
+        { id: "excess", header: "Gap Rs (total)", width: 110, type: "num", fmt: n0, help: "Gap to should-cost in rupees: price minus should-cost, times the metres. Purchase orders: money paid above should-cost. Fabric list: on a quote, not yet paid" },
+        { id: "band", header: "Verdict (range against should-cost)", width: 200, type: "band", help: "The price on the row (the mill's quote, or the price paid) against the range against should-cost for this fabric type (a band of percentages around should-cost, not the Fab group's price range in rupees) (measured on today's rates; a quote is costed on today's rates, a purchase order on the yarn rates of its order month where a dated rate exists, see Rates of): in it, above it, below it, or unsure (a type the tool fits poorly, or placeholder rates). Where the talks have reached since is in the Negotiation column" },
+        { id: "metres", header: "Metres", width: 80, type: "num", fmt: n0, help: "Purchase orders: the metres bought in the last 12 months ending today (ZLOI left out). Fabric list: as the list gives it" },
+        { id: "description", header: "Description", width: 230, wrap: true },
         { id: "nego", header: "Negotiation", width: 270, help: "From the tracker on the fabric's Negotiation tab: the agreed price, or while it is open the mill's latest price (our counter if the mill has not quoted)" },
-        { id: "alert", header: "Quote alert", width: 290, help: "Why a newly quoted fabric needs a look before its price is accepted: above its usual range, the mill's sums are off, it repeats an order, or the quote is far below should-cost. It goes when marked seen (the cell then says Seen), or when the price is agreed in the tracker" },
-        { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "Your own label. Kept in this browser" },
-        { id: "description", header: "Description", width: 230 },
-        { id: "supplier", header: "Supplier", width: 170 },
+        { id: "alert", header: "Quote alert", width: 290, help: "Why a newly quoted fabric needs a look before its price is accepted: above its range against should-cost, the mill's sums are off, it repeats an order, or the quote is far below should-cost. It goes when marked seen (the cell then says Seen), or when the price is agreed in the tracker" },
         { id: "fab_group", header: "Fab group", width: 130, type: "fabgroup", help: "Purchase orders: the fabric's Fab group (the same construction in any colour, across mills), from the purchase history. Click it for the group's page; the chart button shows the price over time" },
+        { id: "rates_of", header: "Rates of", width: 200, wrap: true, hidden: true, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
+        { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "Your own label. Kept in this browser" },
+        { id: "remarks", header: "Remarks", width: 170, type: "edit-text", help: "Your note. Kept in this browser" },
         { id: "route", header: "Route", width: 90 },
         { id: "weave", header: "Weave", width: 90 },
         { id: "finish", header: "Finish", width: 140 },
@@ -39,32 +46,26 @@ const CONFIG = {
         { id: "weft", header: "Weft", width: 100 },
         { id: "epippi", header: "EPI × PPI", width: 80, value: r => r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : "" },
         { id: "width", header: "Width (in)", width: 70, type: "num", fmt: v => v ? Number(v).toFixed(1) : "" },
-        { id: "should", header: "Should-cost Rs/m", width: 110, type: "num", fmt: n2 },
-        { id: "price", header: "Paid or quoted Rs/m", width: 110, type: "num", fmt: n2, help: "Purchase orders: the price paid, averaged over the purchases of the last 12 months ending today (as the usual ranges and the Dashboard; older purchases are on the price popup's chart). Fabric list: the mill's quote, not yet paid" },
-        { id: "gap_pct", header: "Above should-cost", width: 110, type: "num", fmt: pc },
-        { id: "metres", header: "Metres", width: 80, type: "num", fmt: n0, help: "Purchase orders: the metres bought in the last 12 months ending today (ZLOI left out). Fabric list: as the list gives it" },
-        { id: "excess", header: "Above should-cost, Rs", width: 120, type: "num", fmt: n0, help: "Price minus should-cost, times the metres. Purchase orders: money paid above should-cost. Fabric list: on a quote, not yet paid" },
-        { id: "order_size", header: "Order size", width: 110 },
-        { id: "rates_of", header: "Rates of", width: 200, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
-        { id: "source", header: "Source", width: 110 },
-        { id: "remarks", header: "Remarks", width: 170, type: "edit-text", help: "Your note. Kept in this browser" },
+        { id: "order_size", header: "Order size", width: 110, wrap: true },
+        { id: "source", header: "Source", width: 110, wrap: true },
+        { id: "image", header: "Image", width: 60, type: "thumb", hidden: true, help: "The route, as a coloured tag. Hidden at first; never on a phone" },
         { id: "rowstatus", header: "", width: 50, type: "status" },
       ],
       savedSearches: [
         { name: "Default", filters: {} },
-        { name: "Above the usual range", filters: { band: ["Push", "Ask break-up, above range"] } },
+        { name: "Above the range against should-cost", filters: { band: ["Push", "Ask break-up, above range"] } },
         { name: "Ask for the break-up", filters: { band: ["Ask break-up"] } },
         { name: "More than 20% above should-cost (any verdict)", filters: { gap_pct: { min: "20", max: "" } } },
         { name: "Held-back third", filters: { held_back: ["Yes"] } },
         { name: "Orders of 3,000 m and above", filters: { order_size: ["3,000 m and above"] } },
       ],
-      sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Price"], ["gap_pct", "Above should-cost, %"], ["excess", "Above should-cost, Rs"], ["band", "Against range (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
+      sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Paid Rs/m"], ["gap_pct", "Gap %"], ["excess", "Gap Rs (total)"], ["band", "Verdict (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
       filterAttrs: [
         { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Route" }, { id: "weave_group", label: "Weave group" }, { id: "weave", label: "Weave" },
         { id: "finish", label: "Finish" }, { id: "pattern", label: "Pattern" }, { id: "warp", label: "Warp yarn" }, { id: "weft", label: "Weft yarn" },
-        { id: "order_size", label: "Order size" }, { id: "fab_group", label: "Fab group" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Against range" }, { id: "status", label: "Status" }, { id: "held_back", label: "Held back (calibration test)" },
-        { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", label: "Price Rs/m", num: true },
-        { id: "gap_pct", label: "Above should-cost %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
+        { id: "order_size", label: "Order size" }, { id: "fab_group", label: "Fab group" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "status", label: "Status" }, { id: "held_back", label: "Held back (calibration test)" },
+        { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", get label() { return priceHead(); }, num: true },
+        { id: "gap_pct", label: "Gap %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
       ],
       moreActions: ["Download Excel", "Create cost", "Bulk upload", "Compare", "Negotiation pack"],
     },
@@ -131,11 +132,15 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem("rc-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("rc-" + k, JSON.stringify(v)); } catch (e) { /* private window: kept for this visit only */ } },
 };
+// a phone (under 700 px wide or 500 px high): the page scrolls as a whole, cards are the first view, only the fabric code stays put in the list
+const PHONE_Q = matchMedia("(max-width: 699.98px), (max-height: 499.98px)"), phone = () => PHONE_Q.matches;      // landscape phones too
+const priceHead = () => ({ "Purchase orders": "Paid Rs/m", "Fabric list": "Quoted Rs/m" })[state.cls] || "Paid or quoted Rs/m";
+const viewKey = () => phone() ? "viewPhone" : "view", viewFirst = () => store.get(viewKey(), phone() ? "card" : "list");
 const state = {
-  module: "costs", cls: store.get("cls", "Purchase orders"), tab: "items", view: store.get("view", "list"),
+  module: "costs", cls: store.get("cls", "Purchase orders"), tab: "items", view: viewFirst(), supSort: { field: "n", dir: "desc" },
   search: { text: "", mode: store.get("searchMode", "like"), active: null }, filters: {}, costedOnly: false,
   sort: { field: "excess", dir: "desc" }, saved: "Default", selection: new Set(), shown: CONFIG.pageSize, cardSize: store.get("cardSize", 115),
-  colOrder: store.get("colOrder", null), colHidden: new Set(store.get("colHidden", [])), colWidth: store.get("colWidth", {}),
+  colOrder: store.get("colOrder", null), colHidden: new Set(store.get("colHidden", [])), colShown: new Set(store.get("colShown", [])), colWidth: store.get("colWidth", {}),
   negos: {}, negoKinds: [], alerts: { count: 0, ids: {}, kinds: {} }, edits: store.get("edits", {}), pending: {}, userSearches: store.get("searches", []), recent: store.get("recent", []), bookmarks: store.get("bookmarks", []),
   me: { initials: "RP", name: "Signed-in user", email: "" }, library: null, libs: store.get("libs", {}),
   downloads: [], log: store.get("log", []), rows: [], counts: {}, detail: null, loading: false,
@@ -189,7 +194,8 @@ function tipOn(el, text) {
   el.addEventListener("blur", () => { tip.hidden = true; });
   return el;
 }
-const ib = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon), "aria-label": label }, extra)), label);      // the label: its name, and on a touch screen its words (web/phone.css)
+const ib = (icon, label, onclick, extra = {}) => ibIcon(icon, label, onclick, extra);
+const ibIcon = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon) }, extra)), label);      // tipOn names it (aria-label); on a touch screen a fabric's page adds its words (.lbl2)
 function closeLayers() { document.querySelectorAll(".menu, .scrim, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); }
 function menu(anchor, items, opts = {}) {
   document.querySelectorAll(".menu").forEach(e => e.remove());
@@ -230,7 +236,7 @@ function filtered() {
     if (s.mode === "exact") rows = rows.filter(r => ts.includes(String(r.code).toLowerCase()));
     else {
       // a pasted list (commas or new lines) finds any of its entries; words typed with spaces must all match
-      const list = /[\n,\t]/.test(s.text), hay = r => [r.code, r.description, r.supplier].map(v => String(v || "").toLowerCase()).join(" \u0001 ");
+      const list = /[\n,\t]/.test(s.text), hay = r => [r.code, r.description, r.supplier, r.fab_group].map(v => String(v || "").toLowerCase()).join(" \u0001 ");
       rows = rows.filter(r => list ? ts.some(t => hay(r).includes(t)) : ts.every(t => hay(r).includes(t)));
     }
   }
@@ -254,16 +260,48 @@ function missingCodes() {
   const here = new Set(state.rows.filter(r => state.cls === "*" || r.source === state.cls).map(r => String(r.code).toLowerCase()));
   const where = {}; for (const r of state.rows) where[String(r.code).toLowerCase()] = r.source;
   const ts = /[\n,\t]/.test(s.text) || s.mode === "exact" ? terms(s.text) : [];
-  return ts.filter(t => s.mode === "exact" ? !here.has(t.toLowerCase()) : !state.rows.some(r => (state.cls === "*" || r.source === state.cls) && [r.code, r.description, r.supplier].some(v => String(v || "").toLowerCase().includes(t.toLowerCase()))))
+  return ts.filter(t => s.mode === "exact" ? !here.has(t.toLowerCase()) : !state.rows.some(r => (state.cls === "*" || r.source === state.cls) && [r.code, r.description, r.supplier, r.fab_group].some(v => String(v || "").toLowerCase().includes(t.toLowerCase()))))
     .map(t => ({ t, elsewhere: here.has(t.toLowerCase()) ? null : where[t.toLowerCase()] || null }));
 }
-function columns() {
+// COLUMNS. The default (no order saved) is CONFIG's order, money first. A saved order is kept (the frozen columns lead it);
+// a column is shown unless it was unticked, or it is hidden at first or empty for every row in view and was not ticked since.
+// A phone freezes only the fabric code and never shows the Image column.
+const headOf = c => c.head ? c.head() : c.header;
+const isPin = c => phone() ? c.id === "code" : !!c.pinned;
+const fixedCol = c => c.pinned || c.type === "status";
+function emptyCols(rows) {
+  const out = new Set();
+  for (const c of CONFIG.modules.costs.columns) {
+    if (fixedCol(c) || (c.type || "").startsWith("edit")) continue;
+    const has = c.type === "fabgroup" ? r => r.fab_group || r.fab_group_name : c.type === "thumb" ? r => r.route : r => { const v = val(r, c.id); return v !== null && v !== undefined && String(c.fmt ? c.fmt(v) : v) !== ""; };
+    if (!rows.some(has)) out.add(c.id);
+  }
+  return out;
+}
+function colShown(c, empty) {
+  if (fixedCol(c)) return true;
+  if (c.id === "image" && phone()) return false;
+  if (state.colHidden.has(c.id)) return false;
+  if (state.colShown.has(c.id)) return true;
+  return !c.hidden && !empty.has(c.id);
+}
+function colOrder() {
   const all = CONFIG.modules.costs.columns, order = state.colOrder || all.map(c => c.id);
   const cols = order.map(id => all.find(c => c.id === id)).filter(Boolean);
-  for (const c of all) if (!cols.includes(c)) cols.splice(cols.length - 1, 0, c);
-  return cols.filter(c => c.pinned || c.type === "status" || !state.colHidden.has(c.id));
+  for (const c of all) if (!cols.includes(c)) cols.splice(cols.length - (cols[cols.length - 1] && cols[cols.length - 1].type === "status" ? 1 : 0), 0, c);
+  const lead = all.filter(c => c.pinned);
+  return [...lead, ...cols.filter(c => !lead.includes(c))];
 }
-const widthOf = c => state.colWidth[c.id] || c.width;
+function columns(rows) {
+  const empty = emptyCols(rows || filtered());
+  return colOrder().filter(c => colShown(c, empty));
+}
+function resetColumns() {
+  state.colOrder = null; state.colHidden.clear(); state.colShown.clear(); state.colWidth = {};
+  store.set("colOrder", null); store.set("colHidden", []); store.set("colShown", []); store.set("colWidth", {});
+}
+// END COLUMNS
+const widthOf = c => state.colWidth[c.id] || (phone() && c.id === "code" ? 96 : c.width);        // a phone: a narrow frozen code (the full code on its page)
 function rerunWithSkeleton() { state.loading = true; state.shown = CONFIG.pageSize; render(); setTimeout(() => { state.loading = false; render(); }, 400); }
 
 // ================================================================== RENDER
@@ -295,7 +333,7 @@ function railOpen(open) { document.body.classList.toggle("rail-open", open); con
 /* On a phone (package C, allowed by GP on 30 Nov 2026 for the panel's phone behaviour only) the open panel lies over the
    page: it folds again once a page is picked and at a tap outside it; a menu of it (Prices, Settings and account) is a
    sheet across the screen (web/phone.css); on a computer nothing of this applies. */
-const onPhone = () => matchMedia("(max-width: 600px)").matches;
+const onPhone = phone;          // one meaning of "a phone" for the shell and Right cost: under 700 px wide or 500 px high (PHONE_Q)
 document.addEventListener("pointerdown", e => {
   if (!onPhone() || $("#rail").contains(e.target)) return;
   const fly = $("#flyout");
@@ -358,6 +396,7 @@ function route() {
   state.frame = null; state.library = null; state.supplier = id === "supplier" && rest.join("/") ? { key: rest.join("/"), data: state.supplier && state.supplier.key === rest.join("/") ? state.supplier.data : null } : null;
   if (id === "item") { state.detail = { key: rest.join("/"), tab: (state.detail && state.detail.key === rest.join("/") && state.detail.tab) || tabMemo(rest.join("/")) || "item", editing: false }; }
   else state.detail = null;
+  if (id === "rightcost" && CLS_OF[rest[0]]) { state.cls = CLS_OF[rest[0]]; store.set("cls", state.cls); }       // #rightcost/fabric-list, #rightcost/all
   state.users = id === "users";            // Users and roles (web/access.js)
   state.page = typeof RP_PAGES !== "undefined" && RP_PAGES[id] ? { id, arg: rest.join("/") } : null;      // stage 2: web/purchases.js; the Fab library: web/library.js
   if (id === "lib" && LIB_NAMES().includes(rest.join("/"))) state.library = { name: rest.join("/"), page: 0, size: 20 };
@@ -400,6 +439,12 @@ function renderPage(main) {
 // what a page may ask of the shell
 RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r) };
 
+// the class of costings shown is in the address: #rightcost (purchase orders), #rightcost/fabric-list, #rightcost/all
+const CLS_SLUG = { "Purchase orders": "", "Fabric list": "fabric-list", "*": "all" }, CLS_OF = { "fabric-list": "Fabric list", "all": "*", "purchase-orders": "Purchase orders" };
+function clsAddress() {
+  const [base, q] = location.hash.slice(1).split("?"), want = "rightcost" + (CLS_SLUG[state.cls] ? "/" + CLS_SLUG[state.cls] : "");
+  if (base.split("/")[0] === "rightcost" && decodeURIComponent(base) !== want) { history.replaceState(null, "", "#" + want + (q ? "?" + q : "")); route.page = want; }
+}
 function render() {
   const main = $("#main");
   if (!pageOk()) return noPage(main);          // a page this person's role may not see (the server refuses its data too)
@@ -409,41 +454,90 @@ function render() {
   if (state.supplier) return renderSupplier(main);
   if (state.page) return RP_PAGES[state.page.id].render(main);
   if (state.detail) return renderDetail(main);
+  clsAddress();
   const mod = CONFIG.modules.costs, rows = filtered(), cls = mod.classes.find(c => c[0] === state.cls) || mod.classes[0];
   const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", CONFIG.appName, "\u00A0\u203A\u00A0", h("span", {}, cls[1]));
   const title = h("button", { type: "button", class: "title", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, mod.classes.map(([k, label]) => ({ label: `${label} (${k === "*" ? state.rows.length : state.counts[k] || 0})`, on: k === state.cls, run: () => { state.cls = k; store.set("cls", k); state.selection.clear(); rerunWithSkeleton(); } }))) },
     CONFIG.appName, h("span", { class: "caret" }, "▾"));
   const tabs = h("div", { class: "tabs", role: "tablist" }, mod.tabs.map(([k, label]) => h("button", { type: "button", role: "tab", class: "tab" + (state.tab === k ? " on" : ""), "aria-selected": String(state.tab === k), onclick: () => { state.tab = k; render(); } }, label)));
-  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()), toolbar(rows), chipsRow(), state.tab === "items" ? body(rows) : state.tab === "suppliers" ? suppliersTab(rows) : h("div", { class: "empty" }, "No records to view"));
+  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()), toolbar(rows), chipsRow(rows), state.tab === "items" ? body(rows) : state.tab === "suppliers" ? suppliersTab(rows) : h("div", { class: "empty" }, "No records to view"));
   renderSelbar();
 }
 
+// the sort fields of the tab in view: the Items tab's, or the Suppliers tab's own columns
+const supSortFields = () => SUP_COLS.filter(c => c.id).map(c => [c.id, c.sort || c.label()]);
+const sortState = () => state.tab === "suppliers" ? state.supSort : state.sort;
+const sortFields = () => state.tab === "suppliers" ? supSortFields() : CONFIG.modules.costs.sortFields.map(([k, l]) => [k, k === "price" ? priceHead() : l]);
+// the name of what the list is sorted by: a sort field's, else the header of the column clicked (never a bare key)
+const sortName = () => { const st = sortState(), f = sortFields().find(x => x[0] === st.field); if (f) return f[1];
+  const c = CONFIG.modules.costs.columns.find(x => x.id === st.field || (x.id === "epippi" && st.field === "epi")); return c ? headOf(c) : st.field; };
+function setSort(k) {
+  if (state.tab === "suppliers") { state.supSort = { field: k, dir: k === "s" ? "asc" : "desc" }; return render(); }
+  state.sort.field = k; if (k === "band" || k === "nego") state.sort.dir = "asc"; rerunWithSkeleton();
+}
+function flipSort() { const st = sortState(); st.dir = st.dir === "asc" ? "desc" : "asc"; if (state.tab === "suppliers") render(); else rerunWithSkeleton(); }
+const filtersOn = () => Object.keys(state.filters).filter(k => k !== "_codes").length > 0 || state.costedOnly;
+const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })),
+  state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null].filter(Boolean), { right: true });
 function toolbar(rows) {
-  const mod = CONFIG.modules.costs, s = state.search;
-  const input = h("input", { class: "search", id: "search", type: "search", placeholder: "Search code, name or supplier", value: s.text, "aria-label": "Search code, name or supplier" });
+  const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
+  const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
   input.addEventListener("input", () => { s.text = input.value; });
   input.addEventListener("keydown", e => { if (e.key === "Enter") runSearch(s.mode); });
   input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); s.text = terms(t).join(", "); input.value = s.text; } });
-  const views = [ib("cards", "Cards", () => setView("card"), { class: "ib" + (state.view === "card" ? " on" : ""), "aria-pressed": String(state.view === "card") }),
-    ib("rows", "List", () => setView("list"), { class: "ib" + (state.view === "list" ? " on" : ""), "aria-pressed": String(state.view === "list") })];
-  const slider = state.view === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(state.cardSize), "aria-label": "Card size", oninput: e => { state.cardSize = Number(e.target.value); store.set("cardSize", state.cardSize); const c = $(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))`; } }) : null;
-  const saved = h("button", { type: "button", class: "selbtn", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, [...mod.savedSearches, ...state.userSearches].map(x => ({ label: x.name, on: state.saved === x.name, run: () => applySaved(x) })).concat(state.userSearches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])) }, state.saved, h("span", {}, "▾"));
-  const sortName = (mod.sortFields.find(f => f[0] === state.sort.field) || [0, state.sort.field])[1];
-  const sortIcon = tipOn(h("button", { type: "button", class: "selbtn", html: svg("sort"), onclick: () => { state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc"; rerunWithSkeleton(); } }), state.sort.dir === "asc" ? (state.sort.field === "added" ? "Oldest to latest" : "Ascending") + ": click for descending" : (state.sort.field === "added" ? "Latest to oldest" : "Descending") + ": click for ascending");
-  const sortSel = h("button", { type: "button", class: "selbtn", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, mod.sortFields.map(([k, l]) => ({ label: l, on: state.sort.field === k, run: () => { state.sort.field = k; if (k === "band" || k === "nego") state.sort.dir = "asc"; rerunWithSkeleton(); } }))) }, sortName, h("span", {}, "▾"));
-  const active = Object.keys(state.filters).filter(k => k !== "_codes").length > 0 || state.costedOnly;
-  const filt = ib("filter", "Filters", () => openDrawer()); if (active) filt.append(h("span", { class: "dot" }));
-  const more = ib("dots", "More", e => menu(e.currentTarget, mod.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })), { right: true }));
   const sch = s.active ? h("span", { class: "chip" }, `${s.active.mode === "exact" ? "Exact" : "Search"}: ${s.active.text.length > 40 ? s.active.text.slice(0, 40) + "…" : s.active.text}`, tipOn(h("button", { type: "button", onclick: () => { s.active = null; s.text = ""; rerunWithSkeleton(); } }, "✕"), "Clear the search")) : null;
-  return h("div", { class: "toolbar" },
+  const more = ib("dots", "More", moreMenu(rows));
+  if (phone()) {
+    // a phone: one row, the search and a button for the rest; the count and the search's chip go on the line below
+    const sf = h("button", { type: "button", class: "selbtn sfbtn", "aria-haspopup": "dialog", onclick: sortSheet, "aria-label": "Sort and filter" }, h("span", { html: svg("filter") }), h("span", { class: "sft" }, "Sort and filter"), filtersOn() ? h("span", { class: "dot" }) : null);
+    return h("div", { class: "toolbar rctool" }, input, sf, more);      // New cost is in the ⋮ menu (Create cost)
+  }
+  const views = items ? [ib("cards", "Cards", () => setView("card"), { class: "ib" + (state.view === "card" ? " on" : ""), "aria-pressed": String(state.view === "card") }),
+    ib("rows", "List", () => setView("list"), { class: "ib" + (state.view === "list" ? " on" : ""), "aria-pressed": String(state.view === "list") })] : [];
+  const slider = items && state.view === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(state.cardSize), "aria-label": "Card size", oninput: e => { state.cardSize = Number(e.target.value); store.set("cardSize", state.cardSize); const c = $(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))`; } }) : null;
+  const saved = h("button", { type: "button", class: "selbtn", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, [...mod.savedSearches, ...state.userSearches].map(x => ({ label: x.name, on: state.saved === x.name, run: () => applySaved(x) })).concat(state.userSearches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])) }, state.saved, h("span", {}, "▾"));
+  const sortNm = sortName();
+  const sortIcon = tipOn(h("button", { type: "button", class: "selbtn", html: svg("sort"), onclick: flipSort }), st.dir === "asc" ? (st.field === "added" ? "Oldest to latest" : "Ascending") + ": click for descending" : (st.field === "added" ? "Latest to oldest" : "Descending") + ": click for ascending");
+  const sortSel = h("button", { type: "button", class: "selbtn", "aria-haspopup": "menu", "aria-label": "Sort by: " + sortNm, onclick: e => menu(e.currentTarget, sortFields().map(([k, l]) => ({ label: l, on: st.field === k, run: () => setSort(k) }))) }, sortNm, h("span", {}, "▾"));
+  const filt = ib("filter", "Filters", () => openDrawer()); if (filtersOn()) filt.append(h("span", { class: "dot" }));
+  return h("div", { class: "toolbar rctool" },
     ib("search", "Search: code, description or supplier contains", () => runSearch("like"), { class: "ib" + (s.mode === "like" ? " on" : "") }),
     ib("exact", "Exact search: the fabric code matches exactly", () => runSearch("exact"), { class: "ib" + (s.mode === "exact" ? " on" : "") }),
     h("span", { class: "vdiv" }), input, ib("arrow", "Search", () => runSearch(s.mode)),
-    state.tab !== "items" ? null : h("span", { class: "count", "aria-live": "polite" }, `Showing ${Math.min(state.shown, rows.length).toLocaleString("en-IN")} of ${rows.length.toLocaleString("en-IN")} records`), sch,
+    !items ? null : h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, true)), sch,
     h("span", { class: "spacer" }), slider, ...views, saved, h("span", { style: "display:inline-flex;align-items:center" }, sortIcon, sortSel), filt, more);
 }
-function chipsRow() {
-  const chips = [];
+// a phone's "Sort and filter": the view, how the search matches, the saved searches, the sort and the filters, in one sheet
+function sortSheet() {
+  const mod = CONFIG.modules.costs, items = state.tab === "items";
+  const row = (label, ...kids) => h("label", { class: "row sfrow" }, h("span", {}, label), ...kids);
+  const pick = (label, opts, value, onchange) => { const sel = h("select", { "aria-label": label, onchange: e => onchange(e.target.value) }, opts.map(([v, l]) => h("option", { value: v }, l))); sel.value = value; return row(label, sel); };
+  const seg = (label, opts, value, onpick) => h("div", { class: "row sfrow" }, h("span", {}, label), h("div", { class: "seg", role: "group", "aria-label": label },
+    opts.map(([v, l]) => h("button", { type: "button", class: "btn line" + (v === value ? " on" : ""), "aria-pressed": String(v === value), onclick: () => { onpick(v); paint(); } }, l))));
+  const body = h("div", { class: "sfsheet" });
+  const paint = () => fill(body,
+    items ? seg("View", [["card", "Cards"], ["list", "List"]], state.view, v => setView(v)) : null,
+    seg("Search", [["like", "Contains"], ["exact", "Exact code"]], state.search.mode, v => { state.search.mode = v; store.set("searchMode", v); if (state.search.active) runSearch(v); }),
+    items ? pick("Saved search", [...mod.savedSearches, ...state.userSearches].map(x => [x.name, x.name]), state.saved, v => applySaved([...mod.savedSearches, ...state.userSearches].find(x => x.name === v))) : null,
+    pick("Sort by", sortFields().some(f => f[0] === sortState().field) ? sortFields() : [...sortFields(), [sortState().field, sortName()]], sortState().field, v => { setSort(v); paint(); }),
+    seg("Order", [["asc", "Ascending"], ["desc", "Descending"]], sortState().dir, v => { if (sortState().dir !== v) flipSort(); }),
+    h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => { s.remove(); openDrawer(); } }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
+      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => { s.remove(); saveSearchPrompt(); } }, "Save this search…") : null));
+  paint();
+  const s = dialog("Sort and filter", body, [h("button", { type: "button", class: "btn fill", onclick: () => s.remove() }, "Done")]);
+  s.firstElementChild.classList.add("sheet");
+}
+// "Showing 100 of 1,696 records", "1 record"
+const countWords = (n, showing) => n === 1 ? "1 record" : `${showing ? "Showing " : ""}${Math.min(state.shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;
+// filters or a search not yet saved under a name: offered as a link, never asked for
+const canSave = n => state.tab === "items" && state.saved === "Default" && n > 0 && (Object.keys(state.filters).some(k => k !== "_codes") || !!state.search.active);
+function chipsRow(rows) {
+  const chips = [], s = state.search;
+  if (phone()) {
+    if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)));
+    else chips.push(h("span", { class: "count" }, `Sorted by ${sortName()} ${state.supSort.dir === "asc" ? "\u25B2" : "\u25BC"}`));
+    if (s.active) chips.push(h("span", { class: "chip" }, `${s.active.mode === "exact" ? "Exact" : "Search"}: ${s.active.text.length > 24 ? s.active.text.slice(0, 24) + "…" : s.active.text}`, tipOn(h("button", { type: "button", onclick: () => { s.active = null; s.text = ""; rerunWithSkeleton(); } }, "✕"), "Clear the search")));
+  }
   for (const m of missingCodes()) chips.push(m.elsewhere ? h("span", { class: "chip" }, `${m.t} is under ${m.elsewhere === "Fabric list" ? "Fabric list" : "Purchase-order costings"}`, h("button", { type: "button", title: "Show all costings", onclick: () => { state.cls = "*"; store.set("cls", "*"); rerunWithSkeleton(); } }, "\u2192")) : h("span", { class: "chip bad" }, `No Results For: ${m.t}`));
   for (const [id, f] of Object.entries(state.filters)) {
     const a = CONFIG.modules.costs.filterAttrs.find(x => x.id === id);
@@ -452,34 +546,64 @@ function chipsRow() {
   }
   if (state.alerts.count && !state.filters.has_alert) chips.push(tipOn(h("button", { type: "button", class: "chip alertchip", onclick: showAlerts }, `${state.alerts.count} quote ${state.alerts.count === 1 ? "alert" : "alerts"} to look at \u2192`), "Show only the fabrics with a quote alert"));
   if (state.costedOnly) chips.push(h("span", { class: "chip" }, "Costed only", h("button", { type: "button", onclick: () => { state.costedOnly = false; rerunWithSkeleton(); } }, "✕")));
+  if (canSave(rows.length)) chips.push(h("button", { type: "button", class: "chiplink", onclick: saveSearchPrompt }, "Save this search"));
+  if (state.tab === "items" && state.rows.some(r => r.band === "Working it out")) chips.push(h("span", { class: "chip working" }, "Verdicts are being worked out (about 20 seconds); the figures show meanwhile"));
   return chips.length ? h("div", { class: "chips" }, chips) : h("div");
 }
 
 function body(rows) {
+  state.inView = rows.length;
   if (!state.rows.length) return h("div", { class: "empty" }, "Loading…");
-  if (state.loading) return state.view === "list" ? gridView([], true) : h("div", { class: "empty" }, "Loading…");
-  if (!rows.length) return h("div", { class: "empty" }, "No records to view");
+  if (state.loading) return state.view === "list" ? gridView(rows, true) : h("div", { class: "empty" }, "Loading…");
+  if (!rows.length) return emptyState();
   return state.view === "list" ? gridView(rows) : cardView(rows);
 }
+// nothing to show: say why, and offer what would find something (a filter whose values hold the words searched for;
+// the fabric list's own way in)
+function emptyState() {
+  const s = state.search.active, kids = [h("p", {}, "No records to view.")];
+  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return h("div", { class: "empty" }, h("p", {}, "No fabric-list rows yet: the fabric list is made of mills' price sheets."),
+    h("button", { type: "button", class: "btn fill", onclick: () => openPopup("bulk") }, "New cost \u203A Bulk upload"));
+  if (s && s.mode === "like") {
+    const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));
+    const offers = [];
+    for (const a of CONFIG.modules.costs.filterAttrs.filter(a => !a.num && !a.date && ["route", "weave", "weave_group", "finish", "pattern", "warp", "weft", "supplier", "order_size"].includes(a.id))) {
+      const counts = {}; for (const r of pool) { const v = String(val(r, a.id) ?? ""); if (v && ts.some(t => t.length > 2 && v.toLowerCase().includes(t))) counts[v] = (counts[v] || 0) + 1; }
+      for (const [v, n] of Object.entries(counts).sort((x, y) => y[1] - x[1]).slice(0, 3)) offers.push([a, v, n]);
+    }
+    if (offers.length) kids.push(h("p", { class: "muted" }, `The search looks in the code, the description, the supplier and the Fab group. These filters match \u201C${s.text}\u201D:`),
+      h("div", { class: "offers" }, offers.slice(0, 8).map(([a, v, n]) => h("button", { type: "button", class: "btn line", onclick: () => { state.filters[a.id] = [v]; state.search.active = null; state.search.text = ""; state.saved = "Default"; rerunWithSkeleton(); } }, `${a.label} = ${v} (${n.toLocaleString("en-IN")})`))));
+  }
+  return h("div", { class: "empty" }, kids);
+}
+// the next rows, as the list or the cards near their end (a phone: as the page does); the sideways place is kept
+function more(rows) {
+  if (state.shown >= rows) return;
+  const sc = $(".gridscroll"), lft = sc ? sc.scrollLeft : 0, top = sc && !phone() ? sc.scrollTop : 0, cards = $(".cards"), ct = cards ? cards.scrollTop : 0;
+  state.shown += CONFIG.pageSize; render();
+  const s2 = $(".gridscroll"); if (s2) { s2.scrollLeft = lft; if (!phone()) s2.scrollTop = top; const hd = $(".gridhead"); if (hd) hd.scrollLeft = lft; }
+  const g = $(".cards"); if (g && !phone()) g.scrollTop = ct;
+}
 function gridView(rows, skeleton) {
-  const cols = columns(), mod = CONFIG.modules.costs;
-  let left = 0; const lefts = {}; const pinned = cols.filter(c => c.pinned);
+  const cols = columns(rows), mod = CONFIG.modules.costs;
+  let left = 0; const lefts = {}; const pinned = cols.filter(isPin);
   for (const c of pinned) { lefts[c.id] = left; left += widthOf(c); }
-  const shown = rows.slice(0, state.shown);
+  const shown = skeleton ? [] : rows.slice(0, state.shown);
   const allBox = h("input", { type: "checkbox", class: "cb", "aria-label": "Select all loaded rows" });
   allBox.checked = shown.length > 0 && shown.every(r => state.selection.has(keyOf(r)));
   allBox.indeterminate = !allBox.checked && shown.some(r => state.selection.has(keyOf(r)));
   allBox.addEventListener("change", () => { shown.forEach(r => allBox.checked ? state.selection.add(keyOf(r)) : state.selection.delete(keyOf(r))); render(); });
-  const pinStyle = c => c.pinned ? { left: lefts[c.id] + "px" } : null;
-  const cls = (c, extra) => [c.type === "num" ? "n" : "", c.pinned ? "pin" : "", c === pinned[pinned.length - 1] ? "pinlast" : "", extra || ""].join(" ").trim();
+  const pinStyle = c => isPin(c) ? { left: lefts[c.id] + "px" } : null;
+  const cls = (c, extra) => [c.type === "num" ? "n" : "", isPin(c) ? "pin" : "", c === pinned[pinned.length - 1] ? "pinlast" : "", extra || ""].join(" ").trim();
   const head = h("tr", {}, cols.map(c => {
     if (c.type === "select") return h("th", { class: cls(c), style: pinStyle(c) }, allBox);
-    const sorted = state.sort.field === c.id;
-    const th = h("th", { class: cls(c), style: pinStyle(c), scope: "col", "aria-sort": sorted ? (state.sort.dir === "asc" ? "ascending" : "descending") : null, onclick: e => {
-      if (e.target.classList.contains("rs") || !c.header || ["image", "rowstatus"].includes(c.id)) return;
+    const sorted = state.sort.field === c.id || (c.id === "epippi" && state.sort.field === "epi");
+    const th = h("th", { class: cls(c), style: pinStyle(c), scope: "col", "data-col": c.id, "aria-sort": sorted ? (state.sort.dir === "asc" ? "ascending" : "descending") : null, onclick: e => {
+      if (e.target.classList.contains("rs") || !headOf(c) || ["image", "rowstatus"].includes(c.id)) return;
       const f = c.id === "epippi" ? "epi" : c.id;
-      state.sort = { field: f, dir: state.sort.field === f && state.sort.dir === "asc" ? "desc" : "asc" }; rerunWithSkeleton();
-    } }, c.header, sorted ? h("span", { class: "sorted" }, state.sort.dir === "asc" ? "▲" : "▼") : null, c.type && c.type.startsWith("edit") ? h("span", { class: "mark", title: "Editable" }, "▾") : null,
+      const big = c.type === "num";          // money and metres: largest first, then the other way
+      state.sort = { field: f, dir: state.sort.field === f ? (state.sort.dir === "asc" ? "desc" : "asc") : big ? "desc" : "asc" }; rerunWithSkeleton();
+    } }, h("span", { class: "hl" }, headOf(c), sorted ? h("span", { class: "sorted" }, state.sort.dir === "asc" ? "▲" : "▼") : null), c.type && c.type.startsWith("edit") ? h("span", { class: "mark", title: "Editable" }, "▾") : null,
       c.type !== "select" ? h("span", { class: "rs", onmousedown: e => startResize(e, c) }) : null);
     if (c.help) tipOn(th, c.help);
     return th;
@@ -489,10 +613,18 @@ function gridView(rows, skeleton) {
       const k = keyOf(r), pend = state.pending[k];
       return h("tr", { class: state.selection.has(k) ? "picked" : null }, cols.map(c => cellFor(r, c, cls, pinStyle, pend)));
     });
-  const table = h("table", { class: "grid", style: { width: cols.reduce((a, c) => a + widthOf(c), 0) + "px" } },
-    h("colgroup", {}, cols.map(c => h("col", { style: { width: widthOf(c) + "px" } }))), h("thead", {}, head), h("tbody", {}, bodyRows));
-  const scroller = h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": "Costings" }, table, !skeleton && rows.length > state.shown ? h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`) : null);
-  scroller.addEventListener("scroll", () => { if (scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 60 && state.shown < rows.length) { const top = scroller.scrollTop, lft = scroller.scrollLeft; state.shown += CONFIG.pageSize; render(); const s2 = $(".gridscroll"); if (s2) { s2.scrollTop = top; s2.scrollLeft = lft; } } });
+  const width = { width: cols.reduce((a, c) => a + widthOf(c), 0) + "px" }, colgroup = () => h("colgroup", {}, cols.map(c => h("col", { style: { width: widthOf(c) + "px" } })));
+  const tail = !skeleton && rows.length > state.shown ? h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`) : null;
+  if (phone()) {
+    // a phone: the page scrolls, the header row stays at the top of the screen (a table of its own, moved sideways with the rows)
+    const headBox = h("div", { class: "gridhead", "aria-hidden": "false" }, h("table", { class: "grid rc", style: width }, colgroup(), h("thead", {}, head)));
+    const scroller = h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": "Costings" }, h("table", { class: "grid rc", style: width }, colgroup(), h("tbody", {}, bodyRows)), tail);
+    scroller.addEventListener("scroll", () => { headBox.scrollLeft = scroller.scrollLeft; });
+    return h("div", { class: "gridwrap paged" }, h("div", { class: "gridcol" }, headBox, scroller));
+  }
+  const table = h("table", { class: "grid rc", style: width }, colgroup(), h("thead", {}, head), h("tbody", {}, bodyRows));
+  const scroller = h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": "Costings" }, table, tail);
+  scroller.addEventListener("scroll", () => { if (scroller.scrollTop + scroller.clientHeight > scroller.scrollHeight - 60) more(rows.length); });
   return h("div", { class: "gridwrap" }, scroller, h("div", { class: "colside" }, tipOn(h("button", { type: "button", onclick: e => columnChooser(e.currentTarget) }, h("span", { html: svg("cols") }), "Columns"), "Show, hide or reorder columns")));
 }
 function cellFor(r, c, cls, pinStyle, pend) {
@@ -500,7 +632,9 @@ function cellFor(r, c, cls, pinStyle, pend) {
   if (c.type === "select") { const b = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); b.checked = state.selection.has(k); b.addEventListener("change", () => { b.checked ? state.selection.add(k) : state.selection.delete(k); render(); }); return h("td", { class: cls(c), style: st }, b); }
   if (c.type === "fabgroup") return h("td", { class: cls(c), style: st }, typeof RP_PURCH !== "undefined" ? RP_PURCH.cell(r) : "");     // stage 2: web/purchases.js
   if (c.type === "thumb") return h("td", { class: cls(c), style: st }, h("div", { class: "thumb", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" }, title: r.route || "" }, (r.route || "—").split(/[ /]/)[0].slice(0, 5).toUpperCase()));
-  if (c.type === "link") return h("td", { class: cls(c), style: st }, h("button", { type: "button", class: "code", onclick: () => openDetail(r) }, r.code));
+  if (c.type === "link") return h("td", { class: cls(c), style: st, title: r.code }, h("button", { type: "button", class: "code", onclick: () => openDetail(r) }, r.code));
+  if (c.type === "mill") return h("td", { class: cls(c), style: st, title: r.supplier || null }, millButton(r));
+  if (c.type === "band" && r.band === "Working it out") return h("td", { class: cls(c), style: st });        // said once, above the list
   if (c.type === "band" && r.duplicate_of) return h("td", { class: cls(c), style: st }, h("span", { class: "pill", title: "Same order as " + r.duplicate_of + ": counted once in the negotiation pack" }, h("i", { style: { background: "#B9BEC7" } }), h("span", { class: "pt" }, "Duplicate of " + r.duplicate_of)));
   if (c.type === "band") return h("td", { class: cls(c), style: st }, h("span", { class: "pill", title: r.band === "Ask break-up" && r.why_unsure ? r.why_unsure.join("; ") : null }, h("i", { style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), h("span", { class: "pt" }, r.band)));
   if (c.type === "status") return h("td", { class: cls(c), style: st }, pend ? tipOn(h("button", { type: "button", class: "discard", onclick: () => { delete state.pending[k]; render(); } }, "✕"), "Discard the unsaved change") : "");
@@ -519,23 +653,50 @@ function cellFor(r, c, cls, pinStyle, pend) {
     td.addEventListener("click", startEdit); td.addEventListener("keydown", e => { if (e.key === "Enter") startEdit(); });
     return td;
   }
-  const v = val(r, c.id);
-  return h("td", { class: cls(c), style: st, title: typeof v === "string" && v.length > 18 ? v : null }, c.fmt ? c.fmt(v) : v === null || v === undefined ? "" : String(v));
+  const v = val(r, c.id), text = c.fmt ? c.fmt(v) : v === null || v === undefined ? "" : String(v);
+  return h("td", { class: cls(c, c.wrap ? "wrap" : ""), style: st, title: typeof v === "string" && v.length > 18 ? v : null }, c.wrap ? h("span", { class: "c2" }, text) : text);
 }
+const priceWord = r => r.source === "Purchase orders" ? "Paid" : "Quoted";
+// a figure with its label, kept on one line
+const fig = (label, v, cls) => h("span", { class: "mv" + (cls ? " " + cls : "") }, h("small", {}, label), h("b", {}, v === "" || v === null || v === undefined ? "—" : v));
+// the supplier, to its page (a row with no mill: the name only)
+const millButton = r => r.mill && r.supplier ? h("button", { type: "button", class: "code mill", onclick: e => { e.stopPropagation(); location.hash = "#supplier/" + encodeURIComponent(r.mill); } }, r.supplier) : (r.supplier || "");
+// THE TWO RANGES. The verdict's range is a band of percentages around should-cost for the fabric type (r.range): "range
+// against should-cost", shown in rupees as "fair from Rs a to Rs b". The Fab group's price range is the middle of what
+// was paid for the group (its page and the price popup): "Fab group price range". Neither is worked out here.
+const fairRs = r => r.range && r.should !== null && r.should !== undefined ? [r.should * (1 + r.range[0] / 100), r.should * (1 + r.range[1] / 100)] : null;
+// below the range (whatever the verdict says, e.g. "Ask break-up" on a type the tool is unsure of) it says so: the cheap
+// price is the thing to check, not to push on
+const belowRange = r => { const f = fairRs(r); return !!f && r.price !== null && r.price !== undefined && r.price < f[0] - 0.005 && r.band !== "Check quote"; };
+const shouldRangeWords = r => { const f = fairRs(r); if (!f) return "";
+  return belowRange(r) ? `below range (fair from Rs ${n2(f[0])}): check the spec or the should-cost` : `fair up to Rs ${n2(f[1])} (range against should-cost ${pc(r.range[0])} to ${pc(r.range[1])})`; };
+const ABOVE = new Set(["Push", "Ask break-up, above range"]);
 function cardView(rows) {
   const shown = rows.slice(0, state.shown);
   const grid = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))` } }, shown.map(r => {
-    const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb ck", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
+    const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
     ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
-    const bar = tipOn(h("div", { class: "bar", tabindex: "0", style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), r.band + (r.range ? ` (usual range ${pc(r.range[0])} to ${pc(r.range[1])})` : ""));
-    return h("div", { class: "card" + (state.selection.has(k) ? " picked" : "") },
+    const tick = h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck);           // its own 44 px target
+    const fair = shouldRangeWords(r), working = r.band === "Working it out";
+    const bar = tipOn(h("div", { class: "bar", tabindex: "0", style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), r.band + (fair ? `: ${fair}` : ""));
+    const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
+    const month = r.source === "Purchase orders" && r.rates && r.rates.label ? r.rates.label : "";
+    const fg = typeof RP_PURCH !== "undefined" ? RP_PURCH.cell(r) : "";
+    const card = h("div", { class: "card" + (state.selection.has(k) ? " picked" : ""), "data-key": k, role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter" && e.target === card) openDetail(r); } },
       h("div", { class: "img", style: { background: (ROUTE_COLOR[r.route] || "#B9BEC7") + "22" }, html: svg("fabric") }), bar,
-      h("div", { class: "txt" }, h("button", { type: "button", class: "code", onclick: () => openDetail(r) }, r.code), h("div", { class: "desc", title: r.description }, r.description || ""),
-        h("div", { class: "fig" }, r.should !== null && r.should !== undefined ? `Should-cost ${n2(r.should)} \u00B7 ${r.price ? `${r.source === "Purchase orders" ? "paid" : "quoted"} ${n2(r.price)} (${pc(r.gap_pct)})` : "no price"}` : r.band),
+      h("div", { class: "txt" }, h("div", { class: "ctop" }, h("button", { type: "button", class: "code", onclick: e => { e.stopPropagation(); openDetail(r); } }, r.code), h("span", { class: "csup" }, millButton(r))),
+        r.description ? h("div", { class: "desc2", title: r.description }, r.description) : null,
+        h("div", { class: "figs" }, fig(priceWord(r) + " Rs/m", priced ? n2(r.price) : "no price"), fig("Should-cost", costed ? n2(r.should) : "not costed"),
+          fig("Gap %", priced && costed ? pc(r.gap_pct) : "", ABOVE.has(r.band) ? "up" : null),
+          fig(r.source === "Purchase orders" ? (r.excess > 0 ? "Overpaid, Rs total" : "Gap Rs, total") : "Gap Rs, total (quote)", priced && costed && r.excess !== null && r.excess !== undefined ? n0(r.excess) : "", ABOVE.has(r.band) ? "up" : null)),
+        h("div", { class: "fig meta" }, r.metres ? h("span", { class: "nw" }, `${n0(r.metres)} m`) : null, r.metres && month ? " · " : null, month ? h("span", { class: "nw" }, `order month ${month}`) : null),
+        working ? null : h("div", { class: "fig range" }, r.duplicate_of ? "Duplicate of " + r.duplicate_of : [bandPill(r.band), fair ? h("div", { class: "fairw" }, fair) : null]),
+        fg ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Fab group "), fg) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
-      ck, h("button", { type: "button", class: "qv", onclick: () => quickView(r) }, "Quick view"));
-  }));
-  grid.addEventListener("scroll", () => { if (grid.scrollTop + grid.clientHeight > grid.scrollHeight - 80 && state.shown < rows.length) { const t = grid.scrollTop; state.shown += CONFIG.pageSize; render(); const g = $(".cards"); if (g) g.scrollTop = t; } });
+      tick, h("button", { type: "button", class: "qv", onclick: e => { e.stopPropagation(); quickView(r); } }, "Quick view"));
+    return card;
+  }), !phone() || rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
+  grid.addEventListener("scroll", () => { if (grid.scrollTop + grid.clientHeight > grid.scrollHeight - 80) more(rows.length); });
   return grid;
 }
 // SUPPLIER COUNTS: what the Suppliers tab counts for each mill, as /api/suppliers counts it (rules/supplier.py): a
@@ -561,19 +722,62 @@ function supplierCounts(rows) {
   return by;
 }
 // END SUPPLIER COUNTS
+// the Suppliers tab's columns: id (also its sort), header, and how a supplier's figure is shown
+const paidWord = () => ({ "Purchase orders": "Paid", "Fabric list": "Quoted" })[state.cls] || "Paid or quoted";
+const SUP_COLS = [
+  { id: "s", label: () => "Supplier (opens its page)", sort: "Supplier" },
+  { id: "n", label: () => "Fabrics", n: true, show: x => n0(x.n) },
+  { id: "met", label: () => "Metres", n: true, show: x => n0(x.met) },
+  { id: "paid", label: () => paidWord() + " Rs/m, average over metres", sort: paidWord() + " Rs/m", n: true, show: x => n2(x.paid) },
+  { id: "should", label: () => "Should-cost Rs/m, same metres", sort: "Should-cost Rs/m", n: true, show: x => n2(x.should) },
+  { id: "gap", label: () => "Average gap %", n: true, show: x => x.gap === null ? "" : pc(x.gap) },
+  { id: "above_rs", label: () => "Rs " + paidWord().toLowerCase() + " above range (Push)", n: true, show: x => n0(x.above_rs) },
+  { id: "above", label: () => "Push", sort: "Push (fabrics)", n: true, show: x => n0(x.above) },
+  { id: "high", label: () => "Ask break-up, above range", n: true, show: x => n0(x.high) },
+  { id: "unsure", label: () => "Ask break-up", n: true, show: x => n0(x.unsure) },
+  { id: null, label: () => "In the list" },
+];
+// rupees above the top of the range against should-cost on a Push row, as rules/supplier.py _above_range works it out
+// (price less the top, both to the paisa, times the metres); a repeated fabric-list row counts nothing
+const paisa = v => Math.round(v * 100) / 100;
+function aboveRange(r) {
+  if (r.band !== "Push" || r.duplicate_of || !r.range || !r.metres || r.should === null || r.should === undefined || r.price === null || r.price === undefined) return 0;
+  return Math.max(0, paisa(paisa(r.price) - paisa(paisa(r.should) * (1 + r.range[1] / 100)))) * r.metres;
+}
 function suppliersTab(rows) {
   if (!rows.length) return h("div", { class: "empty" }, "No records to view");
   const by = supplierCounts(rows);
   const nameOf = rs => { const n = {}; rs.forEach(r => { if (r.supplier) n[r.supplier] = (n[r.supplier] || 0) + 1; }); return (Object.entries(n).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0] || ["(no supplier)"])[0]; };
-  const list = Object.entries(by).filter(([, x]) => x.counted.length).map(([k, x]) => { const rs = x.counted, m = rs.filter(r => r.metres && r.price && r.should && !r.duplicate_of); const met = m.reduce((a, r) => a + r.metres, 0); return { k, s: nameOf(rs), n: rs.length, zloi: x.zloi.length, met, paid: met ? m.reduce((a, r) => a + r.price * r.metres, 0) / met : null, should: met ? m.reduce((a, r) => a + r.should * r.metres, 0) / met : null, above: rs.filter(r => r.band === "Push" && !r.duplicate_of).length, high: rs.filter(r => r.band === "Ask break-up, above range").length, unsure: rs.filter(r => r.band === "Ask break-up").length }; }).sort((a, b) => b.n - a.n);
+  const list = Object.entries(by).filter(([, x]) => x.counted.length).map(([k, x]) => { const rs = x.counted, m = rs.filter(r => r.metres && r.price && r.should && !r.duplicate_of); const met = m.reduce((a, r) => a + r.metres, 0); const paid = met ? m.reduce((a, r) => a + r.price * r.metres, 0) / met : null, should = met ? m.reduce((a, r) => a + r.should * r.metres, 0) / met : null; return { k, s: nameOf(rs), n: rs.length, zloi: x.zloi.length, met, paid, should, gap: paid ? (paid / should - 1) * 100 : null, above_rs: Math.round(rs.reduce((a, r) => a + aboveRange(r), 0)), above: rs.filter(r => r.band === "Push" && !r.duplicate_of).length, high: rs.filter(r => r.band === "Ask break-up, above range").length, unsure: rs.filter(r => r.band === "Ask break-up").length }; });
+  const { field, dir } = state.supSort, sgn = dir === "asc" ? 1 : -1;
+  list.sort((a, b) => { const x = a[field], y = b[field]; if (x === null || x === undefined) return 1; if (y === null || y === undefined) return -1; return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * sgn || b.n - a.n; });
   const zName = x => (Object.entries(x.names).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0] || ["(no supplier)"])[0];
   const zOnly = Object.entries(by).filter(([, x]) => !x.counted.length && x.zloi.length).map(([k, x]) => ({ k, s: zName(x), n: x.zloi.length })).sort((a, b) => b.n - a.n);
   const anyZ = list.some(x => x.zloi) || zOnly.length;
   const millLink = x => x.k === "(none)" ? x.s : h("button", { type: "button", class: "code", onclick: () => { location.hash = "#supplier/" + encodeURIComponent(x.k); } }, x.s);
-  return h("div", {}, list.length ? h("div", { class: "gridscroll" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Supplier (opens its page)", "Fabrics", "Metres", "Price Rs/m (average over metres)", "Should-cost Rs/m", "Price above (average over metres)", "Above range (Push)", "Look high, tool unsure", "Other unsure", ""].map((t, i) => h("th", { class: i && i < 9 ? "n" : "" }, t)))),
-    h("tbody", {}, list.map(x => h("tr", {}, h("td", {}, millLink(x)), h("td", { class: "n" }, n0(x.n), x.zloi ? h("div", { class: "muted", style: "font-size:11px" }, `+ ${n0(x.zloi)} ZLOI only, not counted`) : null), h("td", { class: "n" }, n0(x.met)), h("td", { class: "n" }, n2(x.paid)), h("td", { class: "n" }, n2(x.should)), h("td", { class: "n" }, x.paid ? pc((x.paid / x.should - 1) * 100) : ""), h("td", { class: "n" }, n0(x.above)), h("td", { class: "n" }, n0(x.high)), h("td", { class: "n" }, n0(x.unsure)),
-      h("td", {}, h("button", { type: "button", class: "btn line", style: "height:26px;font-size:12px", onclick: () => { state.filters.mill = [x.k]; state.tab = "items"; rerunWithSkeleton(); } }, "In the list"))))))) : h("div", { class: "empty" }, "No fabric bought (with a price paid) or quoted among these rows"),
-    anyZ ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "A fabric bought from a mill only on ZLOI orders (letters of intent) is not counted for that mill (GP, 27 Nov 2026): the figure under a mill's count is how many it sold only on ZLOI, named by the ZLOI lines' own mill; its page lists them apart." +
+  const zNote = x => x.zloi ? h("div", { class: "muted znote" }, `+ ${n0(x.zloi)} bought only on ZLOI (letters of intent), not counted`) : null;
+  const inList = x => h("button", { type: "button", class: "btn line inlist", "aria-label": `Show ${x.s}'s fabrics in the list`, onclick: () => { state.filters.mill = [x.k]; state.tab = "items"; rerunWithSkeleton(); } }, "Its fabrics");
+  const sortBy = id => { if (!id) return; state.supSort = { field: id, dir: state.supSort.field === id ? (state.supSort.dir === "asc" ? "desc" : "asc") : id === "s" ? "asc" : "desc" }; render(); };
+  let shown;
+  if (!list.length) shown = h("div", { class: "empty" }, "No fabric bought (with a price paid) or quoted among these rows");
+  else if (phone()) {
+    // a phone: one card per supplier, its money first
+    shown = h("div", { class: "supcards" }, list.map(x => h("div", { class: "card supcard" }, h("div", { class: "txt" },
+      h("div", { class: "ctop" }, millLink(x), inList(x)), zNote(x),
+      h("div", { class: "fig" }, h("span", { class: "nw" }, `${n0(x.n)} ${x.n === 1 ? "fabric" : "fabrics"}`), " · ", h("span", { class: "nw" }, `${n0(x.met)} m`)),
+      h("div", { class: "figs" }, fig(paidWord() + " Rs/m", n2(x.paid)), fig("Should-cost", n2(x.should)), fig("Average gap %", x.gap === null ? "" : pc(x.gap))),
+      h("div", { class: "fig" }, h("span", { class: "nw" }, h("b", {}, `Push ${n0(x.above)}`)), x.above_rs ? [" · ", h("span", { class: "nw" }, `Rs ${n0(x.above_rs)} above range`)] : null),
+      h("div", { class: "fig" }, h("span", { class: "nw" }, `Ask break-up, above range ${n0(x.high)}`), " · ", h("span", { class: "nw" }, `Ask break-up ${n0(x.unsure)}`))))));
+  } else {
+    shown = h("div", { class: "gridscroll supscroll" }, h("table", { class: "grid suptab" }, h("thead", {}, h("tr", {}, SUP_COLS.map(c => {
+      const on = c.id && state.supSort.field === c.id;
+      return h("th", { class: (c.n ? "n" : "") + (c.id === "s" ? " name" : ""), scope: "col", "aria-sort": on ? (state.supSort.dir === "asc" ? "ascending" : "descending") : null, onclick: () => sortBy(c.id) },
+        c.label(), on ? h("span", { class: "sorted" }, state.supSort.dir === "asc" ? "▲" : "▼") : null);
+    }))),
+      h("tbody", {}, list.map(x => h("tr", {}, SUP_COLS.map(c => c.id === "s" ? h("td", { class: "name" }, millLink(x), zNote(x)) : c.id ? h("td", { class: "n" }, c.show(x)) : h("td", {}, inList(x))))))));
+  }
+  return h("div", { class: "suppage" }, shown,
+    anyZ ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "A fabric bought from a mill only on ZLOI orders (letters of intent) is not counted for that mill (GP, 27 Nov 2026): the figure under a mill's name is how many it sold only on ZLOI, named by the ZLOI lines' own mill; its page lists them apart." +
       (zOnly.length ? " Bought only on ZLOI orders, so not in the table: " : ""), zOnly.map((x, i) => [i ? ", " : "", millLink(x), ` (${n0(x.n)} ${x.n === 1 ? "fabric" : "fabrics"})`])) : null);
 }
 
@@ -590,7 +794,7 @@ async function loadSupplier() {
   render();
 }
 const bandPill = band => h("span", { class: "pill" }, h("i", { style: { background: BAND_COLOR[band] || "#B9BEC7" } }), h("span", { class: "pt" }, band));
-const BAND_WORDS = [["Push", "above the usual range (Push)"], ["Ask break-up, above range", "above the range, but the tool is unsure"], ["Ask break-up", "tool unsure (ask for the break-up)"], ["Check quote", "price far below should-cost (check it)"], ["Fair", "in the usual range"], ["Below", "below the usual range"], ["Not costed", "not costed"], ["No price", "no price"], ["Working it out", "being worked out"]];
+const BAND_WORDS = [["Push", "above the range against should-cost (Push)"], ["Ask break-up, above range", "above the range, but the tool is unsure"], ["Ask break-up", "tool unsure (ask for the break-up)"], ["Check quote", "price far below should-cost (check it)"], ["Fair", "in the range against should-cost"], ["Below", "below the range against should-cost"], ["Not costed", "not costed"], ["No price", "no price"], ["Working it out", "being worked out"]];
 function renderSupplier(main) {
   const sp = state.supplier, d = sp.data;
   $("#selbar").hidden = true;
@@ -603,13 +807,13 @@ function renderSupplier(main) {
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const counts = side => BAND_WORDS.filter(([b]) => side.counts[b]).map(([b, w]) => `${n0(side.counts[b])} ${w}`).join("; ");
   const money = (side, bought) => [
-    side.counts.Push ? h("li", {}, h("b", {}, `Rs ${n0(side.above_range)} above the top of the usual range`), ` on ${n0(side.counts.Push)} Push ${side.counts.Push === 1 ? "fabric" : "fabrics"} (Rs ${n0(side.push_excess)} above should-cost on them). `,
+    side.counts.Push ? h("li", {}, h("b", {}, `Rs ${n0(side.above_range)} above the top of the range against should-cost`), ` on ${n0(side.counts.Push)} Push ${side.counts.Push === 1 ? "fabric" : "fabrics"} (Rs ${n0(side.push_excess)} above should-cost on them). `,
         bought ? "These are paid: the figure is the case for a better price on the next order of the same cloth. " + (side.rates ? side.rates.text : "It is on today's rates, not the rates of the order date.") : "This is the figure the mill has to explain" + (side.moved ? "; where the mill has moved since its sheet, it is on the price it is at now." : "."))
-      : h("li", {}, side.unsure_high ? "None the tool is sure of is above its usual range." : "No fabric is above its usual range."),
+      : h("li", {}, side.unsure_high ? "None the tool is sure of is above its range against should-cost." : "No fabric is above its range against should-cost."),
     side.unsure_high ? h("li", {}, h("b", {}, `${n0(side.unsure_high)} ${side.counts.Push ? "more " : ""}${side.unsure_high === 1 ? "looks" : "look"} high`), ` (Rs ${n0(side.unsure_high_excess)} above should-cost), but the tool is unsure of ${side.unsure_high === 1 ? "it" : "them"} (placeholder rates, or a fabric type it fits poorly): get the break-up before pushing. Not counted in the figure above.`) : null,
     side.unsure_other ? h("li", {}, `${n0(side.unsure_other)} more the tool is unsure of, in or below the range: no rupee figure is given for them.`) : null,
-    side.agreed ? h("li", {}, `${n0(side.agreed)} already agreed in the tracker: closed, and not in the figures above` + (side.agreed_above_range ? ` (those the tool is sure of were agreed Rs ${n0(side.agreed_above_range)} above the top of the usual range in all` : " (none above the top of its usual range") + (side.agreed_unsure ? `; ${n0(side.agreed_unsure)} of the agreed ${side.agreed_unsure === 1 ? "is a fabric" : "are fabrics"} the tool is unsure of, with no figure).` : ").")) : null,
-    side.below_saving > 0 ? h("li", {}, `Below the usual range: Rs ${n0(side.below_saving)} under should-cost. A saving only if the specification held; never netted off the figure above.`) : null,
+    side.agreed ? h("li", {}, `${n0(side.agreed)} already agreed in the tracker: closed, and not in the figures above` + (side.agreed_above_range ? ` (those the tool is sure of were agreed Rs ${n0(side.agreed_above_range)} above the top of the range against should-cost in all` : " (none above the top of its range against should-cost") + (side.agreed_unsure ? `; ${n0(side.agreed_unsure)} of the agreed ${side.agreed_unsure === 1 ? "is a fabric" : "are fabrics"} the tool is unsure of, with no figure).` : ").")) : null,
+    side.below_saving > 0 ? h("li", {}, `Below the range against should-cost: Rs ${n0(side.below_saving)} under should-cost. A saving only if the specification held; never netted off the figure above.`) : null,
     side.counts["Check quote"] ? h("li", {}, `${n0(side.counts["Check quote"])} priced more than 30% below should-cost: check the price and the specification; counted nowhere.`) : null,
     side.no_metres ? h("li", {}, `${n0(side.no_metres)} with no metres: no rupee figure for them.`) : null];
   const swipe = () => h("p", { class: "muted swipe noprint" }, "Swipe the table sideways for the verdict and the money.");
@@ -627,13 +831,13 @@ function renderSupplier(main) {
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
     h("div", { class: "stiles" },
       tile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${n0(B.metres)} m · Rs ${n0(B.value)} paid` : "none on record"),
-      tile("Paid above the usual range", !B.above_range && B.unsure_high ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (B.counts.Push ? `on ${n0(B.counts.Push)} Push ${B.counts.Push === 1 ? "fabric" : "fabrics"}, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high ? "none the tool is sure of" : "no fabric above its range") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more look high but the tool is unsure` : ""), B.above_range ? "red" : B.unsure_high ? "amber" : ""),
-      tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the usual range, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more look high but the tool is unsure` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
+      tile("Paid above the range against should-cost", !B.above_range && B.unsure_high ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (B.counts.Push ? `on ${n0(B.counts.Push)} Push ${B.counts.Push === 1 ? "fabric" : "fabrics"}, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high ? "none the tool is sure of" : "no fabric above its range") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more look high but the tool is unsure` : ""), B.above_range ? "red" : B.unsure_high ? "amber" : ""),
+      tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the range against should-cost, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more look high but the tool is unsure` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
       tile("Its sheets' sums", d.sums.length ? `${d.sums.length} off` : Q.sheets ? "none off" : "not checked", d.sums.length ? "see below" : Q.sheets ? "the mill's arithmetic agrees" : "no price sheet from this mill has been uploaded"),
       tile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "")) : "", T.won < 0 ? "red" : "")),
     h("section", { class: "sec" }, h("h2", {}, "Questions for the next meeting"),
       h("h3", { class: Q.fabrics ? null : "noprint" }, "On the quotes in hand"), qs.quoted.length ? qlist(qs.quoted, "") : h("p", { class: "muted" + (Q.fabrics ? "" : " noprint") }, Q.fabrics ? "Nothing to ask on the quotes in hand." : "No quote from this mill is in the fabric list. Upload its price sheet (New cost > Bulk upload) to get questions on it."),
-      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its usual range; those that look high are asked about under Also." : "No purchase from this mill was above its usual range."),
+      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its range against should-cost; those that look high are asked about under Also." : "No purchase from this mill was above its range against should-cost."),
       qs.general.length ? [h("h3", {}, "Also"), qlist(qs.general, "")] : null,
       d.hint ? h("p", { class: "muted noprint" }, d.hint) : null),
     Q.rows.length ? h("section", { class: "sec" }, h("h2", {}, "Quoted now"), h("p", { class: "muted" }, counts(Q) + "."), h("ul", { class: "mon" }, money(Q, false)), swipe(), table(Q.rows, "Quote", true),
@@ -649,21 +853,18 @@ function renderSupplier(main) {
     typeof RP_PURCH !== "undefined" && (d.to_check || []).length ? h("section", { class: "sec" }, RP_PURCH.toCheck(d.to_check, "this mill", true, () => loadSupplier())) : null,
     d.history_only ? h("p", { class: "note" }, "Nothing bought from this mill in rupees per metre, and nothing quoted: its lines in the purchase history are " + ((d.imports || []).length ? "imports (below) or " : "") + "orders that count in no rupee figure (see Purchase lines, under your initials, filtered by this mill).") : null,
     typeof RP_PURCH !== "undefined" && (d.imports || []).length ? h("section", { class: "sec rp-purch" }, RP_PURCH.imports(d.imports, "this mill")) : null,      // imports, apart (GP, 28 Nov 2026)
-    h("p", { class: "muted", style: "margin-top:18px" }, "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the usual range” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."));
+    h("p", { class: "muted", style: "margin-top:18px" }, "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."));
 }
 function renderSelbar() {
   const bar = $("#selbar"), n = state.selection.size, pend = Object.keys(state.pending).length;
+  document.body.classList.toggle("selbar-on", !!(n || pend));
   if (!n && !pend) { bar.hidden = true; return; }
   bar.hidden = false;
   const picked = state.rows.filter(r => state.selection.has(keyOf(r)));
-  fill(bar, 
-    n ? [tipOn(h("button", { type: "button", class: "clear", onclick: () => { state.selection.clear(); render(); } }), "Clear the selection"), h("span", { class: "n" }, String(n)), h("span", { class: "lbl" }, n === 1 ? "row selected" : "rows selected")] : null,
-    pend ? h("span", { class: "lbl", style: "margin-left:16px" }, `${pend} unsaved ${pend === 1 ? "change" : "changes"}`) : null,
-    pend ? h("button", { type: "button", class: "btn fill", onclick: saveEdits }, "Save") : null,
-    pend ? h("button", { type: "button", class: "btn", onclick: () => { state.pending = {}; render(); } }, "Discard") : null,
-    h("span", { class: "spacer" }),
-    n ? [h("button", { type: "button", class: "btn", onclick: () => bulkEdit(picked) }, "Edit"), h("button", { type: "button", class: "btn", onclick: () => share(picked) }, "Share"),
-      ib("dots", "More", e => menu(e.currentTarget, [
+  // the selection's money: its total gap to should-cost and its metres (rows with both)
+  const withGap = picked.filter(r => r.excess !== null && r.excess !== undefined), gapRs = withGap.reduce((a, r) => a + r.excess, 0), met = picked.reduce((a, r) => a + (r.metres || 0), 0);
+  const actions = () => [
+    { label: "Edit status", run: () => bulkEdit(picked) }, { label: "Share", run: () => share(picked) }, "-",
         { label: "Add to a saved search", run: () => addToSaved(picked) },
         { label: "Download selected", run: () => download("/api/costs/download", { keys: picked.map(keyOf), extra: extras(picked) }, "RightCost selected.xlsx").then(() => toast("Downloaded")).catch(err => toast(err.message, false)) },
         { label: picked.length === 1 ? "Open in Create cost" : "Open in Create cost (tick one)", run: () => picked.length === 1 ? openCostPopup(picked[0]) : toast("Tick one row to open it", false) },
@@ -671,24 +872,55 @@ function renderSelbar() {
         !can("do:draft") ? null : { label: "Draft a message to the mill on the ticked rows", run: () => draftDialog({ type: "rows", keys: picked.map(keyOf) }, [...new Set(picked.map(r => r.supplier).filter(Boolean))][0] || "the mill", (picked.find(r => r.mill) || {}).mill) },
         !can("do:mark_seen") ? null : { label: "Mark quote alerts seen (for everyone)", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Yes").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has a quote alert to look at", false); markSeen(ids); } },
         !can("do:mark_seen") ? null : { label: "Bring back quote alerts marked seen", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Seen").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has an alert marked seen", false); markSeen(ids, true); } },
-      ].filter(Boolean), { right: true }))] : null);
+      ].filter(Boolean);
+  const narrow = phone() || innerWidth < 900;
+  fill(bar,
+    n ? [tipOn(h("button", { type: "button", class: "clear", "aria-label": "Clear the selection", onclick: () => { state.selection.clear(); render(); } }, h("span", { class: "box" }, "✓")), "Clear the selection"),
+      h("span", { class: "n" }, String(n)), h("span", { class: "lbl" }, narrow ? "selected" : n === 1 ? "row selected" : "rows selected"),
+      withGap.length ? h("span", { class: "lbl selsum" }, h("span", { class: "nw" }, `Gap Rs ${n0(gapRs)}`), h("span", { class: "nw selm" }, ` · ${n0(met)} m`)) : null] : null,
+    pend ? h("span", { class: "lbl", style: "margin-left:8px" }, `${pend} unsaved`) : null,
+    pend ? h("button", { type: "button", class: "btn fill", onclick: saveEdits }, "Save") : null,
+    pend ? h("button", { type: "button", class: "btn", onclick: () => { state.pending = {}; render(); } }, "Discard") : null,
+    h("span", { class: "spacer" }),
+    n ? [narrow ? null : [h("button", { type: "button", class: "btn", onclick: () => bulkEdit(picked) }, "Edit"), h("button", { type: "button", class: "btn", onclick: () => share(picked) }, "Share")],
+      ib("dots", "Actions on the selected rows", e => menu(e.currentTarget, narrow ? actions() : actions().slice(3), { right: true }))] : null);
 }
-
 // ------------------------------------------------------------------ detail page and quick view
+// the Fab group's price range, for a fabric's page (its group's page and the price popup show the same): fetched once
+const groupRanges = {};
+function groupRangeCell(r) {
+  if (!r.fab_group || r.source !== "Purchase orders") return "";
+  const out = h("span", { class: "grange" }, "Working it out…"), g = r.fab_group;
+  const show = d => fill(out, !d ? "Could not be read" : d.enough ? `Rs ${n2(d.lower)} to Rs ${n2(d.upper)}: the median, Rs ${n2(d.median)}, ${pc(d.lo)} to ${pc(d.hi)} (${g}, the last 12 months)` + (d.one_mill ? "; one mill only: no cross-mill check" : "") : `Too few purchases in ${g} for a price range`);
+  if (g in groupRanges) { show(groupRanges[g]); return out; }
+  // the price popup's own reading (the code's history with its group), which Right cost may ask for
+  fetch("/api/purchases/history?code=" + encodeURIComponent(r.code)).then(x => x.ok ? x.json() : null).then(d => { groupRanges[g] = d && d.group ? Object.assign({}, d.group.range, { one_mill: (d.group.mills || []).filter(m => m.lines).length === 1 }) : null; show(groupRanges[g]); }).catch(() => show(null));
+  return out;
+}
 function fields(r) {
-  return [["Fabric code", r.code], ["Source", r.source], ["Description", r.description], ["Supplier", r.supplier], ["Route", r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
+  const fair = fairRs(r), po = r.source === "Purchase orders";
+  return [["Fabric code", r.code], ["Source", r.source],
+    // money first, as in the list: the price, should-cost, the gap, the verdict and both ranges
+    [po ? "Price paid Rs/m" : "Mill's quote Rs/m", po && r.price === null && (r.outliers || []).length ? "None: bought only on ZLOI orders (see Outliers below)" : po && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
+    ["Should-cost Rs/m", n2(r.should)],
+    ["Against should-cost", r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""],
+    ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` + (belowRange(r) ? ". Below range: check the spec or the should-cost" : "") : "")],
+    ["Fab group price range", groupRangeCell(r)],
+    ["Why the tool is unsure", (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
+    [po ? "Paid against should-cost, Rs (total)" : "Quote against should-cost, Rs (total, not paid)", r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
+    ["Supplier", millButton(r)],
+    ["Fab group", r.fab_group ? h("span", {}, can("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { location.hash = "#group/" + encodeURIComponent(r.fab_group); } }, r.fab_group) : r.fab_group, `: ${r.fab_group_name || ""}`) : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""],
+    ["Description", r.description], ["Route", r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
     ["Finish", r.finish], ["Pattern", r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
-    ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/m", n2(r.should)], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""], [r.source === "Purchase orders" ? "Price paid Rs/m" : "Mill's quote Rs/m", r.source === "Purchase orders" && r.price === null && (r.outliers || []).length ? "None: bought only on ZLOI orders (see Outliers below)" : r.source === "Purchase orders" && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
-    ["Against should-cost", r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""], ["Against the usual range", r.band + (r.range ? ` (usual ${pc(r.range[0])} to ${pc(r.range[1])})` : "")], ["Why the tool is unsure", (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
-    [r.source === "Purchase orders" ? "Paid against should-cost, Rs" : "Quote against should-cost, Rs (not paid)", r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
-    ["Duplicate of", r.duplicate_of || ""], ["Fab group", r.fab_group ? `${r.fab_group}: ${r.fab_group_name}` : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""], ["Order size (pilot slab)", r.qty_band && r.qty_band !== "Not applied" ? `${r.order_size || ""} (not used: the quantity band is)` : r.order_size], ["Quantity band (mill rate card)", r.qty_band], ["Placeholder rates used", r.placeholders || "None"], ["Held back (calibration test)", val(r, "held_back")],
+    ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""],
+    ["Duplicate of", r.duplicate_of || ""], ["Order size (pilot slab)", r.qty_band && r.qty_band !== "Not applied" ? `${r.order_size || ""} (not used: the quantity band is)` : r.order_size], ["Quantity band (mill rate card)", r.qty_band], ["Placeholder rates used", r.placeholders || "None"], ["Held back (calibration test)", val(r, "held_back")],
     ["Added on", r.added || ""], ["Not costed because", (r.problems || []).join("; ")],
     ["Worked out again", r.worked_out_again ? r.worked_out_again.charAt(0).toUpperCase() + r.worked_out_again.slice(1) : ""], ["Outliers (ZLOI)", (r.outliers || []).length ? `${r.outliers.length}, left out of every figure (listed below)` : ""]].filter(([, v]) => v !== "" && v !== null && v !== undefined);
 }
 function quickView(r) {
   document.querySelectorAll(".side").forEach(e => e.remove());
   const p = h("aside", { class: "side", "aria-label": "Quick view" }, h("div", { style: "display:flex;justify-content:space-between;align-items:center" }, h("h2", {}, r.code), ib("x", "Close", () => p.remove())),
-    h("div", { style: "color:var(--text2);font-size:12px" }, r.description || ""), h("dl", { class: "kv" }, fields(r).map(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))])),
+    h("div", { style: "color:var(--text2);font-size:12px" }, r.description || ""), h("dl", { class: "kv" }, fields(r).map(([k, v]) => [h("dt", {}, k), h("dd", {}, v instanceof Node ? v : String(v))])),
     h("div", { style: "margin-top:14px;display:flex;gap:8px" }, h("button", { type: "button", class: "btn fill", onclick: () => { p.remove(); openDetail(r); } }, "Open"), h("button", { type: "button", class: "btn line", onclick: () => openCostPopup(r) }, "Open in Create cost")));
   document.body.append(p);
 }
@@ -708,6 +940,7 @@ function renderDetail(main) {
   if (!r) { if (!state.rows.length) return fill(main, h("div", { class: "empty" }, "Loading\u2026")); location.hash = "#rightcost"; return; }
   const d = state.detail, k = keyOf(r);
   const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", h("button", { type: "button", onclick: () => { location.hash = "#rightcost"; } }, CONFIG.appName), "\u00A0\u203A\u00A0", h("span", {}, r.code));
+  const ib = (icon, label, run) => { const b = ibIcon(icon, label, run); b.append(h("span", { class: "lbl2" }, label)); return b; };      // words beside the icons on a touch screen
   const headIcons = h("div", { class: "dicons" }, ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
     ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
     ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
@@ -719,7 +952,7 @@ function renderDetail(main) {
     const statusIn = h("select", { id: "f-status", disabled: !d.editing || null }, STATUS.map(o => h("option", {}, o))); statusIn.value = edit.status || "Not started";
     const remIn = h("input", { id: "f-remarks", type: "text", value: edit.remarks || "", disabled: !d.editing || null });
     content = [h("div", { style: "margin-top:12px;display:flex;gap:8px" }, d.editing ? [h("button", { type: "button", class: "btn fill", onclick: () => { state.edits[k] = { status: statusIn.value, remarks: remIn.value }; store.set("edits", state.edits); addLog(`${r.code}: status ${statusIn.value}${remIn.value ? `, remarks "${remIn.value}"` : ""}`); d.editing = false; toast("Saved"); render(); } }, "Save"), h("button", { type: "button", class: "btn", onclick: () => { d.editing = false; render(); } }, "Discard")] : h("button", { type: "button", class: "btn line", onclick: () => { d.editing = true; render(); } }, "Edit status and remarks")),
-      h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, String(v))))),
+      h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
       h("p", { style: "color:var(--text2);font-size:11px;margin-top:10px" }, "Status and remarks are kept in this browser only."),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
@@ -777,10 +1010,10 @@ async function negotiationTab(r, box) {
     const b = res.brief; if (!b) { box.textContent = "No brief: the price is not usable."; return; }
     const label = { push: ["Push", "#E5484D"], fair: ["Fair", "#2E9E5B"], below: ["Below", "#3D8BFD"], ask: ["Ask for the break-up", "#B98900"] }[b.stance];
     const done = s_ && s_.status === "Agreed";
-    fill(box, h("div", {}, h("span", { class: "st", style: { background: label[1] + "22", color: label[1] } }, b.implausible ? "Check the quote first" : done ? { push: "Agreed above the usual range", fair: "Agreed in the usual range", below: "Agreed below the usual range", ask: "Agreed; the tool is unsure of this fabric" }[b.stance] : label[0]),
+    fill(box, h("div", {}, h("span", { class: "st", style: { background: label[1] + "22", color: label[1] } }, b.implausible ? "Check the quote first" : done ? { push: "Agreed above the range against should-cost", fair: "Agreed in the range against should-cost", below: "Agreed below the range against should-cost", ask: "Agreed; the tool is unsure of this fabric" }[b.stance] : label[0]),
         ` ${ratesWords} the should-cost is Rs ${n2(b.should)}; ${what} is Rs ${n2(b.quote)}, Rs ${n2(Math.abs(b.gap))} ${b.gap >= 0 ? "above" : "below"}.`,
         tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? ` (The ${r.source === "Purchase orders" ? "purchase order" : "fabric list"} has Rs ${n2(r.price)}; this brief follows the tracker below.)` : ""),
-      h("ul", {}, h("li", {}, `Usual range for this fabric: Rs ${n2(b.lower)} to Rs ${n2(b.settle_up_to)} (${b.band.why}).`), b.stance === "push" && !done ? h("li", {}, s_ && s_.counter !== null ? `You have countered at Rs ${n2(s_.counter)}` + (s_.counter <= b.settle_up_to ? `: do not open above it. Aim for Rs ${n2(s_.counter)} to Rs ${n2(b.settle_up_to)}, the top of the usual range.` : `, which is above the top of the usual range (Rs ${n2(b.settle_up_to)}).`) : `Open at Rs ${n2(b.open_at)}; aim for Rs ${n2(b.settle_up_to)}.`) : null,
+      h("ul", {}, h("li", {}, `Range against should-cost for this fabric: Rs ${n2(b.lower)} to Rs ${n2(b.settle_up_to)} (${b.band.why}).`), b.stance === "push" && !done ? h("li", {}, s_ && s_.counter !== null ? `You have countered at Rs ${n2(s_.counter)}` + (s_.counter <= b.settle_up_to ? `: do not open above it. Aim for Rs ${n2(s_.counter)} to Rs ${n2(b.settle_up_to)}, the top of the range against should-cost.` : `, which is above the top of the range against should-cost (Rs ${n2(b.settle_up_to)}).`) : `Open at Rs ${n2(b.open_at)}; aim for Rs ${n2(b.settle_up_to)}.`) : null,
         b.weak.length ? h("li", {}, "Why no target: " + b.weak.join("; ") + ".") : null, (b.caveats || []).map(c => h("li", {}, c)),
         b.at_stake !== null && b.quantity ? h("li", {}, `On ${n0(b.quantity)} m that is Rs ${n0(Math.abs(b.at_stake))} ${b.gap >= 0 ? "above" : "below"} should-cost.`) : null),
       h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? "Open in Create cost (on the row's own price)" : "Full brief in Create cost"),
@@ -926,7 +1159,7 @@ function paintBadge() {
   b.querySelectorAll(".badge").forEach(e => e.remove());
   const n = state.alerts.count;
   b.setAttribute("aria-label", n ? `Right cost, ${n} quote ${n === 1 ? "alert" : "alerts"} to look at` : "Right cost");
-  if (n) b.append(h("span", { class: "badge", title: `${n} newly quoted ${n === 1 ? "fabric needs" : "fabrics need"} a look: above the usual range, sums off, a repeated order, or far below should-cost` }, n > 99 ? "99+" : String(n)));
+  if (n) b.append(h("span", { class: "badge", title: `${n} newly quoted ${n === 1 ? "fabric needs" : "fabrics need"} a look: above the range against should-cost, sums off, a repeated order, or far below should-cost` }, n > 99 ? "99+" : String(n)));
 }
 async function loadAlerts() {
   await RPA.ready; if (!canAny("page:rightcost", "page:dashboard")) return;
@@ -1053,7 +1286,7 @@ async function whoAmI() {
 
 // ================================================================== EVENTS (actions)
 function runSearch(mode) { state.search.mode = mode; store.set("searchMode", mode); const t = state.search.text.trim(); state.search.active = t ? { text: t, mode } : null; rerunWithSkeleton(); }
-function setView(v) { state.view = v; store.set("view", v); state.shown = CONFIG.pageSize; render(); }
+function setView(v) { state.view = v; store.set(viewKey(), v); state.shown = CONFIG.pageSize; render(); }
 function applySaved(x) { state.saved = x.name; state.filters = JSON.parse(JSON.stringify(x.filters || {})); if (x.codes) state.filters._codes = x.codes; if (x.search) { state.search.active = x.search; state.search.text = x.search.text; } rerunWithSkeleton(); }
 function deleteSaved() {
   const sel = h("select", {}, state.userSearches.map(s => h("option", {}, s.name)));
@@ -1118,30 +1351,32 @@ function moreAction(a, rows) {
 }
 function startResize(e, c) {
   e.preventDefault(); e.stopPropagation();
-  const x0 = e.clientX, w0 = widthOf(c);
-  const move = ev => { state.colWidth[c.id] = Math.max(40, w0 + ev.clientX - x0); const tbl = $("table.grid"); if (tbl) { const i = columns().indexOf(c); tbl.querySelectorAll("col")[i].style.width = state.colWidth[c.id] + "px"; tbl.style.width = columns().reduce((a, x) => a + widthOf(x), 0) + "px"; } };
+  const x0 = e.clientX, w0 = widthOf(c), cols = columns();
+  const move = ev => { state.colWidth[c.id] = Math.max(40, w0 + ev.clientX - x0); const tbl = $("table.grid"); if (tbl) { const i = cols.indexOf(c); tbl.querySelectorAll("col")[i].style.width = state.colWidth[c.id] + "px"; tbl.style.width = cols.reduce((a, x) => a + widthOf(x), 0) + "px"; } };
   const up = () => { removeEventListener("mousemove", move); removeEventListener("mouseup", up); store.set("colWidth", state.colWidth); render(); };
   addEventListener("mousemove", move); addEventListener("mouseup", up);
 }
-function columnChooser(anchor) {
+function columnChooser() {
   document.querySelectorAll(".colpanel").forEach(e => e.remove());
-  const all = CONFIG.modules.costs.columns, order = state.colOrder || all.map(c => c.id);
+  const all = CONFIG.modules.costs.columns, empty = emptyCols(filtered());
   let dragId = null;
-  const p = h("div", { class: "colpanel" }, h("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, h("b", {}, "Columns"), ib("x", "Close", () => p.remove())),
-    h("div", { style: "color:var(--text2);font-size:11px;margin-bottom:6px" }, "Tick to show. Drag to reorder."),
-    order.map(id => all.find(c => c.id === id)).filter(c => c && !c.pinned && c.type !== "status").map(c => {
-      const box = h("input", { type: "checkbox", class: "cb" }); box.checked = !state.colHidden.has(c.id);
-      box.addEventListener("change", () => { box.checked ? state.colHidden.delete(c.id) : state.colHidden.add(c.id); store.set("colHidden", [...state.colHidden]); render(); $(".gridwrap").append(p); });
-      const lab = h("label", { draggable: "true" }, box, c.header, h("span", { class: "grip" }, "≡"));
+  const p = h("div", { class: "colpanel" }, h("div", { class: "cphead" }, h("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, h("b", {}, "Columns"), ib("x", "Close", () => p.remove())),
+    h("div", { style: "color:var(--text2);font-size:11px;margin-bottom:6px" }, "Tick to show. Drag to reorder. " + (phone() ? "Fabric code stays put." : "Fabric code and Supplier stay put.") + " A column empty for every row in view is hidden until ticked.")),
+    h("div", { class: "cplist" }, colOrder().filter(c => !fixedCol(c) && !(c.id === "image" && phone())).map(c => {
+      const box = h("input", { type: "checkbox", class: "cb" }); box.checked = colShown(c, empty);
+      box.addEventListener("change", () => {
+        if (box.checked) { state.colHidden.delete(c.id); state.colShown.add(c.id); } else { state.colHidden.add(c.id); state.colShown.delete(c.id); }
+        store.set("colHidden", [...state.colHidden]); store.set("colShown", [...state.colShown]); render(); const w = $(".gridwrap"); if (w) w.append(p);
+      });
+      const lab = h("label", { draggable: "true" }, box, headOf(c), empty.has(c.id) ? h("span", { class: "muted", style: "font-size:11px" }, "(empty here)") : null, h("span", { class: "grip" }, "≡"));
       lab.addEventListener("dragstart", () => { dragId = c.id; });
       lab.addEventListener("dragover", e => { e.preventDefault(); lab.classList.add("drop"); });
       lab.addEventListener("dragleave", () => lab.classList.remove("drop"));
-      lab.addEventListener("drop", e => { e.preventDefault(); const o = [...(state.colOrder || all.map(x => x.id))]; o.splice(o.indexOf(dragId), 1); o.splice(o.indexOf(c.id), 0, dragId); state.colOrder = o; store.set("colOrder", o); render(); columnChooser(); });
+      lab.addEventListener("drop", e => { e.preventDefault(); const o = colOrder().map(x => x.id); o.splice(o.indexOf(dragId), 1); o.splice(o.indexOf(c.id), 0, dragId); state.colOrder = o; store.set("colOrder", o); render(); columnChooser(); });
       return lab;
-    }),
-    h("button", { type: "button", class: "btn", style: "margin-top:8px", onclick: () => { state.colOrder = null; state.colHidden.clear(); state.colWidth = {}; store.set("colOrder", null); store.set("colHidden", []); store.set("colWidth", {}); render(); } }, "Reset columns"));
+    })),
+    h("div", { class: "cpfoot" }, h("button", { type: "button", class: "btn", onclick: () => { resetColumns(); render(); columnChooser(); } }, "Reset to default")));
   const wrap = $(".gridwrap"); if (wrap) wrap.append(p);
-  void anchor;
 }
 function openDrawer() {
   closeLayers();
@@ -1184,7 +1419,7 @@ function openDrawer() {
   fill(dr, h("div", { class: "hd" }, "Filters", ib("x", "Close", () => { dr.hidden = true; })), h("div", { class: "fs", html: svg("search", 'width="14" height="14"') }, search), list,
     h("div", { class: "ft" }, h("label", { class: "switch" }, "Costed only (leave out rows not costed)", sw), h("div", { style: "display:flex;justify-content:space-between" },
       h("button", { type: "button", class: "btn", onclick: () => { for (const k of Object.keys(draft)) delete draft[k]; costed = false; sw.checked = false; open.clear(); paintList(""); } }, "Clear"),
-      h("button", { type: "button", class: "btn fill", onclick: () => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = costed; state.saved = "Default"; dr.hidden = true; rerunWithSkeleton(); if (Object.keys(draft).length) setTimeout(saveSearchPrompt, 450); } }, "Apply"))));
+      h("button", { type: "button", class: "btn fill", onclick: () => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = costed; state.saved = "Default"; dr.hidden = true; rerunWithSkeleton(); } }, "Apply"))));
   paintList(""); dr.hidden = false; search.focus();
 }
 
@@ -1200,6 +1435,11 @@ const catchUp = () => { if (!document.hidden && !state.frame && !state.library &
 const alertsUp = () => { if (!document.hidden) loadAlerts(); };
 addEventListener("focus", alertsUp); setInterval(alertsUp, 30000);
 addEventListener("focus", catchUp); document.addEventListener("visibilitychange", catchUp); setInterval(catchUp, 30000);
+// a phone: the page scrolls as a whole, and brings in the next rows near its end; turning the phone or resizing past 600 px
+// draws the page for its new width (cards first on a phone, unless a view was chosen there)
+const onList = () => !state.detail && !state.frame && !state.library && !state.supplier && !state.users && !state.page && state.tab === "items" && state.rows.length;
+addEventListener("scroll", () => { if (phone() && onList() && innerHeight + scrollY > document.documentElement.scrollHeight - 300) more(state.inView || 0); }, { passive: true });
+PHONE_Q.addEventListener("change", () => { state.view = viewFirst(); document.querySelectorAll(".colpanel").forEach(e => e.remove()); if (!state.frame && !state.page) render(); });
 addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) { e.preventDefault(); e.returnValue = ""; } });
 
 async function load() {

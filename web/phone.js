@@ -8,7 +8,7 @@
      on a computer, folded on a phone. */
 "use strict";
 window.RPPhone = (function () {
-  const PHONE = "(max-width: 600px), (max-height: 500px)";
+  const PHONE = "(max-width: 699.98px), (max-height: 499.98px)";          // as Right cost (PHONE_Q in web/rightcost.js)
   const phone = () => matchMedia(PHONE).matches;
   const touch = () => matchMedia("(pointer: coarse)").matches;
 

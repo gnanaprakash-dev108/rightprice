@@ -660,7 +660,7 @@ def apart(others, p):
                         "median_by_currency": [{"currency": c_, "unit": u_, "median": round(statistics.median(v), 4), "lines": len(v)}
                                                for (c_, u_), v in sorted(by_cur.items())],
                         "currencies": sorted({o["currency"] for o in imp}), "no_rate": sum(1 for o in ip if o["price_rs"] is None),
-                        "note": "Imports are shown converted to rupees on their order month's exchange rate, apart: never in the rupee usual ranges or verdicts."}}
+                        "note": "Imports are shown converted to rupees on their order month's exchange rate, apart: never in the rupee Fab group price ranges or verdicts."}}
 
 
 def gather(c, gid, groups):
