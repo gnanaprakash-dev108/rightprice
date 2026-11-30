@@ -5,6 +5,9 @@
    "A phone" is under 700 px wide, or under 500 px tall (a phone on its side), as on Right cost (PHONE_Q in web/rightcost.js);
    "touch" is a coarse pointer, any size. */
 
+/* ---------- the bottom bar's own tabs (New cost, Account: web/rightcost.js renderRail): on a phone only (package E) */
+.rail .item.ponly { display: none; }
+
 /* ---------- offline (web/offline.js): one line at the top, with Retry */
 .offbar { position: fixed; bottom: 10px; right: 10px; z-index: 90; max-width: min(460px, calc(100vw - 84px)); display: flex; align-items: center; gap: 10px;
   background: var(--toast); color: #fff; border-radius: 12px; padding: 6px 6px 6px 14px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 22px rgba(0, 0, 0, .25); }
@@ -46,6 +49,52 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 
 /* ---------- a table wider than the screen (web/phone.js): it says there is more beside it */
 .scrollhint { display: none; }
+
+/* ---------- the shared bottom sheet (package E; web/rightcost.js bottomSheet and menu): made on a phone only */
+.bshandle { width: 36px; height: 4px; border-radius: 2px; background: var(--text2); opacity: .35; margin: 8px auto 0; flex: none; }
+.bsheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; display: flex; flex-direction: column; background: var(--panel); color: var(--text);
+  border-radius: 18px 18px 0 0; border-top: 1px solid var(--border); box-shadow: 0 -12px 36px rgba(0, 0, 0, .25);
+  max-height: min(90vh, calc(100vh - 16px)); max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 16px));
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); animation: sheetup .2s ease-out; }
+.bshead { display: flex; align-items: center; gap: 8px; padding: 2px 8px 2px 18px; flex: none; }
+.bshead h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bsx { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--text2); cursor: pointer; }
+.bsx svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.bsbody { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 16px 14px; }
+.bsfoot { flex: none; display: flex; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--border); }
+.bsfoot .btn { flex: 1 1 0; min-height: 48px; font-size: 15px; }
+.menu.msheet { position: static; min-width: 0; max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.menu.msheet button { min-height: 52px; padding: 0 10px; font-size: 15px; justify-content: space-between; border-radius: 10px; }
+.menu.msheet .mon { color: var(--link); font-weight: 800; }
+.menu.msheet .mh { padding: 12px 10px 4px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--fly-group); }
+.bsheet .sfsheet { gap: 14px; }
+.bsheet .sfrow, .bsheet label.row.sfrow { display: grid; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--text2); }
+.bsheet .sfrow select, .bsheet .sfrow > .btn { width: 100%; min-width: 0; min-height: 48px; font-size: 15px; font-weight: 600; color: var(--text); }
+.bsheet .seg .btn { min-height: 48px; font-size: 14px; }
+
+/* ---------- a phone's compact Right cost rows (package E; web/rightcost.js compactView): flush, with dividers */
+.crows { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin: 2px 0 12px; }
+.crow { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; border-top: 1px solid var(--border); cursor: pointer; }
+.crow:first-child { border-top: 0; }
+.crow.picked { background: var(--selected); }
+.crow .ck { width: 44px; height: 44px; display: grid; place-items: center; margin-top: 4px; cursor: pointer; }
+.crow .ctext { min-width: 0; display: grid; gap: 3px; padding: 9px 12px 9px 0; outline-offset: -3px; }
+.crow .c1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.crow .ccode { flex: none; font-size: 15px; font-weight: 800; color: var(--link); letter-spacing: -.005em; }
+.crow .csup2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text2); }
+.crow .c2 { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13.5px; }
+.crow .cf { white-space: nowrap; }
+.crow .cf small { font-size: 12px; font-weight: 600; color: var(--text2); }
+.crow .cf b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.crow .cf.gap.up b { color: var(--above); }
+.crow .cf .grs { margin-left: 6px; font-weight: 600; }
+.crow .c3 { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; }
+.crow .c3 .pill { flex: 0 1 auto; min-width: 0; font-size: 12.5px; }
+.crow .ctrust { flex: none; padding: 0 7px; border: 1px solid var(--border); border-radius: 8px; color: var(--text2); font-size: 12px; font-weight: 700; line-height: 19px; white-space: nowrap; }
+.crow .cnego, .crow .cmuted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+.crows .more { padding: 12px 16px; color: var(--text2); font-size: 12.5px; border-top: 1px solid var(--border); }
+.crow.skrow2 { cursor: default; }
+.crow.skrow2 .ctext .sk { margin: 3px 0; }
 
 /* ================================================================= touch screens: things to tap are 44 px or more */
 @media (pointer: coarse) {
@@ -92,6 +141,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .framehead .headrow { grid-column: 1; grid-row: 1; margin-top: 0; min-width: 0; }
   .framehead .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
   .framehead .fab { grid-column: 2; grid-row: 1; height: 44px; padding: 0 12px; }
+  .main .tabsrow > .fab { display: none; }          /* New cost is a tab of the bottom bar (package E) */
   .framehead .tabpick { display: block; grid-column: 1 / -1; grid-row: 2; width: 100%; min-height: 44px; font-size: 15px; font-weight: 700; }
 
   /* what the page's own box used to scroll sideways now fits the screen */
@@ -109,28 +159,65 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .about-btn[aria-expanded="true"]::after, .fold-btn[aria-expanded="true"]::after { content: "▴"; }
   .about-txt:not(.open), .fold-body:not(.open) { display: none !important; }
 
-  /* the side panel's menus (Prices, Settings and account): a sheet across the screen, not beside the panel and off it */
-  .flyout { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; max-height: calc(100% - 16px); max-height: calc(100dvh - 16px); z-index: 32; animation: sheet .18s ease-out; }
-  .flyout .lnk { min-height: 44px; font-size: 14px; }
-  .rail .rtoggle { position: relative; }
-  .rail .rtoggle::after { content: ""; position: absolute; inset: -8px; }
-  .rail .item { height: 44px; }
-  .rail .avatar { position: relative; }
-  .rail .avatar::after { content: ""; position: absolute; inset: -5px; }
-  .rail .item::after { content: ""; position: absolute; inset: 0 -4px; }
+  /* ---------- the bottom bar (package E, GP's choice of 30 Nov 2026, as in Mailhub): the side panel becomes a bar of tabs
+     at the foot of the screen, each an icon over its 12 px name, 56 px tall, the current one marked by a saffron line and
+     saffron words; it clears the iPhone's home bar (safe area). Home, Right cost, New cost, Prices, Account. The logo, the
+     arrow and the avatar of the computer's panel are not shown; nothing of this reaches a computer. */
+  body { --tabbar: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  .rail { inset: auto 0 0 0; width: auto; height: var(--tabbar); flex-direction: row; align-items: stretch; gap: 0; border-radius: 0;
+    padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); box-shadow: 0 -1px 0 rgba(0, 0, 0, .14), 0 -6px 18px rgba(0, 0, 0, .10); transition: none; }
+  .rail .rhead, .rail .grp.bottom { display: none; }
+  .rail .grp { display: contents; }
+  .rail .item, body.rail-open .rail .item { flex: 1 1 0; min-width: 0; width: auto; height: 56px; padding: 7px 2px 5px; flex-direction: column; justify-content: center; align-items: center; gap: 3px;
+    border-radius: 0; background: none; color: var(--rail-ink); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+  .rail .item.ponly { display: flex; }
+  .rail .item .lbl, body.rail-open .rail .item .lbl { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 15px; animation: none; }
+  .rail .item .ico { display: grid; place-items: center; height: 28px; }
+  .rail .item .ico svg { width: 22px; height: 22px; }
+  .rail .item:hover { background: none; }
+  .rail .item.active { background: none; color: var(--rail-active); }
+  .rail .item.active::before { content: ""; position: absolute; top: 0; left: 16%; right: 16%; height: 3px; border-radius: 0 0 3px 3px; background: var(--rail-active); }
+  .rail .item .badge, body.rail-open .rail .item .badge { top: 3px; right: calc(50% - 26px); }
+  /* New cost: the one thing to press, a saffron pill round its plus */
+  .rail .item.pnew { color: #fff; }
+  .rail .item.pnew .ico { display: grid; place-items: center; width: 46px; height: 28px; border-radius: 14px; background: var(--cta); color: var(--on-cta); box-shadow: 0 3px 10px rgba(242, 178, 62, .35); }
+  .rail .item.pnew .ico svg { width: 20px; height: 20px; stroke-width: 2.2; }
+  /* the purchase history is in the Account sheet on a phone (six tabs do not fit 320 px) */
+  .rail .item[data-id="purchases"] { display: none; }
   .rail .rtip { display: none; }          /* a phone has no pointer to rest: a tapped item's name would stay over the page */
+  /* the page: the whole width, and room under it for the bar (whatever else it leaves room for) */
+  .main, body.rail-open .main { margin-left: 0; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+  .main::after { content: ""; display: block; height: var(--tabbar); }
+  .selbar, body.rail-open .selbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 8px); }
+  body.is-offline .selbar { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px) !important; }
+  .toast, body.rail-open .toast { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 10px); max-width: none; }
+  body.is-offline .toast { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px); }
+  .offbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 8px); max-width: none; }
+
+  /* ---------- the side panel's menus (Prices, Settings and account): the shared bottom sheet (package E) */
+  .flyout { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 61; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
+    max-height: min(90vh, calc(100vh - 16px)); max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 16px)); overscroll-behavior: contain;
+    padding: 20px max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, .25); animation: sheetup .2s ease-out; }
+  .flyout .lnk { min-height: 52px; font-size: 15px; }
+  .flyout .g { font-size: 12px; }
+  .flyout .bshandle { position: absolute; top: 7px; left: calc(50% - 18px); margin: 0; }
   /* a phone on its side: the sheet's links in columns, so more of them show */
-  .flyout .ttl, .flyout .flyx, .flyout .note { column-span: all; }
+  .flyout .ttl, .flyout .flyx, .flyout .note, .flyout .themerow { column-span: all; }
   .flyout .lnk { break-inside: avoid; }
   .flyout .g { break-after: avoid; }
-  /* the open panel, or its sheet, lies over the page: a tap beside it folds it, and only that (web/rightcost.js) */
-  body.rail-open::after, body:has(#flyout:not([hidden]))::after { content: ""; position: fixed; inset: 0; z-index: 29; background: rgba(12, 22, 18, .28); }
   /* the sheet's close button, 44 px, at its top right; Back closes the sheet too */
-  .flyout .flyx { display: grid; place-items: center; position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--fly-title); cursor: pointer; z-index: 1; }
+  .flyout .flyx { display: grid; place-items: center; position: absolute; top: 16px; right: max(8px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--fly-title); cursor: pointer; z-index: 1; }
   .flyout .flyx svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-  .flyout .ttl { padding-right: 44px; min-height: 32px; }
-  /* the account's pages, or its menu open: "Settings and account" is lit (on a computer, as before) */
-  .rail .avatar.here { outline: 3px solid #fff; outline-offset: 2px; }
+  .flyout .ttl { padding-right: 48px; min-height: 44px; font-size: 18px; }
+  .themeseg button { min-height: 44px; font-size: 14px; }
+  /* a sheet open: the page beneath dimmed and held still (web/rightcost.js sheetOpened) */
+  html.sheet-open, html.sheet-open body { overflow: hidden; }
+  html.sheet-open body::after, body:has(#flyout:not([hidden]))::after, body:has(#drawer:not([hidden]))::after { content: ""; position: fixed; inset: 0; z-index: 60; background: rgba(12, 22, 18, .42); }
+  /* Right cost's filters: from the bottom too, over the bar */
+  .drawer { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: min(88vh, calc(100vh - 24px)); height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 24px)); z-index: 61; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px); animation: sheetup .2s ease-out; }
+  .drawer .hd { min-height: 52px; font-size: 17px; }
 
   /* text: nothing to read under 12 px */
   .grid th, .pg th { font-size: 12px; }
@@ -183,5 +270,6 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .stiles, .pdialog .stiles { grid-template-columns: 1fr; }
 }
 @keyframes sheet { from { transform: translateY(16px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .flyout { animation: none; } }
+@keyframes sheetup { from { transform: translateY(40px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .flyout, .bsheet, .drawer { animation: none !important; } }
 @media print { .offbar, .about-btn, .fold-btn, .seecost, .tabpick { display: none !important; } .about-txt, .fold-body { display: block !important; } }

@@ -126,6 +126,9 @@ const ICONS = {
   pdf: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 13h6M9 17h4"/>',
   comment: '<path d="M4 5h16v11H9l-5 4z"/>',
   open: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
 };
 const svg = (name, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[name] || ""}</svg>`;
 
@@ -185,10 +188,27 @@ const val = (r, id) => {
   if (col && col.value) return col.value(r);
   return r[id];
 };
-function toast(msg, ok = true) {
-  const t = $("#toast"); fill(t, ok ? h("span", { class: "ok" }, "✓") : null, msg); t.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3000);
+/* One toast at a time (package E, as Mailhub's): it stays about 10 seconds, waits while a finger or the pointer is on it
+   or it has the focus, has a close button, and an Undo where the change can be undone: toast(msg, ok, { undo, label }).
+   It is a polite status line (role="status"), never in the way of the page's own buttons. */
+const TOAST_MS = 10000;
+function toast(msg, ok = true, opts = {}) {
+  const t = $("#toast");
+  const shut = () => { clearTimeout(toast.t); toast.left = 0; t.hidden = true; };
+  fill(t, ok ? h("span", { class: "ok" }, "✓") : null, h("span", { class: "tmsg" }, msg),
+    opts.undo ? h("button", { type: "button", class: "tact", onclick: async () => { shut(); try { await opts.undo(); } catch (e) { toast(e.message || String(e), false); } } }, opts.label || "Undo") : null,
+    h("button", { type: "button", class: "tx", "aria-label": "Close the message", onclick: shut }, "\u2715"));
+  t.classList.toggle("withact", !!opts.undo);
+  t.hidden = false; toast.left = TOAST_MS; toastRun();
+  if (!toast.bound) {
+    toast.bound = true;
+    const hold = () => { if (toast.left > 0 && toast.t) { clearTimeout(toast.t); toast.t = null; toast.left = Math.max(1500, toast.left - (Date.now() - toast.from)); } };
+    const go = () => { if (!t.hidden && !toast.t && toast.left > 0 && !t.matches(":hover") && !t.contains(document.activeElement)) toastRun(); };
+    for (const ev of ["pointerenter", "pointerdown", "touchstart", "focusin"]) t.addEventListener(ev, hold, { passive: true });
+    for (const ev of ["pointerleave", "touchend", "touchcancel", "focusout"]) t.addEventListener(ev, () => setTimeout(go, 0), { passive: true });
+  }
 }
+function toastRun() { const t = $("#toast"); clearTimeout(toast.t); toast.from = Date.now(); toast.t = setTimeout(() => { toast.t = null; toast.left = 0; t.hidden = true; }, toast.left); }
 const tip = $("#tip");
 function tipOn(el, text) {
   el.setAttribute("aria-label", text);
@@ -200,9 +220,51 @@ function tipOn(el, text) {
 }
 const ib = (icon, label, onclick, extra = {}) => ibIcon(icon, label, onclick, extra);
 const ibIcon = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon) }, extra)), label);      // tipOn names it (aria-label); on a touch screen a fabric's page adds its words (.lbl2)
-function closeLayers(going) { const sheet = !$("#flyout").hidden && sheetStep(); document.querySelectorAll(".menu, .scrim, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); if (sheet && !going) history.back(); }
+function closeLayers(going) { const sheet = (!$("#flyout").hidden || !!liveSheet) && sheetStep(); sheetGone(); document.querySelectorAll(".menu, .scrim, .side, .colpanel, .bsheet").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); if (sheet && !going) history.back(); }
+/* ------------------------------------------------------------------ bottom sheets (package E, phones only)
+   On a phone the side panel's menus (Prices, Settings and account), Right cost's Sort and filter and every ⋮ menu open as
+   one kind of sheet from the bottom edge (Mailhub's): a handle, a title, a 44 px ×, rows of 52 px or more, at most 90% of
+   the screen high with its own scroll, the page beneath dimmed and held still. A tap beside it is decided by where the
+   finger is (the pointerdown below); Back closes only the sheet (it is a step in the history, package C); a page picked in
+   it takes the sheet's step. On a computer none of this applies: the menus and the side panel are as they were. */
+let liveSheet = null;          // { el, shut, from }: the sheet open now (one at a time)
+function sheetOpened(el, shut) {
+  if (liveSheet && liveSheet.el !== el) { const old = liveSheet; liveSheet = null; old.shut(); }
+  liveSheet = { el, shut, from: liveSheet ? liveSheet.from : document.activeElement };
+  document.documentElement.classList.add("sheet-open");
+  if (!sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
+}
+// the sheet's state is let go (the element is left to the caller); the focus goes back to what opened it
+function sheetGone() {
+  const s = liveSheet; liveSheet = null; document.documentElement.classList.remove("sheet-open");
+  if (s && s.from && s.from.isConnected && s.from.focus && !s.from.closest(".bsheet, #flyout")) { try { s.from.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+  return s;
+}
+// close the sheet open now: × , a tap beside it, Escape, a choice made in it (back: give its history step back)
+// (a promise that is kept once Back has given the step back, so what the choice does next lands after it)
+function shutSheet(back = true) {
+  const s = sheetGone(); if (s) s.shut();
+  if (!(s && back && sheetStep())) return Promise.resolve();
+  return new Promise(done => { const f = () => { removeEventListener("popstate", f); clearTimeout(t); done(); }; const t = setTimeout(f, 500); addEventListener("popstate", f); history.back(); });
+}
+// a sheet of its own (Sort and filter, a ⋮ menu): handle, title and ×, a body that scrolls, an optional foot
+function bottomSheet(title, body, foot, cls) {
+  const el = h("div", { class: "bsheet" + (cls ? " " + cls : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
+    h("div", { class: "bshandle", "aria-hidden": "true" }),
+    h("div", { class: "bshead" }, h("h2", {}, title), h("button", { type: "button", class: "bsx", "aria-label": "Close", onclick: () => shutSheet(), html: svg("x") })),
+    h("div", { class: "bsbody" }, body), foot ? h("div", { class: "bsfoot" }, foot) : null);
+  document.body.append(el);
+  sheetOpened(el, () => el.remove());
+  const first = el.querySelector(".bsbody button, .bsbody select, .bsbody input"); if (first && !matchMedia("(pointer: coarse)").matches) first.focus({ preventScroll: true });
+  return el;
+}
 function menu(anchor, items, opts = {}) {
   document.querySelectorAll(".menu").forEach(e => e.remove());
+  if (phone()) {
+    // a phone: the menu is a bottom sheet, its title the button's name; a choice closes it (its step given back) first
+    const rows = items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, "aria-current": it.on ? "true" : null, onclick: () => { shutSheet().then(() => it.run()); } }, it.label, it.on ? h("span", { class: "mon", "aria-hidden": "true" }, "\u2713") : null));
+    return bottomSheet(opts.title || anchor.getAttribute("aria-label") || anchor.textContent.trim() || "Menu", h("div", { class: "menu msheet", role: "menu" }, rows));
+  }
   const m = h("div", { class: "menu", role: "menu" }, items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, onclick: () => { m.remove(); it.run(); } }, it.label)));
   document.body.append(m);
   const r = anchor.getBoundingClientRect();
@@ -326,6 +388,10 @@ function railActive(id) {
   document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
   // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
   const av = $("#avatar"); if (av) av.classList.toggle("here", onPhone() && (now === null || now === "profile"));
+  // the phone's bottom bar (package E): the Account tab stands for the account's pages and its sheet, and for a page whose
+  // own item is not on the bar
+  const acct = $('.rail .item[data-id="account"]');
+  if (acct) { const lit = $(".rail .item.active"); acct.classList.toggle("active", onPhone() && (now === null || now === "profile" || (!!lit && lit !== acct && !lit.offsetParent))); }
 }
 function renderRail() {
   const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, onclick: e => {
@@ -338,7 +404,15 @@ function renderRail() {
   // the panel floats beside the page: folded it shows icons, the arrow opens it to icons with their names
   const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); railOpen(open); },
     html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' });
-  fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, CONFIG.rail.map(item)),
+  /* on a phone the panel is a bar of tabs at the bottom (package E, GP's choice of 30 Nov 2026, as in Mailhub): Home, Right
+     cost, New cost, Prices and Account (its sheet also holds the purchase history). The two phone-only tabs are never shown
+     on a computer (web/phone.css), so the side panel there is as it was. */
+  const phoneTab = (id, icon, label, onclick, cls) => h("button", { type: "button", class: "item ponly" + (cls ? " " + cls : ""), "data-id": id, "aria-label": label, onclick },
+    h("span", { class: "ico", html: svg(icon) }), h("span", { class: "lbl" }, label === "Settings and account" ? "Account" : label));
+  const items = CONFIG.rail.map(item);
+  items.splice(Math.min(2, items.length), 0, phoneTab("new", "plus", "New cost", () => { closeLayers(true); openPopup("cost"); }, "pnew"));
+  items.push(phoneTab("account", "user", "Settings and account", e => openFly("profile", e.currentTarget)));
+  fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, items),
     h("div", { class: "grp bottom" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Settings and account", onclick: e => openFly("profile", e.currentTarget) }, state.me.initials),
       h("button", { type: "button", class: "lbl racct", tabindex: "-1", "aria-hidden": "true", onclick: () => $("#avatar").click() }, "Settings and account")));
   railOpen(store.get("railOpen", false) && !onPhone());        // on a phone it starts folded: open, it lies over the page
@@ -357,6 +431,8 @@ const under = (el, e) => { if (!el || el.hidden) return false; const b = el.getB
   return b.width > 0 && b.height > 0 && e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom; };
 document.addEventListener("pointerdown", e => {
   if (!onPhone()) return;
+  // a sheet of its own (Sort and filter, a ⋮ menu): a touch outside its box closes it, and only that
+  if (liveSheet && liveSheet.el !== $("#flyout")) { if (under(liveSheet.el, e)) return; swallowTap = Date.now() + 800; shutSheet(); return; }
   const fly = $("#flyout"), onFly = under(fly, e);
   if (!onFly && under($("#rail"), e)) return;
   const flyOpen = !fly.hidden && !onFly, railIsOpen = document.body.classList.contains("rail-open") && !onFly;
@@ -372,8 +448,12 @@ document.addEventListener("click", e => {
 }, true);
 // a sheet (the side panel's menu on a phone) is a step in the history: Back closes it, and closing it gives the step back
 const sheetStep = () => !!(history.state && history.state.rpSheet);
-function closeSheet() { const fly = $("#flyout"); if (fly.hidden) return; fly.hidden = true; railActive(); if (sheetStep()) history.back(); }
-addEventListener("popstate", e => { if (!(e.state && e.state.rpSheet) && !$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); } });
+function closeSheet() { const fly = $("#flyout"); if (fly.hidden) return; if (liveSheet && liveSheet.el === fly) return shutSheet(); fly.hidden = true; railActive(); if (sheetStep()) history.back(); }
+addEventListener("popstate", e => {
+  if (e.state && e.state.rpSheet) return;
+  if (liveSheet) return shutSheet(false);          // Back: the sheet closes, the page stays
+  if (!$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); }
+});
 function go(href) {
   const sheet = !$("#flyout").hidden && sheetStep();
   closeLayers(true);
@@ -395,10 +475,9 @@ function openFly(name, anchor, hover, keep) {
   const link = (label, href) => h("button", { type: "button", class: "lnk" + (here === href || here === encodeURI(href) ? " on" : ""), onclick: () => go(href) }, label);
   if (cfg) { kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` })); for (const [g, links] of cfg.groups) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href))); }
   else if (name === "profile") {
-    const dark = document.documentElement.dataset.theme === "dark";
     kids.push(h("div", { class: "ttl" }, h("span", {}, state.me.name)), state.me.email ? h("div", { class: "note" }, state.me.email) : null,
       h("div", { class: "g" }, "Settings"),
-      h("button", { type: "button", class: "lnk", onclick: () => { toggleTheme(); openFly("profile", null, false, true); } }, dark ? "Light colours" : "Dark colours"),
+      h("div", { class: "themerow" }, themePicker(() => openFly("profile", null, false, true))),
       can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
       canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines") ? h("div", { class: "g" }, "Purchase history") : null,      // stage 2: web/purchases.js
       can("page:groups") ? link("Fab groups", "#groups") : null, can("page:fab_library") ? link("Fab library", "#fab-library") : null,   // web/library.js
@@ -408,10 +487,10 @@ function openFly(name, anchor, hover, keep) {
       h("button", { type: "button", class: "lnk", "data-logout": "", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
   }
   // on a phone the menu is a sheet with its own close button, and a step in the history (Back closes it)
-  if (onPhone()) kids.unshift(h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
+  if (onPhone()) kids.unshift(h("div", { class: "bshandle", "aria-hidden": "true" }), h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
   const wasOpen = !fly.hidden;
   fill(fly, ...kids); fly.hidden = false;
-  if (onPhone() && !wasOpen && !sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
+  if (onPhone()) { fly.scrollTop = wasOpen ? fly.scrollTop : 0; sheetOpened(fly, () => { fly.hidden = true; railActive(); }); }
   if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
   openFly.hover = !!hover;
 }
@@ -518,7 +597,13 @@ function setSort(k) {
 function flipSort() { const st = sortState(); st.dir = st.dir === "asc" ? "desc" : "asc"; if (state.tab === "suppliers") render(); else rerunWithSkeleton(); }
 const filtersOn = () => Object.keys(state.filters).filter(k => k !== "_codes").length > 0 || state.costedOnly;
 const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })),
-  state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null].filter(Boolean), { right: true });
+  state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
+  // a phone's rows: compact (three lines, Mailhub-like) or detailed (the cards as they were); kept in this browser
+  ...(phone() && state.tab === "items" ? ["-", { head: "Rows" }, { label: "Compact rows", on: state.view === "card" && density() === "compact", run: () => { setDensity("compact"); if (state.view !== "card") setView("card"); } },
+    { label: "Detailed cards", on: state.view === "card" && density() === "detailed", run: () => { setDensity("detailed"); if (state.view !== "card") setView("card"); } }] : [])].filter(Boolean), { right: true, title: "More" });
+/* a phone's Right cost rows (package E): "compact" (default) or "detailed" (package A's cards), per browser */
+const density = () => { const d = store.get("density", "compact"); return d === "detailed" ? "detailed" : "compact"; };
+function setDensity(v) { store.set("density", v === "detailed" ? "detailed" : "compact"); state.shown = CONFIG.pageSize; render(); }
 function toolbar(rows) {
   const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
   const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
@@ -561,10 +646,15 @@ function sortSheet() {
     items ? pick("Saved search", [...mod.savedSearches, ...state.userSearches].map(x => [x.name, x.name]), state.saved, v => applySaved([...mod.savedSearches, ...state.userSearches].find(x => x.name === v))) : null,
     pick("Sort by", sortFields().some(f => f[0] === sortState().field) ? sortFields() : [...sortFields(), [sortState().field, sortName()]], sortState().field, v => { setSort(v); paint(); }),
     seg("Order", [["asc", "Ascending"], ["desc", "Descending"]], sortState().dir, v => { if (sortState().dir !== v) flipSort(); }),
-    h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => { s.remove(); openDrawer(); } }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
-      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => { s.remove(); saveSearchPrompt(); } }, "Save this search…") : null));
+    h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => leave(openDrawer) }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
+      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => leave(saveSearchPrompt) }, "Save this search…") : null),
+    items && phone() ? seg("Rows", [["compact", "Compact"], ["detailed", "Detailed"]], density(), v => setDensity(v)) : null);
   paint();
-  const s = dialog("Sort and filter", body, [h("button", { type: "button", class: "btn fill", onclick: () => s.remove() }, "Done")]);
+  // a phone: the shared bottom sheet (package E); anywhere else (a screen that stopped being a phone meanwhile) the dialog
+  let s = null;
+  const leave = then => { if (s) { s.remove(); then(); } else shutSheet().then(then); };
+  if (phone()) { bottomSheet("Sort and filter", body, h("button", { type: "button", class: "btn fill", onclick: () => shutSheet() }, "Done"), "sfbs"); return; }
+  s = dialog("Sort and filter", body, [h("button", { type: "button", class: "btn fill", onclick: () => s.remove() }, "Done")]);
   s.firstElementChild.classList.add("sheet");
 }
 // "Showing 100 of 1,696 records", "1 record"
@@ -593,17 +683,27 @@ function chipsRow(rows) {
 
 function body(rows) {
   state.inView = rows.length;
-  if (!state.rows.length) return h("div", { class: "empty" }, "Loading…");
-  if (state.loading) return state.view === "list" ? gridView(rows, true) : h("div", { class: "empty" }, "Loading…");
+  if (!state.rows.length) return skeletonRows();
+  if (state.loading) return state.view === "list" ? gridView(rows, true) : skeletonRows();
   if (!rows.length) return emptyState();
   return state.view === "list" ? gridView(rows) : cardView(rows);
 }
+// while the costings come: grey rows in the shape of the cards or the compact rows (package E), not "Loading…"
+function skeletonRows() {
+  const compact = phone() && density() === "compact", bar = (w, ht = 11) => h("i", { class: "sk", style: `width:${w};height:${ht}px` });
+  if (state.view === "list") return h("div", { class: "sklist skelpage", role: "status", "aria-busy": "true", "aria-label": "Loading" },
+    Array.from({ length: 10 }, (_, i) => h("div", { class: "skline" }, ["9%", "16%", "8%", "8%", "6%", "7%", "12%", "20%"].map((w, j) => bar(j === 7 ? ["24%", "18%", "21%"][i % 3] : w)))));
+  return h("div", { class: (compact ? "crows" : "cards skcards") + " skelpage", role: "status", "aria-busy": "true", "aria-label": "Loading" },
+    Array.from({ length: compact ? 6 : 4 }, (_, i) => compact
+      ? h("div", { class: "crow skrow2" }, h("span", { class: "ck" }), h("div", { class: "ctext" }, bar(["58%", "64%", "52%"][i % 3], 13), bar("82%"), bar("36%")))
+      : h("div", { class: "card skc" }, h("div", { class: "txt" }, bar("60%", 13), bar("85%"), bar("70%", 18), bar("40%")))));
+}
 // nothing to show: say why, and offer what would find something (a filter whose values hold the words searched for;
-// the fabric list's own way in)
+// the fabric list's own way in). The look is the shared empty state (RP.kit.emptyState, package E).
 function emptyState() {
-  const s = state.search.active, kids = [h("p", {}, "No records to view.")];
-  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return h("div", { class: "empty" }, h("p", {}, "No fabric-list rows yet: the fabric list is made of mills' price sheets."),
-    h("button", { type: "button", class: "btn fill", onclick: () => openPopup("bulk") }, "New cost \u203A Bulk upload"));
+  const s = state.search.active, kids = [];
+  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No fabric-list rows yet", line: "The fabric list is made of mills' price sheets.",
+    button: ["New cost \u203A Bulk upload", () => openPopup("bulk")] });
   if (s && s.mode === "like") {
     const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));
     const offers = [];
@@ -614,7 +714,10 @@ function emptyState() {
     if (offers.length) kids.push(h("p", { class: "muted" }, `The search looks in the code, the description, the supplier and the Fab group. These filters match \u201C${s.text}\u201D:`),
       h("div", { class: "offers" }, offers.slice(0, 8).map(([a, v, n]) => h("button", { type: "button", class: "btn line", onclick: () => { state.filters[a.id] = [v]; state.search.active = null; state.search.text = ""; state.saved = "Default"; rerunWithSkeleton(); } }, `${a.label} = ${v} (${n.toLocaleString("en-IN")})`))));
   }
-  return h("div", { class: "empty" }, kids);
+  const narrowed = !!s || filtersOn();
+  return RP.kit.emptyState({ icon: s ? "search" : "inbox", title: "No records to view", line: narrowed ? "Nothing here matches the search or the filters." : "There are no costings in this view.",
+    button: narrowed ? ["Clear the search and filters", () => { state.search.active = null; state.search.text = ""; const codes = state.filters._codes; state.filters = {}; if (codes) state.filters._codes = codes; state.costedOnly = false; state.saved = "Default"; rerunWithSkeleton(); }] : null,
+    extra: kids });
 }
 // the next rows, as the list or the cards near their end (a phone: as the page does); the sideways place is kept
 function more(rows) {
@@ -712,7 +815,35 @@ const belowRange = r => { const f = fairRs(r); return !!f && r.price !== null &&
 const shouldRangeWords = r => { const f = fairRs(r); if (!f) return "";
   return belowRange(r) ? `below range (fair from Rs ${n2(f[0])}): check the spec or the should-cost` : `fair up to Rs ${n2(f[1])} (range against should-cost ${pc(r.range[0])} to ${pc(r.range[1])})`; };
 const ABOVE = new Set(["Push", "Ask break-up, above range"]);
+/* A phone's compact rows (package E, GP's choice of 30 Nov 2026, as Mailhub's list): flush rows with dividers, about 100 px
+   each, so four or more show on an iPhone 13. Line 1 the code and the supplier; line 2 Paid, Should-cost and the gap (%
+   and Rs); line 3 the verdict and whether the tool is sure. A tap anywhere opens the fabric; the tick box is its own 44 px
+   target. The figures are the cards' (the same fields, the same formats); "Detailed" in ⋮ gives the cards back. */
+function compactView(rows) {
+  const shown = rows.slice(0, state.shown);
+  const list = h("div", { class: "crows", role: "list" }, shown.map(r => {
+    const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
+    ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
+    const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
+    const up = ABOVE.has(r.band) && isFirm(r) ? " up" : "", working = r.band === "Working it out";
+    const part = (label, v, cls) => h("span", { class: "cf" + (cls || "") }, h("small", {}, label), " ", h("b", {}, v));
+    const gapRs = priced && costed && r.excess !== null && r.excess !== undefined ? "Rs " + n0(r.excess) : "";
+    const row = h("div", { class: "crow" + (state.selection.has(k) ? " picked" : ""), role: "listitem", "data-key": k },
+      h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
+      h("div", { class: "ctext", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
+        h("div", { class: "c1" }, h("b", { class: "ccode" }, r.code), r.supplier ? h("span", { class: "csup2" }, r.supplier) : null),
+        h("div", { class: "c2" }, part(priceWord(r), priced ? n2(r.price) : "no price"), part("Should", costed ? n2(r.should) : "not costed"),
+          priced && costed ? h("span", { class: "cf gap" + up }, h("small", {}, "Gap"), " ", h("b", {}, pc(r.gap_pct)), gapRs ? h("b", { class: "grs" }, gapRs) : null) : null),
+        h("div", { class: "c3" }, working ? h("span", { class: "cmuted" }, "Verdict being worked out") : r.duplicate_of ? h("span", { class: "cmuted" }, "Duplicate of " + r.duplicate_of) : bandPill(r.band),
+          r.trust && !working && !r.duplicate_of ? h("span", { class: "ctrust", title: [r.trust.label].concat(r.trust.reasons || []).join(". ") }, r.trust.level === "firm" ? "Firm" : "Tool unsure") : null,
+          val(r, "nego") ? h("span", { class: "cnego" }, val(r, "nego")) : null)));
+    row.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openDetail(r); });
+    return row;
+  }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
+  return list;
+}
 function cardView(rows) {
+  if (phone() && density() === "compact") return compactView(rows);
   const shown = rows.slice(0, state.shown);
   const grid = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))` } }, shown.map(r => {
     const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
@@ -1324,10 +1455,26 @@ function renderLibrary(main) {
     h("p", { style: "color:var(--text2);font-size:11px" }, "A setup list kept in this browser. RightPrice's costing does not read it yet."), tools, table, pager);
   $("#selbar").hidden = true;
 }
-function toggleTheme() {
-  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = t; try { localStorage.setItem("rp-theme", t); } catch (e) { /* kept for this visit */ }
-  toast(t === "dark" ? "Dark" : "Light");
+/* Colours (package E): System (the default: as the phone or computer is set, and following it when it changes), Light or
+   Dark. The choice is kept in this browser ("rp-theme": "light", "dark", or nothing for System); rightcost.html sets it
+   before the first paint. */
+const DARK_Q = matchMedia("(prefers-color-scheme: dark)");
+let themeHere = null;          // the choice for this visit when the browser keeps nothing (a private window)
+function themeChoice() { let t = themeHere; try { t = localStorage.getItem("rp-theme"); } catch (e) { /* kept for this visit */ } return t === "light" || t === "dark" ? t : "system"; }
+function applyTheme() { const c = themeChoice(), t = c === "system" ? (DARK_Q.matches ? "dark" : "light") : c; document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0C1A15" : "#1B4D3E"); }
+function setTheme(c) {
+  themeHere = c === "light" || c === "dark" ? c : null;
+  try { if (themeHere) localStorage.setItem("rp-theme", themeHere); else localStorage.removeItem("rp-theme"); } catch (e) { /* kept for this visit */ }
+  applyTheme(); toast(c === "system" ? `Colours: as the device (${document.documentElement.dataset.theme})` : c === "dark" ? "Dark" : "Light");
+}
+DARK_Q.addEventListener("change", () => { if (themeChoice() === "system") applyTheme(); });
+function toggleTheme() { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); }
+// the three-way choice, where the two-way switch was (the account's menu)
+function themePicker(after) {
+  const now = themeChoice();
+  return h("div", { class: "themeseg", role: "radiogroup", "aria-label": "Colours" }, [["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) =>
+    h("button", { type: "button", role: "radio", "aria-checked": String(v === now), class: v === now ? "on" : null, title: v === "system" ? "As the device is set" : null, onclick: () => { setTheme(v); if (after) after(); } }, l)));
 }
 async function whoAmI() {
   // Azure's sign-in answers /.auth/me with the signed-in person's claims; off Azure there is none
@@ -1378,13 +1525,18 @@ function addToSaved(picked) {
 // Each fabric's status and remarks, everyone's the same, with who changed them and when. Until 30 Nov 2026 they were
 // kept in each browser (localStorage "rc-edits"): those are moved to the server once, the next time Right cost opens,
 // never over a value the server already holds; the browser keeps its copy as "rc-edits-moved" so nothing is lost.
-async function putItems(changes, fromBrowser) {
+async function putItems(changes, fromBrowser, undoing) {
   if (!Object.keys(changes).length) { toast("Nothing to save", false); return false; }
+  // what each fabric held before, for Undo (package E): the server's values, put back as they were
+  const before = {}; for (const k of Object.keys(changes)) { const e = state.edits[k] || {}; before[k] = { status: e.status || "", remarks: e.remarks || "" }; }
   try {
     const res = await fetch("/api/item-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ changes, from_browser: !!fromBrowser }) });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
     const d = await res.json(); state.edits = d.items || {}; state.itemLog = {};
-    if (!fromBrowser) { for (const k of d.changed) { const r = state.rows.find(x => keyOf(x) === k), e = state.edits[k] || {}; addLog(`${r ? r.code : k}: status ${e.status || "Not started"}${e.remarks ? `, remarks "${e.remarks}"` : ""}`, true); } toast(d.changed.length ? "Saved for everyone" : "Nothing changed"); render(); }
+    if (!fromBrowser) { for (const k of d.changed) { const r = state.rows.find(x => keyOf(x) === k), e = state.edits[k] || {}; addLog(`${r ? r.code : k}: status ${e.status || "Not started"}${e.remarks ? `, remarks "${e.remarks}"` : ""}`, true); } const n = d.changed.length;
+      toast(undoing ? (n ? "Undone: status and remarks as they were" : "Nothing changed") : n ? `Saved for everyone${n > 1 ? ` (${n.toLocaleString("en-IN")} fabrics)` : ""}` : "Nothing changed", true,
+        n && !undoing ? { undo: () => putItems(Object.fromEntries(d.changed.map(k => [k, before[k]])), false, true) } : undefined);
+      render(); }
     return d;
   } catch (e) { toast("Not saved: " + e.message, false); return false; }
 }
@@ -1473,7 +1625,16 @@ function columnChooser() {
       lab.addEventListener("drop", e => { e.preventDefault(); const o = colOrder().map(x => x.id); o.splice(o.indexOf(dragId), 1); o.splice(o.indexOf(c.id), 0, dragId); state.colOrder = o; store.set("colOrder", o); render(); columnChooser(); });
       return lab;
     })),
-    h("div", { class: "cpfoot" }, h("button", { type: "button", class: "btn", onclick: () => { resetColumns(); render(); columnChooser(); } }, "Reset to default")));
+    h("div", { class: "cpfoot" }, h("button", { type: "button", class: "btn", onclick: () => {
+      // Undo puts back the order, the ticks and the widths as they were (package E)
+      const was = { colOrder: state.colOrder, colHidden: [...state.colHidden], colShown: [...state.colShown], colWidth: Object.assign({}, state.colWidth) };
+      resetColumns(); render(); columnChooser();
+      toast("Columns set back to the default", true, { undo: () => {
+        state.colOrder = was.colOrder; state.colHidden = new Set(was.colHidden); state.colShown = new Set(was.colShown); state.colWidth = was.colWidth;
+        store.set("colOrder", was.colOrder); store.set("colHidden", was.colHidden); store.set("colShown", was.colShown); store.set("colWidth", was.colWidth);
+        const open = !!$(".colpanel"); render(); if (open) columnChooser(); toast("Columns as they were");
+      } });
+    } }, "Reset to default")));
   const wrap = $(".gridwrap"); if (wrap) wrap.append(p);
 }
 function openDrawer() {
@@ -1550,7 +1711,8 @@ async function load() {
     if (!state.counts[state.cls] && state.cls !== "*") state.cls = state.counts["Purchase orders"] ? "Purchase orders" : "Fabric list";
     if (!state.frame) render();
     if (state.supplier && !d.ready) loadSupplier();
-  } catch (err) { if (shutOut()) return render(); fill($("#main"), h("div", { class: "empty" }, "The costings could not be loaded: " + err.message)); }
+  } catch (err) { if (shutOut()) return render(); fill($("#main"), RP.kit.emptyState({ error: true, icon: navigator.onLine === false ? "offline" : "alert", title: "The costings could not be loaded",
+    line: navigator.onLine === false ? "You're offline, and no copy of the costings was kept on this device." : "Try again; if it keeps happening, the detail below says why.", button: ["Try again", () => { fill($("#main"), skeletonRows()); load(); }], detail: err.message })); }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
-renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();
+applyTheme(); renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();
