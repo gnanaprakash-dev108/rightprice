@@ -329,6 +329,10 @@ function railActive(id) {
 }
 function renderRail() {
   const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, onclick: e => {
+    if (it.hash && onPhone() && (railStep() || sheetStep())) {
+      // the page picked takes the open panel's (or sheet's) step in the history, so Back returns to the page before it
+      closeLayers(true); railOpen(false); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
+    }
     if (it.hash) { closeLayers(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
     else openFly(it.fly, e.currentTarget);
   }, onmouseenter: it.fly ? e => openFly(it.fly, e.currentTarget, true) : null,
@@ -336,7 +340,7 @@ function renderRail() {
     h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.label),
     it.fly ? null : h("span", { class: "rtip", "aria-hidden": "true" }, it.label)));
   // the panel floats beside the page: folded it shows icons, the arrow opens it to icons with their names
-  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); railOpen(open); },
+  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); if (onPhone()) { if (open) { railOpen(true); if (!railStep()) history.pushState({ rpRail: 1 }, "", location.href); } else foldRail(); } else railOpen(open); },
     html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' });
   fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, CONFIG.rail.map(item)),
     h("div", { class: "grp bottom" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Settings and account", onclick: e => openFly("profile", e.currentTarget) }, state.me.initials),
@@ -362,8 +366,8 @@ document.addEventListener("pointerdown", e => {
   const flyOpen = !fly.hidden && !onFly, railIsOpen = document.body.classList.contains("rail-open") && !onFly;
   if (!flyOpen && !railIsOpen) return;
   swallowTap = Date.now() + 800;
-  if (railIsOpen) railOpen(false);
   if (flyOpen) closeSheet();
+  if (railIsOpen) foldRail();
 }, true);
 document.addEventListener("click", e => {
   if (!swallowTap) return;
@@ -372,6 +376,10 @@ document.addEventListener("click", e => {
 }, true);
 // a sheet (the side panel's menu on a phone) is a step in the history: Back closes it, and closing it gives the step back
 const sheetStep = () => !!(history.state && history.state.rpSheet);
+// on a phone the open side panel is a step in the history too (cold review of 9c19945): Back folds it and stays on the page
+const railStep = () => !!(history.state && history.state.rpRail);
+function foldRail() { railOpen(false); if (onPhone() && railStep() && !sheetStep()) history.back(); }
+addEventListener("popstate", e => { if (onPhone() && !(e.state && e.state.rpRail) && document.body.classList.contains("rail-open")) railOpen(false); });
 function closeSheet() { const fly = $("#flyout"); if (fly.hidden) return; fly.hidden = true; railActive(); if (sheetStep()) history.back(); }
 addEventListener("popstate", e => { if (!(e.state && e.state.rpSheet) && !$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); } });
 function go(href) {
@@ -411,7 +419,8 @@ function openFly(name, anchor, hover, keep) {
   if (onPhone()) kids.unshift(h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
   const wasOpen = !fly.hidden;
   fill(fly, ...kids); fly.hidden = false;
-  if (onPhone() && !wasOpen && !sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
+  // over the open panel the sheet shares its step: Back (or ×) closes both
+  if (onPhone() && !wasOpen && !sheetStep()) { if (railStep()) history.replaceState({ rpSheet: 1, rpRail: 1 }, "", location.href); else history.pushState({ rpSheet: 1 }, "", location.href); }
   if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
   openFly.hover = !!hover;
 }
@@ -719,7 +728,9 @@ function cardView(rows) {
     ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
     const tick = h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck);           // its own 44 px target
     const fair = shouldRangeWords(r), working = r.band === "Working it out";
-    const bar = tipOn(h("div", { class: "bar", tabindex: "0", style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), r.band + (fair ? `: ${fair}` : ""));
+    // a row the tool is unsure of: its band's colour muted, its gap figures grey (the cold review of 9c19945)
+    const soft = !!r.trust && !isFirm(r);
+    const bar = tipOn(h("div", { class: "bar" + (soft ? " soft" : ""), tabindex: "0", style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), r.band + (fair ? `: ${fair}` : "") + (soft ? " (tool unsure)" : ""));
     const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
     const month = r.source === "Purchase orders" && r.rates && r.rates.label ? r.rates.label : "";
     const fg = typeof RP_PURCH !== "undefined" ? RP_PURCH.cell(r) : "";
@@ -728,9 +739,9 @@ function cardView(rows) {
       h("div", { class: "txt" }, h("div", { class: "ctop" }, h("button", { type: "button", class: "code", onclick: e => { e.stopPropagation(); openDetail(r); } }, r.code), h("span", { class: "csup" }, millButton(r))),
         r.description ? h("div", { class: "desc2", title: r.description }, r.description) : null,
         h("div", { class: "figs" }, fig(priceWord(r) + " Rs/m", priced ? n2(r.price) : "no price"), fig("Should-cost", costed ? n2(r.should) : "not costed"),
-          fig("Gap %", priced && costed ? pc(r.gap_pct) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : null),
+          fig("Gap %", priced && costed ? pc(r.gap_pct) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : soft ? "soft" : null),
           // "Overpaid" (in red) only where the tool is sure of the verdict; an unsure row's gap is just a gap (second review of package B)
-          fig(r.source === "Purchase orders" ? (r.excess > 0 && isFirm(r) ? "Overpaid, Rs total" : "Gap Rs (total)") : "Gap Rs, total (quote)", priced && costed && r.excess !== null && r.excess !== undefined ? n0(r.excess) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : null)),
+          fig(r.source === "Purchase orders" ? (r.excess > 0 && isFirm(r) ? "Overpaid, Rs total" : "Gap Rs (total)") : "Gap Rs, total (quote)", priced && costed && r.excess !== null && r.excess !== undefined ? n0(r.excess) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : soft ? "soft" : null)),
         h("div", { class: "fig meta" }, r.metres ? h("span", { class: "nw" }, `${n0(r.metres)} m`) : null, r.metres && month ? " · " : null, month ? h("span", { class: "nw" }, `order month ${month}`) : null),
         working ? null : h("div", { class: "fig range" }, r.duplicate_of ? "Duplicate of " + r.duplicate_of : [bandPill(r.band), fair ? h("div", { class: "fairw" }, fair) : null]),
         r.trust && !working && !r.duplicate_of ? h("div", { class: "fig trustl" }, trustBadge(r, true, true)) : null,
@@ -776,7 +787,7 @@ const SUP_COLS = [
   { id: "gap", label: () => "Average gap %", n: true, show: x => x.gap === null ? "" : pc(x.gap) },
   { id: "above_rs", label: () => "Rs " + paidWord().toLowerCase() + " above range (Push, firm)", n: true, show: x => n0(x.above_rs) },
   { id: "above", label: () => "Push, firm", sort: "Push, firm (fabrics)", n: true, show: x => n0(x.above) },
-  { id: "above_rs_unsure", label: () => "Push, tool unsure: fabrics, Rs above range (apart)", sort: "Push, tool unsure (Rs above range)", n: true, show: x => x.push_unsure ? h("span", { class: "nw" }, `${n0(x.push_unsure)} \u00B7 Rs ${n0(x.above_rs_unsure)}`) : "0" },
+  { id: "above_rs_unsure", label: () => "Push, tool unsure: fabrics, Rs above range (apart)", sort: "Push, tool unsure (Rs above range)", n: true, show: x => unsureOut() ? h("span", { class: "muted" }, "filtered out") : x.push_unsure ? h("span", { class: "nw" }, `${n0(x.push_unsure)} \u00B7 Rs ${n0(x.above_rs_unsure)}`) : "0" },
   { id: "high", label: () => "Ask break-up, above range", n: true, show: x => n0(x.high) },
   { id: "unsure", label: () => "Ask break-up", n: true, show: x => n0(x.unsure) },
   { id: null, label: () => "In the list" },
@@ -784,13 +795,28 @@ const SUP_COLS = [
 // rupees above the top of the range against should-cost on a Push row, as rules/supplier.py _above_range works it out
 // (price less the top, both to the paisa, times the metres); a repeated fabric-list row counts nothing. Only on a row
 // whose verdict is firm; with unsure, only on a Push row the tool is unsure of (kept apart, as the supplier page does)
-const paisa = v => Math.round(v * 100) / 100;
+// to the paisa exactly as Python's round(v, 2) does it on the server (the number's exact decimal value, a tie to even),
+// so the Suppliers tab, the supplier page and the Dashboard give the same rupee (174.35 x 1.1 is 191.78, not 191.79)
+function paisa(v) {
+  if (!isFinite(v)) return v;
+  const neg = v < 0, [ip, fp = ""] = Math.abs(v).toFixed(100).split("."), d3 = +fp[2], rest = /[1-9]/.test(fp.slice(3));
+  let n = BigInt(ip + fp.slice(0, 2));
+  if (d3 > 5 || (d3 === 5 && (rest || n % 2n === 1n))) n += 1n;
+  const out = Number(n) / 100;
+  return neg ? -out : out;
+}
 const isFirm = r => !!r.trust && r.trust.level === "firm";
 function aboveRange(r, unsure = false) {
   if (r.band !== "Push" || r.duplicate_of || !r.range || !r.metres || r.should === null || r.should === undefined || r.price === null || r.price === undefined) return 0;
   if (isFirm(r) === unsure) return 0;
   return Math.max(0, paisa(paisa(r.price) - paisa(paisa(r.should) * (1 + r.range[1] / 100)))) * r.metres;
 }
+// the list's "Tool sure?" filter leaves out the rows the tool is unsure of: the Suppliers tab says so, not "0" (cold review of 9c19945)
+const unsureOut = () => { const t = state.filters.trust; return !!t && t.length > 0 && !t.includes("Tool unsure"); };
+// a rupee figure said as phone.js says a tile's big figure (Rs 28.5 lakh on a phone, the full figure a tap away), so a
+// tile's line beside its big figure reads the same way (cold review of 9c19945)
+const rsShort = v => { const full = `Rs ${n0(v)}`, s = phone() && window.RPPhone ? RPPhone.short(full) : null;
+  return s ? h("span", { class: "figshort", "data-full": full, "data-abbr": s, title: full + " (tap for the full figure)" }, s) : full; };
 function suppliersTab(rows) {
   if (!rows.length) return h("div", { class: "empty" }, "No records to view");
   const by = supplierCounts(rows);
@@ -814,7 +840,7 @@ function suppliersTab(rows) {
       h("div", { class: "fig" }, h("span", { class: "nw" }, `${n0(x.n)} ${x.n === 1 ? "fabric" : "fabrics"}`), " · ", h("span", { class: "nw" }, `${n0(x.met)} m`)),
       h("div", { class: "figs" }, fig(paidWord() + " Rs/m", n2(x.paid)), fig("Should-cost", n2(x.should)), fig("Average gap %", x.gap === null ? "" : pc(x.gap))),
       h("div", { class: "fig" }, h("span", { class: "nw" }, h("b", {}, `Push, firm ${n0(x.above)}`)), x.above_rs ? [" · ", h("span", { class: "nw" }, `Rs ${n0(x.above_rs)} above range`)] : null),
-      x.push_unsure ? h("div", { class: "fig" }, h("span", { class: "nw" }, `Push, tool unsure ${n0(x.push_unsure)}`), " · ", h("span", { class: "nw" }, `Rs ${n0(x.above_rs_unsure)} apart`)) : null,
+      unsureOut() ? h("div", { class: "fig muted" }, "Push, tool unsure: filtered out") : x.push_unsure ? h("div", { class: "fig" }, h("span", { class: "nw" }, `Push, tool unsure ${n0(x.push_unsure)}`), " · ", h("span", { class: "nw" }, `Rs ${n0(x.above_rs_unsure)} apart`)) : null,
       h("div", { class: "fig" }, h("span", { class: "nw" }, `Ask break-up, above range ${n0(x.high)}`), " · ", h("span", { class: "nw" }, `Ask break-up ${n0(x.unsure)}`))))));
   } else {
     shown = h("div", { class: "gridscroll supscroll" }, h("table", { class: "grid suptab" }, h("thead", {}, h("tr", {}, SUP_COLS.map(c => {
@@ -824,7 +850,7 @@ function suppliersTab(rows) {
     }))),
       h("tbody", {}, list.map(x => h("tr", {}, SUP_COLS.map(c => c.id === "s" ? h("td", { class: "name" }, millLink(x), zNote(x)) : c.id ? h("td", { class: "n" }, c.show(x)) : h("td", {}, inList(x))))))));
   }
-  return h("div", { class: "suppage" }, shown,
+  return h("div", { class: "suppage" }, unsureOut() && list.length ? h("p", { class: "muted unsureout", role: "note", style: "margin:0 0 10px;font-size:13px;font-weight:600" }, "The filter \u201CTool sure?: Firm\u201D is on, so the rows the tool is unsure of are left out of these figures (the column \u201CPush, tool unsure\u201D says filtered out). Clear that filter to count them apart.") : null, shown,
     list.length ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "Push, firm: the Push rows whose verdict the tool is sure of; their rupees above the range are the figure to negotiate on, as on each supplier's page. Push rows the tool is unsure of (point at the badge in the Items tab for why) are counted apart and are in neither firm figure.") : null,
     anyZ ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "A fabric bought from a mill only on ZLOI orders (letters of intent) is not counted for that mill (GP, 27 Nov 2026): the figure under a mill's name is how many it sold only on ZLOI, named by the ZLOI lines' own mill; its page lists them apart." +
       (zOnly.length ? " Bought only on ZLOI orders, so not in the table: " : ""), zOnly.map((x, i) => [i ? ", " : "", millLink(x), ` (${n0(x.n)} ${x.n === 1 ? "fabric" : "fabrics"})`])) : null);
@@ -882,7 +908,7 @@ function renderSupplier(main) {
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
     h("div", { class: "stiles" },
       tile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${n0(B.metres)} m · Rs ${n0(B.value)} paid` : "none on record"),
-      tile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"} the tool is sure of, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range") + (B.push_unsure ? ` \u00B7 apart: Rs ${n0(B.above_range_unsure)} on ${n0(B.push_unsure)} Push the tool is unsure of` : "") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : ""), B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : ""),
+      tile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : `Rs ${n0(B.above_range)}`, [(firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"} the tool is sure of, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range"), B.push_unsure ? [" \u00B7 apart: ", rsShort(B.above_range_unsure), ` on ${n0(B.push_unsure)} Push the tool is unsure of`] : null, (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : "")], B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : ""),
       tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the range against should-cost, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
       tile("Its sheets' sums", d.sums.length ? `${d.sums.length} off` : Q.sheets ? "none off" : "not checked", d.sums.length ? "see below" : Q.sheets ? "the mill's arithmetic agrees" : "no price sheet from this mill has been uploaded"),
       tile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "")) : "", T.won < 0 ? "red" : "")),
@@ -995,8 +1021,8 @@ function renderDetail(main) {
   const headIcons = h("div", { class: "dicons" }, ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
     ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
     ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
-  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true)) : null), headIcons);
-  const tabs = h("div", { class: "tabs" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
+  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null), headIcons);
+  const tabs = h("div", { class: "tabs dtabs" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
   let content;
   if (d.tab === "item") {
     const edit = state.edits[k] || {};
