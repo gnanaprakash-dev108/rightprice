@@ -105,7 +105,7 @@
   // END GROUP SEARCH
   const rangeWords = r => r.enough ? `Rs ${n2(r.lower)} to ${n2(r.upper)}` : "Too few purchases";
   const rangeSub = (r, min) => r.enough ? `${pc(r.lo)} to ${pc(r.hi)} round the median` + ((r.lo !== r.p25 || r.hi !== r.p75) ? `; its middle half (${pc(r.p25)} to ${pc(r.p75)}) kept within 5% to 10%` : ": the middle half of its prices")
-    : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}; a usual range needs at least ${min}`;
+    : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}; a Fab group price range needs at least ${min}`;
   // ---------------------------------------------------------------- the period: what we usually pay over time (GP, 28 Nov 2026)
   // By default the last 12 months, ending today; the slider runs over the months the purchase history holds and chooses
   // another period, from the start of a month to the end of a month. A view only: every verdict elsewhere (Right cost, the
@@ -162,7 +162,7 @@
     const r = k.range || {};
     return h("div", { class: "stiles apart" },
       k.lines ? tile("Bought per kg (domestic bulk)", r.median ? `Rs ${n2(r.median)} per kg` : `${n0(k.lines)} lines`, `${n0(k.lines)} ${k.lines === 1 ? "line" : "lines"}, ${n0(k.kg)} kg in the period; ` +
-        (r.enough ? `usual range Rs ${n2(r.lower)} to ${n2(r.upper)} per kg` + (r.above ? `, ${r.above} above it` : "") : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}: too few for a range`) + `. Never mixed with metres; ${k.should}.`) : null,
+        (r.enough ? `Fab group price range Rs ${n2(r.lower)} to ${n2(r.upper)} per kg` + (r.above ? `, ${r.above} above it` : "") : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}: too few for a range`) + `. Never mixed with metres; ${k.should}.`) : null,
       im.lines ? tile("Imports, kept apart", im.median_rs_m !== null && im.median_rs_m !== undefined ? `Rs ${n2(im.median_rs_m)} a metre` : `${n0(im.in_period)} ${im.in_period === 1 ? "line" : "lines"}`,
         (im.in_period ? `the median in rupees, converted on each line's month (${n0(im.with_rs)} of ${n0(im.in_period)} with a rate); ${n0(im.in_period)} ${im.in_period === 1 ? "line" : "lines"} on ${n0(im.orders)} ${im.orders === 1 ? "order" : "orders"}, ${n0(im.metres)} m in the period` +
           ((im.median_by_currency || []).length ? "; as ordered: " + im.median_by_currency.map(x => `${x.currency} ${n2(x.median)} per ${unitWords(x.unit) || "unit"} (median of ${x.lines})`).join(", ") : "")
@@ -234,7 +234,7 @@
         tile("Bought", `${n0(ip.lines)} ${ip.lines === 1 ? "purchase" : "purchases"}`, `${n0(ip.metres)} m on ${ip.orders} ${ip.orders === 1 ? "order" : "orders"} in the period` + (outside ? `; ${outside} more outside it` : "")),
         tile("Price paid", ip.lines ? (ip.lines > 1 ? priceSpan(ip.low, ip.high) : `Rs ${n2(ip.low)}`) : "None", x.lines.length ? `last on ${day(x.lines[x.lines.length - 1].date)}` + (ip.lines ? "" : " (outside the period)") : ""),
         tile("Should-cost", x.should ? `Rs ${n2(x.should)}` : "Not costed", x.should ? (x.should_on || "on today's rates") : x.should_why),
-        g ? tile(`Fab group ${g.code}`, g.range.enough ? rangeWords(g.range) : `${g.purchases} ${g.purchases === 1 ? "purchase" : "purchases"}`, g.range.enough ? `the Fab group price range (what was paid for the group, not the range against should-cost); median Rs ${n2(g.range.median)} on ${g.purchases} purchases, ${g.range.orders} orders` : `on ${g.range.orders || 0} separate ${g.range.orders === 1 ? "order" : "orders"} in the period: too few for a usual range (needs ${g.min_for_range})`) : tile("Fab group", "Not grouped", x.not_grouped)),
+        g ? tile(`Fab group ${g.code}`, g.range.enough ? rangeWords(g.range) : `${g.purchases} ${g.purchases === 1 ? "purchase" : "purchases"}`, g.range.enough ? `the Fab group price range: its median ${pc(g.range.lo)} to ${pc(g.range.hi)} (not the range against should-cost)` + ((g.mills || []).filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : "") + `; median Rs ${n2(g.range.median)} on ${g.purchases} purchases, ${g.range.orders} orders` : `on ${g.range.orders || 0} separate ${g.range.orders === 1 ? "order" : "orders"} in the period: too few for a Fab group price range (needs ${g.min_for_range})`) : tile("Fab group", "Not grouped", x.not_grouped)),
       pts.length ? priceChart({ points: pts, series, marks, period: x.period, band: g && g.range.enough ? { lower: g.range.lower, upper: g.range.upper, label: `${g.code} price range` } : null, label: `Price over time for ${x.code}` }) : null,
       g ? h("p", { class: "muted" }, others ? `Grey dots: the ${others} other ${others === 1 ? "purchase" : "purchases"} of ${g.codes - 1} other ${g.codes - 1 === 1 ? "code" : "codes"} in Fab group ${g.code}, ${g.name}. Most codes are ordered once, so the group shows the history.`
         : `No other code of Fab group ${g.code} has been bought${x.imports && x.imports.lines ? " domestically" : ""} yet.`) : h("p", { class: "muted" }, `Not in a Fab group: ${x.not_grouped}. Nothing is guessed, so there is no group history to show.`),
@@ -293,12 +293,12 @@
           return tile("Mills", `${bought.length}`, [bought.slice(0, 3).map(m => m.name).join(", ") + (bought.length > 3 ? ` and ${bought.length - 3} more` : ""),
             only ? `${bought.length ? only + " more" : only} with ZLOI lines only, not counted` : ""].filter(Boolean).join(" · ")); })(),
         tile("Median price paid", r.median ? `Rs ${n2(r.median)}` : "None", r.median ? "paid " + priceSpan(r.low, r.high) : (d.imports && d.imports.lines ? "no domestic purchase in the period" : "")),
-        tile("Fab group price range", rangeWords(r), rangeSub(r, d.min_for_range), r.enough ? "" : "amber"),
+        tile("Fab group price range", rangeWords(r), rangeSub(r, d.min_for_range) + (r.enough && d.mills.filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : ""), r.enough ? "" : "amber"),
         tile("Should-cost", sh.median ? `Rs ${n2(sh.median)}` : "Not costed", sh.median ? (sh.low !== sh.high ? `Rs ${n2(sh.low)} to ${n2(sh.high)} across its codes (order size, pattern); ` : "") + (sh.dated && sh.dated.length ? `on the order months' yarn rates (some dated)` : `on today's rates`) + (vsShould !== null ? `; the median paid is ${pc(vsShould)} against it` : "") : (sh.why_not[0] || "")),
-        tile("Priced well above the group", r.enough ? `${d.above.length} ${d.above.length === 1 ? "purchase" : "purchases"}` : "No range yet", r.enough ? (d.above.length ? `Rs ${n0(d.above_rs)} above the top of the usual range` : "none above the top of its usual range") : "too few orders to say", d.above.length ? "red" : "")),
+        tile("Priced well above the group", r.enough ? `${d.above.length} ${d.above.length === 1 ? "purchase" : "purchases"}` : "No range yet", r.enough ? (d.above.length ? `Rs ${n0(d.above_rs)} above the top of the Fab group price range` : "none above the top of its Fab group price range") : "too few orders to say", d.above.length ? "red" : "")),
       h("section", { class: "sec" }, h("h2", {}, "Price over time, by mill"),
         pts.length ? priceChart({ points: pts, series, marks, period: d.period, band: r.enough ? { lower: r.lower, upper: r.upper, label: "Fab group price range" } : null, label: `Prices paid for ${d.code} by date and mill`, height: 300 }) : h("p", { class: "muted" }, d.imports && d.imports.lines ? "No domestic purchase on record, and no import line with an exchange rate to show in rupees." : "No purchase on record."),
-        h("p", { class: "muted" }, "One dot per purchase (lines of one order at one price share a dot). Point at a dot for its date, price, metres, mill and code." + (r.enough ? " The band is the group's usual range." : ""))),
+        h("p", { class: "muted" }, "One dot per purchase (lines of one order at one price share a dot). Point at a dot for its date, price, metres, mill and code." + (r.enough ? " The band is the Fab group price range (its median, " + pc(r.lo) + " to " + pc(r.hi) + ")." : ""))),
       apartTiles(d),
       h("section", { class: "sec" }, h("h2", {}, "By mill"),
         !d.mills.length ? h("p", { class: "muted" }, "No domestic purchase" + (d.imports && d.imports.lines ? ": the import lines are kept apart (above, and listed below)." : ".")) :
@@ -308,9 +308,9 @@
         outliers(d.outliers, "this group", true),
         d.others_count ? [h("p", { class: "muted" }, "In no figure, by why: " + d.others_by_kind.map(([k, n]) => `${k}: ${n0(n)}`).join("; ") + "."), otherTable(d.others, "this group", true, d.others_count)] : null),
       h("section", { class: "sec" }, h("h2", {}, "Priced well above the group"),
-        !r.enough ? h("p", { class: "muted" }, `${r.n} ${r.n === 1 ? "purchase" : "purchases"} on ${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"} in the period: too few for a usual range (it needs purchases on at least ${d.min_for_range} orders, ZLOI left out), so no purchase is called high. Load more purchase files as they come.`)
-          : !d.above.length ? h("p", { class: "muted" }, `None: every purchase is at or below the top of the usual range, Rs ${n2(r.upper)}.`)
-            : [h("p", { class: "muted" }, `Above Rs ${n2(r.upper)}, the top of the usual range. Already paid: use them for the next order of the same cloth.`),
+        !r.enough ? h("p", { class: "muted" }, `${r.n} ${r.n === 1 ? "purchase" : "purchases"} on ${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"} in the period: too few for a Fab group price range (it needs purchases on at least ${d.min_for_range} orders, ZLOI left out), so no purchase is called high. Load more purchase files as they come.`)
+          : !d.above.length ? h("p", { class: "muted" }, `None: every purchase is at or below the top of the Fab group price range, Rs ${n2(r.upper)}.`)
+            : [h("p", { class: "muted" }, `Above Rs ${n2(r.upper)}, the top of the Fab group price range. Already paid: use them for the next order of the same cloth.`),
               table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Above the range Rs/m", "Against the median", "Above the range, Rs"],
                 d.above.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), n2(a.above), pc(a.pct), n0(a.above_rs)]), [3, 4, 5, 6, 7])]),
       h("section", { class: "sec" }, h("h2", {}, "Fabric codes in this group"),
@@ -328,7 +328,7 @@
         d.moved_in.length || d.moved_out.length ? [h("h3", {}, "Codes moved since"), h("ul", { class: "mon" },
           d.moved_in.map(m => h("li", {}, `${m.code} came in${m.from ? " from " + m.from : ""} on ${day(m.at)}: ${m.why}.`)),
           d.moved_out.map(m => h("li", {}, `${m.code} went ${m.to ? "to " + m.to : "out of every group"} on ${day(m.at)}: ${m.why}.`)))] : null),
-      h("p", { class: "muted", style: "margin-top:18px" }, `"Priced well above the group" uses the negotiation brief's own rule: the usual range is the middle half of the group's prices in the period (by default the last 12 months, ending today; GP, 28 Nov 2026), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} Should-cost is as Right cost has it: each code for the metres bought, on the yarn rates of its order month (today's where none is dated) and today's other rates.`));
+      h("p", { class: "muted", style: "margin-top:18px" }, `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today; GP, 28 Nov 2026), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} Should-cost is as Right cost has it: each code for the metres bought, on the yarn rates of its order month (today's where none is dated) and today's other rates.`));
   }
 
   // ---------------------------------------------------------------- #groups: every Fab group, and the admin merge

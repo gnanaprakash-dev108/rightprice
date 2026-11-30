@@ -704,6 +704,7 @@ def main():
             page.wait_for_selector(".main .empty .offers button")
             offers = page.locator(".main .empty .offers button").all_inner_texts()
             spill = page.evaluate("() => { const t = document.querySelector('.rctool').getBoundingClientRect(); return [...document.querySelectorAll('.rctool > *')].filter(e => e.getBoundingClientRect().right > t.right + 1).length }")
+            save_over_none = page.locator(".chips .chiplink").count()
             page.locator(".main .empty .offers button", has_text=f"Route = {route}").click()
             page.wait_for_selector(".grid tbody tr td .code")
             page.click(".rctool button[aria-label=Filters]")
@@ -715,7 +716,7 @@ def main():
                   "nothing offers the filters whose values hold its words; the toolbar keeps everything inside it; Apply in Filters asks nothing and "
                   "\"Save this search\" is offered as a link",
                   weave_label == "Weave" and metres_dir == {"field": "metres", "dir": "desc"} and any(o.startswith(f"Route = {route}") for o in offers) and spill == 0
-                  and asked == 0 and link == 1 and page.locator(".chips .chip", has_text=f"Route: {route}").count() == 1,
+                  and asked == 0 and link == 1 and save_over_none == 0 and page.locator(".chips .chip", has_text=f"Route: {route}").count() == 1,
                   f"{weave_label!r} {metres_dir} {offers[:4]} spill {spill} asked {asked} link {link}")
             page.locator(".grid tbody tr td .cb").nth(0).check()
             page.locator(".grid tbody tr td .cb").nth(1).check()
@@ -782,6 +783,54 @@ def main():
                   col > 0 and abs(sum(tab_rs) - sum(api_rs)) <= len(api_rs) and "Average gap %" in sup_heads
                   and all(x in sup_heads for x in ("Push", "Ask break-up, above range", "Ask break-up")), f"{col} {sum(tab_rs)} {sum(api_rs)} {sup_heads}")
             page.context.close()
+            # the second review (30 Nov 2026): the two ranges named apart on the supplier page, its questions and the Fab group page
+            # ("usual range" gone); the supplier page and the Suppliers tab agree on the rupees above the range; a search finds a
+            # Fab group; a price below the range says so; the supplier styled as a link; the Suppliers table whole at 1280 px
+            page = device({"width": 1280, "height": 800})
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            facts = page.evaluate("""() => { const po = state.rows.filter(r => r.source === 'Purchase orders' && r.price && r.should && r.range);
+                const below = po.find(r => r.price < r.should * (1 + r.range[0] / 100) - 0.01 && r.band !== 'Check quote');
+                const top = Object.entries(po.reduce((a, r) => (a[r.mill] = (a[r.mill] || 0) + aboveRange(r), a), {})).sort((x, y) => y[1] - x[1])[0];
+                return { group: (po.find(r => r.fab_group) || {}).fab_group, below: below ? below.code : null, mill: top ? top[0] : po[0].mill,
+                  link: [getComputedStyle(document.querySelector('.grid td .code.mill')).color, getComputedStyle(document.querySelector('.grid td[data-col], .grid td .code:not(.mill)')).color] } }""")
+            page.fill("#search", facts["group"])
+            page.press("#search", "Enter")
+            page.wait_for_timeout(700)
+            by_group = page.locator(".grid tbody tr").count()
+            below_ok = True
+            if facts["below"]:
+                page.fill("#search", facts["below"])
+                page.press("#search", "Enter")
+                page.wait_for_timeout(500)
+                page.evaluate("() => setView('card')")
+                page.wait_for_selector(".cards .card")
+                below_ok = "below range" in page.inner_text(".cards .card") and "check the spec or the should-cost" in page.inner_text(".cards .card")
+                page.evaluate("() => setView('list')")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.fill("#search", "")
+            page.press("#search", "Enter")
+            page.wait_for_selector(".suptab tbody tr")
+            whole = page.evaluate("() => { const g = document.querySelector('.supscroll'); return g.scrollWidth <= g.clientWidth + 1 }")
+            check("Right cost at 1280 px: a Fab group code finds its fabrics; a price below the range says \"below range: check the spec or the should-cost\"; "
+                  "the supplier is coloured as a link; the Suppliers table fits without its last column cut",
+                  by_group >= 1 and below_ok and facts["link"][0] == facts["link"][1] and whole, f"{facts} {by_group} {below_ok} {whole}")
+            sp = app.api(f"/api/supplier?mill={urllib.parse.quote(facts['mill'])}")
+            listed = next((x for x in app.api("/api/suppliers")["suppliers"] if x["key"] == facts["mill"]), {})
+            side_sum = sum(sp[k]["above_range"] + sp[k]["agreed_above_range"] for k in ("bought", "quoted"))
+            open_at(page, "supplier/" + urllib.parse.quote(facts["mill"]), None)
+            page.wait_for_selector(".main .stiles")
+            sup_text = page.text_content(".main")
+            open_at(page, "group/" + facts["group"], None)
+            page.wait_for_selector(".main .stiles")
+            page.wait_for_timeout(500)
+            grp_text = page.text_content(".main")
+            check("The supplier page and its questions say \"range against should-cost\", the Fab group page \"Fab group price range\" (its median and the "
+                  "percentages either side), and neither says \"usual range\"; the supplier page's rupees above the range agree with the Suppliers tab's",
+                  "usual range" not in sup_text.lower() and "range against should-cost" in sup_text and "usual range" not in grp_text.lower() and "Fab group price range" in grp_text
+                  and ("round the median" in grp_text or "needs at least" in grp_text) and abs(side_sum - listed.get("above_range", -99)) <= 1 and not page.errors,
+                  f"{facts['mill']} {side_sum} {listed.get('above_range')} {[l for l in (sup_text + grp_text).splitlines() if 'usual range' in l.lower()][:3]}")
+            page.context.close()
             # phones and landscape phones: the phone layout up to 700 px wide or under 500 px high; cards open their fabric and carry the Fab
             # group, metres, the order month and the range in rupees; the first card high on the screen; the toolbar pinned, its search at 16 px;
             # the selection bar inside the screen with 44 px targets; touch targets on the tabs and toolbar; a narrow frozen code
@@ -797,25 +846,29 @@ def main():
                       font: getComputedStyle(document.querySelector('#search')).fontSize, ph: document.querySelector('#search').placeholder,
                       small: [...t.querySelectorAll('button, input')].filter(e => e.getBoundingClientRect().height < 44).length,
                       tabs: [...document.querySelectorAll('.main .tabs .tab')].every(e => e.getBoundingClientRect().height >= 44),
-                      ck: Math.round(c.querySelector('.ck').getBoundingClientRect().width), labels: Math.min(...[...c.querySelectorAll('.mv small')].map(s => parseFloat(getComputedStyle(s).fontSize))) } }""")
+                      ck: Math.round(c.querySelector('.ck').getBoundingClientRect().width), labels: Math.min(...[...c.querySelectorAll('.mv small, .fgline small')].map(s => parseFloat(getComputedStyle(s).fontSize))),
+                      links: [...c.querySelectorAll('.csup .code, .fgline .code, .fgline .pib')].map(e => Math.round(Math.min(e.getBoundingClientRect().height, e.getBoundingClientRect().width))) } }""")
                 page.mouse.wheel(0, 1500)
                 page.wait_for_timeout(400)
                 pinned = page.evaluate("[Math.round(document.querySelector('.rctool').getBoundingClientRect().top), scrollY, document.documentElement.scrollHeight > innerHeight]")
                 good = (c0["top"] <= (220 if land else 300) and not c0["fab"] and c0["fg"] and " m" in c0["meta"] and "order month" in c0["meta"] and c0["desc"]
-                        and ("fair up to Rs" in c0["range"] or page.locator(".chips .working").count()) and c0["font"] == "16px" and c0["ph"] == "Search" and c0["small"] == 0 and c0["tabs"]
-                        and c0["ck"] >= 44 and c0["labels"] >= 12 and pinned[0] == 0 and pinned[1] > 500 and pinned[2] and page.evaluate("document.documentElement.scrollWidth === innerWidth"))
+                        and ("fair up to Rs" in c0["range"] or "fair from Rs" in c0["range"] or page.locator(".chips .working").count()) and c0["links"] and min(c0["links"]) >= 44 and c0["font"] == "16px" and c0["ph"] == "Search" and c0["small"] == 0 and c0["tabs"]
+                        and c0["ck"] >= 44 and c0["labels"] >= 12 and (pinned[0] < 0 if land else pinned[0] == 0) and pinned[1] > 500 and pinned[2] and page.evaluate("document.documentElement.scrollWidth === innerWidth"))
                 check(f"Right cost on {dev}: the phone layout (cards, the whole page scrolling), the first card high on the screen with New cost in the menu, each card "
-                      f"with its Fab group, metres, order month, a two-line description and the range in rupees; the toolbar pinned, its search 16 px; 44 px targets; "
+                      f"with its Fab group, metres, order month, a two-line description and the range in rupees; the toolbar pinned (scrolling away on a landscape "
+                      f"phone's short screen), its search 16 px; 44 px targets, the card's links and chart button included; "
                       f"labels 12 px and up", good, f"{c0} {pinned}")
                 page.evaluate("scrollTo(0, 0)")
                 page.locator(".cards .card .ck").nth(0).click()
                 page.locator(".cards .card .ck").nth(1).click()
                 bar = page.evaluate("() => [...document.querySelectorAll('#selbar button')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width), Math.round(r.height)]; })")
+                sums = page.evaluate("() => { const s = document.querySelector('#selbar .selsum'), b = document.querySelector('#selbar').getBoundingClientRect(); return [s && s.getBoundingClientRect().width > 0 ? s.textContent : '', Math.round(b.height), Math.round(b.right)] }")
                 page.click("#selbar button[aria-label^='Actions']")
                 acts = page.locator(".menu button").all_inner_texts()
                 page.keyboard.press("Escape")
-                check(f"Right cost on {dev}: the selection bar stays inside the screen, Clear and the actions 44 px, Edit and Share in its menu",
-                      bar and all(b[0] >= 0 and b[1] <= page.evaluate("innerWidth") and b[2] >= 44 and b[3] >= 44 for b in bar) and "Edit status" in acts and "Share" in acts, f"{bar} {acts[:4]}")
+                check(f"Right cost on {dev}: the selection bar stays inside the screen and shows the selection's Gap Rs, Clear and the actions 44 px, "
+                      f"Edit and Share in its menu" + ("; on a landscape phone the bar is no taller than 52 px" if land else ""),
+                      sums[0].startswith("Gap Rs") and sums[2] <= page.evaluate("innerWidth") and (sums[1] <= 52 if land else True) and bar and all(b[0] >= 0 and b[1] <= page.evaluate("innerWidth") and b[2] >= 44 and b[3] >= 44 for b in bar) and "Edit status" in acts and "Share" in acts, f"{sums} {bar} {acts[:4]}")
                 page.click("#selbar .clear")
                 page.locator(".cards .card").nth(1).locator(".figs").click()
                 page.wait_for_selector(".dhead h1")

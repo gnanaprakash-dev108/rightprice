@@ -236,7 +236,7 @@ function filtered() {
     if (s.mode === "exact") rows = rows.filter(r => ts.includes(String(r.code).toLowerCase()));
     else {
       // a pasted list (commas or new lines) finds any of its entries; words typed with spaces must all match
-      const list = /[\n,\t]/.test(s.text), hay = r => [r.code, r.description, r.supplier].map(v => String(v || "").toLowerCase()).join(" \u0001 ");
+      const list = /[\n,\t]/.test(s.text), hay = r => [r.code, r.description, r.supplier, r.fab_group].map(v => String(v || "").toLowerCase()).join(" \u0001 ");
       rows = rows.filter(r => list ? ts.some(t => hay(r).includes(t)) : ts.every(t => hay(r).includes(t)));
     }
   }
@@ -260,7 +260,7 @@ function missingCodes() {
   const here = new Set(state.rows.filter(r => state.cls === "*" || r.source === state.cls).map(r => String(r.code).toLowerCase()));
   const where = {}; for (const r of state.rows) where[String(r.code).toLowerCase()] = r.source;
   const ts = /[\n,\t]/.test(s.text) || s.mode === "exact" ? terms(s.text) : [];
-  return ts.filter(t => s.mode === "exact" ? !here.has(t.toLowerCase()) : !state.rows.some(r => (state.cls === "*" || r.source === state.cls) && [r.code, r.description, r.supplier].some(v => String(v || "").toLowerCase().includes(t.toLowerCase()))))
+  return ts.filter(t => s.mode === "exact" ? !here.has(t.toLowerCase()) : !state.rows.some(r => (state.cls === "*" || r.source === state.cls) && [r.code, r.description, r.supplier, r.fab_group].some(v => String(v || "").toLowerCase().includes(t.toLowerCase()))))
     .map(t => ({ t, elsewhere: here.has(t.toLowerCase()) ? null : where[t.toLowerCase()] || null }));
 }
 // COLUMNS. The default (no order saved) is CONFIG's order, money first. A saved order is kept (the frozen columns lead it);
@@ -464,7 +464,7 @@ const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.mor
   state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null].filter(Boolean), { right: true });
 function toolbar(rows) {
   const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
-  const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name or supplier", value: s.text, "aria-label": "Search code, name or supplier" });
+  const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
   input.addEventListener("input", () => { s.text = input.value; });
   input.addEventListener("keydown", e => { if (e.key === "Enter") runSearch(s.mode); });
   input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); s.text = terms(t).join(", "); input.value = s.text; } });
@@ -505,7 +505,7 @@ function sortSheet() {
     pick("Sort by", sortFields().some(f => f[0] === sortState().field) ? sortFields() : [...sortFields(), [sortState().field, sortName()]], sortState().field, v => { setSort(v); paint(); }),
     seg("Order", [["asc", "Ascending"], ["desc", "Descending"]], sortState().dir, v => { if (sortState().dir !== v) flipSort(); }),
     h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => { s.remove(); openDrawer(); } }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
-      canSave() ? h("button", { type: "button", class: "btn", onclick: () => { s.remove(); saveSearchPrompt(); } }, "Save this search…") : null));
+      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => { s.remove(); saveSearchPrompt(); } }, "Save this search…") : null));
   paint();
   const s = dialog("Sort and filter", body, [h("button", { type: "button", class: "btn fill", onclick: () => s.remove() }, "Done")]);
   s.firstElementChild.classList.add("sheet");
@@ -513,7 +513,7 @@ function sortSheet() {
 // "Showing 100 of 1,696 records", "1 record"
 const countWords = (n, showing) => n === 1 ? "1 record" : `${showing ? "Showing " : ""}${Math.min(state.shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;
 // filters or a search not yet saved under a name: offered as a link, never asked for
-const canSave = () => state.tab === "items" && state.saved === "Default" && (Object.keys(state.filters).some(k => k !== "_codes") || !!state.search.active);
+const canSave = n => state.tab === "items" && state.saved === "Default" && n > 0 && (Object.keys(state.filters).some(k => k !== "_codes") || !!state.search.active);
 function chipsRow(rows) {
   const chips = [], s = state.search;
   if (phone()) {
@@ -529,7 +529,7 @@ function chipsRow(rows) {
   }
   if (state.alerts.count && !state.filters.has_alert) chips.push(tipOn(h("button", { type: "button", class: "chip alertchip", onclick: showAlerts }, `${state.alerts.count} quote ${state.alerts.count === 1 ? "alert" : "alerts"} to look at \u2192`), "Show only the fabrics with a quote alert"));
   if (state.costedOnly) chips.push(h("span", { class: "chip" }, "Costed only", h("button", { type: "button", onclick: () => { state.costedOnly = false; rerunWithSkeleton(); } }, "✕")));
-  if (canSave()) chips.push(h("button", { type: "button", class: "chiplink", onclick: saveSearchPrompt }, "Save this search"));
+  if (canSave(rows.length)) chips.push(h("button", { type: "button", class: "chiplink", onclick: saveSearchPrompt }, "Save this search"));
   if (state.tab === "items" && state.rows.some(r => r.band === "Working it out")) chips.push(h("span", { class: "chip working" }, "Verdicts are being worked out (about 20 seconds); the figures show meanwhile"));
   return chips.length ? h("div", { class: "chips" }, chips) : h("div");
 }
@@ -554,7 +554,7 @@ function emptyState() {
       const counts = {}; for (const r of pool) { const v = String(val(r, a.id) ?? ""); if (v && ts.some(t => t.length > 2 && v.toLowerCase().includes(t))) counts[v] = (counts[v] || 0) + 1; }
       for (const [v, n] of Object.entries(counts).sort((x, y) => y[1] - x[1]).slice(0, 3)) offers.push([a, v, n]);
     }
-    if (offers.length) kids.push(h("p", { class: "muted" }, `The search looks in the code, the description and the supplier. These filters match \u201C${s.text}\u201D:`),
+    if (offers.length) kids.push(h("p", { class: "muted" }, `The search looks in the code, the description, the supplier and the Fab group. These filters match \u201C${s.text}\u201D:`),
       h("div", { class: "offers" }, offers.slice(0, 8).map(([a, v, n]) => h("button", { type: "button", class: "btn line", onclick: () => { state.filters[a.id] = [v]; state.search.active = null; state.search.text = ""; state.saved = "Default"; rerunWithSkeleton(); } }, `${a.label} = ${v} (${n.toLocaleString("en-IN")})`))));
   }
   return h("div", { class: "empty" }, kids);
@@ -648,7 +648,11 @@ const millButton = r => r.mill && r.supplier ? h("button", { type: "button", cla
 // against should-cost", shown in rupees as "fair from Rs a to Rs b". The Fab group's price range is the middle of what
 // was paid for the group (its page and the price popup): "Fab group price range". Neither is worked out here.
 const fairRs = r => r.range && r.should !== null && r.should !== undefined ? [r.should * (1 + r.range[0] / 100), r.should * (1 + r.range[1] / 100)] : null;
-const shouldRangeWords = r => { const f = fairRs(r); return f ? `fair up to Rs ${n2(f[1])} (range against should-cost ${pc(r.range[0])} to ${pc(r.range[1])})` : ""; };
+// below the range (whatever the verdict says, e.g. "Ask break-up" on a type the tool is unsure of) it says so: the cheap
+// price is the thing to check, not to push on
+const belowRange = r => { const f = fairRs(r); return !!f && r.price !== null && r.price !== undefined && r.price < f[0] - 0.005 && r.band !== "Check quote"; };
+const shouldRangeWords = r => { const f = fairRs(r); if (!f) return "";
+  return belowRange(r) ? `below range (fair from Rs ${n2(f[0])}): check the spec or the should-cost` : `fair up to Rs ${n2(f[1])} (range against should-cost ${pc(r.range[0])} to ${pc(r.range[1])})`; };
 const ABOVE = new Set(["Push", "Ask break-up, above range"]);
 function cardView(rows) {
   const shown = rows.slice(0, state.shown);
@@ -669,7 +673,7 @@ function cardView(rows) {
           fig("Gap %", priced && costed ? pc(r.gap_pct) : "", ABOVE.has(r.band) ? "up" : null),
           fig(r.source === "Purchase orders" ? (r.excess > 0 ? "Overpaid, Rs total" : "Gap Rs, total") : "Gap Rs, total (quote)", priced && costed && r.excess !== null && r.excess !== undefined ? n0(r.excess) : "", ABOVE.has(r.band) ? "up" : null)),
         h("div", { class: "fig meta" }, r.metres ? h("span", { class: "nw" }, `${n0(r.metres)} m`) : null, r.metres && month ? " · " : null, month ? h("span", { class: "nw" }, `order month ${month}`) : null),
-        working ? null : h("div", { class: "fig range" }, r.duplicate_of ? "Duplicate of " + r.duplicate_of : [bandPill(r.band), fair ? h("span", {}, ` ${fair}`) : null]),
+        working ? null : h("div", { class: "fig range" }, r.duplicate_of ? "Duplicate of " + r.duplicate_of : [bandPill(r.band), fair ? h("div", { class: "fairw" }, fair) : null]),
         fg ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Fab group "), fg) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
       tick, h("button", { type: "button", class: "qv", onclick: e => { e.stopPropagation(); quickView(r); } }, "Quick view"));
@@ -773,7 +777,7 @@ async function loadSupplier() {
   render();
 }
 const bandPill = band => h("span", { class: "pill" }, h("i", { style: { background: BAND_COLOR[band] || "#B9BEC7" } }), h("span", { class: "pt" }, band));
-const BAND_WORDS = [["Push", "above the usual range (Push)"], ["Ask break-up, above range", "above the range, but the tool is unsure"], ["Ask break-up", "tool unsure (ask for the break-up)"], ["Check quote", "price far below should-cost (check it)"], ["Fair", "in the usual range"], ["Below", "below the usual range"], ["Not costed", "not costed"], ["No price", "no price"], ["Working it out", "being worked out"]];
+const BAND_WORDS = [["Push", "above the range against should-cost (Push)"], ["Ask break-up, above range", "above the range, but the tool is unsure"], ["Ask break-up", "tool unsure (ask for the break-up)"], ["Check quote", "price far below should-cost (check it)"], ["Fair", "in the range against should-cost"], ["Below", "below the range against should-cost"], ["Not costed", "not costed"], ["No price", "no price"], ["Working it out", "being worked out"]];
 function renderSupplier(main) {
   const sp = state.supplier, d = sp.data;
   $("#selbar").hidden = true;
@@ -786,13 +790,13 @@ function renderSupplier(main) {
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const counts = side => BAND_WORDS.filter(([b]) => side.counts[b]).map(([b, w]) => `${n0(side.counts[b])} ${w}`).join("; ");
   const money = (side, bought) => [
-    side.counts.Push ? h("li", {}, h("b", {}, `Rs ${n0(side.above_range)} above the top of the usual range`), ` on ${n0(side.counts.Push)} Push ${side.counts.Push === 1 ? "fabric" : "fabrics"} (Rs ${n0(side.push_excess)} above should-cost on them). `,
+    side.counts.Push ? h("li", {}, h("b", {}, `Rs ${n0(side.above_range)} above the top of the range against should-cost`), ` on ${n0(side.counts.Push)} Push ${side.counts.Push === 1 ? "fabric" : "fabrics"} (Rs ${n0(side.push_excess)} above should-cost on them). `,
         bought ? "These are paid: the figure is the case for a better price on the next order of the same cloth. " + (side.rates ? side.rates.text : "It is on today's rates, not the rates of the order date.") : "This is the figure the mill has to explain" + (side.moved ? "; where the mill has moved since its sheet, it is on the price it is at now." : "."))
-      : h("li", {}, side.unsure_high ? "None the tool is sure of is above its usual range." : "No fabric is above its usual range."),
+      : h("li", {}, side.unsure_high ? "None the tool is sure of is above its range against should-cost." : "No fabric is above its range against should-cost."),
     side.unsure_high ? h("li", {}, h("b", {}, `${n0(side.unsure_high)} ${side.counts.Push ? "more " : ""}${side.unsure_high === 1 ? "looks" : "look"} high`), ` (Rs ${n0(side.unsure_high_excess)} above should-cost), but the tool is unsure of ${side.unsure_high === 1 ? "it" : "them"} (placeholder rates, or a fabric type it fits poorly): get the break-up before pushing. Not counted in the figure above.`) : null,
     side.unsure_other ? h("li", {}, `${n0(side.unsure_other)} more the tool is unsure of, in or below the range: no rupee figure is given for them.`) : null,
-    side.agreed ? h("li", {}, `${n0(side.agreed)} already agreed in the tracker: closed, and not in the figures above` + (side.agreed_above_range ? ` (those the tool is sure of were agreed Rs ${n0(side.agreed_above_range)} above the top of the usual range in all` : " (none above the top of its usual range") + (side.agreed_unsure ? `; ${n0(side.agreed_unsure)} of the agreed ${side.agreed_unsure === 1 ? "is a fabric" : "are fabrics"} the tool is unsure of, with no figure).` : ").")) : null,
-    side.below_saving > 0 ? h("li", {}, `Below the usual range: Rs ${n0(side.below_saving)} under should-cost. A saving only if the specification held; never netted off the figure above.`) : null,
+    side.agreed ? h("li", {}, `${n0(side.agreed)} already agreed in the tracker: closed, and not in the figures above` + (side.agreed_above_range ? ` (those the tool is sure of were agreed Rs ${n0(side.agreed_above_range)} above the top of the range against should-cost in all` : " (none above the top of its range against should-cost") + (side.agreed_unsure ? `; ${n0(side.agreed_unsure)} of the agreed ${side.agreed_unsure === 1 ? "is a fabric" : "are fabrics"} the tool is unsure of, with no figure).` : ").")) : null,
+    side.below_saving > 0 ? h("li", {}, `Below the range against should-cost: Rs ${n0(side.below_saving)} under should-cost. A saving only if the specification held; never netted off the figure above.`) : null,
     side.counts["Check quote"] ? h("li", {}, `${n0(side.counts["Check quote"])} priced more than 30% below should-cost: check the price and the specification; counted nowhere.`) : null,
     side.no_metres ? h("li", {}, `${n0(side.no_metres)} with no metres: no rupee figure for them.`) : null];
   const swipe = () => h("p", { class: "muted swipe noprint" }, "Swipe the table sideways for the verdict and the money.");
@@ -810,13 +814,13 @@ function renderSupplier(main) {
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
     h("div", { class: "stiles" },
       tile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${n0(B.metres)} m · Rs ${n0(B.value)} paid` : "none on record"),
-      tile("Paid above the usual range", !B.above_range && B.unsure_high ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (B.counts.Push ? `on ${n0(B.counts.Push)} Push ${B.counts.Push === 1 ? "fabric" : "fabrics"}, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high ? "none the tool is sure of" : "no fabric above its range") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more look high but the tool is unsure` : ""), B.above_range ? "red" : B.unsure_high ? "amber" : ""),
-      tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the usual range, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more look high but the tool is unsure` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
+      tile("Paid above the range against should-cost", !B.above_range && B.unsure_high ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (B.counts.Push ? `on ${n0(B.counts.Push)} Push ${B.counts.Push === 1 ? "fabric" : "fabrics"}, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high ? "none the tool is sure of" : "no fabric above its range") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more look high but the tool is unsure` : ""), B.above_range ? "red" : B.unsure_high ? "amber" : ""),
+      tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the range against should-cost, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more look high but the tool is unsure` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
       tile("Its sheets' sums", d.sums.length ? `${d.sums.length} off` : Q.sheets ? "none off" : "not checked", d.sums.length ? "see below" : Q.sheets ? "the mill's arithmetic agrees" : "no price sheet from this mill has been uploaded"),
       tile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "")) : "", T.won < 0 ? "red" : "")),
     h("section", { class: "sec" }, h("h2", {}, "Questions for the next meeting"),
       h("h3", { class: Q.fabrics ? null : "noprint" }, "On the quotes in hand"), qs.quoted.length ? qlist(qs.quoted, "") : h("p", { class: "muted" + (Q.fabrics ? "" : " noprint") }, Q.fabrics ? "Nothing to ask on the quotes in hand." : "No quote from this mill is in the fabric list. Upload its price sheet (New cost > Bulk upload) to get questions on it."),
-      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its usual range; those that look high are asked about under Also." : "No purchase from this mill was above its usual range."),
+      h("h3", {}, "From past purchases (already paid: use them for the next order of the same cloth)"), qlist(qs.bought, !B.fabrics ? "No purchase on record." : B.unsure_high ? "No purchase the tool is sure of was above its range against should-cost; those that look high are asked about under Also." : "No purchase from this mill was above its range against should-cost."),
       qs.general.length ? [h("h3", {}, "Also"), qlist(qs.general, "")] : null,
       d.hint ? h("p", { class: "muted noprint" }, d.hint) : null),
     Q.rows.length ? h("section", { class: "sec" }, h("h2", {}, "Quoted now"), h("p", { class: "muted" }, counts(Q) + "."), h("ul", { class: "mon" }, money(Q, false)), swipe(), table(Q.rows, "Quote", true),
@@ -832,7 +836,7 @@ function renderSupplier(main) {
     typeof RP_PURCH !== "undefined" && (d.to_check || []).length ? h("section", { class: "sec" }, RP_PURCH.toCheck(d.to_check, "this mill", true, () => loadSupplier())) : null,
     d.history_only ? h("p", { class: "note" }, "Nothing bought from this mill in rupees per metre, and nothing quoted: its lines in the purchase history are " + ((d.imports || []).length ? "imports (below) or " : "") + "orders that count in no rupee figure (see Purchase lines, under your initials, filtered by this mill).") : null,
     typeof RP_PURCH !== "undefined" && (d.imports || []).length ? h("section", { class: "sec rp-purch" }, RP_PURCH.imports(d.imports, "this mill")) : null,      // imports, apart (GP, 28 Nov 2026)
-    h("p", { class: "muted", style: "margin-top:18px" }, "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the usual range” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."));
+    h("p", { class: "muted", style: "margin-top:18px" }, "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."));
 }
 function renderSelbar() {
   const bar = $("#selbar"), n = state.selection.size, pend = Object.keys(state.pending).length;
@@ -856,7 +860,7 @@ function renderSelbar() {
   fill(bar,
     n ? [tipOn(h("button", { type: "button", class: "clear", "aria-label": "Clear the selection", onclick: () => { state.selection.clear(); render(); } }, h("span", { class: "box" }, "✓")), "Clear the selection"),
       h("span", { class: "n" }, String(n)), h("span", { class: "lbl" }, narrow ? "selected" : n === 1 ? "row selected" : "rows selected"),
-      withGap.length ? h("span", { class: "lbl selsum" }, h("span", { class: "nw" }, `Gap Rs ${n0(gapRs)}`), " · ", h("span", { class: "nw" }, `${n0(met)} m`)) : null] : null,
+      withGap.length ? h("span", { class: "lbl selsum" }, h("span", { class: "nw" }, `Gap Rs ${n0(gapRs)}`), h("span", { class: "nw selm" }, ` · ${n0(met)} m`)) : null] : null,
     pend ? h("span", { class: "lbl", style: "margin-left:8px" }, `${pend} unsaved`) : null,
     pend ? h("button", { type: "button", class: "btn fill", onclick: saveEdits }, "Save") : null,
     pend ? h("button", { type: "button", class: "btn", onclick: () => { state.pending = {}; render(); } }, "Discard") : null,
@@ -870,10 +874,10 @@ const groupRanges = {};
 function groupRangeCell(r) {
   if (!r.fab_group || r.source !== "Purchase orders") return "";
   const out = h("span", { class: "grange" }, "Working it out…"), g = r.fab_group;
-  const show = d => fill(out, !d ? "Could not be read" : d.enough ? `Rs ${n2(d.lower)} to Rs ${n2(d.upper)} (median Rs ${n2(d.median)}; ${g}, what was paid over the last 12 months)` : `Too few purchases in ${g} for a price range`);
+  const show = d => fill(out, !d ? "Could not be read" : d.enough ? `Rs ${n2(d.lower)} to Rs ${n2(d.upper)}: the median, Rs ${n2(d.median)}, ${pc(d.lo)} to ${pc(d.hi)} (${g}, the last 12 months)` + (d.one_mill ? "; one mill only: no cross-mill check" : "") : `Too few purchases in ${g} for a price range`);
   if (g in groupRanges) { show(groupRanges[g]); return out; }
   // the price popup's own reading (the code's history with its group), which Right cost may ask for
-  fetch("/api/purchases/history?code=" + encodeURIComponent(r.code)).then(x => x.ok ? x.json() : null).then(d => { groupRanges[g] = d && d.group ? d.group.range : null; show(groupRanges[g]); }).catch(() => show(null));
+  fetch("/api/purchases/history?code=" + encodeURIComponent(r.code)).then(x => x.ok ? x.json() : null).then(d => { groupRanges[g] = d && d.group ? Object.assign({}, d.group.range, { one_mill: (d.group.mills || []).filter(m => m.lines).length === 1 }) : null; show(groupRanges[g]); }).catch(() => show(null));
   return out;
 }
 function fields(r) {
@@ -883,7 +887,7 @@ function fields(r) {
     [po ? "Price paid Rs/m" : "Mill's quote Rs/m", po && r.price === null && (r.outliers || []).length ? "None: bought only on ZLOI orders (see Outliers below)" : po && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
     ["Should-cost Rs/m", n2(r.should)],
     ["Against should-cost", r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""],
-    ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` : "")],
+    ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` + (belowRange(r) ? ". Below range: check the spec or the should-cost" : "") : "")],
     ["Fab group price range", groupRangeCell(r)],
     ["Why the tool is unsure", (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
     [po ? "Paid against should-cost, Rs (total)" : "Quote against should-cost, Rs (total, not paid)", r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
@@ -1138,7 +1142,7 @@ function paintBadge() {
   b.querySelectorAll(".badge").forEach(e => e.remove());
   const n = state.alerts.count;
   b.setAttribute("aria-label", n ? `Right cost, ${n} quote ${n === 1 ? "alert" : "alerts"} to look at` : "Right cost");
-  if (n) b.append(h("span", { class: "badge", title: `${n} newly quoted ${n === 1 ? "fabric needs" : "fabrics need"} a look: above the usual range, sums off, a repeated order, or far below should-cost` }, n > 99 ? "99+" : String(n)));
+  if (n) b.append(h("span", { class: "badge", title: `${n} newly quoted ${n === 1 ? "fabric needs" : "fabrics need"} a look: above the range against should-cost, sums off, a repeated order, or far below should-cost` }, n > 99 ? "99+" : String(n)));
 }
 async function loadAlerts() {
   await RPA.ready; if (!canAny("page:rightcost", "page:dashboard")) return;
