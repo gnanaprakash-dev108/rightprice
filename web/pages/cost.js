@@ -61,14 +61,17 @@
     if (!state.sel) state.sel = blankSel();
     const sel = state.sel;
     const flow = h("div", { class: "flow" }), out = h("div", { class: "cost-out", "aria-live": "polite" });
+    // on a phone the cost is below the steps: once there is one, a button says so and goes to it (web/phone.css shows it)
+    const see = h("div", { class: "seecost", hidden: true }, h("button", { type: "button", onclick: () => out.scrollIntoView({ behavior: "smooth", block: "start" }) }, "See the cost ↓"));
+    if (window.IntersectionObserver) new IntersectionObserver(es => { for (const e of es) see.classList.toggle("near", e.isIntersecting); }).observe(out);
 
     let timer, last = 0;
     const recalc = () => {
       clearTimeout(timer);
-      if (!ready(sel)) { ++last; return out.replaceChildren(waiting(sel)); }
+      if (!ready(sel)) { ++last; see.hidden = true; return out.replaceChildren(waiting(sel)); }
       timer = setTimeout(async () => {
         const mine = ++last;
-        try { const res = await (await postJSON("/api/cost", costBody(sel))).json(); if (mine === last) out.replaceChildren(...costView(res, sel)); }
+        try { const res = await (await postJSON("/api/cost", costBody(sel))).json(); if (mine === last) { out.replaceChildren(...costView(res, sel)); see.hidden = false; } }
         catch (e) { if (mine === last) { const old = out.querySelector(".cannot"); if (old) old.remove(); out.prepend(h("div", { class: "notice err cannot", role: "alert", style: "margin-top:0" }, h("b", {}, "Cannot cost this as typed: "), e.message + (out.children.length ? " The figures below are from before this change." : ""))); } }
       }, 160);
     };
@@ -172,7 +175,8 @@
           open ? h("div", { class: "fields" }, bodies[st.id](), next && st.done(sel) ? h("div", { class: "wide" }, h("button", { type: "button", class: "btn small", onclick: () => { state.openStep = next.id; paint(null, true); } }, "Next: " + (typeof next.title === "function" ? next.title(sel) : next.title))) : null) : null);
       }));
       if (focusName) { const el = flow.querySelector(`[data-v="${CSS.escape(String(sel[focusName] ?? ""))}"]`) || $("#" + idOf(focusName), flow); if (el) el.focus({ preventScroll: true }); }
-      else if (moved) { const el = flow.querySelector(".step.open .fields button, .step.open .fields select, .step.open .fields input") || flow.querySelector(`[data-step="${state.openStep}"]`); if (el) el.focus({ preventScroll: true }); const sec = flow.querySelector(".step.open"); if (sec) sec.scrollIntoView({ block: "nearest" }); }
+      // on a touch screen the next step's heading takes the focus, not its first field: a drop-down or a box there would open the picker or the keyboard by itself
+      else if (moved) { const el = (matchMedia("(pointer: coarse)").matches ? null : flow.querySelector(".step.open .fields button, .step.open .fields select, .step.open .fields input")) || flow.querySelector(`[data-step="${state.openStep}"]`); if (el) el.focus({ preventScroll: true }); const sec = flow.querySelector(".step.open"); if (sec) sec.scrollIntoView({ block: "nearest" }); }
     };
     state.setChoice = (name, value) => { set(name, value); };
     paint(); recalc();
@@ -181,7 +185,7 @@
       h("button", { class: "btn small", type: "button", onclick: () => { open(null, null); ctx.reload(); } }, "New fabric"),
       h("button", { class: "btn small", type: "button", onclick: () => { state.sel = exampleSel(); state.listId = null; state.rowNotes = null; state.sim = null; state.reopened = null; state.openStep = null; STEPS.forEach(st => state.visited.add(st.id)); ctx.reload(); } }, "Load the example"));
     // the two panes take exactly the height left in the popup, so the page itself does not scroll
-    const split = h("div", { class: "cost-split" }, h("div", { class: "pane pane-in", role: "form", "aria-label": "Fabric inputs" }, h("div", { class: "pane-head" }, actions), flow), h("div", { class: "pane pane-out" }, out));
+    const split = h("div", { class: "cost-split" }, h("div", { class: "pane pane-in", role: "form", "aria-label": "Fabric inputs" }, h("div", { class: "pane-head" }, actions), flow, see), h("div", { class: "pane pane-out" }, out));
     const fit = () => {
       if (!split.isConnected) return removeEventListener("resize", fit);
       const box = ctx.root, top = split.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;

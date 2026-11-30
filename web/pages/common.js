@@ -110,7 +110,8 @@ window.RP = (function () {
     el.addEventListener("focusout", hideTip);
   }
   // the shell shows the page's title in its heading: the page itself starts with the line under it
-  function pageHead(title, sub) { return [h("p", { class: "sub" }, sub)]; }
+  // the page's explanation: on a phone it folds behind "About this page" (web/phone.js), on a computer it is as it was
+  function pageHead(title, sub) { const p = h("p", { class: "sub" }, sub); return window.RPPhone ? RPPhone.about(p) : [p]; }
 
   // ------------------------------------------------------------------ tables
   const PCT_COLS = /^(Within |.*\(share\)|Share of total)/;
