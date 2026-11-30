@@ -80,8 +80,41 @@ window.RPPhone = (function () {
     el.textContent = el.textContent.trim() === el.dataset.abbr ? el.dataset.full : el.dataset.abbr;
   });
 
+  // ---------------------------------------------------------------- tables wider than a phone's screen
+  // a line above says the figures are beside it ("Swipe sideways for the figures →"), the right edge fades while there is
+  // more, and long names (a supplier, a mill) end in "…" with the whole name in their title, so figures come into view sooner
+  const SCROLLERS = ".pg .table-wrap, .pdialog .gridscroll.sup, .pg .gridscroll.sup";
+  function edges(el) {
+    const more = phone() && el.scrollWidth - el.clientWidth - el.scrollLeft > 4;
+    el.classList.toggle("more-r", more);
+    let hint = el.previousElementSibling && el.previousElementSibling.classList.contains("scrollhint") ? el.previousElementSibling : null;
+    if (!hint && phone() && el.scrollWidth - el.clientWidth > 4) { hint = document.createElement("p"); hint.className = "scrollhint"; hint.textContent = "Swipe sideways for the figures →"; el.before(hint); }
+    if (hint) hint.hidden = !(phone() && el.scrollWidth - el.clientWidth > 4 && el.scrollLeft < 4);
+  }
+  function cutNames(el) {
+    if (!phone()) return;
+    for (const td of el.querySelectorAll("td:not(.n):not(.wrap):not(.w)")) {
+      if (td.dataset.cut) continue; td.dataset.cut = "1";
+      const kids = [...td.childNodes];
+      if (kids.length === 1 && kids[0].nodeType === 3 && kids[0].data.trim().length > 14) {
+        const sp = document.createElement("span"); sp.className = "cut"; sp.textContent = kids[0].data; sp.title = kids[0].data.trim(); td.replaceChildren(sp);
+      } else if (kids.length === 1 && kids[0].nodeType === 1 && kids[0].matches("button.code, a") && kids[0].textContent.trim().length > 14) {
+        kids[0].classList.add("cut"); if (!kids[0].title) kids[0].title = kids[0].textContent.trim();
+      }
+    }
+  }
+  function tables(root) {
+    if (!root.querySelectorAll) return;
+    const els = root.matches && root.matches(SCROLLERS) ? [root] : [...root.querySelectorAll(SCROLLERS)];
+    const up = root.closest && root.closest(SCROLLERS); if (up) els.push(up);
+    for (const el of els) { cutNames(el); edges(el); }
+  }
+  document.addEventListener("scroll", e => { const t = e.target; if (t && t.matches && t.matches(SCROLLERS)) edges(t); }, true);
+  addEventListener("resize", () => { for (const el of document.querySelectorAll(SCROLLERS)) edges(el); });
+  document.addEventListener("toggle", e => { if (e.target.querySelectorAll) requestAnimationFrame(() => tables(e.target)); }, true);          // a table in a fold just opened
+
   let queued = new Set(), timer = 0;
-  const run = () => { timer = 0; const list = [...queued]; queued = new Set(); for (const n of list) { if (!n.isConnected) continue; moneyIn(n); if (n.nodeType === 1) tiles(n); } };
+  const run = () => { timer = 0; const list = [...queued]; queued = new Set(); for (const n of list) { if (!n.isConnected) continue; moneyIn(n); if (n.nodeType === 1) { tiles(n); tables(n); } } };
   new MutationObserver(recs => {
     for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 || n.nodeType === 3) queued.add(n.nodeType === 3 ? n.parentElement || n : n);
     if (queued.size && !timer) timer = requestAnimationFrame(run);

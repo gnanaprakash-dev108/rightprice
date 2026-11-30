@@ -219,6 +219,28 @@ menu and the account menu, light and dark, are pixel-identical).
   round them); the price-over-time button on a card is A's 44 px (C's larger tap area for it is gone). `ib` is A's (its
   name comes from `tipOn`). The worker's version changes with the merge (new code version and file times). The desktop
   side panel: folded, open, the Prices menu and the account menu, light and dark, at 1440 x 900, pixel-identical to main.
+- **After the cold review of 4442ecf ("not yet"), fixed the same day** (each in `check_browser.py` section 4):
+  - A tap beside the open side panel or its sheet folds it and only that: the click it makes is swallowed, so no fabric
+    opens beneath; the sheets have a scrim like the open panel.
+  - The Prices and Settings sheets have a 44 px × and are a step in the history: Back closes the sheet and stays on the
+    page; a page picked in a sheet takes that step, so Back from it returns to the page before.
+  - The price popup is a step in the history: Back closes only the popup (Android's home-screen app no longer closes);
+    × and a tap beside it give the step back; a link out of it takes its place. No "Close" tip on a touch screen.
+  - Offline: Edit, Add, Save, Delete, Upload, Apply, Import ... anywhere say at once "this change needs a connection.
+    Nothing was changed" and open nothing (`web/offline.js`); the page leaves 112 px under it for the offline line; a
+    first visit that loses its connection before the worker keeps anything says "You're offline", not that the database
+    is slow (`web/access.js`).
+  - Tables wider than a phone (the Dashboard's, the popup's purchases, every `.table-wrap`): "Swipe sideways for the
+    figures →" above, the right edge fades while there is more, long names end in "…" with the whole name in their title.
+  - Create cost on a phone held upright: the four tabs two by two, none behind the ×; the form's card keeps its right
+    padding (`web/pages/cost.css`, any narrow width).
+  - 44 px to tap (hit areas, the look unchanged): the folded panel's items, buttons (setup lists' Save, Add, Delete and
+    pager, Fab groups' and the Fab library's Search), search boxes, New cost, a chart's points.
+  - Text: the Dashboard's bar percentages and the setup lists' note 12 px or more on phones.
+  - "About this page" on the Fab library and Purchase files; Pilot results' note on how it was run is inside the fold.
+  - On a phone the account's pages (Fab library, Purchase lines, Purchase files, Users and roles) and its open menu light
+    "Settings and account"; on a computer the highlighting is as it was (lighting it there would change the desktop panel).
+  - The popup chart's "×n" counts sit inside the chart and clear of the lines' labels.
 - Not done: wording (package D); the From/To sliders' thumbs are the browser's own
   (their tracks are now one width).
 

@@ -35,6 +35,15 @@
 /* ---------- the section's pages as a drop-down (web/rightcost.js renderPage): on a phone only */
 .tabpick { display: none; }
 
+/* ---------- the side panel's sheet's close button (web/rightcost.js openFly adds it on a phone only) */
+.flyx { display: none; }
+
+/* ---------- offline: the line at the bottom never covers the page's last buttons */
+body.is-offline .main, body.is-offline .main .pgbox, body.is-offline .popup .pgbox { padding-bottom: 112px !important; }
+
+/* ---------- a table wider than the screen (web/phone.js): it says there is more beside it */
+.scrollhint { display: none; }
+
 /* ================================================================= touch screens: things to tap are 44 px or more */
 @media (pointer: coarse) {
   /* small buttons get a larger area to tap, the same size to see */
@@ -48,6 +57,12 @@
   .pg .seg button { min-height: 44px; }
   .pg .btn.small { min-height: 40px; }
   .menu button { min-height: 44px; }
+  /* buttons, search boxes and New cost: 44 px (the setup lists, Fab groups, the Fab library, Create cost) */
+  .main .btn, .pg .btn, .pg .btn.small, .popup .btn { min-height: 44px; min-width: 44px; }
+  .main input.search, .pg input.search, .main .search input { min-height: 44px; }
+  .fab { min-height: 44px; }
+  /* a chart's points: 44 px to tap, the same dot to see */
+  .pchart .pt .hit { r: 22px; }
   /* a fabric's page: its icon buttons carry their words (.lbl2, package A's web/rightcost.css); here only the frame */
   .dicons { gap: 6px; }
   .dicons .ib { max-width: 100%; border: 1px solid var(--border); background: var(--panel); }
@@ -95,14 +110,29 @@
   .rail .item { height: 44px; }
   .rail .avatar { position: relative; }
   .rail .avatar::after { content: ""; position: absolute; inset: -5px; }
-  /* the open panel lies over the page: a tap beside it folds it (web/rightcost.js) */
-  body.rail-open::after { content: ""; position: fixed; inset: 0; z-index: 29; background: rgba(12, 22, 18, .28); }
+  .rail .item::after { content: ""; position: absolute; inset: 0 -4px; }
+  /* the open panel, or its sheet, lies over the page: a tap beside it folds it, and only that (web/rightcost.js) */
+  body.rail-open::after, body:has(#flyout:not([hidden]))::after { content: ""; position: fixed; inset: 0; z-index: 29; background: rgba(12, 22, 18, .28); }
+  /* the sheet's close button, 44 px, at its top right; Back closes the sheet too */
+  .flyout .flyx { display: grid; place-items: center; position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--fly-title); cursor: pointer; z-index: 1; }
+  .flyout .flyx svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .flyout .ttl { padding-right: 44px; min-height: 32px; }
+  /* the account's pages, or its menu open: "Settings and account" is lit (on a computer, as before) */
+  .rail .avatar.here { outline: 3px solid #fff; outline-offset: 2px; }
 
   /* text: nothing to read under 12 px */
   .grid th, .pg th { font-size: 12px; }
   .chip, .pg .tag, .pg table.cmp .tag { font-size: 12.5px; }
   .stile .sl, .muted, .gridscroll.sup td .muted, .pg .field .hint, .pg .wf-val small, .pg .wf-axis, .popup .pnote { font-size: 12.5px; }
   .pchart .tick, .pchart .mlabel, .pg .chart .axis-text { font-size: 12px; }
+  .pg .stack-seg span { font-size: 12px; }
+  .main p[style*="font-size:11px"] { font-size: 12.5px !important; }
+
+  /* a table wider than the screen: a line says the figures are beside it, its edge fades, long names end in "…" (web/phone.js) */
+  .scrollhint:not([hidden]) { display: block; margin: 4px 0; font-size: 12.5px; font-weight: 700; color: var(--text2); }
+  .more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .cut { display: block; max-width: 10.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.cut { text-align: left; }
 
   /* the New cost popup: its four tabs in one row that scrolls sideways */
   .ptabs { flex-wrap: nowrap; }
@@ -124,6 +154,12 @@
   /* tiles of figures: the full figure fits its tile (web/phone.js shortens a big one, the full figure a tap away) */
   .stile .sb { font-size: 18px; }          /* a figure never breaks inside (.money); words between figures may */
   .stile .ss { overflow-wrap: break-word; }
+}
+/* a phone held upright: the New cost popup's four tabs two by two beside the close button, none cut off */
+@media (max-width: 559.98px) {
+  .popup .ptabwrap { overflow: visible; min-width: 0; flex: 1 1 auto; }
+  .popup .ptabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; }
+  .popup .ptab { flex: initial; padding: 0 8px; text-align: center; }
 }
 @media (max-width: 359px) {
   /* the narrowest phones: tiles of figures one under another */
