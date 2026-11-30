@@ -200,9 +200,18 @@ def trust(r, group=None, cfg=None):
                      "placeholder were off by half the advice could change, so ask the mill for its charge first")
     if printed_unpriced(r):
         short.append("printed cloth costed without printing")
+        why_not = (" Its route was chosen when it was costed (Cost a fabric or a mill sheet): choose Printed, or a print method, to "
+                   "cost the printing." if r.get("source") == "Fabric list" else
+                   " A purchase order is costed as Printed only where its PLM pattern says print and its PLM route is Piece Dyed or "
+                   "Yarn Dyed (GP, 30 Nov 2026); this one is not, or its costing has not been worked out again yet.")
         long_.append(f"Its pattern or description says print ({r.get('pattern') or 'see the description'}), but it is costed on the "
                      f"{r.get('route') or 'its'} route with no printing step (no Printed route, no print method): the should-cost leaves "
-                     "the printing out, so the gap is no case for a lower price until the printing is costed")
+                     "the printing out, so the gap is no case for a lower price until the printing is costed." + why_not)
+    if r.get("printed_from") == "Yarn Dyed" and r.get("route") == "Printed":
+        # GP's rule costs it as Printed; the Printed route has no yarn dyeing, and its PLM says the yarn is dyed
+        short.append("yarn dyed cloth costed as Printed")
+        long_.append("Its PLM pattern says print, so it is costed as Printed (GP, 30 Nov 2026), but its PLM route is Yarn Dyed: the "
+                     "Printed route costs undyed yarn and the printing, so any yarn dyeing is left out and the should-cost may be low")
     should = r["should"]
     far, orders = cfg["trust_group_far"], cfg["trust_group_orders"]
     if group and group.get("orders", 0) >= orders and should and group["low"] >= far * should:
@@ -290,7 +299,9 @@ def _costs():
                 "range": [lo, hi], "buckets": {b: r.get(f"{b} Rs/m") for b in dashboard.BUCKETS},
                 # the choices the price popup costs too (stage 2): the purchase history's, from the code's PLM specification
                 "choices": r["Costing choices"] if "Costing choices" in r else _pilot_choices(r, L["Pattern"], list(yarn_seed.CONTENTS)),
-                "outliers": r["Outliers (ZLOI)"], "worked_out_again": r["Worked out again"]})
+                "outliers": r["Outliers (ZLOI)"], "worked_out_again": r["Worked out again"],
+                # GP, 30 Nov 2026: a print pattern on a Piece Dyed or Yarn Dyed fabric is costed as Printed; why, on the row
+                "route_note": r.get("Route note"), "printed_from": r.get("Costed as Printed from")})
     version = common.rates_key()
     po_rows = [r for r in out if r["source"] == "Purchase orders"]
     # the verdicts rest on each row's choices and metres (and the rates): rows served while new ones are worked out

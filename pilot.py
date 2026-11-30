@@ -95,6 +95,34 @@ GROUP_WEAVE = {"Plain": "Plain", "Twill": "Twill-2/1", "Dobby/Matt": "Dobby", "O
 PLM_ROUTE = {"yarn dyed": "Yarn Dyed", "piece dyed": "Piece Dyed", "print": "Printed",
              "bleached": "RFD / Bleached"}
 
+# GP's decision of 30 Nov 2026 ("Cost them as Printed"): a purchase-order fabric whose PLM pattern says print is costed on
+# the Printed route, printing included, even where its PLM dye method says Piece Dyed or Yarn Dyed. The signal is the PLM
+# pattern alone ("Print", "Engineered Print", "Yarn Dyed Checks With Print", "Yarn Dyed Stripes With Print"); the pattern
+# details ("Statement Print" on a jacquard) and the description are not read. With no print method in the PLM the
+# printing is the rate master's printing rate per kg (Piece_Dyeing, Printed / Any), as for every other Printed fabric.
+# A dye method the tool does not map (Solid, Fibre Dyed) stays as it was. Create cost is not touched: its route is the
+# person's own choice. Changing PRINT_RULE works every stored purchase-order costing out again (purchases.lists_fingerprint).
+PRINT_PATTERN = re.compile(r"\bprint", re.I)
+PRINT_ROUTES = ("Piece Dyed", "Yarn Dyed")
+PRINT_RULE = "print pattern costed as Printed, GP 30 Nov 2026"
+
+
+def print_route(plm_route, pattern):
+    """Why a fabric with this PLM route and PLM pattern is costed as Printed (GP, 30 Nov 2026), or None when it is not."""
+    pattern = str(pattern or "").strip()
+    if plm_route in PRINT_ROUTES and PRINT_PATTERN.search(pattern):
+        why = f"Costed as Printed: the order's pattern is {pattern} (PLM route {plm_route})"
+        if plm_route == "Yarn Dyed":
+            why += "; the Printed route leaves the yarn dyeing out"
+        return why
+    return None
+
+
+def route_note(s):
+    """print_route for a PLM specification (short field names), or None."""
+    s = s or {}
+    return print_route(PLM_ROUTE.get(str(s.get("dyemethod_name") or "").lower()), s.get("pattern_name"))
+
 
 # PLM finish spellings that are not the tool's own. A soft finish has no price on the rate card,
 # so 'soft + ETI' is costed as ETI.
@@ -199,6 +227,9 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
         # 'Solid' with a solid pattern is read as piece dyed, as on the mill rate card ("piece dyed (solid)").
         # 'Solid' with a print pattern is left out: it could be either.
         route, route_from = "Piece Dyed", "Assumed: dye method 'Solid' with a solid pattern is piece dyed"
+    printed_why = print_route(route, s["pattern_name"])
+    if printed_why:
+        route, route_from = "Printed", printed_why
     wg = grouping.weave_group(s["weavetype_name"])
     weave = s["weavetype_name"] if s["weavetype_name"] in ctx["tool_weaves"] else GROUP_WEAVE.get(wg)
     warp, weft_yarn = plm_count(s["warpcount"], ctx["ybc"]), plm_count(s["weftcount"], ctx["ybc"])
