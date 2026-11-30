@@ -29,7 +29,7 @@ the account's menu and a rail tooltip, light and dark, are pixel-identical excep
   sheet (package C's history step), a page picked in a sheet takes its step; a choice in a ⋮ sheet runs once the step is given
   back. Right cost's Filters drawer also rises from the bottom on a phone.
 - **Compact Right cost rows** (`compactView`): flush rows with dividers, about 100 px: code · supplier; Paid · Should · Gap %
-  and Rs; the verdict and Firm / Tool unsure (grey). Five show on an iPhone 13. Tap anywhere opens the fabric, the tick is its
+  and Rs; the verdict and Firm / Tool unsure (grey). Four whole rows show on an iPhone 13 (two cards before). Tap anywhere opens the fabric, the tick is its
   own 44 px. ⋮ > Compact rows / Detailed cards (and Sort and filter > Rows), kept per browser (`rc-density`); Detailed is
   package A's cards.
 - **Everywhere:** page-shaped grey outlines while a page comes (`RP.kit.skeleton` for the Dashboard and every page of
