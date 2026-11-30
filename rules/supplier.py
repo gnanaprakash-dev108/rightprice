@@ -92,7 +92,7 @@ def _hold_counter(questions, ng, b, code):
     if c is None or b["stance"] != "push" or c >= b["settle_up_to"]:
         return questions
     first = (f"{code}: hold our counter of Rs {common._inr(c)}. The mill's Rs {common._inr(b['quote'])} is still Rs {common._inr(b['above_band'])} a metre above the top of "
-             f"the usual range (Rs {common._inr(b['settle_up_to'])}): what explains the difference? Do not go above Rs {common._inr(b['settle_up_to'])}.")
+             f"the range against should-cost (Rs {common._inr(b['settle_up_to'])}): what explains the difference? Do not go above Rs {common._inr(b['settle_up_to'])}.")
     return [first] + list(questions[1:])
 
 
@@ -113,15 +113,15 @@ def _side(rows):
             "metres": round(sum(r["metres"] for r in with_m)),
             "value": round(sum(r["price"] * r["metres"] for r in with_m)),
             "should_value": round(sum(r["should"] * r["metres"] for r in with_m)),
-            "above_range": round(sum(r["above_range"] for r in live)),
+            "above_range": round(sum(_above_range(r) for r in live)),      # summed unrounded, rounded once (as /api/suppliers)
             "push_excess": ex(("Push",), sure=True), "fair_excess": ex(("Fair",)), "below_saving": -ex(("Below",)),
             # Push rows the tool is unsure of (its Fab group always paid far more, or a placeholder could change the advice):
             # their money is shown apart and is in neither total above
             "push_unsure": len(push_unsure), "push_unsure_excess": ex(("Push",), sure=False),
-            "above_range_unsure": round(sum(r["above_range_unsure"] for r in live)),
+            "above_range_unsure": round(sum(_above_range(r, unsure=True) for r in live)),
             "unsure_high": cnt.get("Ask break-up, above range", 0), "unsure_high_excess": ex(("Ask break-up, above range",), 1),
             "unsure_other": cnt.get("Ask break-up", 0), "check_excess": ex(("Check quote",)),
-            "agreed": len(closed), "agreed_above_range": round(sum(r["above_range"] for r in closed)),
+            "agreed": len(closed), "agreed_above_range": round(sum(_above_range(r) for r in closed)),
             "agreed_unsure": sum(1 for r in closed if str(r["band"]).startswith("Ask break-up")),
             "moved": sum(1 for r in live if r.get("tracked") == "Open"),
             "no_metres": sum(1 for r in live if r.get("price") and not r.get("metres"))}
@@ -199,7 +199,7 @@ def supplier(mill: str):
                     q_row = {"code": r["code"], "stance": "check" if b["implausible"] else b["stance"], "quote": b["quote"], "should": b["should"],
                              "gap": b["gap"], "gap_pct": b["gap_pct"], "upper": b["settle_up_to"], "above_band": b["above_band"], "sums": [],
                              "own_gap": None, "own_price": None, "quantity": row["metres"], "mill": {}, "from_mill": False, "inputs": row["choices"], "notes": []}
-                    qs_ = pack._questions(q_row, b, m) if b["stance"] != "fair" else [f"{r['code']} is now inside its usual range (up to Rs {common._inr(b['settle_up_to'])}): close it" + (
+                    qs_ = pack._questions(q_row, b, m) if b["stance"] != "fair" else [f"{r['code']} is now inside its range against should-cost (up to Rs {common._inr(b['settle_up_to'])}): close it" + (
                         f" at the mill's Rs {common._inr(b['quote'])}, which is at or below our counter of Rs {common._inr(ng['counter'])}." if ng["counter"] is not None and b["quote"] <= ng["counter"] + 0.005
                         else f" at or near our counter of Rs {common._inr(ng['counter'])}." if ng["counter"] is not None else ".")]
                     quoted_q += [{"code": r["code"], "text": (lead if n == 0 else "") + q} for n, q in enumerate(x.replace(f"{r['code']}: hold our", "Hold our") for x in _hold_counter(qs_, ng, b, r["code"]))]
