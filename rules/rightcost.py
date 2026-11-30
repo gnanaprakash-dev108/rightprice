@@ -58,7 +58,7 @@ def _pilot_briefs(rows, key, start=True):
                 return None             # the one running takes this up when it ends
             _briefs["running"] = True
         try:
-            threading.Thread(target=_work_briefs, daemon=True, name="rightprice-purchase-order-verdicts").start()
+            threading.Thread(target=store.in_own("verdicts", _work_briefs), daemon=True, name="rightprice-purchase-order-verdicts").start()
         except Exception:
             with _briefs_lock:
                 _briefs["running"] = False
@@ -94,11 +94,13 @@ def _verdicts(rows):
     as at the last working-out keeps that costing (the costing is nearly all of the time: 1,696 of them took minutes on a
     slow machine, the stage 4 run of 28 Nov); its verdict is worked out again, as the usual ranges may have moved."""
     m, out = common.get_masters(), {}
+    rk = common.rates_key()          # stage 6: today's yarn rates follow the Settings' scope too, not only the rate master
     months, table = dated.order_months(), data_dated.table()
     last_m, last_table, last = _costed["hit"]
-    last = last if last_m is m and last_table == table else {}
-    now = {}
+    last = last if isinstance(last_m, tuple) and last_m[0] is m and last_m[1] == rk and last_table == table else {}
+    now, give_way = {}, common.GiveWay()
     for r in rows:
+        give_way()
         om = months.get(str(r["code"]))
         try:
             on = (json.dumps(r["choices"], sort_keys=True, default=str), om["month"] if om else None)
@@ -120,7 +122,7 @@ def _verdicts(rows):
             out[r["code"]] = v
         except Exception as e:      # a costing that no longer works on today's rates
             out[r["code"]] = {"stance": "error", "weak": [str(e)]}
-    _costed["hit"] = (m, table, now)
+    _costed["hit"] = ((m, rk), table, now)
     return out
 
 
@@ -128,7 +130,21 @@ def _verdicts(rows):
 STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask break-up", "error": "Not costed"}
 
 
+def _rows_fresh(pkey):
+    """purchases.rows_up_to_date on what is held now, not on the versions kept at the answer's start (store.same_versions):
+    on those, rows on rates changed meanwhile passed for up to date, and a verdict pass was started on the old rates."""
+    from rules import purchases
+    with store.same_versions(False):
+        return purchases.rows_up_to_date(pkey)
+
+
 def costs():
+    """Right cost (_costs), each kind's version read once for the whole answer (store.same_versions)."""
+    with store.same_versions():
+        return _costs()
+
+
+def _costs():
     """Right cost: every purchase-order fabric of the pilot (1,696), costed on the rates in use (the order month's dated yarn
     rate where there is one) and worked out again at every rate edit or applied cost-sheet draft (GP, 28 Nov 2026), plus the rows of the fabric list,
     each with what the list page shows and the choices to open it in Cost a fabric. Read-only."""
@@ -146,7 +162,7 @@ def costs():
     # kept while nothing it rests on changes; one not ready yet too, while its rows are as up to date as they were (a page
     # asking every half second while the verdicts are worked out otherwise works it all out each time, and on a slow
     # machine leaves the background work little time: the CI run of 4e1f6f0)
-    if _costs_memo["key"] == memo and (hit["ready"] or hit["updating"] == (not purchases.rows_up_to_date(pkey))):
+    if _costs_memo["key"] == memo and (hit["ready"] or hit["updating"] == (not _rows_fresh(pkey))):
         # rows up to date and no verdicts yet: their working-out is asked for again, so one is always going (an answer kept
         # "not ready, not updating" with none asked for stayed so: the stage 4 run of fed6d2f); done meanwhile: worked out
         if hit["ready"] or hit["updating"] or not _costs_memo["ask"] or _pilot_briefs(*_costs_memo["ask"]) is None:
@@ -172,14 +188,14 @@ def costs():
                 # the choices the price popup costs too (stage 2): the purchase history's, from the code's PLM specification
                 "choices": r["Costing choices"] if "Costing choices" in r else _pilot_choices(r, L["Pattern"], list(yarn_seed.CONTENTS)),
                 "outliers": r["Outliers (ZLOI)"], "worked_out_again": r["Worked out again"]})
-    version = store.get().version("rates")
+    version = common.rates_key()
     po_rows = [r for r in out if r["source"] == "Purchase orders"]
     # the verdicts rest on each row's choices and metres (and the rates): rows served while new ones are worked out
     # (purchases.pilot_rows) with the same choices need no second round
     basis = hashlib.sha256(json.dumps([(r["code"], r["choices"], r["metres"]) for r in po_rows], sort_keys=True, default=str).encode()).hexdigest()
     # rows being replaced (worked out again in the background) get no verdicts worked out of their own, unless their pass
     # keeps failing: those of the new rows follow at once
-    start = purchases.rows_up_to_date(pkey) or purchases.rows_failing()
+    start = _rows_fresh(pkey) or purchases.rows_failing()
     bkey = (version, dv, len(out), bool(cats), basis, ins[0] if ins else None)
     verdicts = _pilot_briefs(po_rows, bkey, start) if out else {}
     for r in out:
@@ -255,7 +271,7 @@ def costs():
         if r["source"] == "Purchase orders":
             g = groups.get(str(r["code"])) or {}
             r["fab_group"], r["fab_group_name"] = g.get("code"), g.get("name") or g.get("why")
-    fresh = purchases.rows_up_to_date(pkey)     # the purchase-order rows are worked out again in the background after a change
+    fresh = _rows_fresh(pkey)       # the purchase-order rows are worked out again in the background after a change
     val = {"rows": out, "ready": verdicts is not None and fresh, "updating": not fresh, "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
                                     "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}
     if verdicts is None and fresh and _pilot_briefs(po_rows, bkey) is not None:

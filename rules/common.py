@@ -7,6 +7,7 @@ import math
 import os
 import re
 import threading
+import time
 import pandas as pd
 import masters
 import store
@@ -22,6 +23,22 @@ class Refused(Exception):
 
 
 _one = threading.RLock()
+
+
+class GiveWay:
+    """A background working-out's pauses (Right cost's rows and verdicts): after every SLICE seconds of its work it sleeps
+    PAUSE, so a page's request in the same process gets the interpreter. Pure-Python work in a background thread
+    otherwise takes half of it or more, and a page asking just after a change of rates waited 13.8 s, then 17.5 s, on GitHub's runner
+    (runs 46217098565 and 46244727472); with the pauses the work takes about a fifth longer when nothing else asks."""
+    SLICE, PAUSE = 0.025, 0.005
+
+    def __init__(self):
+        self.since = time.monotonic()
+
+    def __call__(self):
+        if time.monotonic() - self.since >= self.SLICE:
+            time.sleep(self.PAUSE)
+            self.since = time.monotonic()
 
 
 def one_at_a_time(fn):
@@ -133,12 +150,19 @@ def _mtime(path):
         return None
 
 
+def rates_key():
+    """What today's rates are: the rate master's version and, since stage 6, the yarn prices the Settings' scope gives
+    today (a fingerprint of them: keeping public data that changes no yarn's price today moves nothing)."""
+    from rules import yarn_data
+    return (store.get().version("rates"), yarn_data.today_digest())
+
+
 def _state_key():
     """What the list and Right cost are worked out from: the fabric list, the rate master, and the purchase history.
     While none of them changes, the answer is kept (the pages ask every half minute)."""
     ins = _cache.get(PILOT + "#insights")
     st = store.get()
-    return (st.version("list"), st.version("rates"), bool(ins and ins[1]), ins[0] if ins else None, _mtime(PILOT))
+    return (st.version("list"), rates_key(), bool(ins and ins[1]), ins[0] if ins else None, _mtime(PILOT))
 
 
 def _inr(v, d=2):
@@ -155,3 +179,11 @@ def _day(iso):
         return f"{dt.date.fromisoformat(str(iso)[:10]):%d %b %Y}".lstrip("0")
     except ValueError:
         return str(iso)
+
+
+def _today_yarn():
+    from rules import yarn_data
+    return yarn_data.today_rates()
+
+
+masters.TODAY_YARN = _today_yarn        # stage 6: today's yarn rate follows the Settings' scope (masters.resolve)
