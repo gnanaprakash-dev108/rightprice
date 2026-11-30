@@ -133,7 +133,7 @@
     return [...pageHead("Bulk upload", "Upload a mill's price sheet as it comes, or the RightPrice template. Every row joins the list below, costed beside the mill's price."),
       h("div", { class: "card upload" }, h("div", { class: "upload-row" },
         may.change ? h("div", {}, h("label", { for: "bulk-file", class: "lbl-strong" }, "Excel file"), file) : null,
-        h("p", { class: "sub", style: "margin:0;flex:1;min-width:240px" }, "A mill sheet is recognised by its headings (Fab Code, Base Price, EPI, PPI and the rest). NYD rows are listed but not costed until you open them and choose piece dyed, printed or bleached."),
+        h("p", { class: "sub", style: "margin:0;flex:1;min-width:240px" }, "A mill sheet is recognised by its headings (Fab Code, Base Price, EPI, PPI and the rest). Rows marked not yarn dyed (NYD) are listed but not costed until you open them and choose piece dyed, printed or bleached."),
         h("a", { class: "btn small", href: "/api/template" }, "RightPrice template")), status),
       h("div", { class: "card" }, h("div", { class: "card-head", style: "margin-bottom:8px" }, h("h2", {}, "Fabric list"), h("span", { class: "sub", style: "margin:0" }, "Re-costed on today's rates each time it opens. It stays until rows are removed.")), box)];
   });

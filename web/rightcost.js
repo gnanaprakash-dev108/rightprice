@@ -320,7 +320,8 @@ function railActive(id) {
   const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
   document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
   // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
-  const av = $("#avatar"); if (av) av.classList.toggle("here", onPhone() && (now === null || now === "profile"));
+  // Users and roles (the account's page) lights the account's entry on a computer too (package D)
+  const av = $("#avatar"); if (av) av.classList.toggle("here", (onPhone() && (now === null || now === "profile")) || (!id && first === "users"));
 }
 function renderRail() {
   const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, hidden: it.fly && !CONFIG.flyouts[it.fly].groups.length ? true : null, onclick: e => {
@@ -452,14 +453,17 @@ const newCostButton = () => tipOn(h("button", { type: "button", class: "fab", on
 /* A page registered with RP.page() (web/pages/common.js says how) is drawn under its heading: the crumb, the title, its
    section's tabs and New cost. The page itself is in its own box, which scrolls while the heading stays; asked for again
    at the same address, it keeps what it shows. A page that names a section is added at the end of that section's tabs. */
-for (const p of Object.values(RP.pages)) if (!p.popup && !CONFIG.frames[p.id]) { CONFIG.frames[p.id] = [p.section, p.title]; if (CONFIG.sections[p.section]) CONFIG.sections[p.section].push(p.id); }
+for (const p of Object.values(RP.pages)) if (!p.popup && !CONFIG.frames[p.id]) { CONFIG.frames[p.id] = [p.section, p.title]; if (CONFIG.sections[p.section] && p.tab !== false) CONFIG.sections[p.section].push(p.id); }        // tab: false: under its section, reached from another page
+// the Prices tabs in the order of the side panel's Prices menu (package D: the strip and the menu list them alike)
+{ const order = CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)); const at = k => { const i = order.indexOf(k); return i < 0 ? 999 : i; };
+  CONFIG.sections.Prices.sort((a, b) => at(a) - at(b)); }
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), [section, title] = CONFIG.frames[id], inSection = CONFIG.sections[section] || [];
   const tabs = inSection.length ? h("div", { class: "tabs", role: "tablist" }, inSection.map(k => h("button", { type: "button", role: "tab", class: "tab" + (k === id ? " on" : ""), "aria-selected": String(k === id), onclick: () => { location.hash = "#" + k; } }, CONFIG.frames[k][1]))) : null;
   // on a phone the section's pages are a drop-down with whole names, not a strip cut mid-word (web/phone.css shows one or the other)
   const pick = inSection.length > 1 ? h("select", { class: "tabpick", "aria-label": (section || "Section") + ": pages", onchange: e => { location.hash = "#" + e.target.value; } },
     inSection.map(k => h("option", { value: k, selected: k === id || null }, CONFIG.frames[k][1]))) : null;
-  const head = h("div", { class: "framehead" }, h("div", { class: "crumb" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }), section && section !== "Home" ? ["\u00A0\u203A\u00A0", section] : null, "\u00A0\u203A\u00A0", h("span", {}, title)),
+  const head = h("div", { class: "framehead" }, h("div", { class: "crumb" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }), section && section !== "Home" ? ["\u00A0\u203A\u00A0", section] : section === "Home" && id !== "dashboard" ? ["\u00A0\u203A\u00A0", h("a", { href: "#dashboard" }, "Dashboard")] : null, "\u00A0\u203A\u00A0", h("span", {}, title)),
     h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs, pick), newCostButton()));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
@@ -1091,7 +1095,7 @@ function trackerCard(r) {
   kind.value = dr.kind || (!lastKind ? "Mill's quote" : lastKind === "Our counter" || lastKind === "Agreed" ? "Mill's revised quote" : "Our counter");
   const minDay = (() => { const d = new Date(); d.setDate(d.getDate() - 730); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); })();
   const price = h("input", { type: "number", step: "0.01", min: "0", inputmode: "decimal", placeholder: "Rs per metre", "aria-label": "Price, Rs per metre", value: dr.price ?? (!rec && r.price ? r.price : "") });
-  const date = h("input", { type: "date", value: dr.date || today(), max: today(), min: minDay, "aria-label": "Date" });
+  const date = RP.kit.dateBox({ value: dr.date || today(), max: today(), min: minDay, label: "Date (dd/mm/yyyy)" });          // dd/mm/yyyy whatever the browser's language
   const note = h("input", { type: "text", maxlength: "500", placeholder: "Note (optional): what was said", "aria-label": "Note", value: dr.note || "" });
   const msg = h("p", { class: "formmsg", role: "alert", hidden: true }), say = t => { msg.textContent = t; msg.hidden = !t; };
   const asked = { stamp: null, at: 0 }; let busy = false;
@@ -1101,7 +1105,7 @@ function trackerCard(r) {
   const add = async () => {
     const p = Number(price.value);
     if (!price.value || !(p > 0)) { say("Type the price in rupees per metre."); price.focus(); return; }
-    if (!date.value) { say("Choose the date."); date.focus(); return; }
+    if (!date.value) { say(date.typed ? "Type the date as dd/mm/yyyy (23/11/2026), or choose it on the calendar." : "Choose the date."); date.focus(); return; }
     if (date.value > today()) { say("The date is in the future."); date.focus(); return; }
     if (date.value < minDay) { say(`The date is ${dayOf(date.value)}, more than two years ago: check the year.`); date.focus(); return; }
     if (p < 1 || p > 50000) { say("A price per metre is between Rs 1 and Rs 50,000: check what was typed."); price.focus(); return; }

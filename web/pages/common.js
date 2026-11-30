@@ -112,6 +112,26 @@ window.RP = (function () {
   }
   // the shell shows the page's title in its heading: the page itself starts with the line under it
   // the page's explanation: on a phone it folds behind "About this page" (web/phone.js), on a computer it is as it was
+  /* A date typed as dd/mm/yyyy whatever the browser's language (package D: a browser's own date box follows its locale,
+     mm/dd/yyyy in an en-US one), with a calendar button. The box's .value is the ISO day (2026-11-23), "" when what is
+     typed is not a date; .typed is the text as typed. Its input and change events are the text box's. */
+  function dateBox(o = {}) {
+    const text = h("input", { type: "text", inputmode: "numeric", placeholder: "dd/mm/yyyy", "aria-label": o.label || "Date (dd/mm/yyyy)", class: "datebox-t", autocomplete: "off", maxlength: "10" });
+    const pickr = h("input", { type: "date", tabindex: "-1", "aria-hidden": "true", class: "datebox-p", min: o.min || null, max: o.max || null });
+    const btn = h("button", { type: "button", class: "datebox-b", "aria-label": "Choose the date on a calendar", title: "Choose on a calendar", html: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', 16) });
+    const box = h("span", { class: "datebox", id: o.id || null }, text, btn, pickr);
+    const toIso = t => { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(String(t).trim()); if (!m) return "";
+      const [d, mo, y] = [+m[1], +m[2], +m[3]], dt = new Date(Date.UTC(y, mo - 1, d));
+      return dt.getUTCDate() === d && dt.getUTCMonth() === mo - 1 ? `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : ""; };
+    const toText = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ""); return m ? `${m[3]}/${m[2]}/${m[1]}` : ""; };
+    Object.defineProperty(box, "value", { get: () => toIso(text.value), set: v => { text.value = toText(v); pickr.value = /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : ""; } });
+    Object.defineProperty(box, "typed", { get: () => text.value.trim() });
+    box.focus = opts => text.focus(opts);
+    box.value = o.value || "";
+    btn.addEventListener("click", () => { pickr.value = box.value; try { pickr.showPicker(); } catch (e) { pickr.focus(); } });
+    pickr.addEventListener("change", () => { box.value = pickr.value; text.dispatchEvent(new Event("input", { bubbles: true })); text.dispatchEvent(new Event("change", { bubbles: true })); });
+    return box;
+  }
   // a page's or a panel's method: one plain line stays in view; how it is worked out folds behind "How this is worked out"
   function how(...kids) {
     kids = kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false && k !== "");
@@ -141,15 +161,24 @@ window.RP = (function () {
       return tidy(v, 3).toLocaleString("en-IN", { maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 }).replace("-", "−");
     }
     if (typeof v === "string" && ISO_DAY.test(v)) return day(v.slice(0, 10));
-    return String(v);
+    // the rate master's notes name its first workbook "V1": said in words (display only)
+    return String(v).replace(/\bthe V1 workbook\b/g, "the first costing workbook").replace(/\bthe V1 corrections\b/g, "the corrections to the first costing workbook");
+  }
+  /* the rate master's Basis said in buyer's words (display only: the value kept is unchanged): its first workbook, the
+     rates set or checked from past purchases */
+  function plainBasis(text) {
+    const t = String(text);
+    if (t === "V1 workbook") return "First costing workbook";
+    let m = /^Pilot calibration (\d{1,2} \w{3} \d{4})(.*)$/.exec(t); if (m) return `Set from past purchases (${m[1]})${m[2]}`;
+    m = /^Pilot-checked (\d{1,2} \w{3} \d{4})(?: \(unchanged\))?(.*)$/.exec(t); if (m) return `Checked against past purchases (${m[1]})${m[2]}`;
+    return t;
   }
   function basisTag(text) {
     const t = String(text);
     if (t.startsWith("Placeholder")) return h("span", { class: "tag warn", title: t }, "⚠ " + t);
     if (t === "Not set") return h("span", { class: "tag flat" }, t);
-    // the rate master writes "V1 workbook" (its first source): said in words, the value itself unchanged
-    if (t === "V1 workbook") return h("span", { title: "V1 workbook" }, "First costing workbook");
-    return t;
+    // said in words, the value itself unchanged (its own words in the title)
+    return plainBasis(t) !== t ? h("span", { title: t }, plainBasis(t)) : t;
   }
   function dataTable(data, opts = {}) {
     const { columns, rows } = data;
@@ -164,7 +193,7 @@ window.RP = (function () {
     }));
     paint(rows);
     const table = h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": opts.label || "Table" },
-      h("table", {}, h("thead", {}, h("tr", {}, columns.map((c, i) => h("th", { class: numeric[i] ? "n" : null, scope: "col" }, c)))), body));
+      h("table", {}, h("thead", {}, h("tr", {}, columns.map((c, i) => h("th", { class: numeric[i] ? "n" : null, scope: "col", title: (opts.titles || {})[c] || null }, c)))), body));          // titles: the technical term behind a plain heading
     if (!rows.length) return h("p", { class: "empty" }, opts.empty || "No rows.");
     if (!opts.filter) return table;
     const count = h("span", { class: "sub", style: "margin:0" }, `${rows.length} rows`);
@@ -183,15 +212,25 @@ window.RP = (function () {
   function editTable(t, sheet, done) {
     const numeric = t.columns.map((c, i) => !(sheet === "Settings" && c === "Value") && t.rows.length > 0 && t.rows.every(r => blank(r[i]) || typeof r[i] === "number"));
     const body = h("tbody");
+    // package D: a Basis is shown in words and an ISO date as dd/mm/yyyy; what is saved is the value as it was unless changed
+    const dates = t.columns.map((c, i) => t.rows.length > 0 && t.rows.every(r => blank(r[i]) || (typeof r[i] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r[i]))) && t.rows.some(r => !blank(r[i])));
+    const shownAs = (c, i, v) => blank(v) ? "" : c === "Basis" ? plainBasis(v) : dates[i] ? String(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : v;
     const addRow = r => {
-      const tr = h("tr", {}, t.columns.map((c, i) => h("td", {}, h("input", { class: "cell" + (numeric[i] ? " n" : ""), type: numeric[i] ? "number" : "text", step: numeric[i] ? "any" : null, value: r ? (r[i] ?? "") : "", "aria-label": c }))),
+      const tr = h("tr", {}, t.columns.map((c, i) => h("td", {}, h("input", { class: "cell" + (numeric[i] ? " n" : ""), type: numeric[i] ? "number" : "text", step: numeric[i] ? "any" : null,
+        value: r ? shownAs(c, i, r[i]) : "", "data-orig": r && !blank(r[i]) ? String(r[i]) : null, placeholder: dates[i] ? "dd/mm/yyyy" : null, "aria-label": c }))),
         h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this row", title: "Remove this row", onclick: () => tr.remove() }, "×")));
       body.append(tr); return tr;
     };
     t.rows.forEach(addRow);
     const msg = h("div", { "aria-live": "polite" });
     const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
-      const rows = [...body.rows].map(tr => [...tr.querySelectorAll("input")].map((inp, i) => inp.value.trim() === "" ? null : (numeric[i] ? Number(inp.value) : inp.value.trim())));
+      const back = (inp, i) => {         // what is saved: the value kept where the words shown were not changed; a dd/mm/yyyy date as ISO
+        const v = inp.value.trim(), orig = inp.dataset.orig;
+        if (orig !== undefined && v === String(shownAs(t.columns[i], i, orig))) return numeric[i] ? Number(orig) : orig;
+        if (dates[i]) { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+        return numeric[i] ? Number(v) : v;
+      };
+      const rows = [...body.rows].map(tr => [...tr.querySelectorAll("input")].map((inp, i) => inp.value.trim() === "" ? null : back(inp, i)));
       save.disabled = true;
       try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }
       catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); save.disabled = false; }
@@ -218,7 +257,17 @@ window.RP = (function () {
         [...chips.children].forEach(c => c.setAttribute("aria-selected", String(c.dataset.sheet === sheet)));
         fill(box, h("p", { class: "empty" }, "Loading..."));
         current = sheet; editBtn.hidden = !state.meta.editable.includes(sheet) || !allowed("do:edit_rates");
-        try { const t = await getJSON("/api/table/" + sheet); fill(box, dataTable(t, { filter: t.rows.length > 12, label: t.label })); }
+        try {
+          const t = await getJSON("/api/table/" + sheet);
+          // a switch the app keeps for itself in Calculation settings (not a setting of the costing) is not listed with
+          // them: an admin finds it under "Details" (it stays in the table, and in Edit)
+          const SWITCHES = ["Blend yarn placeholders added"], k = t.columns.indexOf("Setting");
+          const own = sheet === "Settings" && k >= 0 ? t.rows.filter(r => SWITCHES.includes(r[k])) : [];
+          const shown = own.length ? Object.assign({}, t, { rows: t.rows.filter(r => !own.includes(r)) }) : t;
+          fill(box, dataTable(shown, { filter: shown.rows.length > 12, label: t.label }),
+            own.length && allowed("do:edit_rates") ? h("details", { class: "howfold" }, h("summary", {}, "Details for an admin"),
+              h("p", {}, "Switches the app keeps for itself in this table (not settings of the costing):"), dataTable(Object.assign({}, t, { rows: own }), { label: "Switches the app keeps" })) : null);
+        }
         catch (e) { fill(box, h("div", { class: "notice err" }, e.message)); }
       };
       let current;
@@ -255,6 +304,6 @@ window.RP = (function () {
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
-    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, how,
+    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, how, dateBox,
       cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR } };
 })();

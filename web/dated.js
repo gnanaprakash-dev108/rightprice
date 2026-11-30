@@ -123,7 +123,7 @@ window.RPDated = (() => {
         try {
           const p = await getJSON("/api/dated-rates/market");
           market.replaceChildren(
-            el("p", {}, `${p.file}, sheet ${p.sheet}: ${money(p.rows)} prices. ${money(p.used_rows)} of them are of a yarn that surely is in the yarn master, giving ${p.rates.length} monthly ${p.rates.length === 1 ? "rate" : "rates"}:`),
+            el("p", {}, `The market file in hand: ${money(p.rows)} prices. ${money(p.used_rows)} of them are of a yarn that surely is in the yarn master, giving ${p.rates.length} monthly ${p.rates.length === 1 ? "rate" : "rates"}:`),
             table([{ t: "Yarn" }, { t: "Month" }, { t: "Rate", n: true }, { t: "From" }, { t: "On Load" }], p.rates.map(r => el("tr", {}, el("td", {}, r.yarn_key), el("td", {}, r.label), el("td", { class: "n" }, money(r.rate, 2)), el("td", { class: "w" }, r.basis), el("td", {}, r.status_text || "added"))), { label: "Rates the market history gives", empty: "None" }),
             el("p", { class: "dr-small" }, "Left out, and why:"),
             el("ul", { class: "dr-why" }, p.left_out.map(x => el("li", {}, el("b", { class: "num" }, money(x.rows)), " ", x.why))),

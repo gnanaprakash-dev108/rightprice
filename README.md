@@ -108,8 +108,13 @@ fabric's figures sit in:
 
 Quantity is charged once, and the step says which way: by the order size (overhead by order size) unless a quantity
 band of the mill rate card is chosen, which takes its place. A printed fabric's pattern starts as "Print". The yarns
-are listed by count. Near-duplicate weaves of the rate master's list that cost the same (the same weave group) are
-shown once ("Ripstop (also written Ribstop)"); the rate master is not changed. Under the cost, "Paid for similar
+are listed by count. The limits in the table are the defaults: an admin or a rates editor changes them on **Create cost
+checks** (Prices › Calculation settings › Open Create cost checks, `#cost-checks`), which also lists the weave names of
+the rate master that look like one weave written two ways, each pair with what the two cost on every route, to keep
+separate or merge (choosing the name that stays: Create cost then offers that one only, and costs a fabric with the other
+name as it). Every decision is kept with who and when (`ui_choice`, `db/011_ui_choices.sql`; `ui_choices.json` on the
+files) and can be undone. A knit in the weave list ("Rib Seamless Tubular") is not offered. The rate master is never
+changed by any of this. Dates are typed dd/mm/yyyy whatever the browser's language (`RP.kit.dateBox`). Under the cost, "Paid for similar
 cloth" (read only, `GET /api/groups/similar`) lists the Fab groups of the construction costed (the same content,
 route, weave, counts, EPI and PPI, a width within an inch; any finish) with their purchases of the last 12 months:
 median, lowest to highest and the Fab group price range, each linked to its group.

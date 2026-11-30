@@ -247,7 +247,7 @@ def _read_local(source):
     if source == "market_file":
         import os
         if not os.path.exists(dated.MARKET_FILE):
-            raise ValueError("The market file (Yarn_Inteliigence_Master.xlsx) is not on this server")
+            raise ValueError("The market file in hand is not on this server")
         pts, meta = ys.read_market_file(dated.MARKET_FILE, dated._market_month)
         return pts, meta, {"how": "the server's own data", "files": [{"file": os.path.basename(dated.MARKET_FILE)}]}
     pts, meta = ys.read_rate_master_cotton(common.get_masters()["Cotton_Prices"])

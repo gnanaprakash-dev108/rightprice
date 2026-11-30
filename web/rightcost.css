@@ -594,3 +594,10 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .framehead .tabsrow { flex-wrap: nowrap; }
 .framehead .tabsrow > div { flex: 1 1 auto; }
 .tabsrow > .fab { flex: none; }
+/* the review of f733785: an inactive tab's words at 4.5:1 or more on the tab strip (were 4.19:1); the Prices strip wraps
+   onto a second line rather than hiding tabs past the edge (on a phone the drop-down stands in for it, as before) */
+.tab { color: var(--muted); }
+.tab.on { color: var(--text); }
+.framehead .tabs { flex-wrap: wrap; overflow-x: visible; }
+/* the account's entry lit on its own page, Users and roles (as package C does on a phone) */
+.rail .avatar.here { outline: 3px solid #fff; outline-offset: 2px; }
