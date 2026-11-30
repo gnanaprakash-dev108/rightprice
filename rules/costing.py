@@ -165,7 +165,7 @@ def brief(res, m, quantity=None, notes=(), sel=None):
     route = next((u["Choice"].split(", ")[1] for u in res["rates_used"] if u["Item"] == "Weaving" and ", " in str(u["Choice"])), None)
     basis = {u["Item"]: str(u["Basis"]) for u in res["rates_used"]}
     is_ph = lambda item: basis.get(item, "").startswith("Placeholder")
-    weak, caveats, ph_share = [], [], None
+    weak, caveats, ph_share, ask_first = [], [], None, False
 
     # placeholders: weighed by the share of the price that rests on them
     if res["placeholders"]:
@@ -233,6 +233,7 @@ def brief(res, m, quantity=None, notes=(), sel=None):
         swing = round(should * ph_share / 2, 2)            # a placeholder off by half moves the should-cost this much
         edge = min(abs(quote - upper), abs(quote - lower))
         if stance != "ask" and edge <= swing * (1 + hi / 100) + 0.005:
+            ask_first = True            # the advice could change: Right cost's trust flag says so on the row
             caveats.append(f"A placeholder rate is used for {', '.join(res['placeholders'])}; {ph_share:.1%} of the price rests on it. "
                            f"If it were off by half the should-cost would move by up to Rs {swing:,.2f}, and this quote is only "
                            f"Rs {edge:,.2f} from the edge of the usual range, so the advice could change: ask for the mill's charge for it first.")
@@ -251,7 +252,7 @@ def brief(res, m, quantity=None, notes=(), sel=None):
             caveats.insert(0, "From the mill's sheet: " + str(n)[0].upper() + str(n)[1:] + ".")
     return {
         "quote": quote, "should": should, "gap": gap, "gap_pct": gap / should if should else 0.0,
-        "stance": stance, "weak": weak, "caveats": caveats, "qty_fix": qty_fix, "qty_only": qty_only, "implausible": implausible,
+        "stance": stance, "weak": weak, "caveats": caveats, "ask_first": ask_first, "qty_fix": qty_fix, "qty_only": qty_only, "implausible": implausible,
         "open_at": open_at, "settle_up_to": upper, "lower": lower, "above_band": round(quote - upper, 2),
         "band": {"hi": hi / 100, "lo": lo / 100, "why": band_why},
         "fit": None if cat is None else {"type": typ, "fabrics": cat["fabrics"], "within10": cat["within10"], "gap": cat["gap"],

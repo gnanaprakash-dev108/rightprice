@@ -12,6 +12,7 @@ The same five things, whichever way:
   tracker            negotiations.json              negotiation, negotiation_step
   alerts seen        alerts_seen.json               alert_seen
   mill cost sheets   cost_sheets.json               cost_sheet_row
+  status and remarks item_status.json               item_status, item_status_change (db/009_item_status.sql)
 
 With a database set and empty, the app copies the files in at its first start (one transaction), checks that every
 file reads back from the database exactly as it reads from the file, and that every fabric on the list costs the same to
@@ -61,6 +62,7 @@ KINDS += ("purchases",)     # stage 2: the purchase history and Fab groups (db/0
 KINDS += ("library",)       # the Fab library: the PLM fabric code list (db/006_fab_library.sql), on a database only
 KINDS += ("fx",)            # exchange rates by month (db/007_every_po_line.sql), on a database only
 KINDS += ("yarndata", "forecast")   # stage 6: the yarn price data and settings, the forecast's trainings (db/008_yarn_forecast.sql)
+KINDS += ("items",)         # each fabric's Status and Remarks in Right cost, with who and when (db/009_item_status.sql)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
 # a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself
@@ -69,7 +71,7 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "yarn_progress": "yarndata", "forecast_progress": "forecast"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
-         "seen": "alerts_seen.json", "sheets": "cost_sheets.json"}
+         "seen": "alerts_seen.json", "sheets": "cost_sheets.json", "items": "item_status.json"}
 
 
 class StoreUnavailable(Exception):
@@ -277,6 +279,40 @@ class FileStore:
                 return json.load(f)
         except (OSError, ValueError):
             return []
+
+    # ------------------------------------------------ status and remarks of each fabric (Right cost)
+    def _items_file(self):
+        try:
+            with open(self.paths["items"], encoding="utf8") as f:
+                d = json.load(f)
+            return {"items": dict(d.get("items") or {}), "log": list(d.get("log") or [])}
+        except (OSError, ValueError):
+            return {"items": {}, "log": []}
+
+    def read_items(self):
+        """{key: {"status", "remarks", "at", "by"}}: each fabric's status and remarks as they are now."""
+        return self._items_file()["items"]
+
+    def read_item_log(self, key=None, limit=200):
+        """Every change (newest first), of one fabric or all: {"key", "status", "remarks", "at", "by", "how"}."""
+        log = [e for e in self._items_file()["log"] if key is None or e["key"] == key]
+        return log[::-1][:limit]
+
+    def change_items(self, changes, who="", how="typed", only_new=False):
+        """Set each fabric's status and remarks ({key: {"status", "remarks"}}, both whole); with only_new, only fabrics
+        that hold none yet (a browser's own values moved in: the server's are never overwritten). (changed, skipped) keys."""
+        with self._lock:
+            d, at, done, skipped = self._items_file(), _now(), [], []
+            for key, v in changes.items():
+                if only_new and key in d["items"]:
+                    skipped.append(key)
+                    continue
+                d["items"][key] = {"status": v["status"], "remarks": v["remarks"], "at": at, "by": who or ""}
+                d["log"].append({"key": key, "status": v["status"], "remarks": v["remarks"], "at": at, "by": who or "", "how": how})
+                done.append(key)
+            if done:
+                _write_atomic(self.paths["items"], json.dumps(d, default=str).encode("utf8"))
+            return done, skipped
 
     def write_sheets(self, rows):
         with self._lock:
@@ -844,6 +880,42 @@ class SqlStore:
         with self.tx(write="sheets") as c:
             self._put_sheets(c, rows)
 
+    # ------------------------------------------------ status and remarks of each fabric (Right cost)
+    def _items(self, c):
+        return {r[0]: {"status": r[1], "remarks": r[2], "at": r[3], "by": r[4]}
+                for r in c.all("SELECT key, status, remarks, changed_at, changed_by FROM item_status ORDER BY key")}
+
+    def read_items(self):
+        return self._read(self._items)
+
+    def _item_log(self, c, key=None, limit=None):
+        where = "" if key is None else " WHERE key = %s"
+        rows = c.all(f"SELECT key, status, remarks, at, by_whom, how FROM item_status_change{where} ORDER BY id DESC"
+                     + ("" if limit is None else f" LIMIT {int(limit)}"), () if key is None else (key,))
+        return [{"key": r[0], "status": r[1], "remarks": r[2], "at": r[3], "by": r[4], "how": r[5]} for r in rows]
+
+    def read_item_log(self, key=None, limit=200):
+        return self._read(lambda c: self._item_log(c, key, limit))
+
+    def _put_item(self, c, key, status, remarks, at, who, how):
+        c.run("INSERT INTO item_status (key, status, remarks, changed_at, changed_by) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (key) DO UPDATE "
+              "SET status = excluded.status, remarks = excluded.remarks, changed_at = excluded.changed_at, changed_by = excluded.changed_by",
+              (key, status, remarks, at, who or ""))
+
+    def change_items(self, changes, who="", how="typed", only_new=False):
+        with self.tx(write="items") as c:
+            at, done, skipped = _now(), [], []
+            held = set(self._items(c)) if only_new else set()
+            for key, v in changes.items():
+                if key in held:
+                    skipped.append(key)
+                    continue
+                self._put_item(c, key, v["status"], v["remarks"], at, who, how)
+                c.run("INSERT INTO item_status_change (key, status, remarks, at, by_whom, how) VALUES (%s, %s, %s, %s, %s, %s)",
+                      (key, v["status"], v["remarks"], at, who or "", how))
+                done.append(key)
+            return done, skipped
+
     # ------------------------------------------------ copying the files in, once
     def _source_files(self):
         """The data files as they are now: name -> (bytes, sha256). Only read."""
@@ -916,7 +988,13 @@ class SqlStore:
             for i in sorted({str(i) for i in fs.read_seen()}):
                 c.run("INSERT INTO alert_seen (quote_id, seen_at, seen_by) VALUES (%s, %s, %s)", (str(i), started, "copied in from alerts_seen.json"))
             self._put_sheets(c, fs.read_sheets())
-            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"]):
+            held = fs._items_file()
+            for key, v in held["items"].items():
+                self._put_item(c, key, v["status"], v["remarks"], v["at"], v.get("by") or "", "")
+            for e in held["log"]:       # the record of changes as the file kept it, oldest first
+                c.run("INSERT INTO item_status_change (key, status, remarks, at, by_whom, how) VALUES (%s, %s, %s, %s, %s, %s)",
+                      (e["key"], e["status"], e["remarks"], e["at"], e.get("by") or "", e.get("how") or "typed"))
+            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"], FILES["items"]):
                 if name in src:
                     files.append({"name": name, "bytes": len(src[name][0]), "sha256": src[name][1]})
             checked = self._check_copy(c, fs, src)
@@ -991,6 +1069,9 @@ class SqlStore:
         if [json.loads(r[0]) for r in c.all("SELECT row FROM cost_sheet_row ORDER BY id")] != fs.read_sheets():
             fail("the mill cost sheets read back differently")
         summary.append(f"mill cost sheets: {len(fs.read_sheets())} rows, the same")
+        if self._items(c) != fs.read_items() or self._item_log(c) != fs.read_item_log(limit=None):
+            fail("the status and remarks of the fabrics read back differently")
+        summary.append(f"status and remarks: {len(fs.read_items())} fabrics, the same")
         return {"summary": summary, "equal": True}
 
     def _baseline(self, c):
@@ -1161,6 +1242,10 @@ def export(folder, s=None):
     sheets = s.read_sheets()
     if sheets:
         fs.write_sheets(sheets)
+    items = s.read_items()
+    if items:
+        log = s.read_item_log(limit=None)[::-1]
+        _write_atomic(fs.paths["items"], json.dumps({"items": items, "log": log}, default=str).encode("utf8"))
     return sorted(os.listdir(folder))
 
 

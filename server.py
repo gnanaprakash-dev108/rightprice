@@ -34,6 +34,7 @@ from rules import (alerts, common, costing, costsheets, dashboard, drafts, fabri
 from rules import dated as dated_rules      # stage 5
 from rules import forecast as forecast_rules, yarn_data      # stage 6
 from rules import access
+from rules import items as item_rules       # each fabric's status and remarks, kept on the server
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -467,6 +468,22 @@ def negotiation_remove(payload: dict = Body(...), request: Request = None):
 @app.get("/api/negotiations/summary")
 def negotiations_summary():
     return tracker.negotiations_summary()
+
+
+# ------------------------------------------------------------------ each fabric's status and remarks (Right cost)
+@app.get("/api/item-status")
+def item_status():
+    return item_rules.items()
+
+
+@app.get("/api/item-status/log")
+def item_status_log(key: str = Query("")):
+    return item_rules.item_log(key)
+
+
+@app.post("/api/item-status")
+def item_status_change(payload: dict = Body(...), request: Request = None):
+    return item_rules.change(payload, who=_who(request))
 
 
 # ------------------------------------------------------------------ supplier page, quote alerts, drafts

@@ -1226,6 +1226,23 @@ def apply_cost_sheet_drafts(drafts: list[dict], large_change_confirmed: bool = F
     return dict(out, recorded_as=_recorded())
 
 
+@tool(mirrors="POST /api/item-status", writes=True)
+def set_fabric_status(key: str, status: str | None = None, remarks: str | None = None) -> dict:
+    """Set a fabric's Status and/or Remarks in Right cost, as its Item tab does. THIS CHANGES WHAT EVERYONE SEES: status and
+    remarks are kept on the server for every user. The person must confirm first. key: from find_fabrics. status: one of
+    "Not started", "To negotiate", "In negotiation", "Agreed", "Dropped" (left out: kept as it is). remarks: the note
+    (left out: kept as it is; "" clears it). Recorded as "AI assistant", with when."""
+    from rules import items
+    from rules.common import Refused
+    if _find(key) is None:
+        return {"error": "No fabric with that key. Use find_fabrics to get the key."}
+    change = {k: v for k, v in (("status", status), ("remarks", remarks)) if v is not None}
+    if not change:
+        raise Refused(400, "Give a status or remarks (or both). Nothing was changed.")
+    d = items.change({"changes": {key: change}}, who=ASSISTANT)
+    return {"done": "changed" if d["changed"] else "nothing changed (already so)", "now": d["items"].get(key), "recorded_as": ASSISTANT}
+
+
 @tool(mirrors="POST /api/alerts/seen", writes=True)
 def mark_alerts_seen(keys: list[str] | None = None, bring_back: bool = False, bring_all_back: bool = False) -> dict:
     """Mark quote alerts seen, or bring them back, as the Dashboard and Right cost do. THIS CHANGES WHAT EVERYONE SEES: an

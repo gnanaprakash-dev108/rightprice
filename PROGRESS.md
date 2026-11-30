@@ -8,6 +8,38 @@ As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" belo
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
 
+### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
+
+From two cold UI reviews of the running app with GP's real data. No costing number or rate changed.
+- **Trust flag on every Right cost row** (`rules/rightcost.py` `trust`): "Firm", or "Tool unsure: <why>" from the brief's
+  own reasons (placeholder rates, a type it fits poorly or has too few purchases of, an order size outside the cost's band),
+  a placeholder that could change the advice (`brief()["ask_first"]`), a quote far below should-cost, or a Fab group whose
+  cheapest purchase in the last 12 months (on 3 or more orders) is at least `GROUP_FAR` = 1.5 times the should-cost
+  (MUFAB0006: should-cost Rs 135, its group's 12 purchases Rs 278 to 287). **1.5 is the build session's choice; GP may
+  want another figure** (on GP's data it marks 18 Push rows unsure). A "Tool sure?" column and the cards show it; the
+  default sort is "Push on firm verdicts first"; the rupee sort puts unsure rows after firm ones ("firm and unsure
+  together" is offered); a saved search "Firm verdicts only"; the Excel has the column. Supplier pages count money above
+  the range and above should-cost on Push rows only where firm, the unsure Push rows apart (`push_unsure`,
+  `above_range_unsure`); the suppliers' list ranks by the firm figure; the Dashboard's quote alerts keep a placeholder
+  that could change the advice apart (`above_unsure_money`).
+- **Cheapest regular mill** (`rules/fab_groups.py` `benchmark`): on the group page and the price popup, beside GP's usual
+  range (unchanged): the cheapest mill with purchases on 3 or more orders in the period, each mill's median against it,
+  and what the other mills' metres would have cost less at its median, said to be an upper bound (capacity, colour,
+  timing, order size ignored). Fab-1993: Arama Tessile Rs 174; Krishna Alkali +38.5% against it (0.0% against the
+  group); Rs 41,17,260 in all.
+- **Forecast and Budget with no training**: "No forecast yet — no model has been trained", Train now for an admin, no
+  figure ahead and no interval; Budget gives no predicted cost. After a training a yarn no model beat "price stays as
+  today" for says "No better than today's price: shown flat" in the main text. Budget says when the previous month equals
+  today only because no dated yarn rate (or series) reaches it.
+- **Status and remarks on the server** (`db/009_item_status.sql`, `store.py` `read_items`/`change_items`/`read_item_log`,
+  `rules/items.py`, `/api/item-status`): files (`item_status.json`, copied in at a move, exported back), SQLite and
+  PostgreSQL; who and when kept, every change logged (the Log tab). Changing them needs "Record and remove negotiation
+  steps" (Viewers no longer can). A browser's own earlier values are moved in once on opening Right cost, never over a
+  value the server holds (those are listed and the browser keeps its copy as `rc-edits-moved`).
+- Checks: `check_server.py` `package_b_checks` and an upgraded-database migration check in `store_checks`;
+  `check_browser.py` "Package B" checks. **Not yet run: a cold review of these screens (rule 7), and the PostgreSQL
+  checks (GitHub's job runs them).**
+
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
 
 GP asked what should have been done differently, then asked for it to be done. The agreed plan is a new foundation

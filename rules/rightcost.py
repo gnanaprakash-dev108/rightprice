@@ -118,7 +118,7 @@ def _verdicts(rows):
                  "dated": bool((res.get("rates_of") or {}).get("dated")), "rates": dated.po_rates(r["code"], months, res)}
             if b is not None:
                 v.update(stance=b["stance"], implausible=b["implausible"], lo=b["band"]["lo"] * 100, hi=b["band"]["hi"] * 100,
-                         weak=b["weak"])
+                         weak=b["weak"], ask_first=b["ask_first"])
             out[r["code"]] = v
         except Exception as e:      # a costing that no longer works on today's rates
             out[r["code"]] = {"stance": "error", "weak": [str(e)]}
@@ -128,6 +128,67 @@ def _verdicts(rows):
 
 # the words of the negotiation brief, so a row reads the same in Right cost, the list and the pack
 STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask break-up", "error": "Not costed"}
+
+
+# The trust flag (UI review of 30 Nov 2026): a verdict the tool is unsure of is said on the row, not only on the detail
+# page, and its rupees are ranked apart from the firm ones. Unsure: the brief's own reasons (placeholder rates, a fabric
+# type the tool fits poorly or has too few purchases of, an order size outside the cost's band), a placeholder that could
+# change the advice ("ask the mill first"), a quote far below should-cost, or a Fab group whose purchases all sit far above
+# the should-cost: its cheapest purchase in the last 12 months, on at least GROUP_ORDERS separate orders, at least
+# GROUP_FAR times the should-cost (the costing is then more likely wrong than every purchase). GROUP_FAR is the build
+# session's choice (30 Nov 2026): of the 1,696 purchase orders it marks 18 Push rows unsure, and leaves every Push row whose
+# group paid less than 1.5 times its should-cost firm. GP may want another figure.
+GROUP_FAR, GROUP_ORDERS = 1.5, 3
+NO_TRUST = ("No price", "Not costed", "Working it out")
+
+
+def _why_short(w):
+    w = str(w)
+    if "placeholder rates" in w:
+        return "placeholder rates"
+    if "too few purchases" in w:
+        return "too few purchases of this fabric type"
+    if "within 10%" in w:
+        return "fits this fabric type poorly"
+    if "order quantity" in w:
+        return "order size outside the cost's band"
+    return "unsure"
+
+
+def trust(r, group=None):
+    """Whether the tool is sure of a row's verdict: {"level": "firm" | "unsure", "label", "short": [...], "reasons": [...]},
+    or None for a row with no verdict (no price, not costed, still being worked out). group: the row's Fab group's
+    purchases in the last 12 months (fab_groups.prices_in_period), or None."""
+    if r.get("band") in NO_TRUST or r.get("price") is None or r.get("should") is None:
+        return None
+    short, long_ = [], []
+    for w in r.get("why_unsure") or []:
+        short.append(_why_short(w))
+        long_.append(str(w)[0].upper() + str(w)[1:])
+    if r.get("band") == "Check quote":
+        short.append("quote far below should-cost")
+        long_.append("The price is more than 30% below should-cost: almost always a different cloth, a typing slip or a price per "
+                     "something other than a metre")
+    if r.get("ask_first"):
+        short.append("a placeholder could change the advice")
+        long_.append("A placeholder rate is used and the price is close to the edge of the usual range: if the placeholder were "
+                     "off by half the advice could change, so ask the mill for its charge first")
+    should = r["should"]
+    if group and group.get("orders", 0) >= GROUP_ORDERS and should and group["low"] >= GROUP_FAR * should:
+        short.append("its Fab group always paid far more")
+        long_.append(f"Every one of the {group['purchases']} purchases of its Fab group {r.get('fab_group')} in the last 12 months was "
+                     f"Rs {common._inr(group['low'])} to Rs {common._inr(group['high'])} a metre, at least {GROUP_FAR - 1:.0%} above this "
+                     f"should-cost of Rs {common._inr(should)}: the costing is more likely wrong than every purchase")
+    short = list(dict.fromkeys(short))
+    if not short:
+        return {"level": "firm", "label": "Firm", "short": [], "reasons": []}
+    return {"level": "unsure", "label": "Tool unsure: " + short[0] + (f" (+{len(short) - 1} more)" if len(short) > 1 else ""),
+            "short": short, "reasons": long_}
+
+
+def firm(r):
+    """A row whose verdict the tool is sure of (its rupees count in the firm totals and the default ranking)."""
+    return (r.get("trust") or {}).get("level") == "firm"
 
 
 def _rows_fresh(pkey):
@@ -218,6 +279,7 @@ def _costs():
         elif v and "stance" in v:
             r["band"] = "Check quote" if v.get("implausible") else STANCE_BAND[v["stance"]]
             r["why_unsure"] = v["weak"]
+            r["ask_first"] = bool(v.get("ask_first"))
             if "lo" in v:
                 r["range"] = [v["lo"], v["hi"]]
         elif verdicts is None:
@@ -239,6 +301,7 @@ def _costs():
             "placeholders": ", ".join(i["placeholders"]) or None, "held_back": None, "band": st or ("Not costed" if i["problems"] else "No price"),
             "range": None if b is None else [b["band"]["lo"] * 100, b["band"]["hi"] * 100], "buckets": None,
             "problems": i["problems"], "added": i["added"], "choices": inp, "why_unsure": None if b is None else b["weak"],
+            "ask_first": bool(b and b.get("ask_first")),
             "rates": dated.today_rates()})
     # an unsure verdict on a price above the top of its usual range is still money above should-cost:
     # it is marked "Ask break-up, above range" so it is not lost among the unsure rows
@@ -271,6 +334,9 @@ def _costs():
         if r["source"] == "Purchase orders":
             g = groups.get(str(r["code"])) or {}
             r["fab_group"], r["fab_group_name"] = g.get("code"), g.get("name") or g.get("why")
+    paid = fab_groups.prices_in_period()
+    for r in out:           # is the tool sure of the verdict? (the row's badge; unsure rows are ranked apart)
+        r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None)
     fresh = _rows_fresh(pkey)       # the purchase-order rows are worked out again in the background after a change
     val = {"rows": out, "ready": verdicts is not None and fresh, "updating": not fresh, "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
                                     "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}
@@ -295,12 +361,13 @@ def costs_download(payload: dict = None):
     for r in pick:
         e = extra.get(key(r)) or {}
         r["status"], r["remarks"] = e.get("status"), e.get("remarks")
+        r["trust_label"] = "; ".join([r["trust"]["label"]] + r["trust"]["reasons"]) if r.get("trust") else None
     cols = [("source", "Source"), ("code", "Fabric code"), ("description", "Description"), ("supplier", "Supplier"), ("fab_group", "Fab group"), ("route", "Route"),
             ("weave", "Weave"), ("finish", "Finish"), ("warp", "Warp yarn"), ("weft", "Weft yarn"), ("epi", "EPI"), ("ppi", "PPI"),
             ("width", "Finished width (in)"), ("should", "Should-cost Rs/m"), ("price", "Price paid (purchase orders) or quoted (fabric list) Rs/m"),
             ("gap", "Above should-cost Rs/m"), ("gap_pct", "Above should-cost %"), ("metres", "Metres"),
             ("excess", "Above should-cost Rs (gap x metres; minus = below)"), ("band", "Against the usual range"),
-            ("placeholders", "Placeholder rates used"), ("rates_of", "Rates of"), ("status", "Status"), ("remarks", "Remarks")]
+            ("placeholders", "Placeholder rates used"), ("trust_label", "Is the tool sure"), ("rates_of", "Rates of"), ("status", "Status"), ("remarks", "Remarks")]
     df = pd.DataFrame([{h: r.get(k) for k, h in cols} for r in pick], columns=[h for _, h in cols])
     buf = io.BytesIO()
     df.to_excel(buf, index=False)
