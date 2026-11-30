@@ -41,8 +41,12 @@ def _alerts_all():
                               "text": f"Repeats the order of {dup} ({common._inr(qty, 0) + ' m at ' if qty else ''}Rs {common._inr(r['quote'])}; the same cloth and quantity, or every column of the sheet the same): check it is not ordered twice. "
                                       "If it is a second order, the flags below apply to it as well; its rupees are not added to the totals."})
             if r["stance"] == "push" and r["above_band"] >= ALERT_MIN_ABOVE * r["should"]:
-                flags.append({"kind": "above", "money": 0 if dup else r["above_range_money"], "counted": not dup and bool(qty),
-                              "text": f"Quoted Rs {common._inr(r['quote'])}, Rs {common._inr(r['above_band'])} a metre above the top of its usual range (Rs {common._inr(r['upper'])}; should-cost Rs {common._inr(r['should'])})" + on(r["above_band"]) + "."})
+                # a placeholder that could change the advice: the tool is unsure, so its rupees are counted apart
+                unsure = bool(r.get("ask_first"))
+                flags.append({"kind": "above", "money": 0 if dup else r["above_range_money"], "counted": not dup and bool(qty) and not unsure,
+                              "unsure": unsure and not dup and bool(qty),
+                              "text": f"Quoted Rs {common._inr(r['quote'])}, Rs {common._inr(r['above_band'])} a metre above the top of its usual range (Rs {common._inr(r['upper'])}; should-cost Rs {common._inr(r['should'])})" + on(r["above_band"]) + "."
+                                      + (" The tool is unsure: a placeholder rate could change the advice, so ask the mill for its charge first." if unsure else "")})
             if r["stance"] == "check":
                 flags.append({"kind": "low", "money": 0, "counted": False,
                               "text": f"Quoted Rs {common._inr(r['quote'])}, {abs(r['gap_pct']):.0%} below the should-cost of Rs {common._inr(r['should'])}: check it is per metre and for this cloth before treating it as a saving."})
@@ -101,6 +105,9 @@ def _alerts():
     money = lambda kind: [f for a in live for f in a["flags"] if f["kind"] == kind and f["counted"]]
     return {"count": len(live), "kinds": ALERT_KINDS, "by_kind": count,
             "above_money": round(sum(f["money"] for f in money("above"))), "above_rows": len(money("above")),
+            # above the range, but on a row the tool is unsure of: shown apart, in neither figure above
+            "above_unsure_money": round(sum(f["money"] for a in live for f in a["flags"] if f["kind"] == "above" and f.get("unsure"))),
+            "above_unsure_rows": sum(1 for a in live for f in a["flags"] if f["kind"] == "above" and f.get("unsure")),
             "sums_money": round(sum(f["money"] for f in money("sums"))), "sums_rows": len(money("sums")),
             "no_quantity": sum(1 for a in live if a["no_quantity"] and not a["repeat"] and any(k in a["kinds"] for k in ("above", "sums"))),
             "repeat_rows": sum(1 for a in live if a["repeat"] and any(k in a["kinds"] for k in ("above", "sums"))),

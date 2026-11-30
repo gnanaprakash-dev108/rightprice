@@ -8,6 +8,112 @@ As of 30 November 2026 (UI package C: phones and offline, below). As of 27 Novem
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
 
+### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
+
+From two cold UI reviews of the running app with GP's real data. No costing number or rate changed.
+- **Trust flag on every Right cost row** (`rules/rightcost.py` `trust`): "Firm", or "Tool unsure: <why>" from the brief's
+  own reasons (placeholder rates, a type it fits poorly or has too few purchases of, an order size outside the cost's band),
+  a placeholder that could change the advice (`brief()["ask_first"]`), a quote far below should-cost, or a Fab group whose
+  cheapest purchase in the last 12 months (on 3 or more orders) is at least `GROUP_FAR` = 1.5 times the should-cost
+  (F326LRWB6961: should-cost Rs 135, its group's 12 purchases Rs 278 to 287). 1.5 was the build session's choice; GP
+  asked to keep it as a setting (see the second round below). A "Tool sure?" column and the cards show it; the
+  default sort is "Push on firm verdicts first"; the rupee sort puts unsure rows after firm ones ("firm and unsure
+  together" is offered); a saved search "Firm verdicts only"; the Excel has the column. Supplier pages count money above
+  the range and above should-cost on Push rows only where firm, the unsure Push rows apart (`push_unsure`,
+  `above_range_unsure`); the suppliers' list ranks by the firm figure; the Dashboard's quote alerts keep a placeholder
+  that could change the advice apart (`above_unsure_money`).
+- **Cheapest regular mill** (`rules/fab_groups.py` `benchmark`): on the group page and the price popup, beside GP's usual
+  range (unchanged): the cheapest mill with purchases on 3 or more orders in the period, each mill's median against it,
+  and what the other mills' metres would have cost less at its median, said to be an upper bound (capacity, colour,
+  timing, order size ignored). Fab-1993: Arama Tessile Rs 174; Krishna Alkali +38.5% against it (0.0% against the
+  group); Rs 32,30,350 in all.
+- **Forecast and Budget with no training**: "No forecast yet — no model has been trained", Train now for an admin, no
+  figure ahead and no interval; Budget gives no predicted cost. After a training a yarn no model beat "price stays as
+  today" for says "No better than today's price: shown flat" in the main text. Budget says when the previous month equals
+  today only because no dated yarn rate (or series) reaches it.
+- **Status and remarks on the server** (`db/009_item_status.sql`, `store.py` `read_items`/`change_items`/`read_item_log`,
+  `rules/items.py`, `/api/item-status`): files (`item_status.json`, copied in at a move, exported back), SQLite and
+  PostgreSQL; who and when kept, every change logged (the Log tab). Changing them needs "Record and remove negotiation
+  steps" (Viewers no longer can). A browser's own earlier values are moved in once on opening Right cost, never over a
+  value the server holds (those are listed and the browser keeps its copy as `rc-edits-moved`).
+- Checks: `check_server.py` `package_b_checks` and an upgraded-database migration check in `store_checks`;
+  `check_browser.py` "Package B" checks. **Not yet run: a cold review of these screens (rule 7), and the PostgreSQL
+  checks (GitHub's job runs them).**
+
+### UI package B, second round (30 Nov 2026, same branch, after main's UI package A was merged in)
+
+- **Merged main (package A, pull request 39)** into the branch (a merge, no rebase). Conflicts kept both: "Tool sure?" sits in
+  A's money-first default columns right after the verdict; the badge is on A's cards and beside the title of a fabric's
+  page; the default sort "Push on firm verdicts first" is in A's sort control (with "Gap Rs (total, firm first)", "...firm and
+  unsure together" and "Gap % (any verdict)"); the supplier page's rupees are summed unrounded (A) and split firm/unsure
+  (B); the price popup keeps A's "Fab group price range" and B's cheapest-regular-mill tile. A's range names are in B's text.
+- **GP's decisions of 30 Nov:** (a) the thresholds are settings ("keep all as in setting"): `rules/app_settings.py`,
+  `store.py` `read_settings`/`change_settings`/`read_setting_log` (files: `app_settings.json`, copied in and exported like
+  the rest; databases: `db/010_app_settings.sql`), `/api/app-settings` (read with Prices, changed with "Edit rates": an
+  admin or a rates editor), shown and edited on Prices > Calculation settings with who and when and a log. Defaults as built:
+  1.5 times on 3 orders; (b) the new rule "Over 30%, under 3 buys": more than `trust_gap_pct` (30) % above should-cost and
+  its Fab group with fewer than `trust_gap_purchases` (3) purchases in the last 12 months -> "Tool unsure: few purchases
+  behind a large gap" (the reasons name the figures and the settings). The rows of no Fab group are not judged by it. (c)
+  Viewers still cannot change status and remarks.
+- **On GP's data:** the rule marks 43 purchase-order rows (21 of them Push rows with no other reason), the review's
+  Rajapalayam 2/80s and 2/100s rows among them. Rajapalayam: firm Rs 22,51,533 on 26 Push before, **Rs 6,14,283 on 20 Push**
+  now, with Rs 35,45,535 on 16 unsure Push apart. Arvind: firm Rs 34,55,135 on 55 before, **Rs 28,70,671 on 51** now, Rs
+  23,40,249 on 18 unsure apart; the same on the Suppliers tab, the supplier page and the Dashboard.
+- **The cold review of 25aefd6, fixed:** the Dashboard's "Which suppliers are above should-cost?" gives the five mills'
+  firm rupees above the range on purchases with the unsure apart (from `/api/suppliers`' new `bought_*` fields, now read
+  with the Dashboard's permission), and the median sentence no longer contradicts it; the Suppliers tab shows "Push, firm",
+  "Rs paid above range (Push, firm)" and "Push, tool unsure: fabrics, Rs above range (apart)", all sortable, equal to the
+  supplier page; the Log tab shows each change once (the browser's own copy of a change is marked as one the server holds),
+  "unknown user" where no one is named, times as "30 Nov 2026 at 06:13"; Fab group pages warn when the cheapest regular
+  mill is 15% or more below the tool's should-cost (Fab-1993: Arama Tessile Rs 174, -25.3% against Rs 233.05; the popup
+  too), the Outliers (ZLOI) cell is a count with "show", and the long ZLOI and other-lines lists are folded (Fab-1993's
+  "By mill" from 10,566 px to 489 px); the Fab group search finds Fab-1993's rows (A's); Budget's "With the mill cost sheets"
+  says the real reason, a change of either month works the figures out again; the forecast's caveat no longer says "none
+  passes today"; the popup's grey dots name the codes actually bought.
+- Checks added: `check_server.py` package B (the settings and their defaults, refusals, a change with who/when and the flag
+  following it, the new rule on made-up rows and on the data, the suppliers' list bought figures equal to the supplier page,
+  db/010 on an upgraded database); `check_browser.py` (the Log tab without duplicates and with the date form, the Suppliers
+  tab's firm/unsure columns against the supplier page, the settings card); the assistant's tool `set_trust_settings` (mirrors POST /api/app-settings). **Not yet run: a cold review of this round
+  (rule 7); PostgreSQL checks (GitHub's job).**
+
+### UI package B, third round: the second cold review of 5a4fdf6 (30 Nov 2026)
+
+- **HIGH, a new trust reason** (`rules/rightcost.py` `printed_unpriced`): a row whose pattern or description says print but
+  whose costing has no printing (not the Printed route, no print method) is "Tool unsure: printed cloth costed without
+  printing". The costing is left as it is (costing print-pattern rows on the Printed route would be a costing change: GP's
+  word first). On GP's data 149 purchase-order rows carry the reason (134 Piece Dyed, 15 Yarn Dyed); 19 became unsure by it
+  alone, 12 of them Arvind's Push rows (F327ASS810945, +48.3%, among them), so their questions leave the supplier page.
+  **Arvind: firm Rs 23,62,754 on 39 Push, unsure apart Rs 28,48,166 on 30. Rajapalayam unchanged: firm Rs 6,14,283 on 20,
+  unsure Rs 35,45,535 on 16.**
+- Benchmark copy leads with "Up to Rs … (an upper bound)", the warnings above it; a group whose median paid is 15% or more
+  below should-cost is warned whatever its number of mills (Fab-0456, one mill, −30.8%), on the group page and the popup.
+- Phone cards: an unsure row's gap is "Gap Rs (total)", not "Overpaid" in red; the badge wraps.
+- Who: off Azure there is no sign-in (`/api/me` says signed_in false), so the Log and the Item tab say "(not signed in)";
+  on Azure the record uses `access.identity`, the same header as every other record and the permission check.
+- Dashboard: every mill with firm or unsure rupees above the range is listed (not five); the median sentence says its
+  "fits poorly" list is about the median, and that the mill's firm Push rows are still counted above (Geervani). While the
+  verdicts are worked out after a start it says so, with the seconds waited.
+- Supplier page: the second "unsure" is now "Ask break-up, above range". Group page: says Right cost lists only the pilot's
+  1,696 purchase-order fabrics (why F326ASS810218 of Fab-1993 is not there); "Codes moved since" folded; the table by mill
+  fits at 1280 px ("ZLOI lines"). Fab groups list: "Purchases (all dates)". Exchange rates' "Rates in force" fits at 1280.
+  The duplicated "Default" saved search is gone (a merge slip, which had also dropped "Above the range against
+  should-cost": restored). Plainer words for the group range's middle half and the order size slab.
+- **GitHub's checks on 5a4fdf6 failed in the PostgreSQL move proof**: the SQLite and PostgreSQL moves ran side by side on
+  one data folder; the app leaves a note of the move and by design refuses a second, empty database for a moved folder, so
+  the two raced for the note and PostgreSQL lost (then everything after it, written out of an empty database, differed).
+  Each database now takes its own copy of the folder (`check_server.py` 2b). The move proof now also sets two app settings
+  and checks they come in with who and their log, and the write-out gives the same answers. Run here with PostgreSQL
+  (port 54329, RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1): ALL OK on files, SQLite and PostgreSQL.
+- **Left:** the Prices section's row of page tabs is 41 px wider than 1280 px (it scrolls); it is the shell's navigation, left
+  to its owner. Rule 7: this round not yet cold-reviewed.
+- **On main (package C) merged in: a tap beside the phone's sheet decided by the finger's position** (GP approved on 30 Nov
+  2026, as his Mailhub app does it). Chromium retargets a touch on the dimmed strip just outside the sheet onto the sheet,
+  so `web/rightcost.js`'s phone `pointerdown` took it as inside and the sheet stayed open (B's card order exposed it on the
+  iPhone SE). It now counts a touch as on the sheet, or on the side panel, only if `clientX`/`clientY` lies inside its box;
+  phones only, the computer's side panel unchanged, the click still swallowed. `check_browser.py` taps the strip 4 px left
+  of and below the sheet (Prices and the account's menu, iPhone SE and iPhone 13 on its side), for real and as a touch
+  aimed at the sheet's own link: the sheet folds and nothing opens.
+
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
 
 GP asked what should have been done differently, then asked for it to be done. The agreed plan is a new foundation

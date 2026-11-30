@@ -682,6 +682,7 @@ def main():
               added.get("added") == 2 and len(c.get("/api/table/Market_Yarn").json()["rows"]) == m0 + 2)
         check("Empty review refused", c.post("/api/intake/add", json={"rows": [[None] * 6]}).status_code == 400)
         check("Unknown file type refused", c.post("/api/intake/file", files={"file": ("x.exe", io.BytesIO(b"x"))}).status_code == 400)
+        package_b_checks(c, check, "before")    # UI package B: the trust flag, status and remarks on the server, the forecast untrained
         stage5 = dated_checks(c, check)         # (called first: `ok &= f()` would read ok before f could clear it)
         ok &= stage5
         stage6 = forecast_checks(c, check)      # stage 6: the yarn forecast and the budget view
@@ -692,8 +693,221 @@ def main():
         every_line_checks(c, check)     # every row of a purchase file stored (GP, 28 Nov 2026)
         every_line_extra_checks(c, check)   # GP's decisions on the stored lines: order types, units, imports and exchange rates, the list
         upgrade_checks(c, check)        # a history read before every line was stored (the live site's): read again with every line
+        package_b_checks(c, check, "after")     # UI package B on the purchase history: the trust flag's group test, the cheapest regular mill
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
+
+
+# ===================================================================== UI package B: numbers that could mislead a buyer
+def package_b_checks(c, check, when):
+    """The cold UI reviews of 30 Nov 2026. "before" (the list and the pilot's purchase orders, no training yet): each row's
+    trust flag and the rule behind it, the supplier page's money split by it, each fabric's status and remarks kept on the
+    server (who, when, the browser's own values moved in once, never over the server's), the forecast and Budget with no
+    training. "after" (the purchase history loaded, a forecast trained): the Fab group test of the trust flag, the cheapest
+    regular mill and the saving at its median, a yarn shown flat said so."""
+    from rules import rightcost, fab_groups, app_settings, access
+    from rules import forecast as fr
+    import store
+    k = f"[{STORE}] Package B:"
+    db = STORE != "files"
+    if when == "before":
+        # ---- the trust flag: the rule on made-up rows
+        row = {"band": "Push", "price": 300.0, "should": 150.0, "why_unsure": [], "fab_group": "Fab-9"}
+        t_firm = rightcost.trust(row)
+        t_group = rightcost.trust(row, {"purchases": 5, "orders": 3, "low": 225.0, "high": 240.0})
+        t_near = rightcost.trust(row, {"purchases": 5, "orders": 3, "low": 224.99, "high": 240.0})
+        t_few = rightcost.trust(row, {"purchases": 2, "orders": 2, "low": 260.0, "high": 270.0})
+        t_ph = rightcost.trust(dict(row, band="Ask break-up", why_unsure=["placeholder rates are used for Finishing, and 31% of the price rests on them"]))
+        t_ask = rightcost.trust(dict(row, ask_first=True))
+        check(f"{k} the trust flag: Firm on a sure verdict; Tool unsure on placeholder rates, a placeholder that could change the advice, or a Fab group "
+              f"whose cheapest purchase (on {app_settings.DEFAULTS['trust_group_orders']} or more orders) is {app_settings.DEFAULTS['trust_group_far']} times the should-cost or more; none without a verdict",
+              t_firm["level"] == "firm" and t_firm["label"] == "Firm" and t_group["level"] == "unsure" and "Fab group" in t_group["label"]
+              and "Rs 225.00 to Rs 240.00" in t_group["reasons"][0] and t_near["level"] == "firm" and t_few["level"] == "firm"
+              and t_ph["label"] == "Tool unsure: placeholder rates" and t_ask["level"] == "unsure" and "ask the mill" in t_ask["reasons"][0]
+              and rightcost.trust(dict(row, band="No price", price=None)) is None and rightcost.trust(dict(row, band="Working it out")) is None,
+              str([t_firm, t_group, t_near, t_ph, t_ask])[:400])
+        # ---- the thresholds are settings (GP, 30 Nov 2026: "keep all as in setting"), with the defaults as built
+        sv = c.get("/api/app-settings").json()
+        by_name = {x["name"]: x for x in sv["settings"]}
+        check(f"{k} the trust flag's thresholds are settings with the defaults as built (1.5 times on 3 orders; more than 30% above on fewer than 3 purchases), "
+              "never changed yet, changed by an admin or a rates editor",
+              app_settings.DEFAULTS == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30.0, "trust_gap_purchases": 3}
+              and app_settings.values() == app_settings.DEFAULTS and set(by_name) == set(app_settings.DEFAULTS)
+              and all(x["value"] == x["default"] and x["at"] is None for x in sv["settings"]) and sv["who_may"] == "do:edit_rates"
+              and access.ROUTES["POST /api/app-settings"] == "do:edit_rates", str(sv)[:300])
+        # ---- the new rule (GP's choice "Over 30%, under 3 buys"), on made-up rows
+        g2 = {"purchases": 2, "orders": 2, "low": 200.0, "high": 210.0}
+        t31, t30 = rightcost.trust(dict(row, gap_pct=31.0), g2), rightcost.trust(dict(row, gap_pct=30.0), g2)
+        t3buys = rightcost.trust(dict(row, gap_pct=31.0), {"purchases": 3, "orders": 2, "low": 200.0, "high": 210.0})
+        t_none = rightcost.trust(dict(row, gap_pct=150.5), None)
+        t_nogroup = rightcost.trust(dict(row, gap_pct=150.5, fab_group=None), None)
+        check(f"{k} a price more than 30% above should-cost whose Fab group has fewer than 3 purchases in the last 12 months is 'Tool unsure: few purchases "
+              "behind a large gap', saying the figures and the settings; at 30% or on 3 purchases it is Firm; a row in no Fab group is not judged by it",
+              t31["label"] == "Tool unsure: few purchases behind a large gap" and "31.0% above should-cost" in t31["reasons"][0] and "only 2 purchases" in t31["reasons"][0]
+              and "more than 30% above, on fewer than 3 purchases" in t31["reasons"][0] and t30["level"] == "firm" and t3buys["level"] == "firm"
+              and t_none["level"] == "unsure" and "only 0 purchases" in t_none["reasons"][0] and t_nogroup["level"] == "firm", str([t31, t30, t3buys, t_none])[:500])
+        # ---- printed cloth costed without printing (the second review of package B): flagged, the costing left as it is
+        pr_row = dict(row, gap_pct=48.3, route="Piece Dyed", pattern="Print", description="100%Cotton 50x24 / 144x64 Plain", choices={"Pattern": "Print"})
+        t_pr = rightcost.trust(pr_row, {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_prd = rightcost.trust(dict(pr_row, route="Printed"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_prm = rightcost.trust(dict(pr_row, route="Yarn Dyed", choices={"Print method": "Rotary"}), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_prn = rightcost.trust(dict(pr_row, route="Yarn Dyed", pattern="Stripe", choices={"Print method": "Not selected"}), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_desc = rightcost.trust(dict(pr_row, pattern="", description="Printed poplin"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        check(f"{k} a cloth whose pattern or description says print, costed with no printing (not the Printed route, no print method), is 'Tool unsure: "
+              "printed cloth costed without printing'; on the Printed route, with a print method, or with no print in its pattern or description it is not",
+              t_pr["label"] == "Tool unsure: printed cloth costed without printing" and "no printing step" in t_pr["reasons"][0]
+              and t_prd["level"] == "firm" and t_prm["level"] == "firm" and t_prn["level"] == "firm" and t_desc["level"] == "unsure", str([t_pr, t_prd, t_prm, t_prn])[:400])
+        gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+        bad_s = [c.post("/api/app-settings", json=j, headers=gp_h).status_code for j in ({"values": {"trust_gap_pct": 0}}, {"values": {"trust_gap_purchases": 2.5}},
+                                                                                         {"values": {"nonsense": 1}}, {"values": {}})]
+        ch = c.post("/api/app-settings", json={"values": {"trust_gap_pct": 50, "trust_group_far": 1.4}}, headers=gp_h)
+        after = {x["name"]: x for x in ch.json()["settings"]} if ch.status_code == 200 else {}
+        t31b, t60 = rightcost.trust(dict(row, gap_pct=31.0), g2), rightcost.trust(dict(row, gap_pct=60.0), g2)
+        t_g14 = rightcost.trust(row, {"purchases": 5, "orders": 3, "low": 210.0, "high": 240.0})
+        log_s = ch.json()["log"] if ch.status_code == 200 else []
+        back = c.post("/api/app-settings", json={"values": {"trust_gap_pct": 30, "trust_group_far": 1.5}}, headers=gp_h)
+        check(f"{k} a setting out of its limits, not a whole number where one is needed, unknown, or nothing is refused; a change is kept with who and when, "
+              "logged, and the trust flag follows it at once (and back)",
+              bad_s == [400, 400, 400, 400] and ch.status_code == 200 and after["trust_gap_pct"]["value"] == 50.0 and after["trust_gap_pct"]["by"] == "gp@example.com"
+              and after["trust_gap_pct"]["at"][:4] == str(_dt.date.today().year) and t31b["level"] == "firm" and t60["level"] == "unsure"
+              and "more than 50% above" in t60["reasons"][0] and t_g14["level"] == "unsure" and "1.4 times" in t_g14["reasons"][0]
+              and {(e["name"], e["old"], e["new"], e["by"]) for e in log_s} == {("trust_gap_pct", None, 50.0, "gp@example.com"), ("trust_group_far", None, 1.4, "gp@example.com")}
+              and back.status_code == 200 and app_settings.values() == app_settings.DEFAULTS
+              and len(store.get().read_setting_log()) == 4, str([bad_s, ch.text[:200], log_s]))
+        d = _ready_costs(c)
+        rows = [r for r in d["rows"] if r["band"] not in rightcost.NO_TRUST and r.get("price") is not None and r.get("should") is not None]
+        sure = lambda r: r["band"] in ("Push", "Fair", "Below") and not r.get("why_unsure") and not r.get("ask_first")
+        check(f"{k} every Right cost row with a verdict carries the trust flag: an unsure verdict (Ask break-up, Check quote) is never Firm, and each "
+              "Firm row has no reason against it", rows and all(r.get("trust") for r in rows)
+              and all((r["trust"]["level"] == "firm") == (sure(r) and not set(r["trust"]["short"]) & {"its Fab group always paid far more", "few purchases behind a large gap", "printed cloth costed without printing"}) for r in rows)
+              and all(r["trust"]["level"] == "unsure" for r in rows if str(r["band"]).startswith("Ask break-up") or r["band"] == "Check quote")
+              and all(r.get("trust") is None for r in d["rows"] if r["band"] in rightcost.NO_TRUST),
+              str([(r["code"], r["band"], r.get("trust")) for r in rows if not r.get("trust")][:3]))
+        prn = [r for r in rows if rightcost.printed_unpriced(r)]
+        check(f"{k} every row of print costed without printing is marked so ({len(prn)} here), and no other row",
+              all(("printed cloth costed without printing" in r["trust"]["short"]) == rightcost.printed_unpriced(r) for r in rows), str([r["code"] for r in prn][:5]))
+        # ---- the supplier page: the money above the range counts only verdicts the tool is sure of; the unsure Push rows apart
+        sups = c.get("/api/suppliers").json()["suppliers"]
+        good_s, seen_s = True, 0
+        for sp_ in sups[:6]:
+            pg = c.get("/api/supplier", params={"mill": sp_["name"]}).json()
+            for side in ("bought", "quoted"):
+                S = pg[side]
+                live = [r for r in S["rows"] if not r.get("duplicate_of") and r.get("tracked") != "Agreed"]
+                firm_ = [r for r in live if r["band"] == "Push" and (r.get("trust") or {}).get("level") == "firm"]
+                unsure_ = [r for r in live if r["band"] == "Push" and (r.get("trust") or {}).get("level") != "firm"]
+                seen_s += len(firm_) + len(unsure_)
+                good_s &= (all(r["above_range"] == 0 for r in unsure_) and all(r.get("above_range_unsure", 0) == 0 for r in firm_)
+                           # summed unrounded and rounded once (UI package A): within a rupee a row of the rows' own roundings
+                           and abs(S["above_range"] - sum(r["above_range"] for r in live)) <= max(1, len(live)) and S["push_unsure"] == len(unsure_)
+                           and abs(S["above_range_unsure"] - sum(r["above_range_unsure"] for r in live)) <= max(1, len(live))
+                           and S["push_excess"] == round(sum(r["excess"] or 0 for r in firm_)) and S["push_unsure_excess"] == round(sum(r["excess"] or 0 for r in unsure_)))
+        check(f"{k} supplier pages: the money above the range against should-cost and above should-cost on Push rows counts only verdicts the tool is sure of; the "
+              "unsure Push rows are counted apart (never added in), on both sides, and the suppliers' list ranks by the firm figure",
+              good_s and seen_s > 0 and [s_["above_range"] for s_ in sups] == sorted((s_["above_range"] for s_ in sups), reverse=True)
+              and all("above_range_unsure" in s_ and "push_unsure" in s_ for s_ in sups), str(sups[:2]))
+        # ---- the purchases' firm and unsure figures of the suppliers' list (the Dashboard, the Suppliers tab) are the supplier page's own
+        good_t, seen_t = True, 0
+        for sp_ in sups[:8]:
+            pg = c.get("/api/supplier", params={"mill": sp_["key"]}).json()["bought"]
+            fp_ = (pg["counts"].get("Push") or 0) - pg["push_unsure"]
+            seen_t += fp_ + pg["push_unsure"]
+            good_t &= (sp_["bought_push"] == fp_ and sp_["bought_above_range"] == pg["above_range"]
+                       and sp_["bought_push_unsure"] == pg["push_unsure"] and sp_["bought_above_range_unsure"] == pg["above_range_unsure"])
+        check(f"{k} the suppliers' list gives each mill's purchases apart: firm Push fabrics and rupees above the range, the unsure ones apart, each equal to "
+              "the supplier page's own figure", good_t and seen_t > 0, str([(s_["name"], s_["bought_push"], s_["bought_above_range"], s_["bought_push_unsure"]) for s_ in sups[:3]]))
+        dl = c.post("/api/costs/download", json={"keys": [f"{r['source']}|{r.get('id') or r['code']}" for r in rows[:5]]})
+        import pandas as pd
+        xl = pd.read_excel(io.BytesIO(dl.content))
+        check(f"{k} Right cost's Excel says whether the tool is sure of each row", "Is the tool sure" in xl.columns
+              and list(xl["Is the tool sure"].str.split(";").str[0]) == [r["trust"]["label"] for r in rows[:5]], str(list(xl.columns)))
+        # ---- each fabric's status and remarks, on the server
+        a_, b_ = [f"Purchase orders|{r['code']}" for r in rows[:2]] if len(rows) >= 2 else ["Purchase orders|A", "Purchase orders|B"]
+        gp = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+        r1 = c.post("/api/item-status", json={"changes": {a_: {"status": "To negotiate", "remarks": "ask for the break-up"}}}, headers=gp)
+        r2 = c.post("/api/item-status", json={"changes": {a_: {"status": "In negotiation"}}}, headers={"X-MS-CLIENT-PRINCIPAL-NAME": "buyer@example.com"})
+        moved = c.post("/api/item-status", json={"from_browser": True, "changes": {a_: {"status": "Dropped", "remarks": "an old note"},
+                                                                                  b_: {"status": "Agreed", "remarks": "from my browser"}, "Fabric list|x9": {"status": "", "remarks": ""}}}, headers=gp).json()
+        now = c.get("/api/item-status").json()["items"]
+        log_a = c.get("/api/item-status/log", params={"key": a_}).json()["log"]
+        log_b = c.get("/api/item-status/log", params={"key": b_}).json()["log"]
+        check(f"{k} status and remarks are kept on the server for everyone: a field left out keeps its value, who and when are recorded, and every change is logged",
+              r1.status_code == 200 and r2.status_code == 200 and now[a_]["status"] == "In negotiation" and now[a_]["remarks"] == "ask for the break-up"
+              and now[a_]["by"] == "buyer@example.com" and now[a_]["at"][:4] == str(_dt.date.today().year)
+              and [(e["status"], e["by"], e["how"]) for e in log_a] == [("In negotiation", "buyer@example.com", "typed"), ("To negotiate", "gp@example.com", "typed")],
+              str([now.get(a_), log_a]))
+        check(f"{k} a browser's own status and remarks are moved to the server once: a fabric the server holds nothing for takes them; one it holds keeps the server's (listed as kept); an empty one is not moved",
+              moved["changed"] == [b_] and moved["kept"] == [a_] and now[b_]["remarks"] == "from my browser" and now[a_]["status"] == "In negotiation"
+              and "Fabric list|x9" not in now and [e["how"] for e in log_b] == ["moved from a browser"], str(moved)[:300])
+        same = c.post("/api/item-status", json={"changes": {a_: {"status": "In negotiation"}}}).json()
+        bad = [c.post("/api/item-status", json=j).status_code for j in ({"changes": {a_: {"status": "Maybe"}}}, {"changes": {"not a key": {"status": "Agreed"}}},
+                                                                         {"changes": {}}, {"changes": {a_: {"remarks": "x" * 1001}}})]
+        check(f"{k} a status not on the list, a fabric not named as Right cost names it, nothing to change or a remark too long are refused; the same value again records nothing",
+              bad == [400, 400, 400, 400] and same["changed"] == [] and len(c.get("/api/item-status/log", params={"key": a_}).json()["log"]) == 2
+              and c.get("/api/item-status/log", params={"key": "x"}).status_code == 400, str(bad))
+        c.post("/api/item-status", json={"changes": {a_: {"status": "", "remarks": ""}, b_: {"status": "", "remarks": ""}}})
+        # ---- the forecast and Budget before any training: no figure ahead, said plainly
+        if db and c.get("/api/forecast/status").json()["runs"] == []:
+            fp = c.get("/api/forecast").json()
+            po = next((r for r in d["rows"] if r["source"] == "Purchase orders" and r.get("choices") and r.get("warp")), None)
+            bud = c.post("/api/budget", json={"codes": [po["code"]]}).json() if po else {}
+            check(f"{k} with no training the Yarn forecast says 'No forecast yet: no model has been trained' and gives no figure ahead and no interval "
+                  "(every yarn's months ahead are blank, saying why)",
+                  fp["trained"] is False and fp["no_forecast"] == fr.NO_FORECAST and all(f["rate"] is None and f["lo"] is None and f["why"] == fr.NO_FORECAST
+                                                                                         for y in fp["yarns"] for f in y["forecast"]) and not any(y["flat"] for y in fp["yarns"]),
+                  str(fp["yarns"][0]["forecast"][:1]))
+            check(f"{k} with no training Budget gives no predicted cost (and says so), and says when the previous month is today's only for want of dated yarn rates",
+                  po and bud["no_forecast"] == fr.NO_FORECAST and bud["total"]["predicted"] is None and all(r["predicted"] is None and r["change_pct"] is None for r in bud["rows"])
+                  and bud["rows"][0]["rests_on"]["predicted"] == [fr.NO_FORECAST]
+                  and (bud["previous_note"] is not None) == bud["total"]["previous_is_today"]
+                  and all(r["previous_is_today"] == (abs(r["previous"] - r["current"]) < 0.005 and all("no dated rate of" in w for w in r["rests_on"]["previous"])) for r in bud["rows"]),
+                  str(bud.get("total")) + str(bud.get("previous_note")))
+        return
+    # ---- after: the purchase history and a training
+    if not db:
+        return
+    fp = c.get("/api/forecast").json()
+    if fp["trained"]:
+        flat = [y for y in fp["yarns"] if y["model"] == "naive" and y["today"] is not None]
+        check(f"{k} after a training, every yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat', its months ahead at today's rate",
+              flat and all(y["flat"] and y["flat_label"] == fr.FLAT_LABEL and all(f["rate"] in (y["today"], None) for f in y["forecast"]) for y in flat)
+              and all(not y["flat"] for y in fp["yarns"] if y["model"] != "naive") and fp["no_forecast"] is None, str([y["yarn"] for y in flat][:5]))
+    groups = c.get("/api/groups").json()["groups"]
+    pages = [c.get(f"/api/groups/{g['code']}").json() for g in sorted(groups, key=lambda g: -g["purchases"])[:25]]
+    good_b, many = True, 0
+    for pg in pages:
+        bought = [m for m in pg["mills"] if m["lines"]]
+        regular = [m for m in bought if m["orders"] >= fab_groups.BENCH_ORDERS]
+        b = pg["benchmark"]
+        if not regular:
+            good_b &= b["mill"] is None and all(m["vs_cheapest"] is None for m in pg["mills"])
+            continue
+        best = min(regular, key=lambda m: (m["median"], -m["metres"], m["name"]))
+        lines = [l for l in pg["lines"] if l["inside"]]
+        saving = {m["key"]: round(sum(max(0.0, l["price"] - best["median"]) * l["metres"] for l in lines if l["mill_key"] == m["key"]), 0) for m in bought if m["key"] != best["key"]}
+        many += len(bought) > 1
+        good_b &= (b["mill"] == best["name"] and b["median"] == best["median"] and b["min_orders"] == 3 and "upper bound" in b["caveat"]
+                   and all(abs(m["vs_cheapest"] - (m["median"] / best["median"] - 1) * 100) < 1e-9 for m in bought)
+                   and all(abs(m["saving"] - saving[m["key"]]) <= 1 for m in bought if m["key"] != best["key"])
+                   and abs(b["saving"] - sum(saving.values())) <= len(saving) and ("lower" in pg["range"] or not pg["range"]["enough"]))
+    check(f"{k} a Fab group's page names the cheapest regular mill (purchases on {fab_groups.BENCH_ORDERS} or more orders) as a benchmark, each mill's median against it, "
+          "and what the others' metres would have cost less at its median, said to be an upper bound; the usual range stays as GP's rule sets it",
+          good_b and pages and many > 0, f"{len(pages)} groups, {many} with more than one mill")
+    hist = next((c.get("/api/purchases/history", params={"code": f["code"]}).json() for pg in pages for f in pg["fabrics"][:1] if pg["benchmark"]["mill"]), None)
+    check(f"{k} the price popup carries its Fab group's benchmark", hist is not None and hist["group"]["benchmark"]["mill"] is not None, str((hist or {}).get("group", {}).get("benchmark")))
+    paid = fab_groups.prices_in_period()
+    d = _ready_costs(c)
+    grp_rows = [r for r in d["rows"] if r.get("trust") and r.get("fab_group") in paid]
+    cfg = app_settings.values()
+    far = lambda r: paid[r["fab_group"]]["orders"] >= cfg["trust_group_orders"] and paid[r["fab_group"]]["low"] >= cfg["trust_group_far"] * r["should"]
+    check(f"{k} a purchase order whose Fab group's every purchase in the last 12 months was {cfg['trust_group_far']} times its should-cost or more is marked Tool unsure, saying so",
+          grp_rows and all(far(r) == ("its Fab group always paid far more" in r["trust"]["short"]) for r in grp_rows),
+          f"{sum(1 for r in grp_rows if far(r))} of {len(grp_rows)}")
+    fewr = lambda r: r["gap_pct"] > cfg["trust_gap_pct"] and (paid.get(r["fab_group"]) or {}).get("purchases", 0) < cfg["trust_gap_purchases"]
+    po_g = [r for r in d["rows"] if r.get("trust") and r.get("fab_group") and r.get("gap_pct") is not None]
+    check(f"{k} a purchase order more than {cfg['trust_gap_pct']:g}% above should-cost whose Fab group has fewer than {cfg['trust_gap_purchases']} purchases in "
+          "the last 12 months is marked 'few purchases behind a large gap', and no other", po_g and all(fewr(r) == ("few purchases behind a large gap" in r["trust"]["short"]) for r in po_g),
+          f"{sum(1 for r in po_g if fewr(r))} of {len(po_g)}")
 
 
 # ===================================================================== stage 2: purchase history and Fab groups
@@ -3849,7 +4063,7 @@ def assistant_checks():
                   "intake_add_dated_rates": "POST /api/intake/add-dated", "upload_to_fabric_list": "POST /api/list/upload",
                   "add_fabric_to_list": "POST /api/list/add", "remove_fabric_list_rows": "POST /api/list/remove",
                   "upload_mill_cost_sheet": "POST /api/costsheet/upload", "remove_mill_cost_sheet_rows": "POST /api/costsheet/remove",
-                  "apply_cost_sheet_drafts": "POST /api/costsheet/apply", "mark_alerts_seen": "POST /api/alerts/seen",
+                  "apply_cost_sheet_drafts": "POST /api/costsheet/apply", "mark_alerts_seen": "POST /api/alerts/seen", "set_fabric_status": "POST /api/item-status", "set_trust_settings": "POST /api/app-settings",
                   "draft_message_to_mill": "POST /api/draft", "remove_tracker_step": "POST /api/negotiations/remove",
                   "add_person": "POST /api/users/add", "change_person": "POST /api/users/change",
                   "change_role_permissions": "POST /api/users/permissions",
@@ -4431,6 +4645,23 @@ def assistant_checks():
               "Not an alert now" in unknown_a.get("error", "") and "Already marked seen" in twice_a.get("error", "") and "nothing to bring back" in back_live.get("error", "")
               and seen() == {}, f"{unknown_a} {twice_a} {back_live}"[:300])
 
+        # each fabric's status and remarks (UI package B): set through the tool as the Item tab sets them, recorded as "AI assistant"
+        st_key = f"Fabric list|{aid}"
+        st1 = call("set_fabric_status", key=st_key, status="To negotiate", remarks="asked by the assistant")
+        st_web = web("GET", "/api/item-status").json()["items"].get(st_key) or {}
+        st_bad, st_none = call("set_fabric_status", key=st_key, status="Maybe"), call("set_fabric_status", key="Fabric list|nope", status="Agreed")
+        check(tag + "set_fabric_status sets a fabric's status and remarks for everyone, recorded as \"AI assistant\"; a status not on the list or an unknown fabric is refused",
+              st1.get("done") == "changed" and st_web.get("status") == "To negotiate" and st_web.get("by") == AI and "is not a status" in st_bad.get("error", "")
+              and "No fabric" in st_none.get("error", ""), f"{st1} {st_web} {st_bad}"[:300])
+        # the trust flag's thresholds (UI package B, second round): changed through the tool as the settings page changes them
+        ts1 = call("set_trust_settings", values={"trust_gap_pct": 45})
+        ts_web = {x["name"]: x for x in web("GET", "/api/app-settings").json()["settings"]}
+        ts_bad = call("set_trust_settings", values={"trust_gap_pct": -1})
+        call("set_trust_settings", values={"trust_gap_pct": 30})
+        check(tag + "set_trust_settings changes a \"Tool unsure\" threshold as the settings page does, recorded as \"AI assistant\"; a value out of its limits is refused",
+              ts1.get("now", {}).get("trust_gap_pct") == 45.0 and ts_web["trust_gap_pct"]["value"] == 45.0 and ts_web["trust_gap_pct"]["by"] == AI
+              and "trust_gap_pct" in ts_bad.get("error", ""), f"{ts1} {ts_bad}"[:300])
+
         # a negotiation step removed, whoever recorded it
         key3 = f"Fabric list|{fw_['id']}"
         web("POST", "/api/negotiations/event", json={"key": key3, "kind": "Mill's quote", "price": 240, "date": today, "code": "AI-3", "supplier": "Check Mills"})
@@ -4832,6 +5063,14 @@ def build(c):
     buf = io.BytesIO()
     pd.concat([cs, cs2]).to_excel(buf, index=False)
     assert c.post("/api/costsheet/upload", files={"file": ("cost sheets.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
+    # each fabric's status and remarks (kept on the server: item_status.json on the files), one changed twice, one moved from a browser
+    who = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+    assert c.post("/api/item-status", json={"changes": {k1: {"status": "To negotiate", "remarks": "ask for the break-up"}}}, headers=who).status_code == 200
+    assert c.post("/api/item-status", json={"changes": {k1: {"status": "Agreed"}, kp: {"status": "In negotiation", "remarks": "Rs 3 off agreed"}}}).status_code == 200
+    assert c.post("/api/item-status", json={"from_browser": True, "changes": {k2: {"status": "Dropped", "remarks": "from a browser"}, k1: {"status": "Dropped"}}}).json()["kept"] == [k1]
+    # the trust flag's thresholds (app_settings.json on the files), one changed twice, so the move and the write-out carry them and their log
+    assert c.post("/api/app-settings", json={"values": {"trust_gap_pct": 40, "trust_group_far": 1.6}}, headers=who).status_code == 200
+    assert c.post("/api/app-settings", json={"values": {"trust_gap_pct": 35}}).status_code == 200
 
 
 def dump(c):
@@ -4859,6 +5098,9 @@ def dump(c):
     keys = [f"{r['source']}|{r.get('id') or r['code']}" for r in out["costs"]["rows"] if r["source"] == "Fabric list"]
     keys += [f"{r['source']}|{r['code']}" for r in out["costs"]["rows"] if r["source"] == "Purchase orders"][:40]
     out["Right cost download"] = pd.read_excel(io.BytesIO(c.post("/api/costs/download", json={"keys": keys}).content)).to_json()
+    out["item status"] = c.get("/api/item-status").json()
+    out["item status changes"] = {k: c.get("/api/item-status/log", params={"key": k}).json() for k in sorted(out["item status"]["items"])}
+    out["app settings"] = c.get("/api/app-settings").json()
     out["store"] = c.get("/api/store").json()
     return out
 
@@ -5142,6 +5384,36 @@ def store_checks(check, kinds, fresh, pg_url=None):
         b = s.read_seen()
         s.change_seen(restore=True)
         check(f"[{kind}] Alerts seen, one brought back, all brought back", b == {"b"} and s.read_seen() == set())
+        # an upgraded database (UI package B): one made before db/009_item_status.sql, with work in it, gets the new tables at
+        # its next start and keeps what it held; status and remarks then work on it
+        up_url, up_folder = fresh(kind), tempfile.mkdtemp(prefix="rightprice-up-")
+        u = store.SqlStore(up_url, folder=up_folder)
+        u.add_step("Fabric list|7", {"code": "Q-7"}, {"id": "u1", "at": "2026-11-29T10:00:00", "date": "2026-11-29", "kind": "Mill's quote",
+                                                     "price": 210.0, "note": "", "by": "GP"})
+        with u.tx(write="migrate") as c_:          # back to how a database made before db/009_item_status.sql is
+            c_.run("DROP TABLE item_status_change")
+            c_.run("DROP TABLE item_status")
+            c_.run("DELETE FROM schema_migration WHERE name = '009_item_status.sql'")
+            c_.run("DELETE FROM store_state WHERE kind = 'items'")
+            c_.run("DROP TABLE app_setting_change")     # and before db/010_app_settings.sql
+            c_.run("DROP TABLE app_setting")
+            c_.run("DELETE FROM schema_migration WHERE name = '010_app_settings.sql'")
+            c_.run("DELETE FROM store_state WHERE kind = 'settings'")
+        had = (u._read(lambda c_: [r[0] for r in c_.all("SELECT name FROM schema_migration ORDER BY name")]), u.read_negotiations())
+        u._drop()
+        u2 = store.SqlStore(up_url, folder=up_folder)
+        names = u2._read(lambda c_: [r[0] for r in c_.all("SELECT name FROM schema_migration ORDER BY name")])
+        v0 = u2.version("items")
+        done_ = u2.change_items({"Fabric list|7": {"status": "To negotiate", "remarks": "after the upgrade"}}, who="gp@example.com")
+        set_ = u2.change_settings({"trust_gap_pct": 40.0}, who="gp@example.com")
+        check(f"[{kind}] An upgraded database (made before status and remarks were kept on the server, and before the app's settings) gets "
+              "db/009_item_status.sql and db/010_app_settings.sql at its next start, keeps what it held, and keeps status and remarks and a setting with who and when",
+              u.error is None and u2.error is None and "009_item_status.sql" not in had[0] and names == had[0] + ["009_item_status.sql", "010_app_settings.sql"]
+              and set_ == ["trust_gap_pct"] and u2.read_settings()["trust_gap_pct"]["value"] == 40.0 and u2.read_setting_log()[0]["by"] == "gp@example.com"
+              and u2.read_negotiations() == had[1] and done_ == (["Fabric list|7"], []) and u2.version("items") != v0
+              and u2.read_items()["Fabric list|7"]["by"] == "gp@example.com" and u2.read_item_log("Fabric list|7")[0]["how"] == "typed",
+              f"{u.error} {u2.error} {names} {had[0]}")
+        u2._drop()
         if kind == "postgres":
             import psycopg
             pid = s._read(lambda c: c.one("SELECT pg_backend_pid()")[0])
@@ -5283,7 +5555,13 @@ def _parent(pg):
         files_answers = json.load(f)
     # 2b. the same folder copied into each database at its first start, as the live app will do it
     targets = [("sqlite", sqlite_url("moved.db"))] + ([("postgres", pg.new())] if not pg.why else [])
-    moves = [(kind, url, _run(kind, "dump", data=folder, url=url, out=os.path.join(sp, f"{kind}.json"))) for kind, url in targets]
+    # each database takes its own copy of the folder: the app leaves a note of the move in the folder and, by design, refuses
+    # to copy the same folder into a second, empty database (the guard checked in store_checks). Run side by side on one
+    # folder, the two moves passed only while both read the folder before either wrote its note; on GitHub's run of 5a4fdf6
+    # the SQLite move wrote it first and PostgreSQL was refused. The last target (the one the checks below go on with) moves
+    # the folder itself; the others an exact copy of it, taken before any move
+    own = {kind: (folder if i == len(targets) - 1 else shutil.copytree(folder, os.path.join(sp, f"data-{kind}"))) for i, (kind, _) in enumerate(targets)}
+    moves = [(kind, url, _run(kind, "dump", data=own[kind], url=url, out=os.path.join(sp, f"{kind}.json"))) for kind, url in targets]
     n_costings = len(files_answers["costs"]["rows"])       # every purchase-order costing and every row of the list
     for kind, url, p in moves:
         good, _ = _finish(p, f"the folder copied into {kind}")
@@ -5308,6 +5586,14 @@ def _parent(pg):
               and moved["counts"]["rate versions"] >= 2,          # the dated copy of the rate edit came in as an earlier version
               "; ".join(copied.get("checked", {}).get("summary", [])))
         print("   " + "; ".join(copied.get("checked", {}).get("summary", [])))
+        check(f"Moved into {kind}: each fabric's status and remarks came in with their record of changes, checked",
+              "status and remarks: 3 fabrics, the same" in copied.get("checked", {}).get("summary", []) and len(ans["item status"]["items"]) == 3
+              and len(ans["item status changes"]) == 3, str(ans.get("item status"))[:300])
+        sv_ = {x["name"]: x for x in ans["app settings"]["settings"]}
+        check(f"Moved into {kind}: the app's settings came in with who set them and their record of changes, checked",
+              "app settings: 2 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
+              and sv_["trust_group_far"]["value"] == 1.6 and sv_["trust_group_far"]["by"] == "gp@example.com" and len(ans["app settings"]["log"]) == 3,
+              str(ans.get("app settings"))[:300])
     after = _hashes(folder)
     note = after.pop("moved_to_database.json", None)
     check("The files were only read: every file in the folder is byte for byte as before; the one added is the note of the move",

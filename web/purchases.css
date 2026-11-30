@@ -91,3 +91,9 @@
     --pband: rgba(31, 111, 74, .10); --pband-edge: rgba(31, 111, 74, .35); --text: #1f2421; --text2: #5c645f; --panel: #ffffff;
     color: #1f2421; background: #ffffff; }
 }
+
+/* the Fab group page's table by mill fits at 1280 px with its ZLOI column (second review of UI package B) */
+.millt th, .millt td { padding-left: 6px !important; padding-right: 6px !important; }
+
+/* the group page's folded lists: a summary is a 44 px target (UI package B on phones) */
+details.fold > summary { padding: 12px 0; line-height: 20px; cursor: pointer; }

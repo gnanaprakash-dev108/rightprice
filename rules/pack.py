@@ -102,7 +102,7 @@ def pack(options: dict = None):
         row = {"id": r["id"], "code": code, "description": desc, "supplier": r["supplier"], "quantity": qty,
                "quote": b["quote"], "should": b["should"], "gap": b["gap"], "gap_pct": b["gap_pct"], "stance": stance,
                "upper": b["settle_up_to"], "open_at": b["open_at"], "above_band": b["above_band"],
-               "at_stake": b["at_stake"], "weak": b["weak"], "caveats": b["caveats"],
+               "at_stake": b["at_stake"], "weak": b["weak"], "caveats": b["caveats"], "ask_first": b["ask_first"],
                "sums": r["sums"] or [], "own_price": own_price, "own_gap": own_gap,
                "own_at_stake": None if own_gap is None or qty is None else round(own_gap * qty),
                "notes": r["notes"], "mill": r["mill"], "inputs": r["inputs"], "from_mill": r["from_mill"]}

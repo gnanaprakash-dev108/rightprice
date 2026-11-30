@@ -44,15 +44,26 @@ def suppliers():
             continue                    # bought only on ZLOI orders: its page still lists them apart, it counts as no purchase
         out.append({"key": k, "name": _mill_names(rows)[0], "bought": len(po), "quoted": len(fl),
                     "push": sum(1 for r in rows if r["band"] == "Push" and not r.get("duplicate_of")),
+                    # the money above the range on Push rows the tool is sure of ranks the mills; the unsure rows' apart
+                    "push_unsure": sum(1 for r in rows if r["band"] == "Push" and not r.get("duplicate_of") and not rightcost.firm(r)),
                     "above_range": round(sum(_above_range(r) for r in po + fl)),
+                    "above_range_unsure": round(sum(_above_range(r, unsure=True) for r in po + fl)),
+                    # the purchases alone (the supplier page's "Paid above the range" tile, the Dashboard): firm, and unsure apart
+                    "bought_push": sum(1 for r in po if r["band"] == "Push" and rightcost.firm(r)),
+                    "bought_above_range": round(sum(_above_range(r) for r in po)),
+                    "bought_push_unsure": sum(1 for r in po if r["band"] == "Push" and not rightcost.firm(r)),
+                    "bought_above_range_unsure": round(sum(_above_range(r, unsure=True) for r in po)),
                     "open": t.get("open", 0), "agreed": t.get("agreed", 0), "won": t.get("won", 0)})
     return {"ready": d["ready"], "suppliers": sorted(out, key=lambda s: (-s["above_range"], -s["bought"] - s["quoted"], s["name"]))}
 
 
-def _above_range(r):
+def _above_range(r, unsure=False):
     """Rupees above the top of the usual range on a Push row: the price less the top of the range (both to the paisa,
-    as the brief prints them), times the metres."""
+    as the brief prints them), times the metres. Only on a row whose verdict the tool is sure of (rightcost.trust); with
+    unsure, only on a Push row it is unsure of (shown apart, never added in)."""
     if r["band"] != "Push" or not r.get("range") or not r.get("metres") or r.get("should") is None or r.get("price") is None:
+        return 0.0
+    if rightcost.firm(r) == unsure:
         return 0.0
     upper = round(round(r["should"], 2) * (1 + r["range"][1] / 100), 2)
     return max(0.0, round(round(r["price"], 2) - upper, 2)) * r["metres"]
@@ -99,14 +110,20 @@ def _side(rows):
     cnt = {}
     for r in live:
         cnt[r["band"]] = cnt.get(r["band"], 0) + 1
-    ex = lambda bands, sign=0: round(sum(r["excess"] or 0 for r in live if r["band"] in bands and (sign == 0 or (r["excess"] or 0) * sign > 0)))
+    ex = lambda bands, sign=0, sure=None: round(sum(r["excess"] or 0 for r in live if r["band"] in bands and (sign == 0 or (r["excess"] or 0) * sign > 0)
+                                                     and (sure is None or rightcost.firm(r) == sure)))
+    push_unsure = [r for r in live if r["band"] == "Push" and not rightcost.firm(r)]
     with_m = [r for r in live + closed if r.get("metres") and r.get("price") and r.get("should") is not None]
     return {"fabrics": len(live) + len(closed), "duplicates": len(rows) - len(live) - len(closed), "counts": cnt,
             "metres": round(sum(r["metres"] for r in with_m)),
             "value": round(sum(r["price"] * r["metres"] for r in with_m)),
             "should_value": round(sum(r["should"] * r["metres"] for r in with_m)),
             "above_range": round(sum(_above_range(r) for r in live)),      # summed unrounded, rounded once (as /api/suppliers)
-            "push_excess": ex(("Push",)), "fair_excess": ex(("Fair",)), "below_saving": -ex(("Below",)),
+            "push_excess": ex(("Push",), sure=True), "fair_excess": ex(("Fair",)), "below_saving": -ex(("Below",)),
+            # Push rows the tool is unsure of (its Fab group always paid far more, or a placeholder could change the advice):
+            # their money is shown apart and is in neither total above
+            "push_unsure": len(push_unsure), "push_unsure_excess": ex(("Push",), sure=False),
+            "above_range_unsure": round(sum(_above_range(r, unsure=True) for r in live)),
             "unsure_high": cnt.get("Ask break-up, above range", 0), "unsure_high_excess": ex(("Ask break-up, above range",), 1),
             "unsure_other": cnt.get("Ask break-up", 0), "check_excess": ex(("Check quote",)),
             "agreed": len(closed), "agreed_above_range": round(sum(_above_range(r) for r in closed)),
@@ -153,11 +170,13 @@ def supplier(mill: str):
         if band == "Ask break-up" and b["gap_pct"] * 100 > b["band"]["hi"] * 100:
             band = "Ask break-up, above range"
         r.update(price=b["quote"], gap=b["gap"], gap_pct=b["gap_pct"] * 100, band=band, excess=b["at_stake"],
-                 range=[b["band"]["lo"] * 100, b["band"]["hi"] * 100])
+                 range=[b["band"]["lo"] * 100, b["band"]["hi"] * 100], why_unsure=b["weak"], ask_first=b["ask_first"])
+        r["trust"] = rightcost.trust(r)
         if ng["status"] != "Agreed":
             live_q.append((r, b, abs(ref - (r["sheet_price"] or ref)) < 0.005))
     for r in rows:
         r["above_range"] = 0 if r.get("duplicate_of") else round(_above_range(r))
+        r["above_range_unsure"] = 0 if r.get("duplicate_of") else round(_above_range(r, unsure=True))
 
     # the quoted side's sums and questions come from the negotiation pack of this mill's list rows
     quoted_q, sums, not_costed, sheets = [], [], [], 0
@@ -297,7 +316,7 @@ def supplier(mill: str):
             general.append(f"{t['code']} is still open: {where}" + (f", our counter is Rs {common._inr(t['counter'])}" if t["counter"] is not None else "") + ". Close it or agree the next step.")
     slim = lambda r: {k: r.get(k) for k in ("source", "id", "code", "description", "route", "weave_group", "should", "price", "gap", "gap_pct", "metres", "excess",
                                               "band", "range", "duplicate_of", "problems", "why_unsure", "placeholders", "above_range", "tracked", "sheet_price", "first_quote",
-                                              "rates")}
+                                              "rates", "trust", "above_range_unsure")}
     names = _mill_names(rows) if rows else [(zl or to_check or imports)[0]["mill"] if (zl or to_check or imports) else held_name]
     return {"key": key, "name": names[0], "names": names, "ready": d["ready"],
             "bought": dict(b_side, rows=[slim(r) for r in sorted(po, key=lambda r: (-r["above_range"], -(r["excess"] or 0)))],

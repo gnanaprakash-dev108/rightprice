@@ -464,6 +464,30 @@ def by_code():
     return _kept("by_code", key, make)
 
 
+def prices_in_period():
+    """For Right cost's trust flag: {Fab group code: {"purchases", "orders", "low", "median", "high"}} over the purchases of
+    "what we usually pay" (period(): the last 12 months, ending today), ZLOI left out, merged groups counted in the group
+    they went into. Empty on the files store."""
+    st = store.get()
+    if st.kind == "files":
+        return {}
+    usual = period()
+
+    def make():
+        with st.tx() as c:
+            groups, recent = dp.groups(c), dp.prices_by_group_dated(c, usual["from"], usual["to"])
+        per = {}
+        for gid, lines in recent.items():
+            per.setdefault(final(groups, gid), []).extend(lines)
+        out = {}
+        for gid, lines in per.items():
+            ps = sorted(float(p) for p, _ in lines)
+            out[groups[gid]["code"]] = {"purchases": len(ps), "orders": len({po for _, po in lines}), "low": round(ps[0], 2),
+                                        "median": round(statistics.median(ps), 2), "high": round(ps[-1], 2)}
+        return out
+    return _kept("prices_in_period", (st.version(dp.KIND), usual["from"], usual["to"]), make)
+
+
 def price_range(lines):
     """The group's median price and usual range, by the brief's own rule (costing.usual_range) set round the median.
     lines: (price, order number), ZLOI left out. No range with purchases on fewer than MIN_FOR_RANGE separate orders."""
@@ -481,6 +505,41 @@ def price_range(lines):
         out.update(p25=p25, p75=p75, lo=lo, hi=hi, lower=round(med * (1 + lo / 100), 2), upper=round(med * (1 + hi / 100), 2),
                    q25=round(q[0], 2), q75=round(q[2], 2))
     return out
+
+
+# ------------------------------------------------------------------ the cheapest regular mill (UI review, 30 Nov 2026)
+# The usual range (GP's rule) is set round the group's median, so a mill selling most of the metres at the dearest price
+# reads as "normal". Beside it, an extra view: the cheapest mill that sells the cloth regularly (purchases on at least
+# BENCH_ORDERS separate orders in the period) as a benchmark, each mill's median against it, and what buying the other
+# mills' metres at its median would have saved: an upper bound, as it ignores capacity, colour, timing and order size.
+BENCH_ORDERS = 3
+BENCH_CAVEAT = ("An upper bound: it takes every other mill's metres at the cheapest regular mill's median, and ignores whether "
+                "that mill had the capacity, the colours, the delivery dates and the order sizes. It is a question to ask, not money lost.")
+
+
+def benchmark(mills_, by_mill):
+    """The cheapest regular mill of a group in the period and what the others' purchases cost above its median. Sets each
+    mill's "vs_cheapest" (its median against the benchmark's, %) and "saving" (Rs, its lines above the benchmark's median,
+    times their metres). None when no mill has purchases on BENCH_ORDERS separate orders; then it says why."""
+    for x in mills_:
+        x["vs_cheapest"], x["saving"], x["regular"] = None, None, bool(x["lines"]) and x["orders"] >= BENCH_ORDERS
+    regular = [x for x in mills_ if x["regular"] and x["median"] is not None]
+    bought = [x for x in mills_ if x["lines"]]
+    if not regular:
+        return {"mill": None, "min_orders": BENCH_ORDERS, "caveat": BENCH_CAVEAT,
+                "why": f"no mill has purchases on {BENCH_ORDERS} or more separate orders in the period, so none is a regular benchmark"}
+    b = min(regular, key=lambda x: (x["median"], -x["metres"], x["name"]))
+    total = 0.0
+    for x in bought:
+        x["vs_cheapest"] = (x["median"] / b["median"] - 1) * 100
+        if x is b:
+            x["saving"] = 0.0
+            continue
+        x["saving"] = round(sum(max(0.0, round(float(r["price"]), 2) - b["median"]) * float(r["qty_m"]) for r in by_mill.get(x["key"], [])), 0)
+        total += x["saving"]
+    return {"mill": b["name"], "key": b["key"], "median": b["median"], "orders": b["orders"], "metres": b["metres"],
+            "min_orders": BENCH_ORDERS, "saving": round(total, 0), "others": len(bought) - 1, "caveat": BENCH_CAVEAT,
+            "why": None if len(bought) > 1 else "only one mill was bought from in the period: there is no other mill to set against it"}
 
 
 # ------------------------------------------------------------------ the usual range over time (GP's decision, 28 Nov 2026)
@@ -712,6 +771,7 @@ def history(got, p=None):
                        "vs_group": None if not rng["median"] or med is None else (med / rng["median"] - 1) * 100,
                        "outliers": [_line(r) for r in zs]})
     mills_.sort(key=lambda x: (-x["metres"], x["name"]))
+    bench = benchmark(mills_, by_mill)
     above = []
     if rng["enough"]:
         for r in lines:
@@ -746,7 +806,7 @@ def history(got, p=None):
             "first": every[0]["doc_date"] if every else None, "last": every[-1]["doc_date"] if every else None,
             "period": p, "purchases_all": len(every), "outside_period": len(every) - len(lines),
             "mills_all": sorted(({"key": e["key"], "name": e["name"], "metres": round(e["metres"], 2)} for e in everyone.values()), key=lambda x: (-x["metres"], x["name"])),
-            "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p)) for r in every], "above": above,
+            "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "benchmark": bench, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p)) for r in every], "above": above,
             "above_rs": round(sum(a["above_rs"] for a in above), 0), "fabrics": fab_rows,
             "outliers": [_line(r) for r in got["outliers"]],
             # every other row of the purchase files stored for these codes (GP, 28 Nov 2026), in no figure: by why, and the
