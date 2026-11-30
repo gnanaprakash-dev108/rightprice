@@ -479,7 +479,7 @@
       files.serverError = null; sayFile(files, tooBig);
       if (files.uploadError) return;
       const fd = new FormData(); fd.append("file", input.files[0]);
-      try { const r = await api("/api/purchases/upload", { method: "POST", body: fd }); files.open = r.id; files.detail = null; input.value = ""; sayFile(files, tooBig); toast(r.shipped_first ? "Uploaded: the purchase file that came with the code is read first, then this one, in the background" : "Uploaded: it is read in the background"); enterFiles(); }
+      try { const r = await api("/api/purchases/upload", { method: "POST", body: fd }); files.open = r.id; files.detail = null; input.value = ""; sayFile(files, tooBig); toast(r.shipped_first ? "Uploaded: the purchase orders that came with RightPrice are read first, then this one, in the background" : "Uploaded: it is read in the background"); enterFiles(); }
       catch (e) { files.serverError = e.message; sayFile(files, tooBig); }
     };
     const readAgain = async () => {
@@ -489,7 +489,7 @@
       catch (e) { toast(e.message, false); }
     };
     const shipped = async () => {
-      try { const r = await api("/api/purchases/load-shipped", { method: "POST" }); files.open = r.id; files.detail = null; toast("Loading the purchase file that came with the code"); enterFiles(); }
+      try { const r = await api("/api/purchases/load-shipped", { method: "POST" }); files.open = r.id; files.detail = null; toast("Loading the purchase orders that came with RightPrice"); enterFiles(); }
       catch (e) { toast(e.message, false); }
     };
     const row = u => {
@@ -497,13 +497,13 @@
           u.rows_older ? `${n0(u.rows_older)} not used: a newer file has them (newer by what it covers, or saved later)` : null, u.rows_disagree ? `${n0(u.rows_disagree)} not used: the history disagrees and which is newer cannot be told, nor by when they were saved` : null].filter(Boolean).join(", ") + ")" : null,
         savedNote(u), u.disagree_open ? `${n0(u.disagree_open)} ${u.disagree_open === 1 ? "disagreement" : "disagreements"} open, for an admin` : null,
         (u.summary || {}).disagreements ? `${n0(u.summary.disagreements)} ${u.summary.disagreements === 1 ? "disagreement" : "disagreements"} with the history listed for an admin (open the upload)` : null, u.rows_removed ? `${n0(u.rows_removed)} removed (this newer file shows them deleted, blocked or no longer bulk)` : null,
-        u.rows_outliers ? `${n0(u.rows_outliers)} ZLOI ${u.rows_outliers === 1 ? "line" : "lines"}, kept apart` : null,
+        u.rows_outliers ? `${n0(u.rows_outliers)} ${u.rows_outliers === 1 ? "letter" : "letters"} of intent, kept apart` : null,
         u.rows_stored !== null && u.rows_stored !== undefined ? `${n0(u.rows_stored)} rows stored, of which ${n0(u.rows_other || 0)} in no figure (sample and yardage orders, deleted lines, other currencies or units: shown in the price history by type)` : null,
         (u.summary || {}).marks_filled ? `${n0(u.summary.marks_filled)} ${u.summary.marks_filled === 1 ? "line" : "lines"} held only as a mark until now (read before every line was stored) given ${u.summary.marks_filled === 1 ? "its" : "their"} figures` : null,
         u.rows_skipped !== null ? `${n0(u.rows_skipped - (u.rows_other || 0))} left out, not stored` : null].filter(Boolean).join(" · ") : "";
       return h("tr", { class: files.open === u.id ? "picked" : null },
         h("td", {}, h("button", { type: "button", class: "code", onclick: async () => { files.open = files.open === u.id ? null : u.id; files.detail = null; if (files.open) { try { files.detail = await api("/api/purchases/uploads/" + u.id); } catch (e) { toast(e.message, false); } } render(); } }, `#${u.id}`)),
-        h("td", { class: "w" }, u.filename, h("div", { class: "muted" }, `${day(u.uploaded_at)}${u.uploaded_by ? " by " + u.uploaded_by : ""}` + (u.file_date_from ? ` · ${isoWords(u.file_date_from)}` : ""))),
+        h("td", { class: "w" }, fileWords(u.filename), h("div", { class: "muted" }, `${day(u.uploaded_at)}${u.uploaded_by ? " by " + u.uploaded_by : ""}` + (u.file_date_from ? ` · ${isoWords(u.file_date_from)}` : ""))),
         h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
         h("td", { class: "w" }, counts, u.status === "done" ? h("div", { class: "muted" }, `${n0(u.fabrics_new || 0)} new fabric codes, ${n0(u.groups_new || 0)} new Fab groups, ${n0(u.mills_new || 0)} new mills`) : null));
     };
@@ -512,13 +512,12 @@
       about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "The purchase-order files from SAP that the purchase history is read from. Uploading is for an admin or a rates editor."),
         how("Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line."))),
 
-      h("div", { class: "stiles" }, tile("Purchase lines counted", n0(c.lines), (c.first ? `${day(c.first)} to ${day(c.last)}; ` : "none yet; ") + `${n0(c.stored)} stored in all (with ${n0(c.outliers)} ZLOI and every line in no figure: see Purchase lines)`),
+      h("div", { class: "stiles" }, tile("Purchase lines that count", n0(c.lines), (c.first ? `${day(c.first)} to ${day(c.last)}; ` : "none yet; ") + `${n0(c.stored)} stored in all (with ${n0(c.outliers)} letters of intent (ZLOI) and the other lines in no figure: see Purchase lines)`),
         tile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
         tile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""), tile("Mills", n0(c.mills), "every spelling kept" + (c.plants ? `; and ${n0(c.plants)} of our own plants (stock transfers), not counted as mills` : ""))),
       // where Right cost's purchase-order rows come from: the file that came with the code until the history holds a file, then the history alone
-      d.shipped.available && !d.shipped.loaded ? h("p", { class: "note" }, d.shipped.history
-        ? "The purchase file that came with the code (the pilot's purchases, 1 Aug to 23 Nov 2026) is not loaded. Right cost's purchase-order rows, the price popup and the Fab groups read only the files uploaded here, so a pilot fabric that is in none of them shows no price paid." + (may("do:upload_purchases") ? " Load it below to have them all." : " An admin can load it here.")
-        : "Nothing is loaded yet: Right cost's purchase-order rows show the pilot's purchases as the purchase file that came with the code has them. The purchase history always starts from that file: it is loaded first, as its own upload, when the first file is uploaded here (or with the button below), and from then on Right cost, the price popup and the Fab groups read the history.") : null,
+      // the purchase orders that came with RightPrice: spoken of only while the history holds no file (package D)
+      d.shipped.available && !d.shipped.loaded && !d.shipped.history && !d.uploads.length ? h("p", { class: "note" }, "Nothing is loaded yet. Until a file is, Right cost shows the purchase orders that came with RightPrice (1 Aug to 23 Nov 2026). They are loaded first, by themselves, when the first file is uploaded here (or with the button below); from then on Right cost, the price popup and the Fab groups read the purchase history.") : null,
       (d.read_before_every_line || []).length ? h("div", { class: "note readagain" },
         h("p", {}, `${d.read_before_every_line.length === 1 ? "Upload" : "Uploads"} ${d.read_before_every_line.map(i => "#" + i).join(", ")} ${d.read_before_every_line.length === 1 ? "was" : "were"} read before every row of a file was stored (28 Nov 2026): ${d.read_before_every_line.length === 1 ? "it holds" : "they hold"} only the lines that count, so Purchase lines, the imports, the per-kg lines and the sampling and stock-transfer orders of ${d.read_before_every_line.length === 1 ? "that file" : "those files"} are not shown. ` +
           (may("do:upload_purchases") ? "Reading them again from the files kept stores every row; each line keeps the word of the newest file. It is never done by itself." : "An admin can read them again with every line.")),
@@ -526,9 +525,9 @@
       !may("do:upload_purchases") ? h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the uploads but not upload: that is an admin action.`) :
       h("section", { class: "sec" }, h("h2", {}, "Upload a purchase-order file"), h("div", { class: "uprow" }, input, h("button", { type: "button", class: "btn fill", onclick: send }, "Upload")),
         fileNote,
-        d.shipped.available ? [h("h3", {}, "Or load the file that came with the code" + (d.shipped.loaded ? " (loaded already)" : "")),
-          h("p", { class: "muted" }, "inputs/Fabric _ 3Months_4746.xlsx: the purchase orders of 1 Aug to 23 Nov 2026 that the pilot was run on, as SAP exported them on 23 Nov 2026. Each order line is kept once, and it never undoes a newer file, nor one covering the same orders saved later."),
-          h("button", { type: "button", class: "btn line", onclick: shipped }, "Load the purchase file that came with the code")] : null),
+        d.shipped.available && !d.uploads.length ? [h("h3", {}, "Or start from the purchase orders that came with RightPrice"),
+          h("p", { class: "muted" }, "The purchase orders of 1 Aug to 23 Nov 2026, as SAP exported them on 23 Nov 2026. Each order line is kept once, and it never undoes a newer file."),
+          h("button", { type: "button", class: "btn line", onclick: shipped }, "Load these purchase orders")] : null),
       h("section", { class: "sec" }, h("h2", {}, "Uploads"), c.disagreements ? h("p", { class: "note" }, `${n0(c.disagreements)} ${c.disagreements === 1 ? "disagreement" : "disagreements"} between a file and the history ${c.disagreements === 1 ? "is" : "are"} open, for an admin: the uploads with them are listed below, however old.`) : null,
         d.uploads.length ? h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(row))))
           : h("p", { class: "muted" }, "No file uploaded yet."),
@@ -564,6 +563,8 @@
   // END TOO BIG
   // what the saved date decided (GP, 28 Nov 2026): where what two files cover cannot tell which is newer, the file saved
   // later wins; the upload's page says which won and why, with both saved times
+  // the upload of the purchase orders that came with RightPrice is named so (the name kept says "the purchase file that came with the code")
+  const fileWords = n => String(n || "").replace(/\s*\(the purchase file that came with the code[^)]*\)/, " (the purchase orders that came with RightPrice)");
   const utc = t => `${day(t.slice(0, 10))}, ${t.slice(11, 16)} UTC`;
   // the server's words about a file carry ISO dates ("orders up to 2026-11-25; saved 2026-11-23 05:48 UTC"): said as "25 Nov 2026"
   const isoWords = text => String(text || "").replace(/\b(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?/g, (m, d, t) => day(d) + (t ? ", " + t : ""));
@@ -605,7 +606,7 @@
     const fut = (u.skipped || []).filter(x => x.kind === "Dated after the file was saved"), notes = s.dating_notes || [], ch = s.changed_lines || [];
     const brief = x => x.removed ? `not counted: ${x.removed}` : `${day(x.date)} · ${x.type} · ${n0(x.metres)} m at Rs ${n2(x.price)}`;
     const noSpec = (s.not_grouped || []).filter(([k]) => /PLM specification/.test(k)).reduce((a, [, n]) => a + n, 0);
-    return h("div", { class: "updetail" }, h("h3", {}, `Upload #${u.id}: ${u.filename}`), savedView(u), disagreeView(u),
+    return h("div", { class: "updetail" }, h("h3", {}, `Upload #${u.id}: ${fileWords(u.filename)}`), savedView(u), disagreeView(u),
       u.status === "done" ? h("p", {}, `Already in the history: ${n0(u.rows_same || 0)} order lines, the same in this file (one line each, counted once). Updated by this file: ${n0((u.rows_changed || 0) + (u.rows_removed || 0))}` +
         ((u.rows_changed || 0) + (u.rows_removed || 0) ? ` (${n0(u.rows_changed || 0)} with its newer figures, ${n0(u.rows_removed || 0)} it shows no longer bought)` : "") + ". New: " + n0(u.rows_new || 0) + ".") : null,
       (s.price_checks || []).length ? h("p", { class: "note" }, `${n0(s.price_checks.length)} ${s.price_checks.length === 1 ? "price is" : "prices are"} held apart to check in SAP (counted nowhere until an admin counts ${s.price_checks.length === 1 ? "it" : "them"}, in the price popup of the code): ` +
@@ -685,7 +686,7 @@
     const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
     // what is shown, said plainly above the list, with the way to the rest
     const allBtn = h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "All lines");
-    const shown = plIsDefault() ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced. ", allBtn)
+    const shown = plIsDefault() ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent (ZLOI) and prices held to check in SAP left out. The same lines as \u201cPurchase lines that count\u201d on Purchase files. ", allBtn)
       : !active ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
         h("button", { type: "button", class: "btn line", onclick: () => { pl.f = Object.assign({}, PL_DEFAULT); pl.page = 1; plGo(); } }, "Only the lines that count"))
       : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(pl.f).filter(([, v]) => v).map(([k, v]) => `${(LINE_FILTERS.find(x => x[0] === k) || [k, k === "group" ? "Fab group" : k === "code" ? "Fabric code" : k])[1]} = ${k === "counts" ? (v === "counts" ? "counts in the figures" : "kept apart") : k === "month" ? monthWords(v) : v}`).join("; ") + ". ", allBtn);

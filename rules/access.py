@@ -179,6 +179,10 @@ ROUTES = {
     "POST /api/intake/api": "do:edit_rates",
     "POST /api/intake/map": "do:edit_rates",
     "POST /api/intake/add": "do:edit_rates",
+    "GET /api/cost-checks": "do:edit_rates",          # UI package D: Create cost checks (weave merges, limits): admin and rates editor
+    "POST /api/cost-checks/weave": "do:edit_rates",
+    "POST /api/cost-checks/limits": "do:edit_rates",
+    "POST /api/cost-checks/undo": "do:edit_rates",
     "GET /api/dated-rates": "page:prices",           # stage 5: dated yarn rates, on the Yarn prices page
     "GET /api/dated-rates/market": "page:prices",    # what the market history would give (only read)
     "POST /api/dated-rates": "do:edit_rates",

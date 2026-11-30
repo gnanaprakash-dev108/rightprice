@@ -227,11 +227,8 @@ pages: merge main again after it lands.
   without a 400 (`empty_ok` on `/api/pack`, asked by the pack's page only).
 - **Contrast:** panel 2's labels black or white by colour (all ≥ 4.5:1), route tags darker (white text ≥ 5.2:1), Right
   cost's title caret `--muted`.
-- **For GP:** (1) near-duplicate weaves shown once because they cost the same (one weave group): Ripstop/Ribstop, Broken
-  Twill/Twill-Broken, Herringbone/Twill-Herringbone, Herringbone 2/1, 2/2, 3/1 / Twill Herringbone 2/1, 2/2, 3/1. Left
-  as they are, as they may be different cloths: Matt and Matt 2/2, Satin and Sateen, Velvet/Velveteen (Cut, Uncut) and
-  Cut Pile / Warp Pile Cut, Twill and Twill-2/1. (2) "Rib Seamless Tubular" is a knit, not a woven: it is in the weave
-  list (weave group Plain). (3) The validation ranges above (README) are for GP to confirm.
+- **For GP (superseded by his decisions below):** the near-duplicate weaves were first shown once automatically; GP chose
+  merge suggestions he decides instead (G1), the knit hidden (G2) and editable limits (G3).
 - **Checks:** `check_browser.py` section 5 (`package_d`): the menu entries and the lit item on every page, the crumbs,
   Create cost's messages and the cost again after them, the quantity wording and the weave list, Print's pattern,
   Purchase lines' default and All lines, figures and dates on eight pages, the Dashboard's folds, contrast and sticky
@@ -239,6 +236,54 @@ pages: merge main again after it lands.
   once cost the same on every route, similar cloth, the empty pack, `inr`, "usual range" and process words gone.
   Package C's phone checks now expect Purchases lit on the purchase history's pages. The offline line says only
   "You're offline" on a new page until that page shows a kept answer (`web/offline.js`, found by C's offline check).
+- **After the cold review of f733785 ("not yet: wording left on four screens"), with GP's three decisions of 30 Nov:**
+  - **G1, weave merge suggestions** (`rules/choices.py`, `web/pages/costchecks.js`, `#cost-checks`, reached from Prices ›
+    Calculation settings, admin and rates editor only: `do:edit_rates`; Prices lit, not a tab). Each suspected pair (GP's
+    named ones and the ones the matching finds: spelling evened out, "twill" dropped beside herringbone or broken) with
+    what the two cost on every route (the example fabric, only the weave changed: all 17 pairs cost the same today, as
+    the costing reads only the weave group) and Keep separate / Merge (choose the name that stays). A merge only changes
+    Create cost's drop-down: the merged name is no longer offered and a fabric opened with it is costed as the kept name,
+    said on the step. The automatic "shown once" grouping is gone: nothing is merged until decided. The rate master is
+    never changed.
+  - **G2:** "Rib Seamless Tubular" is not offered in Create cost (`rules/choices.NOT_WOVEN`); the rate master keeps it.
+  - **G3, Create cost's limits** editable on the same page (EPI, PPI, finished width, reed space, yarn count in Ne, quote,
+    quantity, extra charge, weaving override), the earlier values as defaults; Create cost reads them with the lists
+    (`/api/meta` `cost_limits`, `weave_merged`, `weave_hidden`).
+  - **Storage:** every decision is a row (`db/011_ui_choices.sql`, table `ui_choice`; on the files `ui_choices.json`;
+    the store kind `choices`) with who and when; an undo marks it (the one before holds again, a limit returns to its
+    default), the record kept. Copied in with the other files and checked, written out by `python store.py export`.
+    **For the merge with package B:** B's `rules/app_settings.py` (`db/010_app_settings.sql`, PR 41) was not on main, so
+    this keeps its own small store; the limits could move into B's app settings later (the weave decisions, with their
+    undo and record, fit `ui_choice` better). Numbered 011 so B's 009 and 010 apply first.
+  - **Assistant:** `create_cost_checks`, `decide_weave_pair`, `set_create_cost_limit`, `undo_create_cost_check`
+    (`mcp_server.py`), each mirroring its address, recorded as "AI assistant".
+  - **Wording:** Yarn forecast's sources ("Off: not yet approved for use", no initials, "the market file in hand", dates
+    "29 Nov 2026", plain words for MAPE and the baseline with the term in a tooltip, the rule reworded); Rate tables'
+    Basis in words (display only: "Set from past purchases (23 Nov 2026)", "Checked against past purchases (…)", "First
+    costing workbook"), also in Edit, where an ISO date is shown and typed as dd/mm/yyyy (the values saved are unchanged
+    unless edited); Calculation settings and the Mill rate card's notes without "V1"; the app's switch row ("Blend yarn
+    placeholders added") under "Details for an admin"; Purchase files: the bundled file offered only while the history is
+    empty, "letters of intent (ZLOI)" then "letters of intent"; Pilot results in plain words, crumb "Dashboard › Pilot
+    results"; "· rate not yet sourced" for a placeholder yarn; "rows marked not yet dyed (NYD)" on Bulk upload; the cotton
+    source without the file name.
+  - **Dates:** `RP.kit.dateBox`: dd/mm/yyyy typed whatever the browser's language, with a calendar button (Cotton prices
+    › Add, the Negotiation tab). Month boxes (`type=month`) are left as the browser draws them.
+  - **Purchase lines vs Purchase files:** the two counted different things: "counts" on Purchase lines took every line not
+    removed (23,778: ZLOI's 8,100 and one price held to check in SAP included), Purchase files the lines that count in
+    figures (15,677). Purchase lines' "counts" now leaves out ZLOI and held prices (`rules/purchase_lines.py`), each
+    line's "Counts" says why not; both are labelled "Purchase lines that count".
+  - **Smaller:** the Prices strip follows the side panel's order and wraps (no tab past the edge); inactive tabs at 4.5:1
+    or more (`--muted`); Users and roles lights the account's entry on a computer too (the same outline as C's phone);
+    "Paid for similar cloth" with nothing bought in the period is one sentence naming the groups; a yarn-dyed pattern
+    becomes Print when the route turns Printed; the order size slab "1,000 to 3,000 m" is shown as "1,000 to 2,999 m" in
+    Create cost and the Dashboard (an order of exactly 3,000 m is "3,000 m and above", as the purchase orders are put in a
+    slab; the costing and the rate master's names are unchanged).
+  - **Checks:** `check_server.py` `package_d_checks` (the pairs and their costs, a merge and a limit and their undo through
+    the store, refusals), `build()`/`dump()` carry decisions through the move to a database and the write-out; the
+    assistant's four tools beside their routes. `check_browser.py` section 5: the page, a merge and a limit reaching
+    Create cost and undone, both names of an undecided pair offered, the knit hidden, the review's wording on Rate tables,
+    Calculation settings, the Mill rate card, Purchase files, Pilot results and the forecast's tabs, the two counts
+    alike, the account lit, the tab contrast and strip, the date box.
 - **Not yet seen by GP or a cold reviewer** (rule 7).
 
 ### UI package C: phones and offline (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiC)

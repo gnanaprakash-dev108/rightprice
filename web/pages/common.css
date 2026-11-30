@@ -245,3 +245,17 @@
   body:has(.scrim[data-popup]) .popup { width: auto; height: auto; display: block; overflow: visible; box-shadow: none; border-radius: 0; background: #fff; }
   body:has(.scrim[data-popup]) .popup .ph { display: none; }
 }
+/* ---------- Create cost checks (web/pages/costchecks.js, package D) */
+.pg .cc-h { font-size: 17px; margin: 22px 0 8px; }
+.pg .cc-pair { padding: 14px 16px; margin-bottom: 10px; }
+.pg .cc-diff { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.pg .cc-diff th, .pg .cc-diff td { padding: 4px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.pg .cc-diff .n { text-align: right; }
+.pg .cc-limits { width: 100%; border-collapse: collapse; }
+.pg .cc-limits th, .pg .cc-limits td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.pg .cc-num { width: 110px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel2); color: var(--text); }
+/* ---------- a date typed dd/mm/yyyy (RP.kit.dateBox): its box, the calendar button, the browser's own picker hidden under it */
+.datebox { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.datebox .datebox-t { width: 11ch; min-width: 0; }
+.datebox .datebox-b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border, #E5E1D6); background: var(--panel2, #FBFAF6); color: var(--text, #1D2521); cursor: pointer; flex: none; }
+.datebox .datebox-p { position: absolute; right: 0; bottom: 0; width: 34px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

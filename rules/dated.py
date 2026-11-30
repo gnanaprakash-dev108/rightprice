@@ -620,7 +620,7 @@ def _market_plan():
     write), kept (a person entered a rate for that yarn and month) or held (a person removed the rate for it)."""
     got = _market_read()
     if got is None:
-        raise common.Refused(404, "The market history file (Yarn_Inteliigence_Master.xlsx) is not on this server")
+        raise common.Refused(404, "The market history file is not on this server")
     use, out = got
     every = data_dated.rows(include_removed=True)
     active = {(r["yarn_key"], r["month"]): r for r in every if not r["removed_at"]}

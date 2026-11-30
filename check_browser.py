@@ -676,19 +676,64 @@ def package_d(browser, p, app, check):
     page.click("[data-step=finish]"); page.wait_for_timeout(300)
     qty = page.inner_text(".step.open")
     labels = page.evaluate("[...document.querySelectorAll('.step.open label')].map(l => l.textContent)")
+    sizes = page.evaluate("[...document.querySelectorAll('#f-order-size option')].map(o => o.textContent)")
     page.click("[data-step=cons]"); page.wait_for_timeout(300)
     weaves = page.evaluate("[...document.querySelectorAll('#f-weave option')].map(o => o.textContent)")
     check("Package D: Create cost's quantity is one clear choice (it says which of order size and quantity band the costing uses; no \"pilot slabs\"); "
-          "the weave list shows Ripstop/Ribstop and Broken Twill/Twill-Broken once each, as they cost the same",
+          "the weave list shows both names of a pair not yet decided (GP: suggested, not merged) and leaves out the knit \"Rib Seamless Tubular\"; the order size "
+          "slab that ends at 3,000 m is said as ending at 2,999 m",
           "Order quantity is charged once" in qty and "This costing uses the order size" in qty and "pilot" not in qty.lower() and "Order size" in labels
-          and "Ripstop (also written Ribstop)" in weaves and "Ribstop" not in weaves and "Broken Twill (also written Twill-Broken)" in weaves and "Twill-Broken" not in weaves,
+          and "Ripstop" in weaves and "Ribstop" in weaves and "Broken Twill" in weaves and "Twill-Broken" in weaves and "Rib Seamless Tubular" not in weaves
+          and "1,000 to 2,999 m" in sizes and "1,000 to 3,000 m" not in sizes,
           f"{qty[:300]!r} {labels} {[w for w in weaves if 'ip' in w or 'Broken' in w]}")
     # a printed fabric's pattern
     page.click("text=New fabric"); page.wait_for_timeout(600)
     page.click("button.chip[data-v='100% cotton']"); page.wait_for_timeout(300)
     page.click("button.chip[data-v='Printed']"); page.wait_for_timeout(300)
     pattern = page.evaluate("RP.state.sel.Pattern")
-    check("Package D: a printed fabric's pattern starts as Print, not Solid", pattern == "Print", f"{pattern!r}")
+    page.click("text=Load the example"); page.wait_for_timeout(800)          # the example: yarn dyed, a check
+    page.click("[data-step=route]"); page.wait_for_timeout(300)
+    page.click("button.chip[data-v='Printed']"); page.wait_for_timeout(300)
+    from_check = page.evaluate("RP.state.sel.Pattern")
+    check("Package D: a printed fabric's pattern starts as Print, not Solid; a yarn-dyed pattern (the example's Check) becomes Print when the route turns Printed",
+          pattern == "Print" and from_check == "Print", f"{pattern!r} {from_check!r}")
+    page.context.close()
+
+    # Create cost checks (GP's decisions of 30 Nov 2026): weave merge suggestions and Create cost's limits, on their own page
+    page = page_at()
+    page.goto(f"{app.base}/#settings"); page.wait_for_selector(".cc-link a")
+    page.click(".cc-link a"); page.wait_for_selector(".cc-pair")
+    pairs = page.locator(".cc-pair").count()
+    rip = page.locator(".cc-pair[data-pair='Ribstop|Ripstop']")
+    words = rip.inner_text()
+    rip.locator("select").select_option("Ripstop"); rip.locator("button:has-text('Merge')").click()
+    page.wait_for_function("() => { const p = document.querySelector(\".cc-pair[data-pair='Ribstop|Ripstop']\"); return !!p && !p.querySelector('select') && !!document.querySelector('.cc-limits'); }")
+    limits = page.locator(".cc-limits tbody tr").count()
+    row = page.locator(".cc-limits tr[data-field='EPI']")
+    row.locator("input").nth(0).fill("30"); row.locator("input").nth(1).fill("350"); row.locator("button:has-text('Save')").click()
+    page.wait_for_function("() => /Undo/.test((document.querySelector(\".cc-limits tr[data-field='EPI']\") || {}).textContent || '')")
+    lit_cc = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join()")
+    crumb_cc = re.sub(r"\s+", " ", page.evaluate("document.querySelector('.main .crumb').textContent")).strip()
+    tabs_cc = page.evaluate("[...document.querySelectorAll('.framehead .tab')].map(t => t.textContent)")
+    page.goto(f"{app.base}/#dashboard?new=cost"); page.wait_for_selector(".cost-split")
+    page.click("text=Load the example"); page.wait_for_selector(".cost-out .hero")
+    page.click("[data-step=cons]"); page.wait_for_timeout(300)
+    weaves2 = page.evaluate("[...document.querySelectorAll('#f-weave option')].map(o => o.textContent)")
+    page.fill("#f-epi", "360"); page.keyboard.press("Tab"); page.wait_for_timeout(300)
+    said = page.evaluate("[...document.querySelectorAll('.ferr')].filter(e => !e.hidden).map(e => e.textContent)")
+    page.fill("#f-epi", "132"); page.keyboard.press("Tab"); page.wait_for_timeout(300)
+    rec = app.api("/api/cost-checks")
+    for r in rec["log"]:
+        if not r["undone_at"]:
+            app.api("/api/cost-checks/undo", {"id": r["id"]})
+    back = app.api("/api/meta")
+    check("Package D: Create cost checks (from Calculation settings; Prices lit, not a tab of its own) suggest each weave pair with what the two cost; a pair "
+          "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
+          "when, and undone (the defaults back)",
+          pairs >= 15 and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
+          and lit_cc == "prices" and crumb_cc == "› Prices › Create cost checks" and "Create cost checks" not in tabs_cc
+          and len([r for r in rec["log"] if not r["undone_at"]]) == 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
+          f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
 
     # Purchase lines: the lines that count first, all lines one click away
@@ -719,6 +764,48 @@ def package_d(browser, p, app, check):
     check("Package D: one style of figures and dates (Indian grouping, a true minus \"−\", \"23 Nov 2026\", never an ISO date) on the Dashboard, Pilot results, "
           "Yarn prices, Cotton prices, Rate tables, Fab groups, Purchase lines and Purchase files; the page is en-IN",
           not bad and lang == "en-IN" and not page.errors, f"{lang} {bad[:6]} {page.errors[:3]}")
+
+    # the cold review of f733785: wording left on four screens, dates, the tab strip, the account's entry, Pilot results
+    texts = {}
+    for addr in ("rates", "settings", "ratecard", "purchase-files", "pilot"):
+        page.goto(f"{app.base}/#{addr}"); page.wait_for_timeout(2500)
+        texts[addr] = page.evaluate("document.querySelector('.main').innerText")
+    page.goto(f"{app.base}/#ratecard"); page.wait_for_timeout(1500)
+    wt = page.locator(".pg .chip", has_text="Weft (yarn dyed)")
+    if wt.count():
+        wt.first.click(); page.wait_for_timeout(1200); texts["ratecard"] += page.evaluate("document.querySelector('.main').innerText")
+    page.goto(f"{app.base}/#forecast"); page.wait_for_timeout(2500)
+    fc = ""
+    for t in ("Data sources", "Backtest report", "Settings"):
+        loc = page.locator(".pg button", has_text=t)
+        if loc.count():
+            loc.first.click(); page.wait_for_timeout(2500); fc += page.evaluate("document.querySelector('.pg').innerText")
+    heads = page.evaluate("[...document.querySelectorAll('.pg th')].map(t => t.textContent)")
+    page.goto(f"{app.base}/#pilot"); page.wait_for_timeout(2000)
+    crumb_pilot = re.sub(r"\s+", " ", page.evaluate("document.querySelector('.main .crumb').textContent")).strip()
+    page.goto(f"{app.base}/#purchase-files"); page.wait_for_selector(".stile")
+    counted = page.evaluate("[...document.querySelectorAll('.stile')].find(t => /Purchase lines that count/.test(t.textContent)).querySelector('.sb').textContent")
+    page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
+    lines_count = page.inner_text(".main .toolbar .count").split(" ")[0]
+    page.goto(f"{app.base}/#users"); page.wait_for_timeout(1500)
+    av = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
+    page.goto(f"{app.base}/#rates"); page.wait_for_selector(".framehead .tab")
+    tab_ratio = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+        const t = document.querySelector('.framehead .tab:not(.on)'), a = lum(getComputedStyle(t).color), b = lum(getComputedStyle(t.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
+    strip = page.evaluate("(() => { const s = document.querySelector('.framehead .tabs'); return [...s.querySelectorAll('.tab')].every(t => t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1) })()")
+    page.goto(f"{app.base}/#cotton"); page.wait_for_selector("#cot-date")
+    date_txt = page.evaluate("document.querySelector('#cot-date .datebox-t').value")
+    bad_words = {k: [l[:90] for l in v.splitlines() if re.search(r"V1|Pilot calibration|Pilot-checked|Blend yarn placeholders added|inputs/|came with the code|Held-back|calibration draft|What the pilot", l)] for k, v in texts.items()}
+    bad_fc = [l[:90] for l in fc.splitlines() if re.search(r"\bGP\b|Inteli|\d{4}-\d{2}-\d{2}|MAPE|baseline", l)]
+    check("Package D, the review of f733785: no process words left on Rate tables (Basis in words), Calculation settings (no \"V1\", the app's switch "
+          "row only under Details), the Mill rate card, Purchase files (letters of intent; the bundled file not offered once the history holds one), Pilot "
+          "results (\"Dashboard › Pilot results\") and the Yarn forecast's tabs (no initials, file names or ISO dates; MAPE in a tooltip only); Purchase lines "
+          "and Purchase files count the same lines; Users and roles lights the account; inactive tabs at 4.5:1 and the Prices strip inside the page; "
+          "a date typed dd/mm/yyyy",
+          not any(bad_words.values()) and not bad_fc and "Set from past purchases" in texts["rates"] and "letters of intent (ZLOI)" in texts["purchase-files"]
+          and crumb_pilot == "› Dashboard › Pilot results" and counted == lines_count and av and tab_ratio >= 4.5 and strip
+          and bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", date_txt or "")) and not page.errors,
+          f"{ {k: v for k, v in bad_words.items() if v} } {bad_fc[:4]} {crumb_pilot!r} {counted} {lines_count} av {av} tab {tab_ratio:.2f} strip {strip} {date_txt!r} {heads[:6]}")
 
     # the Dashboard: one plain line a panel, the method folded; labels at 4.5:1; panel 1's headers stay in view
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
@@ -1873,14 +1960,18 @@ def main():
             page.wait_for_selector(".main .updetail h3")
             detail = page.inner_text(".main .updetail h3")
             before = app.api("/api/purchases/status")["counts"]
-            page.click(".main button:has-text('Load the purchase file that came with the code')")
+            # package D: once the history holds a file the page no longer offers the file that came with the code; loaded again
+            # (by its address, as an admin still can) it is read in the background and changes nothing
+            offered = page.locator(".main button:has-text('Load these purchase orders')").count() + page.locator(".main h3:has-text('Or start from')").count()
+            app.api("/api/purchases/load-shipped", {}, method="POST")
+            page.reload()
             # the uploads are the page's first table (an upload's detail below it has tables of its own)
             page.wait_for_function("() => { const t = document.querySelector('.main .grid'); return !!t && t.tBodies[0].rows.length === 2 && t.querySelectorAll('.upst.done').length === 2 }", timeout=600000)
             newest = page.locator(".main .grid tbody tr").first.inner_text()
             after = app.api("/api/purchases/status")["counts"]
-            check("Purchase files: an upload opens to what it held; the file that came with the code, loaded again from the page, is read in the background and changes nothing",
-                  detail.startswith(f"Upload #{shipped['id']}: ") and "Loading the purchase file" in page.inner_text("#toast") and "already in" in newest
-                  and after == before and not page.errors, f"{detail!r} {newest[:160]!r} {page.errors[:3]}")
+            check("Purchase files: an upload opens to what it held; the file that came with the code is no longer offered once the history holds a file, and loaded again it is read in the background and changes nothing",
+                  detail.startswith(f"Upload #{shipped['id']}: ") and offered == 0 and "already in" in newest
+                  and after == before and not page.errors, f"{detail!r} offered {offered} {newest[:160]!r} {page.errors[:3]}")
             # the page's own upload: choose a purchase-order file, press Upload, the job is read in the background, its counts show
             with open(files["orders"], "wb") as f:
                 f.write(purchase_file(rich["code"]))

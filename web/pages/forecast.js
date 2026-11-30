@@ -51,8 +51,8 @@
     return el;
   }
 
-  const modelTable = (models, labels) => dataTable({ columns: ["Model", "MAPE over 12 months (%)", "Gain over the baseline (points)", "95% interval of the gain", "Origins tested"],
-    rows: Object.entries(models || {}).map(([k, v]) => [labels[k] || k, v.mape, k === "naive" ? "baseline" : v.fitted === 0 ? "could not be fitted" : v.gain, k === "naive" || !v.ci ? "" : `${sgn(v.ci[0])} to ${sgn(v.ci[1])}`, v.origins]) }, { label: "Backtest against the baseline" });
+  const modelTable = (models, labels) => dataTable({ columns: ["Forecasting method", "Typical error over 12 months, %", "Better than “price stays as today” by (points)", "95% interval of that", "Months tested"],
+    rows: Object.entries(models || {}).map(([k, v]) => [labels[k] || k, v.mape, k === "naive" ? "the comparison" : v.fitted === 0 ? "could not be fitted" : v.gain, k === "naive" || !v.ci ? "" : `${sgn(v.ci[0])} to ${sgn(v.ci[1])}`, v.origins]) }, { label: "Tested on past prices", titles: { "Typical error over 12 months, %": "MAPE: mean absolute percentage error of the forecasts made 12 months ahead in the backtest", "Better than “price stays as today” by (points)": "Gain over the baseline (the naive forecast), in points of MAPE" } });
 
   // ------------------------------------------------------------------ Yarn forecast
   RP.page("forecast", { title: "Yarn forecast", section: "Prices" }, async (arg, ctx) => {
@@ -105,7 +105,7 @@
         h("p", { class: "sub", style: "margin:10px 0 0" }, h("b", {}, "Rests on: "), y.reference ? `${y.ref_label} (${y.ref_unit}), ${y.ref_source}; ${y.reference_why}. Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.` : `no series (scope: ${y.scope_name}).`),
         y.reference ? chart(hist, res ? res.forecast : [], y.ref_unit || "", y.ref_label) : null,
         y.reference ? h("p", { class: "sub", style: "margin:8px 0 0" }, "The solid line is the series as held; the dashed line its forecast; the shaded band the 95% interval (from the backtest's errors at each horizon).") : null),
-      y.backtest ? h("div", { class: "card" }, h("h2", {}, "Backtest against the baseline"), h("p", { class: "sub", style: "margin:6px 0 12px" }, p.rule), modelTable(y.backtest, p.models)) : null,
+      y.backtest ? h("div", { class: "card" }, h("h2", { title: "The backtest against the baseline (the naive forecast)" }, "Tested on past prices, against “price stays as today”"), h("p", { class: "sub", style: "margin:6px 0 12px" }, p.rule), modelTable(y.backtest, p.models)) : null,
       h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead`), h("p", { class: "sub", style: "margin:6px 0 12px" }, y.today === null ? "In the series' own unit." : p.ref_rule),
         dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "95% low", "95% high", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.lo, f.hi, f.ratio === null || f.ratio === undefined ? (f.why || "") : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })),
       y.candidates && y.candidates.length ? h("details", { class: "card" }, h("summary", {}, "The series this yarn could rest on, and why this one"),
@@ -142,7 +142,7 @@
         h("button", { class: "btn", type: "button", onclick: async () => { try { await postJSON("/api/yarn-data/discard", { fetch_id: f.id }); toast("Discarded"); ctx.reload(); } catch (e) { toast(e.message, false); } } }, "Discard")) : null;
       fill(review, h("div", { class: "card" }, h("h2", {}, `Review: ${f.source_name} (reading ${f.id}, ${f.how})`),
         h("p", { class: "sub", style: "margin:6px 0 12px" }, `${f.status === "review" ? "Waiting for review" : "This reading was " + f.status}. ${f.points} monthly figures in ${f.series.length} series: ${f.counts.new} new, ${f.counts.changed} changed, ${f.counts.same} the same as held. ` +
-          ((f.about && f.about.files) || []).map(x => `${x.file || x.from}${x.taken ? " (" + x.taken + ")" : ""}`).join("; ")),
+          ((f.about && f.about.files) || []).map(x => `${x.from || x.file}${x.taken ? " (" + day(x.taken) + ")" : ""}`).join("; ")),
         dataTable({ columns: ["Series", "Unit", "Months", "From", "Through", "New", "Changed", "Same", "Note"], rows: f.series.map(s => [s.label, s.unit, s.months, ml(s.first), ml(s.last), s.new, s.changed, s.same, s.note || ""]) }, { label: "Series read" }),
         h("details", { style: "margin-top:12px" }, h("summary", {}, `The figures (first ${f.rows_shown}, changed first)`),
           dataTable({ columns: ["Series", "Month", "Figure", "Held now", "State"], rows: f.rows.map(r => [r.label, r.month, r.value, r.held, r.state]) }, { label: "Figures read", filter: true })),
@@ -158,7 +158,7 @@
       s.url ? h("p", { class: "sub yf-url", style: "margin:4px 0 0" }, s.url) : null,
       s.on && can("do:yarn_data") ? h("div", { class: "row-actions" }, s.local ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "web") }, "Read") :
         [h("button", { class: "btn", type: "button", onclick: () => read(s.id, "web") }, "Read from the web"),
-          s.saved_copy.length ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "saved copy") }, `Read the saved copy (${s.saved_copy[0].taken})`) : null]) : null));
+          s.saved_copy.length ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "saved copy") }, `Read the saved copy (${day(s.saved_copy[0].taken)})`) : null]) : null));
     const fl = d.fetches.length ? dataTable({ columns: ["Reading", "Source", "From", "State", "Asked", "By", "Note"], rows: d.fetches.map(f => [f.id, f.source_name, f.how, f.stale ? "stopped" : f.status, day(f.asked_at), f.asked_by, f.error || f.progress || ""]) },
       { label: "Readings", onRow: r => watch(r[0]) }) : h("p", { class: "empty" }, "Nothing read yet.");
     fill(body, note("Each source is read on the server into a review table; nothing is kept until you keep it. Keeping starts a training. A source that is off is not read, and what is kept from it is left out of the forecast.", "info"),
@@ -207,13 +207,13 @@
     fill(body, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Disagreement and backtest report"),
       h("button", { class: "btn", type: "button", onclick: async () => { try { await download(await api("/api/forecast/report/download"), "RightPrice yarn forecast backtest.xlsx"); } catch (e) { toast(e.message, false); } } }, "Download as Excel")),
       h("p", { class: "sub", style: "margin:6px 0 0" }, r.summary), h("p", { class: "sub", style: "margin:6px 0 0" }, r.rule)),
-      h("div", { class: "card" }, h("h2", {}, "Which pass the rule for using a model"), r.passing.length ? dataTable({ columns: ["Series", "Model used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { label: "Passing" })
+      h("div", { class: "card" }, h("h2", {}, "Which methods are good enough to use"), r.passing.length ? dataTable({ columns: ["Series", "Method used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { label: "Passing" })
         : h("p", { class: "empty" }, "None: every series' forecast is \"price stays as today\".")),
-      h("div", { class: "card" }, h("h2", {}, "Where a model and the baseline disagree about the year ahead (5% or more)"),
-        r.disagree.length ? dataTable({ columns: ["Series", "Model", "Says in 12 months (%)", "Used", "Its gain (points)", "95% interval"], rows: r.disagree.map(x => [x.label, x.model_label, x.change_12m, x.used ? "yes" : "no: not clearly better", x.gain, x.ci ? `${sgn(x.ci[0])} to ${sgn(x.ci[1])}` : ""]) }, { label: "Disagreements", filter: r.disagree.length > 12 })
-          : h("p", { class: "empty" }, "No model disagrees with the baseline by 5% or more.")),
-      h("div", { class: "card" }, h("h2", {}, "Every series: each model against the baseline"),
-        dataTable({ columns: ["Series", "Unit", "Through", "Origins", "Baseline MAPE %", ...Object.values(models).map(m => m + ": gain [95%]"), "Used"],
+      h("div", { class: "card" }, h("h2", {}, "Where a method and “price stays as today” disagree about the year ahead (5% or more)"),
+        r.disagree.length ? dataTable({ columns: ["Series", "Method", "Says in 12 months (%)", "Used", "Its gain (points)", "95% interval"], rows: r.disagree.map(x => [x.label, x.model_label, x.change_12m, x.used ? "yes" : "no: not clearly better", x.gain, x.ci ? `${sgn(x.ci[0])} to ${sgn(x.ci[1])}` : ""]) }, { label: "Disagreements", filter: r.disagree.length > 12 })
+          : h("p", { class: "empty" }, "No method disagrees with “price stays as today” by 5% or more.")),
+      h("div", { class: "card" }, h("h2", {}, "Every series: each method against “price stays as today”"),
+        dataTable({ columns: ["Series", "Unit", "Through", "Origins", "Typical error of “price stays as today”, %", ...Object.values(models).map(m => m + ": gain [95%]"), "Used"],
           rows: r.series.map(s => [s.label, s.unit, s.last, s.models.naive.origins, s.models.naive.mape, ...Object.keys(models).map(k => s.models[k].gain === null ? "" : `${sgn(s.models[k].gain)} [${sgn(s.models[k].ci[0])}, ${sgn(s.models[k].ci[1])}]`), s.chosen === "naive" ? "Price stays as today" : s.chosen_label]) },
           { label: "Every series", filter: true })));
   }

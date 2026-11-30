@@ -12,6 +12,7 @@ The same five things, whichever way:
   tracker            negotiations.json              negotiation, negotiation_step
   alerts seen        alerts_seen.json               alert_seen
   mill cost sheets   cost_sheets.json               cost_sheet_row
+  screen choices     ui_choices.json                ui_choice (db/011_ui_choices.sql: weave merges, Create cost's limits)
 
 With a database set and empty, the app copies the files in at its first start (one transaction), checks that every
 file reads back from the database exactly as it reads from the file, and that every fabric on the list costs the same to
@@ -60,6 +61,7 @@ KINDS += ("dated",)         # stage 5: dated yarn rates (db/005_dated_rates.sql)
 KINDS += ("purchases",)     # stage 2: the purchase history and Fab groups (db/002_purchases_and_fab_groups.sql), on a database only
 KINDS += ("library",)       # the Fab library: the PLM fabric code list (db/006_fab_library.sql), on a database only
 KINDS += ("fx",)            # exchange rates by month (db/007_every_po_line.sql), on a database only
+KINDS += ("choices",)       # UI package D: choices made on the screens (weave merges, Create cost's limits), files and database
 KINDS += ("yarndata", "forecast")   # stage 6: the yarn price data and settings, the forecast's trainings (db/008_yarn_forecast.sql)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
@@ -69,7 +71,7 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "yarn_progress": "yarndata", "forecast_progress": "forecast"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
-         "seen": "alerts_seen.json", "sheets": "cost_sheets.json"}
+         "seen": "alerts_seen.json", "sheets": "cost_sheets.json", "choices": "ui_choices.json"}
 
 
 class StoreUnavailable(Exception):
@@ -283,6 +285,37 @@ class FileStore:
             os.makedirs(self.folder, exist_ok=True)
             with open(self.paths["sheets"], "w", encoding="utf8") as f:
                 json.dump(rows, f, default=str)
+
+    # ------------------------------------------------ choices made on the screens (UI package D)
+    def read_choices(self):
+        """Every decision, oldest first: {id, area, key, value, decided_by, decided_at, undone_at, undone_by}."""
+        try:
+            with open(self.paths["choices"], encoding="utf8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return []
+
+    def _put_choices(self, rows):
+        os.makedirs(self.folder, exist_ok=True)
+        _write_atomic(self.paths["choices"], json.dumps(rows, indent=1, default=str).encode("utf8"))
+
+    def add_choice(self, area, key, value, who=""):
+        with self._lock:
+            rows = self.read_choices()
+            row = {"id": max([r["id"] for r in rows], default=0) + 1, "area": area, "key": key, "value": value,
+                   "decided_by": who or "", "decided_at": _now(), "undone_at": None, "undone_by": None}
+            self._put_choices(rows + [row])
+            return row
+
+    def undo_choice(self, choice_id, who=""):
+        """Mark a decision undone (kept in the record). The row, or None when there is no such decision in force."""
+        with self._lock:
+            rows = self.read_choices()
+            hit = next((r for r in rows if r["id"] == int(choice_id) and not r["undone_at"]), None)
+            if hit:
+                hit.update(undone_at=_now(), undone_by=who or "")
+                self._put_choices(rows)
+            return hit
 
 
 # ===================================================================== a database: PostgreSQL or SQLite
@@ -844,6 +877,34 @@ class SqlStore:
         with self.tx(write="sheets") as c:
             self._put_sheets(c, rows)
 
+    # ------------------------------------------------ choices made on the screens (UI package D)
+    CHOICE_COLS = ("id", "area", "key", "value", "decided_by", "decided_at", "undone_at", "undone_by")
+
+    def _choices(self, c):
+        return [dict(zip(self.CHOICE_COLS, r), value=json.loads(r[3])) for r in c.all(f"SELECT {', '.join(self.CHOICE_COLS)} FROM ui_choice ORDER BY id")]
+
+    def read_choices(self):
+        return self._read(self._choices)
+
+    def _insert_choice(self, c, r):
+        c.run("INSERT INTO ui_choice (id, area, key, value, decided_by, decided_at, undone_at, undone_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+              (int(r["id"]), r["area"], r["key"], json.dumps(r["value"], default=str), r.get("decided_by") or "", r["decided_at"], r.get("undone_at"), r.get("undone_by")))
+
+    def add_choice(self, area, key, value, who=""):
+        with self.tx(write="choices") as c:
+            n = (c.one("SELECT max(id) FROM ui_choice")[0] or 0) + 1
+            row = {"id": n, "area": area, "key": key, "value": value, "decided_by": who or "", "decided_at": _now(), "undone_at": None, "undone_by": None}
+            self._insert_choice(c, row)
+            return row
+
+    def undo_choice(self, choice_id, who=""):
+        with self.tx(write="choices") as c:
+            hit = next((r for r in self._choices(c) if r["id"] == int(choice_id) and not r["undone_at"]), None)
+            if hit:
+                hit.update(undone_at=_now(), undone_by=who or "")
+                c.run("UPDATE ui_choice SET undone_at = %s, undone_by = %s WHERE id = %s", (hit["undone_at"], hit["undone_by"], hit["id"]))
+            return hit
+
     # ------------------------------------------------ copying the files in, once
     def _source_files(self):
         """The data files as they are now: name -> (bytes, sha256). Only read."""
@@ -916,7 +977,9 @@ class SqlStore:
             for i in sorted({str(i) for i in fs.read_seen()}):
                 c.run("INSERT INTO alert_seen (quote_id, seen_at, seen_by) VALUES (%s, %s, %s)", (str(i), started, "copied in from alerts_seen.json"))
             self._put_sheets(c, fs.read_sheets())
-            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"]):
+            for r in fs.read_choices():
+                self._insert_choice(c, r)
+            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"], FILES["choices"]):
                 if name in src:
                     files.append({"name": name, "bytes": len(src[name][0]), "sha256": src[name][1]})
             checked = self._check_copy(c, fs, src)
@@ -991,6 +1054,10 @@ class SqlStore:
         if [json.loads(r[0]) for r in c.all("SELECT row FROM cost_sheet_row ORDER BY id")] != fs.read_sheets():
             fail("the mill cost sheets read back differently")
         summary.append(f"mill cost sheets: {len(fs.read_sheets())} rows, the same")
+        if json.loads(json.dumps(self._choices(c), default=str)) != json.loads(json.dumps(fs.read_choices(), default=str)):
+            fail("the choices made on the screens (weave merges, Create cost's limits) read back differently")
+        if fs.read_choices():
+            summary.append(f"choices made on the screens: {len(fs.read_choices())}, the same")
         return {"summary": summary, "equal": True}
 
     def _baseline(self, c):
@@ -1161,6 +1228,9 @@ def export(folder, s=None):
     sheets = s.read_sheets()
     if sheets:
         fs.write_sheets(sheets)
+    choices = s.read_choices()
+    if choices:
+        fs._put_choices(choices)
     return sorted(os.listdir(folder))
 
 

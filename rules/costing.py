@@ -308,7 +308,13 @@ def meta():
         "tables": rates.TABLES,
         "small_lot_bands": m["Quantity_Terms"][m["Quantity_Terms"]["Small-lot upcharge %"] > 0]["Quantity band"].tolist(),
         "placeholders": placeholder_count(m),
+        **_choices_for_meta(),          # UI package D: weave merges, weaves not offered, Create cost's limits (rules/choices.py)
     }
+
+
+def _choices_for_meta():
+    from rules import choices
+    return choices.for_meta()
 
 
 def _quantity_or_400(v):

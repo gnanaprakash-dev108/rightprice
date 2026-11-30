@@ -22,7 +22,7 @@
     return [...pageHead("Cotton prices", "Shankar-6 cotton, rupees per candy. One candy is 355.6 kg of lint."),
       h("div", { class: "grid g4" }, stat("Latest Shankar-6", "Rs " + fmt(last[1], 0), "per candy"), stat("As of", day(last[0]), age > 30 ? `${age} days old` : null), stat("Over 30 days", tag(chg(m1))), stat("Over 12 months", tag(chg(y1)))),
       age > 30 ? h("div", { class: "notice" }, `The latest cotton price is ${age} days old. Add a newer one below.`) : null,
-      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Shankar-6, Rs per candy"), chips), box, h("p", { class: "sub", style: "margin:12px 0 0" }, "Source: " + c.source)),
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Shankar-6, Rs per candy"), chips), box, h("p", { class: "sub", style: "margin:12px 0 0" }, "Source: " + String(c.source).replace(/[\w .-]*Inteliigence[\w .-]*\.xlsx/gi, "the market file in hand"))),
       can("do:edit_rates") ? cottonForm(ctx) : null,
       h("details", { class: "card" }, h("summary", {}, "Table of the last 60 prices"), dataTable({ columns: ["Date", "Rs per candy"], rows: pts.slice(-60).reverse().map(p => [p[0].toISOString().slice(0, 10), p[1]]) }, { label: "Cotton prices" }))];
   });
@@ -32,11 +32,12 @@
     const msg = h("div", { "aria-live": "polite" });
     return h("form", { class: "card", onsubmit: async e => {
       e.preventDefault();
+      if (!$("#cot-date").value) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, "Type the date as dd/mm/yyyy (23/11/2026), or choose it on the calendar.")); return; }
       try { await postJSON("/api/cotton", { date: $("#cot-date").value, price: $("#cot-price").value, source: $("#cot-source").value }); toast("Cotton price added"); ctx.reload(); }
       catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
     } }, h("h3", {}, "Add a cotton price"),
       h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end" },
-        f("cot-date", "Date", { type: "date", required: true, value: new Date().toISOString().slice(0, 10) }), f("cot-price", "Shankar-6, Rs per candy", { type: "number", min: "1", step: "any", required: true }), f("cot-source", "Source", { type: "text", placeholder: "Where the price is from" }),
+        h("div", { class: "field" }, h("label", {}, "Date"), RP.kit.dateBox({ id: "cot-date", label: "Date (dd/mm/yyyy)", value: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) })), f("cot-price", "Shankar-6, Rs per candy", { type: "number", min: "1", step: "any", required: true }), f("cot-source", "Source", { type: "text", placeholder: "Where the price is from" }),
         h("button", { class: "btn primary", type: "submit" }, "Add price")), msg);
   }
 

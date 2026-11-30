@@ -17,7 +17,8 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", pilot: "page:pilot", yarn: "pa
   group: "page:groups", groups: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/purchases.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/library.js
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
-  forecast: "page:forecast", budget: "page:forecast" };                                        // stage 6: web/pages/forecast.js
+  forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
+  "cost-checks": "do:edit_rates" };                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", bulk: "page:list", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Bulk upload": "bulk", "Negotiation pack": "pack" };
 

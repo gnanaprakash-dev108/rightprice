@@ -1515,6 +1515,46 @@ def import_exchange_rates(file_base64: str, file_name: str) -> dict:
     return dict(fx.import_file(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT), recorded_as=ASSISTANT)
 
 
+# ------------------------------------------------------------------ Create cost checks (UI package D): weave merges and limits
+@tool(mirrors="GET /api/cost-checks")
+def create_cost_checks() -> dict:
+    """Create cost's checks (Prices > Calculation settings > Create cost checks): every suggested near-duplicate pair of
+    weave names with whether the two cost the same on every route (and by how much where not) and the decision in force
+    (kept separate, or merged with the name kept); each typed figure's limits (EPI, PPI, width, reed space, yarn count,
+    quote, quantity, extra charge, weaving override) with their defaults; the record of decisions. Changes nothing."""
+    from rules import choices
+    return choices.view()
+
+
+@tool(mirrors="POST /api/cost-checks/weave", writes=True)
+def decide_weave_pair(a: str, b: str, decision: str, keep: str = "") -> dict:
+    """Decide a suggested pair of weave names, as Create cost checks does: decision "separate" (both stay in Create cost's
+    drop-down) or "merge" with keep (the name that stays: the other is no longer offered and a costing that had it is
+    costed as the kept one). It never changes the rate master. THIS CHANGES WHAT CREATE COST OFFERS EVERYONE. RULE: decide
+    only what the person has decided; the person must confirm first. Recorded as decided by "AI assistant". [RATE RULE]"""
+    from rules import choices
+    return dict(choices.decide_weave({"a": a, "b": b, "decision": decision, "keep": keep}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/cost-checks/limits", writes=True)
+def set_create_cost_limit(field: str, lo: float, hi: float) -> dict:
+    """Set the range Create cost accepts for one typed figure (field: "EPI", "PPI", "Finished width (in)", "Reed space (in)",
+    "Yarn count (Ne)", "Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)"),
+    lowest lo and highest hi. It changes no rate and no cost. THIS CHANGES WHAT EVERYONE MAY TYPE IN CREATE COST. RULE: set
+    only limits the person has given; the person must confirm first. Recorded as set by "AI assistant". [RATE RULE]"""
+    from rules import choices
+    return dict(choices.set_limit({"field": field, "lo": lo, "hi": hi}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/cost-checks/undo", writes=True)
+def undo_create_cost_check(decision_id: int) -> dict:
+    """Undo a decision of Create cost checks (a weave pair's merge or separation, or a limit set), by its id from
+    create_cost_checks' record: the one before it holds again (a limit goes back to its default). The record keeps both.
+    THIS CHANGES WHAT CREATE COST OFFERS EVERYONE. The person must confirm first. Recorded as undone by "AI assistant". [RATE RULE]"""
+    from rules import choices
+    return dict(choices.undo({"id": decision_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
 # ------------------------------------------------------------------ stage 6: the yarn forecast and the budget view (a database only)
 def _fc():
     from rules import forecast, yarn_data

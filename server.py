@@ -347,6 +347,30 @@ def _plain(o):
 
 
 # ------------------------------------------------------------------ one fabric
+# ------------------------------------------------------------------ Create cost checks (UI package D): weave merges and limits
+from rules import choices  # noqa: E402
+
+
+@app.get("/api/cost-checks")
+def cost_checks():
+    return choices.view()
+
+
+@app.post("/api/cost-checks/weave")
+def cost_checks_weave(payload: dict = Body(...), request: Request = None):
+    return choices.decide_weave(payload, who=_who(request))
+
+
+@app.post("/api/cost-checks/limits")
+def cost_checks_limits(payload: dict = Body(...), request: Request = None):
+    return choices.set_limit(payload, who=_who(request))
+
+
+@app.post("/api/cost-checks/undo")
+def cost_checks_undo(payload: dict = Body(...), request: Request = None):
+    return choices.undo(payload, who=_who(request))
+
+
 @app.get("/api/meta")
 def meta():
     return costing.meta()
