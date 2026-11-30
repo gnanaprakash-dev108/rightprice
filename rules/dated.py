@@ -42,7 +42,7 @@ RULE = [
     "the month that holds most of its metres (the earlier month when two hold the same, and the costing says so). ZLOI "
     "orders count in no month, as in no figure: a code bought only on ZLOI orders is costed on today's rates. Quotes "
     "and Cost a fabric are on today's rates. Only yarn rates are dated: every other rate (weaving, dyeing, finishing, "
-    "wastage, overhead, margin) is today's, and so are the usual ranges, which come from the purchase orders as costed "
+    "wastage, overhead, margin) is today's, and so are the ranges against should-cost, which come from the purchase orders as costed "
     "in the pilot.",
 ]
 RATE_LIMITS = (50.0, 5000.0)        # rupees per kilo: outside this a figure is a slip, or not a yarn rate per kilo
@@ -68,7 +68,7 @@ LEFT_OUT = {
                       "100, 135, 150 and 300 denier)",
     "cotton yarn": "Semi-combed cotton yarn (MU Spin A, MU Spin B), priced with freight and, from July 2023, with GST. The yarn master's cotton "
                    "yarns do not say which kind they are (combed, combed compact or semi-combed), so the match is not sure. If they "
-                   "are semi-combed these rows could be loaded: a question for GP",
+                   "are semi-combed these rows could be loaded: a question for the owner of the rates",
     "viscose yarn": "Viscose and modal yarns: the yarn master has only Viscose 40/2, and the file's 2/40s comes two ways (ring doubled, "
                     "TFO doubled) without saying which the master's is",
     "blended yarn": "Cotton/viscose 52/48: no such yarn in the yarn master",
@@ -304,7 +304,7 @@ def pilot_rates_note():
     """Which rates the dashboard's purchase-order panels are on, beside Right cost's (for the dashboard). The count of
     orders on a dated yarn rate is worked out here from the dated rates and the order months, not read from Right cost."""
     base = ("Panels 1, 2 and 4 are your purchase orders on the rates in use (no dated yarn rate), worked out again at every rate "
-            "edit or applied cost-sheet draft, and every usual range comes from them.")
+            "edit or applied cost-sheet draft, and every range against should-cost comes from them.")
     n = sum(o["both"] + o["one"] for o in _orders_by_month(data_dated.rows())) if data_dated.available() else 0
     return base + (f" Right cost costs {n} of these orders on a dated yarn rate of their order month, so for those its should-cost "
                    "and verdict can differ from these panels." if n else

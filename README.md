@@ -58,9 +58,12 @@ The people are kept in the database (`db/003_users_and_roles.sql`). Steps: [docs
 ## Screens
 
 Since 26 Nov 2026 the app opens in one shell: a left rail with Home (Dashboard and Pilot results),
-Right cost (every costing) and Prices (market prices, the rate master tables and settings, and the
-costing and sourcing setup lists), and a "New cost" button that opens Create cost, Bulk upload,
-Compare and Negotiation pack as tabs in a popup. Light or dark, and settings, are under the user
+Right cost (every costing), Prices (market prices and exchange rates, the yarn forecast and the budget, the rate
+master tables and settings) and Purchases (the purchase history: Purchase files, Purchase lines, the Fab library and
+the Fab groups; also under the user icon), and a "New cost" button that opens Create cost, Bulk upload,
+Compare and Negotiation pack as tabs in a popup. The costing and sourcing setup lists, kept in a browser and not yet read
+by any costing, are hidden from the Prices menu until they are used; an admin can show them with "Show unused setup
+lists" at its foot (their pages are unchanged). Light or dark, and settings, are under the user
 icon. The left panel floats and folds to icons; its arrow opens it to icons with their names. On a
 phone, "Add to Home screen" in the browser gives it its own icon and a full-screen view.
 
@@ -76,6 +79,40 @@ drop-down; long explanations fold behind "About this page" and Purchase lines' f
 figures in tiles are said short (Rs 52.1 lakh, Rs 28.6 cr; a tap shows the full figure); "Rs" never parts from its
 figure; things to tap are 44 px on a touch screen; the price popup keeps its heading and × in view, shows a point's
 value on a tap and says how many purchases a pile of points holds ("×9"), and closes when the address changes.
+
+**Plain words, one style (package D, 30 Nov 2026).** A page and each Dashboard panel open with one plain line; how a
+figure is worked out is folded under "How this is worked out" (on a phone the line and the fold sit behind "About
+this page"). Figures are written one way everywhere: Indian grouping (1,14,350), a true minus sign (−), Rs a metre with
+2 decimals, a percentage with 1, metres with none; dates as "23 Nov 2026" (the page is `lang="en-IN"`, so a date box
+reads dd/mm/yyyy). The verdict's band is "the range against should-cost" (a band of percentages round should-cost for
+the fabric type) and a Fab group's is "the Fab group price range" (the median of its purchases, ±5% to ±10%), on every
+page, in the e-mail drafts' reasons and in the AI assistant's tools. A price older than 60 days is flagged (the
+Dashboard's cotton trend, Cotton prices). Purchase lines opens on the lines that count in prices (domestic bulk orders
+per metre), says so above the list, and "All lines" shows every line (`#purchase-lines/all`).
+
+**Create cost: what may be typed.** Each typed figure is checked as it is typed and a message under its box says what
+it may be; the cost waits until they are put right (nothing out of range is costed in Create cost; Bulk upload is as
+before). The ranges are the costing's own limits where it has them (`rules/costing.py` `sanity`), else a range a woven
+fabric's figures sit in:
+
+| Field | Range |
+|---|---|
+| EPI, PPI | 20 to 400 (the costing's own) |
+| Finished width | 30 to 130 inches (the costing's own) |
+| Reed space | blank (from the width), or 30 to 176 inches, not narrower than the finished width and at most 35% wider (the costing's own) |
+| A typed warp or weft count | Ne 4 to 200, in whatever count system is chosen (the costing's own) |
+| Supplier's quote | Rs 1 to Rs 5,000 a metre |
+| Order quantity | 1 to 10,00,000 metres |
+| Extra charge | −Rs 500 to Rs 500 a metre |
+| Weaving rate override | Rs 0.05 to Rs 2.00 a pick |
+
+Quantity is charged once, and the step says which way: by the order size (overhead by order size) unless a quantity
+band of the mill rate card is chosen, which takes its place. A printed fabric's pattern starts as "Print". The yarns
+are listed by count. Near-duplicate weaves of the rate master's list that cost the same (the same weave group) are
+shown once ("Ripstop (also written Ribstop)"); the rate master is not changed. Under the cost, "Paid for similar
+cloth" (read only, `GET /api/groups/similar`) lists the Fab groups of the construction costed (the same content,
+route, weave, counts, EPI and PPI, a width within an inch; any finish) with their purchases of the last 12 months:
+median, lowest to highest and the Fab group price range, each linked to its group.
 
 Each page is its own file in `web/pages/` (with its stylesheet where it has one), loaded by the shell
 (`web/rightcost.html`). A page registers itself with one call, `RP.page("<address>", { title, section },
@@ -99,7 +136,7 @@ share.
 | Mill rate card | The rate card tables: print method, dobby, weft, quantity terms, finish upcharges |
 | Settings | Shrinkage, reed space factor, mill tiers, order size slabs |
 | Pilot results | Should-cost against purchase order prices, and the calibration draft |
-| Purchase history and Fab groups (stage 2, on a database only) | Purchase-order files uploaded and read in the background (user icon > Purchase history > Purchase files); every fabric code in a Fab group (the same construction in any colour, across mills: Fab-0001 onward); a Fab group column in Right cost; price over time per fabric code (a popup from the row or its detail page); a page per Fab group (`#group/Fab-0001`) with its median, usual range, should-cost, price over time by mill and the purchases priced above the range; the list of groups and an admin merge (user icon > Purchase history). The newest file's figures win, newer read first from what a file covers (its latest document date, or a report date it carries); where that cannot tell (a correction of the same orders, a file saved again), the file saved later wins (GP, 28 Nov 2026), and the upload's page says which won, with both saved times; a row dated after its file was saved is left out (check it in SAP) and a saved date after the upload is not used; a line simply not in a newer file is kept (GP, 28 Nov 2026); the first upload loads the purchase file that came with the code first; only where nothing can tell (the same saved moment, or a file without a saved date that can be used, which never wins by one) and a file disagrees, the history stands and the disagreement is listed for an admin to settle; ZLOI order lines are kept but left out of every figure, Right cost's purchase-order rows and their order months (stage 5) included, and listed apart as outliers (GP, 27 Nov 2026). The popup and the group pages cost a code as Right cost does, on its order month's yarn rates; once the history holds a file, Right cost's purchase-order rows read it alone, as the popup does (before, the pilot's purchases as the file that came with the code has them). Uploading and merging are admin actions. **Every row of a purchase file is stored (GP, 28 Nov 2026):** each line carries its SAP type and its order type (Bulk, Letter of intent, Sampling, Stock transfer, Return, Other: the table of order types, seeded from the data, corrected on Purchase lines by a rates editor or an admin, the lines counted again at once), its mode of sourcing (Domestic in rupees, Import in any other currency), its unit (a yard or a centimetre converted to metres exactly; per kg and other units kept apart) and its price in three columns (in the PO's currency per its unit; the order month's exchange rate, Prices > Exchange rates: the RBI reference rate, or the rate paid in its place; in rupees, blank with why where no rate is entered). Only domestic bulk orders per metre count in prices, ranges and verdicts; ZLOI stays apart; imports are shown converted, apart, on the price popup, the group page and the mill's page; lines per kg have their own per-kg figures (no should-cost per kg yet). **Purchase lines** (user icon > Purchase history) lists every stored line, filtered and paged on the server, with an Excel download of what is filtered. **What we usually pay over time (GP, 28 Nov 2026):** a Fab group's and a fabric type's usual range, median and "priced above its group / its range" rest by default on the purchases of the last 12 months, ending today; the Fab group page and the price popup have a time slider over the months the history holds to choose another period (a view only: Right cost, the brief, alerts, supplier pages and the Dashboard stay on the last 12 months); older purchases stay on the price-over-time chart (faded outside the period) |
+| Purchase history and Fab groups (stage 2, on a database only) | Purchase-order files uploaded and read in the background (Purchases > Purchase files, or user icon > Purchase history); every fabric code in a Fab group (the same construction in any colour, across mills: Fab-0001 onward); a Fab group column in Right cost; price over time per fabric code (a popup from the row or its detail page); a page per Fab group (`#group/Fab-0001`) with its median, Fab group price range, should-cost, price over time by mill and the purchases priced above the range; the list of groups and an admin merge (user icon > Purchase history). The newest file's figures win, newer read first from what a file covers (its latest document date, or a report date it carries); where that cannot tell (a correction of the same orders, a file saved again), the file saved later wins (GP, 28 Nov 2026), and the upload's page says which won, with both saved times; a row dated after its file was saved is left out (check it in SAP) and a saved date after the upload is not used; a line simply not in a newer file is kept (GP, 28 Nov 2026); the first upload loads the purchase file that came with the code first; only where nothing can tell (the same saved moment, or a file without a saved date that can be used, which never wins by one) and a file disagrees, the history stands and the disagreement is listed for an admin to settle; ZLOI order lines are kept but left out of every figure, Right cost's purchase-order rows and their order months (stage 5) included, and listed apart as outliers (GP, 27 Nov 2026). The popup and the group pages cost a code as Right cost does, on its order month's yarn rates; once the history holds a file, Right cost's purchase-order rows read it alone, as the popup does (before, the pilot's purchases as the file that came with the code has them). Uploading and merging are admin actions. **Every row of a purchase file is stored (GP, 28 Nov 2026):** each line carries its SAP type and its order type (Bulk, Letter of intent, Sampling, Stock transfer, Return, Other: the table of order types, seeded from the data, corrected on Purchase lines by a rates editor or an admin, the lines counted again at once), its mode of sourcing (Domestic in rupees, Import in any other currency), its unit (a yard or a centimetre converted to metres exactly; per kg and other units kept apart) and its price in three columns (in the PO's currency per its unit; the order month's exchange rate, Prices > Exchange rates: the RBI reference rate, or the rate paid in its place; in rupees, blank with why where no rate is entered). Only domestic bulk orders per metre count in prices, ranges and verdicts; ZLOI stays apart; imports are shown converted, apart, on the price popup, the group page and the mill's page; lines per kg have their own per-kg figures (no should-cost per kg yet). **Purchase lines** (user icon > Purchase history) lists every stored line, filtered and paged on the server, with an Excel download of what is filtered. **What we usually pay over time (GP, 28 Nov 2026):** a Fab group's and a fabric type's usual range, median and "priced above its group / its range" rest by default on the purchases of the last 12 months, ending today; the Fab group page and the price popup have a time slider over the months the history holds to choose another period (a view only: Right cost, the brief, alerts, supplier pages and the Dashboard stay on the last 12 months); older purchases stay on the price-over-time chart (faded outside the period) |
 | Exchange rates (Prices; GP, 28 Nov 2026; database only) | Rupees per unit of each currency, by month, so import purchase lines are shown in rupees: the RBI (FBIL) reference rate, the month's average, by default; the rate actually paid, entered for a month, takes its place (the RBI rate kept, marked replaced); a rate with no source is a Placeholder; nothing seeded (`rules/fx.py`, `web/pages/fx.js`) |
 | Fab library (GP, 28 Nov 2026; database only) | The PLM fabric code list (user icon > Purchase history > Fab library): every code with its construction, its Fab group (the one it is in, or for a code never bought the group its construction is) and its purchases; a code's page with its 26 values, which list gave them and what later lists corrected; the admin upload (Admin and Rates editor), read in the background. Once it holds a list it is where the purchase history takes each code's PLM specification from |
 

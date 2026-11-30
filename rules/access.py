@@ -204,6 +204,7 @@ ROUTES = {
     "GET /api/purchases/status": "page:groups",
     "GET /api/purchases/history": ("page:groups", "page:rightcost"),     # the price popup: from a Fab group page, and from Right cost
     "GET /api/groups": "page:groups",
+    "GET /api/groups/similar": ("page:groups", "page:cost"),      # Create cost's "Paid for similar cloth" (read only)
     "GET /api/groups/{code}": "page:groups",
     "GET /api/purchases/uploads": "page:purchase_files",
     "GET /api/purchases/uploads/{upload_id}": "page:purchase_files",
@@ -261,7 +262,7 @@ PAGE_USES = {
     "page:pilot": ["GET /api/meta", "GET /api/pilot"],
     "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier",
                        "POST /api/costs/download", "GET /api/purchases/history"],         # stage 2: the price popup (web/purchases.js)
-    "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list"],     # Create cost and Compare
+    "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
     "page:list": ["GET /api/meta", "POST /api/list", "POST /api/list/download", "GET /api/template"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
@@ -270,7 +271,7 @@ PAGE_USES = {
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
-    "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history"],
+    "page:groups": ["GET /api/groups", "GET /api/groups/similar", "GET /api/groups/{code}", "GET /api/purchases/history"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}"],
     # the Fab library (web/library.js)
     "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}"],
@@ -287,7 +288,7 @@ PAGE_USES = {
 # this role holds that address's permission (assistant_refusal). GP, 27 Nov 2026: "if I ask something through the MCP
 # connector it should execute everything including the admin role": the Admin role's permissions, kept here in code.
 ASSISTANT_ALLOWED = set(DEFAULTS[ADMIN])
-ASSISTANT_NOTE = ("The MCP token: one fixed role with the Admin role's permissions (GP's decision, 27 Nov 2026). Through it an "
+ASSISTANT_NOTE = ("The MCP token: one fixed role with the Admin role's permissions. Through it an "
                   "assistant can do what an Admin can: change rates, upload and remove rows, apply drafts, mark alerts seen, "
                   "record and remove negotiation steps, draft messages, and add people and change roles (switching off an admin, or "
                   "taking Admin away, stays with a person, so the admins cannot be locked out; so does bringing in prices from a "

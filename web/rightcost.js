@@ -5,7 +5,7 @@
 
 // ================================================================== CONFIG
 const BAND_COLOR = { "Fair": "#2E9E5B", "Below": "#3D8BFD", "Ask break-up": "#F5C542", "Ask break-up, above range": "#EF7D32", "Push": "#E5484D", "Not costed": "#B9BEC7", "No price": "#B9BEC7", "Check quote": "#B98900", "Working it out": "#DADADA" };
-const ROUTE_COLOR = { "Yarn Dyed": "#3F6E9E", "Piece Dyed": "#2F8F63", "Printed": "#C9772B", "RFD / Bleached": "#8C9A92" };
+const ROUTE_COLOR = { "Yarn Dyed": "#3F6E9E", "Piece Dyed": "#25744F", "Printed": "#A35A17", "RFD / Bleached": "#5F6B65" };          // white tag text on each at 4.5:1 or more
 const STATUS = ["Not started", "To negotiate", "In negotiation", "Agreed", "Dropped"];
 const n0 = v => v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 }).replace("-", "\u2212");
 const n2 = v => v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace("-", "\u2212");
@@ -48,7 +48,7 @@ const CONFIG = {
         { id: "width", header: "Width (in)", width: 70, type: "num", fmt: v => v ? Number(v).toFixed(1) : "" },
         { id: "order_size", header: "Order size", width: 110, wrap: true },
         { id: "source", header: "Source", width: 110, wrap: true },
-        { id: "image", header: "Image", width: 60, type: "thumb", hidden: true, help: "The route, as a coloured tag. Hidden at first; never on a phone" },
+        { id: "image", header: "Route tag", width: 60, type: "thumb", hidden: true, help: "The route, as a coloured tag (there is no picture of the cloth). Hidden at first; never on a phone" },
         { id: "rowstatus", header: "", width: 50, type: "status" },
       ],
       savedSearches: [
@@ -75,14 +75,22 @@ const CONFIG = {
     { id: "home", icon: "home", label: "Home", hash: "dashboard" },
     { id: "costs", icon: "list", label: "Right cost", hash: "rightcost" },
     { id: "prices", icon: "chart", label: "Prices", fly: "prices" },
+    { id: "purchases", icon: "box", label: "Purchases", fly: "purchases" },          // purchase history (GP, 30 Nov 2026: its own entry)
   ],
   flyouts: {
     prices: { title: "Prices and rates", icon: "chart", groups: [
-      ["Market prices", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Bring in prices", "#intake"]]],
+      ["Market prices", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"], ["Bring in prices", "#intake"]]],
+      ["Forecast and budget", [["Yarn forecast", "#forecast"], ["Budget", "#budget"]]],
       ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Calculation settings", "#settings"]]],
       ["Costing setup", ["Rating scale types", "Rating scales", "Cost sheet types", "Material cost configuration", "Seasonal exchange rates"].map(n => [n, "#lib/" + n])],
       ["Sourcing setup", ["Payment terms", "Delivery terms", "Sample type"].map(n => [n, "#lib/" + n])]] },
+    purchases: { title: "Purchase history", icon: "box", groups: [
+      ["Orders", [["Purchase files", "#purchase-files"], ["Purchase lines", "#purchase-lines"]]],
+      ["Fabrics", [["Fab library", "#fab-library"], ["Fab groups", "#groups"]]]] },
   },
+  // setup lists kept in this browser that the costing does not read yet: hidden from the Prices menu until they are used
+  // (their pages and code stay; an admin can show them with "Show unused lists" at the foot of the menu)
+  unusedGroups: ["Costing setup", "Sourcing setup"],
   // the pages of the shell under Home and Prices (their code is in web/pages/): section and title, and each section's tabs
   frames: {
     dashboard: ["Home", "Dashboard"], pilot: ["Home", "Pilot results"],
@@ -307,15 +315,15 @@ function rerunWithSkeleton() { state.loading = true; state.shown = CONFIG.pageSi
 // ================================================================== RENDER
 function railActive(id) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
-  // a page of the account menu (Users and roles, Purchase lines, Purchase files, the Fab library) lights no item: it is not under Home
+  // a page says which item it is under (RP_PAGES' rail: Purchases for the purchase history); Users and roles lights none: it is the account's
   const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
-  const now = id || (first === "groups" && onPhone() ? null : own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
+  const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
   document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
   // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
   const av = $("#avatar"); if (av) av.classList.toggle("here", onPhone() && (now === null || now === "profile"));
 }
 function renderRail() {
-  const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, onclick: e => {
+  const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, hidden: it.fly && !CONFIG.flyouts[it.fly].groups.length ? true : null, onclick: e => {
     if (it.hash) { closeLayers(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
     else openFly(it.fly, e.currentTarget);
   }, onmouseenter: it.fly ? e => openFly(it.fly, e.currentTarget, true) : null,
@@ -374,14 +382,21 @@ function openFly(name, anchor, hover, keep) {
   openFly.last = name; railActive(name === "profile" ? (onPhone() ? "profile" : null) : name);
   const cfg = CONFIG.flyouts[name], kids = [], here = location.hash;
   const link = (label, href) => h("button", { type: "button", class: "lnk" + (here === href || here === encodeURI(href) ? " on" : ""), onclick: () => go(href) }, label);
-  if (cfg) { kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` })); for (const [g, links] of cfg.groups) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href))); }
+  if (cfg) {
+    kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` }));
+    const unused = CONFIG.unusedGroups, showUnused = store.get("showUnused", false) && can("page:users");
+    for (const [g, links] of cfg.groups) if (showUnused || !unused.includes(g)) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href)));
+    // an admin may show the setup lists the costing does not read yet (kept in this browser only)
+    if (name === "prices" && can("page:users") && cfg.groups.some(([g]) => unused.includes(g)))
+      kids.push(h("button", { type: "button", class: "lnk", "aria-pressed": String(showUnused), onclick: () => { store.set("showUnused", !showUnused); openFly("prices", anchor, false, true); } }, showUnused ? "Hide unused setup lists" : "Show unused setup lists"));
+  }
   else if (name === "profile") {
     const dark = document.documentElement.dataset.theme === "dark";
     kids.push(h("div", { class: "ttl" }, h("span", {}, state.me.name)), state.me.email ? h("div", { class: "note" }, state.me.email) : null,
       h("div", { class: "g" }, "Settings"),
       h("button", { type: "button", class: "lnk", onclick: () => { toggleTheme(); openFly("profile", null, false, true); } }, dark ? "Light colours" : "Dark colours"),
       can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
-      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines") ? h("div", { class: "g" }, "Purchase history") : null,      // stage 2: web/purchases.js
+      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines") ? h("div", { class: "g" }, "Purchase history") : null,      // stage 2: web/purchases.js (also the rail's Purchases)
       can("page:groups") ? link("Fab groups", "#groups") : null, can("page:fab_library") ? link("Fab library", "#fab-library") : null,   // web/library.js
       can("page:purchase_lines") ? link("Purchase lines", "#purchase-lines") : null,         // every purchase line (GP, 28 Nov 2026)
       can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
@@ -444,7 +459,7 @@ function renderPage(main) {
   // on a phone the section's pages are a drop-down with whole names, not a strip cut mid-word (web/phone.css shows one or the other)
   const pick = inSection.length > 1 ? h("select", { class: "tabpick", "aria-label": (section || "Section") + ": pages", onchange: e => { location.hash = "#" + e.target.value; } },
     inSection.map(k => h("option", { value: k, selected: k === id || null }, CONFIG.frames[k][1]))) : null;
-  const head = h("div", { class: "framehead" }, h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), section ? ["\u00A0\u203A\u00A0", section] : null, "\u00A0\u203A\u00A0", h("span", {}, title)),
+  const head = h("div", { class: "framehead" }, h("div", { class: "crumb" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }), section && section !== "Home" ? ["\u00A0\u203A\u00A0", section] : null, "\u00A0\u203A\u00A0", h("span", {}, title)),
     h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs, pick), newCostButton()));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
@@ -798,7 +813,7 @@ function suppliersTab(rows) {
       h("tbody", {}, list.map(x => h("tr", {}, SUP_COLS.map(c => c.id === "s" ? h("td", { class: "name" }, millLink(x), zNote(x)) : c.id ? h("td", { class: "n" }, c.show(x)) : h("td", {}, inList(x))))))));
   }
   return h("div", { class: "suppage" }, shown,
-    anyZ ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "A fabric bought from a mill only on ZLOI orders (letters of intent) is not counted for that mill (GP, 27 Nov 2026): the figure under a mill's name is how many it sold only on ZLOI, named by the ZLOI lines' own mill; its page lists them apart." +
+    anyZ ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "A fabric bought from a mill only on ZLOI orders (letters of intent) is not counted for that mill: the figure under a mill's name is how many it sold only on ZLOI, named by the ZLOI lines' own mill; its page lists them apart." +
       (zOnly.length ? " Bought only on ZLOI orders, so not in the table: " : ""), zOnly.map((x, i) => [i ? ", " : "", millLink(x), ` (${n0(x.n)} ${x.n === 1 ? "fabric" : "fabrics"})`])) : null);
 }
 
@@ -934,7 +949,7 @@ function fields(r) {
     ["Description", r.description], ["Route", r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
     ["Finish", r.finish], ["Pattern", r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
     ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""],
-    ["Duplicate of", r.duplicate_of || ""], ["Order size (pilot slab)", r.qty_band && r.qty_band !== "Not applied" ? `${r.order_size || ""} (not used: the quantity band is)` : r.order_size], ["Quantity band (mill rate card)", r.qty_band], ["Placeholder rates used", r.placeholders || "None"], ["Held back (calibration test)", val(r, "held_back")],
+    ["Duplicate of", r.duplicate_of || ""], ["Order size", r.qty_band && r.qty_band !== "Not applied" ? `${r.order_size || ""} (not used: quantity is charged by the band below)` : r.order_size], ["Quantity band (mill rate card)", r.qty_band && r.qty_band !== "Not applied" ? r.qty_band : "None (quantity charged by the order size)"], ["Placeholder rates used", r.placeholders || "None"], ["Held back (calibration test)", val(r, "held_back")],
     ["Added on", r.added || ""], ["Not costed because", (r.problems || []).join("; ")],
     ["Worked out again", r.worked_out_again ? r.worked_out_again.charAt(0).toUpperCase() + r.worked_out_again.slice(1) : ""], ["Outliers (ZLOI)", (r.outliers || []).length ? `${r.outliers.length}, left out of every figure (listed below)` : ""]].filter(([, v]) => v !== "" && v !== null && v !== undefined);
 }
@@ -994,7 +1009,7 @@ function renderDetail(main) {
     const steps = [...(ng.events || []).map(e => ({ at: e.at, text: `Negotiation step recorded${who(e.by)}: ${stepText(e)}` })),
       ...(ng.removed || []).flatMap(e => [{ at: e.at, text: `Negotiation step recorded${who(e.by)}, since removed: ${stepText(e)}` }, { at: e.removed_at, text: `Negotiation step removed${who(e.removed_by)}: ${stepText(e)}` }])];
     const all = [...mine, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${new Date(x.at).toLocaleString("en-IN")} · ${x.text}`)) : h("div", { class: "empty" }, "Nothing recorded yet: no negotiation steps (recorded or removed), and no changes in this browser."));
+    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${dayTime(x.at)} · ${x.text}`)) : h("div", { class: "empty" }, "Nothing recorded yet: no negotiation steps (recorded or removed), and no changes in this browser."));
   }
   fill(main, crumbs, head, tabs, content);
   renderSelbar();
@@ -1049,6 +1064,8 @@ const briefShould = {}, drafts = {};
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 // "3 Sep 2026": the month written the same way everywhere (the browser's en-IN writes "Sept"; the server writes "Sep")
 const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// a moment as the app writes it: "23 Nov 2026, 14:05" (the Log tab)
+const dayTime = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : `${d.getDate()} ${MONTHS3[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 const dayOf = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${+m[3]} ${MONTHS3[+m[2] - 1]} ${m[1]}` : String(iso || ""); };
 function negoWords(rec, should) {
   const s_ = rec.summary, ref = s_.status === "Agreed" ? s_.agreed : s_.latest, out = [];

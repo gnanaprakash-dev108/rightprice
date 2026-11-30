@@ -69,7 +69,7 @@ mcp = MCPServer(
     instructions=(
         "RightPrice works out what a woven fabric should cost ex-mill, in rupees per metre, and compares it with a mill's "
         "quote or a purchase-order price, to prepare a fabric buyer for negotiation with the mill. Money is in Indian rupees; "
-        "quantities in metres. Verdicts: 'Push' = priced above the usual range for that fabric type; 'Fair' = inside it; "
+        "quantities in metres. Verdicts: 'Push' = priced above the range against should-cost for that fabric type (a band of percentages round should-cost); 'Fair' = inside it; "
         "'Below' = under it; 'Ask break-up' = the tool is unsure of this fabric (placeholder rates or a poorly fitted type), "
         "so do not quote a target on it ('Ask break-up, above range' = it also looks high: ask for the break-up); 'Check quote' = more than "
         "30% under should-cost, probably a mistake; 'Not costed' / 'No price' = nothing to judge yet. "
@@ -276,17 +276,17 @@ def cost_fabric(choices: dict) -> dict:
 def _brief(b, summ=None):
     out = _brief0(b)
     if summ and summ["status"] == "Agreed":
-        out["verdict"] = {"Push": "Agreed above the usual range", "Fair": "Agreed in the usual range", "Below": "Agreed below the usual range",
+        out["verdict"] = {"Push": "Agreed above the range against should-cost", "Fair": "Agreed in the range against should-cost", "Below": "Agreed below the range against should-cost",
                           "Ask break-up": "Agreed; the tool is unsure of this fabric"}.get(out["verdict"], out["verdict"])
-        out.update(open_at_per_m=None, aim_for_per_m=None, advice="Agreed in the tracker: closed. The verdict says where the agreed price sits against the usual range; there is nothing left to open or aim for.")
+        out.update(open_at_per_m=None, aim_for_per_m=None, advice="Agreed in the tracker: closed. The verdict says where the agreed price sits against the range against should-cost; there is nothing left to open or aim for.")
     elif summ and summ["status"] == "Open" and b["stance"] == "fair":
         c = summ["counter"]
-        out["advice"] = ("The mill's price is now inside the usual range: close it" + (f" at the mill's Rs {b['quote']:,.2f}, which is at or below our counter of Rs {c:,.2f}." if c is not None and b["quote"] <= c + 0.005
+        out["advice"] = ("The mill's price is now inside the range against should-cost: close it" + (f" at the mill's Rs {b['quote']:,.2f}, which is at or below our counter of Rs {c:,.2f}." if c is not None and b["quote"] <= c + 0.005
                          else f" at or near our counter of Rs {c:,.2f}." if c is not None else "."))
     elif summ and summ["counter"] is not None and b["stance"] == "push":
         c = summ["counter"]
         out.update(open_at_per_m=None, our_counter_per_m=c, advice=f"We have countered at Rs {c:,.2f}: do not open above it." + (
-            f" Aim for Rs {c:,.2f} to Rs {b['settle_up_to']:,.2f}." if c <= b["settle_up_to"] else f" That counter is above the top of the usual range (Rs {b['settle_up_to']:,.2f})."))
+            f" Aim for Rs {c:,.2f} to Rs {b['settle_up_to']:,.2f}." if c <= b["settle_up_to"] else f" That counter is above the top of the range against should-cost (Rs {b['settle_up_to']:,.2f})."))
     return out
 
 
@@ -334,7 +334,7 @@ def find_fabrics(search: str = "", mill: str = "", verdict: str = "", source: st
 
 @tool(mirrors="GET /api/costs")
 def fabric_brief(key: str) -> dict:
-    """The negotiation brief for one fabric (key from find_fabrics): verdict, should-cost, usual range, where to open and
+    """The negotiation brief for one fabric (key from find_fabrics): verdict, should-cost, range against should-cost, where to open and
     what to aim for, why the tool is unsure if it is, the quote alerts on it, and where its negotiation stands. The brief
     is on the mill's latest price in the tracker (or the agreed price) when there is one, else the price on the row."""
     s = _s()
@@ -392,7 +392,7 @@ def _nego(rec, summ):
 @tool(mirrors="GET /api/supplier")
 def supplier_summary(mill: str) -> dict:
     """One mill, for the meeting with it: what was bought and what is quoted with verdict counts, the rupees above the
-    usual range (counted only where the tool is sure), its sheets' sums that are off, negotiations and what was won,
+    range against should-cost (counted only where the tool is sure), its sheets' sums that are off, negotiations and what was won,
     and the questions to take to the meeting. mill: the mill's name in any spelling."""
     s = _s()
     try:
@@ -406,7 +406,7 @@ def supplier_summary(mill: str) -> dict:
             "bought": side(d["bought"]), "quoted": side(d["quoted"]), "sums_off": d["sums"],
             "negotiations": d["tracker"], "questions": d["questions"],
             "reading_the_figures": "This follows the tracker and is the tool to answer 'how much is at stake with this mill'. above_range = rupees above the top of the "
-                                   "usual range on Push fabrics still to settle (the figure to push on). push_excess = rupees above should-cost on those same fabrics. "
+                                   "range against should-cost on Push fabrics still to settle (the figure to push on). push_excess = rupees above should-cost on those same fabrics. "
                                    "unsure_high / unsure_high_excess = fabrics that look high but the tool is unsure of: ask for their break-up, never push a figure. "
                                    "below_saving, fair_excess, check_excess are shown apart and never netted. agreed / agreed_above_range = closed in the tracker. "
                                    "moved = open fabrics judged on a newer mill price than the sheet's. negotiations.won is ALREADY NET of negotiations.lost (lost is shown so a loss inside a gain is not hidden): "
@@ -550,7 +550,7 @@ def remove_my_tracker_step(key: str, kind: str, price_per_m: float, date: str = 
 
 @tool(mirrors="GET /api/alerts")
 def quote_alerts() -> dict:
-    """Newly quoted fabrics that need a look before their price is accepted: above the usual range, the mill's own sums
+    """Newly quoted fabrics that need a look before their price is accepted: above the range against should-cost, the mill's own sums
     off, repeating an order already on the list, or far below should-cost. Newest upload first."""
     a = _s().alerts.alerts()
     return {"count": a["count"], "by_kind": {a["kinds"][k]: n for k, n in a["by_kind"].items()},
@@ -680,7 +680,7 @@ def cotton_prices(last: int = 60) -> dict:
 @tool(mirrors="GET /api/suppliers")
 def list_suppliers() -> dict:
     """Every mill bought from or quoted by, one line each (a mill written two ways is one mill), as Right cost's
-    Suppliers tab shows them: fabrics bought and quoted, Push fabrics, rupees above the usual range, negotiations open and
+    Suppliers tab shows them: fabrics bought and quoted, Push fabrics, rupees above the range against should-cost, negotiations open and
     agreed, and what was won. The most money above the range first. supplier_summary gives one mill in full."""
     return _s().supplier.suppliers()
 

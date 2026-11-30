@@ -14,7 +14,7 @@
     catch (e) { return [...pageHead("Exchange rates", "Rupees per unit of each currency, by month."), h("div", { class: "notice" }, e.message)]; }
     const held = d.rates.filter(r => r.in_force), kept = d.rates.filter(r => !r.in_force);
     const need = d.needed;
-    return [...pageHead("Exchange rates", "Rupees per unit of each currency, by month: the import purchase lines are shown in rupees on their order month's rate, apart from every rupee figure (never in a usual range or a verdict)."),
+    return [...pageHead("Exchange rates", "Rupees per unit of each currency, by month: the import purchase lines are shown in rupees on their order month's rate, apart from every rupee figure (never in a range or a verdict)."),
       h("div", { class: "notice info" }, d.rule),
       need.length ? h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "What the purchase history needs"),
         h("span", { class: "sub" }, d.missing ? `${d.missing} of ${need.length} months have no rate yet: their import lines show no rupee price` : "every month has a rate")),
@@ -22,7 +22,7 @@
           { label: "Months and currencies the purchase history needs" })) : h("p", { class: "sub" }, "No import line is in the purchase history yet."),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Rates in force")),
         held.length ? dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Note", "Entered by", "On"], rows: held.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.note, r.entered_by, day(r.entered_at)]) }, { label: "Rates in force" })
-          : h("p", { class: "empty" }, "No rate entered yet. The RBI reference rates (the monthly averages) are to come from GP; until then import lines show their own currency only.")),
+          : h("p", { class: "empty" }, "No rate entered yet. The RBI reference rates (the monthly averages) are still to be entered; until then import lines show their own currency only.")),
       kept.length ? h("details", { class: "card" }, h("summary", {}, `Kept, not in force (${kept.length})`),
         dataTable({ columns: ["Currency", "Month", "Rs per unit", "Source", "Why", "Entered by", "On"], rows: kept.map(r => [r.currency, monthWords(r.month), r.rate, r.source, r.removed_why || "", r.entered_by, day(r.entered_at)]) }, { label: "Rates kept" })) : null,
       can("do:edit_rates") ? rateForm(ctx, d) : null, can("do:edit_rates") ? importForm(ctx) : null];

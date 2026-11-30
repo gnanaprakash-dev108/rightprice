@@ -59,8 +59,9 @@ window.RP = (function () {
   const fmt = (v, d = 2) => tidy(v, d).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }).replace("-", "−");
   const rs = (v, d = 2) => (tidy(v, d) < 0 ? "−" : "") + "Rs " + fmt(Math.abs(v), d);
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];    // "Sep", as the server writes it (en-IN writes "Sept")
-  const day = iso => { const d = new Date(iso); return isNaN(d) ? String(iso ?? "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
-  const pct = (v, d = 1) => (v * 100).toFixed(d) + "%";
+  const day = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? "")); if (m) return `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}`;
+    const d = new Date(iso); return isNaN(d) ? String(iso ?? "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
+  const pct = (v, d = 1) => fmt(v * 100, d) + "%";
   const pctSigned = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%";
   const plural = (n, w) => `${fmt(n, 0)} ${w}${n === 1 ? "" : "s"}`;
   const blank = v => v === null || v === undefined || v === "";
@@ -111,23 +112,43 @@ window.RP = (function () {
   }
   // the shell shows the page's title in its heading: the page itself starts with the line under it
   // the page's explanation: on a phone it folds behind "About this page" (web/phone.js), on a computer it is as it was
-  function pageHead(title, sub) { const p = h("p", { class: "sub" }, sub); return window.RPPhone ? RPPhone.about(p) : [p]; }
+  // a page's or a panel's method: one plain line stays in view; how it is worked out folds behind "How this is worked out"
+  function how(...kids) {
+    kids = kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false && k !== "");
+    if (!kids.length) return null;
+    return h("details", { class: "howfold" }, h("summary", {}, "How this is worked out"), kids.map(k => typeof k === "string" ? h("p", {}, k) : k));
+  }
+  // pageHead(title, lead, method...): the lead in one line, the method folded under it
+  function pageHead(title, sub, ...method) {
+    const fold = how(method), p = fold ? h("div", { class: "sub leadbox" }, h("p", { class: "lead" }, sub), fold) : h("p", { class: "sub" }, sub);
+    return window.RPPhone ? RPPhone.about(p) : [p];
+  }
 
   // ------------------------------------------------------------------ tables
   const PCT_COLS = /^(Within |.*\(share\)|Share of total)/;
+  // one style for figures app-wide: Indian grouping, a true minus, Rs a metre with 2 decimals, a % with 1, metres with none;
+  // a date as "23 Nov 2026"
+  const ISO_DAY = /^\d{4}-\d{2}-\d{2}(?:[T ][0-9:.]+Z?)?$/;
   function cellText(col, v) {
     if (blank(v)) return "";
     if (typeof v === "number") {
       if (PCT_COLS.test(col)) return pct(v, 0);
-      if (Number.isInteger(v)) return /year|ne\b|count|code/i.test(col) ? String(v) : v.toLocaleString("en-IN");
-      return v.toLocaleString("en-IN", { maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 });
+      if (/year|ne\b|count|code/i.test(col) && Number.isInteger(v)) return String(v);
+      if (/Rs\/m\b|Rs a metre|Rs per metre/i.test(col)) return fmt(v, 2);
+      if (/%/.test(col)) return fmt(v, 1);
+      if (/^metres\b|\bmetres$/i.test(col)) return fmt(v, 0);
+      if (Number.isInteger(v)) return fmt(v, 0);
+      return tidy(v, 3).toLocaleString("en-IN", { maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 }).replace("-", "−");
     }
+    if (typeof v === "string" && ISO_DAY.test(v)) return day(v.slice(0, 10));
     return String(v);
   }
   function basisTag(text) {
     const t = String(text);
     if (t.startsWith("Placeholder")) return h("span", { class: "tag warn", title: t }, "⚠ " + t);
     if (t === "Not set") return h("span", { class: "tag flat" }, t);
+    // the rate master writes "V1 workbook" (its first source): said in words, the value itself unchanged
+    if (t === "V1 workbook") return h("span", { title: "V1 workbook" }, "First costing workbook");
     return t;
   }
   function dataTable(data, opts = {}) {
@@ -234,6 +255,6 @@ window.RP = (function () {
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
-    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead,
+    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, how,
       cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR } };
 })();

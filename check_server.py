@@ -692,8 +692,69 @@ def main():
         every_line_checks(c, check)     # every row of a purchase file stored (GP, 28 Nov 2026)
         every_line_extra_checks(c, check)   # GP's decisions on the stored lines: order types, units, imports and exchange rates, the list
         upgrade_checks(c, check)        # a history read before every line was stored (the live site's): read again with every line
+        package_d_checks(c, check)      # package D (30 Nov 2026): wording, Create cost's similar cloth, the weave list, figures
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
+
+
+# ===================================================================== package D: from the cold reviews of 30 Nov 2026
+def package_d_checks(c, check):
+    """Package D: no costing number changed. The near-duplicate weaves shown once in Create cost cost the same on every
+    route; "Paid for similar cloth" finds the Fab group of the construction costed (read only; a plain refusal on the
+    files); an empty negotiation pack asked for by its page is an answer, not a refusal (other callers still refused);
+    figures written the Indian way with a true minus; "usual range" gone from the assistant's tools, the alerts and the
+    drafts' reasons."""
+    import store
+    from rules import common
+    kind = store.get().kind
+    js = open(os.path.join(HERE, "web", "pages", "cost.js"), encoding="utf8").read()
+    pairs = re.findall(r'\["([^"]+)", "([^"]+)"\]', js[js.index("const WEAVE_ALIASES"):js.index("function weaveOptions")])
+    meta = c.get("/api/meta").json()
+    diff = []
+    for a, b in pairs:
+        for route in meta["lists"]["Route"]:
+            ta, tb = (c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Weave=w, Route=route)).json().get("total_per_m") for w in (a, b))
+            if ta is None or ta != tb:
+                diff.append(f"{a}/{b} {route}: {ta} {tb}")
+    check(f"[{kind}] Package D: the weaves Create cost shows once ({', '.join(a + '/' + b for a, b in pairs)}) are in the rate master's list, in one weave group, "
+          "and cost the same on every route", len(pairs) == 6 and not diff and all(a in meta["lists"]["Weave"] and b in meta["lists"]["Weave"]
+                                                                                  and meta["weave_group"][a] == meta["weave_group"][b] for a, b in pairs), str(diff[:4]))
+    # Paid for similar cloth
+    if kind == "files":
+        check("[files] Package D: \"Paid for similar cloth\" says plainly that it needs the database", c.get("/api/groups/similar?route=Yarn Dyed").status_code == 503)
+    else:
+        import data_purchases as dp
+        with store.get().tx() as t:
+            groups = dp.groups(t)
+        yarn = {"40s": "Cotton 40S", "60s": "Cotton 60S", "50s": "Cotton 50S", "30s": "Cotton 30S"}
+        g = next((g for g in groups.values() if g["merged_into"] is None and g["content"] == "100% Cotton" and g["warp"] in yarn and g["weft"] in yarn
+                  and g["route"] in ("Yarn Dyed", "Piece Dyed", "Printed") and g["weave"] in meta["lists"]["Weave"]), None)
+        if g:
+            q = {"content": "100% cotton", "route": g["route"], "weave": g["weave"], "warp": yarn[g["warp"]], "weft": yarn[g["weft"]],
+                 "epi": g["epi"], "ppi": g["ppi"], "width": round(float(g["width_in"]) + 0.6, 2)}
+            got = c.get("/api/groups/similar", params=q).json()
+            off = c.get("/api/groups/similar", params=dict(q, epi=float(g["epi"]) + 7)).json()
+            m = next((x for x in got["matches"] if x["code"] == g["code"]), None)
+            check(f"[{kind}] Package D: \"Paid for similar cloth\" finds the Fab group of the construction costed ({g['code']}: the same content, route, weave, counts, "
+                  "EPI and PPI, a width within an inch), with its purchases of the last 12 months; another EPI is another cloth",
+                  m is not None and set(m) >= {"median", "n", "low", "high", "enough", "lower", "upper"} and g["code"] not in [x["code"] for x in off["matches"]]
+                  and got["period"]["default"], f"{q} {got['matches'][:2]}")
+        else:
+            check(f"[{kind}] Package D: \"Paid for similar cloth\" (no 100% cotton group in the history to try it on)", True)
+    # an empty pack
+    bad_ids = {"ids": ["no-such-row"]}
+    check(f"[{kind}] Package D: an empty negotiation pack asked for by the pack's page is said, not refused (no 400 in the console); asked for otherwise it is still refused",
+          c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
+    check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
+          common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
+    if kind == "files":
+        texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/bulk.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+        left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
+        check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
+              "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
+        shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/purchases.js", "web/library.js", "web/pages/pilot.js")}
+        dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
+        check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
 
 
 # ===================================================================== stage 2: purchase history and Fab groups
@@ -1598,7 +1659,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           and all(m_["outliers"] for m_ in pz["mills"] if not m_["lines"]), str(pz and pz["mills"])[:300])
     pil = c.get("/api/pilot").json().get("as_run") or ""
     check(f"{k} Pilot results says plainly it is the pilot as run, ZLOI included, beside what every other page counts",
-          "1,696 fabrics, ZLOI orders included" in pil and "count the 1,512 fabrics with a price paid" in pil and "184 bought only on ZLOI" in pil, pil)
+          "1,696 fabrics, letters of intent (ZLOI orders) included" in pil and "count the 1,512 fabrics with a price paid" in pil and "184 bought only on ZLOI" in pil, pil)
     # a specification corrected (the second review): the code is costed again at the next upload; a group whose only code changed keeps its
     # code, is renamed and says why; the price popup and Right cost cost it on the same choices
     pilot_codes = set(fab["Fabric code"].astype(str))

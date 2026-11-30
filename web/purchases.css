@@ -91,3 +91,5 @@
     --pband: rgba(31, 111, 74, .10); --pband-edge: rgba(31, 111, 74, .35); --text: #1f2421; --text2: #5c645f; --panel: #ffffff;
     color: #1f2421; background: #ffffff; }
 }
+.plshown { margin: 6px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.plshown .btn { padding: 4px 10px; }

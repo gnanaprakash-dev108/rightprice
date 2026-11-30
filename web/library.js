@@ -16,8 +16,9 @@
   };
   const day = iso => iso ? dayOf(String(iso).slice(0, 10)) : "";
   const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch rp-lib" }, ...kids));
-  const crumbs = (...parts) => h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }),
-    parts.map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])]));
+  // the crumb: home › Purchases (the rail's entry these pages are under) › the page
+  const crumbs = (...parts) => h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
+    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])]));
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const table = (heads, rows, numeric) => h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } },
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
@@ -120,7 +121,7 @@
       catch (e) { lib.uploadError = e.message; render(); }
     };
     return h("section", { class: "sec" }, h("h2", {}, "Upload the PLM fabric code list"), h("div", { class: "uprow" }, input, h("button", { type: "button", class: "btn fill", onclick: send }, "Upload")),
-      lib.uploadError ? h("p", { class: "err", role: "alert" }, lib.uploadError) : h("p", { class: "muted" }, `A .csv with the 26 columns plm_extract.py keeps (article_code to article_cust_weftcount), a .zip holding that one .csv, or an .xlsx with the same columns. Up to ${Math.floor(d.max_bytes / 1048576)} MB for the list itself (a .zip's list counts unzipped). Codes with a blank EPI, PPI, width or count are kept with the blanks.`));
+      lib.uploadError ? h("p", { class: "err", role: "alert" }, lib.uploadError) : h("p", { class: "muted" }, `A .csv with the 26 columns of the PLM fabric list (article_code to article_cust_weftcount), a .zip holding that one .csv, or an .xlsx with the same columns. Up to ${Math.floor(d.max_bytes / 1048576)} MB for the list itself (a .zip's list counts unzipped). Codes with a blank EPI, PPI, width or count are kept with the blanks.`));
   }
   const kept = u => [u.rows_total !== null ? `${n0(u.rows_total)} ${u.rows_total === 1 ? "row" : "rows"}` : null, u.codes_total !== null ? `${n0(u.codes_total)} ${u.codes_total === 1 ? "code" : "codes"}` : null,
     u.codes_new !== null ? `${n0(u.codes_new)} new, ${n0(u.codes_changed || 0)} corrected, ${n0(u.codes_same || 0)} the same` : null,
@@ -188,6 +189,6 @@
 
   // ---------------------------------------------------------------- what the shell sees
   window.RP_PAGES = Object.assign(window.RP_PAGES || {}, {
-    "fab-library": { enter: enterLibrary, render: renderLibrary, title: p => p.arg || "Fab library", rail: null },
+    "fab-library": { enter: enterLibrary, render: renderLibrary, title: p => p.arg || "Fab library", rail: "purchases" },
   });
 })();

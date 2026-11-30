@@ -238,13 +238,14 @@ def _as_run():
     again = sum(1 for r in rows if r["Worked out again"])
     zl_only = sum(1 for r in rows if r["PO price Rs/m"] is None and r.get("Outliers (ZLOI)"))
     absent = sum(1 for r in rows if r["PO price Rs/m"] is None and not r.get("Outliers (ZLOI)"))
-    unpriced = [f"{zl_only:,} bought only on ZLOI orders"] if zl_only else []
+    unpriced = [f"{common.inr(zl_only)} bought only on ZLOI orders"] if zl_only else []
     if absent:                  # the purchase history holds files, and these pilot fabrics are in none of them
-        unpriced.append(f"{absent:,} in no file of the purchase history" + ("" if purchases.lines_source()["shipped_loaded"]
+        unpriced.append(f"{common.inr(absent)} in no file of the purchase history" + ("" if purchases.lines_source()["shipped_loaded"]
                                                                             else " (the purchase file that came with the code is not loaded)"))
-    return (f"This page is the pilot as it was run (pilot/Pilot_Results.xlsx, never changed): {len(rows):,} fabrics, ZLOI orders included. "
-            f"Since GP's decision of 27 Nov 2026, ZLOI orders are left out of every other figure: the Dashboard, Right cost and the supplier "
-            f"pages count the {priced:,} fabrics with a price paid on other orders ({again:,} worked out again from their order lines)"
-            + (f", and {' and '.join(unpriced)} show no price" if unpriced else "") + ". So a mill's or a fabric type's figures here differ from theirs. "
-            "And those pages cost every purchase order on the rates in use (its order month's dated yarn rate where there is one), "
-            "worked out again at every rate edit or applied cost-sheet draft (GP, 28 Nov 2026), where this page keeps the pilot's own figures.")
+    return (f"This page is the first test of the tool, as it was run and never changed since: {common.inr(len(rows))} fabrics, "
+            f"letters of intent (ZLOI orders) included. Every other page leaves ZLOI orders out: the Dashboard, Right cost and the "
+            f"supplier pages count the {common.inr(priced)} fabrics with a price paid on other orders ({common.inr(again)} worked out "
+            f"again from their order lines)"
+            + (f", and {' and '.join(unpriced)} show no price" if unpriced else "") + ", so a mill's or a fabric type's figures here "
+            "differ from theirs. Those pages also cost every purchase order on the rates in use today (its order month's dated yarn "
+            "rate where there is one), worked out again at every rate edit; this page keeps the test's own figures.")
