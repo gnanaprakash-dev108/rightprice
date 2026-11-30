@@ -309,7 +309,7 @@ function railActive(id) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
   // a page of the account menu (Users and roles, Purchase lines, Purchase files, the Fab library) lights no item: it is not under Home
   const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
-  const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
+  const now = id || (first === "groups" && onPhone() ? null : own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
   document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
   // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
   const av = $("#avatar"); if (av) av.classList.toggle("here", onPhone() && (now === null || now === "profile"));

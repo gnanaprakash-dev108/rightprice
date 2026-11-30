@@ -241,6 +241,15 @@ menu and the account menu, light and dark, are pixel-identical).
   - On a phone the account's pages (Fab library, Purchase lines, Purchase files, Users and roles) and its open menu light
     "Settings and account"; on a computer the highlighting is as it was (lighting it there would change the desktop panel).
   - The popup chart's "×n" counts sit inside the chart and clear of the lines' labels.
+- **After the second cold review of 6a8c1a2 ("merge after one more small fix"), fixed the same day** (section 4 checks each):
+  Right cost's selection bar sits above the offline line (`--offbar-h`, set by `web/offline.js`); the purchase-history
+  grids (Fab groups, the Fab library, Purchase lines, Purchase files) get the swipe line and fade; what a first visit read
+  before the worker took charge is asked for again once it has, so the Dashboard opened first is kept too; a page with
+  nothing kept says only "You're offline" (no time); no rail tooltip on a phone; 44 px on the crumb's home icon, Right
+  cost's title, pickers, filter boxes and sliders; the chart's "×n" 12 px; on a phone Fab groups lights "Settings and
+  account"; on a phone on its side the Prices sheet's links are in columns (all 16 in view) and the dimmed edge closes it.
+  A desktop flyout opened by a click stays open when the pointer leaves or the page is clicked: main (17bb8f9) does the
+  same (the owner's design), so it is unchanged.
 - Not done: wording (package D); the From/To sliders' thumbs are the browser's own
   (their tracks are now one width).
 
