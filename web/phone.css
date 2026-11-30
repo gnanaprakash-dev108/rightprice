@@ -18,7 +18,7 @@
 .figshort { cursor: pointer; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 
 /* ---------- a chart's points that sit on one another: how many (web/purchases.js) */
-.pchart .pcount { fill: var(--text); font-size: 11px; font-weight: 800; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; pointer-events: none; }
+.pchart .pcount { fill: var(--text); font-size: 12px; font-weight: 800; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; pointer-events: none; }
 .tip.tapped { white-space: normal; max-width: min(320px, calc(100vw - 16px)); line-height: 1.45; }
 
 /* ---------- the price popup: its heading with the close button stays in view while the popup scrolls */
@@ -40,6 +40,9 @@
 
 /* ---------- offline: the line at the bottom never covers the page's last buttons */
 body.is-offline .main, body.is-offline .main .pgbox, body.is-offline .popup .pgbox { padding-bottom: 112px !important; }
+/* Right cost's selection bar sits above the offline line (web/offline.js gives the line's height) */
+body.is-offline .selbar { bottom: calc(var(--offbar-h, 56px) + 18px) !important; }
+body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 56px) + 96px) !important; }
 
 /* ---------- a table wider than the screen (web/phone.js): it says there is more beside it */
 .scrollhint { display: none; }
@@ -61,6 +64,10 @@ body.is-offline .main, body.is-offline .main .pgbox, body.is-offline .popup .pgb
   .main .btn, .pg .btn, .pg .btn.small, .popup .btn { min-height: 44px; min-width: 44px; }
   .main input.search, .pg input.search, .main .search input { min-height: 44px; }
   .fab { min-height: 44px; }
+  .pg select, .pg input.filter, .pg input[type=search], .pg input[type=text] { min-height: 44px; }
+  .crumb > a:first-child { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px 0 -14px -6px; }          /* the home icon: 44 px to tap */
+  .main.listpage .title { position: relative; }
+  .main.listpage .title::after { content: ""; position: absolute; inset: -8px -6px; }
   /* a chart's points: 44 px to tap, the same dot to see */
   .pchart .pt .hit { r: 22px; }
   /* a fabric's page: its icon buttons carry their words (.lbl2, package A's web/rightcost.css); here only the frame */
@@ -68,7 +75,7 @@ body.is-offline .main, body.is-offline .main .pgbox, body.is-offline .popup .pgb
   .dicons .ib { max-width: 100%; border: 1px solid var(--border); background: var(--panel); }
   /* the From and To sliders: one track width, one thumb size */
   .pbar .pslide label { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); }
-  .pbar .pslide input[type=range], .pg input[type=range] { height: 36px; }
+  .pbar .pslide input[type=range], .pg input[type=range], .pg .slider-row input[type=range], .pg .simrow input[type=range] { height: 44px; }
 }
 
 /* ================================================================= phones */
@@ -111,6 +118,11 @@ body.is-offline .main, body.is-offline .main .pgbox, body.is-offline .popup .pgb
   .rail .avatar { position: relative; }
   .rail .avatar::after { content: ""; position: absolute; inset: -5px; }
   .rail .item::after { content: ""; position: absolute; inset: 0 -4px; }
+  .rail .rtip { display: none; }          /* a phone has no pointer to rest: a tapped item's name would stay over the page */
+  /* a phone on its side: the sheet's links in columns, so more of them show */
+  .flyout .ttl, .flyout .flyx, .flyout .note { column-span: all; }
+  .flyout .lnk { break-inside: avoid; }
+  .flyout .g { break-after: avoid; }
   /* the open panel, or its sheet, lies over the page: a tap beside it folds it, and only that (web/rightcost.js) */
   body.rail-open::after, body:has(#flyout:not([hidden]))::after { content: ""; position: fixed; inset: 0; z-index: 29; background: rgba(12, 22, 18, .28); }
   /* the sheet's close button, 44 px, at its top right; Back closes the sheet too */
@@ -154,6 +166,11 @@ body.is-offline .main, body.is-offline .main .pgbox, body.is-offline .popup .pgb
   /* tiles of figures: the full figure fits its tile (web/phone.js shortens a big one, the full figure a tap away) */
   .stile .sb { font-size: 18px; }          /* a figure never breaks inside (.money); words between figures may */
   .stile .ss { overflow-wrap: break-word; }
+}
+@media (max-height: 499.98px) and (min-width: 560px) {
+  .flyout { column-width: 150px; column-gap: 16px; padding-top: 10px; padding-bottom: 10px; }
+  .flyout .ttl { margin-bottom: 2px; }
+  .flyout .g { margin-top: 6px; }
 }
 /* a phone held upright: the New cost popup's four tabs two by two beside the close button, none cut off */
 @media (max-width: 559.98px) {

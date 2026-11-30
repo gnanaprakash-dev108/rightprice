@@ -83,7 +83,7 @@ window.RPPhone = (function () {
   // ---------------------------------------------------------------- tables wider than a phone's screen
   // a line above says the figures are beside it ("Swipe sideways for the figures →"), the right edge fades while there is
   // more, and long names (a supplier, a mill) end in "…" with the whole name in their title, so figures come into view sooner
-  const SCROLLERS = ".pg .table-wrap, .pdialog .gridscroll.sup, .pg .gridscroll.sup";
+  const SCROLLERS = ".pg .table-wrap, .pdialog .gridscroll.sup, .pg .gridscroll.sup, .main .gridscroll.pgt";          // not Right cost's own list (package A)
   function edges(el) {
     const more = phone() && el.scrollWidth - el.clientWidth - el.scrollLeft > 4;
     el.classList.toggle("more-r", more);

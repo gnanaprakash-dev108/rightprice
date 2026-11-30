@@ -18,6 +18,8 @@ window.RPOffline = (function () {
   };
   let oldest = null;          // the oldest kept answer on the screen now: what "showing data from" names
 
+  let missing = false;          // a request of this page found nothing kept: the bar names no time
+  addEventListener("hashchange", () => { missing = false; oldest = null; });
   function show(words, button) {
     const b = bar(); if (!b) return;
     b.replaceChildren();
@@ -28,18 +30,21 @@ window.RPOffline = (function () {
     }
     b.hidden = false;
     document.body.classList.add("is-offline");
+    document.body.style.setProperty("--offbar-h", b.offsetHeight + "px");          // what sits at the foot of the page goes above it
   }
   let off = false;          // showing kept answers, or no connection: a change cannot be made
   function hide() { const b = bar(); if (b) b.hidden = true; document.body.classList.remove("is-offline"); oldest = null; off = false; }
   function saved(iso) {
     off = true;
     if (!oldest || (iso && iso < oldest)) oldest = iso || oldest;
-    show(`You're offline – showing data from ${when(oldest)}`, "Retry");
+    show(missing ? "You're offline" : `You're offline – showing data from ${when(oldest)}`, "Retry");
   }
-  function offline() { off = true; show(oldest ? `You're offline – showing data from ${when(oldest)}` : "You're offline", "Retry"); }
+  function offline() { off = true; show(oldest && !missing ? `You're offline – showing data from ${when(oldest)}` : "You're offline", "Retry"); }
 
   // ---------------------------------------------------------------- every request of the pages
   const plain = window.fetch.bind(window);
+  // what this page read before the worker took charge of it (a first visit): asked for again once it has, so it is kept
+  const seenBefore = new Set();
   const methodOf = (input, init) => String((init && init.method) || (input && typeof input === "object" && input.method) || "GET").toUpperCase();
   const urlOf = input => { try { return new URL(typeof input === "string" ? input : input.url, location.href); } catch (e) { return null; } };
   window.fetch = async function (input, init) {
@@ -49,7 +54,7 @@ window.RPOffline = (function () {
     catch (err) {
       if (!ours || (err && err.name === "AbortError")) throw err;
       // the server could not be reached at all (no connection, or it is down): said in words
-      if (navigator.onLine === false) offline();
+      if (navigator.onLine === false) { if (method === "GET" && url.pathname.startsWith("/api/")) missing = true; offline(); }
       throw new Error(method !== "GET" && method !== "HEAD"
         ? (navigator.onLine === false ? (/^\/api\/(list|cost|compare|pack)(\/|$)/.test(url.pathname) ? "You're offline: working this out needs a connection. Try again when you're back online."
           : "You're offline: this needs a connection. Nothing was changed; try again when you're back online.")
@@ -57,6 +62,7 @@ window.RPOffline = (function () {
         : (navigator.onLine === false ? "You're offline, and this has not been opened on this phone or computer before. Try again when you're back online."
           : "RightPrice could not be reached. Check the connection and try again."));
     }
+    if (ours && method === "GET" && url.pathname.startsWith("/api/") && !(navigator.serviceWorker && navigator.serviceWorker.controller)) seenBefore.add(url.href);
     if (ours && url.pathname.startsWith("/api/")) {
       const kept = res.headers.get("X-RP-Saved");
       if (kept !== null) saved(kept);
@@ -104,6 +110,10 @@ window.RPOffline = (function () {
   if (version && "serviceWorker" in navigator && window.isSecureContext) {
     addEventListener("load", () => {
       navigator.serviceWorker.register("/sw.js?v=" + encodeURIComponent(version), { scope: "/" }).catch(() => { /* the app works without it */ });
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        for (const href of seenBefore) plain(href, { credentials: "same-origin" }).catch(() => null);          // through the worker now: kept
+        seenBefore.clear();
+      });
     });
   }
   return { forget, saved, offline, online: hide };
