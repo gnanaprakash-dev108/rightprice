@@ -456,11 +456,12 @@ table.grid.rc th .hl { display: -webkit-box; -webkit-box-orient: vertical; -webk
 /* the Suppliers tab: names get their width, every header its two lines */
 .supscroll { overflow: auto; }
 table.grid.suptab { table-layout: auto; width: 100%; }
-table.grid.suptab th { white-space: normal; overflow: visible; text-overflow: clip; height: auto; padding: 8px 10px; line-height: 1.25; vertical-align: bottom; min-width: 92px; }
-table.grid.suptab th.name, table.grid.suptab td.name { min-width: 230px; white-space: normal; }
+table.grid.suptab th { white-space: normal; overflow: visible; text-overflow: clip; height: auto; padding: 8px 8px; line-height: 1.25; vertical-align: bottom; min-width: 70px; }
+table.grid.suptab th.name, table.grid.suptab td.name { min-width: 200px; white-space: normal; }
+table.grid.suptab td { padding-left: 8px; padding-right: 8px; }
 table.grid.suptab td { overflow: visible; text-overflow: clip; height: auto; padding-top: 7px; padding-bottom: 7px; }
 .suptab .name .code, .supcard .code { white-space: normal; overflow: visible; text-align: left; }
-.znote { font-size: 11px; white-space: normal; }
+.znote { font-size: 12px; white-space: normal; }
 .btn.inlist { height: 28px; font-size: 12px; flex: none; }
 .supcards { display: grid; gap: 10px; }
 .supcard .txt { padding: 10px 12px 12px; }
@@ -497,8 +498,7 @@ table.grid.suptab td { overflow: visible; text-overflow: clip; height: auto; pad
    bar on a phone, a pinned one-row toolbar, 44 px targets on touch, text that wraps to two lines instead of cutting */
 .grid td.wrap { white-space: normal; }
 .grid td .c2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.25; font-size: 12px; }
-.code.mill { color: var(--text); font-weight: 600; }
-.code.mill:hover { color: var(--link); }
+.code.mill { color: var(--link); font-weight: 700; }
 .card { cursor: pointer; }
 .card:hover { border-color: var(--primary); }
 .card .ck { position: absolute; top: 2px; left: 2px; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; z-index: 2; }
@@ -512,7 +512,8 @@ table.grid.suptab td { overflow: visible; text-overflow: clip; height: auto; pad
 .card .fig.meta { color: var(--text2); margin-top: 4px; }
 .card .fig.range { font-size: 12px; }
 .card .fgline { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-.card .fgline small { color: var(--text2); }
+.card .fgline small { color: var(--text2); font-size: 12px; }
+.card .fairw { margin-top: 2px; }
 .card .fgline .fgcell { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .chiplink { background: none; border: 0; color: var(--link); font-weight: 700; font-size: 12.5px; cursor: pointer; padding: 3px 4px; text-decoration: underline; }
 .chip.working { background: var(--hover); color: var(--text2); }
@@ -553,7 +554,7 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .supcard .ctop { align-items: flex-start; }
   .selbar { height: auto; min-height: 58px; padding: 4px 8px; gap: 6px; overflow: visible; right: 8px; }
   .selbar .lbl { font-size: 12px; }
-  .selbar .selsum { display: none; }
+  .selbar .selsum { font-size: 12px; }
   body.selbar-on .main.listpage { padding-bottom: 90px; }
   .cards .card .txt { padding-left: 40px; }
   .card .ck { opacity: 1; }
@@ -568,3 +569,21 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .dicons { flex-wrap: wrap; }
 }
 @media (max-width: 379.98px) { .selbar .n + .lbl { display: none; } }
+
+/* ---------- package A, second review (30 Nov 2026): touch targets on a card's links, the supplier cards' button, the
+   selection's sum on a phone, and a landscape phone's short screen */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .card .ctop .csup .code, .card .fgline .code { min-height: 44px; display: inline-flex; align-items: center; }
+  .card .fgline .fgcell .ib.pib { width: 44px; height: 44px; }
+  .supcard .ctop { flex-wrap: wrap; row-gap: 4px; }
+  .supcard .ctop > .code { min-width: 0; flex: 1 1 140px; }
+}
+@media (max-width: 419.98px) { .selbar .selm { display: none; } }
+/* a landscape phone: the toolbar scrolls away with the page (the list's header row alone stays), and the selection bar is lower */
+@media (max-height: 499.98px) {
+  .toolbar.rctool { position: static; box-shadow: none; }
+  .gridhead { top: 0; }
+  .selbar { min-height: 48px; bottom: 4px; padding: 0 8px; }
+  .selbar .clear, .selbar .ib { width: 44px; height: 44px; }
+  body.selbar-on .main.listpage { padding-bottom: 60px; }
+}

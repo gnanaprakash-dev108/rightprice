@@ -315,6 +315,25 @@ were (the new CSS is appended at the end of the file and reaches only Right cost
     to New cost > Bulk upload. "Verdicts are being worked out" is said once above the list, not on every row.
   - `check_browser.py` section 1c checks each of these (1280 x 720 and 1280 x 800; iPhone SE, iPhone 13, iPhone 13
     landscape, Pixel 7 landscape).
+- **After the second cold review of a8af155 ("would merge, with follow-ups"), fixed the same day:**
+  - "Usual range" is gone from the supplier page, its questions (`rules/supplier.py`, `rules/pack.py`: also the negotiation
+    pack's questions) and the Fab group page and price popup (`web/purchases.js`, the imports note in
+    `rules/fab_groups.py`): "range against should-cost" for the verdict's range, "Fab group price range" for the group's.
+    Wording only. The assistant's tool descriptions (`mcp_server.py`), the e-mail drafts' reasons and other pages
+    (Dashboard, Create cost, Bulk upload, the pack page) still say "usual range": a later package.
+  - The Fab group price range is described as what it is: its median and the percentages either side (e.g. "the median,
+    Rs 251.00, −5.0% to +5.0%"), with "one mill only: no cross-mill check" where the group was bought from one mill.
+  - A price below the range says "below range (fair from Rs a): check the spec or the should-cost", whatever the verdict
+    (e.g. an "Ask break-up" paid 20.8% under should-cost); the verdict itself is unchanged.
+  - **The supplier page's rupees above the range are now summed unrounded and rounded once**, as the supplier list and
+    the Suppliers tab do (Arvind: Rs 52,10,920 on both, was 52,10,915 on the page; a sum of per-row roundings). No row's
+    figure, verdict or range changed.
+  - The search also looks in the Fab group ("Fab-1784"). "Save this search" is not offered over no results. The
+    selection bar shows the Gap Rs total on a phone (and metres from 420 px). A card's supplier, Fab group and chart
+    button have 44 px targets; the supplier is coloured as a link in the list; a verdict's fair range sits on its own
+    line; the supplier cards wrap "Its fabrics" under a long name; the ZLOI note and the "Fab group" label are 12 px; the
+    Suppliers table fits at 1280 px. On a landscape phone the toolbar scrolls away (the list's header row alone stays)
+    and the selection bar is 48 px.
 - **Left for later packages:** the side panel on phones (it takes 64 px of an iPhone SE's 320); dragging columns to reorder
   does not work by touch (as before); a card shows the order month (the month its costing's rates are of), not the date of
   the last order, which Right cost's rows do not carry.
