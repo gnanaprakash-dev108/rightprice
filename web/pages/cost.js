@@ -224,11 +224,11 @@
       finish: () => [pick("Finish", "Finish", { wide: true }), pick("Loom type", "Loom type"), pick("Mill tier", "Mill tier"),
         // quantity is charged once: by the mill rate card's quantity band when one is chosen, else by the order size
         h("p", { class: "sub wide qtyhow", style: "margin:4px 0 0;font-size:12.5px" }, h("b", {}, "Order quantity is charged once. "),
-          fieldOn(sel, "Order size") ? `This costing uses the order size (${(sel["Order size"] || L["Order size"][0]).replace("1,000 to 3,000 m", "1,000 to 2,999 m")}). Choose a quantity band below to cost on the mill rate card's quantity terms instead.`
+          fieldOn(sel, "Order size") ? `This costing uses the order size (${RP.kit.sizeLabel(sel["Order size"] || L["Order size"][0])}). Choose a quantity band below to cost on the mill rate card's quantity terms instead.`
             : `This costing uses the quantity band (${sel["Rate card quantity"]}): the order size is not used while a band is chosen.`),
         // the slabs' own names meet at 3,000 m; an order of exactly 3,000 m is "3,000 m and above" (as the purchase orders are
         // put in a slab), so the middle one is shown as ending at 2,999 m (the value kept is the rate master's name)
-        fieldOn(sel, "Order size") ? pick("Order size", null, { label: "Order size", hint: "Adds overhead for a smaller order", options: L["Order size"].map(v => ({ value: v, text: v === "1,000 to 3,000 m" ? "1,000 to 2,999 m" : v })) }) : null,
+        fieldOn(sel, "Order size") ? pick("Order size", null, { label: "Order size", hint: "Adds overhead for a smaller order", options: L["Order size"].map(v => ({ value: v, text: RP.kit.sizeLabel(v) })) }) : null,
         pick("Rate card quantity", null, { label: "Quantity band (mill rate card)", hint: "Optional: takes the place of the order size", wide: true, options: L["Rate card quantity"].map(v => ({ value: v, text: v === L["Rate card quantity"][0] ? "Not chosen (use the order size)" : v, disabled: sel.Route !== "Yarn Dyed" && M.small_lot_bands.includes(v) })) })],
       name: () => [typed("Fabric code", { text: true }), typed("Supplier", { text: true }), typed("Description", { text: true, wide: true }),
         typed("Quoted price (Rs/m)", { label: "Supplier's quote (Rs/m)" }), typed("Order quantity (m)", { hint: "Shows the money at stake" }), typed("Extra charge (Rs/m)", { wide: true }), typed("Weaving rate override (Rs/pick)", { step: "0.01", wide: true, hint: "Blank = use the rate table" })],
@@ -431,7 +431,7 @@
       // lines at zero (a cost that does not apply to this fabric) only with "Lines at zero" ticked
       if (!state.showZero && Math.abs(b.amount) < 0.005 && b.lines.every(l => Math.abs(l.amount) < 0.005)) continue;
       lineRows.push(h("tr", { class: "grp" }, h("td", {}, b.name), h("td", { class: "n" }, fmt(b.amount)), h("td", { class: "n" }, pct(b.pct)), h("td", {})));
-      for (const l of b.lines.filter(l => state.showZero || Math.abs(l.amount) >= 0.005)) lineRows.push(h("tr", {}, h("td", {}, l.name), h("td", { class: "n" }, fmt(l.amount)), h("td", { class: "n" }, pct(res.total_per_m ? l.amount / res.total_per_m : 0)), h("td", { class: "wrap" }, l.basis)));
+      for (const l of b.lines.filter(l => state.showZero || Math.abs(l.amount) >= 0.005)) lineRows.push(h("tr", {}, h("td", {}, l.name), h("td", { class: "n" }, fmt(l.amount)), h("td", { class: "n" }, pct(res.total_per_m ? l.amount / res.total_per_m : 0)), h("td", { class: "wrap" }, RP.kit.plainBasis(l.basis || ""))));
     }
     lineRows.push(h("tr", { class: "grp" }, h("td", {}, "Should-cost"), h("td", { class: "n" }, fmt(res.total_per_m)), h("td", { class: "n" }, "100.0%"), h("td", {})));
     const tableView = h("details", { class: "card" }, h("summary", {}, "Table of every line"),
@@ -509,7 +509,7 @@
     return items.filter(it => positiveOnly ? it.amount > 0.005 : (state.showZero || Math.abs(it.amount) >= 0.005));
   }
   const bySize = (list, get) => state.bySize ? [...list].sort((p, q) => Math.abs(get(q)) - Math.abs(get(p))) : list;
-  const itemTip = (it, total) => () => `<b>${it.name}</b>${it.group !== it.name ? it.group + "<br>" : ""}${rs(it.amount)} per metre · ${pct(total ? it.amount / total : 0)} of the price${it.basis && it.group !== it.name ? "<br>" + it.basis : ""}`;
+  const itemTip = (it, total) => () => (it = Object.assign({}, it, { basis: it.basis && RP.kit.plainBasis(it.basis) }), 0) || `<b>${it.name}</b>${it.group !== it.name ? it.group + "<br>" : ""}${rs(it.amount)} per metre · ${pct(total ? it.amount / total : 0)} of the price${it.basis && it.group !== it.name ? "<br>" + it.basis : ""}`;
 
   /* Bars: one bar per group from zero, with its name, share and rupees beside it. A group opens
      into its sub-costs on a click; 'All sub-costs' opens every group. */
@@ -657,7 +657,7 @@
       for (const l of lines) {
         const from = run;
         row({ name: l.name, labelCls: "step", bar: bar(from, l.amount, "", color), value: fmt(l.amount),
-          tip: () => `<b>${l.name}</b>${rs(l.amount)} per metre · ${pct(total ? l.amount / total : 0)} of the price<br>${l.basis}` });
+          tip: () => `<b>${l.name}</b>${rs(l.amount)} per metre · ${pct(total ? l.amount / total : 0)} of the price<br>${RP.kit.plainBasis(l.basis || "")}` });
         run += l.amount;
       }
       run = start + b.amount;

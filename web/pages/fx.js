@@ -44,7 +44,7 @@
           (b.entered > b.in_force ? `; ${b.entered - b.in_force} kept, not in force` + (b.repeated_in_file ? ` (${b.repeated_in_file} repeat a month of the same file: the later row holds)` : " (a rate paid holds for its month)") : "")); ctx.reload();
       } catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
     } }, h("h3", {}, "Bring in a table of rates"),
-      h("p", { class: "sub" }, "A .csv or .xlsx with one rate per row: month (YYYY-MM), currency, rate or rate_inr (rupees per unit), and its source (a source column, or days or method for RBI's monthly average), and a note or source_url. Every row is checked first: nothing is entered unless all read."),
+      h("p", { class: "sub" }, "A .csv or .xlsx with one rate per row: the month (written year first, as 2026-10 for Oct 2026), currency, rate or rate_inr (rupees per unit), and its source (a source column, or days or method for RBI's monthly average), and a note or source_url. Every row is checked first: nothing is entered unless all read."),
       h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end" }, input, h("button", { class: "btn primary", type: "submit" }, "Bring in the rates")), msg);
   }
 

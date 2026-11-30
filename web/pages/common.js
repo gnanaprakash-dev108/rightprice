@@ -161,24 +161,32 @@ window.RP = (function () {
       return tidy(v, 3).toLocaleString("en-IN", { maximumFractionDigits: Math.abs(v) < 10 ? 3 : 2 }).replace("-", "−");
     }
     if (typeof v === "string" && ISO_DAY.test(v)) return day(v.slice(0, 10));
-    // the rate master's notes name its first workbook "V1": said in words (display only)
-    return String(v).replace(/\bthe V1 workbook\b/g, "the first costing workbook").replace(/\bthe V1 corrections\b/g, "the corrections to the first costing workbook");
+    if (/basis/i.test(col)) return plainBasis(v);
+    return words(String(v));
   }
   /* the rate master's Basis said in buyer's words (display only: the value kept is unchanged): its first workbook, the
      rates set or checked from past purchases */
   function plainBasis(text) {
-    const t = String(text);
+    const t = words(String(text));
     if (t === "V1 workbook") return "First costing workbook";
     let m = /^Pilot calibration (\d{1,2} \w{3} \d{4})(.*)$/.exec(t); if (m) return `Set from past purchases (${m[1]})${m[2]}`;
     m = /^Pilot-checked (\d{1,2} \w{3} \d{4})(?: \(unchanged\))?(.*)$/.exec(t); if (m) return `Checked against past purchases (${m[1]})${m[2]}`;
-    return t;
+    return t.replace(/\bV1 workbook\b/g, "first costing workbook").replace(/\bPilot calibration\b/g, "set from past purchases").replace(/\bPilot-checked\b/g, "checked against past purchases");
+  }
+  /* the rate master's own words said for a buyer, wherever they show (display only: what is kept is unchanged): its notes'
+     "V1" (its first workbook), the order size slab that meets the next at 3,000 m (an order of 3,000 m is in "3,000 m and
+     above", as the purchase orders are put in a slab), and a switch's note */
+  const sizeLabel = v => String(v).replace(/^1,000 to 3,000 m$/, "1,000 to 2,999 m");
+  function words(t) {
+    return sizeLabel(String(t)).replace(/\bthe V1 workbook\b/g, "the first costing workbook").replace(/\bthe V1 corrections\b/g, "the corrections to the first costing workbook")
+      .replace(/Remove this row to add them again\.?/, "If this row is deleted, the app adds them again.")
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b(?![-\d])/g, (m, y, mo, d) => /year-month-day/.test(t) ? m : `${+d} ${MON[+mo - 1]} ${y}`);          // an ISO day inside a note
   }
   function basisTag(text) {
     const t = String(text);
-    if (t.startsWith("Placeholder")) return h("span", { class: "tag warn", title: t }, "⚠ " + t);
+    if (t.startsWith("Placeholder")) return h("span", { class: "tag warn", title: words(t) }, "⚠ " + t);
     if (t === "Not set") return h("span", { class: "tag flat" }, t);
-    // said in words, the value itself unchanged (its own words in the title)
-    return plainBasis(t) !== t ? h("span", { title: t }, plainBasis(t)) : t;
+    return plainBasis(t);           // said in words, the value itself unchanged
   }
   function dataTable(data, opts = {}) {
     const { columns, rows } = data;
@@ -187,7 +195,7 @@ window.RP = (function () {
     const paint = list => fill(body, list.map(r => {
       const tr = h("tr", { class: opts.onRow ? "click" : null, tabindex: opts.onRow ? "0" : null },
         r.map((v, i) => h("td", { class: numeric[i] ? "n" : (typeof v === "string" && v.length > 60 ? "wrap" : null) },
-          columns[i] === "Basis" && !blank(v) ? basisTag(v) : cellText(columns[i], v))));
+          /basis/i.test(columns[i]) && !blank(v) ? basisTag(v) : cellText(columns[i], v))));
       if (opts.onRow) { tr.addEventListener("click", () => opts.onRow(r)); tr.addEventListener("keydown", e => { if (e.key === "Enter") opts.onRow(r); }); }
       return tr;
     }));
@@ -214,7 +222,7 @@ window.RP = (function () {
     const body = h("tbody");
     // package D: a Basis is shown in words and an ISO date as dd/mm/yyyy; what is saved is the value as it was unless changed
     const dates = t.columns.map((c, i) => t.rows.length > 0 && t.rows.every(r => blank(r[i]) || (typeof r[i] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r[i]))) && t.rows.some(r => !blank(r[i])));
-    const shownAs = (c, i, v) => blank(v) ? "" : c === "Basis" ? plainBasis(v) : dates[i] ? String(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : v;
+    const shownAs = (c, i, v) => blank(v) ? "" : /basis/i.test(c) ? plainBasis(v) : dates[i] ? String(v).replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : v;
     const addRow = r => {
       const tr = h("tr", {}, t.columns.map((c, i) => h("td", {}, h("input", { class: "cell" + (numeric[i] ? " n" : ""), type: numeric[i] ? "number" : "text", step: numeric[i] ? "any" : null,
         value: r ? shownAs(c, i, r[i]) : "", "data-orig": r && !blank(r[i]) ? String(r[i]) : null, placeholder: dates[i] ? "dd/mm/yyyy" : null, "aria-label": c }))),
@@ -304,6 +312,6 @@ window.RP = (function () {
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
-    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, how, dateBox,
+    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, how, dateBox, plainBasis, sizeLabel, words,
       cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR } };
 })();

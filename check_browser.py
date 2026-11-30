@@ -624,6 +624,7 @@ def package_d(browser, p, app, check):
     links = lambda: page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(b => b.textContent)")
     page.click('.rail .item[data-id="purchases"]'); page.wait_for_timeout(300)
     purch = links()
+    purch_title = page.evaluate("(document.querySelector('#flyout .ttl') || {}).textContent || ''").strip()
     page.click('.rail .item[data-id="purchases"]'); page.wait_for_timeout(200)
     page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(300)
     prices = links()
@@ -634,13 +635,14 @@ def package_d(browser, p, app, check):
     page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(200)
     page.click("#avatar"); page.wait_for_timeout(300)
     account = links()
+    acc_order = [x for x in account if x in ("Purchase files", "Purchase lines", "Fab library", "Fab groups")]
     page.click("#avatar"); page.wait_for_timeout(200)
     UNUSED = ["Rating scale types", "Rating scales", "Cost sheet types", "Material cost configuration", "Seasonal exchange rates", "Payment terms", "Delivery terms", "Sample type"]
     check("Package D: the rail has Purchases (Purchase files, Purchase lines, Fab library, Fab groups); Prices offers Yarn forecast, Budget and Exchange rates; "
           "the setup lists kept in a browser are hidden until an admin shows them; the account menu keeps the purchase history",
           rail == ["home", "costs", "prices", "purchases"] and purch == ["Purchase files", "Purchase lines", "Fab library", "Fab groups"]
           and all(x in prices for x in ("Yarn forecast", "Budget", "Exchange rates", "Yarn prices", "Rate tables")) and not any(x in prices for x in UNUSED)
-          and all(x in shown for x in UNUSED) and not any(x in hidden_again for x in UNUSED) and all(x in account for x in ("Fab groups", "Purchase lines")) and not page.errors,
+          and all(x in shown for x in UNUSED) and not any(x in hidden_again for x in UNUSED) and acc_order == purch and purch_title == "Purchases" and not page.errors,
           f"rail {rail} purchases {purch} prices {prices} shown {len(shown)} account {account} {page.errors[:3]}")
     lit, crumbs = {}, {}
     for addr in ("dashboard", "pilot", "rightcost", "yarn", "forecast", "budget", "fx", "lib/Payment terms", "groups", "group/" + app.rich_group, "purchase-files", "purchase-lines", "fab-library", "users"):
@@ -709,6 +711,7 @@ def package_d(browser, p, app, check):
     rip.locator("select").select_option("Ripstop"); rip.locator("button:has-text('Merge')").click()
     page.wait_for_function("() => { const p = document.querySelector(\".cc-pair[data-pair='Ribstop|Ripstop']\"); return !!p && !p.querySelector('select') && !!document.querySelector('.cc-limits'); }")
     limits = page.locator(".cc-limits tbody tr").count()
+    decided = page.evaluate("(() => { const d = [...document.querySelectorAll('.pg details')].find(x => /^Decided/.test(x.querySelector('summary').textContent)); return !!d && d.open && /\\(not signed in\\), /.test(d.textContent) && !!d.querySelector('button'); })()")
     row = page.locator(".cc-limits tr[data-field='EPI']")
     row.locator("input").nth(0).fill("30"); row.locator("input").nth(1).fill("350"); row.locator("button:has-text('Save')").click()
     page.wait_for_function("() => /Undo/.test((document.querySelector(\".cc-limits tr[data-field='EPI']\") || {}).textContent || '')")
@@ -730,7 +733,7 @@ def package_d(browser, p, app, check):
     check("Package D: Create cost checks (from Calculation settings; Prices lit, not a tab of its own) suggest each weave pair with what the two cost; a pair "
           "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
           "when, and undone (the defaults back)",
-          pairs >= 15 and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
+          pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
           and lit_cc == "prices" and crumb_cc == "› Prices › Create cost checks" and "Create cost checks" not in tabs_cc
           and len([r for r in rec["log"] if not r["undone_at"]]) == 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
@@ -806,6 +809,42 @@ def package_d(browser, p, app, check):
           and crumb_pilot == "› Dashboard › Pilot results" and counted == lines_count and av and tab_ratio >= 4.5 and strip
           and bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", date_txt or "")) and not page.errors,
           f"{ {k: v for k, v in bad_words.items() if v} } {bad_fc[:4]} {crumb_pilot!r} {counted} {lines_count} av {av} tab {tab_ratio:.2f} strip {strip} {date_txt!r} {heads[:6]}")
+
+    # every page's words, its tables' tabs and folds opened, and every title (what shows on a hover): no process words, no
+    # raw rate-master words, no file paths, no ISO dates, the overlapping slab, and "ZLOI" only with its plain words
+    JARGON = re.compile(r"\bGP\b|V1 workbook|\bV1\b|Pilot calibration|Pilot-checked|plm_extract|RIGHTPRICE_|AZURE_DEPLOY|docs/|data/|inputs/|\.py\b|Inteliigence|"
+                        r"1,000 to 3,000 m|usual range|pilot slab|not used: the quantity band|\bMAPE\b|Remove this row to add|https?://\S+\.(?:xlsx|xls|pdf)")
+    TEXT = """() => { document.querySelectorAll('.main details').forEach(d => d.open = true);
+        const hid = [...document.querySelectorAll('.main code, .main select, .main textarea')].filter(e => e.style.display !== 'none');
+        hid.forEach(e => { e.dataset.was = e.style.display; e.style.display = 'none'; });
+        const t = document.querySelector('.main').innerText;
+        hid.forEach(e => { e.style.display = e.dataset.was; });
+        return t + '\\n' + [...document.querySelectorAll('.main [title], #flyout [title]')].map(e => 'title: ' + e.title).join('\\n'); }"""
+    found = {}
+    def scan(addr, extra=""):
+        t = page.evaluate(TEXT) + extra
+        for line in t.splitlines():
+            iso = re.search(r"\b\d{4}-\d{2}-\d{2}\b", line)
+            hit = JARGON.search(line) or (iso if iso and "year-month-day" not in line else None)
+            zl = "ZLOI" in line and line.strip() != "ZLOI" and not line.startswith("ZLOI\t") and not re.search(r"(?:etters?|etter) of intent \(ZLOI", line) and "(ZLOI" not in line
+            if hit or zl:
+                at = hit.start() if hit else line.index("ZLOI")
+                found.setdefault(addr, []).append(line.strip()[max(0, at - 40):at + 60])
+    for addr in ("dashboard", "pilot", "yarn", "cotton", "fx", "intake", "rates", "ratecard", "costsheets", "settings", "forecast", "budget",
+                 "groups", "group/" + app.rich_group, "purchase-files", "purchase-lines", "fab-library", "users", "cost-checks", "rightcost"):
+        page.goto(f"{app.base}/#{addr}"); page.wait_for_timeout(2500)
+        chips = page.locator(".pg .chips .chip, .pg .yf-tabs button, .pg [role=tablist] button")
+        if chips.count() and addr in ("rates", "ratecard", "settings", "forecast"):
+            for i in range(chips.count()):
+                try:
+                    chips.nth(i).click(); page.wait_for_timeout(1200); scan(addr)
+                except Exception:
+                    pass
+        else:
+            scan(addr)
+    check("Package D: no jargon on any page (its tables, folds and hover titles included): no initials, no \"V1\" or pilot words for a rate's basis, no file "
+          "paths or settings' names outside an admin's code box, no ISO dates, no raw file links, the slabs not overlapping, and \"ZLOI\" only beside "
+          "\"letters of intent\"", not found and not page.errors, str({k: v[:4] for k, v in found.items()})[:900])
 
     # the Dashboard: one plain line a panel, the method folded; labels at 4.5:1; panel 1's headers stay in view
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")

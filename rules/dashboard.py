@@ -238,12 +238,12 @@ def _as_run():
     again = sum(1 for r in rows if r["Worked out again"])
     zl_only = sum(1 for r in rows if r["PO price Rs/m"] is None and r.get("Outliers (ZLOI)"))
     absent = sum(1 for r in rows if r["PO price Rs/m"] is None and not r.get("Outliers (ZLOI)"))
-    unpriced = [f"{common.inr(zl_only)} bought only on ZLOI orders"] if zl_only else []
+    unpriced = [f"{common.inr(zl_only)} bought only on letters of intent"] if zl_only else []
     if absent:                  # the purchase history holds files, and these pilot fabrics are in none of them
         unpriced.append(f"{common.inr(absent)} in no file of the purchase history" + ("" if purchases.lines_source()["shipped_loaded"]
                                                                             else " (the purchase file that came with the code is not loaded)"))
     return (f"This page is the first test of the tool, as it was run and never changed since: {common.inr(len(rows))} fabrics, "
-            f"letters of intent (ZLOI orders) included. Every other page leaves ZLOI orders out: the Dashboard, Right cost and the "
+            f"letters of intent (ZLOI orders) included. Every other page leaves letters of intent out: the Dashboard, Right cost and the "
             f"supplier pages count the {common.inr(priced)} fabrics with a price paid on other orders ({common.inr(again)} worked out "
             f"again from their order lines)"
             + (f", and {' and '.join(unpriced)} show no price" if unpriced else "") + ", so a mill's or a fabric type's figures here "

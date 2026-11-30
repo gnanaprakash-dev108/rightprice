@@ -125,7 +125,7 @@ function renderUsers(main) {
   if (!v && RPA.error === "off") return fill(main, crumbs, head, h("div", { class: "ua-card warn" },
     h("p", {}, h("b", {}, "Users and roles is switched off. "), "Everyone who signs in may use every page, so nobody can be added or given a role here yet."),
     h("p", {}, "To switch it on, an admin names the first admins in the web app's settings; from then on only the people added on this page get in."),
-    details("Add the app setting RIGHTPRICE_ADMINS on the Azure web app: the first admins' sign-in addresses, separated by commas. The steps are in docs/AZURE_DEPLOY.md, “Users and roles”.")));
+    details(h("p", {}, "In Azure, open the web app's settings and add the app setting ", h("code", {}, "RIGHTPRICE_ADMINS"), " with the first admins' sign-in addresses, separated by commas; then restart the app. The deployment guide's section “Users and roles” has the steps."))));
   if (!v) return fill(main, crumbs, head, h("div", { class: "empty" }, RPA.error || "Loading…"));
   const editable = v.permissions_on, me = (RPA.me && RPA.me.email) || "";
   const status = h("div", { class: "ua-card" + (editable ? "" : " warn") },
@@ -134,7 +134,9 @@ function renderUsers(main) {
       v.setting_ignored.length ? h("p", { class: "ua-bad" }, `Not read as an e-mail address in that setting, so ignored: ${v.setting_ignored.join(", ")}`) : null]
       : [h("p", {}, h("b", {}, "Users and roles is switched off. "), "Until it is on, RightPrice cannot tell an admin from anyone else, so nothing can be changed on this page: what is shown is how it will start.")],
     h("p", { class: "muted" }, v.marks_note),
-    details(editable ? "The always-admins are the app setting RIGHTPRICE_ADMINS on the Azure web app." : v.why_off, "The steps are in docs/AZURE_DEPLOY.md, “Users and roles”."));
+    details(editable ? h("p", {}, "The always-admins are listed in the web app's settings in Azure, in the app setting ", h("code", {}, "RIGHTPRICE_ADMINS"), ".")
+      : h("p", {}, "In Azure, open the web app's settings and add the app setting ", h("code", {}, "RIGHTPRICE_ADMINS"), " with the first admins' sign-in addresses, separated by commas; then restart the app."),
+      "The deployment guide's section “Users and roles” has the steps."));
   // add a person
   const email = h("input", { type: "email", placeholder: "name@company.com", "aria-label": "E-mail address", autocomplete: "off", disabled: !editable || null });
   const name = h("input", { type: "text", placeholder: "Name", "aria-label": "Name", maxlength: "120", disabled: !editable || null });

@@ -284,6 +284,18 @@ pages: merge main again after it lands.
     Create cost and undone, both names of an undecided pair offered, the knit hidden, the review's wording on Rate tables,
     Calculation settings, the Mill rate card, Purchase files, Pilot results and the forecast's tabs, the two counts
     alike, the account lit, the tab contrast and strip, the date box.
+- **After the second cold review of bae3d61 ("merge after small text work"):** one display function for a rate's Basis
+  (`RP.kit.plainBasis`) in every table, its hover title and Edit (Pilot results' "Current basis" too); one for the
+  order size slabs (`RP.kit.sizeLabel`: "1,000 to 2,999 m") in Create cost, the Dashboard, Calculation settings, Pilot
+  results and Right cost (column, filters, chips, a fabric's page); "letters of intent (ZLOI)" at the first mention on a
+  page, then "letters of intent" (Pilot results, Yarn prices, Purchase files, Purchase lines, the Fab group pages; the
+  SAP type cell keeps ZLOI); the PLM extract is "the fabric list that came with RightPrice"; Users and roles' admin
+  details as steps, the setting's name in a code box, no file path; the weave record "(not signed in)" off Azure, and
+  "Decided" open; the 8,100 on Purchase files is the letters of intent in force (Purchase lines' order-type filter
+  counts all 12,288 stored, 4,188 of them deleted, blocked, imported or not per metre), said on the tile; the date and
+  month formats of uploads in plain words first; the forecast's sources as named links; the Purchases flyout titled
+  "Purchases" and the account menu's purchase history in its order. `check_browser.py` scans every page (its table
+  tabs, folds and hover titles) for the jargon list.
 - **Not yet seen by GP or a cold reviewer** (rule 7).
 
 ### UI package C: phones and offline (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiC)
