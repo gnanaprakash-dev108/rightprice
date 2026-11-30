@@ -112,6 +112,9 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   /* the side panel's menus (Prices, Settings and account): a sheet across the screen, not beside the panel and off it */
   .flyout { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; max-height: calc(100% - 16px); max-height: calc(100dvh - 16px); z-index: 32; animation: sheet .18s ease-out; }
   .flyout .lnk { min-height: 44px; font-size: 14px; }
+  /* a fabric's page: its four tabs wrap to a second row rather than run off the screen */
+  .tabs.dtabs { flex-wrap: wrap; }
+  .tabs.dtabs .tab { min-height: 44px; }
   .rail .rtoggle { position: relative; }
   .rail .rtoggle::after { content: ""; position: absolute; inset: -8px; }
   .rail .item { height: 44px; }
