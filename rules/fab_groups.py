@@ -633,12 +633,12 @@ def _should(fabric, m, om=None, table=None):
 
 
 def route_note(fabric):
-    """Why this fabric is costed as Printed although its PLM route is Piece Dyed or Yarn Dyed (GP, 30 Nov 2026: a print
-    pattern is costed as Printed), or None."""
+    """Why this fabric is costed with printing although its PLM route is Piece Dyed or Yarn Dyed (GP, 30 Nov 2026: a print
+    pattern is costed as Printed, or as Yarn Dyed with a print), or None."""
     import pilot
-    if (fabric.get("choices") or {}).get("Route") != "Printed" or not fabric.get("spec"):
+    if not fabric.get("choices") or not fabric.get("spec"):
         return None
-    return pilot.route_note(short_spec(fabric["spec"]))
+    return pilot.route_note(short_spec(fabric["spec"]), fabric["choices"])
 
 
 def shoulds(fabrics, lines=()):

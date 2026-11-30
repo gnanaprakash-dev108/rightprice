@@ -780,7 +780,7 @@ def lists_fingerprint(m=None):
     fabric's choices, so they are worked out again when it changes (a finish, yarn or weave added)."""
     m = m if m is not None else common.get_masters()
     if _fp_memo["m"] is not m:
-        # pilot.PRINT_RULE: a change of the rule that reads a print pattern as Printed (GP, 30 Nov 2026) works every
+        # pilot.PRINT_RULE: a change of the rule that costs a print pattern with printing (GP, 30 Nov 2026) works every
         # stored fabric's choices out again too
         val = json.dumps([_plain(masters.lists(m)), _plain(pilot.inputs_context(m)), pilot.PRINT_RULE])
         _fp_memo.update(m=m, fp=hashlib.sha256(val.encode()).hexdigest()[:20])
@@ -1423,7 +1423,7 @@ def history(code, frm=None, to=None):
     out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "to_check": to_check, "others": others[-300:][::-1], "others_count": len(others),
            **fab_groups.apart(others, p),
            "should": should, "should_why": why, "should_on": on,
-           "route_note": fab_groups.route_note(fab) if should is not None else None,      # GP, 30 Nov 2026: print costed as Printed
+           "route_note": fab_groups.route_note(fab) if should is not None else None,      # GP, 30 Nov 2026: a print pattern costed with printing
            # metres and orders as Right cost has them: the last 12 months, ending today (GP's 12-month rule); the period
            # chosen on the slider has its own figures (in_period)
            **(lambda ls: {"metres": round(sum(x["metres"] for x in ls), 2), "orders": len({x["po"] for x in ls}), "lines_12_months": len(ls)})(
@@ -1800,9 +1800,7 @@ def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, f
     pilots = rightcost._pilot_choices(dict(r, **{"PO price Rs/m": None}), patterns, contents)
     # why a print pattern on a Piece Dyed or Yarn Dyed fabric is costed as Printed (GP, 30 Nov 2026), on the row it changes
     spec = h[2] if h is not None else specs.get(code)
-    short = fab_groups.short_spec(spec) if spec and sel and sel.get("Route") == "Printed" else None
-    note = {"Route note": pilot.route_note(short) if short else None,
-            "Costed as Printed from": pilot.PLM_ROUTE.get(short.get("dyemethod_name", "").lower()) if short and pilot.route_note(short) else None}
+    note = {"Route note": pilot.route_note(fab_groups.short_spec(spec), sel) if spec and sel else None}
     same = (not zl and len(regular) == r["PO lines"] and abs(metres - float(r["PO metres"] or 0)) < 1e-6
             and price is not None and r["PO price Rs/m"] is not None and abs(price - round(float(r["PO price Rs/m"]), 2)) < 0.005
             and _costed_on(sel) == _costed_on(pilots))
@@ -1815,8 +1813,8 @@ def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, f
         top[x[4]] = top.get(x[4], 0) + x[5]
     why = [("ZLOI lines left out (the pilot's figures included them)" if zl else "purchases since the pilot")] if (zl or len(regular) != r["PO lines"] or abs(metres - float(r["PO metres"] or 0)) >= 1e-6
                                                                               or price is None or abs(price - round(float(r["PO price Rs/m"] or 0), 2)) >= 0.005) else []
-    if note["Route note"] and _costed_on(sel) != _costed_on(pilots) and r["Route"] != "Printed":
-        why.append(note["Route note"] + " (GP's decision of 30 Nov 2026; the pilot costed it on its PLM route): "
+    if note["Route note"] and _costed_on(sel) != _costed_on(pilots):
+        why.append(note["Route note"] + " (GP's decision of 30 Nov 2026; the pilot costed it without printing): "
                    + _differs(_costed_on(pilots), _costed_on(sel)))
     elif _costed_on(sel) != _costed_on(pilots):     # what differs, never why (its specification or the rate master's lists)
         why.append(("costed on choices that differ from the pilot's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
