@@ -1243,6 +1243,18 @@ def set_fabric_status(key: str, status: str | None = None, remarks: str | None =
     return {"done": "changed" if d["changed"] else "nothing changed (already so)", "now": d["items"].get(key), "recorded_as": ASSISTANT}
 
 
+@tool(mirrors="POST /api/app-settings", writes=True)
+def set_trust_settings(values: dict) -> dict:
+    """Change Right cost's "Tool unsure" thresholds, as Prices > Calculation settings does (GP, 30 Nov 2026: they are
+    settings). THIS CHANGES WHAT EVERYONE SEES: which verdicts are Firm, and so the firm rupee figures on the supplier pages,
+    the Suppliers tab and the Dashboard. No costing number or rate changes. Change one only when the person explicitly asked for that change, telling them the old figure and the new one first.
+    values: any of "trust_group_far" (times the should-cost, default 1.5), "trust_group_orders" (orders, default 3),
+    "trust_gap_pct" (% above should-cost, default 30), "trust_gap_purchases" (purchases, default 3). Recorded as "AI assistant"."""
+    from rules import app_settings
+    d = app_settings.change({"values": values}, who=ASSISTANT)
+    return {"now": {x["name"]: x["value"] for x in d["settings"]}, "recorded_as": ASSISTANT}
+
+
 @tool(mirrors="POST /api/alerts/seen", writes=True)
 def mark_alerts_seen(keys: list[str] | None = None, bring_back: bool = False, bring_all_back: bool = False) -> dict:
     """Mark quote alerts seen, or bring them back, as the Dashboard and Right cost do. THIS CHANGES WHAT EVERYONE SEES: an

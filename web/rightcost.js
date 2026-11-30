@@ -729,7 +729,7 @@ const SUP_COLS = [
   { id: "paid", label: () => paidWord() + " Rs/m, average over metres", sort: paidWord() + " Rs/m", n: true, show: x => n2(x.paid) },
   { id: "should", label: () => "Should-cost Rs/m, same metres", sort: "Should-cost Rs/m", n: true, show: x => n2(x.should) },
   { id: "gap", label: () => "Average gap %", n: true, show: x => x.gap === null ? "" : pc(x.gap) },
-  { id: "above_rs", label: () => "Rs " + paidWord().toLowerCase() + " above range (Push, firm)", sort: "Rs above range (Push, firm)", n: true, show: x => n0(x.above_rs) },
+  { id: "above_rs", label: () => "Rs " + paidWord().toLowerCase() + " above range (Push, firm)", n: true, show: x => n0(x.above_rs) },
   { id: "above", label: () => "Push, firm", sort: "Push, firm (fabrics)", n: true, show: x => n0(x.above) },
   { id: "above_rs_unsure", label: () => "Push, tool unsure: fabrics, Rs above range (apart)", sort: "Push, tool unsure (Rs above range)", n: true, show: x => x.push_unsure ? h("span", { class: "nw" }, `${n0(x.push_unsure)} \u00B7 Rs ${n0(x.above_rs_unsure)}`) : "0" },
   { id: "high", label: () => "Ask break-up, above range", n: true, show: x => n0(x.high) },

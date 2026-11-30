@@ -581,13 +581,13 @@ def main():
             page.wait_for_timeout(500)
             page.evaluate("() => { state.shown = 100000; render(); }")         # every row in view drawn, so "empty" means empty
             g = page.evaluate(GRID)
-            MONEY = ["code", "supplier", "price", "should", "gap_pct", "excess", "band", "metres"]
+            MONEY = ["code", "supplier", "price", "should", "gap_pct", "excess", "band", "trust", "metres"]      # "Tool sure?" right after the verdict (package B)
             lead = lambda cols: [c for c in cols if c and c != "rowstatus"]
             seen = bool(g["paid"] and g["should"] and g["box"]) and g["paid"][0] >= g["box"][0] and g["should"][1] <= g["box"][1] <= 1280
             check("Right cost at 1280 px: the columns money first (fabric code, supplier, paid, should-cost, gap %, gap Rs, verdict), Paid and Should-cost "
                   "in view without scrolling sideways, the code and the supplier frozen, no header cut short, no column shown that is empty for every row "
                   "(Negotiation and Quote alert hidden while empty, Image hidden at first), the page itself not scrolling sideways",
-                  lead(g["cols"])[:8] == MONEY and seen and g["pinned"] == ["select", "code", "supplier"] and not g["cut"] and not g["blank"]
+                  lead(g["cols"])[:len(MONEY)] == MONEY and seen and g["pinned"] == ["select", "code", "supplier"] and not g["cut"] and not g["blank"]
                   and not {"nego", "alert", "image"} & set(g["cols"]) and g["sideways"] == 0 and not page.errors, str(g)[:700])
             page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
             page.wait_for_timeout(200)
@@ -610,7 +610,7 @@ def main():
             g4 = page.evaluate(GRID)
             check("Right cost: a column empty for every row is offered under Columns (\"empty here\"); ticked, it shows and stays after a reload, as does a "
                   "saved column order (the frozen columns leading it); Reset to default brings back the money-first default",
-                  "empty here" in empty_note and lead(g3["cols"])[:5] == ["code", "supplier", "band", "nego", "status"] and lead(g4["cols"])[:8] == MONEY
+                  "empty here" in empty_note and lead(g3["cols"])[:5] == ["code", "supplier", "band", "nego", "status"] and lead(g4["cols"])[:len(MONEY)] == MONEY
                   and page.evaluate("localStorage.getItem('rc-colOrder')") in (None, "null") and page.evaluate("localStorage.getItem('rc-colShown')") == "[]",
                   f"{empty_note!r} {lead(g3['cols'])[:6]} {lead(g4['cols'])[:8]}")
             page.click(".main .tabs .tab:has-text('Suppliers')")
@@ -628,7 +628,7 @@ def main():
             matched = all(any(hd.startswith(o.split(" (")[0]) for hd in sup["heads"]) for o in options)
             check("Right cost's Suppliers tab at 1280 px: a header for every column, nothing cut short (names and headers whole), the sort offers exactly "
                   "its columns (no \"Above should-cost, Rs\"), and sorting by Metres sorts the rows",
-                  all(sup["heads"]) and len(sup["heads"]) == 11 and not sup["cut"] and len(options) == 10 and matched and not any("Above should-cost" in o for o in options)
+                  all(sup["heads"]) and len(sup["heads"]) == 12 and not sup["cut"] and len(options) == 11 and matched and not any("Above should-cost" in o for o in options)
                   and sup2["metres"] == sorted(sup2["metres"], reverse=True) and sup["sideways"] == 0 and not page.errors, f"{sup['heads']} {sup['cut'][:5]} {options}")
             page.context.close()
             # phones: cards first; the toolbar one row; the list freezes only the code, has no Image column, Columns is in the
@@ -669,7 +669,7 @@ def main():
                 page.click(".main .tabs .tab:has-text('Suppliers')")
                 page.wait_for_selector(".supcards .card")
                 sc = page.evaluate("""() => [...document.querySelectorAll('.supcards .card')].slice(0, 20).map(c => [c.querySelector('.code') ? c.querySelector('.code').textContent : '',
-                    [...c.querySelectorAll('.mv small')].map(s => s.textContent).join('|'), /Push \\d/.test(c.textContent), [...c.querySelectorAll('.nw')].some(x => /\\d m$/.test(x.textContent)), c.getBoundingClientRect().right <= innerWidth])""")
+                    [...c.querySelectorAll('.mv small')].map(s => s.textContent).join('|'), /Push(, firm)? \\d/.test(c.textContent), [...c.querySelectorAll('.nw')].some(x => /\\d m$/.test(x.textContent)), c.getBoundingClientRect().right <= innerWidth])""")
                 check(f"Right cost's Suppliers tab on {dev}: a card per supplier with its name, metres, average paid against should-cost and its Push count",
                       sc and all(c[0] and c[1] in ("Paid Rs/m|Should-cost|Average gap %", "Quoted Rs/m|Should-cost|Average gap %", "Paid or quoted Rs/m|Should-cost|Average gap %") and c[2] and c[3] and c[4] for c in sc)
                       and page.evaluate("document.documentElement.scrollWidth === innerWidth") and not page.errors, f"{sc[:3]} {page.errors[:3]}")
@@ -1371,7 +1371,7 @@ def main():
             agreed = [x for x in log_lines if "Status Agreed" in x]
             check("Package B: the Log tab shows each change of status and remarks once, with who made it and when as the app writes a time (\"30 Nov 2026 at 06:13\"), "
                   "and never a change of this browser as if it were from before the server kept them",
-                  len(agreed) == 1 and not any("this browser" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines)
+                  len(agreed) == 1 and not any("kept in this browser only" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines)
                   and all(re.match(r"^\d{1,2} [A-Z][a-z]{2} \d{4} at \d\d:\d\d · ", x) for x in log_lines) and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
             other.context.close()
             app.api("/api/item-status", {"changes": {key_b: {"status": "", "remarks": ""}}})
@@ -1501,7 +1501,7 @@ def main():
             check("Stage 2: a purchase order's page opens its price popup, and the popup opens its Fab group's page",
                   head == "Price over time: " + rich["code"] and page.locator(".pdialog").count() == 0 and page.inner_text(".main .dhead h1") == rich["group"]
                   and page.url.endswith("#group/" + rich["group"]) and not page.errors, f"{head!r} {page.url} {page.errors[:3]}")
-            other = page.locator(".main button.code[title='Price over time for this code']").first
+            other = page.locator(".main button.code[title='Price over time for this code'] >> visible=true").first
             code = other.inner_text()
             other.click()
             page.wait_for_selector(".pdialog .pchart svg circle.dotm")
@@ -1535,7 +1535,7 @@ def main():
                   "every purchase stays on the chart, those outside faded; Last 12 months puts it back",
                   months >= 2 and n1_ == f"{wanted['purchases']:,}" and dots1 == dots0 and (faded > 0) == (wanted["outside_period"] > 0) and back_ == n0_ and not page.errors,
                   f"{months} months, {n0_} then {n1_} (want {wanted['purchases']}), dots {dots0}/{dots1}, faded {faded}, back {back_}, {page.errors[:3]}")
-            other = page.locator(".main button.code[title='Price over time for this code']").first
+            other = page.locator(".main button.code[title='Price over time for this code'] >> visible=true").first
             code = other.inner_text()
             other.click()
             page.wait_for_selector(".pdialog .pbar input[type=range]")
