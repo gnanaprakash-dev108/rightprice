@@ -51,6 +51,8 @@
     return el;
   }
 
+  const SOURCE_LINK = { worldbank: "World Bank Pink Sheet, monthly prices", wpi: "Office of the Economic Adviser: wholesale price index", txc_note: "Textile Commissioner: Statistical Note on Textile and Apparel",
+    txc_lint: "Textile Commissioner: lint cotton prices", cai: "Cotton Association of India: daily spot rates" };
   const modelTable = (models, labels) => dataTable({ columns: ["Forecasting method", "Typical error over 12 months, %", "Better than “price stays as today” by (points)", "95% interval of that", "Months tested"],
     rows: Object.entries(models || {}).map(([k, v]) => [labels[k] || k, v.mape, k === "naive" ? "the comparison" : v.fitted === 0 ? "could not be fitted" : v.gain, k === "naive" || !v.ci ? "" : `${sgn(v.ci[0])} to ${sgn(v.ci[1])}`, v.origins]) }, { label: "Tested on past prices", titles: { "Typical error over 12 months, %": "MAPE: mean absolute percentage error of the forecasts made 12 months ahead in the backtest", "Better than “price stays as today” by (points)": "Gain over the baseline (the naive forecast), in points of MAPE" } });
 
@@ -142,7 +144,7 @@
         h("button", { class: "btn", type: "button", onclick: async () => { try { await postJSON("/api/yarn-data/discard", { fetch_id: f.id }); toast("Discarded"); ctx.reload(); } catch (e) { toast(e.message, false); } } }, "Discard")) : null;
       fill(review, h("div", { class: "card" }, h("h2", {}, `Review: ${f.source_name} (reading ${f.id}, ${f.how})`),
         h("p", { class: "sub", style: "margin:6px 0 12px" }, `${f.status === "review" ? "Waiting for review" : "This reading was " + f.status}. ${f.points} monthly figures in ${f.series.length} series: ${f.counts.new} new, ${f.counts.changed} changed, ${f.counts.same} the same as held. ` +
-          ((f.about && f.about.files) || []).map(x => `${x.from || x.file}${x.taken ? " (" + day(x.taken) + ")" : ""}`).join("; ")),
+          ((f.about && f.about.files) || []).map(x => `the copy saved${x.taken ? " on " + day(x.taken) : ""}`).join("; ")),
         dataTable({ columns: ["Series", "Unit", "Months", "From", "Through", "New", "Changed", "Same", "Note"], rows: f.series.map(s => [s.label, s.unit, s.months, ml(s.first), ml(s.last), s.new, s.changed, s.same, s.note || ""]) }, { label: "Series read" }),
         h("details", { style: "margin-top:12px" }, h("summary", {}, `The figures (first ${f.rows_shown}, changed first)`),
           dataTable({ columns: ["Series", "Month", "Figure", "Held now", "State"], rows: f.rows.map(r => [r.label, r.month, r.value, r.held, r.state]) }, { label: "Figures read", filter: true })),
@@ -155,7 +157,8 @@
       s.on ? null : note(s.why_off),
       h("p", { class: "sub", style: "margin:8px 0 0" }, h("b", {}, "Terms: "), s.terms),
       h("p", { class: "sub", style: "margin:8px 0 0" }, h("b", {}, "Held: "), s.held.series ? `${s.held.series} series, ${fmt(s.held.points, 0)} monthly figures, ${ml(s.held.first)} to ${ml(s.held.last)}` : "nothing yet"),
-      s.url ? h("p", { class: "sub yf-url", style: "margin:4px 0 0" }, s.url) : null,
+      // the source's page as a named link, never a raw address of a file
+      s.url ? h("p", { class: "sub yf-url", style: "margin:4px 0 0" }, h("a", { href: s.url, target: "_blank", rel: "noopener" }, SOURCE_LINK[s.id] || `${s.name.split(":")[0]}: its web page`)) : null,
       s.on && can("do:yarn_data") ? h("div", { class: "row-actions" }, s.local ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "web") }, "Read") :
         [h("button", { class: "btn", type: "button", onclick: () => read(s.id, "web") }, "Read from the web"),
           s.saved_copy.length ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "saved copy") }, `Read the saved copy (${day(s.saved_copy[0].taken)})`) : null]) : null));

@@ -135,7 +135,7 @@ window.RPDated = (() => {
       };
       const entryRow = (r, removable) => el("tr", {}, el("td", {}, r.yarn_key), el("td", {}, r.label), el("td", { class: "n" }, money(r.rate, 2)),
         el("td", { class: "n" }, r.low !== null && r.high !== null && r.low !== r.high ? `${money(r.low)} to ${money(r.high)}` : ""), el("td", { class: "n" }, String(r.entries)),
-        el("td", {}, SOURCE[r.source] || r.source), el("td", { class: "w" }, r.placeholder ? [el("span", { class: "tag warn" }, "Placeholder"), " ", r.basis] : r.basis), el("td", {}, [r.entered_by || "", r.entered_at ? " " + dayW(r.entered_at) : ""].join("").trim()),
+        el("td", {}, SOURCE[r.source] || r.source), el("td", { class: "w" }, r.placeholder ? [el("span", { class: "tag warn" }, "Placeholder"), " ", RP.kit.plainBasis(r.basis)] : RP.kit.plainBasis(r.basis)), el("td", {}, [r.entered_by || "", r.entered_at ? " " + dayW(r.entered_at) : ""].join("").trim()),
         el("td", {}, removable ? el("button", { class: "btn small", type: "button", "aria-label": `Remove the rate for ${r.yarn_key}, ${r.label}`, onclick: async () => {
           if (!confirm(`Remove the dated rate for ${r.yarn_key}, ${r.label}? Purchase orders of that month go back to today's rate for it.`)) return;
           try { await postJSON("/api/dated-rates/remove", { id: r.id }); await load(); } catch (err) { say(msg, err.message, "err"); }

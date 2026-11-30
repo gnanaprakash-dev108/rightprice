@@ -185,7 +185,7 @@ def listing(params):
     shaped = _shape(rows, fabs, mills, types, rates, groups)
     return {"rows": shaped, "total": total, "page": page, "size": size, "pages": max(1, -(-total // size)), "filters": {k: p.get(k) for k in FILTERS if p.get(k)},
             "facets": facets(), "excel_max": EXCEL_MAX,
-            "note": "Only domestic bulk orders per metre count in prices, ranges and verdicts; ZLOI is kept apart; imports are shown in rupees on "
+            "note": "Only domestic bulk orders per metre count in prices, ranges and verdicts; letters of intent (ZLOI) are kept apart; imports are shown in rupees on "
                     "their month's exchange rate (blank, with why, where none is entered); lines per kg have their own per-kg figures."}
 
 

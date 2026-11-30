@@ -175,7 +175,7 @@
     const firm = p ? p.suppliers.filter(s => s.gap > 5 && s.trust === "firm").sort((a, b) => b.gap - a.gap) : [];
     const unsure = p ? p.suppliers.filter(s => s.gap > 5 && s.trust === "weak").sort((a, b) => b.gap - a.gap) : [];
     const above = firm.map(s => `${s.supplier} ${pctSigned(s.gap)} on ${s.fabrics} fabrics`).join(", ");
-    const qty = p ? p.quantity.filter(x => x.paid).map(x => `${x.band.replace("1,000 to 3,000 m", "1,000 to 2,999 m")}: Rs ${fmt(x.paid, 0)}`).join("; ") : "";
+    const qty = p ? p.quantity.filter(x => x.paid).map(x => `${RP.kit.sizeLabel(x.band)}: Rs ${fmt(x.paid, 0)}`).join("; ") : "";
     const items = [
       ["What should this fabric cost, and how sure is the figure?", `Cost it on Create cost, or load the mill's sheet under Bulk upload. ${p ? `Across ${fmt(p.fabrics, 0)} of your cotton purchases the should-cost lands within 10% of the price paid for ${pct(p.within10, 1)} of fabrics, with a median gap of ${pctSigned(p.median_gap)}.` : ""} What counts as in line depends on the fabric type: the range against should-cost is where half your past purchases of that type were priced (panel 1, middle half), kept between 5% and 10% either way.`],
       ["The mill says yarn has gone up. How much should the fabric go up?", `Not by the same percentage. On the reference shirting 5% on yarn is about ${(share * 5).toFixed(1)}% on the fabric, and each Rs 10 a kilo is ${rs(ref.warp_per_10 + ref.weft_per_10)} a metre for warp and weft together. Ask which count went up, from what rate to what, and on what date; then move that yarn in “If yarn prices move”.`],

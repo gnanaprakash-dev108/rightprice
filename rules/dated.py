@@ -39,8 +39,8 @@ RULE = [
     "fibre and blend, count, kind and spinner), in rupees a kilo, between Rs 50 and Rs 5,000; everything else is left "
     "out, and this page says what and why.",
     "A purchase order is costed on the yarn rates of its order month; a fabric code ordered in more than one month, on "
-    "the month that holds most of its metres (the earlier month when two hold the same, and the costing says so). ZLOI "
-    "orders count in no month, as in no figure: a code bought only on ZLOI orders is costed on today's rates. Quotes "
+    "the month that holds most of its metres (the earlier month when two hold the same, and the costing says so). Letters "
+    "of intent (ZLOI orders) count in no month, as in no figure: a code bought only on letters of intent is costed on today's rates. Quotes "
     "and Cost a fabric are on today's rates. Only yarn rates are dated: every other rate (weaving, dyeing, finishing, "
     "wastage, overhead, margin) is today's, and so are the ranges against should-cost, which come from the purchase orders as costed "
     "in the pilot.",

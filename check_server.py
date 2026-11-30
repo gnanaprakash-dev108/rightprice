@@ -1685,7 +1685,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           and all(m_["outliers"] for m_ in pz["mills"] if not m_["lines"]), str(pz and pz["mills"])[:300])
     pil = c.get("/api/pilot").json().get("as_run") or ""
     check(f"{k} Pilot results says plainly it is the pilot as run, ZLOI included, beside what every other page counts",
-          "1,696 fabrics, letters of intent (ZLOI orders) included" in pil and "count the 1,512 fabrics with a price paid" in pil and "184 bought only on ZLOI" in pil, pil)
+          "1,696 fabrics, letters of intent (ZLOI orders) included" in pil and "count the 1,512 fabrics with a price paid" in pil and "184 bought only on letters of intent" in pil, pil)
     # a specification corrected (the second review): the code is costed again at the next upload; a group whose only code changed keeps its
     # code, is renamed and says why; the price popup and Right cost cost it on the same choices
     pilot_codes = set(fab["Fabric code"].astype(str))
@@ -1826,9 +1826,9 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           "(every purchase)" in page_js and 'rows.length === 1 ? "group" : "groups"' in page_js and "@media print" in css_
           and css_.index("@media print") < css_.rindex("--pgrid: #ECE8DD"))
     check(f"{k} the page's words: no stray separator on a group of ZLOI lines only, one letter of intent in the singular, the PLM extract said to be "
-          "the one deployed with the code",
+          "the fabric list that came with RightPrice (no file path)",
           "(only ? ` · ${only} more with ZLOI lines only" not in page_js and '${u.rows_outliers === 1 ? "letter" : "letters"} of intent' in page_js
-          and "in the code's own folder, not the data folder" in page_js and "Fabric codes are matched to their PLM specification (data/plm_specs_for_po.csv)" not in page_js)
+          and "from the fabric list that came with RightPrice" in page_js and "plm_specs_for_po.csv" not in page_js and "Fabric codes are matched to their PLM specification (data/plm_specs_for_po.csv)" not in page_js)
     check(f"{k} the pilot results, the rate master and the purchase file are untouched", all(sha(p) == v for p, v in kept_files.items()))
     r1 = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
     check(f"{k} no rate changed: the example fabric costs what it did before the purchase files (the checks above edited rates on purpose)",
