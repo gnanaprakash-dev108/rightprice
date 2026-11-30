@@ -8,6 +8,45 @@ As of 30 November 2026 (UI package C: phones and offline, below). As of 27 Novem
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
 
+### Print patterns costed as Printed (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-print; GP's decision)
+
+GP, 30 Nov 2026, on package B's "printed cloth costed without printing": **"Cost them as Printed."** No rate was changed.
+- **The rule** (`pilot.print_route`, applied in `pilot.fabric_inputs`, so the purchase history's choices, Right cost's
+  purchase-order rows, the price popup, Fab group should-costs and supplier pages all follow): a purchase-order fabric whose
+  PLM dye method maps to Piece Dyed or Yarn Dyed and whose **PLM pattern** names print (`\bprint`: "Print", "Engineered
+  Print", "Yarn Dyed Checks With Print", "Yarn Dyed Stripes With Print") is costed on the Printed route. Not read: the
+  pattern details (four jacquard/textured codes say "Statement Print"), the description (a purchase order's is built from
+  blend, counts and weave and never says print). A dye method the tool does not map (Solid: 18 PLM codes with a print
+  pattern, Fibre Dyed: 2) stays not costed, as before. Create cost and the fabric list keep the person's route.
+- **The printing:** the PLM gives no print method, so it is the rate master's printing rate per kg (Piece_Dyeing, Printed /
+  Any: Rs 390/kg greige, "Pilot calibration 23 Nov 2026"), print method "Not selected": exactly how the 214 PLM-Printed
+  purchase orders were already costed. A Yarn Dyed one costed as Printed loses its yarn dyeing (the Printed route costs
+  undyed yarn); it says so and is "Tool unsure: yarn dyed cloth costed as Printed" (15 rows; GP's word wanted, below).
+- **Says why:** the row's page ("Route: Printed. Costed as Printed: the order's pattern is Print (PLM route Piece Dyed)"),
+  "Worked out again", the price popup's should-cost tile, the Fab group page's codes ("(as Printed)" with the reason).
+  `pilot.PRINT_RULE` is in `purchases.lists_fingerprint`, so stored choices are worked out again at the first start.
+- **Package B's reason** "printed cloth costed without printing" is now on no purchase-order row (149 before); it stays for a
+  fabric-list row costed without printing, saying the route was chosen there.
+- **On GP's data** (copies of `rp.db`, this branch on port 8070 against main on 8071): **205 rows change route** (190 Piece
+  Dyed, 15 Yarn Dyed; 149 of them priced, the 56 others "No price"). Should-cost of the 205: median Rs 157.36 to Rs 207.88
+  (range Rs 135.95–257.23 to Rs 184.27–319.38), a rise of Rs 16 to 78 (median Rs 50.52, +32%). Their gap to the price paid:
+  median +6.1% to **−19.0%** (most now read paid below should-cost). Verdicts of the 149: Push 16 → 0 (9 to Ask break-up, 7
+  to Ask break-up above range), Ask break-up above range 54 → 14, Fair 7 → 0, 3 to Check quote; all were and stay unsure.
+  **Knock-on (no costing change):** moving them changes the fabric-type statistics: Piece Dyed plain loses its well-fitting
+  print rows (within 10%: 57% to 49%, median gap +0.6% to −8.6%) and becomes "fits this fabric type poorly", so **58 other
+  rows** (54 Piece Dyed plain, 4 Piece Dyed satin by a moved range) go from firm to unsure; Printed plain is now 78 fabrics at
+  median −24.3%, Printed twill 102 at +0.1%. Arvind: firm Push Rs 23,62,754 on 39 → **Rs 17,66,329 on 34**; unsure Push
+  apart Rs 28,48,166 on 30 → Rs 15,10,884 on 15. Rajapalayam unchanged (firm Rs 6,14,283 on 20, unsure Rs 35,45,535 on 16);
+  Jaydee unchanged (firm Rs 15,780 on 1, unsure Rs 2,48,783 on 4). F327ASS810945: should-cost Rs 171.31 to **Rs 233.42**,
+  paid Rs 254, +48.3% Push to +8.8% "Ask break-up, above range" (unsure: placeholder rates; printed plain fits poorly).
+- **For GP:** (1) the print rows were close to their price as Piece Dyed (median +6%) and are 19% below it as Printed: the
+  printing rate (Rs 390/kg) looks high for these cloths, as the pilot already found for printed plain and twill; a rate
+  question, not changed. (2) Yarn Dyed with a print pattern (15): Printed (yarn dyeing out, as now) or Yarn Dyed plus a
+  print method? (3) The 58 knock-on rows. (4) Rerunning `pilot.py`/`calibrate.py` now costs these as Printed too.
+- Checks: `check_server.py` package B (the rule on F327ASS810945's specification, Solid pattern unchanged, Yarn Dyed note,
+  Create cost unchanged, trust reasons, on the data every such row Printed with its reason); `check_browser.py` (the row's
+  page says why). Not run: a cold review (rule 7), PostgreSQL (GitHub's job).
+
 ### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
 
 From two cold UI reviews of the running app with GP's real data. No costing number or rate changed.

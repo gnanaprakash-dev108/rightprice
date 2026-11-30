@@ -1044,6 +1044,14 @@ def main():
                   labels[2:6] == ["Fabric code", "Source", "Price paid Rs/m", "Should-cost Rs/m"] and "fair from Rs" in verdict and "Fab group price range" in labels
                   and page.locator(".form2 .f", has_text="Supplier").locator("button.code").count() == 1 and page.locator(".form2 .f", has_text="Fab group").locator("button.code").count() >= 1
                   and not page.errors, f"{labels[:8]} {verdict!r} {page.errors[:3]}")
+            # GP's decision of 30 Nov 2026: a purchase order whose PLM pattern says print, costed as Printed, says why on its page
+            pcode = page.evaluate("(state.rows.find(r => r.route_note && r.source === 'Purchase orders') || {}).code || null")
+            if pcode:
+                open_at(page, "item/" + urllib.parse.quote("Purchase orders|" + pcode), None)
+                page.wait_for_selector(".form2 .f")
+            route_f = next((x for x in page.locator(".form2 .f").all_inner_texts() if x.startswith("Route")), "") if pcode else ""
+            check("A purchase order whose PLM pattern says print is costed as Printed and its page says why (\"Costed as Printed: the order's pattern is ...\")",
+                  bool(pcode) and "Printed" in route_f and "Costed as Printed: the order's pattern is" in route_f and not page.errors, f"{pcode} {route_f!r} {page.errors[:3]}")
             page.context.close()
             # the Suppliers tab's Rs paid above range (Push) adds up to what the supplier list (rules/supplier.py) counts
             page = device({"width": 1280, "height": 800})
