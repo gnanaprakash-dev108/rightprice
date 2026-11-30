@@ -705,8 +705,9 @@ def package_b_checks(c, check, when):
     server (who, when, the browser's own values moved in once, never over the server's), the forecast and Budget with no
     training. "after" (the purchase history loaded, a forecast trained): the Fab group test of the trust flag, the cheapest
     regular mill and the saving at its median, a yarn shown flat said so."""
-    from rules import rightcost, fab_groups
+    from rules import rightcost, fab_groups, app_settings, access
     from rules import forecast as fr
+    import store
     k = f"[{STORE}] Package B:"
     db = STORE != "files"
     if when == "before":
@@ -719,18 +720,55 @@ def package_b_checks(c, check, when):
         t_ph = rightcost.trust(dict(row, band="Ask break-up", why_unsure=["placeholder rates are used for Finishing, and 31% of the price rests on them"]))
         t_ask = rightcost.trust(dict(row, ask_first=True))
         check(f"{k} the trust flag: Firm on a sure verdict; Tool unsure on placeholder rates, a placeholder that could change the advice, or a Fab group "
-              f"whose cheapest purchase (on {rightcost.GROUP_ORDERS} or more orders) is {rightcost.GROUP_FAR} times the should-cost or more; none without a verdict",
+              f"whose cheapest purchase (on {app_settings.DEFAULTS['trust_group_orders']} or more orders) is {app_settings.DEFAULTS['trust_group_far']} times the should-cost or more; none without a verdict",
               t_firm["level"] == "firm" and t_firm["label"] == "Firm" and t_group["level"] == "unsure" and "Fab group" in t_group["label"]
               and "Rs 225.00 to Rs 240.00" in t_group["reasons"][0] and t_near["level"] == "firm" and t_few["level"] == "firm"
               and t_ph["label"] == "Tool unsure: placeholder rates" and t_ask["level"] == "unsure" and "ask the mill" in t_ask["reasons"][0]
               and rightcost.trust(dict(row, band="No price", price=None)) is None and rightcost.trust(dict(row, band="Working it out")) is None,
               str([t_firm, t_group, t_near, t_ph, t_ask])[:400])
+        # ---- the thresholds are settings (GP, 30 Nov 2026: "keep all as in setting"), with the defaults as built
+        sv = c.get("/api/app-settings").json()
+        by_name = {x["name"]: x for x in sv["settings"]}
+        check(f"{k} the trust flag's thresholds are settings with the defaults as built (1.5 times on 3 orders; more than 30% above on fewer than 3 purchases), "
+              "never changed yet, changed by an admin or a rates editor",
+              app_settings.DEFAULTS == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30.0, "trust_gap_purchases": 3}
+              and app_settings.values() == app_settings.DEFAULTS and set(by_name) == set(app_settings.DEFAULTS)
+              and all(x["value"] == x["default"] and x["at"] is None for x in sv["settings"]) and sv["who_may"] == "do:edit_rates"
+              and access.ROUTES["POST /api/app-settings"] == "do:edit_rates", str(sv)[:300])
+        # ---- the new rule (GP's choice "Over 30%, under 3 buys"), on made-up rows
+        g2 = {"purchases": 2, "orders": 2, "low": 200.0, "high": 210.0}
+        t31, t30 = rightcost.trust(dict(row, gap_pct=31.0), g2), rightcost.trust(dict(row, gap_pct=30.0), g2)
+        t3buys = rightcost.trust(dict(row, gap_pct=31.0), {"purchases": 3, "orders": 2, "low": 200.0, "high": 210.0})
+        t_none = rightcost.trust(dict(row, gap_pct=150.5), None)
+        t_nogroup = rightcost.trust(dict(row, gap_pct=150.5, fab_group=None), None)
+        check(f"{k} a price more than 30% above should-cost whose Fab group has fewer than 3 purchases in the last 12 months is 'Tool unsure: few purchases "
+              "behind a large gap', saying the figures and the settings; at 30% or on 3 purchases it is Firm; a row in no Fab group is not judged by it",
+              t31["label"] == "Tool unsure: few purchases behind a large gap" and "31.0% above should-cost" in t31["reasons"][0] and "only 2 purchases" in t31["reasons"][0]
+              and "more than 30% above, on fewer than 3 purchases" in t31["reasons"][0] and t30["level"] == "firm" and t3buys["level"] == "firm"
+              and t_none["level"] == "unsure" and "only 0 purchases" in t_none["reasons"][0] and t_nogroup["level"] == "firm", str([t31, t30, t3buys, t_none])[:500])
+        gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+        bad_s = [c.post("/api/app-settings", json=j, headers=gp_h).status_code for j in ({"values": {"trust_gap_pct": 0}}, {"values": {"trust_gap_purchases": 2.5}},
+                                                                                         {"values": {"nonsense": 1}}, {"values": {}})]
+        ch = c.post("/api/app-settings", json={"values": {"trust_gap_pct": 50, "trust_group_far": 1.4}}, headers=gp_h)
+        after = {x["name"]: x for x in ch.json()["settings"]} if ch.status_code == 200 else {}
+        t31b, t60 = rightcost.trust(dict(row, gap_pct=31.0), g2), rightcost.trust(dict(row, gap_pct=60.0), g2)
+        t_g14 = rightcost.trust(row, {"purchases": 5, "orders": 3, "low": 210.0, "high": 240.0})
+        log_s = ch.json()["log"] if ch.status_code == 200 else []
+        back = c.post("/api/app-settings", json={"values": {"trust_gap_pct": 30, "trust_group_far": 1.5}}, headers=gp_h)
+        check(f"{k} a setting out of its limits, not a whole number where one is needed, unknown, or nothing is refused; a change is kept with who and when, "
+              "logged, and the trust flag follows it at once (and back)",
+              bad_s == [400, 400, 400, 400] and ch.status_code == 200 and after["trust_gap_pct"]["value"] == 50.0 and after["trust_gap_pct"]["by"] == "gp@example.com"
+              and after["trust_gap_pct"]["at"][:4] == str(_dt.date.today().year) and t31b["level"] == "firm" and t60["level"] == "unsure"
+              and "more than 50% above" in t60["reasons"][0] and t_g14["level"] == "unsure" and "1.4 times" in t_g14["reasons"][0]
+              and {(e["name"], e["old"], e["new"], e["by"]) for e in log_s} == {("trust_gap_pct", None, 50.0, "gp@example.com"), ("trust_group_far", None, 1.4, "gp@example.com")}
+              and back.status_code == 200 and app_settings.values() == app_settings.DEFAULTS
+              and len(store.get().read_setting_log()) == 4, str([bad_s, ch.text[:200], log_s]))
         d = _ready_costs(c)
         rows = [r for r in d["rows"] if r["band"] not in rightcost.NO_TRUST and r.get("price") is not None and r.get("should") is not None]
         sure = lambda r: r["band"] in ("Push", "Fair", "Below") and not r.get("why_unsure") and not r.get("ask_first")
         check(f"{k} every Right cost row with a verdict carries the trust flag: an unsure verdict (Ask break-up, Check quote) is never Firm, and each "
               "Firm row has no reason against it", rows and all(r.get("trust") for r in rows)
-              and all((r["trust"]["level"] == "firm") == (sure(r) and not any("Fab group" in x for x in r["trust"]["short"])) for r in rows)
+              and all((r["trust"]["level"] == "firm") == (sure(r) and not set(r["trust"]["short"]) & {"its Fab group always paid far more", "few purchases behind a large gap"}) for r in rows)
               and all(r["trust"]["level"] == "unsure" for r in rows if str(r["band"]).startswith("Ask break-up") or r["band"] == "Check quote")
               and all(r.get("trust") is None for r in d["rows"] if r["band"] in rightcost.NO_TRUST),
               str([(r["code"], r["band"], r.get("trust")) for r in rows if not r.get("trust")][:3]))
@@ -746,13 +784,24 @@ def package_b_checks(c, check, when):
                 unsure_ = [r for r in live if r["band"] == "Push" and (r.get("trust") or {}).get("level") != "firm"]
                 seen_s += len(firm_) + len(unsure_)
                 good_s &= (all(r["above_range"] == 0 for r in unsure_) and all(r.get("above_range_unsure", 0) == 0 for r in firm_)
-                           and S["above_range"] == round(sum(r["above_range"] for r in live)) and S["push_unsure"] == len(unsure_)
-                           and S["above_range_unsure"] == round(sum(r["above_range_unsure"] for r in live))
+                           # summed unrounded and rounded once (UI package A): within a rupee a row of the rows' own roundings
+                           and abs(S["above_range"] - sum(r["above_range"] for r in live)) <= max(1, len(live)) and S["push_unsure"] == len(unsure_)
+                           and abs(S["above_range_unsure"] - sum(r["above_range_unsure"] for r in live)) <= max(1, len(live))
                            and S["push_excess"] == round(sum(r["excess"] or 0 for r in firm_)) and S["push_unsure_excess"] == round(sum(r["excess"] or 0 for r in unsure_)))
-        check(f"{k} supplier pages: the money above the usual range and above should-cost on Push rows counts only verdicts the tool is sure of; the "
+        check(f"{k} supplier pages: the money above the range against should-cost and above should-cost on Push rows counts only verdicts the tool is sure of; the "
               "unsure Push rows are counted apart (never added in), on both sides, and the suppliers' list ranks by the firm figure",
               good_s and seen_s > 0 and [s_["above_range"] for s_ in sups] == sorted((s_["above_range"] for s_ in sups), reverse=True)
               and all("above_range_unsure" in s_ and "push_unsure" in s_ for s_ in sups), str(sups[:2]))
+        # ---- the purchases' firm and unsure figures of the suppliers' list (the Dashboard, the Suppliers tab) are the supplier page's own
+        good_t, seen_t = True, 0
+        for sp_ in sups[:8]:
+            pg = c.get("/api/supplier", params={"mill": sp_["key"]}).json()["bought"]
+            fp_ = (pg["counts"].get("Push") or 0) - pg["push_unsure"]
+            seen_t += fp_ + pg["push_unsure"]
+            good_t &= (sp_["bought_push"] == fp_ and sp_["bought_above_range"] == pg["above_range"]
+                       and sp_["bought_push_unsure"] == pg["push_unsure"] and sp_["bought_above_range_unsure"] == pg["above_range_unsure"])
+        check(f"{k} the suppliers' list gives each mill's purchases apart: firm Push fabrics and rupees above the range, the unsure ones apart, each equal to "
+              "the supplier page's own figure", good_t and seen_t > 0, str([(s_["name"], s_["bought_push"], s_["bought_above_range"], s_["bought_push_unsure"]) for s_ in sups[:3]]))
         dl = c.post("/api/costs/download", json={"keys": [f"{r['source']}|{r.get('id') or r['code']}" for r in rows[:5]]})
         import pandas as pd
         xl = pd.read_excel(io.BytesIO(dl.content))
@@ -835,10 +884,16 @@ def package_b_checks(c, check, when):
     paid = fab_groups.prices_in_period()
     d = _ready_costs(c)
     grp_rows = [r for r in d["rows"] if r.get("trust") and r.get("fab_group") in paid]
-    far = lambda r: paid[r["fab_group"]]["orders"] >= rightcost.GROUP_ORDERS and paid[r["fab_group"]]["low"] >= rightcost.GROUP_FAR * r["should"]
-    check(f"{k} a purchase order whose Fab group's every purchase in the last 12 months was {rightcost.GROUP_FAR} times its should-cost or more is marked Tool unsure, saying so",
+    cfg = app_settings.values()
+    far = lambda r: paid[r["fab_group"]]["orders"] >= cfg["trust_group_orders"] and paid[r["fab_group"]]["low"] >= cfg["trust_group_far"] * r["should"]
+    check(f"{k} a purchase order whose Fab group's every purchase in the last 12 months was {cfg['trust_group_far']} times its should-cost or more is marked Tool unsure, saying so",
           grp_rows and all(far(r) == ("its Fab group always paid far more" in r["trust"]["short"]) for r in grp_rows),
           f"{sum(1 for r in grp_rows if far(r))} of {len(grp_rows)}")
+    fewr = lambda r: r["gap_pct"] > cfg["trust_gap_pct"] and (paid.get(r["fab_group"]) or {}).get("purchases", 0) < cfg["trust_gap_purchases"]
+    po_g = [r for r in d["rows"] if r.get("trust") and r.get("fab_group") and r.get("gap_pct") is not None]
+    check(f"{k} a purchase order more than {cfg['trust_gap_pct']:g}% above should-cost whose Fab group has fewer than {cfg['trust_gap_purchases']} purchases in "
+          "the last 12 months is marked 'few purchases behind a large gap', and no other", po_g and all(fewr(r) == ("few purchases behind a large gap" in r["trust"]["short"]) for r in po_g),
+          f"{sum(1 for r in po_g if fewr(r))} of {len(po_g)}")
 
 
 # ===================================================================== stage 2: purchase history and Fab groups
@@ -5314,15 +5369,21 @@ def store_checks(check, kinds, fresh, pg_url=None):
             c_.run("DROP TABLE item_status")
             c_.run("DELETE FROM schema_migration WHERE name = '009_item_status.sql'")
             c_.run("DELETE FROM store_state WHERE kind = 'items'")
+            c_.run("DROP TABLE app_setting_change")     # and before db/010_app_settings.sql
+            c_.run("DROP TABLE app_setting")
+            c_.run("DELETE FROM schema_migration WHERE name = '010_app_settings.sql'")
+            c_.run("DELETE FROM store_state WHERE kind = 'settings'")
         had = (u._read(lambda c_: [r[0] for r in c_.all("SELECT name FROM schema_migration ORDER BY name")]), u.read_negotiations())
         u._drop()
         u2 = store.SqlStore(up_url, folder=up_folder)
         names = u2._read(lambda c_: [r[0] for r in c_.all("SELECT name FROM schema_migration ORDER BY name")])
         v0 = u2.version("items")
         done_ = u2.change_items({"Fabric list|7": {"status": "To negotiate", "remarks": "after the upgrade"}}, who="gp@example.com")
-        check(f"[{kind}] An upgraded database (made before status and remarks were kept on the server) gets db/009_item_status.sql at its next start, "
-              "keeps what it held, and keeps status and remarks with who and when",
-              u.error is None and u2.error is None and "009_item_status.sql" not in had[0] and names == had[0] + ["009_item_status.sql"]
+        set_ = u2.change_settings({"trust_gap_pct": 40.0}, who="gp@example.com")
+        check(f"[{kind}] An upgraded database (made before status and remarks were kept on the server, and before the app's settings) gets "
+              "db/009_item_status.sql and db/010_app_settings.sql at its next start, keeps what it held, and keeps status and remarks and a setting with who and when",
+              u.error is None and u2.error is None and "009_item_status.sql" not in had[0] and names == had[0] + ["009_item_status.sql", "010_app_settings.sql"]
+              and set_ == ["trust_gap_pct"] and u2.read_settings()["trust_gap_pct"]["value"] == 40.0 and u2.read_setting_log()[0]["by"] == "gp@example.com"
               and u2.read_negotiations() == had[1] and done_ == (["Fabric list|7"], []) and u2.version("items") != v0
               and u2.read_items()["Fabric list|7"]["by"] == "gp@example.com" and u2.read_item_log("Fabric list|7")[0]["how"] == "typed",
               f"{u.error} {u2.error} {names} {had[0]}")

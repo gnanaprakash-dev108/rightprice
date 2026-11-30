@@ -288,6 +288,8 @@
     const list = h("select", { id: "bg-list", multiple: true, size: "4" }, c.list_rows.map(r => h("option", { value: r.id }, `${r.code} · ${r.supplier || ""}`)));
     const out = h("div", { "aria-live": "polite" });
     if (arg) codes.value = decodeURIComponent(arg);
+    // the months shown are always the ones chosen: a change of either worked out again once a result is shown
+    for (const sel of [month, prev]) sel.addEventListener("change", () => { if (out.childElementCount) run(); });
     const run = async () => {
       fill(out, h("p", { class: "empty" }, "Working it out…"));
       try {
@@ -300,7 +302,7 @@
           h("div", { class: "grid g4" }, stat(`Previous (${r.previous_label})`, t.previous === null ? "—" : rs(t.previous), t.previous_is_today ? "the same as today's: no dated yarn rate of that month" : "per metre, " + r.weighted),
           stat("Current (today's rates)", t.current === null ? "—" : rs(t.current), t.previous_is_today ? "today's rates; the previous month could not be told apart" : t.from_previous_pct === null || t.from_previous_pct === undefined ? "" : `${sgn(t.from_previous_pct)}% from ${r.previous_label}`),
           stat(`Predicted (${r.month_label})`, none || t.predicted === null ? "—" : rs(t.predicted), none ? "No forecast yet" : allFlat ? r.flat_label : t.change_pct === undefined ? "" : `${sgn(t.change_pct)}% from today, all of it yarn` + (t.flat ? `; ${t.flat} of ${r.rows.length} flat` : "")),
-          stat("With the mill cost sheets", t.with_sheets ? rs(t.with_sheets) : "—", none ? "No forecast yet" : t.with_sheets ? `${sgn(t.with_sheets_pct)}% from today` : "no mill input changed")),
+          stat("With the mill cost sheets", t.with_sheets ? rs(t.with_sheets) : "—", t.with_sheets ? `${sgn(t.with_sheets_pct)}% from today` : !(r.sheets && r.sheets.length) ? "no mill cost sheet changes a mill cost input" : none ? "no forecast yet: this figure is the month ahead's, with the mill cost sheets' inputs" : "no mill input changed")),
           r.previous_note ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.previous_label}: `), r.previous_note + ". Add dated yarn rates (Prices > Yarn prices) or keep a price series reaching back to it to tell the two apart.") : null,
           !none && t.flat ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.flat_label}: `), allFlat ? `no model beat "price stays as today" for the yarns of these fabrics, so the predicted cost is today's cost. It is not a prediction that prices will hold.` : `${t.flat} of these ${r.rows.length} fabrics rest only on yarns for which no model beat "price stays as today"; their predicted cost is today's (marked flat in the table).`) : null,
           note(r.note, "info"), note(r.sheets_note, "info"),

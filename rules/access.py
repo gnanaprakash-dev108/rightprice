@@ -104,7 +104,7 @@ PERMISSIONS = [
     ("page:forecast", "Prices: yarn forecast, its data sources and backtest report, and the budget view (to look at)", "see the yarn forecast",
      "Unticked, Yarn forecast and Budget are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
-    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types", "edit rates", ""),
+    ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types, and Right cost's \"Tool unsure\" thresholds", "edit rates", ""),
     ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
     ("do:upload", "Upload and change: mill sheets, Add to list, update or remove list rows, mill cost sheets", "upload or change the fabric list and mill cost sheets", ""),
     ("do:record_steps", "Record and remove negotiation steps in the tracker, and set a fabric's status and remarks in Right cost",
@@ -158,8 +158,9 @@ ROUTES = {
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
     "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
+    "GET /api/app-settings": "page:prices",             # the trust flag's thresholds (Prices > Calculation settings)
     "GET /api/item-status/log": "page:rightcost",
-    "GET /api/suppliers": "page:rightcost",
+    "GET /api/suppliers": "page:dashboard",             # the Dashboard's firm rupees above the range by supplier (the Suppliers tab works them out from /api/costs)
     "GET /api/supplier": "page:rightcost",
     "GET /api/alerts": ("page:rightcost", "page:dashboard"),         # the Dashboard shows the alerts first
     "POST /api/cost": ("page:cost", "page:rightcost"),               # Right cost's Costing and Negotiation tabs cost the fabric
@@ -199,6 +200,7 @@ ROUTES = {
     "POST /api/negotiations/event": "do:record_steps",
     "POST /api/negotiations/remove": "do:record_steps",
     "POST /api/item-status": "do:record_steps",
+    "POST /api/app-settings": "do:edit_rates",          # an admin or a rates editor
     "POST /api/alerts/seen": "do:mark_seen",
     "POST /api/draft": "do:draft",
     "POST /api/users/add": "do:manage_users",
@@ -261,7 +263,7 @@ ROUTES = {
 # check_server.py compares this with the addresses each page's code calls, both ways, and checks that each page's
 # permission opens every address on its list, so unticking another page cannot break it.
 PAGE_USES = {
-    "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary"],
+    "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary", "GET /api/suppliers"],
     "page:pilot": ["GET /api/meta", "GET /api/pilot"],
     "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier",
                        "GET /api/item-status", "GET /api/item-status/log",
@@ -271,7 +273,8 @@ PAGE_USES = {
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
-                    "GET /api/fx-rates"],                                           # Prices > Exchange rates (GP, 28 Nov 2026)
+                    "GET /api/fx-rates",                                            # Prices > Exchange rates (GP, 28 Nov 2026)
+                    "GET /api/app-settings"],                                       # Calculation settings: the trust flag's thresholds
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page

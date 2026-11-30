@@ -52,6 +52,7 @@ A crash fails the run like any check, and whenever something failed the data fol
 """
 import io
 import json
+import re
 import os
 import shutil
 import socket
@@ -774,14 +775,14 @@ def main():
             page.wait_for_selector(".grid tbody tr td .code")
             page.click(".main .tabs .tab:has-text('Suppliers')")
             page.wait_for_selector(".suptab tbody tr")
-            col = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].findIndex(t => /above range \\(Push\\)/.test(t.textContent))")
+            col = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].findIndex(t => /above range \\(Push, firm\\)/.test(t.textContent))")
             tab_rs = page.evaluate("i => [...document.querySelectorAll('.suptab tbody tr')].map(r => Number(r.children[i].textContent.replace(/,/g, '')))", col)
-            api_rs = [x["above_range"] for x in app.api("/api/suppliers")["suppliers"]]
+            api_rs = [x["bought_above_range"] for x in app.api("/api/suppliers")["suppliers"]]      # the Purchase orders view: purchases, firm verdicts
             sup_heads = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim())")
-            check("Right cost's Suppliers tab: a sortable \"Rs paid above range (Push)\" column, adding up to the supplier list's own figure; \"Average gap %\"; "
+            check("Right cost's Suppliers tab: a sortable \"Rs paid above range (Push, firm)\" column, adding up to the supplier list's own figure; \"Average gap %\"; "
                   "the verdicts named as in the Items tab (Push, Ask break-up, above range, Ask break-up)",
                   col > 0 and abs(sum(tab_rs) - sum(api_rs)) <= len(api_rs) and "Average gap %" in sup_heads
-                  and all(x in sup_heads for x in ("Push", "Ask break-up, above range", "Ask break-up")), f"{col} {sum(tab_rs)} {sum(api_rs)} {sup_heads}")
+                  and all(x in sup_heads for x in ("Push, firm", "Ask break-up, above range", "Ask break-up")), f"{col} {sum(tab_rs)} {sum(api_rs)} {sup_heads}")
             page.context.close()
             # the second review (30 Nov 2026): the two ranges named apart on the supplier page, its questions and the Fab group page
             # ("usual range" gone); the supplier page and the Suppliers tab agree on the rupees above the range; a search finds a
@@ -1358,7 +1359,54 @@ def main():
             check("Package B: a status and remark saved on the Item tab are on the server for everyone (another browser shows them), with each change recorded",
                   now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value("#f-remarks") == "asked for the break-up"
                   and [e["how"] for e in log_b] == ["typed", "moved from a browser"] and not other.errors, f"{now_b} {log_b} {other.errors[:3]}")
+            # 5. the Log tab (the second review of package B): each change once, in a browser that never kept status and remarks of
+            # its own too, with who made it ("unknown user" where the sign-in names no one) and the app's date form
+            other.click(".main button:has-text('Edit status and remarks')")
+            other.select_option("#f-status", "Agreed")
+            other.click(".main button.btn.fill:has-text('Save')")
+            other.wait_for_function("() => document.querySelector('.main').textContent.includes('Last changed by')", timeout=30000)
+            other.click(".main .tabs .tab:has-text('Log')")
+            other.wait_for_function("() => /Status Agreed/.test(document.querySelector('.main .log').textContent)", timeout=30000)
+            log_lines = other.evaluate("() => [...document.querySelectorAll('.main .log > div')].map(d => d.textContent)")
+            agreed = [x for x in log_lines if "Status Agreed" in x]
+            check("Package B: the Log tab shows each change of status and remarks once, with who made it and when as the app writes a time (\"30 Nov 2026 at 06:13\"), "
+                  "and never a change of this browser as if it were from before the server kept them",
+                  len(agreed) == 1 and not any("this browser" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines)
+                  and all(re.match(r"^\d{1,2} [A-Z][a-z]{2} \d{4} at \d\d:\d\d · ", x) for x in log_lines) and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
             other.context.close()
+            app.api("/api/item-status", {"changes": {key_b: {"status": "", "remarks": ""}}})
+            # 6. the Suppliers tab counts firm Push rows and their rupees, the unsure ones apart, as each supplier's page does
+            page = tab()
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.wait_for_selector(".suptab tbody tr")
+            sup_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
+                const at = w => head.findIndex(t => t.startsWith(w)), num = t => Number(String(t).replace(/[^0-9.]/g, '') || 0);
+                return { head, rows: [...document.querySelectorAll('.suptab tbody tr')].map(tr => ({ name: tr.children[0].querySelector('.code').textContent,
+                  push: num(tr.children[at('Push, firm')].textContent), rs: num(tr.children[at('Rs paid above range (Push, firm)')].textContent),
+                  unsure: tr.children[at('Push, tool unsure')].textContent })) } }""")
+            api_s = {x["name"]: x for x in app.api("/api/suppliers")["suppliers"]}
+            agree = [r for r in sup_rows["rows"] if r["name"] in api_s]
+            page.click(".suptab thead th:has-text('Rs paid above range (Push, firm)')")
+            page.wait_for_timeout(300)
+            first = page.evaluate("() => [...document.querySelectorAll('.suptab tbody tr')].map(tr => tr.children[0].querySelector('.code').textContent)")
+            check("Package B: the Suppliers tab gives each mill's firm Push fabrics and their rupees above the range (the unsure ones in a column apart), "
+                  "equal to the supplier page's figures, and sorts by them",
+                  agree and all(r["push"] == api_s[r["name"]]["bought_push"] and abs(r["rs"] - api_s[r["name"]]["bought_above_range"]) <= 1
+                                and (r["unsure"].strip() == "0") == (api_s[r["name"]]["bought_push_unsure"] == 0) for r in agree)
+                  and "Push, tool unsure: fabrics, Rs above range (apart)" in sup_rows["head"] and len(first) == len(sup_rows["rows"]) and not page.errors,
+                  f"{sup_rows['head']} {[(r, api_s.get(r['name'], {}).get('bought_push'), api_s.get(r['name'], {}).get('bought_above_range')) for r in sup_rows['rows'][:3]]} {page.errors[:3]}")
+            page.context.close()
+            # 7. the trust flag's thresholds are on Prices > Calculation settings, with the defaults as built
+            page = tab()
+            open_at(page, "settings")
+            page.wait_for_selector("#trust-settings input[data-name]")
+            vals = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#trust-settings input[data-name]')].map(i => [i.dataset.name, Number(i.value)]))")
+            check("Package B: Prices > Calculation settings shows Right cost's \"Tool unsure\" thresholds with the defaults as built, editable by an admin",
+                  vals == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30, "trust_gap_purchases": 3}
+                  and page.locator("#trust-settings button:has-text('Save')").count() == 1 and not page.errors, f"{vals} {page.errors[:3]}")
+            page.context.close()
 
             # stage 6: a source read from its saved copy into the review table and kept; the training that follows; a yarn's
             # forecast with its chart, months ahead and backtest; the budget view of a purchase-order fabric; our mills' prices

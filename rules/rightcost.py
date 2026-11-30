@@ -133,12 +133,14 @@ STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask bre
 # The trust flag (UI review of 30 Nov 2026): a verdict the tool is unsure of is said on the row, not only on the detail
 # page, and its rupees are ranked apart from the firm ones. Unsure: the brief's own reasons (placeholder rates, a fabric
 # type the tool fits poorly or has too few purchases of, an order size outside the cost's band), a placeholder that could
-# change the advice ("ask the mill first"), a quote far below should-cost, or a Fab group whose purchases all sit far above
-# the should-cost: its cheapest purchase in the last 12 months, on at least GROUP_ORDERS separate orders, at least
-# GROUP_FAR times the should-cost (the costing is then more likely wrong than every purchase). GROUP_FAR is the build
-# session's choice (30 Nov 2026): of the 1,696 purchase orders it marks 18 Push rows unsure, and leaves every Push row whose
-# group paid less than 1.5 times its should-cost firm. GP may want another figure.
-GROUP_FAR, GROUP_ORDERS = 1.5, 3
+# change the advice ("ask the mill first"), a quote far below should-cost, and two Fab group rules whose thresholds are
+# settings (rules/app_settings.py; GP, 30 Nov 2026: "keep all as in setting"):
+# - its Fab group always paid far more: the group's cheapest purchase in the last 12 months, on at least trust_group_orders
+#   (3) separate orders, at least trust_group_far (1.5) times the should-cost (the costing is then more likely wrong than
+#   every purchase);
+# - few purchases behind a large gap (GP's choice "Over 30%, under 3 buys"): the price more than trust_gap_pct (30%) above
+#   should-cost, and its Fab group with fewer than trust_gap_purchases (3) purchases in the last 12 months, so nothing but
+#   the costing says the price is wrong (MU Ridgeway's 2/80s and 2/100s, +107% to +150%, on one or two purchases each).
 NO_TRUST = ("No price", "Not costed", "Working it out")
 
 
@@ -155,12 +157,20 @@ def _why_short(w):
     return "unsure"
 
 
-def trust(r, group=None):
+def _n(x):
+    return f"{x:g}"
+
+
+def trust(r, group=None, cfg=None):
     """Whether the tool is sure of a row's verdict: {"level": "firm" | "unsure", "label", "short": [...], "reasons": [...]},
     or None for a row with no verdict (no price, not costed, still being worked out). group: the row's Fab group's
-    purchases in the last 12 months (fab_groups.prices_in_period), or None."""
+    purchases in the last 12 months (fab_groups.prices_in_period), or None (none in the period, or no group).
+    cfg: app_settings.values() (read once by the caller for many rows), or None to read them."""
     if r.get("band") in NO_TRUST or r.get("price") is None or r.get("should") is None:
         return None
+    if cfg is None:
+        from rules import app_settings
+        cfg = app_settings.values()
     short, long_ = [], []
     for w in r.get("why_unsure") or []:
         short.append(_why_short(w))
@@ -171,14 +181,24 @@ def trust(r, group=None):
                      "something other than a metre")
     if r.get("ask_first"):
         short.append("a placeholder could change the advice")
-        long_.append("A placeholder rate is used and the price is close to the edge of the usual range: if the placeholder were "
-                     "off by half the advice could change, so ask the mill for its charge first")
+        long_.append("A placeholder rate is used and the price is close to the edge of the range against should-cost: if the "
+                     "placeholder were off by half the advice could change, so ask the mill for its charge first")
     should = r["should"]
-    if group and group.get("orders", 0) >= GROUP_ORDERS and should and group["low"] >= GROUP_FAR * should:
+    far, orders = cfg["trust_group_far"], cfg["trust_group_orders"]
+    if group and group.get("orders", 0) >= orders and should and group["low"] >= far * should:
         short.append("its Fab group always paid far more")
         long_.append(f"Every one of the {group['purchases']} purchases of its Fab group {r.get('fab_group')} in the last 12 months was "
-                     f"Rs {common._inr(group['low'])} to Rs {common._inr(group['high'])} a metre, at least {GROUP_FAR - 1:.0%} above this "
-                     f"should-cost of Rs {common._inr(should)}: the costing is more likely wrong than every purchase")
+                     f"Rs {common._inr(group['low'])} to Rs {common._inr(group['high'])} a metre, at least {_n(far)} times this "
+                     f"should-cost of Rs {common._inr(should)} (the setting: {_n(far)} times, on {orders} orders or more): "
+                     "the costing is more likely wrong than every purchase")
+    gap, few = r.get("gap_pct"), cfg["trust_gap_purchases"]
+    bought = (group or {}).get("purchases", 0)
+    if r.get("fab_group") and gap is not None and gap > cfg["trust_gap_pct"] and bought < few:
+        short.append("few purchases behind a large gap")
+        long_.append(f"The price is {gap:.1f}% above should-cost, but its Fab group {r.get('fab_group')} has only {bought} "
+                     f"{'purchase' if bought == 1 else 'purchases'} in the last 12 months (the setting: more than "
+                     f"{_n(cfg['trust_gap_pct'])}% above, on fewer than {few} purchases): nothing but the costing says the price is "
+                     "wrong, so check the costing's specification before pushing")
     short = list(dict.fromkeys(short))
     if not short:
         return {"level": "firm", "label": "Firm", "short": [], "reasons": []}
@@ -218,7 +238,9 @@ def _costs():
     gkey = fab_groups.version()
     pkey, pilot_rows = purchases.pilot_rows()
     dv = data_dated.version()           # stage 5: the purchase orders' verdicts follow the dated yarn rates too
-    memo = (common._state_key(), dv, _briefs["done"][0], _briefs["running"], gkey, pkey, purchases.rows_failing())
+    from rules import app_settings      # the trust flag's thresholds (settings, GP 30 Nov 2026)
+    cfg = app_settings.values()
+    memo = (common._state_key(), dv, _briefs["done"][0], _briefs["running"], gkey, pkey, purchases.rows_failing(), tuple(sorted(cfg.items())))
     hit = _costs_memo["val"]
     # kept while nothing it rests on changes; one not ready yet too, while its rows are as up to date as they were (a page
     # asking every half second while the verdicts are worked out otherwise works it all out each time, and on a slow
@@ -336,7 +358,7 @@ def _costs():
             r["fab_group"], r["fab_group_name"] = g.get("code"), g.get("name") or g.get("why")
     paid = fab_groups.prices_in_period()
     for r in out:           # is the tool sure of the verdict? (the row's badge; unsure rows are ranked apart)
-        r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None)
+        r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None, cfg)
     fresh = _rows_fresh(pkey)       # the purchase-order rows are worked out again in the background after a change
     val = {"rows": out, "ready": verdicts is not None and fresh, "updating": not fresh, "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
                                     "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}

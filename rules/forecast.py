@@ -346,7 +346,7 @@ def page():
             "caveats": ("Two limits of the backtest, said plainly: the wholesale price index's recent months are provisional and "
                         "revised later, and the backtest uses the index as revised now, not as it was first published; and GP's rule "
                         "picks a model from the same backtest that measures it (with four models the chance of one passing by luck "
-                        "is small, and none passes today)."),
+                        "is small)."),
             "note": ("A forecast never changes a rate or a verdict: it shows only on this page and the Budget view. Today's "
                      "should-cost follows each fibre's scope where the scope holds a price in rupees a kilo (our mills' prices, "
                      "a price site's; GP, 29 Nov 2026), else the rate master's rate; the rate master itself is never changed.")}
