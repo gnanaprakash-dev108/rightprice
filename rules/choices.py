@@ -10,7 +10,9 @@ the rate master is not changed here, and no costing number moves unless a merged
 - Create cost's limits: the range each typed figure may take (EPI, PPI, width, reed space, yarn count, quote, quantity,
   extra charge, weaving override), editable, the defaults below until changed.
 
-Every decision is kept through store.py (files, SQLite or PostgreSQL) with who and when, and can be undone."""
+Every decision is kept through store.py as one of the app's own settings (package B's app_setting and its record of
+changes, app_settings.json on the files: no table of its own), with who and when, and can be undone: an undo sets it back
+to "not decided" (a weave pair) or the default (a limit), and the record keeps both."""
 import re
 
 from rules import common
@@ -99,32 +101,37 @@ def _compare_now(m, a, b):
 
 
 # ------------------------------------------------------------------ what is in force
-def _rows():
-    return store.get().read_choices()
+# kept as app settings (store.read_settings / change_settings): "weave_pair:<a>|<b>" -> {"decision", "keep"} or None (not
+# decided), "cost_limit:<field>" -> [lowest, highest] or None (the default)
+WEAVE, LIMIT = "weave_pair:", "cost_limit:"
 
 
-def in_force(area, rows=None):
-    """{key: the latest decision not undone} for an area."""
-    out = {}
-    for r in rows if rows is not None else _rows():
-        if r["area"] == area and not r.get("undone_at"):
-            out[r["key"]] = r
-    return out
+def _held():
+    try:
+        return store.get().read_settings()
+    except store.StoreUnavailable:
+        return {}
+
+
+def in_force(prefix, held=None):
+    """{key: {value, at, by}} of the decisions in force under a prefix (a value of None is no decision)."""
+    held = _held() if held is None else held
+    return {k[len(prefix):]: v for k, v in held.items() if k.startswith(prefix) and v.get("value") is not None}
 
 
 def for_meta():
     """What Create cost needs: merged weave names (name -> the name kept), the weaves not offered, and the limits."""
-    rows = _rows()
+    held = _held()
     merged = {}
-    for k, r in in_force("weave", rows).items():
+    for k, r in in_force(WEAVE, held).items():
         v = r["value"]
         if v.get("decision") == "merge":
             for name in k.split("|"):
                 if name != v.get("keep"):
                     merged[name] = v["keep"]
-    lim = in_force("limit", rows)
+    lim = in_force(LIMIT, held)
     return {"weave_merged": merged, "weave_hidden": list(NOT_WOVEN),
-            "cost_limits": {f: [lim[f]["value"]["lo"], lim[f]["value"]["hi"]] if f in lim else [d[2], d[3]] for f, d in LIMITS.items()}}
+            "cost_limits": {f: list(lim[f]["value"]) if f in lim else [d[2], d[3]] for f, d in LIMITS.items()}}
 
 
 def view():
@@ -132,22 +139,27 @@ def view():
     decision in force; every limit with its default and who changed it; the record of decisions, newest first."""
     m = common.get_masters()
     weaves = [str(w) for w in m["Weaves"]["Weave"]]
-    rows = _rows()
-    dec = in_force("weave", rows)
+    held = _held()
+    dec = in_force(WEAVE, held)
     pairs = []
     for a, b in suggested_pairs(weaves):
         same, routes = _compare(m, a, b)
         d = dec.get(pair_key(a, b))
         pairs.append({"a": a, "b": b, "key": pair_key(a, b), "same": same, "routes": routes,
-                      "decision": d and {"id": d["id"], "decision": d["value"]["decision"], "keep": d["value"].get("keep"),
-                                         "by": d["decided_by"], "at": d["decided_at"]}})
-    lim = in_force("limit", rows)
+                      "decision": d and {"name": WEAVE + pair_key(a, b), "decision": d["value"]["decision"], "keep": d["value"].get("keep"),
+                                         "by": d["by"], "at": d["at"]}})
+    lim = in_force(LIMIT, held)
     limits = [{"field": f, "label": d[0], "unit": d[1], "default": [d[2], d[3]], "why": d[4],
-               "lo": lim[f]["value"]["lo"] if f in lim else d[2], "hi": lim[f]["value"]["hi"] if f in lim else d[3],
-               "changed": lim[f] and {"id": lim[f]["id"], "by": lim[f]["decided_by"], "at": lim[f]["decided_at"]} if f in lim else None}
+               "lo": lim[f]["value"][0] if f in lim else d[2], "hi": lim[f]["value"][1] if f in lim else d[3],
+               "changed": {"name": LIMIT + f, "by": lim[f]["by"], "at": lim[f]["at"]} if f in lim else None}
               for f, d in LIMITS.items()]
-    return {"pairs": pairs, "limits": limits, "hidden": [w for w in NOT_WOVEN if w in weaves],
-            "log": [dict(r) for r in reversed(rows)][:100]}
+    try:
+        log = store.get().read_setting_log(limit=400)
+    except store.StoreUnavailable:
+        log = []
+    record = [{"area": "weave" if e["name"].startswith(WEAVE) else "limit", "key": e["name"].split(":", 1)[1], "value": e["new"], "old": e["old"],
+               "decided_by": e["by"], "decided_at": e["at"]} for e in log if e["name"].startswith((WEAVE, LIMIT))]
+    return {"pairs": pairs, "limits": limits, "hidden": [w for w in NOT_WOVEN if w in weaves], "log": record[:100]}
 
 
 # ------------------------------------------------------------------ decisions
@@ -168,8 +180,8 @@ def decide_weave(payload, who=""):
         value["keep"] = keep
         same, _ = _compare(m, a, b)
         value["costs_the_same"] = same
-    row = store.get().add_choice("weave", pair_key(a, b), value, who=who)
-    return {"done": decision, "id": row["id"], "pair": [a, b], "keep": value.get("keep")}
+    store.get().change_settings({WEAVE + pair_key(a, b): value}, who=who)
+    return {"done": decision, "name": WEAVE + pair_key(a, b), "pair": [a, b], "keep": value.get("keep")}
 
 
 def _number(v, what):
@@ -192,16 +204,18 @@ def set_limit(payload, who=""):
         raise common.Refused(400, f"{label}: the lowest must be below the highest")
     if f != "Extra charge (Rs/m)" and lo <= 0:
         raise common.Refused(400, f"{label}: the lowest must be above zero")
-    row = store.get().add_choice("limit", f, {"lo": lo, "hi": hi}, who=who)
-    return {"done": "limit", "id": row["id"], "field": f, "lo": lo, "hi": hi}
+    store.get().change_settings({LIMIT + f: [lo, hi]}, who=who)
+    return {"done": "limit", "name": LIMIT + f, "field": f, "lo": lo, "hi": hi}
 
 
 def undo(payload, who=""):
-    try:
-        cid = int(payload.get("id"))
-    except (TypeError, ValueError):
+    """Undo a decision in force, by its name ("weave_pair:Ribstop|Ripstop", "cost_limit:EPI"): the pair is not decided again,
+    the limit back to its default. The record keeps the decision and its undo."""
+    name = str(payload.get("name") or "")
+    if not name.startswith((WEAVE, LIMIT)):
         raise common.Refused(400, "Say which decision to undo")
-    hit = store.get().undo_choice(cid, who=who)
-    if not hit:
+    held = _held().get(name)
+    if not held or held.get("value") is None:
         raise common.Refused(404, "There is no such decision in force (it may have been undone already)")
-    return {"undone": cid, "area": hit["area"], "key": hit["key"]}
+    store.get().change_settings({name: None}, who=who)
+    return {"undone": name}

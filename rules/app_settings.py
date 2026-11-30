@@ -1,0 +1,90 @@
+"""The app's own settings that are not rates (GP's decision of 30 Nov 2026): the thresholds of Right cost's trust flag
+("Tool unsure: ..."). GP was not sure of the build session's 1.5 times and asked to "keep all as in setting": each is a
+setting an admin or a rates editor changes on Prices > Calculation settings, kept through store.py (app_setting, or
+app_settings.json on the files), with who changed it and when. A setting never changed holds its default.
+
+No costing number or rate rests on these: they decide only whether a verdict is shown as Firm or as Tool unsure, and so
+which rupees are counted in the firm totals."""
+from rules import common
+import store
+
+# name: (default, kind, lowest, highest, what it is, the unit said after it)
+DEFS = {
+    "trust_group_far": (1.5, float, 1.05, 10.0,
+                        "A Fab group's cheapest purchase in the last 12 months at least this many times the should-cost "
+                        "marks the row \"Tool unsure: its Fab group always paid far more\"", "times the should-cost"),
+    "trust_group_orders": (3, int, 1, 100,
+                           "... counted only when the group's purchases are on at least this many separate orders", "orders"),
+    "trust_gap_pct": (30.0, float, 1.0, 1000.0,
+                      "A price more than this far above should-cost, on a fabric whose Fab group has few purchases (below), marks "
+                      "the row \"Tool unsure: few purchases behind a large gap\"", "% above should-cost"),
+    "trust_gap_purchases": (3, int, 1, 100,
+                            "... where the Fab group has fewer than this many purchases in the last 12 months", "purchases"),
+}
+DEFAULTS = {k: d[0] for k, d in DEFS.items()}
+WHO_MAY = "do:edit_rates"       # an admin or a rates editor (rules/access.py)
+
+_memo = {"key": None, "val": None}
+
+
+def _held():
+    try:
+        return store.get().read_settings()
+    except store.StoreUnavailable:
+        return {}
+
+
+def version():
+    try:
+        return store.get().version("settings")
+    except store.StoreUnavailable:
+        return None
+
+
+def values():
+    """Each setting's value in use: what was set, else the default. Read again only when the settings change."""
+    v = version()
+    if _memo["key"] == v and _memo["val"] is not None:
+        return dict(_memo["val"])
+    held = _held()
+    out = {k: DEFS[k][1](held[k]["value"]) if k in held else DEFAULTS[k] for k in DEFS}
+    _memo.update(key=v, val=out)
+    return dict(out)
+
+
+def view():
+    """For the settings page: each setting with its value, default, limits, words, and who set it when; the last changes."""
+    held = _held()
+    try:
+        log = store.get().read_setting_log(limit=30)
+    except store.StoreUnavailable:
+        log = []
+    now = values()
+    return {"settings": [{"name": k, "value": now[k], "default": d[0], "integer": d[1] is int, "min": d[2], "max": d[3],
+                          "what": d[4], "unit": d[5], "at": (held.get(k) or {}).get("at"), "by": (held.get(k) or {}).get("by")}
+                         for k, d in DEFS.items()],
+            "log": [e for e in log if e["name"] in DEFS], "who_may": WHO_MAY}
+
+
+def change(payload: dict, who: str = ""):
+    """{"values": {name: value}}: each checked against its limits; all or none are kept. Answers view() after it."""
+    vals = payload.get("values") if isinstance(payload, dict) else None
+    if not isinstance(vals, dict) or not vals:
+        raise common.Refused(400, "Nothing to change: give the settings and their values")
+    clean = {}
+    for k, v in vals.items():
+        if k not in DEFS:
+            raise common.Refused(400, f"There is no setting '{str(k)[:40]}'")
+        default, kind, lo, hi, _, unit = DEFS[k]
+        try:
+            x = float(v)
+        except (TypeError, ValueError):
+            raise common.Refused(400, f"{k}: a number, please")
+        if kind is int and x != int(x):
+            raise common.Refused(400, f"{k}: a whole number, please")
+        if not lo <= x <= hi:
+            raise common.Refused(400, f"{k}: from {lo:g} to {hi:g} {unit}")
+        clean[k] = int(x) if kind is int else round(x, 4)
+    store.get().change_settings(clean, who=who)
+    _memo.update(key=None, val=None)
+    return view()
