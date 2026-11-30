@@ -210,11 +210,12 @@ function toast(msg, ok = true, opts = {}) {
 }
 function toastRun() { const t = $("#toast"); clearTimeout(toast.t); toast.from = Date.now(); toast.t = setTimeout(() => { toast.t = null; toast.left = 0; t.hidden = true; }, toast.left); }
 const tip = $("#tip");
+const NO_HOVER = matchMedia("(hover: none)");          // a touch screen: no tooltips (a tapped button's would stay over a sheet)
 function tipOn(el, text) {
   el.setAttribute("aria-label", text);
-  el.addEventListener("mouseenter", () => { tip.textContent = text; tip.hidden = false; const r = el.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (r.bottom + 6) + "px"; });
+  el.addEventListener("mouseenter", () => { if (NO_HOVER.matches) return; tip.textContent = text; tip.hidden = false; const r = el.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (r.bottom + 6) + "px"; });
   el.addEventListener("mouseleave", () => { tip.hidden = true; });
-  el.addEventListener("focus", () => el.dispatchEvent(new Event("mouseenter")));
+  el.addEventListener("focus", () => { if (!NO_HOVER.matches) el.dispatchEvent(new Event("mouseenter")); });
   el.addEventListener("blur", () => { tip.hidden = true; });
   return el;
 }
@@ -230,10 +231,25 @@ function closeLayers(going) { const sheet = (!$("#flyout").hidden || !!liveSheet
 let liveSheet = null;          // { el, shut, from }: the sheet open now (one at a time)
 function sheetOpened(el, shut) {
   if (liveSheet && liveSheet.el !== el) { const old = liveSheet; liveSheet = null; old.shut(); }
+  const fresh = !liveSheet;
   liveSheet = { el, shut, from: liveSheet ? liveSheet.from : document.activeElement };
   document.documentElement.classList.add("sheet-open");
+  if (!el.getAttribute("role")) el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  if (!el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) { const t = el.querySelector(".ttl, .bshead h2, .hd"); if (t) el.setAttribute("aria-label", t.textContent.trim()); }
+  if (fresh || !el.contains(document.activeElement)) { const x = el.querySelector(".flyx, .bsx, .hd .ib, button"); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
   if (!sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
 }
+// the focus stays in the open sheet (Tab and Shift+Tab go round it)
+addEventListener("keydown", e => {
+  if (e.key !== "Tab" || !liveSheet) return;
+  const f = [...liveSheet.el.querySelectorAll("button, select, input, textarea, a[href], [tabindex]:not([tabindex='-1'])")].filter(x => !x.disabled && x.getClientRects().length);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (!liveSheet.el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}, true);
 // the sheet's state is let go (the element is left to the caller); the focus goes back to what opened it
 function sheetGone() {
   const s = liveSheet; liveSheet = null; document.documentElement.classList.remove("sheet-open");
@@ -255,7 +271,6 @@ function bottomSheet(title, body, foot, cls) {
     h("div", { class: "bsbody" }, body), foot ? h("div", { class: "bsfoot" }, foot) : null);
   document.body.append(el);
   sheetOpened(el, () => el.remove());
-  const first = el.querySelector(".bsbody button, .bsbody select, .bsbody input"); if (first && !matchMedia("(pointer: coarse)").matches) first.focus({ preventScroll: true });
   return el;
 }
 function menu(anchor, items, opts = {}) {
@@ -385,13 +400,16 @@ function railActive(id) {
   // a page of the account menu (Users and roles, Purchase lines, Purchase files, the Fab library) lights no item: it is not under Home
   const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
   const now = id || (first === "groups" && onPhone() ? null : own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
-  document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
+  // on a phone New cost's popup leaves the bar in view, its tab marked (package E)
+  const popupOpen = onPhone() && !!document.querySelector(".scrim[data-popup]");
+  document.querySelectorAll(".rail .item").forEach(b => { const on = popupOpen ? b.dataset.id === "new" : b.dataset.id === now; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
   const av = $("#avatar"); if (av) av.classList.toggle("here", onPhone() && (now === null || now === "profile"));
   // the phone's bottom bar (package E): the Account tab stands for the account's pages and its sheet, and for a page whose
   // own item is not on the bar
   const acct = $('.rail .item[data-id="account"]');
-  if (acct) { const lit = $(".rail .item.active"); acct.classList.toggle("active", onPhone() && (now === null || now === "profile" || (!!lit && lit !== acct && !lit.offsetParent))); }
+  if (acct && !popupOpen) { const lit = $(".rail .item.active"), on = onPhone() && (now === null || now === "profile" || (!!lit && lit !== acct && !lit.offsetParent));
+    acct.classList.toggle("active", on); if (on) { acct.setAttribute("aria-current", "page"); if (lit && lit !== acct) { lit.classList.remove("active"); lit.removeAttribute("aria-current"); } } else acct.removeAttribute("aria-current"); }
 }
 function renderRail() {
   const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, onclick: e => {
@@ -475,9 +493,10 @@ function openFly(name, anchor, hover, keep) {
   const link = (label, href) => h("button", { type: "button", class: "lnk" + (here === href || here === encodeURI(href) ? " on" : ""), onclick: () => go(href) }, label);
   if (cfg) { kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` })); for (const [g, links] of cfg.groups) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href))); }
   else if (name === "profile") {
-    kids.push(h("div", { class: "ttl" }, h("span", {}, state.me.name)), state.me.email ? h("div", { class: "note" }, state.me.email) : null,
+    const named = state.me.name && state.me.name !== "Signed-in user";
+    kids.push(h("div", { class: "ttl" }, h("span", {}, onPhone() ? "Account" : state.me.name)), onPhone() && named ? h("div", { class: "note" }, state.me.name) : null, state.me.email ? h("div", { class: "note" }, state.me.email) : null,
       h("div", { class: "g" }, "Settings"),
-      h("div", { class: "themerow" }, themePicker(() => openFly("profile", null, false, true))),
+      h("div", { class: "themerow" }, h("span", { class: "themelbl", id: "themelbl" }, "Colours"), themePicker(() => openFly("profile", null, false, true))),
       can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
       canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines") ? h("div", { class: "g" }, "Purchase history") : null,      // stage 2: web/purchases.js
       can("page:groups") ? link("Fab groups", "#groups") : null, can("page:fab_library") ? link("Fab library", "#fab-library") : null,   // web/library.js
@@ -490,7 +509,8 @@ function openFly(name, anchor, hover, keep) {
   if (onPhone()) kids.unshift(h("div", { class: "bshandle", "aria-hidden": "true" }), h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
   const wasOpen = !fly.hidden;
   fill(fly, ...kids); fly.hidden = false;
-  if (onPhone()) { fly.scrollTop = wasOpen ? fly.scrollTop : 0; sheetOpened(fly, () => { fly.hidden = true; railActive(); }); }
+  if (onPhone()) { fly.scrollTop = wasOpen ? fly.scrollTop : 0; fly.removeAttribute("aria-label"); sheetOpened(fly, () => { fly.hidden = true; railActive(); }); }
+  else { fly.removeAttribute("role"); fly.removeAttribute("aria-modal"); fly.removeAttribute("aria-label"); }
   if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
   openFly.hover = !!hover;
 }
@@ -507,7 +527,7 @@ function route() {
   if (want && !open) openPopup(want, undefined, true);
   else if (!want && open) { open.remove(); load(); }
   else if (want && open && open.dataset.tab !== want) open.switchTo(want, true);
-  if (route.page === hsh && (want || open)) return;            // only the popup changed
+  if (route.page === hsh && (want || open)) { railActive(); return; }            // only the popup changed
   route.page = hsh;
   if (onPhone()) railOpen(false);          // a page picked on a phone: the panel folds away from over it
   const [id, ...rest] = hsh.split("/");
@@ -523,6 +543,7 @@ function route() {
   else if (id !== "rightcost" && id !== "item" && !state.supplier && !state.users && !state.page) { state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard"); }
   $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.library && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");
   railActive(); render();
+  if (id !== "rightcost") scrollTo(0, 0);          // a page opened (a fabric, a supplier...) starts at its top, wherever the list was
   if (state.supplier) loadSupplier();
   if (state.users) loadUsers();
   if (state.page) RP_PAGES[state.page.id].enter(state.page);
@@ -599,11 +620,12 @@ const filtersOn = () => Object.keys(state.filters).filter(k => k !== "_codes").l
 const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })),
   state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
   // a phone's rows: compact (three lines, Mailhub-like) or detailed (the cards as they were); kept in this browser
-  ...(phone() && state.tab === "items" ? ["-", { head: "Rows" }, { label: "Compact rows", on: state.view === "card" && density() === "compact", run: () => { setDensity("compact"); if (state.view !== "card") setView("card"); } },
-    { label: "Detailed cards", on: state.view === "card" && density() === "detailed", run: () => { setDensity("detailed"); if (state.view !== "card") setView("card"); } }] : [])].filter(Boolean), { right: true, title: "More" });
+  // a phone's one control for how the rows look (package E): compact rows, the detailed cards, or the table
+  ...(phone() && state.tab === "items" ? ["-", { head: "Rows" }, { label: "Compact", on: state.view === "card" && density() === "compact", run: () => { store.set("density", "compact"); setView("card"); } },
+    { label: "Detailed", on: state.view === "card" && density() === "detailed", run: () => { store.set("density", "detailed"); setView("card"); } },
+    { label: "Table", on: state.view === "list", run: () => setView("list") }] : [])].filter(Boolean), { right: true, title: "More" });
 /* a phone's Right cost rows (package E): "compact" (default) or "detailed" (package A's cards), per browser */
 const density = () => { const d = store.get("density", "compact"); return d === "detailed" ? "detailed" : "compact"; };
-function setDensity(v) { store.set("density", v === "detailed" ? "detailed" : "compact"); state.shown = CONFIG.pageSize; render(); }
 function toolbar(rows) {
   const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
   const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
@@ -629,7 +651,7 @@ function toolbar(rows) {
     ib("search", "Search: code, description or supplier contains", () => runSearch("like"), { class: "ib" + (s.mode === "like" ? " on" : "") }),
     ib("exact", "Exact search: the fabric code matches exactly", () => runSearch("exact"), { class: "ib" + (s.mode === "exact" ? " on" : "") }),
     h("span", { class: "vdiv" }), input, ib("arrow", "Search", () => runSearch(s.mode)),
-    !items ? null : h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, true)), sch,
+    !items || !state.rows.length ? null : h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, true)), sch,
     h("span", { class: "spacer" }), slider, ...views, saved, h("span", { style: "display:inline-flex;align-items:center" }, sortIcon, sortSel), filt, more);
 }
 // a phone's "Sort and filter": the view, how the search matches, the saved searches, the sort and the filters, in one sheet
@@ -641,14 +663,13 @@ function sortSheet() {
     opts.map(([v, l]) => h("button", { type: "button", class: "btn line" + (v === value ? " on" : ""), "aria-pressed": String(v === value), onclick: () => { onpick(v); paint(); } }, l))));
   const body = h("div", { class: "sfsheet" });
   const paint = () => fill(body,
-    items ? seg("View", [["card", "Cards"], ["list", "List"]], state.view, v => setView(v)) : null,
+    items && !phone() ? seg("View", [["card", "Cards"], ["list", "List"]], state.view, v => setView(v)) : null,          // a phone: ⋮ > Rows
     seg("Search", [["like", "Contains"], ["exact", "Exact code"]], state.search.mode, v => { state.search.mode = v; store.set("searchMode", v); if (state.search.active) runSearch(v); }),
     items ? pick("Saved search", [...mod.savedSearches, ...state.userSearches].map(x => [x.name, x.name]), state.saved, v => applySaved([...mod.savedSearches, ...state.userSearches].find(x => x.name === v))) : null,
     pick("Sort by", sortFields().some(f => f[0] === sortState().field) ? sortFields() : [...sortFields(), [sortState().field, sortName()]], sortState().field, v => { setSort(v); paint(); }),
     seg("Order", [["asc", "Ascending"], ["desc", "Descending"]], sortState().dir, v => { if (sortState().dir !== v) flipSort(); }),
     h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => leave(openDrawer) }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
-      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => leave(saveSearchPrompt) }, "Save this search…") : null),
-    items && phone() ? seg("Rows", [["compact", "Compact"], ["detailed", "Detailed"]], density(), v => setDensity(v)) : null);
+      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => leave(saveSearchPrompt) }, "Save this search…") : null));
   paint();
   // a phone: the shared bottom sheet (package E); anywhere else (a screen that stopped being a phone meanwhile) the dialog
   let s = null;
@@ -664,7 +685,8 @@ const canSave = n => state.tab === "items" && state.saved === "Default" && n > 0
 function chipsRow(rows) {
   const chips = [], s = state.search;
   if (phone()) {
-    if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)));
+    if (!state.rows.length) { /* no count while the costings come, or when they could not be loaded */ }
+    else if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)));
     else chips.push(h("span", { class: "count" }, `Sorted by ${sortName()} ${state.supSort.dir === "asc" ? "\u25B2" : "\u25BC"}`));
     if (s.active) chips.push(h("span", { class: "chip" }, `${s.active.mode === "exact" ? "Exact" : "Search"}: ${s.active.text.length > 24 ? s.active.text.slice(0, 24) + "…" : s.active.text}`, tipOn(h("button", { type: "button", onclick: () => { s.active = null; s.text = ""; rerunWithSkeleton(); } }, "✕"), "Clear the search")));
   }
@@ -683,10 +705,18 @@ function chipsRow(rows) {
 
 function body(rows) {
   state.inView = rows.length;
+  if (!state.rows.length && state.loadError) return loadFailed();
   if (!state.rows.length) return skeletonRows();
   if (state.loading) return state.view === "list" ? gridView(rows, true) : skeletonRows();
   if (!rows.length) return emptyState();
   return state.view === "list" ? gridView(rows) : cardView(rows);
+}
+// the costings could not be loaded and none are kept: the shared error state with Try again (not grey rows for ever)
+function loadFailed() {
+  const off = navigator.onLine === false;
+  return RP.kit.emptyState({ error: true, icon: off ? "offline" : "alert", title: "The costings could not be loaded",
+    line: off ? "You're offline, and no copy of the costings was kept on this device." : "Try again; if it keeps happening, the detail below says why.",
+    button: ["Try again", () => { state.loadError = null; render(); load(); }], detail: state.loadError });
 }
 // while the costings come: grey rows in the shape of the cards or the compact rows (package E), not "Loading…"
 function skeletonRows() {
@@ -827,16 +857,19 @@ function compactView(rows) {
     const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
     const up = ABOVE.has(r.band) && isFirm(r) ? " up" : "", working = r.band === "Working it out";
     const part = (label, v, cls) => h("span", { class: "cf" + (cls || "") }, h("small", {}, label), " ", h("b", {}, v));
-    const gapRs = priced && costed && r.excess !== null && r.excess !== undefined ? "Rs " + n0(r.excess) : "";
+    // the gap in rupees on the verdict's line, said short as the tiles say it (Rs 4.9 lakh; package C's RPPhone.short), the full figure in its title
+    const gapFull = priced && costed && r.excess !== null && r.excess !== undefined ? "Rs " + n0(r.excess) : "";
+    const gapRs = gapFull && typeof RPPhone !== "undefined" ? RPPhone.short(gapFull) || gapFull : gapFull;
     const row = h("div", { class: "crow" + (state.selection.has(k) ? " picked" : ""), role: "listitem", "data-key": k },
       h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
       h("div", { class: "ctext", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
         h("div", { class: "c1" }, h("b", { class: "ccode" }, r.code), r.supplier ? h("span", { class: "csup2" }, r.supplier) : null),
         h("div", { class: "c2" }, part(priceWord(r), priced ? n2(r.price) : "no price"), part("Should", costed ? n2(r.should) : "not costed"),
-          priced && costed ? h("span", { class: "cf gap" + up }, h("small", {}, "Gap"), " ", h("b", {}, pc(r.gap_pct)), gapRs ? h("b", { class: "grs" }, gapRs) : null) : null),
+          priced && costed ? h("span", { class: "cf gap" + up }, h("small", {}, "Gap"), " ", h("b", {}, pc(r.gap_pct))) : null),
         h("div", { class: "c3" }, working ? h("span", { class: "cmuted" }, "Verdict being worked out") : r.duplicate_of ? h("span", { class: "cmuted" }, "Duplicate of " + r.duplicate_of) : bandPill(r.band),
           r.trust && !working && !r.duplicate_of ? h("span", { class: "ctrust", title: [r.trust.label].concat(r.trust.reasons || []).join(". ") }, r.trust.level === "firm" ? "Firm" : "Tool unsure") : null,
-          val(r, "nego") ? h("span", { class: "cnego" }, val(r, "nego")) : null)));
+          val(r, "nego") ? h("span", { class: "cnego" }, val(r, "nego")) : null,
+          gapRs ? h("span", { class: "cgrs" + up, title: (r.source === "Purchase orders" ? "Gap Rs (total): " : "Gap Rs, total (quote): ") + gapFull }, gapRs) : null)));
     row.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openDetail(r); });
     return row;
   }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
@@ -1135,7 +1168,7 @@ function renderDetail(main) {
     const remIn = h("input", { id: "f-remarks", type: "text", value: edit.remarks || "", disabled: !d.editing || null });
     content = [h("div", { style: "margin-top:12px;display:flex;gap:8px" }, d.editing ? [h("button", { type: "button", class: "btn fill", onclick: async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } } }, "Save"), h("button", { type: "button", class: "btn", onclick: () => { d.editing = false; render(); } }, "Discard")] : can("do:record_steps") ? h("button", { type: "button", class: "btn line", onclick: () => { d.editing = true; render(); } }, "Edit status and remarks") : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
-      h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
+      h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
     if (r.buckets) content = costingTab(r);
@@ -1399,7 +1432,7 @@ function openPopup(tab = "cost", r = null, fromAddress = false) {
     h("div", { class: "ph" }, h("h2", {}, "New cost"), h("div", { class: "ptabwrap" }, tabs), note, ib("x", "Close", close)), box);
   const s = h("div", { class: "scrim", onmousedown: e => { if (e.target === s) close(); } }, pop);
   s.dataset.popup = "1"; s.dataset.tab = tab; s.switchTo = switchTo; s.close = close;
-  $("#layer").append(s);
+  $("#layer").append(s); railActive();
   // first what this person may use (web/access.js) and the rate master's lists, read afresh: a fabric opened from Right
   // cost needs the lists to find its yarns, and a yarn added by someone else since shows without a reload
   (async () => {
@@ -1466,7 +1499,7 @@ function applyTheme() { const c = themeChoice(), t = c === "system" ? (DARK_Q.ma
 function setTheme(c) {
   themeHere = c === "light" || c === "dark" ? c : null;
   try { if (themeHere) localStorage.setItem("rp-theme", themeHere); else localStorage.removeItem("rp-theme"); } catch (e) { /* kept for this visit */ }
-  applyTheme(); toast(c === "system" ? `Colours: as the device (${document.documentElement.dataset.theme})` : c === "dark" ? "Dark" : "Light");
+  applyTheme();          // no message: the switch itself shows the choice (a toast would lie over the Account sheet)
 }
 DARK_Q.addEventListener("change", () => { if (themeChoice() === "system") applyTheme(); });
 function toggleTheme() { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); }
@@ -1639,8 +1672,13 @@ function columnChooser() {
 }
 function openDrawer() {
   closeLayers();
-  const dr = $("#drawer"), attrs = CONFIG.modules.costs.filterAttrs, draft = JSON.parse(JSON.stringify(state.filters)); delete draft._codes;
-  let costed = state.costedOnly;
+  // a phone: the filters are the shared bottom sheet (package E, after its cold review): a step in the history, Back or a tap
+  // beside it closes it and keeps the picks not yet applied (they are there when it opens again, until Apply or Clear)
+  const sheet = phone(), kept = sheet && openDrawer.kept;
+  const dr = $("#drawer"), attrs = CONFIG.modules.costs.filterAttrs, draft = JSON.parse(JSON.stringify(kept ? kept.draft : state.filters)); delete draft._codes;
+  let costed = kept ? kept.costed : state.costedOnly;
+  let applied = false;
+  const shut = done => { applied = !!done; if (sheet && liveSheet && liveSheet.el === dr) shutSheet(); else { openDrawer.kept = null; dr.hidden = true; } };
   // each attribute counts the rows the other filters (as drafted) leave
   const poolFor = id => { const keep = state.filters; state.filters = Object.fromEntries(Object.entries(draft).filter(([k]) => k !== id)); const sAct = state.search.active; const rows = filtered(); state.filters = keep; state.search.active = sAct; return rows; };
   const open = new Set(Object.keys(draft));
@@ -1675,11 +1713,13 @@ function openDrawer() {
   const search = h("input", { type: "text", placeholder: "Search the filters", "aria-label": "Search the filter attributes" });
   search.addEventListener("input", () => paintList(search.value.toLowerCase()));
   const sw = h("input", { type: "checkbox", class: "cb" }); sw.checked = costed; sw.addEventListener("change", () => { costed = sw.checked; });
-  fill(dr, h("div", { class: "hd" }, "Filters", ib("x", "Close", () => { dr.hidden = true; })), h("div", { class: "fs", html: svg("search", 'width="14" height="14"') }, search), list,
+  fill(dr, sheet ? h("div", { class: "bshandle", "aria-hidden": "true" }) : null, h("div", { class: "hd" }, h("span", { id: "drawer-title" }, "Filters"), ib("x", "Close", () => shut(false))), h("div", { class: "fs", html: svg("search", 'width="14" height="14"') }, search), list,
     h("div", { class: "ft" }, h("label", { class: "switch" }, "Costed only (leave out rows not costed)", sw), h("div", { style: "display:flex;justify-content:space-between" },
       h("button", { type: "button", class: "btn", onclick: () => { for (const k of Object.keys(draft)) delete draft[k]; costed = false; sw.checked = false; open.clear(); paintList(""); } }, "Clear"),
-      h("button", { type: "button", class: "btn fill", onclick: () => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = costed; state.saved = "Default"; dr.hidden = true; rerunWithSkeleton(); } }, "Apply"))));
-  paintList(""); dr.hidden = false; search.focus();
+      h("button", { type: "button", class: "btn fill", onclick: () => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = costed; state.saved = "Default"; shut(true); rerunWithSkeleton(); } }, "Apply"))));
+  paintList(""); dr.hidden = false;
+  if (sheet) { dr.setAttribute("role", "dialog"); dr.setAttribute("aria-modal", "true"); dr.setAttribute("aria-labelledby", "drawer-title"); sheetOpened(dr, () => { openDrawer.kept = applied ? null : { draft, costed }; dr.hidden = true; }); }
+  if (!matchMedia("(pointer: coarse)").matches) search.focus();
 }
 
 addEventListener("keydown", e => {
@@ -1704,15 +1744,18 @@ addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) {
 async function load() {
   await RPA.ready; if (!can("page:rightcost")) return;           // a role without Right cost has no costings to load
   try {
-    const [d, ng] = await Promise.all([(await fetch("/api/costs")).json(), fetch("/api/negotiations").then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
+    const res = await fetch("/api/costs");
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `the server answered ${res.status} ${res.statusText || ""}`.trim());
+    const [d, ng] = await Promise.all([res.json(), fetch("/api/negotiations").then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
+    if (!d || !Array.isArray(d.rows)) throw new Error("the costings came back incomplete");
+    state.loadError = null;
     state.negos = ng.items || {}; state.negoKinds = ng.kinds || [];
     state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating;      // the rows last worked out, while new ones are
     clearTimeout(load.t); if (!d.ready) load.t = setTimeout(load, 4000);       // the verdicts are worked out in the background
     if (!state.counts[state.cls] && state.cls !== "*") state.cls = state.counts["Purchase orders"] ? "Purchase orders" : "Fabric list";
     if (!state.frame) render();
     if (state.supplier && !d.ready) loadSupplier();
-  } catch (err) { if (shutOut()) return render(); fill($("#main"), RP.kit.emptyState({ error: true, icon: navigator.onLine === false ? "offline" : "alert", title: "The costings could not be loaded",
-    line: navigator.onLine === false ? "You're offline, and no copy of the costings was kept on this device." : "Try again; if it keeps happening, the detail below says why.", button: ["Try again", () => { fill($("#main"), skeletonRows()); load(); }], detail: err.message })); }
+  } catch (err) { state.loadError = err.message || String(err); if (shutOut() || !state.frame) render(); }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
 applyTheme(); renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();

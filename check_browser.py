@@ -138,6 +138,7 @@ CROWS = """() => { const rs = [...document.querySelectorAll('.crows .crow')].sli
         && [...r.querySelectorAll('.cf b, .cf')].every(b => b.getBoundingClientRect().height < parseFloat(getComputedStyle(b).fontSize) * 2.2);
       return ok ? null : r.textContent.slice(0, 80); }).filter(Boolean);
   return { ok: rs.length > 0 && !bad.length, bad: bad.slice(0, 3), n: rs.length,
+    lines2: rs.every(r => { const c = r.querySelector('.c2'); return c.getBoundingClientRect().height < parseFloat(getComputedStyle(c).fontSize) * 2.2; }),
     heights: rs.slice(0, 6).map(r => Math.round(r.getBoundingClientRect().height)) } }"""
 # Right cost's list: the columns in order, which are frozen, any header cut short, where Paid and Should-cost sit, and a
 # column shown though empty for every row in view (its cells all blank)
@@ -708,19 +709,23 @@ def package_e(browser, p, app, check):
     page.go_back(); page.wait_for_selector(".crows .crow")
     page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
     menu_rows = page.evaluate("[...document.querySelectorAll('.bsheet .menu button')].map(b => [b.textContent.replace('✓', '').trim(), Math.round(b.getBoundingClientRect().height)])")
-    page.tap(".bsheet .menu button:has-text('Detailed cards')"); page.wait_for_selector(".cards .card"); page.wait_for_timeout(300)
+    page.tap(".bsheet .menu button:has-text('Detailed')"); page.wait_for_selector(".cards .card"); page.wait_for_timeout(300)
     kept = page.evaluate("localStorage.getItem('rc-density')")
     page.reload(); page.wait_for_selector(".cards .card, .crows .crow"); page.wait_for_timeout(500)
     after_reload = page.locator(".cards .card").count() > 0
     page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
-    page.tap(".bsheet .menu button:has-text('Compact rows')"); page.wait_for_selector(".crows .crow")
+    page.tap(".bsheet .menu button:has-text('Compact')"); page.wait_for_selector(".crows .crow")
     back = page.evaluate("localStorage.getItem('rc-density')")
-    check("Package E, compact rows on an iPhone 13: three lines (code and supplier; Paid, Should, Gap % and Rs; the verdict and Firm or Tool unsure), about 100 px, "
-          "four or more in view above the bar; the tick box 44 px and its own target; a tap on the row opens the fabric; ⋮ offers Compact and Detailed (52 px rows), kept in the browser",
-          rows_["ok"] and all(80 <= h_ <= 125 for h_ in rows_["heights"]) and seen >= 4 and ck["width"] >= 44 and ck["height"] >= 44 and small >= 12
-          and ticked == [1, "rightcost"] and "#item/" in opened and code in opened.replace("%7C", "|") and any(r[0] == "Compact rows" for r in menu_rows) and any(r[0] == "Detailed cards" for r in menu_rows)
+    page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(300)
+    sf_view = page.locator(".bsheet .seg button:has-text('Cards'), .bsheet .seg button:has-text('Compact')").count()          # one control, in ⋮
+    page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
+    check("Package E, compact rows on an iPhone 13: three lines (code and supplier; Paid, Should and Gap % on one line; the verdict, Firm or Tool unsure, and the gap in rupees), "
+          "under 100 px, five or more in view above the bar; the tick box 44 px and its own target; a tap on the row opens the fabric; ⋮ > Rows offers Compact, Detailed and Table (52 px rows), "
+          "the one such control, kept in the browser",
+          rows_["ok"] and all(70 <= h_ <= 100 for h_ in rows_["heights"]) and rows_["lines2"] and seen >= 5 and ck["width"] >= 44 and ck["height"] >= 44 and small >= 12
+          and ticked == [1, "rightcost"] and "#item/" in opened and code in opened.replace("%7C", "|") and [r[0] for r in menu_rows][-3:] == ["Compact", "Detailed", "Table"] and sf_view == 0
           and min(r[1] for r in menu_rows) >= 52 and kept == '"detailed"' and after_reload and back == '"compact"' and not page.errors,
-          f"{rows_} in view {seen} tick {ck} text {small} ticked {ticked} opened {opened} {code} menu {menu_rows} kept {kept} {after_reload} {back} {page.errors[:3]}")
+          f"{rows_} in view {seen} tick {ck} text {small} ticked {ticked} opened {opened} {code} menu {menu_rows} sort sheet views {sf_view} kept {kept} {after_reload} {back} {page.errors[:3]}")
 
     # 3. the shared bottom sheet: Sort and filter on the same phone; Back closes only it; a tap above it closes it
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet .bshead h2"); page.wait_for_timeout(400)
@@ -748,6 +753,85 @@ def package_e(browser, p, app, check):
           f"{sh} back {by_back} tap {by_tap} × {by_x} then {left} {page.errors[:3]}")
     page.context.close()
 
+    # 3b. after the cold review of 3cdd01e: Filters is the shared sheet (handle, Back closes only it and keeps the picks, a tap
+    # above closes it); a failed costs request shows the error state with Try again and no count; 44 px targets; a fabric opens
+    # at its top; the current tab says so; a sheet takes the focus and keeps it; no tooltip after a tap; the Account sheet's
+    # title and "Colours"; New cost's popup leaves the bar in view with its tab marked
+    page = ctx_page("iPhone 13")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
+    opened_filters = lambda: (page.tap(".rctool .sfbtn"), page.wait_for_selector(".bsheet"), page.wait_for_timeout(400),
+                              page.tap(".bsheet button:has-text('Filter the rows'), .bsheet button:has-text('Change the filters')"), page.wait_for_selector("#drawer:not([hidden]) .attr"), page.wait_for_timeout(400))
+    opened_filters()
+    fd = page.evaluate("""() => { const d = document.querySelector('#drawer'), r = d.getBoundingClientRect(); return { handle: !!d.querySelector('.bshandle'), role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'),
+        box: [Math.round(r.left), Math.round(r.right), Math.round(r.bottom)], w: innerWidth, h: innerHeight, rows: Math.min(...[...d.querySelectorAll('.attr > button')].map(b => b.getBoundingClientRect().height)),
+        focus: d.contains(document.activeElement) } }""")
+    page.tap("#drawer .attr > button:has-text('Supplier')"); page.wait_for_selector("#drawer .attr .vals label")
+    picked = page.inner_text("#drawer .attr .vals label >> nth=0").rsplit(" (", 1)[0]
+    page.tap("#drawer .attr .vals label >> nth=0"); page.wait_for_timeout(300)
+    page.go_back(); page.wait_for_timeout(700)
+    after_back = [page.is_visible("#drawer"), page.url.split("#")[1], page.locator(".crows .crow").count() > 0]
+    opened_filters()
+    if not page.locator("#drawer .attr .vals").count(): page.tap("#drawer .attr > button:has-text('Supplier')"); page.wait_for_timeout(300)
+    still = page.evaluate("p => [...document.querySelectorAll('#drawer .attr .vals label')].some(l => l.textContent.startsWith(p) && l.querySelector('input').checked)", picked)
+    top = page.locator("#drawer").bounding_box()["y"]
+    page.touchscreen.tap(30, max(3, top / 2)); page.wait_for_timeout(700)
+    by_tap = [page.is_visible("#drawer"), page.url.split("#")[1]]
+    opened_filters()
+    page.tap("#drawer .btn.fill:has-text('Apply')"); page.wait_for_timeout(1500)
+    applied = page.evaluate("JSON.stringify(state.filters.supplier || [])")
+    check("Package E after review: on a phone Filters is the shared bottom sheet (a handle, a dialog, from the bottom edge, 44 px rows, the focus in it); Back closes only it, "
+          "stays on Right cost and keeps a pick not yet applied; a tap above it closes it; Apply applies the pick",
+          fd["handle"] and fd["role"] == "dialog" and fd["modal"] == "true" and fd["box"] == [0, fd["w"], fd["h"]] and fd["rows"] >= 44 and fd["focus"]
+          and after_back == [False, "rightcost", True] and still and by_tap == [False, "rightcost"] and picked in applied and not page.errors,
+          f"{fd} picked {picked!r} back {after_back} kept {still} tap {by_tap} applied {applied} {page.errors[:3]}")
+    page.evaluate("state.filters = {}; render();")
+    # 44 px targets, a fabric opened at its top, the current tab, no tooltip after a tap, a sheet's focus
+    title = page.evaluate("Math.round(document.querySelector('.main.listpage .title').getBoundingClientRect().height)")
+    cur = page.evaluate("[...document.querySelectorAll('#rail .item[aria-current=page]')].map(t => t.dataset.id)")
+    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(400)
+    tipped = page.is_visible("#tip")
+    focus_in = page.evaluate("document.querySelector('.bsheet').contains(document.activeElement)")
+    for _ in range(12): page.keyboard.press("Tab")
+    trapped = page.evaluate("document.querySelector('.bsheet').contains(document.activeElement)")
+    page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
+    page.evaluate("scrollTo(0, 1200)"); page.wait_for_timeout(300)
+    page.locator(".crows .crow .c2").nth(8).tap(); page.wait_for_selector(".dhead h1"); page.wait_for_timeout(500)
+    at_top = page.evaluate("scrollY")
+    t = page.evaluate("""() => { const hgt = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => Math.round(e.getBoundingClientRect().height));
+        return { tabs: hgt('.main .tabs .tab'), status: hgt('#f-status'), remarks: hgt('#f-remarks'), crumb: hgt('.main .crumb a, .main .crumb button') } }""")
+    check("Package E after review: 44 px on Right cost's title, a fabric's tabs, its status and remarks and the crumb's links; a fabric opens at its top; "
+          "the current tab is aria-current; a ⋮ sheet takes the focus and keeps it, and no tooltip stays after the tap",
+          title >= 44 and min(t["tabs"]) >= 44 and min(t["status"]) >= 44 and min(t["remarks"]) >= 44 and t["crumb"] and min(t["crumb"]) >= 44 and at_top == 0
+          and cur == ["costs"] and focus_in and trapped and not tipped and not page.errors,
+          f"title {title} {t} top {at_top} current {cur} focus {focus_in} trapped {trapped} tip {tipped} {page.errors[:3]}")
+    # the Account sheet; New cost's popup with the bar in view
+    page.tap('.rail .item[data-id="account"]'); page.wait_for_selector("#flyout .themeseg"); page.wait_for_timeout(400)
+    acc = page.evaluate("[document.querySelector('#flyout .ttl').textContent, (e => e && e.offsetParent ? e.textContent : '')(document.querySelector('#flyout .themelbl')), document.querySelector('#flyout').getAttribute('role'), document.querySelector('#flyout').contains(document.activeElement)]")
+    page.tap("#flyout .flyx"); page.wait_for_timeout(700)
+    page.tap('.rail .item[data-id="new"]'); page.wait_for_selector(".popup .ptab"); page.wait_for_timeout(600)
+    pop = page.evaluate("""() => { const p = document.querySelector('.popup').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect();
+        return [Math.round(p.bottom) <= Math.round(r.top) + 1, Math.round(r.bottom) === innerHeight, [...document.querySelectorAll('#rail .item.active')].map(t => t.dataset.id)] }""")
+    page.go_back(); page.wait_for_timeout(600)
+    check("Package E after review: the Account sheet is titled \"Account\" (a dialog with the focus in it) and its switch says \"Colours\"; New cost's popup leaves the bar in view with New cost marked",
+          acc == ["Account", "Colours", "dialog", True] and pop == [True, True, ["new"]] and not page.errors, f"{acc} {pop} {page.errors[:3]}")
+    page.context.close()
+    # the costings cannot be loaded (500, nothing kept): the error state with Try again, no count, not grey rows for ever
+    page = ctx_page("iPhone 13")
+    page.route("**/api/costs", lambda r: r.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "the check's own failure"})))
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".main .estate.err", timeout=20000)
+    failed = page.evaluate("[document.querySelector('.main .estate .etitle').textContent, [...document.querySelectorAll('.main .estate > .btn')].map(b => b.textContent), !!document.querySelector('.main .skelpage'), !!document.querySelector('.main .chips .count'), /0 of 0/.test(document.querySelector('.main').innerText)]")
+    page.unroute("**/api/costs")
+    page.tap(".main .estate > .btn"); page.wait_for_selector(".crows .crow", timeout=60000)
+    check("Package E after review: when the costings cannot be loaded and none are kept, Right cost shows the error state with Try again (which works), no grey rows and no count",
+          failed == ["The costings could not be loaded", ["Try again"], False, False, False] and not [e for e in page.errors if "500" not in e], f"{failed} {page.errors[:3]}")
+    page.context.close()
+    # an iPad (a touch screen at a computer's width): the table's headers 12 px
+    page = ctx_page("iPad Mini")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid thead th")
+    th = page.evaluate("Math.min(...[...document.querySelectorAll('.grid thead th')].filter(e => e.textContent.trim()).map(e => parseFloat(getComputedStyle(e).fontSize)))")
+    check("Package E after review: on an iPad Mini the table's headers are 12 px or more", th >= 12 and not page.errors, f"{th} {page.errors[:3]}")
+    page.context.close()
+
     # 4. colours: System (the device's, following it), Light, Dark, in the account's menu; on a phone and a computer
     for dev, viewport in (("iPhone 13", None), (None, {"width": 1440, "height": 900})):
         page = ctx_page(dev, viewport, scheme="dark")
@@ -762,13 +846,14 @@ def package_e(browser, p, app, check):
         (page.tap if dev else page.click)('.rail .item[data-id="account"]' if dev else "#avatar"); page.wait_for_selector("#flyout .themeseg")
         page.click("#flyout .themeseg button:has-text('System')"); page.wait_for_timeout(300)
         system = [page.evaluate("document.documentElement.dataset.theme"), page.evaluate("localStorage.getItem('rp-theme')")]
+        quiet = not page.is_visible("#toast")          # no message over the sheet: the switch shows the choice
         page.emulate_media(color_scheme="light"); page.wait_for_timeout(300)
         follows = page.evaluate("document.documentElement.dataset.theme")
         check(f"Package E, colours ({'a phone' if dev else 'a computer'}): System, Light and Dark in the account's menu, System at first (the device's dark), "
               f"Light chosen and kept, System again follows the device when it changes" + ("; 44 px to tap" if dev else ""),
               first == "dark" and [o[0] for o in opts] == ["System", "Light", "Dark"] and opts[0][1] == "true" and (min(o[2] for o in opts) >= 44 if dev else True)
-              and light == ["light", "light", ["Light"]] and kept == "light" and system == ["dark", None] and follows == "light" and not page.errors,
-              f"{first} {opts} {light} {kept} {system} {follows} {page.errors[:3]}")
+              and light == ["light", "light", ["Light"]] and kept == "light" and system == ["dark", None] and follows == "light" and quiet and not page.errors,
+              f"{first} {opts} {light} {kept} {system} {follows} quiet {quiet} {page.errors[:3]}")
         page.context.close()
 
     # 5. toasts: about 10 seconds, waiting while the pointer is on them, Undo where the change can be undone
@@ -787,6 +872,13 @@ def package_e(browser, p, app, check):
     said = page.inner_text("#toast") if page.is_visible("#toast") else ""
     page.mouse.move(700, 300); page.wait_for_timeout(10800)
     gone = not page.is_visible("#toast")
+    # a first change undone leaves the fabric "Not set yet" (not "Last changed ...") when nothing was set before
+    entry = app.api("/api/item-status")["items"].get(key) or {}
+    unset = True
+    if not entry.get("status") and not entry.get("remarks"):
+        page.evaluate(f"location.hash = '#item/' + encodeURIComponent({json.dumps(key)})"); page.wait_for_selector("#f-status")
+        unset = "Not set yet" in page.inner_text(".main") and "Last changed" not in page.inner_text(".main")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".grid tbody tr td .code")
     # the columns' Reset to default, undone
     page.evaluate("state.colHidden.add('metres'); store.set('colHidden', [...state.colHidden]); render(); columnChooser();")
     page.click(".colpanel .cpfoot .btn"); page.wait_for_selector("#toast:not([hidden]) .tact")
@@ -796,8 +888,8 @@ def package_e(browser, p, app, check):
     page.evaluate("state.colHidden.delete('metres'); store.set('colHidden', [...state.colHidden]); render();")
     check("Package E, toasts: a status change says it was saved with Undo and a close button, stays while the pointer is on it (10.8 s), Undo puts the status "
           "back on the server, and a toast left alone goes after about 10 seconds; the columns' Reset to default can be undone",
-          saved == want and held and undone == was and "Undone" in said and gone and not reset and back == [True, True] and not page.errors,
-          f"{was} -> {saved} -> {undone} held {held} said {said!r} gone {gone} reset {reset} back {back} {page.errors[:3]}")
+          saved == want and held and undone == was and "Undone" in said and gone and unset and not reset and back == [True, True] and not page.errors,
+          f"{was} -> {saved} -> {undone} held {held} said {said!r} gone {gone} unset {unset} reset {reset} back {back} {page.errors[:3]}")
     page.context.close()
 
     # 6. while a page comes: its shape in grey, not "Loading..." (the Dashboard, a Prices page, Right cost); 7. the shared error state
@@ -835,7 +927,7 @@ def package_e(browser, p, app, check):
     page.click(".main .estate > .btn"); page.wait_for_selector(".grid tbody tr td .code")
     check("Package E, one empty and error state: a page that cannot load shows an icon, a title, one line, one button (Try again, which works) and the detail behind "
           "\"Details\"; Right cost finding nothing says so with one button that clears the search",
-          es[0] and es[1] == "The rate master could not be read" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
+          es[0] and es[1] == "Prices could not be loaded" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
           and es[7] == "alert" and again and none == ["No records to view", ["Clear the search and filters"]] and not [e for e in page.errors if "500" not in e],
           f"{es} again {again} none {none} {page.errors[:3]}")
     page.context.close()
@@ -950,9 +1042,8 @@ def main():
                 """On a phone Right cost shows cards first: the list is chosen in its Sort and filter sheet (and kept)."""
                 page.wait_for_selector(".grid tbody tr td .code, .cards .card .code, .crows .crow .ccode")
                 if page.locator(".cards .card, .crows .crow").count():
-                    page.click(".rctool .sfbtn")
-                    page.click(".bsheet .seg button:has-text('List')")
-                    page.click(".bsheet button:has-text('Done')")
+                    page.click(".rctool button[aria-label='More']")          # a phone: ⋮ > Rows > Table (package E)
+                    page.click(".bsheet .menu button:has-text('Table')")
                     page.wait_for_function("() => !document.querySelector('.bsheet')")
 
             def right_cost_row(page, code, fresh=True):

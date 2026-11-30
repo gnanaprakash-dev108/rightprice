@@ -598,7 +598,8 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .toast .tx { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: rgba(255, 255, 255, .72); cursor: pointer; font-size: 13px; }
 @media (pointer: coarse) { .toast .tact { min-height: 44px; } .toast .tx { width: 44px; height: 44px; } }
 /* colours: System, Light or Dark (the account's menu) */
-.flyout .themerow { margin: 0 0 1px; }          /* the height of the link it replaced: the rows under it do not move */
+.flyout .themerow { margin: 0 0 1px; }
+.flyout .themelbl { display: none; }          /* a computer: the switch alone, at the height of the link it replaced */          /* the height of the link it replaced: the rows under it do not move */
 .themeseg { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--tab-bg); }
 .themeseg button { flex: 1 1 0; min-width: 0; padding: 4px 4px; border: 0; border-radius: 8px; background: none; color: var(--text2); font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .themeseg button:hover { color: var(--text); }
@@ -607,7 +608,7 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .estate { display: grid; justify-items: center; gap: 8px; max-width: 540px; margin: 0 auto; padding: 36px 16px; text-align: center; color: var(--text2); }
 .estate .eicon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--hover); color: var(--muted); }
 .estate.err .eicon { color: var(--above); background: rgba(200, 68, 44, .12); }
-.estate .etitle { margin: 4px 0 0; font-size: 16px; font-weight: 700; color: var(--text); }
+.estate .etitle { margin: 4px 0 0; font-size: 16px; font-weight: 700; color: var(--text); text-transform: none; letter-spacing: 0; }
 .estate .eline { margin: 0; max-width: 48ch; font-size: 13.5px; line-height: 1.5; }
 .estate > .btn { margin-top: 6px; }
 .estate .edetail { margin-top: 2px; font-size: 12.5px; max-width: 100%; }
