@@ -767,33 +767,36 @@ def package_b_checks(c, check, when):
         sel_p, _ = pur.costing_choices("MUFAB0002", spec0, 5000.0, m_, ctx_, pats_)
         sel_s, _ = pur.costing_choices("MUFAB0002", dict(spec0, **{k: "Solid" for k in spec0 if k.endswith("pattern_name")}), 5000.0, m_, ctx_, pats_)
         sel_y, _ = pur.costing_choices("MUFAB0002", dict(spec0, **{k: "Yarn Dyed" for k in spec0 if k.endswith("dyemethod_name")}), 5000.0, m_, ctx_, pats_)
-        res_p, res_s = masters.cost(sel_p, m_), masters.cost(sel_s, m_)
+        res_p, res_s, res_y = masters.cost(sel_p, m_), masters.cost(sel_s, m_), masters.cost(sel_y, m_)
+        res_y0 = masters.cost(dict(sel_y, **{"Print method": "Not selected"}), m_)
+        items_y = {u["Item"]: u for u in res_y["rates_used"]}
+        rotary = float(m_["Print_Methods"].set_index("Print method")["Rs per metre"]["Rotary"])
         items_p = {u["Item"]: u for u in res_p["rates_used"]}
         pdt = m_["Piece_Dyeing"].set_index("Route")["Rs per kg greige"]
         check(f"{k} a Piece Dyed purchase order whose PLM pattern is Print (MUFAB0002) is costed on the Printed route with the rate master's printing rate "
-              "per kg (no print method in the PLM), and says why; the same code with a Solid pattern stays Piece Dyed; a Yarn Dyed one with Print is Printed, "
-              "saying the yarn dyeing is left out; the rule reads the PLM route and pattern only",
+              "per kg (no print method in the PLM), and says why; the same code with a Solid pattern stays Piece Dyed; a Yarn Dyed one with Print is Yarn Dyed "
+              "with its yarn dyeing kept and the rate card's Rotary print added (exactly its charge per metre), saying so; the rule reads the PLM route and pattern only",
               s0.get("dyemethod_name") == "Piece Dyed" and s0.get("pattern_name") == "Print"
               and sel_p["Route"] == "Printed" and "Piece shade" not in sel_p and sel_p.get("Print method") in (None, "Not selected")
               and "Printing" in items_p and abs(items_p["Printing"]["Value"] - float(pdt["Printed"])) < 1e-9 and "Piece dyeing" not in items_p
               and sel_s["Route"] == "Piece Dyed" and "Piece dyeing" in {u["Item"] for u in res_s["rates_used"]} and res_p["total_per_m"] > res_s["total_per_m"]
               and pilot.route_note(s0) == "Costed as Printed: the order's pattern is Print (PLM route Piece Dyed)"
-              and sel_y["Route"] == "Printed" and "Warp yarn dyeing" not in sel_y and "yarn dyeing out" in pilot.print_route("Yarn Dyed", "Yarn Dyed Stripes With Print")
+              and sel_y["Route"] == "Yarn Dyed" and sel_y.get("Print method") == "Rotary" and sel_y.get("Warp yarn dyeing") == "Medium"
+              and "Warp yarn dyeing" in items_y and "Print method" in items_y and abs(res_y["total_per_m"] - res_y0["total_per_m"] - rotary) < 1e-6
+              and pilot.print_route("Yarn Dyed", "Yarn Dyed Stripes With Print").startswith("Costed as Yarn Dyed with printing: the order's pattern is Yarn Dyed Stripes With Print")
               and pilot.print_route("Piece Dyed", "Solid") is None and pilot.print_route(None, "Print") is None and pilot.print_route("Printed", "Print") is None
               and pilot.print_route("Piece Dyed", "Blueprint stripe") is None and pilot.print_route("RFD / Bleached", "Print") is None,
-              str([sel_p, sel_s, sel_y])[:500])
+              str([sel_p, sel_s, sel_y, res_y["total_per_m"], res_y0["total_per_m"]])[:600])
         # Create cost: the route is the person's own choice, a print pattern on Piece Dyed is costed as chosen
         cc = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Pattern="Print", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None})).json()
         cc0 = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Route="Piece Dyed", Pattern="Solid", **{"Warp yarn dyeing": None, "Weft yarn dyeing": None})).json()
         check(f"{k} Create cost is unchanged by it: Piece Dyed with a Print pattern is costed Piece Dyed (piece dyeing, no printing), as with a Solid pattern",
               "Piece dyeing" in {u["Item"] for u in cc["rates_used"]} and "Printing" not in {u["Item"] for u in cc["rates_used"]}
               and abs(cc["total_per_m"] - cc0["total_per_m"]) < 1e-9, str([cc.get("total_per_m"), cc0.get("total_per_m")]))
-        t_ydp = rightcost.trust(dict(pr_row, route="Printed", printed_from="Yarn Dyed"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
-        t_pdp = rightcost.trust(dict(pr_row, route="Printed", printed_from="Piece Dyed"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
-        check(f"{k} a print costed as Printed from a Piece Dyed PLM route is no longer 'printed cloth costed without printing' (Firm here); from a Yarn Dyed "
-              "PLM route it is 'Tool unsure: yarn dyed cloth costed as Printed' (its yarn dyeing is left out)",
-              t_pdp["level"] == "firm" and t_ydp["label"] == "Tool unsure: yarn dyed cloth costed as Printed" and "yarn dyeing is left out" in t_ydp["reasons"][0],
-              str([t_pdp, t_ydp])[:300])
+        t_ydp = rightcost.trust(dict(pr_row, route="Yarn Dyed", choices={"Print method": "Rotary"}), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_pdp = rightcost.trust(dict(pr_row, route="Printed"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        check(f"{k} a print costed as Printed (from Piece Dyed) or as Yarn Dyed with a print is no longer 'printed cloth costed without printing' (Firm here)",
+              t_pdp["level"] == "firm" and t_ydp["level"] == "firm", str([t_pdp, t_ydp])[:300])
         gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
         bad_s = [c.post("/api/app-settings", json=j, headers=gp_h).status_code for j in ({"values": {"trust_gap_pct": 0}}, {"values": {"trust_gap_purchases": 2.5}},
                                                                                          {"values": {"nonsense": 1}}, {"values": {}})]
@@ -828,17 +831,19 @@ def package_b_checks(c, check, when):
         po_all = {r["code"]: r for r in d["rows"] if r["source"] == "Purchase orders"}
         specs_ = pur.plm_specs(list(po_all))
         should_p = {code for code, sp in specs_.items() if pilot.route_note(fab_groups.short_spec(sp))}
+        want_p = {code: pilot.print_costing(pilot.PLM_ROUTE.get(fab_groups.short_spec(specs_[code]).get("dyemethod_name", "").lower()),
+                                            fab_groups.short_spec(specs_[code]).get("pattern_name")) for code in should_p}
         costed_p = {code for code in should_p if po_all[code].get("should") is not None}
         f945 = po_all.get("MUFAB0002") or {}
         check(f"{k} on the data, the {len(costed_p)} costed purchase orders whose PLM pattern says print on a Piece Dyed or Yarn Dyed PLM route are costed "
-              "as Printed, each saying why; MUFAB0002 among them; no purchase-order row is printed cloth costed without printing; no other row carries "
+              "with printing (Piece Dyed as Printed, Yarn Dyed with a Rotary print), each saying why; MUFAB0002 among them; no purchase-order row is printed cloth costed without printing; no other row carries "
               "the reason",
-              len(costed_p) > 100 and all(po_all[x]["route"] == "Printed" and po_all[x]["route_note"] == pilot.route_note(fab_groups.short_spec(specs_[x]))
+              len(costed_p) > 100 and all(po_all[x]["route"] == want_p[x][0] and (po_all[x]["choices"] or {}).get("Print method") == want_p[x][1] and po_all[x]["route_note"] == pilot.route_note(fab_groups.short_spec(specs_[x]))
                                           for x in costed_p)
               and f945.get("route") == "Printed" and f945.get("route_note") == "Costed as Printed: the order's pattern is Print (PLM route Piece Dyed)"
               and not any(rightcost.printed_unpriced(r) for r in rows if r["source"] == "Purchase orders")
               and not any(r.get("route_note") for code, r in po_all.items() if code not in should_p),
-              str([(x, po_all[x]["route"], po_all[x].get("route_note")) for x in costed_p if po_all[x]["route"] != "Printed"][:4]))
+              str([(x, po_all[x]["route"], po_all[x].get("route_note")) for x in costed_p if po_all[x]["route"] != want_p[x][0]][:4]))
         # ---- the supplier page: the money above the range counts only verdicts the tool is sure of; the unsure Push rows apart
         sups = c.get("/api/suppliers").json()["suppliers"]
         good_s, seen_s = True, 0
@@ -1795,12 +1800,12 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
     same_value = lambda x, y: (float(x) == float(y)) if isinstance(y, (int, float)) and x is not None else str(x) == str(y)
     # GP, 30 Nov 2026: a print pattern on a Piece Dyed or Yarn Dyed fabric is costed as Printed (the pilot costed it on its PLM route)
     import pilot
-    fab_r = [dict(r, Route="Printed" if pilot.print_route(r["Route"], r["PLM pattern"]) else r["Route"]) for r in fab.to_dict("records")]
+    fab_r = [dict(r, Route=(pilot.print_costing(r["Route"], r["PLM pattern"]) or [r["Route"]])[0]) for r in fab.to_dict("records")]
     differ = [r["Fabric code"] for r in fab_r if not all(same_value(got.get(r["Fabric code"], {}).get(x), r[x]) for x in keys)]
     wd = [r["Fabric code"] for r in fab_r if r["Route"] == "Yarn Dyed" and got.get(r["Fabric code"], {}).get("Weft (yarn dyed)") != r["Weft (yarn dyed)"]]
     bands = [r["Fabric code"] for r in fab_r if r["Fabric code"] not in mine
              and (got.get(r["Fabric code"], {}).get("Rate card quantity"), got.get(r["Fabric code"], {}).get("Order size")) != purchases.quantity_terms(r["Route"], met.get(r["Fabric code"]), m_)]
-    check(f"{k} every fabric the pilot costed has the pilot's costing choices here (a print pattern on a Piece Dyed or Yarn Dyed route as Printed), by pilot.py's own functions; its quantity band and order size from its metres, ZLOI left out ({len(fab)} fabrics)",
+    check(f"{k} every fabric the pilot costed has the pilot's costing choices here (a print pattern on a Piece Dyed route as Printed), by pilot.py's own functions; its quantity band and order size from its metres, ZLOI left out ({len(fab)} fabrics)",
           not differ and not wd and not bands and len([x for x in got if x in set(fab["Fabric code"])]) == len(fab), f"{differ[:5]} {wd[:5]} {bands[:5]} {len(got)}")
     check(f"{k} new Fab groups go on from the last code ever given: a merged code is never handed out again",
           new_codes and new_codes[0] == "Fab-0003" and gB not in new_codes, str(new_codes[:3]))

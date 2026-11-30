@@ -1050,8 +1050,8 @@ def main():
                 open_at(page, "item/" + urllib.parse.quote("Purchase orders|" + pcode), None)
                 page.wait_for_selector(".form2 .f")
             route_f = next((x for x in page.locator(".form2 .f").all_inner_texts() if x.startswith("Route")), "") if pcode else ""
-            check("A purchase order whose PLM pattern says print is costed as Printed and its page says why (\"Costed as Printed: the order's pattern is ...\")",
-                  bool(pcode) and "Printed" in route_f and "Costed as Printed: the order's pattern is" in route_f and not page.errors, f"{pcode} {route_f!r} {page.errors[:3]}")
+            check("A purchase order whose PLM pattern says print is costed with printing and its page says why (\"Costed as Printed: the order's pattern is ...\")",
+                  bool(pcode) and re.search(r"Costed as (Printed|Yarn Dyed with printing): the order's pattern is", route_f) is not None and not page.errors, f"{pcode} {route_f!r} {page.errors[:3]}")
             page.context.close()
             # the Suppliers tab's Rs paid above range (Push) adds up to what the supplier list (rules/supplier.py) counts
             page = device({"width": 1280, "height": 800})

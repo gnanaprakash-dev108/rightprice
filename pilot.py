@@ -95,33 +95,50 @@ GROUP_WEAVE = {"Plain": "Plain", "Twill": "Twill-2/1", "Dobby/Matt": "Dobby", "O
 PLM_ROUTE = {"yarn dyed": "Yarn Dyed", "piece dyed": "Piece Dyed", "print": "Printed",
              "bleached": "RFD / Bleached"}
 
-# GP's decision of 30 Nov 2026 ("Cost them as Printed"): a purchase-order fabric whose PLM pattern says print is costed on
-# the Printed route, printing included, even where its PLM dye method says Piece Dyed or Yarn Dyed. The signal is the PLM
-# pattern alone ("Print", "Engineered Print", "Yarn Dyed Checks With Print", "Yarn Dyed Stripes With Print"); the pattern
-# details ("Statement Print" on a jacquard) and the description are not read. With no print method in the PLM the
-# printing is the rate master's printing rate per kg (Piece_Dyeing, Printed / Any), as for every other Printed fabric.
-# A dye method the tool does not map (Solid, Fibre Dyed) stays as it was. Create cost is not touched: its route is the
-# person's own choice. Changing PRINT_RULE works every stored purchase-order costing out again (purchases.lists_fingerprint).
+# GP's decisions of 30 Nov 2026 on a purchase-order fabric whose PLM pattern says print but whose PLM dye method does not:
+# Piece Dyed: "Cost them as Printed": the Printed route, with the rate master's printing rate per kg (Piece_Dyeing, Printed /
+# Any), as for every other Printed fabric (the PLM names no print method). Yarn Dyed: costed as Yarn Dyed PLUS printing, the
+# yarn dyeing kept and the printing added on top as a print method of the mill rate card (Print_Methods: a charge per metre,
+# "it can also be set for a print over yarn dyed cloth"); the PLM names no method, so YD_PRINT_METHOD (Rotary, the rate card's
+# lower charge) is used and the row says so. The signal is the PLM pattern alone ("Print", "Engineered Print", "Yarn Dyed
+# Checks With Print", "Yarn Dyed Stripes With Print"); the pattern details ("Statement Print" on a jacquard) and the
+# description are not read. A dye method the tool does not map (Solid, Fibre Dyed) stays as it was. Create cost is not
+# touched: its route is the person's own choice. Changing PRINT_RULE works every stored purchase-order costing out again
+# (purchases.lists_fingerprint).
 PRINT_PATTERN = re.compile(r"\bprint", re.I)
 PRINT_ROUTES = ("Piece Dyed", "Yarn Dyed")
-PRINT_RULE = "print pattern costed as Printed, GP 30 Nov 2026"
+YD_PRINT_METHOD = "Rotary"
+PRINT_RULE = "print pattern: Piece Dyed as Printed, Yarn Dyed with a Rotary print, GP 30 Nov 2026"
+
+
+def print_costing(plm_route, pattern):
+    """(route, print method or None, why) for a fabric with this PLM route and PLM pattern under GP's rule of 30 Nov 2026,
+    or None when the rule does not apply."""
+    pattern = str(pattern or "").strip()
+    if plm_route not in PRINT_ROUTES or not PRINT_PATTERN.search(pattern):
+        return None
+    if plm_route == "Yarn Dyed":
+        return ("Yarn Dyed", YD_PRINT_METHOD,
+                f"Costed as Yarn Dyed with printing: the order's pattern is {pattern} (the yarn dyeing kept, the printing added at "
+                f"the mill rate card's {YD_PRINT_METHOD} charge per metre, as the PLM names no print method)")
+    return "Printed", None, f"Costed as Printed: the order's pattern is {pattern} (PLM route {plm_route})"
 
 
 def print_route(plm_route, pattern):
-    """Why a fabric with this PLM route and PLM pattern is costed as Printed (GP, 30 Nov 2026), or None when it is not."""
-    pattern = str(pattern or "").strip()
-    if plm_route in PRINT_ROUTES and PRINT_PATTERN.search(pattern):
-        why = f"Costed as Printed: the order's pattern is {pattern} (PLM route {plm_route})"
-        if plm_route == "Yarn Dyed":
-            why += "; the Printed route leaves the yarn dyeing out"
-        return why
-    return None
+    """Why a fabric with this PLM route and PLM pattern is costed with printing (GP, 30 Nov 2026), or None."""
+    hit = print_costing(plm_route, pattern)
+    return hit[2] if hit else None
 
 
-def route_note(s):
-    """print_route for a PLM specification (short field names), or None."""
+def route_note(s, choices=None):
+    """print_route for a PLM specification (short field names), or None; with choices, only where they are costed so."""
     s = s or {}
-    return print_route(PLM_ROUTE.get(str(s.get("dyemethod_name") or "").lower()), s.get("pattern_name"))
+    hit = print_costing(PLM_ROUTE.get(str(s.get("dyemethod_name") or "").lower()), s.get("pattern_name"))
+    if hit is None:
+        return None
+    if choices is not None and ((choices or {}).get("Route") != hit[0] or (hit[1] and (choices or {}).get("Print method") != hit[1])):
+        return None
+    return hit[2]
 
 
 # PLM finish spellings that are not the tool's own. A soft finish has no price on the rate card,
@@ -227,9 +244,9 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
         # 'Solid' with a solid pattern is read as piece dyed, as on the mill rate card ("piece dyed (solid)").
         # 'Solid' with a print pattern is left out: it could be either.
         route, route_from = "Piece Dyed", "Assumed: dye method 'Solid' with a solid pattern is piece dyed"
-    printed_why = print_route(route, s["pattern_name"])
-    if printed_why:
-        route, route_from = "Printed", printed_why
+    printing = print_costing(route, s["pattern_name"])          # GP, 30 Nov 2026: a print pattern is costed with printing
+    if printing:
+        route, route_from = printing[0], printing[2]
     wg = grouping.weave_group(s["weavetype_name"])
     weave = s["weavetype_name"] if s["weavetype_name"] in ctx["tool_weaves"] else GROUP_WEAVE.get(wg)
     warp, weft_yarn = plm_count(s["warpcount"], ctx["ybc"]), plm_count(s["weftcount"], ctx["ybc"])
@@ -257,8 +274,9 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
             "Supplier": supplier, "Route": route, "Weave": weave,
             "Finish": fin_by_norm.get(fkey, "Normal"), "Warp yarn": warp, "Weft yarn": weft_yarn,
             "Weft (yarn dyed)": weft, "Weft read from": weft_basis,
-            "Print method": None,
-            "Print method read from": "Not in PLM; left on the printing rate per kg" if route == "Printed" else "",
+            "Print method": printing[1] if printing else None,
+            "Print method read from": ("Not in PLM; left on the printing rate per kg" if route == "Printed" else
+                                       f"Not in PLM; {printing[1]} for a print over yarn dyed cloth (GP, 30 Nov 2026)" if printing and printing[1] else ""),
             "Route read from": route_from,
             "Rate card quantity": quantity_band(route, metres), "PLM pattern": s["pattern_name"],
             "PLM pattern details": s["patterndetails_name"],
