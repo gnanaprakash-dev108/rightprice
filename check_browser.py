@@ -1665,6 +1665,31 @@ def main():
                       "Gap Rs (total)" in ctext and "Overpaid" not in ctext and uns["trust"]["label"] in ctext and len(names) == len(set(names)) and not page.errors,
                       f"{uns['code']} {ctext[:300]!r} {names}")
                 page.context.close()
+            # 9. package C's offline guard covers B's changes: offline, "Edit status and remarks" and the settings' Save change nothing
+            page = tab()
+            open_at(page, "item/" + key_b, None)
+            page.wait_for_selector("#f-status")
+            page.context.set_offline(True)
+            page.evaluate("() => dispatchEvent(new Event('offline'))")
+            page.click(".main button:has-text('Edit status and remarks')")
+            page.wait_for_timeout(300)
+            item_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
+            item_closed = page.locator("#f-status[disabled]").count() == 1
+            page.context.set_offline(False)
+            open_at(page, "settings")
+            page.wait_for_selector("#trust-settings input[data-name]")
+            before_s = app.api("/api/app-settings")["log"]
+            page.context.set_offline(True)
+            page.evaluate("() => dispatchEvent(new Event('offline'))")
+            page.fill("#trust-settings input[data-name=trust_gap_pct]", "45")
+            page.click("#trust-settings button:has-text('Save')")
+            page.wait_for_timeout(500)
+            set_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
+            page.context.set_offline(False)
+            check("Package B with package C: offline, \"Edit status and remarks\" and the Calculation settings' Save say a connection is needed and change nothing",
+                  "needs a connection" in item_off and item_closed and "needs a connection" in set_off and app.api("/api/app-settings")["log"] == before_s
+                  and app.api("/api/app-settings")["settings"][2]["value"] == 30, f"{item_off!r} {item_closed} {set_off!r}")
+            page.context.close()
             # 7. the trust flag's thresholds are on Prices > Calculation settings, with the defaults as built
             page = tab()
             open_at(page, "settings")
