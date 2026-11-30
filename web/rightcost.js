@@ -362,7 +362,7 @@ const under = (el, e) => { if (!el || el.hidden) return false; const b = el.getB
 document.addEventListener("pointerdown", e => {
   if (!onPhone()) return;
   const fly = $("#flyout"), onFly = under(fly, e);
-  if (!onFly && under($("#rail"), e)) return;
+  if (!onFly && under($("#rail"), e)) { swallowTap = 0; return; }          // a new tap on the panel: its click is its own
   const flyOpen = !fly.hidden && !onFly, railIsOpen = document.body.classList.contains("rail-open") && !onFly;
   if (!flyOpen && !railIsOpen) return;
   swallowTap = Date.now() + 800;
@@ -372,7 +372,9 @@ document.addEventListener("pointerdown", e => {
 document.addEventListener("click", e => {
   if (!swallowTap) return;
   const late = Date.now() > swallowTap; swallowTap = 0;
-  if (!late && !$("#rail").contains(e.target)) { e.preventDefault(); e.stopPropagation(); }
+  // the click of a tap beside the sheet is swallowed even where Chromium moves it onto a nearby item of the panel
+  // (touch adjustment), which would open its sheet again; a tap on the panel itself cleared swallowTap above
+  if (!late) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 // a sheet (the side panel's menu on a phone) is a step in the history: Back closes it, and closing it gives the step back
 const sheetStep = () => !!(history.state && history.state.rpSheet);
