@@ -73,7 +73,7 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
 - Checks added: `check_server.py` package B (the settings and their defaults, refusals, a change with who/when and the flag
   following it, the new rule on made-up rows and on the data, the suppliers' list bought figures equal to the supplier page,
   db/010 on an upgraded database); `check_browser.py` (the Log tab without duplicates and with the date form, the Suppliers
-  tab's firm/unsure columns against the supplier page, the settings card). **Not yet run: a cold review of this round
+  tab's firm/unsure columns against the supplier page, the settings card); the assistant's tool `set_trust_settings` (mirrors POST /api/app-settings). **Not yet run: a cold review of this round
   (rule 7); PostgreSQL checks (GitHub's job).**
 
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
