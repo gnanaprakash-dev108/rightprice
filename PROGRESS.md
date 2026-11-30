@@ -45,7 +45,11 @@ GP, 30 Nov 2026, on package B's "printed cloth costed without printing": **"Cost
   print method? (3) The 58 knock-on rows. (4) Rerunning `pilot.py`/`calibrate.py` now costs these as Printed too.
 - Checks: `check_server.py` package B (the rule on F327ASS810945's specification, Solid pattern unchanged, Yarn Dyed note,
   Create cost unchanged, trust reasons, on the data every such row Printed with its reason); `check_browser.py` (the row's
-  page says why). Not run: a cold review (rule 7), PostgreSQL (GitHub's job).
+  page says why). Existing checks adjusted to the rule: stage 2's "the pilot's choices" and "no row worked out again" now
+  expect the print rows as Printed, saying so first. Dashboard: with more Printed fabrics the route split's 7% labels were cut
+  off on a phone (check_browser caught it); a segment's label is shown on a phone only above 9% (6% elsewhere). Run here:
+  check_engine ALL OK, check_server ALL OK (files, SQLite; no PostgreSQL), check_browser ALL OK. Not run: a cold review
+  (rule 7), PostgreSQL (GitHub's job).
 
 ### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
 
