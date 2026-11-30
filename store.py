@@ -12,7 +12,8 @@ The same five things, whichever way:
   tracker            negotiations.json              negotiation, negotiation_step
   alerts seen        alerts_seen.json               alert_seen
   mill cost sheets   cost_sheets.json               cost_sheet_row
-  screen choices     ui_choices.json                ui_choice (db/011_ui_choices.sql: weave merges, Create cost's limits)
+  status and remarks item_status.json               item_status, item_status_change (db/009_item_status.sql)
+  app settings       app_settings.json              app_setting, app_setting_change (db/010_app_settings.sql)
 
 With a database set and empty, the app copies the files in at its first start (one transaction), checks that every
 file reads back from the database exactly as it reads from the file, and that every fabric on the list costs the same to
@@ -61,8 +62,9 @@ KINDS += ("dated",)         # stage 5: dated yarn rates (db/005_dated_rates.sql)
 KINDS += ("purchases",)     # stage 2: the purchase history and Fab groups (db/002_purchases_and_fab_groups.sql), on a database only
 KINDS += ("library",)       # the Fab library: the PLM fabric code list (db/006_fab_library.sql), on a database only
 KINDS += ("fx",)            # exchange rates by month (db/007_every_po_line.sql), on a database only
-KINDS += ("choices",)       # UI package D: choices made on the screens (weave merges, Create cost's limits), files and database
 KINDS += ("yarndata", "forecast")   # stage 6: the yarn price data and settings, the forecast's trainings (db/008_yarn_forecast.sql)
+KINDS += ("items",)         # each fabric's Status and Remarks in Right cost, with who and when (db/009_item_status.sql)
+KINDS += ("settings",)      # the app's own settings that are not rates, with who and when (db/010_app_settings.sql)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
 # a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself
@@ -71,7 +73,8 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "yarn_progress": "yarndata", "forecast_progress": "forecast"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
-         "seen": "alerts_seen.json", "sheets": "cost_sheets.json", "choices": "ui_choices.json"}
+         "seen": "alerts_seen.json", "sheets": "cost_sheets.json", "items": "item_status.json",
+         "settings": "app_settings.json"}
 
 
 class StoreUnavailable(Exception):
@@ -280,42 +283,78 @@ class FileStore:
         except (OSError, ValueError):
             return []
 
+    # ------------------------------------------------ status and remarks of each fabric (Right cost)
+    def _items_file(self):
+        try:
+            with open(self.paths["items"], encoding="utf8") as f:
+                d = json.load(f)
+            return {"items": dict(d.get("items") or {}), "log": list(d.get("log") or [])}
+        except (OSError, ValueError):
+            return {"items": {}, "log": []}
+
+    def read_items(self):
+        """{key: {"status", "remarks", "at", "by"}}: each fabric's status and remarks as they are now."""
+        return self._items_file()["items"]
+
+    def read_item_log(self, key=None, limit=200):
+        """Every change (newest first), of one fabric or all: {"key", "status", "remarks", "at", "by", "how"}."""
+        log = [e for e in self._items_file()["log"] if key is None or e["key"] == key]
+        return log[::-1][:limit]
+
+    def change_items(self, changes, who="", how="typed", only_new=False):
+        """Set each fabric's status and remarks ({key: {"status", "remarks"}}, both whole); with only_new, only fabrics
+        that hold none yet (a browser's own values moved in: the server's are never overwritten). (changed, skipped) keys."""
+        with self._lock:
+            d, at, done, skipped = self._items_file(), _now(), [], []
+            for key, v in changes.items():
+                if only_new and key in d["items"]:
+                    skipped.append(key)
+                    continue
+                d["items"][key] = {"status": v["status"], "remarks": v["remarks"], "at": at, "by": who or ""}
+                d["log"].append({"key": key, "status": v["status"], "remarks": v["remarks"], "at": at, "by": who or "", "how": how})
+                done.append(key)
+            if done:
+                _write_atomic(self.paths["items"], json.dumps(d, default=str).encode("utf8"))
+            return done, skipped
+
+    # ------------------------------------------------ the app's own settings (not rates: rules/app_settings.py)
+    def _settings_file(self):
+        try:
+            with open(self.paths["settings"], encoding="utf8") as f:
+                d = json.load(f)
+            return {"settings": dict(d.get("settings") or {}), "log": list(d.get("log") or [])}
+        except (OSError, ValueError):
+            return {"settings": {}, "log": []}
+
+    def read_settings(self):
+        """{name: {"value", "at", "by"}}: each setting someone has set (one never set is not here: its default applies)."""
+        return self._settings_file()["settings"]
+
+    def read_setting_log(self, limit=200):
+        """Every change, newest first: {"name", "old", "new", "at", "by"}."""
+        return self._settings_file()["log"][::-1][:limit]
+
+    def change_settings(self, values, who=""):
+        """Set settings ({name: value}); a value equal to what is held is no change. The names changed."""
+        with self._lock:
+            d, at, done = self._settings_file(), _now(), []
+            for name, v in values.items():
+                old = d["settings"].get(name)
+                if old is not None and old["value"] == v:
+                    continue
+                d["settings"][name] = {"value": v, "at": at, "by": who or ""}
+                d["log"].append({"name": name, "old": None if old is None else old["value"], "new": v, "at": at, "by": who or ""})
+                done.append(name)
+            if done:
+                os.makedirs(self.folder, exist_ok=True)
+                _write_atomic(self.paths["settings"], json.dumps(d, default=str).encode("utf8"))
+            return done
+
     def write_sheets(self, rows):
         with self._lock:
             os.makedirs(self.folder, exist_ok=True)
             with open(self.paths["sheets"], "w", encoding="utf8") as f:
                 json.dump(rows, f, default=str)
-
-    # ------------------------------------------------ choices made on the screens (UI package D)
-    def read_choices(self):
-        """Every decision, oldest first: {id, area, key, value, decided_by, decided_at, undone_at, undone_by}."""
-        try:
-            with open(self.paths["choices"], encoding="utf8") as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return []
-
-    def _put_choices(self, rows):
-        os.makedirs(self.folder, exist_ok=True)
-        _write_atomic(self.paths["choices"], json.dumps(rows, indent=1, default=str).encode("utf8"))
-
-    def add_choice(self, area, key, value, who=""):
-        with self._lock:
-            rows = self.read_choices()
-            row = {"id": max([r["id"] for r in rows], default=0) + 1, "area": area, "key": key, "value": value,
-                   "decided_by": who or "", "decided_at": _now(), "undone_at": None, "undone_by": None}
-            self._put_choices(rows + [row])
-            return row
-
-    def undo_choice(self, choice_id, who=""):
-        """Mark a decision undone (kept in the record). The row, or None when there is no such decision in force."""
-        with self._lock:
-            rows = self.read_choices()
-            hit = next((r for r in rows if r["id"] == int(choice_id) and not r["undone_at"]), None)
-            if hit:
-                hit.update(undone_at=_now(), undone_by=who or "")
-                self._put_choices(rows)
-            return hit
 
 
 # ===================================================================== a database: PostgreSQL or SQLite
@@ -877,33 +916,75 @@ class SqlStore:
         with self.tx(write="sheets") as c:
             self._put_sheets(c, rows)
 
-    # ------------------------------------------------ choices made on the screens (UI package D)
-    CHOICE_COLS = ("id", "area", "key", "value", "decided_by", "decided_at", "undone_at", "undone_by")
+    # ------------------------------------------------ status and remarks of each fabric (Right cost)
+    def _items(self, c):
+        return {r[0]: {"status": r[1], "remarks": r[2], "at": r[3], "by": r[4]}
+                for r in c.all("SELECT key, status, remarks, changed_at, changed_by FROM item_status ORDER BY key")}
 
-    def _choices(self, c):
-        return [dict(zip(self.CHOICE_COLS, r), value=json.loads(r[3])) for r in c.all(f"SELECT {', '.join(self.CHOICE_COLS)} FROM ui_choice ORDER BY id")]
+    def read_items(self):
+        return self._read(self._items)
 
-    def read_choices(self):
-        return self._read(self._choices)
+    def _item_log(self, c, key=None, limit=None):
+        where = "" if key is None else " WHERE key = %s"
+        rows = c.all(f"SELECT key, status, remarks, at, by_whom, how FROM item_status_change{where} ORDER BY id DESC"
+                     + ("" if limit is None else f" LIMIT {int(limit)}"), () if key is None else (key,))
+        return [{"key": r[0], "status": r[1], "remarks": r[2], "at": r[3], "by": r[4], "how": r[5]} for r in rows]
 
-    def _insert_choice(self, c, r):
-        c.run("INSERT INTO ui_choice (id, area, key, value, decided_by, decided_at, undone_at, undone_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-              (int(r["id"]), r["area"], r["key"], json.dumps(r["value"], default=str), r.get("decided_by") or "", r["decided_at"], r.get("undone_at"), r.get("undone_by")))
+    def read_item_log(self, key=None, limit=200):
+        return self._read(lambda c: self._item_log(c, key, limit))
 
-    def add_choice(self, area, key, value, who=""):
-        with self.tx(write="choices") as c:
-            n = (c.one("SELECT max(id) FROM ui_choice")[0] or 0) + 1
-            row = {"id": n, "area": area, "key": key, "value": value, "decided_by": who or "", "decided_at": _now(), "undone_at": None, "undone_by": None}
-            self._insert_choice(c, row)
-            return row
+    def _put_item(self, c, key, status, remarks, at, who, how):
+        c.run("INSERT INTO item_status (key, status, remarks, changed_at, changed_by) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (key) DO UPDATE "
+              "SET status = excluded.status, remarks = excluded.remarks, changed_at = excluded.changed_at, changed_by = excluded.changed_by",
+              (key, status, remarks, at, who or ""))
 
-    def undo_choice(self, choice_id, who=""):
-        with self.tx(write="choices") as c:
-            hit = next((r for r in self._choices(c) if r["id"] == int(choice_id) and not r["undone_at"]), None)
-            if hit:
-                hit.update(undone_at=_now(), undone_by=who or "")
-                c.run("UPDATE ui_choice SET undone_at = %s, undone_by = %s WHERE id = %s", (hit["undone_at"], hit["undone_by"], hit["id"]))
-            return hit
+    def change_items(self, changes, who="", how="typed", only_new=False):
+        with self.tx(write="items") as c:
+            at, done, skipped = _now(), [], []
+            held = set(self._items(c)) if only_new else set()
+            for key, v in changes.items():
+                if key in held:
+                    skipped.append(key)
+                    continue
+                self._put_item(c, key, v["status"], v["remarks"], at, who, how)
+                c.run("INSERT INTO item_status_change (key, status, remarks, at, by_whom, how) VALUES (%s, %s, %s, %s, %s, %s)",
+                      (key, v["status"], v["remarks"], at, who or "", how))
+                done.append(key)
+            return done, skipped
+
+    # ------------------------------------------------ the app's own settings (not rates: rules/app_settings.py)
+    def _settings(self, c):
+        return {r[0]: {"value": json.loads(r[1]), "at": r[2], "by": r[3]}
+                for r in c.all("SELECT name, value, changed_at, changed_by FROM app_setting ORDER BY name")}
+
+    def read_settings(self):
+        return self._read(self._settings)
+
+    def _setting_log(self, c, limit=None):
+        rows = c.all("SELECT name, old_value, new_value, at, by_whom FROM app_setting_change ORDER BY id DESC"
+                     + ("" if limit is None else f" LIMIT {int(limit)}"))
+        return [{"name": r[0], "old": None if r[1] is None else json.loads(r[1]), "new": json.loads(r[2]), "at": r[3], "by": r[4]} for r in rows]
+
+    def read_setting_log(self, limit=200):
+        return self._read(lambda c: self._setting_log(c, limit))
+
+    def _put_setting(self, c, name, value, at, who):
+        c.run("INSERT INTO app_setting (name, value, changed_at, changed_by) VALUES (%s, %s, %s, %s) ON CONFLICT (name) DO UPDATE "
+              "SET value = excluded.value, changed_at = excluded.changed_at, changed_by = excluded.changed_by",
+              (name, json.dumps(value), at, who or ""))
+
+    def change_settings(self, values, who=""):
+        with self.tx(write="settings") as c:
+            at, done, held = _now(), [], self._settings(c)
+            for name, v in values.items():
+                old = held.get(name)
+                if old is not None and old["value"] == v:
+                    continue
+                self._put_setting(c, name, v, at, who)
+                c.run("INSERT INTO app_setting_change (name, old_value, new_value, at, by_whom) VALUES (%s, %s, %s, %s, %s)",
+                      (name, None if old is None else json.dumps(old["value"]), json.dumps(v), at, who or ""))
+                done.append(name)
+            return done
 
     # ------------------------------------------------ copying the files in, once
     def _source_files(self):
@@ -977,9 +1058,19 @@ class SqlStore:
             for i in sorted({str(i) for i in fs.read_seen()}):
                 c.run("INSERT INTO alert_seen (quote_id, seen_at, seen_by) VALUES (%s, %s, %s)", (str(i), started, "copied in from alerts_seen.json"))
             self._put_sheets(c, fs.read_sheets())
-            for r in fs.read_choices():
-                self._insert_choice(c, r)
-            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"], FILES["choices"]):
+            held = fs._items_file()
+            for key, v in held["items"].items():
+                self._put_item(c, key, v["status"], v["remarks"], v["at"], v.get("by") or "", "")
+            for e in held["log"]:       # the record of changes as the file kept it, oldest first
+                c.run("INSERT INTO item_status_change (key, status, remarks, at, by_whom, how) VALUES (%s, %s, %s, %s, %s, %s)",
+                      (e["key"], e["status"], e["remarks"], e["at"], e.get("by") or "", e.get("how") or "typed"))
+            kept = fs._settings_file()
+            for name, v in kept["settings"].items():
+                self._put_setting(c, name, v["value"], v["at"], v.get("by") or "")
+            for e in kept["log"]:       # oldest first, as the file kept it
+                c.run("INSERT INTO app_setting_change (name, old_value, new_value, at, by_whom) VALUES (%s, %s, %s, %s, %s)",
+                      (e["name"], None if e.get("old") is None else json.dumps(e["old"]), json.dumps(e["new"]), e["at"], e.get("by") or ""))
+            for name in (FILES["list"], FILES["negotiations"], FILES["seen"], FILES["sheets"], FILES["items"], FILES["settings"]):
                 if name in src:
                     files.append({"name": name, "bytes": len(src[name][0]), "sha256": src[name][1]})
             checked = self._check_copy(c, fs, src)
@@ -1054,10 +1145,12 @@ class SqlStore:
         if [json.loads(r[0]) for r in c.all("SELECT row FROM cost_sheet_row ORDER BY id")] != fs.read_sheets():
             fail("the mill cost sheets read back differently")
         summary.append(f"mill cost sheets: {len(fs.read_sheets())} rows, the same")
-        if json.loads(json.dumps(self._choices(c), default=str)) != json.loads(json.dumps(fs.read_choices(), default=str)):
-            fail("the choices made on the screens (weave merges, Create cost's limits) read back differently")
-        if fs.read_choices():
-            summary.append(f"choices made on the screens: {len(fs.read_choices())}, the same")
+        if self._items(c) != fs.read_items() or self._item_log(c) != fs.read_item_log(limit=None):
+            fail("the status and remarks of the fabrics read back differently")
+        summary.append(f"status and remarks: {len(fs.read_items())} fabrics, the same")
+        if self._settings(c) != fs.read_settings() or self._setting_log(c) != fs.read_setting_log(limit=10 ** 9):
+            fail("the app's settings read back differently")
+        summary.append(f"app settings: {len(fs.read_settings())} set, the same")
         return {"summary": summary, "equal": True}
 
     def _baseline(self, c):
@@ -1228,9 +1321,14 @@ def export(folder, s=None):
     sheets = s.read_sheets()
     if sheets:
         fs.write_sheets(sheets)
-    choices = s.read_choices()
-    if choices:
-        fs._put_choices(choices)
+    items = s.read_items()
+    if items:
+        log = s.read_item_log(limit=None)[::-1]
+        _write_atomic(fs.paths["items"], json.dumps({"items": items, "log": log}, default=str).encode("utf8"))
+    settings = s.read_settings()
+    if settings:
+        log = s.read_setting_log(limit=10 ** 9)[::-1]
+        _write_atomic(fs.paths["settings"], json.dumps({"settings": settings, "log": log}, default=str).encode("utf8"))
     return sorted(os.listdir(folder))
 
 

@@ -1226,6 +1226,35 @@ def apply_cost_sheet_drafts(drafts: list[dict], large_change_confirmed: bool = F
     return dict(out, recorded_as=_recorded())
 
 
+@tool(mirrors="POST /api/item-status", writes=True)
+def set_fabric_status(key: str, status: str | None = None, remarks: str | None = None) -> dict:
+    """Set a fabric's Status and/or Remarks in Right cost, as its Item tab does. THIS CHANGES WHAT EVERYONE SEES: status and
+    remarks are kept on the server for every user. The person must confirm first. key: from find_fabrics. status: one of
+    "Not started", "To negotiate", "In negotiation", "Agreed", "Dropped" (left out: kept as it is). remarks: the note
+    (left out: kept as it is; "" clears it). Recorded as "AI assistant", with when."""
+    from rules import items
+    from rules.common import Refused
+    if _find(key) is None:
+        return {"error": "No fabric with that key. Use find_fabrics to get the key."}
+    change = {k: v for k, v in (("status", status), ("remarks", remarks)) if v is not None}
+    if not change:
+        raise Refused(400, "Give a status or remarks (or both). Nothing was changed.")
+    d = items.change({"changes": {key: change}}, who=ASSISTANT)
+    return {"done": "changed" if d["changed"] else "nothing changed (already so)", "now": d["items"].get(key), "recorded_as": ASSISTANT}
+
+
+@tool(mirrors="POST /api/app-settings", writes=True)
+def set_trust_settings(values: dict) -> dict:
+    """Change Right cost's "Tool unsure" thresholds, as Prices > Calculation settings does (GP, 30 Nov 2026: they are
+    settings). THIS CHANGES WHAT EVERYONE SEES: which verdicts are Firm, and so the firm rupee figures on the supplier pages,
+    the Suppliers tab and the Dashboard. No costing number or rate changes. Change one only when the person explicitly asked for that change, telling them the old figure and the new one first; the person must confirm.
+    values: any of "trust_group_far" (times the should-cost, default 1.5), "trust_group_orders" (orders, default 3),
+    "trust_gap_pct" (% above should-cost, default 30), "trust_gap_purchases" (purchases, default 3). Recorded as "AI assistant"."""
+    from rules import app_settings
+    d = app_settings.change({"values": values}, who=ASSISTANT)
+    return {"now": {x["name"]: x["value"] for x in d["settings"]}, "recorded_as": ASSISTANT}
+
+
 @tool(mirrors="POST /api/alerts/seen", writes=True)
 def mark_alerts_seen(keys: list[str] | None = None, bring_back: bool = False, bring_all_back: bool = False) -> dict:
     """Mark quote alerts seen, or bring them back, as the Dashboard and Right cost do. THIS CHANGES WHAT EVERYONE SEES: an
@@ -1547,12 +1576,12 @@ def set_create_cost_limit(field: str, lo: float, hi: float) -> dict:
 
 
 @tool(mirrors="POST /api/cost-checks/undo", writes=True)
-def undo_create_cost_check(decision_id: int) -> dict:
-    """Undo a decision of Create cost checks (a weave pair's merge or separation, or a limit set), by its id from
-    create_cost_checks' record: the one before it holds again (a limit goes back to its default). The record keeps both.
+def undo_create_cost_check(name: str) -> dict:
+    """Undo a decision of Create cost checks in force, by its name from create_cost_checks ("weave_pair:Ribstop|Ripstop",
+    "cost_limit:EPI"): the pair is not decided again, a limit goes back to its default. The record keeps both.
     THIS CHANGES WHAT CREATE COST OFFERS EVERYONE. The person must confirm first. Recorded as undone by "AI assistant". [RATE RULE]"""
     from rules import choices
-    return dict(choices.undo({"id": decision_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(choices.undo({"name": name}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
 # ------------------------------------------------------------------ stage 6: the yarn forecast and the budget view (a database only)

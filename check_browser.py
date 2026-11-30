@@ -451,6 +451,30 @@ def phones_and_offline(browser, p, app, rich, check):
               through == [False, "rightcost"] and x and x["width"] >= 44 and x["height"] >= 44 and by_x == [False, "rightcost"]
               and by_back == [False, "rightcost", True] and lit_menu and beside == [False, "rightcost"] and not page.errors,
               f"through {through} close {x} by× {by_x} back {by_back} lit {lit_menu} beside {beside} {page.errors[:3]}")
+        # the dimmed strip a few px outside the sheet (its left edge, and below it): decided by where the finger is, so a
+        # touch Chromium retargets onto the sheet still folds it, and nothing beneath opens, whatever lies there
+        strip = []
+        for menu in ("#avatar", '.rail .item[data-id="prices"]'):
+            page.tap(menu); page.wait_for_timeout(400)
+            fly = page.locator("#flyout").bounding_box()
+            spots = [("left", fly["x"] - 4, fly["y"] + fly["height"] / 2)]
+            if vh - (fly["y"] + fly["height"]) >= 6: spots.append(("below", fly["x"] + fly["width"] / 2, fly["y"] + fly["height"] + 4))
+            for side, sx, sy in spots:
+                if not sheet_open(): page.tap(menu); page.wait_for_timeout(400)
+                page.touchscreen.tap(sx, sy); page.wait_for_timeout(700)
+                real = [sheet_open(), is_open(), page.url.split("#")[1], page.locator(".scrim").count()]
+                # the same touch as Chromium may deliver it: aimed at the sheet's first link, the finger beside the sheet
+                page.tap(menu); page.wait_for_timeout(400)
+                page.evaluate("""([x, y]) => { const t = document.querySelector('#flyout .lnk');
+                    t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }));
+                    t.click(); }""", [sx, sy]); page.wait_for_timeout(700)
+                aimed = [sheet_open(), is_open(), page.url.split("#")[1], page.locator(".scrim").count()]
+                strip.append((menu[:7], side, real, aimed))
+            if sheet_open(): page.tap("#flyout .flyx"); page.wait_for_timeout(400)
+        check(f"Phones: a tap on the dimmed strip a few px outside the sheet (its left edge, and below it) folds the sheet and opens nothing, even when the touch lands on the sheet's own links ({device})",
+              len(strip) >= 2 and (device != "iPhone SE" or any(s[1] == "below" for s in strip))
+              and all(r == [False, False, "rightcost", 0] and a == [False, False, "rightcost", 0] for _, _, r, a in strip) and not page.errors,
+              f"{strip} {page.errors[:3]}")
         # the price popup: a step in the history
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card")
@@ -726,16 +750,16 @@ def package_d(browser, p, app, check):
     said = page.evaluate("[...document.querySelectorAll('.ferr')].filter(e => !e.hidden).map(e => e.textContent)")
     page.fill("#f-epi", "132"); page.keyboard.press("Tab"); page.wait_for_timeout(300)
     rec = app.api("/api/cost-checks")
-    for r in rec["log"]:
-        if not r["undone_at"]:
-            app.api("/api/cost-checks/undo", {"id": r["id"]})
+    in_force = [p_["decision"]["name"] for p_ in rec["pairs"] if p_["decision"]] + [l_["changed"]["name"] for l_ in rec["limits"] if l_["changed"]]
+    for n_ in in_force:
+        app.api("/api/cost-checks/undo", {"name": n_})
     back = app.api("/api/meta")
     check("Package D: Create cost checks (from Calculation settings; Prices lit, not a tab of its own) suggest each weave pair with what the two cost; a pair "
           "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
           "when, and undone (the defaults back)",
           pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
           and lit_cc == "prices" and crumb_cc == "› Prices › Create cost checks" and "Create cost checks" not in tabs_cc
-          and len([r for r in rec["log"] if not r["undone_at"]]) == 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
+          and len(in_force) == 2 and len(rec["log"]) >= 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
 
@@ -813,7 +837,7 @@ def package_d(browser, p, app, check):
     # every page's words, its tables' tabs and folds opened, and every title (what shows on a hover): no process words, no
     # raw rate-master words, no file paths, no ISO dates, the overlapping slab, and "ZLOI" only with its plain words
     JARGON = re.compile(r"\bGP\b|V1 workbook|\bV1\b|Pilot calibration|Pilot-checked|plm_extract|RIGHTPRICE_|AZURE_DEPLOY|docs/|data/|inputs/|\.py\b|Inteliigence|"
-                        r"1,000 to 3,000 m|usual range|pilot slab|not used: the quantity band|\bMAPE\b|Remove this row to add|https?://\S+\.(?:xlsx|xls|pdf)")
+                        r"1,000 to 3,000 m|usual range|pilot slab|pilot costing|model has been trained|not used: the quantity band|\bMAPE\b|Remove this row to add|https?://\S+\.(?:xlsx|xls|pdf)")
     TEXT = """() => { document.querySelectorAll('.main details').forEach(d => d.open = true);
         const hid = [...document.querySelectorAll('.main code, .main select, .main textarea')].filter(e => e.style.display !== 'none');
         hid.forEach(e => { e.dataset.was = e.style.display; e.style.display = 'none'; });
@@ -1111,13 +1135,13 @@ def main():
             page.wait_for_timeout(500)
             page.evaluate("() => { state.shown = 100000; render(); }")         # every row in view drawn, so "empty" means empty
             g = page.evaluate(GRID)
-            MONEY = ["code", "supplier", "price", "should", "gap_pct", "excess", "band", "metres"]
+            MONEY = ["code", "supplier", "price", "should", "gap_pct", "excess", "band", "trust", "metres"]      # "Tool sure?" right after the verdict (package B)
             lead = lambda cols: [c for c in cols if c and c != "rowstatus"]
             seen = bool(g["paid"] and g["should"] and g["box"]) and g["paid"][0] >= g["box"][0] and g["should"][1] <= g["box"][1] <= 1280
             check("Right cost at 1280 px: the columns money first (fabric code, supplier, paid, should-cost, gap %, gap Rs, verdict), Paid and Should-cost "
                   "in view without scrolling sideways, the code and the supplier frozen, no header cut short, no column shown that is empty for every row "
                   "(Negotiation and Quote alert hidden while empty, Image hidden at first), the page itself not scrolling sideways",
-                  lead(g["cols"])[:8] == MONEY and seen and g["pinned"] == ["select", "code", "supplier"] and not g["cut"] and not g["blank"]
+                  lead(g["cols"])[:len(MONEY)] == MONEY and seen and g["pinned"] == ["select", "code", "supplier"] and not g["cut"] and not g["blank"]
                   and not {"nego", "alert", "image"} & set(g["cols"]) and g["sideways"] == 0 and not page.errors, str(g)[:700])
             page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
             page.wait_for_timeout(200)
@@ -1140,7 +1164,7 @@ def main():
             g4 = page.evaluate(GRID)
             check("Right cost: a column empty for every row is offered under Columns (\"empty here\"); ticked, it shows and stays after a reload, as does a "
                   "saved column order (the frozen columns leading it); Reset to default brings back the money-first default",
-                  "empty here" in empty_note and lead(g3["cols"])[:5] == ["code", "supplier", "band", "nego", "status"] and lead(g4["cols"])[:8] == MONEY
+                  "empty here" in empty_note and lead(g3["cols"])[:5] == ["code", "supplier", "band", "nego", "status"] and lead(g4["cols"])[:len(MONEY)] == MONEY
                   and page.evaluate("localStorage.getItem('rc-colOrder')") in (None, "null") and page.evaluate("localStorage.getItem('rc-colShown')") == "[]",
                   f"{empty_note!r} {lead(g3['cols'])[:6]} {lead(g4['cols'])[:8]}")
             page.click(".main .tabs .tab:has-text('Suppliers')")
@@ -1158,7 +1182,7 @@ def main():
             matched = all(any(hd.startswith(o.split(" (")[0]) for hd in sup["heads"]) for o in options)
             check("Right cost's Suppliers tab at 1280 px: a header for every column, nothing cut short (names and headers whole), the sort offers exactly "
                   "its columns (no \"Above should-cost, Rs\"), and sorting by Metres sorts the rows",
-                  all(sup["heads"]) and len(sup["heads"]) == 11 and not sup["cut"] and len(options) == 10 and matched and not any("Above should-cost" in o for o in options)
+                  all(sup["heads"]) and len(sup["heads"]) == 12 and not sup["cut"] and len(options) == 11 and matched and not any("Above should-cost" in o for o in options)
                   and sup2["metres"] == sorted(sup2["metres"], reverse=True) and sup["sideways"] == 0 and not page.errors, f"{sup['heads']} {sup['cut'][:5]} {options}")
             page.context.close()
             # phones: cards first; the toolbar one row; the list freezes only the code, has no Image column, Columns is in the
@@ -1199,7 +1223,7 @@ def main():
                 page.click(".main .tabs .tab:has-text('Suppliers')")
                 page.wait_for_selector(".supcards .card")
                 sc = page.evaluate("""() => [...document.querySelectorAll('.supcards .card')].slice(0, 20).map(c => [c.querySelector('.code') ? c.querySelector('.code').textContent : '',
-                    [...c.querySelectorAll('.mv small')].map(s => s.textContent).join('|'), /Push \\d/.test(c.textContent), [...c.querySelectorAll('.nw')].some(x => /\\d m$/.test(x.textContent)), c.getBoundingClientRect().right <= innerWidth])""")
+                    [...c.querySelectorAll('.mv small')].map(s => s.textContent).join('|'), /Push(, firm)? \\d/.test(c.textContent), [...c.querySelectorAll('.nw')].some(x => /\\d m$/.test(x.textContent)), c.getBoundingClientRect().right <= innerWidth])""")
                 check(f"Right cost's Suppliers tab on {dev}: a card per supplier with its name, metres, average paid against should-cost and its Push count",
                       sc and all(c[0] and c[1] in ("Paid Rs/m|Should-cost|Average gap %", "Quoted Rs/m|Should-cost|Average gap %", "Paid or quoted Rs/m|Should-cost|Average gap %") and c[2] and c[3] and c[4] for c in sc)
                       and page.evaluate("document.documentElement.scrollWidth === innerWidth") and not page.errors, f"{sc[:3]} {page.errors[:3]}")
@@ -1305,14 +1329,14 @@ def main():
             page.wait_for_selector(".grid tbody tr td .code")
             page.click(".main .tabs .tab:has-text('Suppliers')")
             page.wait_for_selector(".suptab tbody tr")
-            col = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].findIndex(t => /above range \\(Push\\)/.test(t.textContent))")
+            col = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].findIndex(t => /above range \\(Push, firm\\)/.test(t.textContent))")
             tab_rs = page.evaluate("i => [...document.querySelectorAll('.suptab tbody tr')].map(r => Number(r.children[i].textContent.replace(/,/g, '')))", col)
-            api_rs = [x["above_range"] for x in app.api("/api/suppliers")["suppliers"]]
+            api_rs = [x["bought_above_range"] for x in app.api("/api/suppliers")["suppliers"]]      # the Purchase orders view: purchases, firm verdicts
             sup_heads = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim())")
-            check("Right cost's Suppliers tab: a sortable \"Rs paid above range (Push)\" column, adding up to the supplier list's own figure; \"Average gap %\"; "
+            check("Right cost's Suppliers tab: a sortable \"Rs paid above range (Push, firm)\" column, adding up to the supplier list's own figure; \"Average gap %\"; "
                   "the verdicts named as in the Items tab (Push, Ask break-up, above range, Ask break-up)",
                   col > 0 and abs(sum(tab_rs) - sum(api_rs)) <= len(api_rs) and "Average gap %" in sup_heads
-                  and all(x in sup_heads for x in ("Push", "Ask break-up, above range", "Ask break-up")), f"{col} {sum(tab_rs)} {sum(api_rs)} {sup_heads}")
+                  and all(x in sup_heads for x in ("Push, firm", "Ask break-up, above range", "Ask break-up")), f"{col} {sum(tab_rs)} {sum(api_rs)} {sup_heads}")
             page.context.close()
             # the second review (30 Nov 2026): the two ranges named apart on the supplier page, its questions and the Fab group page
             # ("usual range" gone); the supplier page and the Suppliers tab agree on the rupees above the range; a search finds a
@@ -1795,6 +1819,189 @@ def main():
                   and {("Cotton 40S", month2, 352), ("Cotton 60S", month2, 430)} <= entries and not page.errors, f"{added!r} {page.errors[:3]}")
             page.context.close()
 
+            # UI package B (the cold UI reviews of 30 Nov 2026): numbers that could mislead a buyer
+            # 1. each row says whether the tool is sure of its verdict, and the default ranking keeps the unsure ones apart
+            rows_b = app.costs()
+            page = tab()
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            shown_b = page.evaluate("""() => { const head = [...document.querySelectorAll('.grid thead th')].map(t => t.textContent.trim());
+                const at = head.findIndex(t => t.startsWith('Tool sure?')), code = head.findIndex(t => t.startsWith('Fabric code'));
+                return { at, sort: ([...document.querySelectorAll('.selbtn')].map(b => b.textContent).find(t => t.startsWith('Push on firm')) || [...document.querySelectorAll('.selbtn')].map(b => b.textContent).join(' | ')),
+                         rows: [...document.querySelectorAll('.grid tbody tr')].map(tr => [tr.children[code].textContent.trim(), at < 0 ? '' : tr.children[at].textContent.trim()]) } }""")
+            by_code_b = {r["code"]: r for r in rows_b if r["source"] == "Purchase orders"}
+
+            def tier_b(c):
+                r = by_code_b.get(c) or {}
+                t = r.get("trust")
+                return 3 if not t else 2 if t["level"] != "firm" else 0 if r["band"] == "Push" else 1
+            tiers = [tier_b(c) for c, _ in shown_b["rows"]]
+            badges = all(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "") == b for c, b in shown_b["rows"])
+            firm_push = [r for r in rows_b if r["source"] == "Purchase orders" and (r.get("trust") or {}).get("level") == "firm" and r["band"] == "Push"]
+            unsure_any = any((r.get("trust") or {}).get("level") == "unsure" for r in rows_b if r["source"] == "Purchase orders")
+            check("Package B: each Right cost row says whether the tool is sure of its verdict (Firm, or Tool unsure and why), as the server worked it out",
+                  shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(b.startswith("Tool unsure") for _, b in shown_b["rows"])),
+                  f"{shown_b['at']} {shown_b['rows'][:4]}")
+            check("Package B: the default sort is Push on firm verdicts first, then the other firm ones, then the unsure ones, then those with no verdict",
+                  shown_b["sort"].startswith("Push on firm verdicts first") and tiers == sorted(tiers) and (not firm_push or tiers[0] == 0) and not page.errors,
+                  f"{shown_b['sort']!r} {tiers[:30]} {page.errors[:3]}")
+            page.context.close()
+            # 2. the Fab group page: the cheapest regular mill as a benchmark beside the usual range
+            grp_b = app.api("/api/groups/" + rich["group"])
+            page = tab()
+            open_at(page, "group/" + rich["group"], None)
+            page.wait_for_selector(".main .dhead h1")
+            page.wait_for_selector(".main .sec h2:has-text('By mill')")
+            gtext = page.evaluate("() => document.querySelector('.main').textContent")      # as written (headings are shown in capitals)
+            bm = grp_b["benchmark"]
+            check("Package B: the Fab group page shows each mill's median against the cheapest regular mill beside its median against the group, and the saving as an upper bound",
+                  "Median against the cheapest regular mill" in gtext and "Median against the group" in gtext
+                  and ((bm["mill"] and f"Cheapest regular mill: {bm['mill']}" in gtext and ("upper bound" in gtext.lower() or bm["why"])) or (not bm["mill"] and "Cheapest regular mill: none" in gtext))
+                  and not page.errors, f"{bm} {page.errors[:3]}")
+            page.context.close()
+            # 3. no training yet: the forecast says so plainly and shows no figure ahead; Budget too
+            page = tab()
+            open_at(page, "forecast")
+            page.wait_for_selector(".pg #yf-yarn")
+            page.wait_for_selector(".pg .stat:has-text('In 12 months')")
+            ft = page.inner_text(".pgbox > .pg")
+            in12 = page.inner_text(".pg .stat:has-text('In 12 months')")
+            check("Package B: with no training the Yarn forecast says 'No forecast yet — the forecast has not been worked out', offers Train now, and shows no figure ahead or interval",
+                  "No forecast yet — the forecast has not been worked out" in ft and page.locator(".pg .yf-empty button:has-text('Train now')").count() == 1
+                  and "Rs" not in in12 and "No forecast yet" in in12 and "95% low" not in ft and "12 months ahead" not in ft and not page.errors,
+                  f"{in12!r} {ft[:300]!r} {page.errors[:3]}")
+            page.context.close()
+            code_b = next(r["code"] for r in rows_b if r["source"] == "Purchase orders" and r.get("choices") and r["warp"])
+            want_b = app.api("/api/budget", {"codes": [code_b]})
+            page = tab()
+            open_at(page, "budget")
+            page.fill(".pg #bg-codes", code_b)
+            page.click(".pg button:has-text('Work out')")
+            page.wait_for_selector(".pg .yf-rests .notice", timeout=120000)
+            bt_b = page.inner_text(".pgbox > .pg")
+            pred_b = page.inner_text(".pg .stat:has-text('Predicted')")
+            check("Package B: with no training Budget says there is no forecast, gives no predicted figure, and says when the previous month is today's only for want of dated rates",
+                  want_b["no_forecast"] and want_b["total"]["predicted"] is None and "No forecast yet" in bt_b and "Rs" not in pred_b
+                  and (not want_b["total"]["previous_is_today"] or "The same as today's: there is no dated yarn rate" in bt_b) and not page.errors,
+                  f"{pred_b!r} {want_b['total']} {bt_b[:300]!r} {page.errors[:3]}")
+            page.context.close()
+            # 4. status and remarks are kept on the server, and a browser's own (kept there before) are moved in once
+            key_b = "Purchase orders|" + rich["code"]
+            page = tab(who="buyer.b@example.com")
+            page.context.add_init_script("try { if (!sessionStorage.getItem('rc-seeded')) { sessionStorage.setItem('rc-seeded', '1'); localStorage.setItem('rc-edits', "
+                                         + json.dumps(json.dumps({key_b: {"status": "To negotiate", "remarks": "kept in this browser"}})) + "); } } catch (e) {}")
+            open_at(page, "item/" + key_b, None)
+            page.wait_for_selector("#f-status")
+            page.wait_for_function("k => { try { return !localStorage.getItem('rc-edits') && !!localStorage.getItem('rc-edits-moved'); } catch (e) { return false; } }", arg=key_b, timeout=30000)
+            moved_b = app.api("/api/item-status")["items"].get(key_b) or {}
+            itext = page.inner_text(".main")
+            check("Package B: status and remarks kept in a browser are moved to the server once (with who and when), and the Item tab says they are kept on the server",
+                  moved_b.get("status") == "To negotiate" and moved_b.get("remarks") == "kept in this browser" and moved_b.get("by") == "buyer.b@example.com"
+                  and "kept on the server" in itext and "this browser only" not in itext and not page.errors, f"{moved_b} {page.errors[:3]}")
+            page.click(".main button:has-text('Edit status and remarks')")
+            page.select_option("#f-status", "In negotiation")
+            page.fill("#f-remarks", "asked for the break-up")
+            page.click(".main button.btn.fill:has-text('Save')")
+            page.wait_for_function("k => document.querySelector('.main').textContent.includes('Last changed by buyer.b@example.com')", arg=key_b, timeout=30000)
+            now_b = app.api("/api/item-status")["items"].get(key_b) or {}
+            log_b = app.api("/api/item-status/log?key=" + urllib.parse.quote(key_b))["log"]
+            page.context.close()
+            other = tab()
+            open_at(other, "item/" + key_b, None)
+            other.wait_for_selector("#f-status")
+            other.wait_for_function("() => document.querySelector('#f-status').value === 'In negotiation'", timeout=30000)
+            check("Package B: a status and remark saved on the Item tab are on the server for everyone (another browser shows them), with each change recorded",
+                  now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value("#f-remarks") == "asked for the break-up"
+                  and [e["how"] for e in log_b] == ["typed", "moved from a browser"] and not other.errors, f"{now_b} {log_b} {other.errors[:3]}")
+            # 5. the Log tab (the second review of package B): each change once, in a browser that never kept status and remarks of
+            # its own too, with who made it ("not signed in" where the sign-in names no one, as off Azure) and the app's date form
+            other.click(".main button:has-text('Edit status and remarks')")
+            other.select_option("#f-status", "Agreed")
+            other.click(".main button.btn.fill:has-text('Save')")
+            other.wait_for_function("() => document.querySelector('.main').textContent.includes('Last changed')", timeout=30000)
+            other.click(".main .tabs .tab:has-text('Log')")
+            other.wait_for_function("() => /Status Agreed/.test(document.querySelector('.main .log').textContent)", timeout=30000)
+            log_lines = other.evaluate("() => [...document.querySelectorAll('.main .log > div')].map(d => d.textContent)")
+            agreed = [x for x in log_lines if "Status Agreed" in x]
+            check("Package B: the Log tab shows each change of status and remarks once, with who made it and when as the app writes a time (\"30 Nov 2026 at 06:13\"), "
+                  "and never a change of this browser as if it were from before the server kept them",
+                  len(agreed) == 1 and not any("kept in this browser only" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines) and any("Status Agreed" in x and "(not signed in)" in x for x in log_lines)
+                  and all(re.match(r"^\d{1,2} [A-Z][a-z]{2} \d{4} at \d\d:\d\d · ", x) for x in log_lines) and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
+            other.context.close()
+            app.api("/api/item-status", {"changes": {key_b: {"status": "", "remarks": ""}}})
+            # 6. the Suppliers tab counts firm Push rows and their rupees, the unsure ones apart, as each supplier's page does
+            page = tab()
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.wait_for_selector(".suptab tbody tr")
+            sup_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
+                const at = w => head.findIndex(t => t.startsWith(w)), num = t => Number(String(t).replace(/[^0-9.]/g, '') || 0);
+                return { head, rows: [...document.querySelectorAll('.suptab tbody tr')].map(tr => ({ name: tr.children[0].querySelector('.code').textContent,
+                  push: num(tr.children[at('Push, firm')].textContent), rs: num(tr.children[at('Rs paid above range (Push, firm)')].textContent),
+                  unsure: tr.children[at('Push, tool unsure')].textContent })) } }""")
+            api_s = {x["name"]: x for x in app.api("/api/suppliers")["suppliers"]}
+            agree = [r for r in sup_rows["rows"] if r["name"] in api_s]
+            page.click(".suptab thead th:has-text('Rs paid above range (Push, firm)')")
+            page.wait_for_timeout(300)
+            first = page.evaluate("() => [...document.querySelectorAll('.suptab tbody tr')].map(tr => tr.children[0].querySelector('.code').textContent)")
+            check("Package B: the Suppliers tab gives each mill's firm Push fabrics and their rupees above the range (the unsure ones in a column apart), "
+                  "equal to the supplier page's figures, and sorts by them",
+                  agree and all(r["push"] == api_s[r["name"]]["bought_push"] and abs(r["rs"] - api_s[r["name"]]["bought_above_range"]) <= 1
+                                and (r["unsure"].strip() == "0") == (api_s[r["name"]]["bought_push_unsure"] == 0) for r in agree)
+                  and "Push, tool unsure: fabrics, Rs above range (apart)" in sup_rows["head"] and len(first) == len(sup_rows["rows"]) and not page.errors,
+                  f"{sup_rows['head']} {[(r, api_s.get(r['name'], {}).get('bought_push'), api_s.get(r['name'], {}).get('bought_above_range')) for r in sup_rows['rows'][:3]]} {page.errors[:3]}")
+            page.context.close()
+            # 8. the second review: on a phone an unsure row's gap is not called "Overpaid"; the saved searches name each once
+            uns = next((r for r in app.costs() if r["source"] == "Purchase orders" and (r.get("trust") or {}).get("level") == "unsure" and (r.get("excess") or 0) > 0), None)
+            if uns:
+                page = device("iPhone SE")
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".cards .card")
+                page.fill("#search", uns["code"])
+                page.press("#search", "Enter")
+                page.wait_for_timeout(800)
+                ctext = page.inner_text(".cards .card")
+                names = page.evaluate("() => CONFIG.modules.costs.savedSearches.map(x => x.name)")
+                check("Package B: on a phone a row the tool is unsure of shows its gap as \"Gap Rs (total)\", not \"Overpaid\", and its badge whole; each saved search is offered once",
+                      "Gap Rs (total)" in ctext and "Overpaid" not in ctext and uns["trust"]["label"] in ctext and len(names) == len(set(names)) and not page.errors,
+                      f"{uns['code']} {ctext[:300]!r} {names}")
+                page.context.close()
+            # 9. package C's offline guard covers B's changes: offline, "Edit status and remarks" and the settings' Save change nothing
+            page = tab()
+            open_at(page, "item/" + key_b, None)
+            page.wait_for_selector("#f-status")
+            page.context.set_offline(True)
+            page.evaluate("() => dispatchEvent(new Event('offline'))")
+            page.click(".main button:has-text('Edit status and remarks')")
+            page.wait_for_timeout(300)
+            item_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
+            item_closed = page.locator("#f-status[disabled]").count() == 1
+            page.context.set_offline(False)
+            open_at(page, "settings")
+            page.wait_for_selector("#trust-settings input[data-name]")
+            before_s = app.api("/api/app-settings")["log"]
+            page.context.set_offline(True)
+            page.evaluate("() => dispatchEvent(new Event('offline'))")
+            page.fill("#trust-settings input[data-name=trust_gap_pct]", "45")
+            page.click("#trust-settings button:has-text('Save')")
+            page.wait_for_timeout(500)
+            set_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
+            page.context.set_offline(False)
+            check("Package B with package C: offline, \"Edit status and remarks\" and the Calculation settings' Save say a connection is needed and change nothing",
+                  "needs a connection" in item_off and item_closed and "needs a connection" in set_off and app.api("/api/app-settings")["log"] == before_s
+                  and app.api("/api/app-settings")["settings"][2]["value"] == 30, f"{item_off!r} {item_closed} {set_off!r}")
+            page.context.close()
+            # 7. the trust flag's thresholds are on Prices > Calculation settings, with the defaults as built
+            page = tab()
+            open_at(page, "settings")
+            page.wait_for_selector("#trust-settings input[data-name]")
+            vals = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#trust-settings input[data-name]')].map(i => [i.dataset.name, Number(i.value)]))")
+            check("Package B: Prices > Calculation settings shows Right cost's \"Tool unsure\" thresholds with the defaults as built, editable by an admin",
+                  vals == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30, "trust_gap_purchases": 3}
+                  and page.locator("#trust-settings button:has-text('Save')").count() == 1 and not page.errors, f"{vals} {page.errors[:3]}")
+            page.context.close()
+
             # stage 6: a source read from its saved copy into the review table and kept; the training that follows; a yarn's
             # forecast with its chart, months ahead and backtest; the budget view of a purchase-order fabric; our mills' prices
             page = tab()
@@ -1826,6 +2033,21 @@ def main():
                   st6["runs"][0]["status"] == "done" and "Rests on" in text6 and ("Price stays as today" in text6 or "clearly better" in text6)
                   and "Data through" in text6 and "Today's rate" in text6 and not page.errors, f"{st6['runs'][:1]} {text6[:300]!r} {page.errors[:3]}")
             page.context.close()
+            fc_b = app.api("/api/forecast")
+            flat_b = next((y for y in fc_b["yarns"] if y.get("flat") and y["yarn"] != "Cotton 40S"), None)
+            if flat_b:
+                page = tab()
+                open_at(page, "forecast")
+                page.wait_for_selector(".pg #yf-yarn")
+                page.select_option(".pg #yf-yarn", flat_b["yarn"])
+                page.wait_for_selector(f".pg .card h2:has-text('{flat_b['yarn']}: the 12 months ahead')")
+                ftext = page.inner_text(".pg .yf-body")
+            check("Package B: after a training, a yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat' in the main text",
+                  fc_b["trained"] and (flat_b is None or (fc_b["flat_label"] == "No better than today's price: shown flat" and fc_b["flat_label"] in page.inner_text(".pg .yf-body .card h2")
+                                                            and fc_b["flat_label"] in page.inner_text(".pg .stat:has-text('In 12 months')") and not page.errors)),
+                  f"{(flat_b or {}).get('yarn')} {page.errors[:3]}")
+            if flat_b:
+                page.context.close()
             page = tab()
             code6 = next(r["code"] for r in app.costs() if r["source"] == "Purchase orders" and r["warp"] == "Cotton 40S")
             open_at(page, "budget")
@@ -1873,7 +2095,7 @@ def main():
             check("Stage 2: a purchase order's page opens its price popup, and the popup opens its Fab group's page",
                   head == "Price over time: " + rich["code"] and page.locator(".pdialog").count() == 0 and page.inner_text(".main .dhead h1") == rich["group"]
                   and page.url.endswith("#group/" + rich["group"]) and not page.errors, f"{head!r} {page.url} {page.errors[:3]}")
-            other = page.locator(".main button.code[title='Price over time for this code']").first
+            other = page.locator(".main button.code[title='Price over time for this code'] >> visible=true").first
             code = other.inner_text()
             other.click()
             page.wait_for_selector(".pdialog .pchart svg circle.dotm")
@@ -1907,7 +2129,7 @@ def main():
                   "every purchase stays on the chart, those outside faded; Last 12 months puts it back",
                   months >= 2 and n1_ == f"{wanted['purchases']:,}" and dots1 == dots0 and (faded > 0) == (wanted["outside_period"] > 0) and back_ == n0_ and not page.errors,
                   f"{months} months, {n0_} then {n1_} (want {wanted['purchases']}), dots {dots0}/{dots1}, faded {faded}, back {back_}, {page.errors[:3]}")
-            other = page.locator(".main button.code[title='Price over time for this code']").first
+            other = page.locator(".main button.code[title='Price over time for this code'] >> visible=true").first
             code = other.inner_text()
             other.click()
             page.wait_for_selector(".pdialog .pbar input[type=range]")
