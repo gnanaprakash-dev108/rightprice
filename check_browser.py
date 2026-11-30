@@ -374,12 +374,12 @@ def phones_and_offline(browser, p, app, rich, check):
     page.click("#flyout .lnk >> text=Yarn prices"); page.wait_for_timeout(600)
     picked = not is_open() and page.evaluate("document.querySelector('#flyout').hidden") and page.url.endswith("#yarn")
     lit = {}
-    for addr in ("purchase-lines", "users", "dashboard"):
+    for addr in ("purchase-lines", "fab-library", "dashboard"):
         page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(500)
         lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id)")
-    check("Phones: the side panel opens over the page and folds at a tap beside it and once a page is picked; Prices is a sheet inside the screen, 44 px to tap; Purchase lines and Users light no item",
+    check("Phones: the side panel opens over the page and folds at a tap beside it and once a page is picked; Prices is a sheet inside the screen, 44 px to tap; Purchase lines and the Fab library light no item",
           opened and outside and picked and box["x"] >= 0 and box["x"] + box["width"] <= 320 and min(tall) >= 44
-          and lit == {"purchase-lines": [], "users": [], "dashboard": ["home"]} and not page.errors,
+          and lit == {"purchase-lines": [], "fab-library": [], "dashboard": ["home"]} and not page.errors,
           f"open {opened}, outside {outside}, picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
 
     # the price popup on a phone: its heading stays, its close is 44 px, it closes with the address
@@ -398,7 +398,7 @@ def phones_and_offline(browser, p, app, rich, check):
     # nothing scrolls sideways on a small phone or a phone on its side
     for device in ("iPhone SE", "iPhone 13 landscape"):
         page = phone(device); bad = []
-        for addr in [a for a, _ in PAGES] + ["rightcost", "groups", "group/" + rich["group"], "purchase-lines", "purchase-files", "fab-library", "users", "dashboard?new=cost"]:
+        for addr in [a for a, _ in PAGES] + ["rightcost", "groups", "group/" + rich["group"], "purchase-lines", "purchase-files", "fab-library", "dashboard?new=cost"]:
             page.goto(f"{app.base}/?at={time.time()}#{addr}"); page.wait_for_timeout(1500)
             try:
                 page.wait_for_function("() => !document.querySelector('.boot') && !/^Loading/.test((document.querySelector('.main') || {}).innerText || '')", timeout=30000)
@@ -419,7 +419,7 @@ def phones_and_offline(browser, p, app, rich, check):
     worker = page.evaluate("navigator.serviceWorker.controller ? navigator.serviceWorker.controller.scriptURL : ''")
     version = page.evaluate("document.documentElement.dataset.v")
     page.context.set_offline(True)
-    page.goto(f"{app.base}/#dashboard"); page.wait_for_timeout(3000)
+    page.reload(); page.wait_for_timeout(3000)            # the app opened afresh with no connection
     line = page.evaluate("(document.querySelector('#offline') && !document.querySelector('#offline').hidden) ? document.querySelector('#offline').innerText : ''")
     opened = page.locator(".rail .item").count() > 0 and page.locator(".pgbox > .pg").count() > 0
     said = page.evaluate("""async () => { try { await fetch('/api/rates/cell', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return 'sent'; } catch (e) { return e.message; } }""")
@@ -623,7 +623,7 @@ def main():
                                          ("purchase-lines", "Purchase lines", ".main .plfilters")):
                     page = tab(theme, size)
                     open_at(page, addr, None)
-                    page.wait_for_selector(sel)
+                    page.wait_for_selector(sel, state="attached")       # on a phone the filters are folded behind "Filters (n)"
                     page.wait_for_selector(".main .grid tbody tr")
                     page.wait_for_timeout(400)
                     wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]

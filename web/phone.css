@@ -79,7 +79,7 @@
   .pg .bar-row { min-width: 0; }
   .pg .bar-row > .bar { flex: 0 1 auto; }
   .pg .bar-text { flex: 1 1 0; min-width: auto; }
-  .pg p.sub[style*="min-width"] { min-width: 0 !important; }
+  .pg p.sub[style*="min-width"] { min-width: min(240px, 100%) !important; }
 
   /* the explanation folds behind "About this page"; the filters behind "Filters (n)" */
   .about-btn, .fold-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; margin: 0 0 8px; border: 1px solid var(--border); border-radius: 10px;
@@ -102,7 +102,7 @@
   /* text: nothing to read under 12 px */
   .grid th, .pg th { font-size: 12px; }
   .chip, .pg .tag, .pg table.cmp .tag { font-size: 12.5px; }
-  .stile .sl, .muted, .gridscroll.sup td .muted, .pg .field .hint, .pg .wf-val small, .pg .wf-axis, .pg .stack-seg span, .popup .pnote { font-size: 12.5px; }
+  .stile .sl, .muted, .gridscroll.sup td .muted, .pg .field .hint, .pg .wf-val small, .pg .wf-axis, .popup .pnote { font-size: 12.5px; }
   .pchart .tick, .pchart .mlabel, .pg .chart .axis-text { font-size: 12px; }
 
   /* the New cost popup: its four tabs in one row that scrolls sideways */
@@ -123,7 +123,7 @@
   .dialog { max-width: calc(100vw - 16px); }
 
   /* tiles of figures: the full figure fits its tile (web/phone.js shortens a big one, the full figure a tap away) */
-  .stile .sb { font-size: 18px; white-space: nowrap; }
+  .stile .sb { font-size: 18px; }          /* a figure never breaks inside (.money); words between figures may */
   .stile .ss { overflow-wrap: break-word; }
 }
 @media (max-width: 359px) {
