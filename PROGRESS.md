@@ -114,6 +114,33 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   of and below the sheet (Prices and the account's menu, iPhone SE and iPhone 13 on its side), for real and as a touch
   aimed at the sheet's own link: the sheet folds and nothing opens.
 
+### UI package B, fourth round: the third cold review of 9c19945 (30 Nov 2026)
+
+"Merge after one fix". All seen on GP's data at :8020; no costing number or rate changed, no server code changed.
+- **A fabric's page on the iPhone SE** ran to x 379 on a 320 px screen (title, the "Tool unsure" badge, the Negotiation and
+  Log tabs cut off): the header's text column shrinks (`min-width: 0`), the title wraps anywhere, the badge wraps, the four
+  tabs wrap to a second row on a phone (44 px each).
+- **MU Jade's unsure rupees**: Suppliers tab Rs 3,16,442, supplier page and Dashboard Rs 3,16,446. The tab rounded each row
+  to the paisa with `Math.round` (174.35 x 1.1 = 191.785 went up), the server with Python's `round` (191.78). The tab's
+  `paisa()` now rounds as Python does (the number's exact decimal value, a tie to even), summed unrounded and rounded once:
+  Rs 3,16,446 everywhere.
+- **Phone card of an unsure row**: gap % and rupees grey (`.mv.soft`), the band's stripe muted (`.bar.soft`).
+- **Suppliers tab with "Tool sure?: Firm" on** (the saved search "Firm verdicts only"): the unsure column says "filtered out"
+  and a line above says why, not 0.
+- **Phone: Back with the side panel open** left the page. Opening the panel on a phone is now a history step (as the sheets
+  are): Back folds it and stays; a sheet opened over it shares its step (one Back closes both); a page picked from the open
+  panel takes its step, so Back returns to the page before it. Phones only; the computer's panel unchanged.
+- **Phone supplier page**: the unsure rupees beside the tile's big figure are said short as the big figure is (Rs 2.5 lakh,
+  the full figure a tap away).
+- **Price chart (Fab-1993)**: "x45" sat on "Median paid 241.00". The lines' labels are now measured as drawn (not guessed
+  from their letters), and a count tries eight places round its pile, else the one that covers least.
+- Left as it is: the Log's "(not signed in)" locally (no sign-in here). Checks: `check_browser.py` "Package B, third
+  review" and the phone Back check.
+- **Found by the new strip check on a phone on its side** (now branch claude/sleepy-dirac-dknzrp-uiB2, after pull request 41
+  merged package B): a tap on the dimmed strip just left of the Prices sheet folded it, but Chromium's touch adjustment
+  moved the tap's click onto the side panel's Prices item 2 px away, which the swallowing let through, so the sheet opened
+  again. The click of a tap beside is now swallowed wherever it lands; a new tap on the panel clears it (phones only).
+
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
 
 GP asked what should have been done differently, then asked for it to be done. The agreed plan is a new foundation
