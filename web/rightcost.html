@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-v="">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,9 +9,24 @@
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#1B4D3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- added to an iPhone's home screen: opens as an app, a light status bar over the light app -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="RightPrice">
+<!-- Manrope from the app itself (web/fonts.css), so a slow connection never waits on another site for it -->
+<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css">
+<!-- what shows while the scripts come (a slow phone connection): a line that moves, and the page's outline -->
+<style>
+  .boot { padding: 26px 8px; max-width: 720px; }
+  .boot .bootline { height: 3px; border-radius: 2px; overflow: hidden; background: rgba(31, 111, 74, .14); margin-bottom: 22px; }
+  .boot .bootline::after { content: ""; display: block; width: 35%; height: 100%; background: #F2B23E; animation: bootline 1.1s ease-in-out infinite; }
+  @keyframes bootline { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  .boot p { margin: 0 0 18px; color: #66706A; font: 600 14px system-ui, sans-serif; }
+  .boot i { display: block; height: 14px; border-radius: 7px; background: rgba(120, 120, 100, .14); margin-bottom: 12px; }
+  @media (prefers-reduced-motion: reduce) { .boot .bootline::after { animation: none; width: 100%; } }
+</style>
 <script>
   // the same light or dark as before, set before first paint
   (function () { var t = null; try { t = localStorage.getItem("rp-theme"); } catch (e) {}
@@ -29,37 +44,44 @@
 <link rel="stylesheet" href="pages/pack.css">
 <link rel="stylesheet" href="pages/forecast.css">
 <link rel="stylesheet" href="purchases.css">
+<!-- phones and touch screens, for every page (package C): last, so it wins where it must -->
+<link rel="stylesheet" href="phone.css">
 </head>
 <body>
 <nav id="rail" class="rail" aria-label="Main"></nav>
 <div id="flyout" class="flyout" hidden></div>
-<main id="main" class="main"></main>
+<main id="main" class="main"><div class="boot" role="status" aria-live="polite"><div class="bootline"></div><p>Loading RightPrice…</p><i style="width:46%"></i><i style="width:78%"></i><i style="width:64%"></i><i style="width:71%"></i></div></main>
 <div id="selbar" class="selbar" hidden></div>
 <div id="drawer" class="drawer" hidden></div>
 <div id="layer"></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="tip" class="tip" hidden></div>
+<div id="offline" class="offbar" role="status" aria-live="polite" hidden></div>
+<!-- offline and the service worker (web/offline.js), first, so every request of the pages goes through it -->
+<script src="offline.js" defer></script>
+<!-- phones and touch screens: figures on one line, the About and Filters folds (web/phone.js) -->
+<script src="phone.js" defer></script>
 <!-- the pages of the shell, one file each (web/pages/common.js says how a page registers itself); before rightcost.js -->
-<script src="dated.js"></script>
-<script src="pages/common.js"></script>
-<script src="pages/yarn.js"></script>
-<script src="pages/cotton.js"></script>
-<script src="pages/intake.js"></script>
-<script src="pages/rates.js"></script>
-<script src="pages/ratecard.js"></script>
-<script src="pages/settings.js"></script>
-<script src="pages/costsheets.js"></script>
-<script src="pages/forecast.js"></script>
-<script src="pages/dashboard.js"></script>
-<script src="pages/pilot.js"></script>
-<script src="pages/cost.js"></script>
-<script src="pages/bulk.js"></script>
-<script src="pages/compare.js"></script>
-<script src="pages/pack.js"></script>
-<script src="pages/fx.js"></script>
-<script src="access.js"></script>
-<script src="purchases.js"></script>
-<script src="library.js"></script>
-<script src="rightcost.js"></script>
+<script src="dated.js" defer></script>
+<script src="pages/common.js" defer></script>
+<script src="pages/yarn.js" defer></script>
+<script src="pages/cotton.js" defer></script>
+<script src="pages/intake.js" defer></script>
+<script src="pages/rates.js" defer></script>
+<script src="pages/ratecard.js" defer></script>
+<script src="pages/settings.js" defer></script>
+<script src="pages/costsheets.js" defer></script>
+<script src="pages/forecast.js" defer></script>
+<script src="pages/dashboard.js" defer></script>
+<script src="pages/pilot.js" defer></script>
+<script src="pages/cost.js" defer></script>
+<script src="pages/bulk.js" defer></script>
+<script src="pages/compare.js" defer></script>
+<script src="pages/pack.js" defer></script>
+<script src="pages/fx.js" defer></script>
+<script src="access.js" defer></script>
+<script src="purchases.js" defer></script>
+<script src="library.js" defer></script>
+<script src="rightcost.js" defer></script>
 </body>
 </html>
