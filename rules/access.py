@@ -204,7 +204,7 @@ ROUTES = {
     "GET /api/purchases/status": "page:groups",
     "GET /api/purchases/history": ("page:groups", "page:rightcost"),     # the price popup: from a Fab group page, and from Right cost
     "GET /api/groups": "page:groups",
-    "GET /api/groups/similar": ("page:groups", "page:cost"),      # Create cost's "Paid for similar cloth" (read only)
+    "GET /api/groups/similar": "page:cost",      # Create cost's "Paid for similar cloth" (read only)
     "GET /api/groups/{code}": "page:groups",
     "GET /api/purchases/uploads": "page:purchase_files",
     "GET /api/purchases/uploads/{upload_id}": "page:purchase_files",
@@ -271,7 +271,7 @@ PAGE_USES = {
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
-    "page:groups": ["GET /api/groups", "GET /api/groups/similar", "GET /api/groups/{code}", "GET /api/purchases/history"],
+    "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}"],
     # the Fab library (web/library.js)
     "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}"],

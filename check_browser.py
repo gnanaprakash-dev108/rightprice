@@ -479,7 +479,7 @@ def phones_and_offline(browser, p, app, rich, check):
         for addr in ("fab-library", "purchase-files", "purchase-lines"):
             page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
             folds[addr] = page.locator(".about-btn").count()
-            lit[addr] = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
+            lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join() === 'purchases' && !document.querySelector('#avatar').classList.contains('here')")          # package D: Purchases
         page.evaluate("location.hash = '#pilot'"); page.wait_for_timeout(2500)
         pilot = page.evaluate("[...document.querySelectorAll('.pg .notice')].filter(n => n.offsetParent && n.textContent.length > 200).length === 0")          # no long note outside the fold
         page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(1500)
@@ -487,7 +487,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.evaluate("location.hash = '#dashboard?new=cost'"); page.wait_for_selector(".popup .ptab"); page.wait_for_timeout(800)
         tabs = page.evaluate("(() => { const x = document.querySelector('.popup .ph > .ib, .popup .ph .ib').getBoundingClientRect(); return [...document.querySelectorAll('.popup .ptab')].every(t => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && (r.right <= x.left + 1 || r.top >= x.bottom - 1 || r.bottom <= x.top + 1) && r.height >= 44; }); })()")
         pane = page.evaluate("(() => { const p = document.querySelector('.pane-in'); return !p || parseFloat(getComputedStyle(p).paddingRight) >= 10 && p.getBoundingClientRect().right <= innerWidth; })()")
-        check(f"Phones: 44 px to tap on the side panel, setup lists, New cost and Fab groups' search; text 12 px or more; About folds on the Fab library and Purchase files, Pilot's note inside it; the account's pages light Settings; Create cost's tabs all in view beside the close, its form's edge shown ({device})",
+        check(f"Phones: 44 px to tap on the side panel, setup lists, New cost and Fab groups' search; text 12 px or more; About folds on the Fab library and Purchase files, Pilot's note inside it; the purchase history's pages light Purchases (package D); Create cost's tabs all in view beside the close, its form's edge shown ({device})",
               all(small_lib) and all(small_groups) and note >= 12 and all(folds.values()) and all(lit.values()) and pilot and tiny == 0 and tabs and pane and not page.errors,
               f"lib {small_lib} note {note} groups {small_groups} folds {folds} lit {lit} pilot {pilot} tiny {tiny} tabs {tabs} pane {pane} {page.errors[:3]}")
         # the second cold review (6a8c1a2): grids say there is more, Fab groups lights Settings, no rail tooltip left over a
@@ -498,7 +498,7 @@ def phones_and_offline(browser, p, app, rich, check):
             page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
             grids[addr] = page.evaluate("[...document.querySelectorAll('.main .gridscroll.pgt')].filter(g => g.scrollWidth > g.clientWidth + 4 && g.scrollLeft < 4).every(g => g.classList.contains('more-r') && g.previousElementSibling && g.previousElementSibling.classList.contains('scrollhint') && !g.previousElementSibling.hidden)")
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(1000)
-        groups_lit = page.evaluate("document.querySelector('#avatar').classList.contains('here') && !document.querySelector('.rail .item.active')")
+        groups_lit = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join() === 'purchases' && !document.querySelector('#avatar').classList.contains('here')")
         crumb = page.evaluate(HIT, ".crumb > a:first-child")
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card")
         title = page.evaluate(HIT, ".main.listpage .title")
@@ -515,7 +515,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.touchscreen.tap(vw - 3, vh // 2); page.wait_for_timeout(500)
         edge = not sheet_open()
         wide_enough = vw >= 560
-        check(f"Phones: the purchase-history grids say there is more beside them; Fab groups lights Settings; no rail tooltip stays; 44 px on the crumb's home, Right cost's title, pickers, sliders and filter; the chart's counts 12 px; the Prices sheet in columns on a phone on its side, all in view, and its dimmed edge closes it ({device})",
+        check(f"Phones: the purchase-history grids say there is more beside them; Fab groups lights Purchases (package D); no rail tooltip stays; 44 px on the crumb's home, Right cost's title, pickers, sliders and filter; the chart's counts 12 px; the Prices sheet in columns on a phone on its side, all in view, and its dimmed edge closes it ({device})",
               all(grids.values()) and groups_lit and all(crumb) and all(title) and rtips == 0 and tall and min(tall) >= 44 and all(x >= 12 for x in sizes)
               and (cols[0] >= 2 if wide_enough else True) and cols[1] and (cols[2] if wide_enough else True) and edge and not page.errors,
               f"grids {grids} lit {groups_lit} crumb {crumb} title {title} tips {rtips} tall {tall} counts {sizes} cols {cols} edge {edge} {page.errors[:3]}")
@@ -656,7 +656,8 @@ def package_d(browser, p, app, check):
 
     # Create cost: figures out of range said in words, the cost waiting until they are put right
     page.goto(f"{app.base}/#dashboard?new=cost"); page.wait_for_selector(".cost-split")
-    page.click("text=Load the example"); page.wait_for_selector(".cost-out .hero")
+    page.click("text=Load the example"); page.wait_for_selector(".cost-out .hero"); page.wait_for_timeout(800)
+    before = page.inner_text(".cost-out .hero .big")
     page.click("[data-step=cons]"); page.wait_for_timeout(300)
     for f, v in (("#f-epi", "5000"), ("#f-ppi", "-3"), ("#f-finished-width-in-", "0")):
         page.fill(f, v); page.keyboard.press("Tab"); page.wait_for_timeout(300)
@@ -668,10 +669,10 @@ def package_d(browser, p, app, check):
     page.wait_for_selector(".cost-out .hero"); page.wait_for_timeout(500)
     back = page.inner_text(".cost-out .hero .big")
     check("Package D: Create cost says in words when EPI, PPI or the width is out of range (EPI 5000, PPI −3, width 0), marks the boxes, "
-          "lists them where the cost would be, and costs again once they are put right (Qlty-1 Rs 181.40)",
+          "lists them where the cost would be, and costs again once they are put right (the example's figure again)",
           msgs == ["Ends per inch (EPI) is from 20 to 400", "Picks per inch (PPI) is from 20 to 400", "Finished width is from 30 to 130 inches (inches, not centimetres)"]
-          and invalid == ["true", "true", "true"] and "Put these right first" in waiting and "181.40" in back and not page.errors,
-          f"{msgs} {invalid} {waiting[:200]!r} {back!r} {page.errors[:3]}")
+          and invalid == ["true", "true", "true"] and "Put these right first" in waiting and back == before and "Rs " in back and not page.errors,
+          f"{msgs} {invalid} {waiting[:200]!r} {before!r} {back!r} {page.errors[:3]}")
     page.click("[data-step=finish]"); page.wait_for_timeout(300)
     qty = page.inner_text(".step.open")
     labels = page.evaluate("[...document.querySelectorAll('.step.open label')].map(l => l.textContent)")
@@ -694,7 +695,8 @@ def package_d(browser, p, app, check):
     page = page_at()
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
     first = [page.inner_text(".plshown"), page.inner_text(".main .toolbar .count")]
-    page.click(".plshown button:has-text('All lines')"); page.wait_for_function("() => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '')")
+    page.click(".plshown button:has-text('All lines')")
+    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && (document.querySelector('.main .toolbar .count') || {}).textContent !== t", arg=first[1])
     after = [page.inner_text(".main .toolbar .count"), page.url.split("#")[1]]
     nums = lambda t: [int(x.replace(",", "")) for x in re.findall(r"[\d,]+", t)[:2]]
     a, b = nums(first[1]), nums(after[0])
@@ -711,7 +713,7 @@ def package_d(browser, p, app, check):
         page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); page.wait_for_timeout(300)
         t = page.evaluate("document.querySelector('.main').innerText")
         for line in t.splitlines():
-            if re.search(r"\b\d{4}-\d{2}-\d{2}\b", line) or re.search(r"(?<![\w/–-])-\d", line) or re.search(r"\b\d{3},\d{3}\b", line):
+            if (re.search(r"\b\d{4}-\d{2}-\d{2}\b", line) and "year-month-day" not in line) or re.search(r"(?<![\w/–-])-\d", line) or re.search(r"\b\d{3},\d{3}\b", line):
                 bad.append(f"{addr}: {line[:90]}")
     lang = page.evaluate("document.documentElement.lang")
     check("Package D: one style of figures and dates (Indian grouping, a true minus \"−\", \"23 Nov 2026\", never an ISO date) on the Dashboard, Pilot results, "

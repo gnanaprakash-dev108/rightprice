@@ -132,7 +132,7 @@ window.RP = (function () {
   function cellText(col, v) {
     if (blank(v)) return "";
     if (typeof v === "number") {
-      if (PCT_COLS.test(col)) return pct(v, 0);
+      if (PCT_COLS.test(col)) return pct(v, 1);
       if (/year|ne\b|count|code/i.test(col) && Number.isInteger(v)) return String(v);
       if (/Rs\/m\b|Rs a metre|Rs per metre/i.test(col)) return fmt(v, 2);
       if (/%/.test(col)) return fmt(v, 1);
