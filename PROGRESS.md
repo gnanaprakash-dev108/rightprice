@@ -752,7 +752,7 @@ prices, Cotton prices, Bring in prices, Rate tables, Mill rate card, Settings, P
    applied without the owner's word.
 6. Merge when the pull request's "checks" job passes; then confirm the deploy run is green. If the
    live site goes down, revert the merge (or set the Azure app setting `RIGHTPRICE_UI` = `classic`).
-7. After building screens, run a cold review ("elephant and goldfish"): a fresh reviewer that has
+7. After building screens, run a cold review ("elephant and goldfish", the project skill `/elephant-goldfish` in `.claude/skills/`): a fresh reviewer that has
    not seen the code uses the running app and reports what would trip up or mislead a buyer. Fix
    what it finds before, or straight after, merging. Eight rounds so far (two on the fixes of the sixth); each found real problems.
 8. The live server keeps its own rate master in `/home/rightprice-data`. New tables reach it only
