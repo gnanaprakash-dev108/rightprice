@@ -52,7 +52,9 @@ function pageOk() { if (!RPA.me || shutOut()) return false; const need = pageNee
 function noPage(main) {
   $("#selbar").hidden = true;
   if (!RPA.me) return fill(main, h("div", { class: "empty ua-nopage" }, RPA.retrying
-    ? [h("b", {}, "The database is slow or unreachable"), h("p", {}, "RightPrice is trying again every few seconds; this page opens by itself when it answers.")]
+    ? (navigator.onLine === false          // no connection at all (package C): not the database's fault
+      ? [h("b", {}, "You're offline"), h("p", {}, "This page has not been kept on this phone or computer yet. It opens by itself when you're back online.")]
+      : [h("b", {}, "The database is slow or unreachable"), h("p", {}, "RightPrice is trying again every few seconds; this page opens by itself when it answers.")])
     : "Loading…"));
   if (shutOut()) {
     const me = RPA.me, k = me.why_kind;

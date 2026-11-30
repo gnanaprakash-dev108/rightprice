@@ -64,6 +64,19 @@ Compare and Negotiation pack as tabs in a popup. Light or dark, and settings, ar
 icon. The left panel floats and folds to icons; its arrow opens it to icons with their names. On a
 phone, "Add to Home screen" in the browser gives it its own icon and a full-screen view.
 
+**On a phone and offline (30 Nov 2026).** A service worker (`web/sw.js`, registered by `web/offline.js` with the
+deployed version, so a deploy replaces it and clears its caches) keeps the app and the last answers seen: with no
+connection the app still opens, shows the data last seen with "You're offline – showing data from <time>" and Retry,
+and anything that would change data says it needs a connection. It never keeps anything but GET answers of this site
+(not /mcp, sign-in, downloads, uploads or anything sent with an Authorization header), and the kept answers are
+deleted when another person signs in on that browser and at Log out. Manrope is served by the app (`web/fonts/`, OFL).
+On a phone (`web/phone.css`, `web/phone.js`; under 700 px wide or under 500 px high, the same as Right cost's cards): the side panel folds after a page is picked or at a tap beside it and
+its menus are a sheet across the screen; the Dashboard's and Prices pages' heading scrolls away, their tabs a
+drop-down; long explanations fold behind "About this page" and Purchase lines' filters behind "Filters (n)"; big
+figures in tiles are said short (Rs 52.1 lakh, Rs 28.6 cr; a tap shows the full figure); "Rs" never parts from its
+figure; things to tap are 44 px on a touch screen; the price popup keeps its heading and × in view, shows a point's
+value on a tap and says how many purchases a pile of points holds ("×9"), and closes when the address changes.
+
 Each page is its own file in `web/pages/` (with its stylesheet where it has one), loaded by the shell
 (`web/rightcost.html`). A page registers itself with one call, `RP.page("<address>", { title, section },
 render)`, and one line in `rightcost.html` loads it; `web/pages/common.js` says how, and holds what the pages
