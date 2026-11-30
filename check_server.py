@@ -4049,7 +4049,7 @@ def assistant_checks():
                   "intake_add_dated_rates": "POST /api/intake/add-dated", "upload_to_fabric_list": "POST /api/list/upload",
                   "add_fabric_to_list": "POST /api/list/add", "remove_fabric_list_rows": "POST /api/list/remove",
                   "upload_mill_cost_sheet": "POST /api/costsheet/upload", "remove_mill_cost_sheet_rows": "POST /api/costsheet/remove",
-                  "apply_cost_sheet_drafts": "POST /api/costsheet/apply", "mark_alerts_seen": "POST /api/alerts/seen", "set_fabric_status": "POST /api/item-status",
+                  "apply_cost_sheet_drafts": "POST /api/costsheet/apply", "mark_alerts_seen": "POST /api/alerts/seen", "set_fabric_status": "POST /api/item-status", "set_trust_settings": "POST /api/app-settings",
                   "draft_message_to_mill": "POST /api/draft", "remove_tracker_step": "POST /api/negotiations/remove",
                   "add_person": "POST /api/users/add", "change_person": "POST /api/users/change",
                   "change_role_permissions": "POST /api/users/permissions",
@@ -4639,6 +4639,14 @@ def assistant_checks():
         check(tag + "set_fabric_status sets a fabric's status and remarks for everyone, recorded as \"AI assistant\"; a status not on the list or an unknown fabric is refused",
               st1.get("done") == "changed" and st_web.get("status") == "To negotiate" and st_web.get("by") == AI and "is not a status" in st_bad.get("error", "")
               and "No fabric" in st_none.get("error", ""), f"{st1} {st_web} {st_bad}"[:300])
+        # the trust flag's thresholds (UI package B, second round): changed through the tool as the settings page changes them
+        ts1 = call("set_trust_settings", values={"trust_gap_pct": 45})
+        ts_web = {x["name"]: x for x in web("GET", "/api/app-settings").json()["settings"]}
+        ts_bad = call("set_trust_settings", values={"trust_gap_pct": -1})
+        call("set_trust_settings", values={"trust_gap_pct": 30})
+        check(tag + "set_trust_settings changes a \"Tool unsure\" threshold as the settings page does, recorded as \"AI assistant\"; a value out of its limits is refused",
+              ts1.get("now", {}).get("trust_gap_pct") == 45.0 and ts_web["trust_gap_pct"]["value"] == 45.0 and ts_web["trust_gap_pct"]["by"] == AI
+              and "trust_gap_pct" in ts_bad.get("error", ""), f"{ts1} {ts_bad}"[:300])
 
         # a negotiation step removed, whoever recorded it
         key3 = f"Fabric list|{fw_['id']}"
