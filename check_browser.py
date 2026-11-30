@@ -457,7 +457,9 @@ def phones_and_offline(browser, p, app, rich, check):
         for menu in ("#avatar", '.rail .item[data-id="prices"]'):
             page.tap(menu); page.wait_for_timeout(400)
             fly = page.locator("#flyout").bounding_box()
-            spots = [("left", fly["x"] - 4, fly["y"] + fly["height"] / 2)]
+            item = page.locator('.rail .item[data-id="prices"]').bounding_box()
+            # left of the sheet, at its middle and level with the panel's Prices item (where Chromium may move the click onto it)
+            spots = [("left", fly["x"] - 4, fly["y"] + fly["height"] / 2), ("left, by Prices", 4, item["y"] + item["height"] / 2)]
             if vh - (fly["y"] + fly["height"]) >= 6: spots.append(("below", fly["x"] + fly["width"] / 2, fly["y"] + fly["height"] + 4))
             for side, sx, sy in spots:
                 if not sheet_open(): page.tap(menu); page.wait_for_timeout(400)
@@ -472,7 +474,7 @@ def phones_and_offline(browser, p, app, rich, check):
                 aimed = [sheet_open(), is_open(), page.url.split("#")[1], page.locator(".scrim").count()]
                 strip.append((menu[:7], side, real, aimed))
             if sheet_open(): page.tap("#flyout .flyx"); page.wait_for_timeout(400)
-        check(f"Phones: a tap on the dimmed strip a few px outside the sheet (its left edge, and below it) folds the sheet and opens nothing, even when the touch lands on the sheet's own links ({device})",
+        check(f"Phones: a tap on the dimmed strip a few px outside the sheet (its left edge, beside the panel's Prices, and below it) folds the sheet and opens nothing, even when the touch lands on the sheet's own links or the click is moved onto the panel ({device})",
               len(strip) >= 2 and (device != "iPhone SE" or any(s[1] == "below" for s in strip))
               and all(r == [False, False, "rightcost", 0] and a == [False, False, "rightcost", 0] for _, _, r, a in strip) and not page.errors,
               f"{strip} {page.errors[:3]}")

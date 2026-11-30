@@ -136,6 +136,10 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   from their letters), and a count tries eight places round its pile, else the one that covers least.
 - Left as it is: the Log's "(not signed in)" locally (no sign-in here). Checks: `check_browser.py` "Package B, third
   review" and the phone Back check.
+- **Found by the new strip check on a phone on its side** (now branch claude/sleepy-dirac-dknzrp-uiB2, after pull request 41
+  merged package B): a tap on the dimmed strip just left of the Prices sheet folded it, but Chromium's touch adjustment
+  moved the tap's click onto the side panel's Prices item 2 px away, which the swallowing let through, so the sheet opened
+  again. The click of a tap beside is now swallowed wherever it lands; a new tap on the panel clears it (phones only).
 
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
 
