@@ -74,7 +74,7 @@ On a phone (`web/phone.css`, `web/phone.js`; under 700 px wide or under 500 px h
 (30 Nov 2026, as GP's Mailhub app) the side panel is a bar of tabs at the foot of the screen (Home, Right cost, New cost,
 Prices, Account; the purchase history is in the Account sheet), clear of the iPhone's home bar; the Prices and Account menus,
 Right cost's Sort and filter and every ⋮ menu are one bottom sheet (handle, title, ×, Back closes only the sheet); Right cost
-shows compact three-line rows (⋮ > Compact rows / Detailed cards, kept in the browser); the Dashboard's and Prices pages' heading scrolls away, their tabs a
+shows compact three-line rows (⋮ > Rows: Compact, Detailed or Table, kept in the browser); the Dashboard's and Prices pages' heading scrolls away, their tabs a
 drop-down; long explanations fold behind "About this page" and Purchase lines' filters behind "Filters (n)"; big
 figures in tiles are said short (Rs 52.1 lakh, Rs 28.6 cr; a tap shows the full figure); "Rs" never parts from its
 figure; things to tap are 44 px on a touch screen; the price popup keeps its heading and × in view, shows a point's
