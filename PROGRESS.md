@@ -253,6 +253,41 @@ GP's answer S6-2 today's should-cost follows a fibre's scope where it holds a pr
   2027; scope 2's API fetch goes through Bring in prices (its address is noted in Settings, not pre-filled there); the
   market file and the rate master's cotton are read again only when someone presses Read.
 
+### UI package A: Right cost made readable (30 Nov, branch claude/sleepy-dirac-dknzrp-uiA)
+
+From two cold UI reviews of the running app on GP's real data (114k purchase lines). **No costing number changed; the side
+panel (GP's commit a5b9229) is untouched**: its rules in `web/rightcost.css` and its code in `web/rightcost.js` are as they
+were (the new CSS is appended at the end of the file and reaches only Right cost's list, cards, toolbar and Suppliers tab).
+- **Columns, money first.** CONFIG's column order is the default: Fabric code, Supplier, Paid (Quoted on the fabric list;
+  "Paid or quoted" on all costings) Rs/m, Should-cost Rs/m, Gap %, Gap Rs, Verdict: against range, Metres, Description,
+  then the rest. The select box, the code and the supplier are frozen (the Image column is no longer frozen, and is hidden
+  at first). A column empty for every row in view (all filtered rows, not just the 100 drawn) is hidden until ticked under
+  Columns, where it says "(empty here)"; the editable Status and Remarks never hide themselves. Headers wrap onto two lines.
+  A saved column order or a hidden column is kept (the frozen columns lead a saved order; the keys `rc-colOrder`,
+  `rc-colHidden`, `rc-colWidth` are as before, plus `rc-colShown` for a column ticked while empty); Columns > "Reset to
+  default". The column ids did not change. The sort and filter labels follow the headers ("Gap Rs (to should-cost)").
+- **Phones (under 600 px; 600 to 900 px is as before).** Cards are the first view (kept apart from the desktop's choice,
+  `rc-viewPhone`): code, supplier and description, Paid, Should-cost, the gap (% and Rs) and the verdict with its usual
+  range. The toolbar is one row: the search and "Sort and filter" (a sheet with the view, how the search matches, the saved
+  search, the sort and its order, and Filters); the count goes below it; Columns is in the ⋮ menu (on the desktop too, in
+  the list). The whole page scrolls (the title and tabs go off the top); the list freezes only the code, never shows Image,
+  and its header row is a table of its own pinned at the top of the screen and moved sideways with the rows (sticky
+  needs `.main` and the grid to clip, not hide, what overflows). More rows come in as the page nears its end.
+- **Suppliers tab.** Its own columns, each with a header (the list button's is "In the list", the button "Its fabrics"),
+  wrapping on two lines; names have room (230 px at least, wrapping) and the ZLOI note sits under the name, whole. Its
+  sort control offers exactly its columns (no "Above should-cost, Rs"), and a header sorts too. On a phone a card per
+  supplier: name, fabrics and metres, average paid against should-cost with the gap, Push and the unsure counts.
+- **Figures never wrap mid-figure** in these tables and cards (`white-space: nowrap` on every figure).
+- **Checked:** `check_browser.py` gained section 1b (money-first columns, Paid and Should-cost in view at 1280 x 800, the
+  frozen columns after scrolling right, no header cut, no empty column shown, a ticked column and a saved order kept and
+  reset; the Suppliers tab's headers and sort; on an iPhone SE, iPhone 13 and Pixel 7: cards, the one-row toolbar, the
+  list's frozen code, Columns in the menu, the page scrolling with the header row pinned, supplier cards, nothing
+  sideways); at 390 px its Right cost check now expects cards, and the stage 2 walk picks the list through Sort and filter.
+  By eye with Playwright on a copy of GP's database at 1280, 1440 and 1920 and on the three phones. **Not yet seen by
+  GP or a cold reviewer** (rule 7).
+- **Left for later packages:** the side panel on phones (it takes 64 px of an iPhone SE's 320); dragging columns to reorder
+  does not work by touch (as before); the page's title area on a phone is still tall (it now scrolls away).
+
 ### Where things stand
 
 - **28 Nov, early morning (UTC): where everything stands. Start here.**
