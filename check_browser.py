@@ -81,7 +81,9 @@ POPUP_TABS = [("cost", "Create cost"), ("bulk", "Bulk upload"), ("compare", "Com
 THEME = {"light": ("rgb(246, 244, 238)", "rgb(29, 37, 33)", "rgb(255, 255, 255)"), "dark": ("rgb(15, 21, 19)", "rgb(232, 237, 233)", "rgb(22, 30, 27)")}
 # the browser may be offline from the web font; that is not a fault of the app
 IGNORE = ("fonts.googleapis.com", "fonts.gstatic.com")
-DRAWN = """sel => { const r = document.querySelector(sel); return !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0 }"""
+DRAWN = """sel => { const r = document.querySelector(sel); return !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0 && !r.querySelector('.skelpage') }"""          # a page's grey outline (package E) is not the page
+# package A's cards on a phone are "Detailed" since package E (the compact rows are the first view): its checks ask for them
+DETAILED = """try { localStorage.setItem('rc-density', '"detailed"'); } catch (e) {}"""
 # how far anything reaches past what can be seen or scrolled to, with where: the document or the page's own box scrolling
 # sideways; the box, or what holds it, past the screen's edge (the shell would cut it off); a part of the page cut off by
 # something that hides what overflows it (a part that scrolls, or ends in "...", is reachable)
@@ -128,6 +130,15 @@ CARDS = """() => { const cs = [...document.querySelectorAll('.cards .card')].sli
   return { labels: cs.map(c => [...[...c.querySelectorAll('.mv small')].map(s => s.textContent), !!c.querySelector('.fig.range') || working]),
     broken: [...document.querySelectorAll('.mv b, .grid td.n, .suptab td.n')].filter(b => b.getBoundingClientRect().height > parseFloat(getComputedStyle(b).fontSize) * 2.4 && b.tagName === 'B').length,
     inside: cs.every(c => c.getBoundingClientRect().right <= innerWidth) } }"""
+# a phone's compact rows (package E): each row's three lines, its labels, its verdict and trust, figures whole, inside the screen
+CROWS = """() => { const rs = [...document.querySelectorAll('.crows .crow')].slice(0, 30), working = !!document.querySelector('.chips .working');
+  const bad = rs.map(r => { const c2 = [...r.querySelectorAll('.c2 .cf small')].map(s => s.textContent.trim()), box = r.getBoundingClientRect();
+      const ok = !!r.querySelector('.c1 .ccode') && ['Paid', 'Quoted'].includes(c2[0]) && c2[1] === 'Should' && (c2[2] === 'Gap' || !r.querySelector('.cf.gap'))
+        && (!!r.querySelector('.c3 .pill') || working || /Duplicate of/.test(r.textContent)) && box.right <= innerWidth && box.left >= 0
+        && [...r.querySelectorAll('.cf b, .cf')].every(b => b.getBoundingClientRect().height < parseFloat(getComputedStyle(b).fontSize) * 2.2);
+      return ok ? null : r.textContent.slice(0, 80); }).filter(Boolean);
+  return { ok: rs.length > 0 && !bad.length, bad: bad.slice(0, 3), n: rs.length,
+    heights: rs.slice(0, 6).map(r => Math.round(r.getBoundingClientRect().height)) } }"""
 # Right cost's list: the columns in order, which are frozen, any header cut short, where Paid and Should-cost sit, and a
 # column shown though empty for every row in view (its cells all blank)
 GRID = """() => { const t = document.querySelector('.gridscroll'), heads = [...document.querySelectorAll('.grid thead th')], cols = heads.map(x => x.dataset.col || '');
@@ -386,26 +397,23 @@ def phones_and_offline(browser, p, app, rich, check):
         page.set_default_timeout(60000)
         return page
 
-    # the side panel on a phone
+    # the side panel on a phone: since package E a bar of tabs at the foot of the screen (Mailhub's), its menus bottom sheets
     page = phone()
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
-    is_open = lambda: page.evaluate("document.body.classList.contains('rail-open')")
-    page.click("#railToggle"); page.wait_for_timeout(300); opened = is_open()
-    page.mouse.click(300, 500); page.wait_for_timeout(300); outside = not is_open()
-    page.click("#railToggle"); page.wait_for_timeout(300)
+    sheet_up = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
     page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
     box = page.locator("#flyout").bounding_box()
     tall = page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(e => e.getBoundingClientRect().height)")
     page.click("#flyout .lnk >> text=Yarn prices"); page.wait_for_timeout(600)
-    picked = not is_open() and page.evaluate("document.querySelector('#flyout').hidden") and page.url.endswith("#yarn")
+    picked = not sheet_up() and page.url.endswith("#yarn")
     lit = {}
     for addr in ("purchase-lines", "fab-library", "dashboard"):
         page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(500)
-        lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id)")
-    check("Phones: the side panel opens over the page and folds at a tap beside it and once a page is picked; Prices is a sheet inside the screen, 44 px to tap; Purchase lines and the Fab library light no item",
-          opened and outside and picked and box["x"] >= 0 and box["x"] + box["width"] <= 320 and min(tall) >= 44
-          and lit == {"purchase-lines": [], "fab-library": [], "dashboard": ["home"]} and not page.errors,
-          f"open {opened}, outside {outside}, picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
+        lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].filter(b => b.offsetParent).map(b => b.dataset.id)")
+    check("Phones: Prices opens a sheet from the bottom edge across the screen, 52 px rows, and folds once a page is picked; Purchase lines and the Fab library light Account on the bar",
+          picked and box["x"] == 0 and box["width"] == 320 and abs(box["y"] + box["height"] - 568) <= 1 and min(tall) >= 52
+          and lit == {"purchase-lines": ["account"], "fab-library": ["account"], "dashboard": ["home"]} and not page.errors,
+          f"picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
 
     # the price popup on a phone: its heading stays, its close is 44 px, it closes with the address
     page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})")
@@ -428,37 +436,38 @@ def phones_and_offline(browser, p, app, rich, check):
     for device in ("iPhone SE", "iPhone 13 landscape"):
         page = phone(device)
         vw, vh = page.viewport_size["width"], page.viewport_size["height"]
-        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".cards .card")
-        is_open = lambda: page.evaluate("document.body.classList.contains('rail-open')")
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
+        is_open = lambda: page.evaluate("document.body.classList.contains('rail-open')")          # never, since package E: the bar does not open
         sheet_open = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
-        card = page.locator(".cards .card").first.bounding_box()
-        page.tap("#railToggle"); page.wait_for_timeout(300)
-        page.touchscreen.tap(vw - 24, card["y"] + 30); page.wait_for_timeout(700)
-        through = [is_open(), page.url.split("#")[1]]
+        acct = '.rail .item[data-id="account"]'
+        # a tap on the dimmed page above the sheet folds it and opens nothing beneath (a row lies there)
+        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        fly = page.locator("#flyout").bounding_box()
+        page.touchscreen.tap(vw - 24, max(4, fly["y"] / 2)); page.wait_for_timeout(700)
+        through = [sheet_open(), page.url.split("#")[1]]
         page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
         x = page.locator("#flyout .flyx").bounding_box()
         page.tap("#flyout .flyx"); page.wait_for_timeout(500)
         by_x = [sheet_open(), page.url.split("#")[1]]
         page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
         page.go_back(); page.wait_for_timeout(600)
-        by_back = [sheet_open(), page.url.split("#")[1], page.locator(".cards .card").count() > 0]
-        page.tap("#avatar"); page.wait_for_timeout(400)
-        lit_menu = page.evaluate("document.querySelector('#avatar').classList.contains('here') && !document.querySelector('.rail .item.active')")
+        by_back = [sheet_open(), page.url.split("#")[1], page.locator(".crows .crow").count() > 0]
+        page.tap(acct); page.wait_for_timeout(400)
+        lit_menu = page.evaluate("document.querySelector('.rail .item[data-id=account]').classList.contains('active') && document.querySelectorAll('.rail .item.active').length === 1")
         fly = page.locator("#flyout").bounding_box()
-        page.touchscreen.tap(vw // 2, fly["y"] - 12 if fly["y"] > 30 else vh - 3); page.wait_for_timeout(700)
+        page.touchscreen.tap(vw // 2, max(4, fly["y"] - 12)); page.wait_for_timeout(700)
         beside = [sheet_open(), page.url.split("#")[1]]
-        check(f"Phones: a tap beside the open side panel or its sheet folds it and opens nothing beneath; the sheet has a 44 px close and Back closes it, staying on the page; the account's menu lights Settings ({device})",
+        check(f"Phones: a tap above a bottom sheet folds it and opens nothing beneath; the sheet has a 44 px close and Back closes it, staying on the page; Account is lit while its sheet is open ({device})",
               through == [False, "rightcost"] and x and x["width"] >= 44 and x["height"] >= 44 and by_x == [False, "rightcost"]
               and by_back == [False, "rightcost", True] and lit_menu and beside == [False, "rightcost"] and not page.errors,
               f"through {through} close {x} by× {by_x} back {by_back} lit {lit_menu} beside {beside} {page.errors[:3]}")
-        # the dimmed strip a few px outside the sheet (its left edge, and below it): decided by where the finger is, so a
-        # touch Chromium retargets onto the sheet still folds it, and nothing beneath opens, whatever lies there
+        # the dimmed strip a few px outside the sheet (above it): decided by where the finger is, so a touch Chromium
+        # retargets onto the sheet still folds it, and nothing beneath opens, whatever lies there
         strip = []
-        for menu in ("#avatar", '.rail .item[data-id="prices"]'):
+        for menu in (acct, '.rail .item[data-id="prices"]'):
             page.tap(menu); page.wait_for_timeout(400)
             fly = page.locator("#flyout").bounding_box()
-            spots = [("left", fly["x"] - 4, fly["y"] + fly["height"] / 2)]
-            if vh - (fly["y"] + fly["height"]) >= 6: spots.append(("below", fly["x"] + fly["width"] / 2, fly["y"] + fly["height"] + 4))
+            spots = [("above", fly["x"] + fly["width"] / 2, fly["y"] - 4), ("above, at the edge", 4, fly["y"] - 4)]
             for side, sx, sy in spots:
                 if not sheet_open(): page.tap(menu); page.wait_for_timeout(400)
                 page.touchscreen.tap(sx, sy); page.wait_for_timeout(700)
@@ -469,15 +478,14 @@ def phones_and_offline(browser, p, app, rich, check):
                     t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }));
                     t.click(); }""", [sx, sy]); page.wait_for_timeout(700)
                 aimed = [sheet_open(), is_open(), page.url.split("#")[1], page.locator(".scrim").count()]
-                strip.append((menu[:7], side, real, aimed))
+                strip.append((menu[-12:], side, real, aimed))
             if sheet_open(): page.tap("#flyout .flyx"); page.wait_for_timeout(400)
-        check(f"Phones: a tap on the dimmed strip a few px outside the sheet (its left edge, and below it) folds the sheet and opens nothing, even when the touch lands on the sheet's own links ({device})",
-              len(strip) >= 2 and (device != "iPhone SE" or any(s[1] == "below" for s in strip))
-              and all(r == [False, False, "rightcost", 0] and a == [False, False, "rightcost", 0] for _, _, r, a in strip) and not page.errors,
+        check(f"Phones: a tap on the dimmed strip a few px above the sheet folds the sheet and opens nothing, even when the touch lands on the sheet's own links ({device})",
+              len(strip) >= 4 and all(r == [False, False, "rightcost", 0] and a == [False, False, "rightcost", 0] for _, _, r, a in strip) and not page.errors,
               f"{strip} {page.errors[:3]}")
         # the price popup: a step in the history
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
         page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})"); page.wait_for_selector(".pdialog .pchart svg")
         counts = page.evaluate("""() => { const out = []; for (const s of document.querySelectorAll('.pdialog .pchart svg')) { const sb = s.getBoundingClientRect(), ml = [...s.querySelectorAll('.mlabel')].map(e => e.getBoundingClientRect());
             for (const e of s.querySelectorAll('.pcount')) { const q = e.getBoundingClientRect(); out.push(q.left >= sb.left - .5 && q.right <= sb.right + .5 && !ml.some(m => q.left < m.right && q.right > m.left && q.top < m.bottom && q.bottom > m.top)); } } return out; }""")
@@ -495,7 +503,7 @@ def phones_and_offline(browser, p, app, rich, check):
               f"back {back1} closed {closed} then {back2} counts {counts} hits {hits} hint {hint} {page.errors[:3]}")
         # touch areas, small text, folds, the account's pages lit, Create cost's tabs and form
         page.goto(f"{app.base}/?at={time.time()}#lib/Payment terms"); page.wait_for_selector(".main .btn")
-        small_lib = page.evaluate(HIT, ".main .btn, .fab, #railToggle, .rail .item, #avatar")
+        small_lib = page.evaluate(HIT, ".main .btn, .fab, #railToggle, .rail .item, #avatar")          # the hidden ones are left out
         note = page.evaluate("Math.min(...[...document.querySelectorAll('.main p')].map(p => parseFloat(getComputedStyle(p).fontSize)))")
         page.evaluate("location.hash = '#groups'"); page.wait_for_selector(".main input.search")
         small_groups = page.evaluate(HIT, ".main .btn, .main input.search")
@@ -503,7 +511,7 @@ def phones_and_offline(browser, p, app, rich, check):
         for addr in ("fab-library", "purchase-files", "purchase-lines"):
             page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
             folds[addr] = page.locator(".about-btn").count()
-            lit[addr] = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
+            lit[addr] = page.evaluate("document.querySelector('.rail .item[data-id=account]').classList.contains('active')")
         page.evaluate("location.hash = '#pilot'"); page.wait_for_timeout(2500)
         pilot = page.evaluate("[...document.querySelectorAll('.pg .notice')].filter(n => n.offsetParent && n.textContent.length > 200).length === 0")          # no long note outside the fold
         page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(1500)
@@ -522,9 +530,9 @@ def phones_and_offline(browser, p, app, rich, check):
             page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
             grids[addr] = page.evaluate("[...document.querySelectorAll('.main .gridscroll.pgt')].filter(g => g.scrollWidth > g.clientWidth + 4 && g.scrollLeft < 4).every(g => g.classList.contains('more-r') && g.previousElementSibling && g.previousElementSibling.classList.contains('scrollhint') && !g.previousElementSibling.hidden)")
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(1000)
-        groups_lit = page.evaluate("document.querySelector('#avatar').classList.contains('here') && !document.querySelector('.rail .item.active')")
+        groups_lit = page.evaluate("document.querySelector('.rail .item[data-id=account]').classList.contains('active') && document.querySelectorAll('.rail .item.active').length === 1")
         crumb = page.evaluate(HIT, ".crumb > a:first-child")
-        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
         title = page.evaluate(HIT, ".main.listpage .title")
         page.tap('.rail .item[data-id="home"]'); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(800)
         rtips = page.evaluate("[...document.querySelectorAll('.rail .rtip')].filter(t => getComputedStyle(t).display !== 'none').length")
@@ -536,7 +544,8 @@ def phones_and_offline(browser, p, app, rich, check):
         page.go_back(); page.wait_for_timeout(500)
         page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
         cols = page.evaluate("(() => { const f = document.querySelector('#flyout'), l = [...f.querySelectorAll('.lnk')]; return [new Set(l.map(x => Math.round(x.getBoundingClientRect().left))).size, f.scrollWidth <= f.clientWidth + 1, l.every(x => { const q = x.getBoundingClientRect(); return q.bottom <= innerHeight && q.right <= innerWidth; })]; })()")
-        page.touchscreen.tap(vw - 3, vh // 2); page.wait_for_timeout(500)
+        fly = page.locator("#flyout").bounding_box()
+        page.touchscreen.tap(vw - 3, max(3, fly["y"] / 2)); page.wait_for_timeout(500)
         edge = not sheet_open()
         wide_enough = vw >= 560
         check(f"Phones: the purchase-history grids say there is more beside them; Fab groups lights Settings; no rail tooltip stays; 44 px on the crumb's home, Right cost's title, pickers, sliders and filter; the chart's counts 12 px; the Prices sheet in columns on a phone on its side, all in view, and its dimmed edge closes it ({device})",
@@ -595,19 +604,19 @@ def phones_and_offline(browser, p, app, rich, check):
     page = phone("iPhone 13")
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
     page.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=60000); page.wait_for_timeout(2500)
-    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card"); page.wait_for_timeout(1500)
+    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(1500)
     page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(1000)
     page.context.set_offline(True)
     page.reload(); page.wait_for_timeout(4000)
     dash = page.inner_text(".main")
-    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card")
-    page.locator(".cards .card .ck").first.tap(); page.wait_for_timeout(500)
-    sel = page.evaluate("(() => { const s = document.querySelector('#selbar').getBoundingClientRect(), o = document.querySelector('#offline').getBoundingClientRect(); return [s.bottom, o.top]; })()")
+    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
+    page.locator(".crows .crow .ck").first.tap(); page.wait_for_timeout(500)
+    sel = page.evaluate("(() => { const s = document.querySelector('#selbar').getBoundingClientRect(), o = document.querySelector('#offline').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect(); return [s.bottom, o.top, o.bottom, r.top]; })()")
     page.evaluate("location.hash = '#users'"); page.wait_for_timeout(3000)
     plain = page.evaluate("document.querySelector('#offline').innerText")
     page.context.set_offline(False)
-    check("Offline: the Dashboard opened first (before the worker) is kept; a page with nothing kept says only \"You're offline\"; Right cost's selection bar sits above the offline line",
-          "not been opened" not in dash and "not been kept" not in dash and sel[0] <= sel[1] and plain.startswith("You're offline") and "showing data" not in plain
+    check("Offline: the Dashboard opened first (before the worker) is kept; a page with nothing kept says only \"You're offline\"; Right cost's selection bar sits above the offline line, and the offline line above the bottom bar",
+          "not been opened" not in dash and "not been kept" not in dash and sel[0] <= sel[1] and sel[2] <= sel[3] and plain.startswith("You're offline") and "showing data" not in plain
           and not [e for e in page.errors if "Failed to load resource" not in e],          # the browser's own lines for requests made offline
           f"dashboard {dash[:120]!r} selection {sel} users {plain!r} {page.errors[:3]}")
     page.context.close()
@@ -621,6 +630,244 @@ def phones_and_offline(browser, p, app, rich, check):
     check("Offline: on a first visit with no connection the page says \"You're offline\", never that the database is slow",
           "You're offline" in said and "database" not in said, said[:120])
     ctx.close()
+
+
+def package_e(browser, p, app, check):
+    """Package E (30 Nov 2026, GP's choice: the phone app follows his Mailhub app). On a phone: the side panel is a bar of tabs
+    at the foot (Home, Right cost, New cost, Prices, Account; 56 px, a 12 px name under each icon, the current one marked,
+    clear of the home bar, never over the page's end); its menus, Sort and filter and the ⋮ menus are one bottom sheet
+    (handle, title, 44 px ×, 52 px rows, at most 90% high, the page held still, Back closing only the sheet); Right cost's
+    rows compact (four or more on an iPhone 13) with a Compact / Detailed switch kept in the browser. Everywhere: page-shaped
+    grey outlines while a page comes, one empty and error state, toasts of about 10 seconds that wait under a finger or the
+    pointer with Undo, and colours System / Light / Dark. On a computer the side panel is as it was (measured)."""
+    def ctx_page(device=None, viewport=None, scheme=None, init=""):
+        conf = dict(p.devices[device]) if device else {"viewport": viewport, "device_scale_factor": 1}
+        conf.pop("default_browser_type", None)
+        if scheme: conf["color_scheme"] = scheme
+        ctx = browser.new_context(**conf, service_workers="block")
+        if init: ctx.add_init_script(init)
+        page = ctx.new_page(); page.errors = []
+        page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) and "Failed to load resource" not in m.text else None)
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.set_default_timeout(60000)
+        return page
+    BAR = """() => { const r = document.querySelector('#rail').getBoundingClientRect(), tabs = [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent);
+      return { rail: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
+        ids: tabs.map(t => t.dataset.id), tall: Math.min(...tabs.map(t => t.getBoundingClientRect().height)), wide: Math.min(...tabs.map(t => t.getBoundingClientRect().width)),
+        font: Math.min(...tabs.map(t => parseFloat(getComputedStyle(t.querySelector('.lbl')).fontSize))),
+        cut: tabs.filter(t => { const l = t.querySelector('.lbl'); return l.scrollWidth > l.clientWidth + 1; }).map(t => t.dataset.id),
+        under: tabs.every(t => { const ic = t.querySelector('.ico').getBoundingClientRect(), l = t.querySelector('.lbl').getBoundingClientRect(); return ic.bottom <= l.top + 1; }),
+        active: tabs.filter(t => t.classList.contains('active')).map(t => t.dataset.id),
+        line: (a => a ? getComputedStyle(a, '::before').height : '')(document.querySelector('#rail .item.active')),
+        margin: parseFloat(getComputedStyle(document.querySelector('.main')).marginLeft),
+        sideways: document.documentElement.scrollWidth - innerWidth,
+        fit: document.querySelector('meta[name=viewport]').content.includes('viewport-fit=cover') } }"""
+    # 1. the bottom bar on four phones; the page's end clear of it
+    for dev in ("iPhone SE", "iPhone 13", "Pixel 7", "iPhone 13 landscape"):
+        page = ctx_page(dev)
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
+        page.wait_for_timeout(500)
+        b = page.evaluate(BAR)
+        page.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
+        end = page.evaluate("(() => { const m = document.querySelector('.main'), kids = [...m.children].filter(e => e.getBoundingClientRect().height); const last = kids[kids.length - 1].getBoundingClientRect(); return [Math.round(last.bottom), Math.round(document.querySelector('#rail').getBoundingClientRect().top)]; })()")
+        page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(800)
+        page.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
+        end2 = page.evaluate("[Math.round(document.querySelector('.pgbox').getBoundingClientRect().bottom), Math.round(document.querySelector('#rail').getBoundingClientRect().top)]")
+        home = page.evaluate("[...document.querySelectorAll('#rail .item.active')].map(t => t.dataset.id)")
+        page.tap('.rail .item[data-id="new"]'); page.wait_for_timeout(800)
+        popup = page.get_attribute(".scrim[data-popup]", "data-tab") if page.locator(".scrim[data-popup]").count() else None
+        page.go_back(); page.wait_for_timeout(600)
+        gone = page.locator(".scrim[data-popup]").count() == 0
+        check(f"Package E, the bottom bar on {dev}: Home, Right cost, New cost, Prices and Account across the foot, each 56 px with its 12 px name under its "
+              f"icon, Right cost then Home marked by a line; the page takes the whole width and its end stays above the bar; New cost opens the popup and Back closes it",
+              b["ids"] == ["home", "costs", "new", "prices", "account"] and b["rail"][0] == 0 and b["rail"][1] == b["w"] and b["rail"][3] == b["h"]
+              and b["tall"] >= 56 and b["wide"] >= 44 and b["font"] >= 12 and not b["cut"] and b["under"] and b["active"] == ["costs"] and b["line"] == "3px"
+              and b["margin"] == 0 and b["sideways"] <= 0 and b["fit"] and end[0] <= end[1] and end2[0] <= end2[1] and home == ["home"] and popup == "cost" and gone
+              and not page.errors, f"{b} end {end} {end2} home {home} popup {popup} gone {gone} {page.errors[:3]}")
+        page.context.close()
+    # an iPad Mini is not a phone: the side panel as on a computer, nothing sideways
+    page = ctx_page("iPad Mini")
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
+    ipad = page.evaluate("[getComputedStyle(document.querySelector('#rail')).flexDirection, !!document.querySelector('#avatar').offsetParent, [...document.querySelectorAll('#rail .item.ponly')].some(t => t.offsetParent), document.documentElement.scrollWidth - innerWidth]")
+    check("Package E: on an iPad Mini the side panel is the computer's (no bottom bar), nothing sideways", ipad == ["column", True, False, 0] and not page.errors, f"{ipad} {page.errors[:3]}")
+    page.context.close()
+
+    # 2. compact rows on an iPhone 13: four or more in view, a tap opens the fabric, the tick its own 44 px; the switch kept
+    page = ctx_page("iPhone 13")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow .ccode"); page.wait_for_timeout(500)
+    rows_ = page.evaluate(CROWS)
+    seen = page.evaluate("(() => { const top = document.querySelector('#rail').getBoundingClientRect().top; return [...document.querySelectorAll('.crows .crow')].filter(r => { const b = r.getBoundingClientRect(); return b.top >= 0 && b.bottom <= top + 1; }).length; })()")
+    ck = page.locator(".crows .crow .ck").first.bounding_box()
+    small = page.evaluate("Math.min(...[...document.querySelectorAll('.crows .crow')].slice(0, 20).flatMap(r => [...r.querySelectorAll('*')]).filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).map(e => parseFloat(getComputedStyle(e).fontSize)))")
+    page.locator(".crows .crow .ck").first.tap(); page.wait_for_timeout(400)
+    ticked = [page.evaluate("state.selection.size"), page.url.split("#")[1]]
+    page.locator(".crows .crow .ck").first.tap(); page.wait_for_timeout(300)
+    code = page.inner_text(".crows .crow .ccode >> nth=1")
+    page.locator(".crows .crow .c2").nth(1).tap(); page.wait_for_selector(".dhead h1")
+    opened = page.url
+    page.go_back(); page.wait_for_selector(".crows .crow")
+    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
+    menu_rows = page.evaluate("[...document.querySelectorAll('.bsheet .menu button')].map(b => [b.textContent.replace('✓', '').trim(), Math.round(b.getBoundingClientRect().height)])")
+    page.tap(".bsheet .menu button:has-text('Detailed cards')"); page.wait_for_selector(".cards .card"); page.wait_for_timeout(300)
+    kept = page.evaluate("localStorage.getItem('rc-density')")
+    page.reload(); page.wait_for_selector(".cards .card, .crows .crow"); page.wait_for_timeout(500)
+    after_reload = page.locator(".cards .card").count() > 0
+    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
+    page.tap(".bsheet .menu button:has-text('Compact rows')"); page.wait_for_selector(".crows .crow")
+    back = page.evaluate("localStorage.getItem('rc-density')")
+    check("Package E, compact rows on an iPhone 13: three lines (code and supplier; Paid, Should, Gap % and Rs; the verdict and Firm or Tool unsure), about 100 px, "
+          "four or more in view above the bar; the tick box 44 px and its own target; a tap on the row opens the fabric; ⋮ offers Compact and Detailed (52 px rows), kept in the browser",
+          rows_["ok"] and all(80 <= h_ <= 125 for h_ in rows_["heights"]) and seen >= 4 and ck["width"] >= 44 and ck["height"] >= 44 and small >= 12
+          and ticked == [1, "rightcost"] and "#item/" in opened and code in opened.replace("%7C", "|") and any(r[0] == "Compact rows" for r in menu_rows) and any(r[0] == "Detailed cards" for r in menu_rows)
+          and min(r[1] for r in menu_rows) >= 52 and kept == '"detailed"' and after_reload and back == '"compact"' and not page.errors,
+          f"{rows_} in view {seen} tick {ck} text {small} ticked {ticked} opened {opened} {code} menu {menu_rows} kept {kept} {after_reload} {back} {page.errors[:3]}")
+
+    # 3. the shared bottom sheet: Sort and filter on the same phone; Back closes only it; a tap above it closes it
+    page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet .bshead h2"); page.wait_for_timeout(400)
+    sh = page.evaluate("""() => { const s = document.querySelector('.bsheet'), r = s.getBoundingClientRect(), x = s.querySelector('.bsx').getBoundingClientRect(), hd = s.querySelector('.bshandle').getBoundingClientRect(), body = s.querySelector('.bsbody');
+        return { title: s.querySelector('.bshead h2').textContent, box: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
+          x: [Math.round(x.width), Math.round(x.height)], handle: [Math.round(hd.width), Math.round(hd.height)], scrolls: getComputedStyle(body).overflowY,
+          held: getComputedStyle(document.documentElement).overflow === 'hidden', dim: getComputedStyle(document.body, '::after').backgroundColor, modal: s.getAttribute('aria-modal'),
+          btns: Math.min(...[...s.querySelectorAll('.bsbody .btn, .bsbody select, .bsfoot .btn')].map(e => e.getBoundingClientRect().height)) } }""")
+    page.go_back(); page.wait_for_timeout(600)
+    by_back = [page.locator(".bsheet").count(), page.url.split("#")[1], page.evaluate("document.documentElement.classList.contains('sheet-open')")]
+    page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(400)          # its slide in done
+    top = page.locator(".bsheet").bounding_box()["y"]
+    page.touchscreen.tap(30, top - 6); page.wait_for_timeout(700)
+    by_tap = [page.locator(".bsheet").count(), page.url.split("#")[1]]
+    page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet")
+    page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
+    by_x = [page.locator(".bsheet").count(), page.url.split("#")[1]]
+    page.go_back(); page.wait_for_timeout(800)
+    left = page.url          # Back after × leaves Right cost (the sheet gave its step back)
+    check("Package E, the shared bottom sheet (Sort and filter, iPhone 13): from the bottom edge across the screen, a handle, its title, a 44 px ×, at most 90% "
+          "high with its own scroll, the page dimmed and held still, 44 px controls; Back closes only the sheet; a tap just above it and × close it",
+          sh["title"] == "Sort and filter" and sh["box"][0] == 0 and sh["box"][1] == sh["w"] and sh["box"][3] == sh["h"] and sh["box"][3] - sh["box"][2] <= 0.9 * sh["h"] + 1
+          and min(sh["x"]) >= 44 and sh["handle"] == [36, 4] and sh["scrolls"] == "auto" and sh["held"] and sh["dim"] not in ("", "rgba(0, 0, 0, 0)") and sh["modal"] == "true"
+          and sh["btns"] >= 44 and by_back == [0, "rightcost", False] and by_tap == [0, "rightcost"] and by_x == [0, "rightcost"] and "#rightcost" not in left and not page.errors,
+          f"{sh} back {by_back} tap {by_tap} × {by_x} then {left} {page.errors[:3]}")
+    page.context.close()
+
+    # 4. colours: System (the device's, following it), Light, Dark, in the account's menu; on a phone and a computer
+    for dev, viewport in (("iPhone 13", None), (None, {"width": 1440, "height": 900})):
+        page = ctx_page(dev, viewport, scheme="dark")
+        page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
+        first = page.evaluate("document.documentElement.dataset.theme")
+        (page.tap if dev else page.click)('.rail .item[data-id="account"]' if dev else "#avatar"); page.wait_for_selector("#flyout .themeseg")
+        opts = page.evaluate("[...document.querySelectorAll('#flyout .themeseg button')].map(b => [b.textContent, b.getAttribute('aria-checked'), Math.round(b.getBoundingClientRect().height)])")
+        page.click("#flyout .themeseg button:has-text('Light')"); page.wait_for_timeout(300)
+        light = [page.evaluate("document.documentElement.dataset.theme"), page.evaluate("localStorage.getItem('rp-theme')"), page.evaluate("[...document.querySelectorAll('#flyout .themeseg button')].filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.textContent)")]
+        page.reload(); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
+        kept = page.evaluate("document.documentElement.dataset.theme")
+        (page.tap if dev else page.click)('.rail .item[data-id="account"]' if dev else "#avatar"); page.wait_for_selector("#flyout .themeseg")
+        page.click("#flyout .themeseg button:has-text('System')"); page.wait_for_timeout(300)
+        system = [page.evaluate("document.documentElement.dataset.theme"), page.evaluate("localStorage.getItem('rp-theme')")]
+        page.emulate_media(color_scheme="light"); page.wait_for_timeout(300)
+        follows = page.evaluate("document.documentElement.dataset.theme")
+        check(f"Package E, colours ({'a phone' if dev else 'a computer'}): System, Light and Dark in the account's menu, System at first (the device's dark), "
+              f"Light chosen and kept, System again follows the device when it changes" + ("; 44 px to tap" if dev else ""),
+              first == "dark" and [o[0] for o in opts] == ["System", "Light", "Dark"] and opts[0][1] == "true" and (min(o[2] for o in opts) >= 44 if dev else True)
+              and light == ["light", "light", ["Light"]] and kept == "light" and system == ["dark", None] and follows == "light" and not page.errors,
+              f"{first} {opts} {light} {kept} {system} {follows} {page.errors[:3]}")
+        page.context.close()
+
+    # 5. toasts: about 10 seconds, waiting while the pointer is on them, Undo where the change can be undone
+    page = ctx_page(None, {"width": 1440, "height": 900})
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid tbody tr td .code")
+    key = page.evaluate("keyOf(state.rows[0])")
+    was = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
+    want = "Dropped" if was != "Dropped" else "Agreed"
+    page.evaluate(f"putItems({{ {json.dumps(key)}: {{ status: {json.dumps(want)} }} }})")
+    page.wait_for_selector("#toast:not([hidden]) .tact")
+    saved = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
+    page.hover("#toast .tmsg"); page.wait_for_timeout(10800)
+    held = page.is_visible("#toast")
+    page.click("#toast .tact"); page.wait_for_timeout(1500)
+    undone = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
+    said = page.inner_text("#toast") if page.is_visible("#toast") else ""
+    page.mouse.move(700, 300); page.wait_for_timeout(10800)
+    gone = not page.is_visible("#toast")
+    # the columns' Reset to default, undone
+    page.evaluate("state.colHidden.add('metres'); store.set('colHidden', [...state.colHidden]); render(); columnChooser();")
+    page.click(".colpanel .cpfoot .btn"); page.wait_for_selector("#toast:not([hidden]) .tact")
+    reset = page.evaluate("state.colHidden.has('metres')")
+    page.click("#toast .tact"); page.wait_for_timeout(500)
+    back = page.evaluate("[state.colHidden.has('metres'), JSON.parse(localStorage.getItem('rc-colHidden')).includes('metres')]")
+    page.evaluate("state.colHidden.delete('metres'); store.set('colHidden', [...state.colHidden]); render();")
+    check("Package E, toasts: a status change says it was saved with Undo and a close button, stays while the pointer is on it (10.8 s), Undo puts the status "
+          "back on the server, and a toast left alone goes after about 10 seconds; the columns' Reset to default can be undone",
+          saved == want and held and undone == was and "Undone" in said and gone and not reset and back == [True, True] and not page.errors,
+          f"{was} -> {saved} -> {undone} held {held} said {said!r} gone {gone} reset {reset} back {back} {page.errors[:3]}")
+    page.context.close()
+
+    # 6. while a page comes: its shape in grey, not "Loading..." (the Dashboard, a Prices page, Right cost); 7. the shared error state
+    def slow(route):
+        time.sleep(2.5); route.continue_()
+    shapes = {}
+    for addr, sel in (("dashboard", ".pgbox .skelpage .sktiles"), ("yarn", ".pgbox .skelpage .skchips"), ("rightcost", ".main .skelpage")):
+        page = ctx_page(None, {"width": 1280, "height": 800})
+        page.route("**/api/meta", slow); page.route("**/api/costs", slow)
+        page.goto(f"{app.base}/?at={time.time()}#{addr}")
+        try:
+            page.wait_for_selector(sel, timeout=8000); shapes[addr] = page.evaluate("[document.querySelector('.skelpage').getAttribute('aria-busy'), /Loading\\.\\.\\./.test(document.querySelector('.main').innerText)]")
+        except Exception as e:  # noqa: BLE001 - reported below
+            shapes[addr] = str(e)[:80]
+        page.context.close()
+    page = ctx_page("iPhone 13")
+    page.route("**/api/costs", slow)
+    page.goto(f"{app.base}/#rightcost")
+    page.wait_for_selector(".main .crows.skelpage .crow", timeout=8000)
+    shapes["rightcost, phone"] = ["true", False]
+    page.context.close()
+    check("Package E: while a page comes its shape shows in grey (the Dashboard's tiles, a Prices page's chips and table, Right cost's rows; on a phone its compact rows), "
+          "busy for a screen reader, with no \"Loading...\"", all(v == ["true", False] for v in shapes.values()) and len(shapes) == 4, str(shapes))
+    page = ctx_page(None, {"width": 1280, "height": 800})
+    page.route("**/api/meta", lambda r: r.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "the check's own failure"})))
+    page.goto(f"{app.base}/?at={time.time()}#yarn"); page.wait_for_selector(".pgbox .estate.err")
+    es = page.evaluate("""() => { const e = document.querySelector('.pgbox .estate'); return [!!e.querySelector('.eicon svg'), e.querySelector('.etitle').textContent, !!e.querySelector('.eline').textContent,
+        [...e.querySelectorAll(':scope > .btn')].map(b => b.textContent), e.querySelector('details summary').textContent, e.querySelector('details').open, e.querySelector('details pre').textContent, e.getAttribute('role')] }""")
+    page.unroute("**/api/meta")
+    page.click(".pgbox .estate .btn"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
+    again = page.locator(".pgbox .estate").count() == 0
+    page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".grid tbody tr td .code")
+    page.fill("#search", "zzqq-nothing-like-this"); page.press("#search", "Enter"); page.wait_for_selector(".main .estate")
+    none = page.evaluate("""() => { const e = document.querySelector('.main .estate'); return [e.querySelector('.etitle').textContent, [...e.querySelectorAll(':scope > .btn')].map(b => b.textContent)] }""")
+    page.click(".main .estate > .btn"); page.wait_for_selector(".grid tbody tr td .code")
+    check("Package E, one empty and error state: a page that cannot load shows an icon, a title, one line, one button (Try again, which works) and the detail behind "
+          "\"Details\"; Right cost finding nothing says so with one button that clears the search",
+          es[0] and es[1] == "The rate master could not be read" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
+          and es[7] == "alert" and again and none == ["No records to view", ["Clear the search and filters"]] and not [e for e in page.errors if "500" not in e],
+          f"{es} again {again} none {none} {page.errors[:3]}")
+    page.context.close()
+
+    # 8. the computer's side panel as it was (main at 6160c14, measured at 1440 x 900): folded, open, its Prices menu and the
+    # account's menu; the bar's own tabs never shown; the only change is the colours entry, at the same height as the link it replaced
+    page = ctx_page(None, {"width": 1440, "height": 900}, init="try { localStorage.setItem('rc-railOpen', 'false'); } catch (e) {}")
+    page.goto(f"{app.base}/#rates"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
+    DESK_ITEMS = [("home", 118), ("costs", 166), ("prices", 214)]          # main's side panel, folded: each item's top
+    R = """() => { const box = s => { const e = document.querySelector(s); if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+      return { rail: box('#rail'), items: [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent).map(t => t.dataset.id + ':' + box('#rail .item[data-id=' + t.dataset.id + ']').join(',')),
+        avatar: box('#avatar'), toggle: box('#railToggle'), main: Math.round(parseFloat(getComputedStyle(document.querySelector('.main')).marginLeft)),
+        fly: document.querySelector('#flyout').hidden ? null : box('#flyout'), links: [...document.querySelectorAll('#flyout .lnk')].map(l => Math.round(l.getBoundingClientRect().top)),
+        theme: (e => e ? Math.round(e.getBoundingClientRect().height) : null)(document.querySelector('#flyout .themerow')) } }"""
+    folded = page.evaluate(R)
+    page.click("#railToggle"); page.mouse.move(900, 600); page.wait_for_timeout(500)
+    opened = page.evaluate(R)
+    page.click('.rail .item[data-id="prices"]'); page.mouse.move(700, 600); page.wait_for_timeout(400)
+    prices = page.evaluate(R)
+    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(300)
+    page.click("#railToggle"); page.mouse.move(900, 600); page.wait_for_timeout(500)
+    page.click("#avatar"); page.mouse.move(700, 600); page.wait_for_timeout(400)
+    acct = page.evaluate(R)
+    check("Package E: the computer's side panel is as it was (1440 x 900): folded and open, its items, the avatar, the arrow, the page beside it, the Prices menu "
+          "and the account's menu in the same places; the bar's own tabs never shown; the colours entry the height of the link it replaced",
+          folded["rail"] == [10, 10, 64, 880] and opened["rail"] == [10, 10, 224, 880] and [i.split(":")[0] for i in folded["items"]] == [k for k, _ in DESK_ITEMS]
+          and folded["items"] == [f"{k}:20,{y},44,44" for k, y in DESK_ITEMS] and opened["items"] == [f"{k}:20,{y - 38},204,44" for k, y in DESK_ITEMS]
+          and folded["avatar"] == [23, 840, 38, 38] and opened["avatar"] == [24, 840, 38, 38] and folded["toggle"] == [28, 72, 28, 28] and opened["toggle"] == [196, 28, 28, 28]
+          and folded["main"] == 84 and opened["main"] == 244 and prices["fly"] == [242, 10, 260, 880] and prices["links"][:3] == [85, 117, 149]
+          and acct["fly"] == [82, 10, 260, 880] and acct["theme"] == 31 and acct["links"][:2] == [117, 149] and not page.errors,
+          f"folded {folded} open {opened} prices {prices} account {acct} {page.errors[:3]}")
+    page.context.close()
 
 
 def main():
@@ -701,11 +948,12 @@ def main():
 
             def to_list(page):
                 """On a phone Right cost shows cards first: the list is chosen in its Sort and filter sheet (and kept)."""
-                page.wait_for_selector(".grid tbody tr td .code, .cards .card .code")
-                if page.locator(".cards .card").count():
+                page.wait_for_selector(".grid tbody tr td .code, .cards .card .code, .crows .crow .ccode")
+                if page.locator(".cards .card, .crows .crow").count():
                     page.click(".rctool .sfbtn")
-                    page.click(".dialog.sheet .seg button:has-text('List')")
-                    page.click(".dialog.sheet button:has-text('Done')")
+                    page.click(".bsheet .seg button:has-text('List')")
+                    page.click(".bsheet button:has-text('Done')")
+                    page.wait_for_function("() => !document.querySelector('.bsheet')")
 
             def right_cost_row(page, code, fresh=True):
                 """Right cost found by a code in its search box (a fresh load at #rightcost first): that code's row."""
@@ -748,16 +996,15 @@ def main():
                 page = tab(theme, size)
                 open_at(page, "rightcost", None)
                 if size is PHONE:
-                    # a phone: cards first, each with the price, the should-cost, the gap and the verdict, no figure broken
-                    page.wait_for_selector(".cards .card .code")
+                    # a phone: compact rows first (package E), each with the price, the should-cost, the gap and the verdict, no figure broken
+                    page.wait_for_selector(".crows .crow .ccode")
                     page.wait_for_timeout(500)
                     wide = page.evaluate(SIDEWAYS, ".main")
-                    cards = page.evaluate(CARDS)
-                    good = (not page.errors and page.locator(".cards .card").count() >= 50 and wide[0] <= 1 and cards["broken"] == 0 and cards["inside"]
-                            and all(c[:2] in (["Paid Rs/m", "Should-cost"], ["Quoted Rs/m", "Should-cost"]) and c[2] == "Gap %" and c[3] in ("Overpaid, Rs total", "Gap Rs, total", "Gap Rs, total (quote)") and c[4] for c in cards["labels"]))
-                    check(f"Right cost lists the costings as cards on a phone, each with the price, the should-cost, the gap and its verdict ({look})", good,
-                          "" if good else f"{wide} {cards} {page.errors[:3]}")
-                    page.locator(".cards .card .code").first.click()
+                    rows_ = page.evaluate(CROWS)
+                    good = not page.errors and page.locator(".crows .crow").count() >= 50 and wide[0] <= 1 and rows_["ok"]
+                    check(f"Right cost lists the costings as compact rows on a phone, each with the price, the should-cost, the gap and its verdict ({look})", good,
+                          "" if good else f"{wide} {rows_} {page.errors[:3]}")
+                    page.locator(".crows .crow .ctext").first.click()
                 else:
                     page.wait_for_selector(".grid tbody tr td .code")
                     page.wait_for_timeout(500)
@@ -911,7 +1158,7 @@ def main():
             # menu, the page scrolls with the header row pinned; the Suppliers tab as cards
             for dev in ("iPhone SE", "iPhone 13", "Pixel 7"):
                 ctx = browser.new_context(**p.devices[dev])
-                ctx.add_init_script(INIT)
+                ctx.add_init_script(INIT + "\n" + DETAILED)
                 page = ctx.new_page()
                 page.errors = []
                 page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
@@ -954,7 +1201,7 @@ def main():
             # ---------------------------------------------------------------- 1c. Right cost after the cold reviews of package A (30 Nov 2026)
             def device(dev):
                 ctx = browser.new_context(**p.devices[dev]) if isinstance(dev, str) else browser.new_context(viewport=dev, device_scale_factor=1)
-                ctx.add_init_script(INIT)
+                ctx.add_init_script(INIT + ("\n" + DETAILED if isinstance(dev, str) else ""))
                 pg_ = ctx.new_page()
                 pg_.errors = []
                 pg_.on("console", lambda m: pg_.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
@@ -1162,8 +1409,9 @@ def main():
             page.wait_for_selector(".cards .card .code")
             code = page.evaluate("state.rows[0].code")
             page.click(".rctool .sfbtn")
-            page.click(".dialog.sheet .seg button:has-text('Exact code')")
-            page.click(".dialog.sheet button:has-text('Done')")
+            page.click(".bsheet .seg button:has-text('Exact code')")
+            page.click(".bsheet button:has-text('Done')")
+            page.wait_for_function("() => !document.querySelector('.bsheet')")
             page.fill("#search", code)
             page.press("#search", "Enter")
             page.wait_for_function("() => /record/.test((document.querySelector('.chips .count') || {}).textContent || '')")
@@ -1970,6 +2218,7 @@ def main():
             page.context.close()
             app.costs()             # Right cost worked out again after the load, before the next checks
             phones_and_offline(browser, p, app, rich, check)
+            package_e(browser, p, app, check)
             browser.close()
         app.stop()
 
@@ -1995,7 +2244,7 @@ def main():
 
             # a page has drawn, or says it is not open to the role
             shut = """sel => /not open to your role/.test((document.querySelector('.main .ua-nopage') || {}).textContent || '')
-                || (sel === '.pgbox > .pg' ? (r => !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0)(document.querySelector(sel)) : !!document.querySelector(sel))"""
+                || (sel === '.pgbox > .pg' ? (r => !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0 && !r.querySelector('.skelpage'))(document.querySelector(sel)) : !!document.querySelector(sel))"""
             popup_drawn = """() => document.querySelector('.popup .ptab.on') && (r => !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0)(document.querySelector('.popup .pgbox > .pg'))"""
 
             def offered(who):
