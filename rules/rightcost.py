@@ -161,6 +161,21 @@ def _n(x):
     return f"{x:g}"
 
 
+PRINT_WORD = re.compile(r"\bprint", re.I)
+
+
+def printed_unpriced(r):
+    """A cloth whose pattern or description says print but whose costing has no printing in it: not on the Printed
+    route and no print method chosen (the second review of package B, 30 Nov 2026: F327ASS810945, Piece Dyed with
+    Pattern Print, read Push and Firm at +48%). The costing is left as it is; only the trust flag says so."""
+    if not (PRINT_WORD.search(str(r.get("pattern") or "")) or PRINT_WORD.search(str(r.get("description") or ""))):
+        return False
+    if r.get("route") == "Printed":
+        return False
+    method = str((r.get("choices") or {}).get("Print method") or "").strip()
+    return method in ("", "Not selected", "None")
+
+
 def trust(r, group=None, cfg=None):
     """Whether the tool is sure of a row's verdict: {"level": "firm" | "unsure", "label", "short": [...], "reasons": [...]},
     or None for a row with no verdict (no price, not costed, still being worked out). group: the row's Fab group's
@@ -183,6 +198,11 @@ def trust(r, group=None, cfg=None):
         short.append("a placeholder could change the advice")
         long_.append("A placeholder rate is used and the price is close to the edge of the range against should-cost: if the "
                      "placeholder were off by half the advice could change, so ask the mill for its charge first")
+    if printed_unpriced(r):
+        short.append("printed cloth costed without printing")
+        long_.append(f"Its pattern or description says print ({r.get('pattern') or 'see the description'}), but it is costed on the "
+                     f"{r.get('route') or 'its'} route with no printing step (no Printed route, no print method): the should-cost leaves "
+                     "the printing out, so the gap is no case for a lower price until the printing is costed")
     should = r["should"]
     far, orders = cfg["trust_group_far"], cfg["trust_group_orders"]
     if group and group.get("orders", 0) >= orders and should and group["low"] >= far * should:

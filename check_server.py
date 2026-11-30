@@ -746,6 +746,17 @@ def package_b_checks(c, check, when):
               t31["label"] == "Tool unsure: few purchases behind a large gap" and "31.0% above should-cost" in t31["reasons"][0] and "only 2 purchases" in t31["reasons"][0]
               and "more than 30% above, on fewer than 3 purchases" in t31["reasons"][0] and t30["level"] == "firm" and t3buys["level"] == "firm"
               and t_none["level"] == "unsure" and "only 0 purchases" in t_none["reasons"][0] and t_nogroup["level"] == "firm", str([t31, t30, t3buys, t_none])[:500])
+        # ---- printed cloth costed without printing (the second review of package B): flagged, the costing left as it is
+        pr_row = dict(row, gap_pct=48.3, route="Piece Dyed", pattern="Print", description="100%Cotton 50x24 / 144x64 Plain", choices={"Pattern": "Print"})
+        t_pr = rightcost.trust(pr_row, {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_prd = rightcost.trust(dict(pr_row, route="Printed"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_prm = rightcost.trust(dict(pr_row, route="Yarn Dyed", choices={"Print method": "Rotary"}), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_prn = rightcost.trust(dict(pr_row, route="Yarn Dyed", pattern="Stripe", choices={"Print method": "Not selected"}), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_desc = rightcost.trust(dict(pr_row, pattern="", description="Printed poplin"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        check(f"{k} a cloth whose pattern or description says print, costed with no printing (not the Printed route, no print method), is 'Tool unsure: "
+              "printed cloth costed without printing'; on the Printed route, with a print method, or with no print in its pattern or description it is not",
+              t_pr["label"] == "Tool unsure: printed cloth costed without printing" and "no printing step" in t_pr["reasons"][0]
+              and t_prd["level"] == "firm" and t_prm["level"] == "firm" and t_prn["level"] == "firm" and t_desc["level"] == "unsure", str([t_pr, t_prd, t_prm, t_prn])[:400])
         gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
         bad_s = [c.post("/api/app-settings", json=j, headers=gp_h).status_code for j in ({"values": {"trust_gap_pct": 0}}, {"values": {"trust_gap_purchases": 2.5}},
                                                                                          {"values": {"nonsense": 1}}, {"values": {}})]
@@ -768,10 +779,13 @@ def package_b_checks(c, check, when):
         sure = lambda r: r["band"] in ("Push", "Fair", "Below") and not r.get("why_unsure") and not r.get("ask_first")
         check(f"{k} every Right cost row with a verdict carries the trust flag: an unsure verdict (Ask break-up, Check quote) is never Firm, and each "
               "Firm row has no reason against it", rows and all(r.get("trust") for r in rows)
-              and all((r["trust"]["level"] == "firm") == (sure(r) and not set(r["trust"]["short"]) & {"its Fab group always paid far more", "few purchases behind a large gap"}) for r in rows)
+              and all((r["trust"]["level"] == "firm") == (sure(r) and not set(r["trust"]["short"]) & {"its Fab group always paid far more", "few purchases behind a large gap", "printed cloth costed without printing"}) for r in rows)
               and all(r["trust"]["level"] == "unsure" for r in rows if str(r["band"]).startswith("Ask break-up") or r["band"] == "Check quote")
               and all(r.get("trust") is None for r in d["rows"] if r["band"] in rightcost.NO_TRUST),
               str([(r["code"], r["band"], r.get("trust")) for r in rows if not r.get("trust")][:3]))
+        prn = [r for r in rows if rightcost.printed_unpriced(r)]
+        check(f"{k} every row of print costed without printing is marked so ({len(prn)} here), and no other row",
+              all(("printed cloth costed without printing" in r["trust"]["short"]) == rightcost.printed_unpriced(r) for r in rows), str([r["code"] for r in prn][:5]))
         # ---- the supplier page: the money above the range counts only verdicts the tool is sure of; the unsure Push rows apart
         sups = c.get("/api/suppliers").json()["suppliers"]
         good_s, seen_s = True, 0
@@ -5054,6 +5068,9 @@ def build(c):
     assert c.post("/api/item-status", json={"changes": {k1: {"status": "To negotiate", "remarks": "ask for the break-up"}}}, headers=who).status_code == 200
     assert c.post("/api/item-status", json={"changes": {k1: {"status": "Agreed"}, kp: {"status": "In negotiation", "remarks": "Rs 3 off agreed"}}}).status_code == 200
     assert c.post("/api/item-status", json={"from_browser": True, "changes": {k2: {"status": "Dropped", "remarks": "from a browser"}, k1: {"status": "Dropped"}}}).json()["kept"] == [k1]
+    # the trust flag's thresholds (app_settings.json on the files), one changed twice, so the move and the write-out carry them and their log
+    assert c.post("/api/app-settings", json={"values": {"trust_gap_pct": 40, "trust_group_far": 1.6}}, headers=who).status_code == 200
+    assert c.post("/api/app-settings", json={"values": {"trust_gap_pct": 35}}).status_code == 200
 
 
 def dump(c):
@@ -5083,6 +5100,7 @@ def dump(c):
     out["Right cost download"] = pd.read_excel(io.BytesIO(c.post("/api/costs/download", json={"keys": keys}).content)).to_json()
     out["item status"] = c.get("/api/item-status").json()
     out["item status changes"] = {k: c.get("/api/item-status/log", params={"key": k}).json() for k in sorted(out["item status"]["items"])}
+    out["app settings"] = c.get("/api/app-settings").json()
     out["store"] = c.get("/api/store").json()
     return out
 
@@ -5537,7 +5555,13 @@ def _parent(pg):
         files_answers = json.load(f)
     # 2b. the same folder copied into each database at its first start, as the live app will do it
     targets = [("sqlite", sqlite_url("moved.db"))] + ([("postgres", pg.new())] if not pg.why else [])
-    moves = [(kind, url, _run(kind, "dump", data=folder, url=url, out=os.path.join(sp, f"{kind}.json"))) for kind, url in targets]
+    # each database takes its own copy of the folder: the app leaves a note of the move in the folder and, by design, refuses
+    # to copy the same folder into a second, empty database (the guard checked in store_checks). Run side by side on one
+    # folder, the two moves passed only while both read the folder before either wrote its note; on GitHub's run of 5a4fdf6
+    # the SQLite move wrote it first and PostgreSQL was refused. The last target (the one the checks below go on with) moves
+    # the folder itself; the others an exact copy of it, taken before any move
+    own = {kind: (folder if i == len(targets) - 1 else shutil.copytree(folder, os.path.join(sp, f"data-{kind}"))) for i, (kind, _) in enumerate(targets)}
+    moves = [(kind, url, _run(kind, "dump", data=own[kind], url=url, out=os.path.join(sp, f"{kind}.json"))) for kind, url in targets]
     n_costings = len(files_answers["costs"]["rows"])       # every purchase-order costing and every row of the list
     for kind, url, p in moves:
         good, _ = _finish(p, f"the folder copied into {kind}")
@@ -5565,6 +5589,11 @@ def _parent(pg):
         check(f"Moved into {kind}: each fabric's status and remarks came in with their record of changes, checked",
               "status and remarks: 3 fabrics, the same" in copied.get("checked", {}).get("summary", []) and len(ans["item status"]["items"]) == 3
               and len(ans["item status changes"]) == 3, str(ans.get("item status"))[:300])
+        sv_ = {x["name"]: x for x in ans["app settings"]["settings"]}
+        check(f"Moved into {kind}: the app's settings came in with who set them and their record of changes, checked",
+              "app settings: 2 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
+              and sv_["trust_group_far"]["value"] == 1.6 and sv_["trust_group_far"]["by"] == "gp@example.com" and len(ans["app settings"]["log"]) == 3,
+              str(ans.get("app settings"))[:300])
     after = _hashes(folder)
     note = after.pop("moved_to_database.json", None)
     check("The files were only read: every file in the folder is byte for byte as before; the one added is the note of the move",

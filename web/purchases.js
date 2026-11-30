@@ -104,7 +104,7 @@
   }
   // END GROUP SEARCH
   const rangeWords = r => r.enough ? `Rs ${n2(r.lower)} to ${n2(r.upper)}` : "Too few purchases";
-  const rangeSub = (r, min) => r.enough ? `${pc(r.lo)} to ${pc(r.hi)} round the median` + ((r.lo !== r.p25 || r.hi !== r.p75) ? `; its middle half (${pc(r.p25)} to ${pc(r.p75)}) kept within 5% to 10%` : ": the middle half of its prices")
+  const rangeSub = (r, min) => r.enough ? `${pc(r.lo)} to ${pc(r.hi)} round the median` + ((r.lo !== r.p25 || r.hi !== r.p75) ? `: half its prices fall ${pc(r.p25)} to ${pc(r.p75)} from the median, and the range is never narrower than 5% or wider than 10% either side` : ": where the middle half of its prices fall")
     : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}; a Fab group price range needs at least ${min}`;
   // ---------------------------------------------------------------- the period: what we usually pay over time (GP, 28 Nov 2026)
   // By default the last 12 months, ending today; the slider runs over the months the purchase history holds and chooses
@@ -236,7 +236,9 @@
         tile("Should-cost", x.should ? `Rs ${n2(x.should)}` : "Not costed", x.should ? (x.should_on || "on today's rates") : x.should_why),
         g ? tile(`Fab group ${g.code}`, g.range.enough ? rangeWords(g.range) : `${g.purchases} ${g.purchases === 1 ? "purchase" : "purchases"}`, g.range.enough ? `the Fab group price range: its median ${pc(g.range.lo)} to ${pc(g.range.hi)} (not the range against should-cost)` + ((g.mills || []).filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : "") + `; median Rs ${n2(g.range.median)} on ${g.purchases} purchases, ${g.range.orders} orders` : `on ${g.range.orders || 0} separate ${g.range.orders === 1 ? "order" : "orders"} in the period: too few for a Fab group price range (needs ${g.min_for_range})`) : tile("Fab group", "Not grouped", x.not_grouped),
         g && g.benchmark && g.benchmark.mill ? (() => { const b = g.benchmark, own = [...new Set(x.lines.filter(inside).map(l => l.mill_key))].map(k => g.mills.find(m => m.key === k)).filter(m => m && m.vs_cheapest !== null && m.vs_cheapest !== undefined);
-          return tile("Cheapest regular mill", `Rs ${n2(b.median)}`, `${b.mill}'s median in ${g.code} (${n0(b.orders)} orders)` + own.map(m => m.key === b.key ? `; this code's mill ${m.name} is the benchmark` : `; this code's mill ${m.name}: median ${pc(m.vs_cheapest)} against it (${pc(m.vs_group)} against the group)`).join("") + (b.saving > 0 ? `; up to Rs ${n0(b.saving)} in the group at its median (an upper bound: see the group page)` : "") + (benchFar(b.median, x.should) !== null ? `; ${pc(benchFar(b.median, x.should))} against this code's should-cost: it may be a different quality or a one-off, check it before quoting it` : ""), own.some(m => m.vs_cheapest > 10) || benchFar(b.median, x.should) !== null ? "amber" : ""); })() : null),
+          const far = benchFar(b.median, x.should);
+          return tile("Cheapest regular mill", `Rs ${n2(b.median)}`, (far !== null ? `${pc(far)} against this code's should-cost: it may be a different quality or a one-off, check it before quoting it. ` : "") + (b.saving > 0 ? `Up to Rs ${n0(b.saving)} (an upper bound: see the group page) in the group at its median; ` : "") + `${b.mill}'s median in ${g.code} (${n0(b.orders)} orders)` + own.map(m => m.key === b.key ? `; this code's mill ${m.name} is the benchmark` : `; this code's mill ${m.name}: median ${pc(m.vs_cheapest)} against it (${pc(m.vs_group)} against the group)`).join(""), own.some(m => m.vs_cheapest > 10) || far !== null ? "amber" : ""); })() : null),
+      g && benchFar(g.range.median, x.should) !== null ? h("div", { class: "note warn bench-far" }, `Fab group ${g.code}'s median price paid, Rs ${n2(g.range.median)}, is ${pc(benchFar(g.range.median, x.should))} against this code's should-cost of Rs ${n2(x.should)}: the purchases may be of another quality or one-offs, or the costing may be off. Check before quoting either figure to a mill.`) : null,
       pts.length ? priceChart({ points: pts, series, marks, period: x.period, band: g && g.range.enough ? { lower: g.range.lower, upper: g.range.upper, label: `${g.code} price range` } : null, label: `Price over time for ${x.code}` }) : null,
       g ? h("p", { class: "muted" }, others ? `Grey dots: ${others} ${others === 1 ? "purchase" : "purchases"} of ${otherCodes} other ${otherCodes === 1 ? "code" : "codes"} of Fab group ${g.code}, ${g.name} (the group has ${g.codes} ${g.codes === 1 ? "code" : "codes"} in all). Most codes are ordered once, so the group shows the history.`
         : `No other code of Fab group ${g.code} has been bought${x.imports && x.imports.lines ? " domestically" : ""} yet.`) : h("p", { class: "muted" }, `Not in a Fab group: ${x.not_grouped}. Nothing is guessed, so there is no group history to show.`),
@@ -273,15 +275,20 @@
   const BENCH_FAR = 15;           // % below should-cost
   const benchFar = (median, should) => should && median && (median / should - 1) * 100 <= -BENCH_FAR ? (median / should - 1) * 100 : null;
   const benchWarn = (median, should) => { const v = benchFar(median, should); return v === null ? null : h("div", { class: "note warn bench-far" }, `Its median, Rs ${n2(median)}, is ${pc(v)} against the tool's should-cost of Rs ${n2(should)}: it may be a different quality or a one-off, so check it before quoting it to a mill.`); };
+  // a price far below the tool's should-cost, said before any figure rests on it: the group's median paid (whatever the
+  // number of mills), and the cheapest regular mill's median (the second review of package B, 30 Nov 2026)
+  function groupWarn(d) {
+    const sh = d.should && d.should.median, med = d.range && d.range.median, v = benchFar(med, sh);
+    return v === null ? null : h("div", { class: "note warn bench-far" }, `The group's median price paid, Rs ${n2(med)}, is ${pc(v)} against the tool's should-cost of Rs ${n2(sh)}: the purchases may be of another quality or one-offs, or the costing may be off. Check before quoting either figure to a mill.`);
+  }
   function benchWords(d) {
     const b = d.benchmark;
-    if (!b) return null;
-    if (!b.mill) return h("p", { class: "muted" }, `Cheapest regular mill: none, as ${b.why}.`);
-    if (b.why) return h("p", { class: "muted" }, `Cheapest regular mill: ${b.mill}, median Rs ${n2(b.median)} on ${n0(b.orders)} orders; ${b.why}.`);
-    return h("div", { class: "note bench" }, h("b", {}, `Cheapest regular mill: ${b.mill}, median Rs ${n2(b.median)} a metre on ${n0(b.orders)} orders (${n0(b.metres)} m). `),
-      b.saving > 0 ? h("b", {}, `Rs ${n0(b.saving)} would have been saved had the other ${b.others === 1 ? "mill's" : `${n0(b.others)} mills'`} metres in the period been bought at its median. `) : `No other mill paid above its median in the period. `,
-      `Each mill's median is set against it in the table (beside its median against the group, the Fab group price range's centre). A regular mill has purchases on at least ${b.min_orders} separate orders. ${b.caveat}`,
-      benchWarn(b.median, d.should && d.should.median));
+    if (!b) return groupWarn(d);
+    if (!b.mill) return [groupWarn(d), h("p", { class: "muted" }, `Cheapest regular mill: none, as ${b.why}.`)];
+    if (b.why) return [groupWarn(d), h("p", { class: "muted" }, `Cheapest regular mill: ${b.mill}, median Rs ${n2(b.median)} on ${n0(b.orders)} orders; ${b.why}.`)];
+    return [groupWarn(d), benchWarn(b.median, d.should && d.should.median),
+      h("div", { class: "note bench" }, h("b", {}, b.saving > 0 ? `Up to Rs ${n0(b.saving)} (an upper bound) had the other ${b.others === 1 ? "mill's" : `${n0(b.others)} mills'`} metres in the period been bought at the cheapest regular mill's median. ` : "No other mill paid above the cheapest regular mill's median in the period. "),
+        `Cheapest regular mill: ${b.mill}, median Rs ${n2(b.median)} a metre on ${n0(b.orders)} orders (${n0(b.metres)} m). Each mill's median is set against it in the table (beside its median against the group, the Fab group price range's centre). A regular mill has purchases on at least ${b.min_orders} separate orders. ${b.caveat}`)];
   }
   function renderGroup(main) {
     tip.hidden = true;
@@ -324,9 +331,9 @@
       h("section", { class: "sec" }, h("h2", {}, "By mill"),
         !d.mills.length ? h("p", { class: "muted" }, "No domestic purchase" + (d.imports && d.imports.lines ? ": the import lines are kept apart (above, and listed below)." : ".")) :
         benchWords(d),
-        table(["Mill", "Purchases", "Orders", "Metres", "Share of metres", "Median Rs/m", "Lowest", "Highest", "Median against the group", "Median against the cheapest regular mill", "Saved at its median (upper bound), Rs", "Last bought", "Outliers (ZLOI)"],
+        h("div", { class: "millt" }, table(["Mill", "Purchases", "Orders", "Metres", "Share of metres", "Median Rs/m", "Lowest", "Highest", "Median against the group", "Median against the cheapest regular mill", "Up to, at its median, Rs", "Last bought", "ZLOI lines"],
           d.mills.map(m => [millLink(m.name, m.key), n0(m.lines), n0(m.orders), n0(m.metres), m.share === null ? "" : Math.round(m.share * 100) + "%", m.median === null ? "" : n2(m.median), m.low === null ? "" : n2(m.low), m.high === null ? "" : n2(m.high),
-            m.vs_group === null ? "" : pc(m.vs_group), benchCell(d, m), m.saving === null || m.saving === undefined ? "" : d.benchmark && d.benchmark.key === m.key ? "the benchmark" : n0(m.saving), day(m.last), m.outliers.length ? h("span", { class: "nw" }, `${n0(m.outliers.length)} `, h("button", { type: "button", class: "code", title: `${m.name}'s ZLOI lines, in the list below`, onclick: () => { const el = document.getElementById("group-zloi"); if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } } }, "show")) : ""]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+            m.vs_group === null ? "" : pc(m.vs_group), benchCell(d, m), m.saving === null || m.saving === undefined ? "" : d.benchmark && d.benchmark.key === m.key ? "the benchmark" : n0(m.saving), day(m.last), m.outliers.length ? h("span", { class: "nw" }, `${n0(m.outliers.length)} `, h("button", { type: "button", class: "code", title: `${m.name}'s ZLOI lines, in the list below`, onclick: () => { const el = document.getElementById("group-zloi"); if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } } }, "show")) : ""]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])),
         // long lists folded (the second review of package B: Fab-1993's page ran to 15,500 px): their counts stay in view
         d.outliers.length ? h("details", { id: "group-zloi", class: "fold" }, h("summary", {}, `Outliers (ZLOI): ${n0(d.outliers.length)} ${d.outliers.length === 1 ? "line" : "lines"}, in no figure (show)`), outliers(d.outliers, "this group", true)) : null,
         d.others_count ? [h("p", { class: "muted" }, "In no figure, by why: " + d.others_by_kind.map(([k, n]) => `${k}: ${n0(n)}`).join("; ") + "."),
@@ -338,6 +345,8 @@
               table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Above the range Rs/m", "Against the median", "Above the range, Rs"],
                 d.above.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), n2(a.above), pc(a.pct), n0(a.above_rs)]), [3, 4, 5, 6, 7])]),
       h("section", { class: "sec" }, h("h2", {}, "Fabric codes in this group"),
+        // the second review of package B: a group page lists every code bought, Right cost only the pilot's purchase-order fabrics
+        h("p", { class: "muted" }, `Every code of the group bought is listed here, from every mill. Right cost's purchase-order rows are the 1,696 fabrics of the pilot costing only, so a code outside the pilot (and its mill) is here and in the price popup but not in Right cost` + ((state.rows || []).length ? `: Right cost has ${n0(inList)} of these ${n0(d.fabrics.length)} codes.` : ".")),
         table(["Fabric code", "Mills", "Purchases", "Metres", "Last price Rs/m", "Last bought", "Should-cost Rs/m", "Note on the last order"],
           d.fabrics.slice(0, p.all ? undefined : 25).map(f => [codeLink(f.code), wide(f.mills.join(", ")), n0(f.lines), n0(f.metres), f.last_price === null ? "" : n2(f.last_price), day(f.last_date), f.should ? n2(f.should) : h("span", { class: "muted", title: f.should_why || "" }, "not costed"),
             wide(h("span", { class: "muted" }, (f.in_group !== d.code ? `(from ${f.in_group}) ` : "") + (f.description || "")))]), [2, 3, 4, 6]),
@@ -349,9 +358,9 @@
         (d.respecified || []).length ? [h("h3", {}, "Specifications corrected"), h("ul", { class: "mon" }, d.respecified.map(m => h("li", {}, `${m.code} on ${day(m.at)}: ${m.why}.`)))] : null,
         (d.merges || []).length ? [h("h3", {}, "Merges"), h("ul", { class: "mon" }, d.merges.map(m => h("li", {}, `${m.code} ${m.why} on ${day(m.at)}${m.by ? " by " + m.by : ""}.`)))] : null,
         d.merged_in.length ? h("p", {}, "Also counted here, merged in by an admin: " + d.merged_in.map(x => `${x.code} (${x.name})`).join("; ") + ".") : null,
-        d.moved_in.length || d.moved_out.length ? [h("h3", {}, "Codes moved since"), h("ul", { class: "mon" },
+        d.moved_in.length || d.moved_out.length ? h("details", { class: "fold" }, h("summary", {}, h("b", {}, "Codes moved since"), ` (${n0(d.moved_in.length)} came in, ${n0(d.moved_out.length)} went out: show)`), h("ul", { class: "mon" },
           d.moved_in.map(m => h("li", {}, `${m.code} came in${m.from ? " from " + m.from : ""} on ${day(m.at)}: ${m.why}.`)),
-          d.moved_out.map(m => h("li", {}, `${m.code} went ${m.to ? "to " + m.to : "out of every group"} on ${day(m.at)}: ${m.why}.`)))] : null),
+          d.moved_out.map(m => h("li", {}, `${m.code} went ${m.to ? "to " + m.to : "out of every group"} on ${day(m.at)}: ${m.why}.`)))) : null),
       h("p", { class: "muted", style: "margin-top:18px" }, `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today; GP, 28 Nov 2026), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} Should-cost is as Right cost has it: each code for the metres bought, on the yarn rates of its order month (today's where none is dated) and today's other rates.`));
   }
 
@@ -404,7 +413,7 @@
       h("p", { class: "muted" }, `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes (the same construction in any colour, across mills), from ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ".",
         " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null),
       h("div", { class: "toolbar" }, search, h("button", { type: "button", class: "btn line", onclick: () => { list.q = search.value; list.shown = 100; render(); } }, "Search"), h("span", { class: "count" }, `${n0(rows.length)} ${rows.length === 1 ? "group" : "groups"}`)),
-      rows.length ? table(["Fab group", "Construction", "Codes", "Purchases", "Metres", "Median Rs/m, last 12 months", "Last bought"],
+      rows.length ? table(["Fab group", "Construction", "Codes", "Purchases (all dates)", "Metres (all dates)", "Median Rs/m, last 12 months", "Last bought"],
         rows.slice(0, list.shown).map(g => [groupLink(g.code), wide(g.name), n0(g.codes), n0(g.purchases), n0(g.metres), g.median === null ? "" : n2(g.median), day(g.last)]), [2, 3, 4, 5]) : h("div", { class: "empty" }, c.groups ? "No group matches." : "No Fab groups yet: load a purchase file first."),
       rows.length > list.shown ? h("p", {}, h("button", { type: "button", class: "btn line", onclick: () => { list.shown += 200; render(); } }, `Show more (${n0(rows.length - list.shown)} more)`)) : null,
       may("do:merge_groups") ? h("section", { class: "sec noprint" }, h("h2", {}, "Admin: merge two Fab groups"),

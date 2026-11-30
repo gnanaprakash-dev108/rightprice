@@ -19,7 +19,7 @@
         const inp = h("input", { class: "cell n", type: "number", step: s.integer ? "1" : "any", min: String(s.min), max: String(s.max), value: String(s.value), "aria-label": LABEL[s.name] || s.name, disabled: !edit || null, "data-name": s.name });
         inputs[s.name] = inp;
         return h("tr", {}, h("td", {}, h("b", {}, LABEL[s.name] || s.name), h("div", { class: "sub" }, s.what)), h("td", {}, inp, " ", s.unit),
-          h("td", {}, String(s.default)), h("td", {}, s.at ? `${s.by || "unknown user"}, ${when(s.at)}` : "never changed (the default)"));
+          h("td", {}, String(s.default)), h("td", {}, s.at ? `${s.by || "not signed in"}, ${when(s.at)}` : "never changed (the default)"));
       });
       const msg = h("div", { "aria-live": "polite" });
       const save = edit ? h("button", { class: "btn primary", type: "button", onclick: async () => {
@@ -32,7 +32,7 @@
         h("p", { class: "sub" }, "A row the tool is unsure of says why on Right cost, and its rupees are kept apart from the firm figures (supplier pages, the Suppliers tab, the Dashboard). These two Fab group rules are settings; the others (placeholder rates, a fabric type the tool fits poorly, a quote far below should-cost) follow the brief. No costing number or rate changes with them."),
         h("div", { class: "table-wrap" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Setting", "Value", "Default", "Last changed"].map(t => h("th", { scope: "col" }, t)))), h("tbody", {}, rows))),
         msg, edit ? h("div", { class: "row-actions" }, save) : h("p", { class: "sub" }, "Only an admin or a rates editor may change these."),
-        d.log.length ? h("details", {}, h("summary", {}, `Changes (${d.log.length})`), h("ul", {}, d.log.map(e => h("li", {}, `${when(e.at)}, ${e.by || "unknown user"}: ${LABEL[e.name] || e.name} ${e.old === null ? "set" : "from " + e.old} to ${e.new}`)))) : null);
+        d.log.length ? h("details", {}, h("summary", {}, `Changes (${d.log.length})`), h("ul", {}, d.log.map(e => h("li", {}, `${when(e.at)}, ${e.by || "not signed in"}: ${LABEL[e.name] || e.name} ${e.old === null ? "set" : "from " + e.old} to ${e.new}`)))) : null);
     };
     try { draw(await getJSON("/api/app-settings")); } catch (e) { fill(box, h("div", { class: "notice err" }, "The Right cost settings could not be read: " + e.message)); }
     return box;
