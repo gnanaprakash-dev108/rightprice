@@ -25,9 +25,10 @@ const CONFIG = {
         { id: "image", header: "Image", width: 60, pinned: true, type: "thumb" },
         { id: "code", header: "Fabric code", width: 130, pinned: true, type: "link" },
         { id: "band", header: "Against range", width: 120, type: "band", help: "The price on the row (the mill's quote, or the price paid) against the usual range for this fabric type (measured on today's rates; a quote is costed on today's rates, a purchase order on the yarn rates of its order month where a dated rate exists, see Rates of): in it, above it, below it, or unsure (a type the tool fits poorly, or placeholder rates). Where the talks have reached since is in the Negotiation column" },
+        { id: "trust", header: "Tool sure?", width: 290, type: "trust", help: "Is the tool sure of the verdict? Firm, or Tool unsure and why: placeholder rates, a fabric type it fits poorly or has too few purchases of, a placeholder that could change the advice, a quote far below should-cost, or a Fab group whose every purchase was far above the should-cost. Unsure rows are ranked after the firm ones by default" },
         { id: "nego", header: "Negotiation", width: 270, help: "From the tracker on the fabric's Negotiation tab: the agreed price, or while it is open the mill's latest price (our counter if the mill has not quoted)" },
         { id: "alert", header: "Quote alert", width: 290, help: "Why a newly quoted fabric needs a look before its price is accepted: above its usual range, the mill's sums are off, it repeats an order, or the quote is far below should-cost. It goes when marked seen (the cell then says Seen), or when the price is agreed in the tracker" },
-        { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "Your own label. Kept in this browser" },
+        { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "A label for the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
         { id: "description", header: "Description", width: 230 },
         { id: "supplier", header: "Supplier", width: 170 },
         { id: "fab_group", header: "Fab group", width: 130, type: "fabgroup", help: "Purchase orders: the fabric's Fab group (the same construction in any colour, across mills), from the purchase history. Click it for the group's page; the chart button shows the price over time" },
@@ -47,22 +48,23 @@ const CONFIG = {
         { id: "order_size", header: "Order size", width: 110 },
         { id: "rates_of", header: "Rates of", width: 200, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
         { id: "source", header: "Source", width: 110 },
-        { id: "remarks", header: "Remarks", width: 170, type: "edit-text", help: "Your note. Kept in this browser" },
+        { id: "remarks", header: "Remarks", width: 170, type: "edit-text", help: "A note on the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
         { id: "rowstatus", header: "", width: 50, type: "status" },
       ],
       savedSearches: [
         { name: "Default", filters: {} },
+        { name: "Firm verdicts only", filters: { trust: ["Firm"] } },
         { name: "Above the usual range", filters: { band: ["Push", "Ask break-up, above range"] } },
         { name: "Ask for the break-up", filters: { band: ["Ask break-up"] } },
         { name: "More than 20% above should-cost (any verdict)", filters: { gap_pct: { min: "20", max: "" } } },
         { name: "Held-back third", filters: { held_back: ["Yes"] } },
         { name: "Orders of 3,000 m and above", filters: { order_size: ["3,000 m and above"] } },
       ],
-      sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Price"], ["gap_pct", "Above should-cost, %"], ["excess", "Above should-cost, Rs"], ["band", "Against range (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
+      sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Price"], ["gap_pct", "Above should-cost, %"], ["push_first", "Push on firm verdicts first"], ["excess", "Above should-cost, Rs (firm first)"], ["excess_all", "Above should-cost, Rs (firm and unsure together)"], ["band", "Against range (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
       filterAttrs: [
         { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Route" }, { id: "weave_group", label: "Weave group" }, { id: "weave", label: "Weave" },
         { id: "finish", label: "Finish" }, { id: "pattern", label: "Pattern" }, { id: "warp", label: "Warp yarn" }, { id: "weft", label: "Weft yarn" },
-        { id: "order_size", label: "Order size" }, { id: "fab_group", label: "Fab group" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Against range" }, { id: "status", label: "Status" }, { id: "held_back", label: "Held back (calibration test)" },
+        { id: "order_size", label: "Order size" }, { id: "fab_group", label: "Fab group" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Against range" }, { id: "trust", label: "Tool sure?" }, { id: "status", label: "Status" }, { id: "held_back", label: "Held back (calibration test)" },
         { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", label: "Price Rs/m", num: true },
         { id: "gap_pct", label: "Above should-cost %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
       ],
@@ -134,9 +136,9 @@ const store = {
 const state = {
   module: "costs", cls: store.get("cls", "Purchase orders"), tab: "items", view: store.get("view", "list"),
   search: { text: "", mode: store.get("searchMode", "like"), active: null }, filters: {}, costedOnly: false,
-  sort: { field: "excess", dir: "desc" }, saved: "Default", selection: new Set(), shown: CONFIG.pageSize, cardSize: store.get("cardSize", 115),
+  sort: { field: "push_first", dir: "desc" }, saved: "Default", selection: new Set(), shown: CONFIG.pageSize, cardSize: store.get("cardSize", 115),
   colOrder: store.get("colOrder", null), colHidden: new Set(store.get("colHidden", [])), colWidth: store.get("colWidth", {}),
-  negos: {}, negoKinds: [], alerts: { count: 0, ids: {}, kinds: {} }, edits: store.get("edits", {}), pending: {}, userSearches: store.get("searches", []), recent: store.get("recent", []), bookmarks: store.get("bookmarks", []),
+  negos: {}, negoKinds: [], alerts: { count: 0, ids: {}, kinds: {} }, edits: {}, pending: {}, userSearches: store.get("searches", []), recent: store.get("recent", []), bookmarks: store.get("bookmarks", []),
   me: { initials: "RP", name: "Signed-in user", email: "" }, library: null, libs: store.get("libs", {}),
   downloads: [], log: store.get("log", []), rows: [], counts: {}, detail: null, loading: false,
 };
@@ -159,10 +161,12 @@ const keyOf = r => `${r.source}|${r.id || r.code}`;
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
 const val = (r, id) => {
   const col = CONFIG.modules.costs.columns.find(c => c.id === id);
-  if (id === "status") return (state.pending[keyOf(r)] || {}).status ?? (state.edits[keyOf(r)] || {}).status ?? "Not started";
+  if (id === "status") return (state.pending[keyOf(r)] || {}).status ?? ((state.edits[keyOf(r)] || {}).status || "Not started");
   if (id === "remarks") return (state.pending[keyOf(r)] || {}).remarks ?? (state.edits[keyOf(r)] || {}).remarks ?? "";
   if (id === "held_back") return r.held_back === null || r.held_back === undefined ? "" : r.held_back ? "Yes" : "No";
   if (id === "placeholder") return r.placeholders ? "Yes" : "No";
+  if (id === "trust") return !r.trust ? "" : r.trust.level === "firm" ? "Firm" : "Tool unsure";
+  if (id === "excess_all") return r.excess;
   if (id === "added") return r.id || r.added || "";            // list ids carry the time they were added
   if (id === "nego" || id === "nego_status") { const n = negoOf(keyOf(r)); if (!n) return id === "nego" ? "" : "Not tracked"; const s_ = n.summary;
     if (id === "nego_status") return s_.status;
@@ -211,6 +215,10 @@ function dialog(title, body, actions) {
 }
 function addLog(text) { state.log.unshift({ at: new Date().toISOString(), text }); state.log = state.log.slice(0, 300); store.set("log", state.log); }
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} minutes ago` : s < 86400 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
+// is the tool sure of the verdict (rules/rightcost.py trust): a badge for the row, the card and the supplier page
+const trustBadge = (r, full) => !r.trust ? null : h("span", { class: "trust " + r.trust.level, title: [r.trust.label].concat(r.trust.reasons || []).join(". "),
+  style: `display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;padding:0 6px;border-radius:8px;font-size:11px;font-weight:700;line-height:18px;border:1px solid currentColor;color:${r.trust.level === "firm" ? "var(--link)" : "#B07A00"}` },
+  r.trust.level === "firm" ? "Firm" : full ? r.trust.label : "Tool unsure");
 const extras = rows => Object.fromEntries(rows.map(r => [keyOf(r), { status: val(r, "status"), remarks: val(r, "remarks") }]));
 async function download(path, body, name) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -241,8 +249,13 @@ function filtered() {
     else rows = rows.filter(r => { const v = Number(val(r, id)); return val(r, id) !== null && val(r, id) !== "" && (f.min === "" || f.min === undefined || v >= Number(f.min)) && (f.max === "" || f.max === undefined || v <= Number(f.max)); });
   }
   if (state.costedOnly) rows = rows.filter(r => r.should !== null && r.should !== undefined);
-  const { field, dir } = state.sort, k = dir === "asc" ? 1 : -1, f2 = field === "band" ? "band_rank" : field;
+  const { field, dir } = state.sort, k = dir === "asc" ? 1 : -1, f2 = field === "band" ? "band_rank" : field === "push_first" ? "excess" : field;
+  // the rupee ranking keeps the verdicts the tool is unsure of apart (UI review, 30 Nov 2026): firm rows first (by default
+  // Push first among them), then the unsure ones, then rows with no verdict; within each, by the field chosen
+  const tier = field === "push_first" ? r => !r.trust ? 3 : r.trust.level !== "firm" ? 2 : r.band === "Push" ? 0 : 1
+    : field === "excess" ? r => !r.trust ? 2 : r.trust.level !== "firm" ? 1 : 0 : null;
   return [...rows].sort((a, b) => {
+    if (tier) { const ta = tier(a), tb = tier(b); if (ta !== tb) return ta - tb; }
     const x = val(a, f2), y = val(b, f2);
     if (x === null || x === undefined || x === "") return 1; if (y === null || y === undefined || y === "") return -1;
     return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })) * k;
@@ -486,6 +499,7 @@ function cellFor(r, c, cls, pinStyle, pend) {
   if (c.type === "link") return h("td", { class: cls(c), style: st }, h("button", { type: "button", class: "code", onclick: () => openDetail(r) }, r.code));
   if (c.type === "band" && r.duplicate_of) return h("td", { class: cls(c), style: st }, h("span", { class: "pill", title: "Same order as " + r.duplicate_of + ": counted once in the negotiation pack" }, h("i", { style: { background: "#B9BEC7" } }), h("span", { class: "pt" }, "Duplicate of " + r.duplicate_of)));
   if (c.type === "band") return h("td", { class: cls(c), style: st }, h("span", { class: "pill", title: r.band === "Ask break-up" && r.why_unsure ? r.why_unsure.join("; ") : null }, h("i", { style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), h("span", { class: "pt" }, r.band)));
+  if (c.type === "trust") return h("td", { class: cls(c), style: st }, trustBadge(r, true));
   if (c.type === "status") return h("td", { class: cls(c), style: st }, pend ? tipOn(h("button", { type: "button", class: "discard", onclick: () => { delete state.pending[k]; render(); } }, "✕"), "Discard the unsaved change") : "");
   if (c.type === "edit-dd" || c.type === "edit-text") {
     const changed = pend && pend[c.id] !== undefined;
@@ -515,6 +529,7 @@ function cardView(rows) {
       h("div", { class: "img", style: { background: (ROUTE_COLOR[r.route] || "#B9BEC7") + "22" }, html: svg("fabric") }), bar,
       h("div", { class: "txt" }, h("button", { type: "button", class: "code", onclick: () => openDetail(r) }, r.code), h("div", { class: "desc", title: r.description }, r.description || ""),
         h("div", { class: "fig" }, r.should !== null && r.should !== undefined ? `Should-cost ${n2(r.should)} \u00B7 ${r.price ? `${r.source === "Purchase orders" ? "paid" : "quoted"} ${n2(r.price)} (${pc(r.gap_pct)})` : "no price"}` : r.band),
+        r.trust ? h("div", { class: "fig" }, trustBadge(r, true)) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
       ck, h("button", { type: "button", class: "qv", onclick: () => quickView(r) }, "Quick view"));
   }));
@@ -585,10 +600,12 @@ function renderSupplier(main) {
   const code = r => h("button", { type: "button", class: "code", onclick: () => openRow(r) }, r.code);
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const counts = side => BAND_WORDS.filter(([b]) => side.counts[b]).map(([b, w]) => `${n0(side.counts[b])} ${w}`).join("; ");
+  const firmPush = side => (side.counts.Push || 0) - (side.push_unsure || 0);
   const money = (side, bought) => [
-    side.counts.Push ? h("li", {}, h("b", {}, `Rs ${n0(side.above_range)} above the top of the usual range`), ` on ${n0(side.counts.Push)} Push ${side.counts.Push === 1 ? "fabric" : "fabrics"} (Rs ${n0(side.push_excess)} above should-cost on them). `,
+    firmPush(side) ? h("li", {}, h("b", {}, `Rs ${n0(side.above_range)} above the top of the usual range`), ` on ${n0(firmPush(side))} Push ${firmPush(side) === 1 ? "fabric" : "fabrics"} the tool is sure of (Rs ${n0(side.push_excess)} above should-cost on them). `,
         bought ? "These are paid: the figure is the case for a better price on the next order of the same cloth. " + (side.rates ? side.rates.text : "It is on today's rates, not the rates of the order date.") : "This is the figure the mill has to explain" + (side.moved ? "; where the mill has moved since its sheet, it is on the price it is at now." : "."))
-      : h("li", {}, side.unsure_high ? "None the tool is sure of is above its usual range." : "No fabric is above its usual range."),
+      : h("li", {}, side.unsure_high || side.push_unsure ? "None the tool is sure of is above its usual range." : "No fabric is above its usual range."),
+    side.push_unsure ? h("li", {}, h("b", {}, `${n0(side.push_unsure)} more Push ${side.push_unsure === 1 ? "fabric" : "fabrics"} the tool is unsure of`), `: Rs ${n0(side.above_range_unsure)} above the top of the usual range (Rs ${n0(side.push_unsure_excess)} above should-cost), shown apart and not in the figure above. Its Fab group always paid far more than the should-cost, or a placeholder rate could change the advice (point at the badge in the table for why): ask for the break-up before pushing.`) : null,
     side.unsure_high ? h("li", {}, h("b", {}, `${n0(side.unsure_high)} ${side.counts.Push ? "more " : ""}${side.unsure_high === 1 ? "looks" : "look"} high`), ` (Rs ${n0(side.unsure_high_excess)} above should-cost), but the tool is unsure of ${side.unsure_high === 1 ? "it" : "them"} (placeholder rates, or a fabric type it fits poorly): get the break-up before pushing. Not counted in the figure above.`) : null,
     side.unsure_other ? h("li", {}, `${n0(side.unsure_other)} more the tool is unsure of, in or below the range: no rupee figure is given for them.`) : null,
     side.agreed ? h("li", {}, `${n0(side.agreed)} already agreed in the tracker: closed, and not in the figures above` + (side.agreed_above_range ? ` (those the tool is sure of were agreed Rs ${n0(side.agreed_above_range)} above the top of the usual range in all` : " (none above the top of its usual range") + (side.agreed_unsure ? `; ${n0(side.agreed_unsure)} of the agreed ${side.agreed_unsure === 1 ? "is a fabric" : "are fabrics"} the tool is unsure of, with no figure).` : ").")) : null,
@@ -598,7 +615,7 @@ function renderSupplier(main) {
   const swipe = () => h("p", { class: "muted swipe noprint" }, "Swipe the table sideways for the verdict and the money.");
   const table = (rows, paidWord, withNego) => h("div", { class: "gridscroll sup" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Fabric", "Description", "Should-cost", paidWord, "Against", "Metres", "Verdict", "Above range, Rs", withNego ? "Negotiation" : null].filter(Boolean).map((t, i) => h("th", { class: [2, 3, 4, 5, 7].includes(i) ? "n" : i === 1 ? "desc" : "" }, t)))),
     h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, code(r)), h("td", { class: "w desc" }, r.description || ""), h("td", { class: "n" }, n2(r.should)), h("td", { class: "n" }, n2(r.price), r.tracked && r.sheet_price && Math.abs(r.sheet_price - r.price) >= 0.005 ? h("div", { class: "muted" }, `${r.tracked === "Agreed" ? "agreed" : "now"}; sheet ${n2(r.sheet_price)}`) : null), h("td", { class: "n" }, pc(r.gap_pct)), h("td", { class: "n" }, n0(r.metres)),
-      h("td", { class: "w" }, r.duplicate_of ? "Repeats " + r.duplicate_of : [r.tracked === "Agreed" ? h("b", {}, "Agreed \u00B7 ") : null, bandPill(r.band)]), h("td", { class: "n" }, r.above_range ? n0(r.above_range) : ""),
+      h("td", { class: "w" }, r.duplicate_of ? "Repeats " + r.duplicate_of : [r.tracked === "Agreed" ? h("b", {}, "Agreed \u00B7 ") : null, bandPill(r.band), r.trust ? h("div", {}, trustBadge(r, true)) : null]), h("td", { class: "n" }, r.above_range ? n0(r.above_range) : r.above_range_unsure ? h("span", { class: "muted", title: "The tool is unsure of this verdict: not in the totals" }, `(${n0(r.above_range_unsure)}, unsure)`) : ""),
       withNego ? h("td", { class: "w" }, (() => { const row = state.rows.find(x => x.source === r.source && x.id === r.id); return row ? val(row, "nego") : ""; })()) : null)))));
   const qlist = (items, empty) => items.length ? h("ol", { class: "qs" }, items.map(q => h("li", {}, q.text || q))) : h("p", { class: "muted" }, empty);
   const shown = sp.all ? B.rows : B.rows.slice(0, 25);
@@ -610,7 +627,7 @@ function renderSupplier(main) {
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
     h("div", { class: "stiles" },
       tile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${n0(B.metres)} m · Rs ${n0(B.value)} paid` : "none on record"),
-      tile("Paid above the usual range", !B.above_range && B.unsure_high ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (B.counts.Push ? `on ${n0(B.counts.Push)} Push ${B.counts.Push === 1 ? "fabric" : "fabrics"}, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high ? "none the tool is sure of" : "no fabric above its range") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more look high but the tool is unsure` : ""), B.above_range ? "red" : B.unsure_high ? "amber" : ""),
+      tile("Paid above the usual range", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"} the tool is sure of, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range") + (B.push_unsure ? ` \u00B7 apart: Rs ${n0(B.above_range_unsure)} on ${n0(B.push_unsure)} Push the tool is unsure of` : "") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more look high but the tool is unsure` : ""), B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : ""),
       tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the usual range, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more look high but the tool is unsure` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
       tile("Its sheets' sums", d.sums.length ? `${d.sums.length} off` : Q.sheets ? "none off" : "not checked", d.sums.length ? "see below" : Q.sheets ? "the mill's arithmetic agrees" : "no price sheet from this mill has been uploaded"),
       tile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "")) : "", T.won < 0 ? "red" : "")),
@@ -662,7 +679,7 @@ function fields(r) {
   return [["Fabric code", r.code], ["Source", r.source], ["Description", r.description], ["Supplier", r.supplier], ["Route", r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
     ["Finish", r.finish], ["Pattern", r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
     ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/m", n2(r.should)], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""], [r.source === "Purchase orders" ? "Price paid Rs/m" : "Mill's quote Rs/m", r.source === "Purchase orders" && r.price === null && (r.outliers || []).length ? "None: bought only on ZLOI orders (see Outliers below)" : r.source === "Purchase orders" && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
-    ["Against should-cost", r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""], ["Against the usual range", r.band + (r.range ? ` (usual ${pc(r.range[0])} to ${pc(r.range[1])})` : "")], ["Why the tool is unsure", (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
+    ["Against should-cost", r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""], ["Against the usual range", r.band + (r.range ? ` (usual ${pc(r.range[0])} to ${pc(r.range[1])})` : "")], ["Is the tool sure", r.trust ? [r.trust.label].concat(r.trust.reasons || []).join(". ") : ""], ["Metres", n0(r.metres)],
     [r.source === "Purchase orders" ? "Paid against should-cost, Rs" : "Quote against should-cost, Rs (not paid)", r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
     ["Duplicate of", r.duplicate_of || ""], ["Fab group", r.fab_group ? `${r.fab_group}: ${r.fab_group_name}` : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""], ["Order size (pilot slab)", r.qty_band && r.qty_band !== "Not applied" ? `${r.order_size || ""} (not used: the quantity band is)` : r.order_size], ["Quantity band (mill rate card)", r.qty_band], ["Placeholder rates used", r.placeholders || "None"], ["Held back (calibration test)", val(r, "held_back")],
     ["Added on", r.added || ""], ["Not costed because", (r.problems || []).join("; ")],
@@ -701,9 +718,9 @@ function renderDetail(main) {
     const edit = state.edits[k] || {};
     const statusIn = h("select", { id: "f-status", disabled: !d.editing || null }, STATUS.map(o => h("option", {}, o))); statusIn.value = edit.status || "Not started";
     const remIn = h("input", { id: "f-remarks", type: "text", value: edit.remarks || "", disabled: !d.editing || null });
-    content = [h("div", { style: "margin-top:12px;display:flex;gap:8px" }, d.editing ? [h("button", { type: "button", class: "btn fill", onclick: () => { state.edits[k] = { status: statusIn.value, remarks: remIn.value }; store.set("edits", state.edits); addLog(`${r.code}: status ${statusIn.value}${remIn.value ? `, remarks "${remIn.value}"` : ""}`); d.editing = false; toast("Saved"); render(); } }, "Save"), h("button", { type: "button", class: "btn", onclick: () => { d.editing = false; render(); } }, "Discard")] : h("button", { type: "button", class: "btn line", onclick: () => { d.editing = true; render(); } }, "Edit status and remarks")),
+    content = [h("div", { style: "margin-top:12px;display:flex;gap:8px" }, d.editing ? [h("button", { type: "button", class: "btn fill", onclick: async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } } }, "Save"), h("button", { type: "button", class: "btn", onclick: () => { d.editing = false; render(); } }, "Discard")] : can("do:record_steps") ? h("button", { type: "button", class: "btn line", onclick: () => { d.editing = true; render(); } }, "Edit status and remarks") : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, String(v))))),
-      h("p", { style: "color:var(--text2);font-size:11px;margin-top:10px" }, "Status and remarks are kept in this browser only."),
+      h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at ? `. Last changed ${edit.by ? "by " + edit.by + " " : ""}on ${dayOf(edit.at)} at ${String(edit.at).slice(11, 16)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
     if (r.buckets) content = costingTab(r);
@@ -718,12 +735,16 @@ function renderDetail(main) {
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
     content = [flagged, brief, slot];
   } else {
-    const mine = state.log.filter(x => x.text.startsWith(r.code + ":")).map(x => ({ at: x.at, text: x.text.slice(r.code.length + 2) + " (this browser)" }));
+    const movedAt = (store.get("edits-moved", null) || {}).at || "9999";
+    const mine = state.log.filter(x => x.text.startsWith(r.code + ":") && x.at < movedAt).map(x => ({ at: x.at, text: x.text.slice(r.code.length + 2) + " (this browser, before status and remarks were kept on the server)" }));
+    const kept = (state.itemLog || {})[k];
+    if (kept === undefined) loadItemLog(k);
+    const changes = (kept || []).map(e => ({ at: e.at, text: `Status ${e.status || "Not started"}${e.remarks ? `, remarks “${e.remarks}”` : ", no remarks"}${e.by ? ` (${e.by})` : ""}${e.how && e.how !== "typed" ? ` – ${e.how}` : ""}` }));
     const ng = state.negos[k] || {}, who = x => x ? ` (${x})` : "", stepText = e => `${e.kind} Rs ${n2(e.price)}, dated ${dayOf(e.date)}${e.note ? ` \u2013 ${e.note}` : ""}`;
     const steps = [...(ng.events || []).map(e => ({ at: e.at, text: `Negotiation step recorded${who(e.by)}: ${stepText(e)}` })),
       ...(ng.removed || []).flatMap(e => [{ at: e.at, text: `Negotiation step recorded${who(e.by)}, since removed: ${stepText(e)}` }, { at: e.removed_at, text: `Negotiation step removed${who(e.removed_by)}: ${stepText(e)}` }])];
-    const all = [...mine, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${new Date(x.at).toLocaleString("en-IN")} · ${x.text}`)) : h("div", { class: "empty" }, "Nothing recorded yet: no negotiation steps (recorded or removed), and no changes in this browser."));
+    const all = [...mine, ...changes, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${new Date(x.at).toLocaleString("en-IN")} · ${x.text}`)) : h("div", { class: "empty" }, !kept ? "Loading\u2026" : "Nothing recorded yet: no negotiation steps (recorded or removed), and no change of status or remarks."));
   }
   fill(main, crumbs, head, tabs, content);
   renderSelbar();
@@ -1065,12 +1086,51 @@ function addToSaved(picked) {
       store.set("searches", state.userSearches); d.remove(); toast("Saved"); render();
     } }, "Save")]);
 }
+// ------------------------------------------------------------------ status and remarks: kept on the server (rules/items.py)
+// Each fabric's status and remarks, everyone's the same, with who changed them and when. Until 30 Nov 2026 they were
+// kept in each browser (localStorage "rc-edits"): those are moved to the server once, the next time Right cost opens,
+// never over a value the server already holds; the browser keeps its copy as "rc-edits-moved" so nothing is lost.
+async function putItems(changes, fromBrowser) {
+  if (!Object.keys(changes).length) { toast("Nothing to save", false); return false; }
+  try {
+    const res = await fetch("/api/item-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ changes, from_browser: !!fromBrowser }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+    const d = await res.json(); state.edits = d.items || {}; state.itemLog = {};
+    if (!fromBrowser) { for (const k of d.changed) { const r = state.rows.find(x => keyOf(x) === k), e = state.edits[k] || {}; addLog(`${r ? r.code : k}: status ${e.status || "Not started"}${e.remarks ? `, remarks "${e.remarks}"` : ""}`); } toast(d.changed.length ? "Saved for everyone" : "Nothing changed"); render(); }
+    return d;
+  } catch (e) { toast("Not saved: " + e.message, false); return false; }
+}
+async function loadItemLog(k) {
+  state.itemLog = state.itemLog || {}; state.itemLog[k] = null;          // asked for: not asked again while it comes
+  try { const d = await (await fetch("/api/item-status/log?key=" + encodeURIComponent(k))).json(); state.itemLog[k] = d.log || []; }
+  catch (e) { state.itemLog[k] = []; }
+  if (state.detail && state.detail.key === k && state.detail.tab === "log") render();
+}
+async function loadItems() {
+  await RPA.ready; if (!can("page:rightcost")) return;
+  try {
+    const was = JSON.stringify(state.edits), d = await (await fetch("/api/item-status")).json(); state.edits = d.items || {};
+    const mine = store.get("edits", null);
+    if (mine && Object.keys(mine).length && can("do:record_steps")) {
+      const changes = {};
+      for (const [k, e] of Object.entries(mine)) if (e && (e.status || e.remarks)) changes[k] = { status: e.status || "", remarks: e.remarks || "" };
+      const moved = Object.keys(changes).length ? await putItems(changes, true) : { changed: [], kept: [] };
+      if (moved) {
+        store.set("edits-moved", { at: new Date().toISOString(), values: mine, moved: moved.changed, kept: moved.kept });
+        try { localStorage.removeItem("rc-edits"); } catch (e) { /* kept as it was */ }
+        if (moved.changed.length || moved.kept.length) toast(`Status and remarks kept in this browser: ${moved.changed.length} moved to the server` + (moved.kept.length ? `; ${moved.kept.length} not moved, as the server already had a value for those fabrics (this browser's copy is kept)` : ""), !moved.kept.length);
+      }
+    }
+    if (was !== JSON.stringify(state.edits) && !state.frame && !state.library && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
+  } catch (e) { /* the next opening will try again */ }
+}
 function bulkEdit(picked) {
   const st = h("select", {}, h("option", { value: "" }, "(leave as it is)"), STATUS.map(o => h("option", {}, o))), rem = h("input", { type: "text", placeholder: "Leave blank to keep each row's remarks" });
-  const d = dialog(`Edit ${picked.length} ${picked.length === 1 ? "item" : "items"}`, [h("label", { class: "row" }, "Status"), st, h("label", { class: "row" }, "Remarks"), rem, h("p", { class: "sub" }, "Kept in this browser. Costing figures cannot be edited here; open a fabric in Create cost to change its choices.")],
-    [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: () => {
-      for (const r of picked) { const k = keyOf(r), e = Object.assign({}, state.edits[k] || {}); if (st.value) e.status = st.value; if (rem.value.trim()) e.remarks = rem.value.trim(); state.edits[k] = e; addLog(`${r.code}: ${st.value ? "status " + st.value : ""}${st.value && rem.value.trim() ? ", " : ""}${rem.value.trim() ? `remarks "${rem.value.trim()}"` : ""}`); }
-      store.set("edits", state.edits); d.remove(); toast("Saved"); render();
+  const d = dialog(`Edit ${picked.length} ${picked.length === 1 ? "item" : "items"}`, [h("label", { class: "row" }, "Status"), st, h("label", { class: "row" }, "Remarks"), rem, h("p", { class: "sub" }, "Kept on the server: everyone sees the same, with who changed it and when. Costing figures cannot be edited here; open a fabric in Create cost to change its choices.")],
+    [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: async () => {
+      const changes = {};
+      for (const r of picked) { const e = {}; if (st.value) e.status = st.value; if (rem.value.trim()) e.remarks = rem.value.trim(); if (Object.keys(e).length) changes[keyOf(r)] = e; }
+      if (await putItems(changes)) d.remove();
     } }, "Save")]);
 }
 function share(picked) {
@@ -1079,8 +1139,8 @@ function share(picked) {
     [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Close"), h("button", { type: "button", class: "btn fill", onclick: async () => { try { await navigator.clipboard.writeText(msg.value); toast("Copied"); } catch (e) { msg.select(); toast("Select and copy the text", false); } } }, "Copy")]);
 }
 function saveEdits() {
-  for (const [k, p] of Object.entries(state.pending)) { state.edits[k] = Object.assign({}, state.edits[k] || {}, p); const r = state.rows.find(x => keyOf(x) === k); addLog(`${r ? r.code : k}: ${Object.entries(p).map(([f, v]) => `${f} ${v}`).join(", ")}`); }
-  store.set("edits", state.edits); state.pending = {}; toast("Saved"); render();
+  const changes = Object.assign({}, state.pending);
+  putItems(changes).then(ok => { if (ok) { for (const k of Object.keys(changes)) delete state.pending[k]; render(); } });
 }
 function moreAction(a, rows) {
   if (a === "Download Excel") return download("/api/costs/download", { keys: rows.map(keyOf), extra: extras(rows) }, "RightCost.xlsx").then(() => toast("Excel downloaded")).catch(e => toast(e.message, false));
@@ -1179,7 +1239,7 @@ addEventListener("keydown", e => {
 });
 // the address follows the page: #item/<source|code> is a fabric's detail page; Back returns to the list
 addEventListener("hashchange", route);
-const catchUp = () => { if (!document.hidden && !state.frame && !state.library && !state.supplier && state.rows.length && !document.querySelector(".scrim")) loadNegos(); };
+const catchUp = () => { if (!document.hidden && !state.frame && !state.library && !state.supplier && state.rows.length && !document.querySelector(".scrim")) { loadNegos(); if (!Object.keys(state.pending).length) loadItems(); } };
 const alertsUp = () => { if (!document.hidden) loadAlerts(); };
 addEventListener("focus", alertsUp); setInterval(alertsUp, 30000);
 addEventListener("focus", catchUp); document.addEventListener("visibilitychange", catchUp); setInterval(catchUp, 30000);
@@ -1198,4 +1258,4 @@ async function load() {
   } catch (err) { if (shutOut()) return render(); fill($("#main"), h("div", { class: "empty" }, "The costings could not be loaded: " + err.message)); }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
-renderRail(); route(); load(); loadAlerts(); whoAmI();
+renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();

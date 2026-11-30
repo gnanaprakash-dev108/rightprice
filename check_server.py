@@ -682,6 +682,7 @@ def main():
               added.get("added") == 2 and len(c.get("/api/table/Market_Yarn").json()["rows"]) == m0 + 2)
         check("Empty review refused", c.post("/api/intake/add", json={"rows": [[None] * 6]}).status_code == 400)
         check("Unknown file type refused", c.post("/api/intake/file", files={"file": ("x.exe", io.BytesIO(b"x"))}).status_code == 400)
+        package_b_checks(c, check, "before")    # UI package B: the trust flag, status and remarks on the server, the forecast untrained
         stage5 = dated_checks(c, check)         # (called first: `ok &= f()` would read ok before f could clear it)
         ok &= stage5
         stage6 = forecast_checks(c, check)      # stage 6: the yarn forecast and the budget view
@@ -692,8 +693,152 @@ def main():
         every_line_checks(c, check)     # every row of a purchase file stored (GP, 28 Nov 2026)
         every_line_extra_checks(c, check)   # GP's decisions on the stored lines: order types, units, imports and exchange rates, the list
         upgrade_checks(c, check)        # a history read before every line was stored (the live site's): read again with every line
+        package_b_checks(c, check, "after")     # UI package B on the purchase history: the trust flag's group test, the cheapest regular mill
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
+
+
+# ===================================================================== UI package B: numbers that could mislead a buyer
+def package_b_checks(c, check, when):
+    """The cold UI reviews of 30 Nov 2026. "before" (the list and the pilot's purchase orders, no training yet): each row's
+    trust flag and the rule behind it, the supplier page's money split by it, each fabric's status and remarks kept on the
+    server (who, when, the browser's own values moved in once, never over the server's), the forecast and Budget with no
+    training. "after" (the purchase history loaded, a forecast trained): the Fab group test of the trust flag, the cheapest
+    regular mill and the saving at its median, a yarn shown flat said so."""
+    from rules import rightcost, fab_groups
+    from rules import forecast as fr
+    k = f"[{STORE}] Package B:"
+    db = STORE != "files"
+    if when == "before":
+        # ---- the trust flag: the rule on made-up rows
+        row = {"band": "Push", "price": 300.0, "should": 150.0, "why_unsure": [], "fab_group": "Fab-9"}
+        t_firm = rightcost.trust(row)
+        t_group = rightcost.trust(row, {"purchases": 5, "orders": 3, "low": 225.0, "high": 240.0})
+        t_near = rightcost.trust(row, {"purchases": 5, "orders": 3, "low": 224.99, "high": 240.0})
+        t_few = rightcost.trust(row, {"purchases": 2, "orders": 2, "low": 260.0, "high": 270.0})
+        t_ph = rightcost.trust(dict(row, band="Ask break-up", why_unsure=["placeholder rates are used for Finishing, and 31% of the price rests on them"]))
+        t_ask = rightcost.trust(dict(row, ask_first=True))
+        check(f"{k} the trust flag: Firm on a sure verdict; Tool unsure on placeholder rates, a placeholder that could change the advice, or a Fab group "
+              f"whose cheapest purchase (on {rightcost.GROUP_ORDERS} or more orders) is {rightcost.GROUP_FAR} times the should-cost or more; none without a verdict",
+              t_firm["level"] == "firm" and t_firm["label"] == "Firm" and t_group["level"] == "unsure" and "Fab group" in t_group["label"]
+              and "Rs 225.00 to Rs 240.00" in t_group["reasons"][0] and t_near["level"] == "firm" and t_few["level"] == "firm"
+              and t_ph["label"] == "Tool unsure: placeholder rates" and t_ask["level"] == "unsure" and "ask the mill" in t_ask["reasons"][0]
+              and rightcost.trust(dict(row, band="No price", price=None)) is None and rightcost.trust(dict(row, band="Working it out")) is None,
+              str([t_firm, t_group, t_near, t_ph, t_ask])[:400])
+        d = _ready_costs(c)
+        rows = [r for r in d["rows"] if r["band"] not in rightcost.NO_TRUST and r.get("price") is not None and r.get("should") is not None]
+        sure = lambda r: r["band"] in ("Push", "Fair", "Below") and not r.get("why_unsure") and not r.get("ask_first")
+        check(f"{k} every Right cost row with a verdict carries the trust flag: an unsure verdict (Ask break-up, Check quote) is never Firm, and each "
+              "Firm row has no reason against it", rows and all(r.get("trust") for r in rows)
+              and all((r["trust"]["level"] == "firm") == (sure(r) and not any("Fab group" in x for x in r["trust"]["short"])) for r in rows)
+              and all(r["trust"]["level"] == "unsure" for r in rows if str(r["band"]).startswith("Ask break-up") or r["band"] == "Check quote")
+              and all(r.get("trust") is None for r in d["rows"] if r["band"] in rightcost.NO_TRUST),
+              str([(r["code"], r["band"], r.get("trust")) for r in rows if not r.get("trust")][:3]))
+        # ---- the supplier page: the money above the range counts only verdicts the tool is sure of; the unsure Push rows apart
+        sups = c.get("/api/suppliers").json()["suppliers"]
+        good_s, seen_s = True, 0
+        for sp_ in sups[:6]:
+            pg = c.get("/api/supplier", params={"mill": sp_["name"]}).json()
+            for side in ("bought", "quoted"):
+                S = pg[side]
+                live = [r for r in S["rows"] if not r.get("duplicate_of") and r.get("tracked") != "Agreed"]
+                firm_ = [r for r in live if r["band"] == "Push" and (r.get("trust") or {}).get("level") == "firm"]
+                unsure_ = [r for r in live if r["band"] == "Push" and (r.get("trust") or {}).get("level") != "firm"]
+                seen_s += len(firm_) + len(unsure_)
+                good_s &= (all(r["above_range"] == 0 for r in unsure_) and all(r.get("above_range_unsure", 0) == 0 for r in firm_)
+                           and S["above_range"] == round(sum(r["above_range"] for r in live)) and S["push_unsure"] == len(unsure_)
+                           and S["above_range_unsure"] == round(sum(r["above_range_unsure"] for r in live))
+                           and S["push_excess"] == round(sum(r["excess"] or 0 for r in firm_)) and S["push_unsure_excess"] == round(sum(r["excess"] or 0 for r in unsure_)))
+        check(f"{k} supplier pages: the money above the usual range and above should-cost on Push rows counts only verdicts the tool is sure of; the "
+              "unsure Push rows are counted apart (never added in), on both sides, and the suppliers' list ranks by the firm figure",
+              good_s and seen_s > 0 and [s_["above_range"] for s_ in sups] == sorted((s_["above_range"] for s_ in sups), reverse=True)
+              and all("above_range_unsure" in s_ and "push_unsure" in s_ for s_ in sups), str(sups[:2]))
+        dl = c.post("/api/costs/download", json={"keys": [f"{r['source']}|{r.get('id') or r['code']}" for r in rows[:5]]})
+        import pandas as pd
+        xl = pd.read_excel(io.BytesIO(dl.content))
+        check(f"{k} Right cost's Excel says whether the tool is sure of each row", "Is the tool sure" in xl.columns
+              and list(xl["Is the tool sure"].str.split(";").str[0]) == [r["trust"]["label"] for r in rows[:5]], str(list(xl.columns)))
+        # ---- each fabric's status and remarks, on the server
+        a_, b_ = [f"Purchase orders|{r['code']}" for r in rows[:2]] if len(rows) >= 2 else ["Purchase orders|A", "Purchase orders|B"]
+        gp = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+        r1 = c.post("/api/item-status", json={"changes": {a_: {"status": "To negotiate", "remarks": "ask for the break-up"}}}, headers=gp)
+        r2 = c.post("/api/item-status", json={"changes": {a_: {"status": "In negotiation"}}}, headers={"X-MS-CLIENT-PRINCIPAL-NAME": "buyer@example.com"})
+        moved = c.post("/api/item-status", json={"from_browser": True, "changes": {a_: {"status": "Dropped", "remarks": "an old note"},
+                                                                                  b_: {"status": "Agreed", "remarks": "from my browser"}, "Fabric list|x9": {"status": "", "remarks": ""}}}, headers=gp).json()
+        now = c.get("/api/item-status").json()["items"]
+        log_a = c.get("/api/item-status/log", params={"key": a_}).json()["log"]
+        log_b = c.get("/api/item-status/log", params={"key": b_}).json()["log"]
+        check(f"{k} status and remarks are kept on the server for everyone: a field left out keeps its value, who and when are recorded, and every change is logged",
+              r1.status_code == 200 and r2.status_code == 200 and now[a_]["status"] == "In negotiation" and now[a_]["remarks"] == "ask for the break-up"
+              and now[a_]["by"] == "buyer@example.com" and now[a_]["at"][:4] == str(_dt.date.today().year)
+              and [(e["status"], e["by"], e["how"]) for e in log_a] == [("In negotiation", "buyer@example.com", "typed"), ("To negotiate", "gp@example.com", "typed")],
+              str([now.get(a_), log_a]))
+        check(f"{k} a browser's own status and remarks are moved to the server once: a fabric the server holds nothing for takes them; one it holds keeps the server's (listed as kept); an empty one is not moved",
+              moved["changed"] == [b_] and moved["kept"] == [a_] and now[b_]["remarks"] == "from my browser" and now[a_]["status"] == "In negotiation"
+              and "Fabric list|x9" not in now and [e["how"] for e in log_b] == ["moved from a browser"], str(moved)[:300])
+        same = c.post("/api/item-status", json={"changes": {a_: {"status": "In negotiation"}}}).json()
+        bad = [c.post("/api/item-status", json=j).status_code for j in ({"changes": {a_: {"status": "Maybe"}}}, {"changes": {"not a key": {"status": "Agreed"}}},
+                                                                         {"changes": {}}, {"changes": {a_: {"remarks": "x" * 1001}}})]
+        check(f"{k} a status not on the list, a fabric not named as Right cost names it, nothing to change or a remark too long are refused; the same value again records nothing",
+              bad == [400, 400, 400, 400] and same["changed"] == [] and len(c.get("/api/item-status/log", params={"key": a_}).json()["log"]) == 2
+              and c.get("/api/item-status/log", params={"key": "x"}).status_code == 400, str(bad))
+        c.post("/api/item-status", json={"changes": {a_: {"status": "", "remarks": ""}, b_: {"status": "", "remarks": ""}}})
+        # ---- the forecast and Budget before any training: no figure ahead, said plainly
+        if db and c.get("/api/forecast/status").json()["runs"] == []:
+            fp = c.get("/api/forecast").json()
+            po = next((r for r in d["rows"] if r["source"] == "Purchase orders" and r.get("choices") and r.get("warp")), None)
+            bud = c.post("/api/budget", json={"codes": [po["code"]]}).json() if po else {}
+            check(f"{k} with no training the Yarn forecast says 'No forecast yet: no model has been trained' and gives no figure ahead and no interval "
+                  "(every yarn's months ahead are blank, saying why)",
+                  fp["trained"] is False and fp["no_forecast"] == fr.NO_FORECAST and all(f["rate"] is None and f["lo"] is None and f["why"] == fr.NO_FORECAST
+                                                                                         for y in fp["yarns"] for f in y["forecast"]) and not any(y["flat"] for y in fp["yarns"]),
+                  str(fp["yarns"][0]["forecast"][:1]))
+            check(f"{k} with no training Budget gives no predicted cost (and says so), and says when the previous month is today's only for want of dated yarn rates",
+                  po and bud["no_forecast"] == fr.NO_FORECAST and bud["total"]["predicted"] is None and all(r["predicted"] is None and r["change_pct"] is None for r in bud["rows"])
+                  and bud["rows"][0]["rests_on"]["predicted"] == [fr.NO_FORECAST]
+                  and (bud["previous_note"] is not None) == bud["total"]["previous_is_today"]
+                  and all(r["previous_is_today"] == (abs(r["previous"] - r["current"]) < 0.005 and all("no dated rate of" in w for w in r["rests_on"]["previous"])) for r in bud["rows"]),
+                  str(bud.get("total")) + str(bud.get("previous_note")))
+        return
+    # ---- after: the purchase history and a training
+    if not db:
+        return
+    fp = c.get("/api/forecast").json()
+    if fp["trained"]:
+        flat = [y for y in fp["yarns"] if y["model"] == "naive" and y["today"] is not None]
+        check(f"{k} after a training, every yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat', its months ahead at today's rate",
+              flat and all(y["flat"] and y["flat_label"] == fr.FLAT_LABEL and all(f["rate"] in (y["today"], None) for f in y["forecast"]) for y in flat)
+              and all(not y["flat"] for y in fp["yarns"] if y["model"] != "naive") and fp["no_forecast"] is None, str([y["yarn"] for y in flat][:5]))
+    groups = c.get("/api/groups").json()["groups"]
+    pages = [c.get(f"/api/groups/{g['code']}").json() for g in sorted(groups, key=lambda g: -g["purchases"])[:25]]
+    good_b, many = True, 0
+    for pg in pages:
+        bought = [m for m in pg["mills"] if m["lines"]]
+        regular = [m for m in bought if m["orders"] >= fab_groups.BENCH_ORDERS]
+        b = pg["benchmark"]
+        if not regular:
+            good_b &= b["mill"] is None and all(m["vs_cheapest"] is None for m in pg["mills"])
+            continue
+        best = min(regular, key=lambda m: (m["median"], -m["metres"], m["name"]))
+        lines = [l for l in pg["lines"] if l["inside"]]
+        saving = {m["key"]: round(sum(max(0.0, l["price"] - best["median"]) * l["metres"] for l in lines if l["mill_key"] == m["key"]), 0) for m in bought if m["key"] != best["key"]}
+        many += len(bought) > 1
+        good_b &= (b["mill"] == best["name"] and b["median"] == best["median"] and b["min_orders"] == 3 and "upper bound" in b["caveat"]
+                   and all(abs(m["vs_cheapest"] - (m["median"] / best["median"] - 1) * 100) < 1e-9 for m in bought)
+                   and all(abs(m["saving"] - saving[m["key"]]) <= 1 for m in bought if m["key"] != best["key"])
+                   and abs(b["saving"] - sum(saving.values())) <= len(saving) and ("lower" in pg["range"] or not pg["range"]["enough"]))
+    check(f"{k} a Fab group's page names the cheapest regular mill (purchases on {fab_groups.BENCH_ORDERS} or more orders) as a benchmark, each mill's median against it, "
+          "and what the others' metres would have cost less at its median, said to be an upper bound; the usual range stays as GP's rule sets it",
+          good_b and pages and many > 0, f"{len(pages)} groups, {many} with more than one mill")
+    hist = next((c.get("/api/purchases/history", params={"code": f["code"]}).json() for pg in pages for f in pg["fabrics"][:1] if pg["benchmark"]["mill"]), None)
+    check(f"{k} the price popup carries its Fab group's benchmark", hist is not None and hist["group"]["benchmark"]["mill"] is not None, str((hist or {}).get("group", {}).get("benchmark")))
+    paid = fab_groups.prices_in_period()
+    d = _ready_costs(c)
+    grp_rows = [r for r in d["rows"] if r.get("trust") and r.get("fab_group") in paid]
+    far = lambda r: paid[r["fab_group"]]["orders"] >= rightcost.GROUP_ORDERS and paid[r["fab_group"]]["low"] >= rightcost.GROUP_FAR * r["should"]
+    check(f"{k} a purchase order whose Fab group's every purchase in the last 12 months was {rightcost.GROUP_FAR} times its should-cost or more is marked Tool unsure, saying so",
+          grp_rows and all(far(r) == ("its Fab group always paid far more" in r["trust"]["short"]) for r in grp_rows),
+          f"{sum(1 for r in grp_rows if far(r))} of {len(grp_rows)}")
 
 
 # ===================================================================== stage 2: purchase history and Fab groups
@@ -3849,7 +3994,7 @@ def assistant_checks():
                   "intake_add_dated_rates": "POST /api/intake/add-dated", "upload_to_fabric_list": "POST /api/list/upload",
                   "add_fabric_to_list": "POST /api/list/add", "remove_fabric_list_rows": "POST /api/list/remove",
                   "upload_mill_cost_sheet": "POST /api/costsheet/upload", "remove_mill_cost_sheet_rows": "POST /api/costsheet/remove",
-                  "apply_cost_sheet_drafts": "POST /api/costsheet/apply", "mark_alerts_seen": "POST /api/alerts/seen",
+                  "apply_cost_sheet_drafts": "POST /api/costsheet/apply", "mark_alerts_seen": "POST /api/alerts/seen", "set_fabric_status": "POST /api/item-status",
                   "draft_message_to_mill": "POST /api/draft", "remove_tracker_step": "POST /api/negotiations/remove",
                   "add_person": "POST /api/users/add", "change_person": "POST /api/users/change",
                   "change_role_permissions": "POST /api/users/permissions",
@@ -4431,6 +4576,15 @@ def assistant_checks():
               "Not an alert now" in unknown_a.get("error", "") and "Already marked seen" in twice_a.get("error", "") and "nothing to bring back" in back_live.get("error", "")
               and seen() == {}, f"{unknown_a} {twice_a} {back_live}"[:300])
 
+        # each fabric's status and remarks (UI package B): set through the tool as the Item tab sets them, recorded as "AI assistant"
+        st_key = f"Fabric list|{aid}"
+        st1 = call("set_fabric_status", key=st_key, status="To negotiate", remarks="asked by the assistant")
+        st_web = web("GET", "/api/item-status").json()["items"].get(st_key) or {}
+        st_bad, st_none = call("set_fabric_status", key=st_key, status="Maybe"), call("set_fabric_status", key="Fabric list|nope", status="Agreed")
+        check(tag + "set_fabric_status sets a fabric's status and remarks for everyone, recorded as \"AI assistant\"; a status not on the list or an unknown fabric is refused",
+              st1.get("done") == "changed" and st_web.get("status") == "To negotiate" and st_web.get("by") == AI and "is not a status" in st_bad.get("error", "")
+              and "No fabric" in st_none.get("error", ""), f"{st1} {st_web} {st_bad}"[:300])
+
         # a negotiation step removed, whoever recorded it
         key3 = f"Fabric list|{fw_['id']}"
         web("POST", "/api/negotiations/event", json={"key": key3, "kind": "Mill's quote", "price": 240, "date": today, "code": "AI-3", "supplier": "Check Mills"})
@@ -4832,6 +4986,11 @@ def build(c):
     buf = io.BytesIO()
     pd.concat([cs, cs2]).to_excel(buf, index=False)
     assert c.post("/api/costsheet/upload", files={"file": ("cost sheets.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
+    # each fabric's status and remarks (kept on the server: item_status.json on the files), one changed twice, one moved from a browser
+    who = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+    assert c.post("/api/item-status", json={"changes": {k1: {"status": "To negotiate", "remarks": "ask for the break-up"}}}, headers=who).status_code == 200
+    assert c.post("/api/item-status", json={"changes": {k1: {"status": "Agreed"}, kp: {"status": "In negotiation", "remarks": "Rs 3 off agreed"}}}).status_code == 200
+    assert c.post("/api/item-status", json={"from_browser": True, "changes": {k2: {"status": "Dropped", "remarks": "from a browser"}, k1: {"status": "Dropped"}}}).json()["kept"] == [k1]
 
 
 def dump(c):
@@ -4859,6 +5018,8 @@ def dump(c):
     keys = [f"{r['source']}|{r.get('id') or r['code']}" for r in out["costs"]["rows"] if r["source"] == "Fabric list"]
     keys += [f"{r['source']}|{r['code']}" for r in out["costs"]["rows"] if r["source"] == "Purchase orders"][:40]
     out["Right cost download"] = pd.read_excel(io.BytesIO(c.post("/api/costs/download", json={"keys": keys}).content)).to_json()
+    out["item status"] = c.get("/api/item-status").json()
+    out["item status changes"] = {k: c.get("/api/item-status/log", params={"key": k}).json() for k in sorted(out["item status"]["items"])}
     out["store"] = c.get("/api/store").json()
     return out
 
@@ -5142,6 +5303,30 @@ def store_checks(check, kinds, fresh, pg_url=None):
         b = s.read_seen()
         s.change_seen(restore=True)
         check(f"[{kind}] Alerts seen, one brought back, all brought back", b == {"b"} and s.read_seen() == set())
+        # an upgraded database (UI package B): one made before db/009_item_status.sql, with work in it, gets the new tables at
+        # its next start and keeps what it held; status and remarks then work on it
+        up_url, up_folder = fresh(kind), tempfile.mkdtemp(prefix="rightprice-up-")
+        u = store.SqlStore(up_url, folder=up_folder)
+        u.add_step("Fabric list|7", {"code": "Q-7"}, {"id": "u1", "at": "2026-11-29T10:00:00", "date": "2026-11-29", "kind": "Mill's quote",
+                                                     "price": 210.0, "note": "", "by": "GP"})
+        with u.tx(write="migrate") as c_:          # back to how a database made before db/009_item_status.sql is
+            c_.run("DROP TABLE item_status_change")
+            c_.run("DROP TABLE item_status")
+            c_.run("DELETE FROM schema_migration WHERE name = '009_item_status.sql'")
+            c_.run("DELETE FROM store_state WHERE kind = 'items'")
+        had = (u._read(lambda c_: [r[0] for r in c_.all("SELECT name FROM schema_migration ORDER BY name")]), u.read_negotiations())
+        u._drop()
+        u2 = store.SqlStore(up_url, folder=up_folder)
+        names = u2._read(lambda c_: [r[0] for r in c_.all("SELECT name FROM schema_migration ORDER BY name")])
+        v0 = u2.version("items")
+        done_ = u2.change_items({"Fabric list|7": {"status": "To negotiate", "remarks": "after the upgrade"}}, who="gp@example.com")
+        check(f"[{kind}] An upgraded database (made before status and remarks were kept on the server) gets db/009_item_status.sql at its next start, "
+              "keeps what it held, and keeps status and remarks with who and when",
+              u.error is None and u2.error is None and "009_item_status.sql" not in had[0] and names == had[0] + ["009_item_status.sql"]
+              and u2.read_negotiations() == had[1] and done_ == (["Fabric list|7"], []) and u2.version("items") != v0
+              and u2.read_items()["Fabric list|7"]["by"] == "gp@example.com" and u2.read_item_log("Fabric list|7")[0]["how"] == "typed",
+              f"{u.error} {u2.error} {names} {had[0]}")
+        u2._drop()
         if kind == "postgres":
             import psycopg
             pid = s._read(lambda c: c.one("SELECT pg_backend_pid()")[0])
@@ -5308,6 +5493,9 @@ def _parent(pg):
               and moved["counts"]["rate versions"] >= 2,          # the dated copy of the rate edit came in as an earlier version
               "; ".join(copied.get("checked", {}).get("summary", [])))
         print("   " + "; ".join(copied.get("checked", {}).get("summary", [])))
+        check(f"Moved into {kind}: each fabric's status and remarks came in with their record of changes, checked",
+              "status and remarks: 3 fabrics, the same" in copied.get("checked", {}).get("summary", []) and len(ans["item status"]["items"]) == 3
+              and len(ans["item status changes"]) == 3, str(ans.get("item status"))[:300])
     after = _hashes(folder)
     note = after.pop("moved_to_database.json", None)
     check("The files were only read: every file in the folder is byte for byte as before; the one added is the note of the move",

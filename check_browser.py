@@ -52,6 +52,7 @@ import sys
 import tempfile
 import time
 import traceback
+import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -892,6 +893,102 @@ def main():
                   and {("Cotton 40S", month2, 352), ("Cotton 60S", month2, 430)} <= entries and not page.errors, f"{added!r} {page.errors[:3]}")
             page.context.close()
 
+            # UI package B (the cold UI reviews of 30 Nov 2026): numbers that could mislead a buyer
+            # 1. each row says whether the tool is sure of its verdict, and the default ranking keeps the unsure ones apart
+            rows_b = app.costs()
+            page = tab()
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            shown_b = page.evaluate("""() => { const head = [...document.querySelectorAll('.grid thead th')].map(t => t.textContent.trim());
+                const at = head.findIndex(t => t.startsWith('Tool sure?')), code = head.findIndex(t => t.startsWith('Fabric code'));
+                return { at, sort: ([...document.querySelectorAll('.selbtn')].map(b => b.textContent).find(t => t.startsWith('Push on firm')) || [...document.querySelectorAll('.selbtn')].map(b => b.textContent).join(' | ')),
+                         rows: [...document.querySelectorAll('.grid tbody tr')].map(tr => [tr.children[code].textContent.trim(), at < 0 ? '' : tr.children[at].textContent.trim()]) } }""")
+            by_code_b = {r["code"]: r for r in rows_b if r["source"] == "Purchase orders"}
+
+            def tier_b(c):
+                r = by_code_b.get(c) or {}
+                t = r.get("trust")
+                return 3 if not t else 2 if t["level"] != "firm" else 0 if r["band"] == "Push" else 1
+            tiers = [tier_b(c) for c, _ in shown_b["rows"]]
+            badges = all(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "") == b for c, b in shown_b["rows"])
+            firm_push = [r for r in rows_b if r["source"] == "Purchase orders" and (r.get("trust") or {}).get("level") == "firm" and r["band"] == "Push"]
+            unsure_any = any((r.get("trust") or {}).get("level") == "unsure" for r in rows_b if r["source"] == "Purchase orders")
+            check("Package B: each Right cost row says whether the tool is sure of its verdict (Firm, or Tool unsure and why), as the server worked it out",
+                  shown_b["at"] >= 0 and bool(shown_b["rows"]) and badges and (unsure_any or not any(b.startswith("Tool unsure") for _, b in shown_b["rows"])),
+                  f"{shown_b['at']} {shown_b['rows'][:4]}")
+            check("Package B: the default sort is Push on firm verdicts first, then the other firm ones, then the unsure ones, then those with no verdict",
+                  shown_b["sort"].startswith("Push on firm verdicts first") and tiers == sorted(tiers) and (not firm_push or tiers[0] == 0) and not page.errors,
+                  f"{shown_b['sort']!r} {tiers[:30]} {page.errors[:3]}")
+            page.context.close()
+            # 2. the Fab group page: the cheapest regular mill as a benchmark beside the usual range
+            grp_b = app.api("/api/groups/" + rich["group"])
+            page = tab()
+            open_at(page, "group/" + rich["group"], None)
+            page.wait_for_selector(".main .dhead h1")
+            page.wait_for_selector(".main .sec h2:has-text('By mill')")
+            gtext = page.evaluate("() => document.querySelector('.main').textContent")      # as written (headings are shown in capitals)
+            bm = grp_b["benchmark"]
+            check("Package B: the Fab group page shows each mill's median against the cheapest regular mill beside its median against the group, and the saving as an upper bound",
+                  "Median against the cheapest regular mill" in gtext and "Median against the group" in gtext
+                  and ((bm["mill"] and f"Cheapest regular mill: {bm['mill']}" in gtext and ("upper bound" in gtext.lower() or bm["why"])) or (not bm["mill"] and "Cheapest regular mill: none" in gtext))
+                  and not page.errors, f"{bm} {page.errors[:3]}")
+            page.context.close()
+            # 3. no training yet: the forecast says so plainly and shows no figure ahead; Budget too
+            page = tab()
+            open_at(page, "forecast")
+            page.wait_for_selector(".pg #yf-yarn")
+            page.wait_for_selector(".pg .stat:has-text('In 12 months')")
+            ft = page.inner_text(".pgbox > .pg")
+            in12 = page.inner_text(".pg .stat:has-text('In 12 months')")
+            check("Package B: with no training the Yarn forecast says 'No forecast yet — no model has been trained', offers Train now, and shows no figure ahead or interval",
+                  "No forecast yet — no model has been trained" in ft and page.locator(".pg .yf-empty button:has-text('Train now')").count() == 1
+                  and "Rs" not in in12 and "No forecast yet" in in12 and "95% low" not in ft and "12 months ahead" not in ft and not page.errors,
+                  f"{in12!r} {ft[:300]!r} {page.errors[:3]}")
+            page.context.close()
+            code_b = next(r["code"] for r in rows_b if r["source"] == "Purchase orders" and r.get("choices") and r["warp"])
+            want_b = app.api("/api/budget", {"codes": [code_b]})
+            page = tab()
+            open_at(page, "budget")
+            page.fill(".pg #bg-codes", code_b)
+            page.click(".pg button:has-text('Work out')")
+            page.wait_for_selector(".pg .yf-rests .notice", timeout=120000)
+            bt_b = page.inner_text(".pgbox > .pg")
+            pred_b = page.inner_text(".pg .stat:has-text('Predicted')")
+            check("Package B: with no training Budget says there is no forecast, gives no predicted figure, and says when the previous month is today's only for want of dated rates",
+                  want_b["no_forecast"] and want_b["total"]["predicted"] is None and "No forecast yet" in bt_b and "Rs" not in pred_b
+                  and (not want_b["total"]["previous_is_today"] or "The same as today's: there is no dated yarn rate" in bt_b) and not page.errors,
+                  f"{pred_b!r} {want_b['total']} {bt_b[:300]!r} {page.errors[:3]}")
+            page.context.close()
+            # 4. status and remarks are kept on the server, and a browser's own (kept there before) are moved in once
+            key_b = "Purchase orders|" + rich["code"]
+            page = tab(who="buyer.b@example.com")
+            page.context.add_init_script("try { if (!sessionStorage.getItem('rc-seeded')) { sessionStorage.setItem('rc-seeded', '1'); localStorage.setItem('rc-edits', "
+                                         + json.dumps(json.dumps({key_b: {"status": "To negotiate", "remarks": "kept in this browser"}})) + "); } } catch (e) {}")
+            open_at(page, "item/" + key_b, None)
+            page.wait_for_selector("#f-status")
+            page.wait_for_function("k => { try { return !localStorage.getItem('rc-edits') && !!localStorage.getItem('rc-edits-moved'); } catch (e) { return false; } }", arg=key_b, timeout=30000)
+            moved_b = app.api("/api/item-status")["items"].get(key_b) or {}
+            itext = page.inner_text(".main")
+            check("Package B: status and remarks kept in a browser are moved to the server once (with who and when), and the Item tab says they are kept on the server",
+                  moved_b.get("status") == "To negotiate" and moved_b.get("remarks") == "kept in this browser" and moved_b.get("by") == "buyer.b@example.com"
+                  and "kept on the server" in itext and "this browser only" not in itext and not page.errors, f"{moved_b} {page.errors[:3]}")
+            page.click(".main button:has-text('Edit status and remarks')")
+            page.select_option("#f-status", "In negotiation")
+            page.fill("#f-remarks", "asked for the break-up")
+            page.click(".main button.btn.fill:has-text('Save')")
+            page.wait_for_function("k => document.querySelector('.main').textContent.includes('Last changed by buyer.b@example.com')", arg=key_b, timeout=30000)
+            now_b = app.api("/api/item-status")["items"].get(key_b) or {}
+            log_b = app.api("/api/item-status/log?key=" + urllib.parse.quote(key_b))["log"]
+            page.context.close()
+            other = tab()
+            open_at(other, "item/" + key_b, None)
+            other.wait_for_selector("#f-status")
+            other.wait_for_function("() => document.querySelector('#f-status').value === 'In negotiation'", timeout=30000)
+            check("Package B: a status and remark saved on the Item tab are on the server for everyone (another browser shows them), with each change recorded",
+                  now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value("#f-remarks") == "asked for the break-up"
+                  and [e["how"] for e in log_b] == ["typed", "moved from a browser"] and not other.errors, f"{now_b} {log_b} {other.errors[:3]}")
+            other.context.close()
+
             # stage 6: a source read from its saved copy into the review table and kept; the training that follows; a yarn's
             # forecast with its chart, months ahead and backtest; the budget view of a purchase-order fabric; our mills' prices
             page = tab()
@@ -923,6 +1020,21 @@ def main():
                   st6["runs"][0]["status"] == "done" and "Rests on" in text6 and ("Price stays as today" in text6 or "clearly better" in text6)
                   and "Data through" in text6 and "Today's rate" in text6 and not page.errors, f"{st6['runs'][:1]} {text6[:300]!r} {page.errors[:3]}")
             page.context.close()
+            fc_b = app.api("/api/forecast")
+            flat_b = next((y for y in fc_b["yarns"] if y.get("flat") and y["yarn"] != "Cotton 40S"), None)
+            if flat_b:
+                page = tab()
+                open_at(page, "forecast")
+                page.wait_for_selector(".pg #yf-yarn")
+                page.select_option(".pg #yf-yarn", flat_b["yarn"])
+                page.wait_for_selector(f".pg .card h2:has-text('{flat_b['yarn']}: the 12 months ahead')")
+                ftext = page.inner_text(".pg .yf-body")
+            check("Package B: after a training, a yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat' in the main text",
+                  fc_b["trained"] and (flat_b is None or (fc_b["flat_label"] == "No better than today's price: shown flat" and fc_b["flat_label"] in page.inner_text(".pg .yf-body .card h2")
+                                                            and fc_b["flat_label"] in page.inner_text(".pg .stat:has-text('In 12 months')") and not page.errors)),
+                  f"{(flat_b or {}).get('yarn')} {page.errors[:3]}")
+            if flat_b:
+                page.context.close()
             page = tab()
             code6 = next(r["code"] for r in app.costs() if r["source"] == "Purchase orders" and r["warp"] == "Cotton 40S")
             open_at(page, "budget")

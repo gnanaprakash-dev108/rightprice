@@ -1,0 +1,59 @@
+"""Each fabric's Status and Remarks in Right cost, kept on the server (UI review of 30 Nov 2026): everyone sees the same,
+with who changed it and when, as the negotiation steps beside them are. Until then they were kept in each person's
+browser; a browser's own values are moved in once, the next time it opens Right cost, and never overwrite what the
+server already holds for a fabric (store.change_items with only_new)."""
+import re
+from rules import common
+import store
+
+STATUS = ["Not started", "To negotiate", "In negotiation", "Agreed", "Dropped"]     # as web/rightcost.js offers them
+REMARKS_MAX = 1000          # characters in one remark
+KEY = re.compile(r"^(Purchase orders|Fabric list)\|.{1,200}$")
+HOW = {"typed": "typed", "browser": "moved from a browser"}
+
+
+def items():
+    """Every fabric's status and remarks as they are now: {"items": {key: {"status", "remarks", "at", "by"}}}."""
+    return {"items": store.get().read_items()}
+
+
+def item_log(key: str):
+    """One fabric's changes, newest first (who, when, what it became, and how)."""
+    key = str(key or "")
+    if not KEY.match(key):
+        raise common.Refused(400, "Name the fabric as Right cost does: 'Purchase orders|<code>' or 'Fabric list|<row id>'")
+    return {"key": key, "log": store.get().read_item_log(key)}
+
+
+def change(payload: dict, who: str = ""):
+    """Set status and remarks: {"changes": {key: {"status"?, "remarks"?}}}. A field left out keeps what the server holds.
+    With "from_browser": true (the one-time move of a browser's own values) only fabrics the server holds nothing for are
+    set; the rest are listed as kept. Answers what was changed, what was kept, and every fabric's values now."""
+    changes = payload.get("changes")
+    if not isinstance(changes, dict) or not changes:
+        raise common.Refused(400, "Nothing to change: give the fabrics and their status or remarks")
+    if len(changes) > 5000:
+        raise common.Refused(400, "At most 5,000 fabrics at a time")
+    browser = bool(payload.get("from_browser"))
+    held = store.get().read_items()
+    whole = {}
+    for key, v in changes.items():
+        key = str(key)
+        if not KEY.match(key) or not isinstance(v, dict):
+            raise common.Refused(400, f"{key[:80]} is not a fabric of Right cost")
+        now = held.get(key) or {"status": "", "remarks": ""}
+        status = v.get("status", now["status"])
+        remarks = v.get("remarks", now["remarks"])
+        status = "" if status is None else str(status).strip()
+        remarks = "" if remarks is None else str(remarks).strip()
+        if status and status not in STATUS:
+            raise common.Refused(400, f"{status[:40]} is not a status: one of {', '.join(STATUS)}")
+        if len(remarks) > REMARKS_MAX:
+            raise common.Refused(400, f"A remark is at most {REMARKS_MAX:,} characters")
+        if browser and not (status or remarks):
+            continue
+        if not browser and status == now["status"] and remarks == now["remarks"]:
+            continue            # nothing changes: no record of a change
+        whole[key] = {"status": status, "remarks": remarks}
+    done, kept = store.get().change_items(whole, who=who, how=HOW["browser" if browser else "typed"], only_new=browser) if whole else ([], [])
+    return {"changed": done, "kept": kept, **items()}
