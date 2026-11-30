@@ -40,10 +40,16 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    page, a setup list, Users and roles, a Fab group, the list of Fab groups, Purchase files, the Fab library): what the role may open draws, what it may not says so, the menus offer exactly
    what it may open, and the server is asked for nothing it refuses; and the same walk for a Buyer with each page
    unticked in turn; someone signed in but never added gets no New cost popup from its address.
+4. phones and offline (package C, 30 Nov 2026): the manifest and its icons; the side panel on a small phone (folds after a
+   page is picked and at a tap beside it, its menus a sheet inside the screen, 44 px to tap, the right item lit); the
+   price popup's heading and close staying in view, and the popup closing with the address; no page scrolling sideways
+   on a small phone or a phone on its side; offline after one visit (the service worker of the deployed version, the
+   last data shown with "You're offline – showing data from ...", a change saying it needs a connection).
 A crash fails the run like any check, and whenever something failed the data folder and the servers' logs are kept.
 """
 import io
 import json
+import re
 import os
 import shutil
 import socket
@@ -319,6 +325,110 @@ class App:
         except subprocess.TimeoutExpired:
             self.proc.kill()
         self.log.close()
+
+
+def phones_and_offline(browser, p, app, rich, check):
+    """Package C (30 Nov 2026): the app on a phone's home screen. The manifest and its icons in the app's colours; the
+    side panel on a phone (it folds after a page is picked and at a tap beside it, its menus a sheet inside the screen,
+    44 px to tap; on Purchase lines and Users and roles no item of it is lit); the price popup's heading and close
+    button staying in view as it scrolls, and the popup closing when the address changes; no page scrolling sideways on
+    a small phone or a phone on its side; and offline, after one visit, the service worker (registered with the deployed
+    version) opening the app and its last data with "You're offline – showing data from ..." and a change saying it
+    needs a connection, never "Failed to fetch"."""
+    import struct
+    def get(path):
+        with urllib.request.urlopen(app.base + path, timeout=30) as r:
+            return r.read(), dict(r.headers)
+    man = json.loads(get("/manifest.webmanifest")[0])
+    sizes = {}
+    for icon in man["icons"]:
+        body = get("/" + icon["src"])[0]
+        w, h = struct.unpack(">II", body[16:24]) if body[:8] == b"\x89PNG\r\n\x1a\n" else (0, 0)
+        sizes[icon["src"]] = (f"{w}x{h}" == icon["sizes"], icon.get("purpose"))
+    shell = get("/")[0].decode("utf8")
+    check("Phones: the manifest is in the app's colours, with every icon (maskable too) of its size, and the iPhone's icon and meta",
+          man["theme_color"].lower() == "#1b4d3e" and man["background_color"].lower() == "#f6f4ee" and man["start_url"] == "./#cost"
+          and all(v[0] for v in sizes.values()) and any(v[1] == "maskable" for v in sizes.values())
+          and 'rel="apple-touch-icon"' in shell and 'apple-mobile-web-app-capable' in shell and "fonts.googleapis" not in shell
+          and re.search(r'data-v="[0-9a-f]{12}"', shell), f"{man.get('theme_color')} {man.get('background_color')} {sizes}")
+
+    def phone(device="iPhone SE"):
+        conf = dict(p.devices[device]); conf.pop("default_browser_type", None)
+        ctx = browser.new_context(**conf)
+        page = ctx.new_page(); page.errors = []
+        page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.set_default_timeout(60000)
+        return page
+
+    # the side panel on a phone
+    page = phone()
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
+    is_open = lambda: page.evaluate("document.body.classList.contains('rail-open')")
+    page.click("#railToggle"); page.wait_for_timeout(300); opened = is_open()
+    page.mouse.click(300, 500); page.wait_for_timeout(300); outside = not is_open()
+    page.click("#railToggle"); page.wait_for_timeout(300)
+    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+    box = page.locator("#flyout").bounding_box()
+    tall = page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(e => e.getBoundingClientRect().height)")
+    page.click("#flyout .lnk >> text=Yarn prices"); page.wait_for_timeout(600)
+    picked = not is_open() and page.evaluate("document.querySelector('#flyout').hidden") and page.url.endswith("#yarn")
+    lit = {}
+    for addr in ("purchase-lines", "users", "dashboard"):
+        page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(500)
+        lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id)")
+    check("Phones: the side panel opens over the page and folds at a tap beside it and once a page is picked; Prices is a sheet inside the screen, 44 px to tap; Purchase lines and Users light no item",
+          opened and outside and picked and box["x"] >= 0 and box["x"] + box["width"] <= 320 and min(tall) >= 44
+          and lit == {"purchase-lines": [], "users": [], "dashboard": ["home"]} and not page.errors,
+          f"open {opened}, outside {outside}, picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
+
+    # the price popup on a phone: its heading stays, its close is 44 px, it closes with the address
+    page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})")
+    page.wait_for_selector(".pdialog .pchart svg")
+    close = page.locator(".pdialog .phead .ib").bounding_box()
+    page.evaluate("document.querySelector('.pdialog').scrollTop = 2000"); page.wait_for_timeout(200)
+    head, dlg = page.locator(".pdialog .phead").bounding_box(), page.locator(".pdialog").bounding_box()
+    wide = page.evaluate("[document.documentElement.scrollWidth, innerWidth, document.querySelector('.pdialog').scrollWidth, document.querySelector('.pdialog').clientWidth]")
+    page.evaluate("location.hash = '#yarn'"); page.wait_for_timeout(400)
+    check("Phones: the price popup keeps its heading and a 44 px close in view as it scrolls, fits the screen, and closes when the address changes",
+          abs(head["y"] - dlg["y"]) < 2 and close["width"] >= 44 and close["height"] >= 44 and wide[0] <= wide[1] and wide[2] <= wide[3] + 1
+          and page.locator(".scrim.pdlg").count() == 0 and not page.errors, f"head {head} dialog {dlg} close {close} widths {wide} {page.errors[:3]}")
+    page.context.close()
+
+    # nothing scrolls sideways on a small phone or a phone on its side
+    for device in ("iPhone SE", "iPhone 13 landscape"):
+        page = phone(device); bad = []
+        for addr in [a for a, _ in PAGES] + ["rightcost", "groups", "group/" + rich["group"], "purchase-lines", "purchase-files", "fab-library", "users", "dashboard?new=cost"]:
+            page.goto(f"{app.base}/?at={time.time()}#{addr}"); page.wait_for_timeout(1500)
+            try:
+                page.wait_for_function("() => !document.querySelector('.boot') && !/^Loading/.test((document.querySelector('.main') || {}).innerText || '')", timeout=30000)
+            except Exception:  # noqa: BLE001 - measured as it is
+                pass
+            page.wait_for_timeout(500)
+            sw, iw = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
+            if sw > iw:
+                bad.append(f"{addr}: {sw} > {iw}")
+        check(f"Phones: no page scrolls sideways ({device})", not bad and not page.errors, f"{bad} {page.errors[:3]}")
+        page.context.close()
+
+    # offline, after one visit
+    page = phone()
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
+    page.evaluate("navigator.serviceWorker.ready.then(() => true)")
+    page.reload(); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(1000)
+    worker = page.evaluate("navigator.serviceWorker.controller ? navigator.serviceWorker.controller.scriptURL : ''")
+    version = page.evaluate("document.documentElement.dataset.v")
+    page.context.set_offline(True)
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_timeout(3000)
+    line = page.evaluate("(document.querySelector('#offline') && !document.querySelector('#offline').hidden) ? document.querySelector('#offline').innerText : ''")
+    opened = page.locator(".rail .item").count() > 0 and page.locator(".pgbox > .pg").count() > 0
+    said = page.evaluate("""async () => { try { await fetch('/api/rates/cell', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return 'sent'; } catch (e) { return e.message; } }""")
+    text = page.inner_text("body")
+    page.context.set_offline(False)
+    check("Offline: after one visit the app opens with its last data, says \"You're offline – showing data from ...\" with Retry, and a change says it needs a connection (the worker is the deployed version's)",
+          worker.endswith("/sw.js?v=" + version) and opened and "showing data from" in line and "Retry" in line and "needs a connection" in said
+          and "Failed to fetch" not in text, f"worker {worker!r} version {version!r} line {line!r} said {said!r}")
+    page.context.close()
 
 
 def main():
@@ -1122,6 +1232,7 @@ def main():
                   f"{newest[:200]!r} lines {after['lines']} then {got['lines']} {page.errors[:3]}")
             page.context.close()
             app.costs()             # Right cost worked out again after the load, before the next checks
+            phones_and_offline(browser, p, app, rich, check)
             browser.close()
         app.stop()
 

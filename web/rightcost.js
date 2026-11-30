@@ -189,7 +189,7 @@ function tipOn(el, text) {
   el.addEventListener("blur", () => { tip.hidden = true; });
   return el;
 }
-const ib = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon) }, extra)), label);
+const ib = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon), "aria-label": label }, extra)), label);      // the label: its name, and on a touch screen its words (web/phone.css)
 function closeLayers() { document.querySelectorAll(".menu, .scrim, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); }
 function menu(anchor, items, opts = {}) {
   document.querySelectorAll(".menu").forEach(e => e.remove());
@@ -268,8 +268,10 @@ function rerunWithSkeleton() { state.loading = true; state.shown = CONFIG.pageSi
 
 // ================================================================== RENDER
 function railActive(id) {
-  const first = decodeURIComponent(location.hash.slice(1)).split("/")[0] || "dashboard";
-  const now = id || (first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
+  const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
+  // a page of the account menu (Users and roles, Purchase lines, Purchase files, the Fab library) lights no item: it is not under Home
+  const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
+  const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" || first === "group" || first === "groups" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
   document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
 }
 function renderRail() {
@@ -281,15 +283,25 @@ function renderRail() {
     h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.label),
     it.fly ? null : h("span", { class: "rtip", "aria-hidden": "true" }, it.label)));
   // the panel floats beside the page: folded it shows icons, the arrow opens it to icons with their names
-  const setOpen = open => { document.body.classList.toggle("rail-open", open); const t = $("#railToggle"); if (t) { t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", open ? "Fold the side panel" : "Open the side panel"); } };
-  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); store.set("railOpen", open); closeLayers(); setOpen(open); },
+  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); railOpen(open); },
     html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' });
   fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, CONFIG.rail.map(item)),
     h("div", { class: "grp bottom" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Settings and account", onclick: e => openFly("profile", e.currentTarget) }, state.me.initials),
       h("button", { type: "button", class: "lbl racct", tabindex: "-1", "aria-hidden": "true", onclick: () => $("#avatar").click() }, "Settings and account")));
-  setOpen(store.get("railOpen", false));
+  railOpen(store.get("railOpen", false) && !onPhone());        // on a phone it starts folded: open, it lies over the page
   railActive();
 }
+function railOpen(open) { document.body.classList.toggle("rail-open", open); const t = $("#railToggle"); if (t) { t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", open ? "Fold the side panel" : "Open the side panel"); } }
+/* On a phone (package C, allowed by GP on 30 Nov 2026 for the panel's phone behaviour only) the open panel lies over the
+   page: it folds again once a page is picked and at a tap outside it; a menu of it (Prices, Settings and account) is a
+   sheet across the screen (web/phone.css); on a computer nothing of this applies. */
+const onPhone = () => matchMedia("(max-width: 600px)").matches;
+document.addEventListener("pointerdown", e => {
+  if (!onPhone() || $("#rail").contains(e.target)) return;
+  const fly = $("#flyout");
+  if (!fly.hidden && !fly.contains(e.target)) { fly.hidden = true; railActive(); }
+  if (document.body.classList.contains("rail-open") && !fly.contains(e.target)) railOpen(false);
+}, true);
 function go(href) {
   closeLayers();
   if (href === "theme:toggle") return toggleTheme();
@@ -299,6 +311,7 @@ function go(href) {
 }
 function openFly(name, anchor, hover, keep) {
   const fly = $("#flyout");
+  if (hover && onPhone()) return;          // a phone has no pointer to rest: its menus open on a tap, as a sheet
   if (!keep && !fly.hidden && openFly.last === name && !hover) {
     if (openFly.hover) { openFly.hover = false; return; }         // a click on what the pointer opened: keep it open
     fly.hidden = true; railActive(); return;
@@ -318,7 +331,7 @@ function openFly(name, anchor, hover, keep) {
       can("page:purchase_lines") ? link("Purchase lines", "#purchase-lines") : null,         // every purchase line (GP, 28 Nov 2026)
       can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
       h("div", { class: "g" }, "Account"), profileExtras(),
-      h("button", { type: "button", class: "lnk", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
+      h("button", { type: "button", class: "lnk", "data-logout": "", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
   }
   fill(fly, ...kids); fly.hidden = false;
   if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
@@ -339,6 +352,7 @@ function route() {
   else if (want && open && open.dataset.tab !== want) open.switchTo(want, true);
   if (route.page === hsh && (want || open)) return;            // only the popup changed
   route.page = hsh;
+  if (onPhone()) railOpen(false);          // a page picked on a phone: the panel folds away from over it
   const [id, ...rest] = hsh.split("/");
   document.querySelectorAll(".menu, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true;
   state.frame = null; state.library = null; state.supplier = id === "supplier" && rest.join("/") ? { key: rest.join("/"), data: state.supplier && state.supplier.key === rest.join("/") ? state.supplier.data : null } : null;
@@ -367,8 +381,11 @@ for (const p of Object.values(RP.pages)) if (!p.popup && !CONFIG.frames[p.id]) {
 function renderPage(main) {
   const [id, ...rest] = state.frame.split("/"), [section, title] = CONFIG.frames[id], inSection = CONFIG.sections[section] || [];
   const tabs = inSection.length ? h("div", { class: "tabs", role: "tablist" }, inSection.map(k => h("button", { type: "button", role: "tab", class: "tab" + (k === id ? " on" : ""), "aria-selected": String(k === id), onclick: () => { location.hash = "#" + k; } }, CONFIG.frames[k][1]))) : null;
+  // on a phone the section's pages are a drop-down with whole names, not a strip cut mid-word (web/phone.css shows one or the other)
+  const pick = inSection.length > 1 ? h("select", { class: "tabpick", "aria-label": (section || "Section") + ": pages", onchange: e => { location.hash = "#" + e.target.value; } },
+    inSection.map(k => h("option", { value: k, selected: k === id || null }, CONFIG.frames[k][1]))) : null;
   const head = h("div", { class: "framehead" }, h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), section ? ["\u00A0\u203A\u00A0", section] : null, "\u00A0\u203A\u00A0", h("span", {}, title)),
-    h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs), newCostButton()));
+    h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs, pick), newCostButton()));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
   if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) main.firstElementChild.replaceWith(head);

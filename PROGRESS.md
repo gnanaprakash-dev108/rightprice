@@ -1,6 +1,6 @@
 # RightPrice: progress and handover
 
-As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 30 November 2026 (UI package C: phones and offline, below). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
@@ -177,6 +177,42 @@ faults; all were fixed the same day (below, "After the cold review").
   usual ranges stay on today's rates (said on the brief and the dashboard, not worked out again on dated rates); dashboard
   panel 3 is still cotton only; Right cost's purchase-order rows not on a dated rate show the pilot's stored figures, which
   predate any later rate edit (as before stage 5); a side-panel entry was not added (question S5-6).
+
+### UI package C: phones and offline (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiC)
+
+From the cold phone review (iPhone SE, iPhone 13, Pixel 7, iPad Mini). No costing number changed. Right cost's own list
+(package A) is not touched; the side panel's **phone behaviour only** was changed, as GP allowed on 30 Nov (its look,
+entries and desktop behaviour are as they were: desktop screenshots of it before and after, folded, open, the Prices
+menu and the account menu, light and dark, are pixel-identical).
+- **Offline:** `web/sw.js` (the service worker, scope `/`), registered by `web/offline.js` as `/sw.js?v=<version>`;
+  the version is written into `<html data-v>` by `server.py` `_web_version()` (the code version and the newest file time
+  in `web/`), so a deploy is a new worker whose caches start afresh (old ones are deleted on activate). The page and
+  the `?v=` scripts and styles (whose address changes with each file) are kept; the page itself is fetched network-first,
+  so nobody sees old code while online. GET `/api/...` answers are network-first, kept with the time, and shown offline with
+  "You're offline – showing data from <time>" and Retry. Never kept: anything but GET, `/mcp`, `/.auth`, `/classic`,
+  downloads, requests with an Authorization header, redirects, refusals. The kept answers are one person's: deleted when
+  another person signs in on that browser (from `/api/me`) and at Log out. A request that cannot reach the server says so
+  in words; a change "needs a connection. Nothing was changed". The Dashboard shows offline without its fabric-list part
+  (`/api/list` is a POST, never kept).
+- **Slow network:** the scripts are `defer`red and the page shows a loading line and outline at once; Manrope is served by
+  the app (`web/fonts/`, OFL 1.1, `web/fonts.css`, `font-display: swap`); Google Fonts is no longer used.
+- **Manifest and icons:** theme `#1B4D3E`, background `#F6F4EE`; icons (192, 512, maskable 192 and 512, the iPhone's 180)
+  drawn from the in-app mark (dark green, amber R); `apple-mobile-web-app-*` meta. `start_url` unchanged (`./#cost`).
+- **Phones** (`web/phone.css`, `web/phone.js`; under 600 px wide, or under 500 px tall): the side panel starts folded,
+  folds after a page is picked and at a tap beside it, its menus are a sheet across the screen, 44 px to tap; the rail lights
+  no item on Purchase lines, Purchase files, the Fab library and Users and roles (was Home). The Dashboard's and Prices
+  pages' heading is one compact bar that scrolls away, the section's tabs a drop-down with whole names. Long explanations
+  (every `pageHead`, Fab groups, Purchase lines) fold behind "About this page"; Purchase lines' filters behind "Filters (n)"
+  (wording untouched: package D). Big figures in tiles say "Rs 52.1 lakh" / "Rs 28.6 cr" (full figure in the title and on a
+  tap); "Rs" never parts from its figure anywhere; tiles one column under 360 px. The price popup: heading and × pinned,
+  a point's value on a tap, piles of points marked "×n", tables scrolling in their own box, closed when the address changes
+  (Back too). Create cost: the four tabs one row; "See the cost ↓" once there is a cost; on touch no field takes the focus
+  by itself. Touch: 44 px areas for the small buttons, code links, mill links, chips, steps, popup ×; a fabric's page
+  icon buttons carry their words; a tick-box's whole cell ticks it. Text at least 12 px on phones.
+- **Checks:** `check_browser.py` section 4 (manifest, phone side panel, popup heading, no sideways scroll on SE and a phone
+  on its side, offline after one visit).
+- Not done: Right cost's list on phones (package A); wording (package D); the From/To sliders' thumbs are the browser's own
+  (their tracks are now one width).
 
 ### Stage 6 as built (29 Nov, branch claude/sleepy-dirac-dknzrp-stage6)
 

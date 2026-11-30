@@ -55,7 +55,8 @@
   }
 
   RP.page("dashboard", { title: "Dashboard", section: "Home" }, async () => {
-    const [ins, list] = await Promise.all([getJSON("/api/insights"), (await postJSON("/api/list", {})).json()]);
+    // offline (web/offline.js) the fabric list cannot be asked for (it is a POST, never kept): the rest of the page still shows
+    const [ins, list] = await Promise.all([getJSON("/api/insights"), postJSON("/api/list", {}).then(r => r.json()).catch(e => { if (navigator.onLine === false) return { rows: [] }; throw e; })]);
     state.list = list;
     const p = ins.pilot, nodes = [...pageHead("Dashboard", "What you pay against what it should cost, where the money goes, and what to ask before you negotiate. Panels 1, 2 and 4 are your purchase orders as Right cost costs them now: on the rates in use (the order month's dated yarn rate where there is one), worked out again at every rate edit or applied cost-sheet draft (every usual range comes from them); panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.pilot_rates ? " " + ins.pilot_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""))];          // stage 5: and beside Right cost's rates
     // first: newly quoted fabrics that need a look before their price is accepted

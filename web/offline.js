@@ -1,0 +1,92 @@
+/* Offline and the service worker (package C, 30 Nov 2026). Loaded first, before every other script of the shell.
+   - registers web/sw.js (with the deployed version the server writes into <html data-v>), which keeps the app and the
+     last answers seen so the app opens and shows them with no connection;
+   - every request of the pages goes through fetch here: an answer the worker gave from its copy shows
+     "You're offline – showing data from <time>" with Retry; a request that cannot reach the server at all says so in
+     words (a change "needs a connection, nothing was changed"), never the browser's "Failed to fetch";
+   - the kept answers are one person's: when another person signs in on this browser, or at Log out, they are deleted.
+   Seen outside: RPOffline (forget, saved, online). Plain JavaScript, no build step. */
+"use strict";
+window.RPOffline = (function () {
+  const bar = () => document.getElementById("offline");
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const when = iso => {
+    const d = new Date(iso); if (isNaN(d)) return "your last visit";
+    const today = new Date().toDateString() === d.toDateString();
+    const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+    return today ? `today, ${time}` : `${d.getDate()} ${MON[d.getMonth()]}, ${time}`;
+  };
+  let oldest = null;          // the oldest kept answer on the screen now: what "showing data from" names
+
+  function show(words, button) {
+    const b = bar(); if (!b) return;
+    b.replaceChildren();
+    const t = document.createElement("span"); t.textContent = words; b.append(t);
+    if (button) {
+      const r = document.createElement("button"); r.type = "button"; r.textContent = button;
+      r.addEventListener("click", () => location.reload()); b.append(r);
+    }
+    b.hidden = false;
+    document.body.classList.add("is-offline");
+  }
+  function hide() { const b = bar(); if (b) b.hidden = true; document.body.classList.remove("is-offline"); oldest = null; }
+  function saved(iso) {
+    if (!oldest || (iso && iso < oldest)) oldest = iso || oldest;
+    show(`You're offline – showing data from ${when(oldest)}`, "Retry");
+  }
+  function offline() { show(oldest ? `You're offline – showing data from ${when(oldest)}` : "You're offline", "Retry"); }
+
+  // ---------------------------------------------------------------- every request of the pages
+  const plain = window.fetch.bind(window);
+  const methodOf = (input, init) => String((init && init.method) || (input && typeof input === "object" && input.method) || "GET").toUpperCase();
+  const urlOf = input => { try { return new URL(typeof input === "string" ? input : input.url, location.href); } catch (e) { return null; } };
+  window.fetch = async function (input, init) {
+    const method = methodOf(input, init), url = urlOf(input), ours = url && url.origin === location.origin;
+    let res;
+    try { res = await plain(input, init); }
+    catch (err) {
+      if (!ours || (err && err.name === "AbortError")) throw err;
+      // the server could not be reached at all (no connection, or it is down): said in words
+      if (navigator.onLine === false) offline();
+      throw new Error(method !== "GET" && method !== "HEAD"
+        ? (navigator.onLine === false ? (/^\/api\/(list|cost|compare|pack)(\/|$)/.test(url.pathname) ? "You're offline: working this out needs a connection. Try again when you're back online."
+          : "You're offline: this needs a connection. Nothing was changed; try again when you're back online.")
+          : "RightPrice could not be reached: nothing was changed. Check the connection and try again.")
+        : (navigator.onLine === false ? "You're offline, and this has not been opened on this phone or computer before. Try again when you're back online."
+          : "RightPrice could not be reached. Check the connection and try again."));
+    }
+    if (ours && url.pathname.startsWith("/api/")) {
+      const kept = res.headers.get("X-RP-Saved");
+      if (kept !== null) saved(kept);
+      else if (res.ok && bar() && !bar().hidden && navigator.onLine !== false) hide();
+      if (kept === null && res.ok && url.pathname === "/api/me") res.clone().json().then(whoIsIt).catch(() => null);
+    }
+    return res;
+  };
+
+  // ---------------------------------------------------------------- one person's answers
+  function forget() {
+    try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: "forget-data" }); } catch (e) { /* no worker */ }
+    try { if (window.caches) caches.keys().then(keys => keys.filter(k => k.startsWith("rp-api-")).forEach(k => caches.delete(k))); } catch (e) { /* no caches here */ }
+  }
+  function whoIsIt(me) {
+    const who = String((me && (me.email || me.name)) || (me && me.signed_in ? "signed in" : "nobody")).toLowerCase();
+    let before = null; try { before = localStorage.getItem("rp-sw-who"); } catch (e) { /* private window */ }
+    if (before !== null && before !== who) forget();
+    try { localStorage.setItem("rp-sw-who", who); } catch (e) { /* private window */ }
+  }
+  // Log out (the profile menu's button, or a link to it): the kept answers go first
+  document.addEventListener("click", e => { const a = e.target.closest && e.target.closest('a[href^="/.auth/logout"], [data-logout]'); if (a) forget(); }, true);
+
+  addEventListener("offline", offline);
+  addEventListener("online", () => { if (!bar() || bar().hidden) return; show("You're back online", "Refresh"); });
+
+  // ---------------------------------------------------------------- the worker
+  const version = document.documentElement.dataset.v;
+  if (version && "serviceWorker" in navigator && window.isSecureContext) {
+    addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js?v=" + encodeURIComponent(version), { scope: "/" }).catch(() => { /* the app works without it */ });
+    });
+  }
+  return { forget, saved, offline, online: hide };
+})();

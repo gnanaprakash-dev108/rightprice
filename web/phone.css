@@ -1,0 +1,135 @@
+/* Phones and touch screens, for every page but Right cost's own list (package C, 30 Nov 2026). Loaded last, so it wins
+   where it must. On a computer with a mouse nothing here changes what is seen, except: money figures never break inside
+   ("Rs" and its number stay on one line), a chart's piled-up points say how many they are, the price popup's heading
+   stays in view, and the offline line.
+   "A phone" is under 600 px wide, or under 500 px tall (a phone on its side); "touch" is a coarse pointer, any size. */
+
+/* ---------- offline (web/offline.js): one line at the top, with Retry */
+.offbar { position: fixed; bottom: 10px; right: 10px; z-index: 90; max-width: min(460px, calc(100vw - 84px)); display: flex; align-items: center; gap: 10px;
+  background: var(--toast); color: #fff; border-radius: 12px; padding: 6px 6px 6px 14px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 22px rgba(0, 0, 0, .25); }
+.offbar span { min-width: 0; }
+.offbar button { flex: none; min-height: 34px; border: 0; border-radius: 9px; padding: 0 14px; background: var(--cta); color: var(--on-cta); font: inherit; font-weight: 800; cursor: pointer; }
+@media (pointer: coarse) { .offbar button { min-height: 44px; } }
+
+/* ---------- money: "Rs" and its figure on one line, everywhere (web/phone.js marks them) */
+.money { white-space: nowrap; }
+.stile .sb, .pg .stat .val { overflow-wrap: normal; }
+.figshort { cursor: pointer; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+
+/* ---------- a chart's points that sit on one another: how many (web/purchases.js) */
+.pchart .pcount { fill: var(--text); font-size: 11px; font-weight: 800; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; pointer-events: none; }
+.tip.tapped { white-space: normal; max-width: min(320px, calc(100vw - 16px)); line-height: 1.45; }
+
+/* ---------- the price popup: its heading with the close button stays in view while the popup scrolls */
+.dialog.pdialog { padding-top: 0; }
+.pdialog .phead { position: sticky; top: 0; z-index: 6; background: var(--panel); margin: 0 -22px; padding: 16px 22px 10px; }
+.pdialog .gridscroll.sup { max-width: 100%; }
+
+/* ---------- the About and Filters folds (web/pages/common.js, web/purchases.js): shown only on a phone */
+.about-btn, .fold-btn { display: none; }
+
+/* ---------- Create cost's "See the cost" (web/pages/cost.js): on a phone only, and not once the cost is in view */
+.pg .seecost, .pg .seecost.near { display: none; }
+
+/* ---------- the section's pages as a drop-down (web/rightcost.js renderPage): on a phone only */
+.tabpick { display: none; }
+
+/* ================================================================= touch screens: things to tap are 44 px or more */
+@media (pointer: coarse) {
+  /* small buttons get a larger area to tap, the same size to see */
+  .ib::after { content: ""; position: absolute; inset: -5px; }
+  .fgcell .ib.pib::after { inset: -10px; }
+  .code { padding-block: 13px; margin-block: -13px; }
+  .pg .linkish { padding-block: 12px; }          /* inline: a larger area to tap, the lines where they were */
+  .pdialog .phead .ib, .popup .ph .ib { width: 44px; height: 44px; }
+  .ptab { min-height: 44px; }
+  .pg .chip, .pg .step .chip { min-height: 44px; }
+  .pg button.step-head { min-height: 44px; }
+  .pg .seg button { min-height: 44px; }
+  .pg .btn.small { min-height: 40px; }
+  .menu button { min-height: 44px; }
+  /* a fabric's page: its five icon buttons say what they do */
+  .dicons { flex-wrap: wrap; gap: 6px; }
+  .dicons .ib { width: auto; height: auto; min-height: 44px; max-width: 100%; padding: 6px 12px 6px 10px; display: inline-flex; gap: 6px; border: 1px solid var(--border); background: var(--panel); text-align: left; }
+  .dicons .ib::after { content: attr(aria-label); position: static; font-size: 13px; font-weight: 700; color: var(--text); white-space: normal; min-width: 0; }
+  /* the From and To sliders: one track width, one thumb size */
+  .pbar .pslide label { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); }
+  .pbar .pslide input[type=range], .pg input[type=range] { height: 36px; }
+}
+
+/* ================================================================= phones */
+@media (max-width: 600px), (max-height: 500px) {
+  /* Dashboard and the Prices pages: the heading scrolls away with the page instead of holding a third of the screen.
+     The page's own box no longer scrolls by itself: the screen does. (Right cost's list is package A's: untouched.) */
+  .main.fixed.framepage { height: auto; min-height: 100%; min-height: 100dvh; display: block; overflow: visible; overflow-x: clip; padding-bottom: 70px; }
+  .main.framepage > .pgbox { container-type: inline-size; overflow: visible; margin-top: 8px; }
+  .framehead .title { font-size: 22px; }
+  .framehead .tabs { display: none; }
+  /* one compact heading: the title and New cost on one line, the section's pages as a drop-down under them */
+  .framehead .tabsrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; }
+  .framehead .tabsrow > div { display: contents; }
+  .framehead .headrow { grid-column: 1; grid-row: 1; margin-top: 0; min-width: 0; }
+  .framehead .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
+  .framehead .fab { grid-column: 2; grid-row: 1; height: 44px; padding: 0 12px; }
+  .framehead .tabpick { display: block; grid-column: 1 / -1; grid-row: 2; width: 100%; min-height: 44px; font-size: 15px; font-weight: 700; }
+
+  /* what the page's own box used to scroll sideways now fits the screen */
+  .pg .slider-row { flex-wrap: wrap; }
+  .pg .slider-row input[type=range] { min-width: 0; flex: 1 1 140px; }
+  .pg .bar-row { min-width: 0; }
+  .pg .bar-row > .bar { flex: 0 1 auto; }
+  .pg .bar-text { flex: 1 1 0; min-width: auto; }
+  .pg p.sub[style*="min-width"] { min-width: 0 !important; }
+
+  /* the explanation folds behind "About this page"; the filters behind "Filters (n)" */
+  .about-btn, .fold-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; margin: 0 0 8px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .about-btn::after, .fold-btn::after { content: "▾"; color: var(--text2); font-size: 12px; }
+  .about-btn[aria-expanded="true"]::after, .fold-btn[aria-expanded="true"]::after { content: "▴"; }
+  .about-txt:not(.open), .fold-body:not(.open) { display: none !important; }
+
+  /* the side panel's menus (Prices, Settings and account): a sheet across the screen, not beside the panel and off it */
+  .flyout { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; max-height: calc(100% - 16px); max-height: calc(100dvh - 16px); z-index: 32; animation: sheet .18s ease-out; }
+  .flyout .lnk { min-height: 44px; font-size: 14px; }
+  .rail .rtoggle { position: relative; }
+  .rail .rtoggle::after { content: ""; position: absolute; inset: -8px; }
+  .rail .item { height: 44px; }
+  .rail .avatar { position: relative; }
+  .rail .avatar::after { content: ""; position: absolute; inset: -5px; }
+  /* the open panel lies over the page: a tap beside it folds it (web/rightcost.js) */
+  body.rail-open::after { content: ""; position: fixed; inset: 0; z-index: 29; background: rgba(12, 22, 18, .28); }
+
+  /* text: nothing to read under 12 px */
+  .grid th, .pg th { font-size: 12px; }
+  .chip, .pg .tag, .pg table.cmp .tag { font-size: 12.5px; }
+  .stile .sl, .muted, .gridscroll.sup td .muted, .pg .field .hint, .pg .wf-val small, .pg .wf-axis, .pg .stack-seg span, .popup .pnote { font-size: 12.5px; }
+  .pchart .tick, .pchart .mlabel, .pg .chart .axis-text { font-size: 12px; }
+
+  /* the New cost popup: its four tabs in one row that scrolls sideways */
+  .ptabs { flex-wrap: nowrap; }
+  .ptab { white-space: nowrap; flex: none; }
+  .popup .ptabwrap { scrollbar-width: none; }
+  .popup .ptabwrap::-webkit-scrollbar { display: none; }
+
+  /* Create cost on a phone: "See the cost" once there is one (web/pages/cost.js) */
+  .pg .seecost:not(.near) { position: sticky; bottom: 10px; z-index: 5; display: flex; justify-content: center; margin-top: 10px; pointer-events: none; }
+  .pg .seecost button { pointer-events: auto; min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; background: #F2B23E; color: #2A1D05; font: inherit; font-weight: 800; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); cursor: pointer; }
+
+  /* the price popup on a phone: a sheet the height of the screen, its tables scrolling inside their own box */
+  .dialog.pdialog { width: 100vw; max-width: 100vw; max-height: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; padding-left: 14px; padding-right: 14px; }
+  .pdialog .phead { margin: 0 -14px; padding: 10px 14px 8px; border-bottom: 1px solid var(--border); }
+  .pdialog .phead h2 { font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+  .pdialog .gridscroll.sup { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .dialog { max-width: calc(100vw - 16px); }
+
+  /* tiles of figures: the full figure fits its tile (web/phone.js shortens a big one, the full figure a tap away) */
+  .stile .sb { font-size: 18px; white-space: nowrap; }
+  .stile .ss { overflow-wrap: break-word; }
+}
+@media (max-width: 359px) {
+  /* the narrowest phones: tiles of figures one under another */
+  .stiles, .pdialog .stiles { grid-template-columns: 1fr; }
+}
+@keyframes sheet { from { transform: translateY(16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .flyout { animation: none; } }
+@media print { .offbar, .about-btn, .fold-btn, .seecost, .tabpick { display: none !important; } .about-txt, .fold-body { display: block !important; } }
