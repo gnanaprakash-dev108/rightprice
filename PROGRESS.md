@@ -106,6 +106,13 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   (port 54329, RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1): ALL OK on files, SQLite and PostgreSQL.
 - **Left:** the Prices section's row of page tabs is 41 px wider than 1280 px (it scrolls); it is the shell's navigation, left
   to its owner. Rule 7: this round not yet cold-reviewed.
+- **On main (package C) merged in: a tap beside the phone's sheet decided by the finger's position** (GP approved on 30 Nov
+  2026, as his Mailhub app does it). Chromium retargets a touch on the dimmed strip just outside the sheet onto the sheet,
+  so `web/rightcost.js`'s phone `pointerdown` took it as inside and the sheet stayed open (B's card order exposed it on the
+  iPhone SE). It now counts a touch as on the sheet, or on the side panel, only if `clientX`/`clientY` lies inside its box;
+  phones only, the computer's side panel unchanged, the click still swallowed. `check_browser.py` taps the strip 4 px left
+  of and below the sheet (Prices and the account's menu, iPhone SE and iPhone 13 on its side), for real and as a touch
+  aimed at the sheet's own link: the sheet folds and nothing opens.
 
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
 
