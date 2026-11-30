@@ -65,6 +65,8 @@ window.RP = (function () {
   const plural = (n, w) => `${fmt(n, 0)} ${w}${n === 1 ? "" : "s"}`;
   const blank = v => v === null || v === undefined || v === "";
 
+  // a page whose data the lapsed sign-in stopped (web/offline.js names the error SignedOut and shows the bar with Sign in)
+  const SIGNED_OUT_PAGE = "Your sign-in has ended. Use Sign in at the foot of the page to open this page again.";
   async function api(path, opts) {
     const r = await fetch(path, opts);
     if (!r.ok) {
@@ -224,13 +226,13 @@ window.RP = (function () {
     try {
       if (known()) await known();               // what this person may do is known before the page offers anything
       if (!state.meta || fresh) await loadMeta();
-    } catch (e) { if (box.rpToken === token) fill(root, h("div", { class: "notice err" }, "The rate master could not be read: " + e.message)); return; }
+    } catch (e) { if (box.rpToken === token) fill(root, h("div", { class: "notice err" }, e.name === "SignedOut" ? SIGNED_OUT_PAGE : "The rate master could not be read: " + e.message)); return; }
     try {
       const nodes = await p.render(arg || "", ctx);
       if (box.rpToken !== token) return;
       fill(root, nodes);
       box.scrollTop = 0;
-    } catch (e) { if (box.rpToken === token) fill(root, h("div", { class: "notice err" }, "This page could not be loaded: " + e.message)); }
+    } catch (e) { if (box.rpToken === token) fill(root, h("div", { class: "notice err" }, e.name === "SignedOut" ? SIGNED_OUT_PAGE : "This page could not be loaded: " + e.message)); }
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,

@@ -20,26 +20,46 @@ window.RPOffline = (function () {
 
   let missing = false;          // a request of this page found nothing kept: the bar names no time
   addEventListener("hashchange", () => { missing = false; oldest = null; });
-  function show(words, button) {
+  function show(words, button, action) {
     const b = bar(); if (!b) return;
     b.replaceChildren();
     const t = document.createElement("span"); t.textContent = words; b.append(t);
     if (button) {
       const r = document.createElement("button"); r.type = "button"; r.textContent = button;
-      r.addEventListener("click", () => location.reload()); b.append(r);
+      r.addEventListener("click", action || (() => location.reload())); b.append(r);
     }
     b.hidden = false;
     document.body.classList.add("is-offline");
     document.body.style.setProperty("--offbar-h", b.offsetHeight + "px");          // what sits at the foot of the page goes above it
   }
   let off = false;          // showing kept answers, or no connection: a change cannot be made
-  function hide() { const b = bar(); if (b) b.hidden = true; document.body.classList.remove("is-offline"); oldest = null; off = false; }
+  function hide() { const b = bar(); if (b) b.hidden = true; document.body.classList.remove("is-offline"); oldest = null; off = false; out = false; }
   function saved(iso) {
     off = true;
     if (!oldest || (iso && iso < oldest)) oldest = iso || oldest;
     show(missing ? "You're offline" : `You're offline – showing data from ${when(oldest)}`, "Retry");
   }
   function offline() { off = true; show(oldest && !missing ? `You're offline – showing data from ${when(oldest)}` : "You're offline", "Retry"); }
+
+  // ---------------------------------------------------------------- the sign-in ended (Azure's session lapsed)
+  const SIGNED_OUT = "Your sign-in has ended. Sign in again to see current figures.";
+  let out = false;
+  function signedOut() {
+    if (out) return; out = true;
+    show(SIGNED_OUT, "Sign in", () => {
+      // Azure's sign-in comes back to "/": the page the person was on is kept for this tab, and opened again on return
+      try { sessionStorage.setItem("rp-return", JSON.stringify({ hash: location.hash, at: Date.now() })); } catch (e) { /* private window */ }
+      location.reload();
+    });
+  }
+  // back from signing in at "/": the page the person was on (within 15 minutes), before the shell reads the address
+  try {
+    const back = JSON.parse(sessionStorage.getItem("rp-return") || "null"); sessionStorage.removeItem("rp-return");
+    if (back && back.hash && /^#[^<>"'\s]*$/.test(back.hash) && !location.hash && Date.now() - back.at < 15 * 60 * 1000)
+      history.replaceState(history.state, "", location.pathname + location.search + back.hash);
+  } catch (e) { /* nothing kept */ }
+  // a request the sign-in stopped needs no second message: the bar says it
+  addEventListener("unhandledrejection", e => { if (e.reason && e.reason.name === "SignedOut") e.preventDefault(); });
 
   // ---------------------------------------------------------------- every request of the pages
   const plain = window.fetch.bind(window);
@@ -50,7 +70,9 @@ window.RPOffline = (function () {
   window.fetch = async function (input, init) {
     const method = methodOf(input, init), url = urlOf(input), ours = url && url.origin === location.origin;
     let res;
-    try { res = await plain(input, init); }
+    // the app's own API calls see Azure's sign-in redirect as such (opaqueredirect), not as a failed fetch
+    const api = ours && url.pathname.startsWith("/api/");
+    try { res = await plain(input, api && !(init && init.redirect) ? Object.assign({}, init, { redirect: "manual" }) : init); }
     catch (err) {
       if (!ours || (err && err.name === "AbortError")) throw err;
       // the server could not be reached at all (no connection, or it is down): said in words
@@ -63,6 +85,12 @@ window.RPOffline = (function () {
           : "RightPrice could not be reached. Check the connection and try again."));
     }
     if (ours && method === "GET" && url.pathname.startsWith("/api/") && !(navigator.serviceWorker && navigator.serviceWorker.controller)) seenBefore.add(url.href);
+    if (api && (res.type === "opaqueredirect" || res.headers.get("X-RP-Signed-Out") !== null)) {
+      // Azure's sign-in answered instead of RightPrice (the session lapsed): the bar says so, with one button that signs in
+      // again and comes back to this page; the request fails with these words, never "Unexpected end of JSON input"
+      signedOut();
+      const err = new Error(SIGNED_OUT); err.name = "SignedOut"; throw err;
+    }
     if (ours && url.pathname.startsWith("/api/")) {
       const kept = res.headers.get("X-RP-Saved");
       if (kept !== null) saved(kept);

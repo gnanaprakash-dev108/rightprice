@@ -1578,7 +1578,7 @@ async function load() {
     if (!state.counts[state.cls] && state.cls !== "*") state.cls = state.counts["Purchase orders"] ? "Purchase orders" : "Fabric list";
     if (!state.frame) render();
     if (state.supplier && !d.ready) loadSupplier();
-  } catch (err) { if (shutOut()) return render(); fill($("#main"), h("div", { class: "empty" }, "The costings could not be loaded: " + err.message)); }
+  } catch (err) { if (err.name === "SignedOut") return; if (shutOut()) return render(); fill($("#main"), h("div", { class: "empty" }, "The costings could not be loaded: " + err.message)); }     // signed out: the bar at the foot says so
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
 renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();
