@@ -255,7 +255,134 @@ GP's answer S6-2 today's should-cost follows a fibre's scope where it holds a pr
 
 ### Where things stand
 
-- **28 Nov, early morning (UTC): where everything stands. Start here.**
+- **29 Nov, 09:00 UTC: update. Start here, then read the 28 Nov 17:50 bullet below.**
+  - **Stage 2b is live** (PR 35, merged 735c1eb, deploy green, `/mcp/health` 08:32 UTC, 63 tools). On the live site,
+    by the AI assistant: "read again with every line" of the 7 stored uploads (114,350 lines held: INR 88,224, USD 25,887,
+    EUR 236; per metre 102,830, per kg 11,075; counted 15,677 as before); GP's PLM list into the Fab library (418,877
+    codes, 6 min read, regroup 21 s: 17,512 codes moved, 5,303 new groups, 21,833 costed again); the RBI rates (26, Nov 2025
+    to Nov 2026). Right cost ready afterwards. The assistant's request limit is now 25 MB (no more splitting).
+  - Also merged: PR 36 (Right cost never left stale). The 13.8 s Right cost wait after a rate edit seen once on GitHub
+    was not reproducible here; check_browser now prints the app's slow requests when a timing check fails.
+  - **Open small faults in stage 2b** (second review, none wrong in price): 4 Right cost rows (F326LRSH7808 to 7811)
+    miss the "older lines" note; a supplier page caps imports at 300 lines in its heading; Purchase files offers
+    "Load the shipped file" while a read-again runs; "Rs 0.00" for stock transfers in the popup and group page tables;
+    import-only codes read "Price paid None"; `counts.lines_removed` now counts every line in no figure.
+  - **Stage 6** (GP, 29 Nov): yarn price prediction a year ahead with ML, fabric cost from it and the mill cost inputs,
+    budget and variance; four public sources (CAI and the Textile Commissioner off until GP has their permission);
+    Settings per fibre: 1 combined dataset (cotton default), 2 a price site's data (PDF/Excel/manual/API), 3 our mills'
+    prices (other fibres default). Builder on `claude/sleepy-dirac-dknzrp-stage6` (worktree /home/user/wt-stage6).
+  - GP: SAP's unit `"` taken as inches (one sampling line); asked GP.
+
+- **28 Nov, 17:50 UTC: where everything stood then.**
+  - **Live (main 2602e35, `/mcp/health` code 17:40 UTC, postgres, 52 tools):** stage 2 (PR 28, merged df2a9d2,
+    deploy green) and stage 4 (PR 29, merged 2602e35, deploy green). Streamlit and the framed screens are retired.
+  - **GP's year of purchases is loaded on the live site** (by the AI assistant, 28 Nov 16:4x UTC): the shipped
+    4-month file first (upload 1, 6,265 lines), then Fabric_Inward_Me2M_2 and _1, each split by order date into three
+    parts (uploads 2 to 7; rows unchanged) because the MCP transport refuses a request over 4 MB (the `mcp` package's
+    limit, not RightPrice's 25 MB). Totals as in the tests: 23,778 lines held (15,678 counted, 8,100 ZLOI), 6 changed,
+    6 removed, 0 for an admin. Right cost on the live site was up to date afterwards (verdicts ready).
+  - **Next, in order:**
+    1. **Ask GP to confirm each moved page by eye** on the live site (stage 4), and stage 2's pages (Fab groups,
+       Purchase files, the Fab group column, the price popup). He may delete the app setting `RIGHTPRICE_UI`.
+    2. **Stage 2 stall fix**: a fresh builder is on branch `claude/sleepy-dirac-dknzrp-stage2-fix` (worktree
+       `/home/user/wt-stage2fix`, from main). Fault: Right cost's purchase-order rows can be left "ready False, updating
+       False" (seen once on a quiet machine in stage 4's run, on PG; it heals at the next page's ask). Suspects from the
+       review of 201d084: `_passes` ends without re-checking the key (rules/purchases.py ~1480-1503); `kick_right_cost`
+       racing the first `_work_rows` without `_first_lock`; the verdict worker finishing on an older key. Open a PR
+       when pushed; merge on green.
+    3. **Stage 2b** (PR 35, now based on main, branch `claude/sleepy-dirac-dknzrp-stage2b`, head 054c69e; worktree
+       `/home/user/wt-stage2b-new`): merge main (stages 2 and 4 are in it now; keep stage 2's Purchase files upload fix,
+       drop 2b's duplicate), raise the MCP transport's 4 MB request limit (or let the Fab library tool take the zip in
+       parts) so the PLM zip (3.7 MB, 4.9 MB as base64) can go through the assistant, three checks, a cold review, merge.
+       Then load on the live site: the PLM list (`/home/user/plm-input/PLM_fabric_list_slim.zip`) and the RBI rates
+       (scratchpad `fx/rbi_reference_monthly.csv`). Open items found there: pages wait up to 13 s during a regroup of
+       ~42k fabrics (stage 2's fix moved regroup to short transactions; check 2b after the merge); Purchase lines' Fab
+       group filter 2.4 s at a million lines (an index).
+    4. **Stage 6**, the learned benchmark, last.
+  - Smaller, from the review of 201d084 (not urgent): a new code's Fab group placement can be recorded under another
+    upload, and group numbers come out of order, when two uploads interleave; recost gives up silently after 5 rounds of
+    another writer's changes.
+  - The scheduled task "resume every 5 hours" was deleted after stages 2 and 4 merged, as GP asked.
+  - GP's files exist only in this container (`/home/user/po-input`, `/home/user/plm-input`): a new container will not
+    have them; the purchase files are already in the live database.
+
+- **28 Nov, morning (UTC, second session of the day): where things stood then.** (The "early morning"
+  bullet below is the state this session started from.)
+  - **Live site: unchanged** (main a497405, `/mcp/health` ok, postgres, 45 tools). Nothing was merged this session yet.
+  - **GP's decisions today** (all to be recorded in docs/QUESTIONS_FOR_GP.md by the branch that builds them):
+    - Fab group widths: chain within half an inch, as built.
+    - Purchase files: what two files cover decides first; where it cannot tell, **the file saved later wins**; only what
+      still cannot be told (same saved moment, or no usable saved date) is listed for an admin. The simplified rule given
+      to the stage 2 builder (orchestrator's wording, data validity): from = latest usable document date (India days) or
+      a usable report date's start; to = usable saved date, else the upload time; certain when A.from > B.to; else saved
+      later wins when both have usable saved dates; else admin. A row dated after its file was saved (or the upload) is
+      left out and listed "check it in SAP".
+    - A line simply absent from a newer file is **kept** (never taken as cancelled). Unique line = (PO, item): GP said
+      "fabric & PO"; the 4-month file has 49 bulk (PO, fabric) pairs on two items each (e.g. 840 m + 1,400 m), so the
+      item number stays in the key and both count.
+    - The history always starts from the purchase file that came with the code (the first upload of any file loads it
+      first). Every PO is loaded whatever its construction (blanks).
+    - Right cost's purchase-order costings **follow the rates in use** (or the order month's dated rate).
+    - Usual range / median / "above its group": **the last 12 months, rolling, ending today**, with a time slider on the
+      Fab group page and the price popup (a view only).
+    - **Fab library** tab: GP's PLM list uploaded by an admin, stored in the database, the source of construction; a
+      code missing from a later list keeps its last specification.
+    - **Store every PO line**; only domestic bulk per-metre lines count. Each line: order type category (Bulk, Letter of
+      intent, Sampling, Stock transfer, Return, Other; editable table), mode of sourcing (Domestic INR / Import other
+      currencies), unit (per metre or per kg, both kept; knits' per-kg should-cost logic later from GP), price in the
+      PO's currency and unit, the month's exchange rate, price in Rs. Imports kept apart, shown converted. Exchange rates:
+      **RBI reference rate by default, editable where the rate paid differs** (a task collected RBI/FBIL monthly averages
+      Nov 2025 to Nov 2026 with sources into the scratchpad, `fx/rbi_reference_monthly.csv`; check it before loading).
+    - GP: the Claude API key **is set** on the web app (read a few real drafts on the live site after stage 2 merges).
+    - GP sent: the full PLM list (418,877 codes, CSV in a zip, 26 KEEP columns; identical to the deployed 19,669) and a
+      one-year PO dump (SAP ME2M, Nov 2025 to Nov 2026, two files, no saved date in either). Kept **outside the
+      repository** in this container only: `/home/user/plm-input/PLM_fabric_list_slim.zip`,
+      `/home/user/po-input/Fabric_Inward_Me2M_1.xlsx`, `_2.xlsx` (a new container will not have them: ask GP to send them
+      again). GP asked the build session to load them on the live site once the code is live (through the assistant's
+      upload tools: the shipped file first, then file 2, then file 1; the PLM zip once the Fab library is live). A deep
+      analysis of the year was sent to GP (summary: Rs 661.5 crore of domestic bulk per-metre buying; about 43% of bulk
+      spend in USD/EUR/kg; a typing slip PO 3310092944/10 at Rs 71,158.75 a metre = Rs 12.5 crore; a price-slip guard
+      was given to stage 2).
+  - **Update, 13:20 UTC.** Stage 2 pushed at 4e1f6f0 (CI race fixed: freshness per caller; the simplified dating
+    rule; price-slip guard holding exactly PO 3310092944/10 in GP's files, admin can count it; Purchase files upload
+    fixed (file box kept across redraws); ZLOI-only mill page; search by every word; light print of the group chart;
+    wording "PO costings follow the rates in use"). Full local check ALL OK (1,164). **GitHub's checks job FAILED on
+    4e1f6f0** (log in the scratchpad `ci_4e1f6f0.txt`): Right cost's PO rows "ready False, updating False" for 23 min in
+    the assistant section on sqlite and postgres (a liveness fault in the background pass: stale and nothing running), and
+    a 503 on Yarn prices for a Buyer (users and roles, postgres). A fresh builder is fixing it in `/home/user/wt-stage2b`
+    (reproduce under `taskset -c 0,1` with load, like GitHub's 2-CPU runner). GP's real files through the app on PG:
+    shipped 6,265 lines (10 s); file 2: 3,547 new, 6 changed, 6,253 already in, 6 removed (22 s); file 1: 13,972 new
+    (16 s); either order the same history: 15,678 lines (15,677 counted after the guard), 8,100 ZLOI, 0 for an admin,
+    12,123 codes, 2,225 groups, 86 mills; Right cost settles in 1 to 4 minutes after an upload or rate save (said on the
+    page). Stage 4 pushed b3440e6 (print in light colours, no popup for someone not let in, tables start on page 1, a
+    browser check uploading through Purchase files); merging stage 2's head next. Stage 2b: Fab library, the 12-month
+    window, every PO line, exchange rates (RBI monthly averages of daily FBIL rates, Nov 2025 to Nov 2026, collected with
+    sources in the scratchpad `fx/rbi_reference_monthly.csv`; Nov 2026 partial), Purchase lines page: built, checks
+    running. Handover PR 34 (this file) is a draft, green.
+  - **Stage 2** (PR 28, branch `claude/sleepy-dirac-dknzrp-stage2`, pushed head d438c21; builder's worktree
+    `/home/user/wt-stage2b`, local branch `stage2-work`). Confirmed fixed by running (three reviews): N1 to N6, width
+    tolerance, saved later wins on plain SAP exports, two processes at once, restarts mid-upload, the rate-save wait
+    (58 s to 1.7 s). GitHub's checks job FAILED on d438c21 once (postgres, assistant section: Right cost rows for
+    F327PRS811038 and F327PCS810616 after an own export first), suspected race with the background working-out; it passed
+    in stage 4's job on the same code. Being fixed: that race; the simplified dating rule; the price-slip guard (over 10x
+    or under a tenth of the code's other lines: held apart "price to check in SAP"); **the Purchase files page drops the
+    chosen file (cannot upload from the page)**; wording after "rates in use"; Fab groups search by every word; dark print
+    of the group chart; "Rs 208.00 to 208.00". Then: full check, a last short re-review, merge on green, confirm deploy.
+  - **Stage 4** (PR 29, branch `...-stage4`, head d59422a green; worktree `/home/user/wt-stage4`). Cold review in
+    Chromium against live main: everything moved matches figure for figure, side panel geometry identical; fixes asked:
+    dark print black frame (pack, Create cost), a person not let in opening the New cost popup by address, Yarn prices
+    print page 1, a browser check uploading through Purchase files. Merge after stage 2, then GP confirms pages by eye.
+  - **Stage 2b** (new; branch `claude/sleepy-dirac-dknzrp-stage2b` from stage 4 d59422a, head 01dc57d WIP, no PR yet;
+    worktree `/home/user/wt-stage2b-new`): Fab library (db/006, rules/fab_library.py, web/library.js), the 12-month window
+    and slider, every PO line stored (db/007, order types, sourcing, units, exchange rates page web/pages/fx.js, Purchase
+    lines page). Measured on the real files: PLM list 94 to 102 s, pages under 2 s meanwhile; 12,123 codes, 11,295
+    grouped, 5,043 costed, 3,625 groups. **Checks not yet ALL OK.** Merge after stage 4.
+  - **Stage 6**: not started (after 2b).
+  - **Scheduled task** "RightPrice stages 2 and 4: resume every 5 hours" (trig_015Yt2FBUfpCXipE2oZBSs2A) fires into
+    this session; delete it once stages 2 and 4 are merged.
+  - Review worktrees `/home/user/wt-review3`, `wt-review4`, `wt-main` are read-only copies; remove them when done.
+
+- **28 Nov, early morning (UTC): where everything stood at the start of the second session.**
   - **Live and checked on the live site (through `/mcp/health` and the read-only MCP tools):** stage 1 (database,
     PostgreSQL since 27 Nov 12:13 UTC), stage 3 (users and roles, merged PR 26, off until `RIGHTPRICE_ADMINS`), stage 5
     (dated yarn rates, PR 27), and the **Admin-level AI assistant** (PR 31, merge aabd614: 46 tools; `/mcp/health` showed
@@ -700,7 +827,7 @@ prices, Cotton prices, Bring in prices, Rate tables, Mill rate card, Settings, P
    applied without the owner's word.
 6. Merge when the pull request's "checks" job passes; then confirm the deploy run is green. If the
    live site goes down, revert the merge (or set the Azure app setting `RIGHTPRICE_UI` = `classic`).
-7. After building screens, run a cold review ("elephant and goldfish"): a fresh reviewer that has
+7. After building screens, run a cold review ("elephant and goldfish", the project skill `/elephant-goldfish` in `.claude/skills/`): a fresh reviewer that has
    not seen the code uses the running app and reports what would trip up or mislead a buyer. Fix
    what it finds before, or straight after, merging. Eight rounds so far (two on the fixes of the sixth); each found real problems.
 8. The live server keeps its own rate master in `/home/rightprice-data`. New tables reach it only
