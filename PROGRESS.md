@@ -46,6 +46,25 @@ the account's menu and a rail tooltip, light and dark, are pixel-identical excep
 - **Not done / left:** Purchases' own tab on a phone (in the Account sheet instead); a weave-merge Undo waits for package D;
   rule 7's cold review of these screens. In a phone on its side the 56 px bar leaves about 1.5 compact rows in view.
 
+#### UI package E after its cold review of 3cdd01e ("fix the 2 highs, then merge"), fixed the same day
+- **High:** Filters on a phone is the shared bottom sheet (handle, a dialog, a history step: Back or a tap above it closes only it
+  and keeps a pick not yet applied for the next opening; Apply applies). A costs request that fails with nothing kept shows the
+  error state with Try again (`loadFailed`), never grey rows for ever, and no "0 of 0 records" count while loading or failed
+  (the Dashboard and Prices pages already showed the error state; its title is in sentence case: "Prices could not be loaded").
+- **Medium:** compact rows are three lines on an iPhone 13 and a Pixel 7 (Paid · Should · Gap % on one line; the gap in rupees
+  said short, "Rs 4.9 lakh" as the tiles say it, on the verdict's line, the full figure in its title): five rows in view on an
+  iPhone 13. An iPhone SE (320 px) still puts Gap % on a line of its own. 44 px on Right cost's title, a fabric's tabs, its
+  status and remarks, the crumb's links and the Filters rows; a page opened from the list starts at its top; choosing colours
+  shows no toast.
+- **Low:** `aria-current="page"` on the current tab; every sheet a dialog (`aria-modal`, labelled) that takes the focus, keeps
+  it (Tab goes round) and gives it back; no tooltips on a touch screen; one Rows control in ⋮ (Compact / Detailed / Table; Sort
+  and filter no longer has a View switch on a phone); the Account sheet titled "Account" (the name under it when signed in) with
+  "Colours" over its switch; New cost's popup leaves the bar in view with New cost marked; table headers 12 px on a touch
+  screen (iPad); a first status change undone says "Not set yet" again. Desktop click-opened flyouts staying open: as main, left.
+- Checks: `package_e` gains the Filters sheet, the failed load, the targets, the top of a fabric, focus, Account, New cost, the
+  iPad's headers and "Not set yet"; package A's walk to the table uses ⋮ > Table. The computer's side panel: still
+  pixel-identical to main apart from the colours entry (its "Colours" words are shown on a phone only).
+
 ### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
 
 From two cold UI reviews of the running app with GP's real data. No costing number or rate changed.
