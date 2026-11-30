@@ -191,7 +191,8 @@ pages: merge main again after it lands.
   kept, with "Show unused setup lists" at its foot for an admin (`page:users`; everyone while permissions are off). The
   rail lights Purchases on Purchase files, Purchase lines, the Fab library, Fab groups and a Fab group (was Right cost or
   nothing), Prices on Yarn forecast, Budget and Exchange rates; Users and roles lights none (on a phone the avatar, as C).
-  The look is untouched: one rule added (`.rail .item[hidden]`). Desktop screenshots at 1440 x 900, folded, open, the
+  The look is untouched: one rule added (`.rail .item[hidden]`); on a phone on its side (under 500 px high) the folded
+  rail's head and gaps are a few px tighter (`web/phone.css`) so the fourth item and the avatar stay on screen. Desktop screenshots at 1440 x 900, folded, open, the
   Prices flyout (folded and open panel) and the account menu, light and dark, before and after: the only pixels that
   differ are the new Purchases item and the Prices flyout's entries.
 - **Wording:** process words gone from the screens (GP's decisions and dates, "pilot slab", "(not used: the quantity band
@@ -213,7 +214,7 @@ pages: merge main again after it lands.
   when no band is chosen, so it is not labelled "for comparison only"). A printed fabric's pattern starts as Print (all
   pattern uplifts are 0 today, so no figure moves). Yarns listed by count (also the Dashboard's what-if). Zero groups and
   lines that do not apply (Yarn dyeing on a piece-dyed cloth) are hidden unless "Lines at zero" is ticked. "Paid for
-  similar cloth" (read only): `GET /api/groups/similar` (`rules/fab_groups.similar`, permission page:groups or page:cost)
+  similar cloth" (read only): `GET /api/groups/similar` (`rules/fab_groups.similar`, permission page:cost)
   matches the construction to Fab groups (content, route, weave, counts, EPI, PPI, width within an inch, any finish).
 - **Purchase lines** opens on the lines that count (`counts=counts`: domestic bulk per metre, priced), a line above the
   list says so, "All lines" is `#purchase-lines/all`. The price popup closing with the address (C) was verified.
@@ -236,7 +237,8 @@ pages: merge main again after it lands.
   Purchase lines' default and All lines, figures and dates on eight pages, the Dashboard's folds, contrast and sticky
   headers, Budget with nothing chosen, the phone's About fold. `check_server.py` `package_d_checks`: the weaves shown
   once cost the same on every route, similar cloth, the empty pack, `inr`, "usual range" and process words gone.
-  Package C's phone check now expects Purchases lit on Purchase lines and the Fab library.
+  Package C's phone checks now expect Purchases lit on the purchase history's pages. The offline line says only
+  "You're offline" on a new page until that page shows a kept answer (`web/offline.js`, found by C's offline check).
 - **Not yet seen by GP or a cold reviewer** (rule 7).
 
 ### UI package C: phones and offline (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiC)

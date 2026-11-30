@@ -196,3 +196,11 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 @keyframes sheet { from { transform: translateY(16px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .flyout { animation: none; } }
 @media print { .offbar, .about-btn, .fold-btn, .seecost, .tabpick { display: none !important; } .about-txt, .fold-body { display: block !important; } }
+
+/* package D: with the fourth rail item (Purchases) the folded rail of a phone on its side (under 500 px high) keeps every
+   item and the avatar inside the screen: its head and the gaps between items a little tighter, each item still 44 px */
+@media (max-height: 499.98px) {
+  .rail .rhead { gap: 4px; margin-bottom: 4px; }
+  .rail .grp { gap: 2px; }
+  .rail .grp.bottom { padding-top: 6px; }
+}
