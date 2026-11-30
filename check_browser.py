@@ -1360,18 +1360,18 @@ def main():
                   now_b.get("status") == "In negotiation" and now_b.get("remarks") == "asked for the break-up" and other.input_value("#f-remarks") == "asked for the break-up"
                   and [e["how"] for e in log_b] == ["typed", "moved from a browser"] and not other.errors, f"{now_b} {log_b} {other.errors[:3]}")
             # 5. the Log tab (the second review of package B): each change once, in a browser that never kept status and remarks of
-            # its own too, with who made it ("unknown user" where the sign-in names no one) and the app's date form
+            # its own too, with who made it ("not signed in" where the sign-in names no one, as off Azure) and the app's date form
             other.click(".main button:has-text('Edit status and remarks')")
             other.select_option("#f-status", "Agreed")
             other.click(".main button.btn.fill:has-text('Save')")
-            other.wait_for_function("() => document.querySelector('.main').textContent.includes('Last changed by')", timeout=30000)
+            other.wait_for_function("() => document.querySelector('.main').textContent.includes('Last changed')", timeout=30000)
             other.click(".main .tabs .tab:has-text('Log')")
             other.wait_for_function("() => /Status Agreed/.test(document.querySelector('.main .log').textContent)", timeout=30000)
             log_lines = other.evaluate("() => [...document.querySelectorAll('.main .log > div')].map(d => d.textContent)")
             agreed = [x for x in log_lines if "Status Agreed" in x]
             check("Package B: the Log tab shows each change of status and remarks once, with who made it and when as the app writes a time (\"30 Nov 2026 at 06:13\"), "
                   "and never a change of this browser as if it were from before the server kept them",
-                  len(agreed) == 1 and not any("kept in this browser only" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines)
+                  len(agreed) == 1 and not any("kept in this browser only" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines) and any("Status Agreed" in x and "(not signed in)" in x for x in log_lines)
                   and all(re.match(r"^\d{1,2} [A-Z][a-z]{2} \d{4} at \d\d:\d\d · ", x) for x in log_lines) and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
             other.context.close()
             app.api("/api/item-status", {"changes": {key_b: {"status": "", "remarks": ""}}})
@@ -1398,6 +1398,21 @@ def main():
                   and "Push, tool unsure: fabrics, Rs above range (apart)" in sup_rows["head"] and len(first) == len(sup_rows["rows"]) and not page.errors,
                   f"{sup_rows['head']} {[(r, api_s.get(r['name'], {}).get('bought_push'), api_s.get(r['name'], {}).get('bought_above_range')) for r in sup_rows['rows'][:3]]} {page.errors[:3]}")
             page.context.close()
+            # 8. the second review: on a phone an unsure row's gap is not called "Overpaid"; the saved searches name each once
+            uns = next((r for r in app.costs() if r["source"] == "Purchase orders" and (r.get("trust") or {}).get("level") == "unsure" and (r.get("excess") or 0) > 0), None)
+            if uns:
+                page = device("iPhone SE")
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".cards .card")
+                page.fill("#search", uns["code"])
+                page.press("#search", "Enter")
+                page.wait_for_timeout(800)
+                ctext = page.inner_text(".cards .card")
+                names = page.evaluate("() => CONFIG.modules.costs.savedSearches.map(x => x.name)")
+                check("Package B: on a phone a row the tool is unsure of shows its gap as \"Gap Rs (total)\", not \"Overpaid\", and its badge whole; each saved search is offered once",
+                      "Gap Rs (total)" in ctext and "Overpaid" not in ctext and uns["trust"]["label"] in ctext and len(names) == len(set(names)) and not page.errors,
+                      f"{uns['code']} {ctext[:300]!r} {names}")
+                page.context.close()
             # 7. the trust flag's thresholds are on Prices > Calculation settings, with the defaults as built
             page = tab()
             open_at(page, "settings")

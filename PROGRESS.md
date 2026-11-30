@@ -76,6 +76,31 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   tab's firm/unsure columns against the supplier page, the settings card); the assistant's tool `set_trust_settings` (mirrors POST /api/app-settings). **Not yet run: a cold review of this round
   (rule 7); PostgreSQL checks (GitHub's job).**
 
+### UI package B, third round: the second cold review of 5a4fdf6 (30 Nov 2026)
+
+- **HIGH, a new trust reason** (`rules/rightcost.py` `printed_unpriced`): a row whose pattern or description says print but
+  whose costing has no printing (not the Printed route, no print method) is "Tool unsure: printed cloth costed without
+  printing". The costing is left as it is (costing print-pattern rows on the Printed route would be a costing change: GP's
+  word first). On GP's data 149 purchase-order rows carry the reason (134 Piece Dyed, 15 Yarn Dyed); 19 became unsure by it
+  alone, 12 of them MU Arc's Push rows (MUFAB0002, +48.3%, among them), so their questions leave the supplier page.
+  **MU Arc: firm Rs 19,84,326 on 39 Push, unsure apart Rs 12,34,567 on 30. MU Ridgeway unchanged: firm Rs 7,25,904 on 20,
+  unsure Rs 29,63,418 on 16.**
+- Benchmark copy leads with "Up to Rs … (an upper bound)", the warnings above it; a group whose median paid is 15% or more
+  below should-cost is warned whatever its number of mills (Fab-0456, one mill, −30.8%), on the group page and the popup.
+- Phone cards: an unsure row's gap is "Gap Rs (total)", not "Overpaid" in red; the badge wraps.
+- Who: off Azure there is no sign-in (`/api/me` says signed_in false), so the Log and the Item tab say "(not signed in)";
+  on Azure the record uses `access.identity`, the same header as every other record and the permission check.
+- Dashboard: every mill with firm or unsure rupees above the range is listed (not five); the median sentence says its
+  "fits poorly" list is about the median, and that the mill's firm Push rows are still counted above (Geervani). While the
+  verdicts are worked out after a start it says so, with the seconds waited.
+- Supplier page: the second "unsure" is now "Ask break-up, above range". Group page: says Right cost lists only the pilot's
+  1,696 purchase-order fabrics (why MUFAB0005 of Fab-1993 is not there); "Codes moved since" folded; the table by mill
+  fits at 1280 px ("ZLOI lines"). Fab groups list: "Purchases (all dates)". Exchange rates' "Rates in force" fits at 1280.
+  The duplicated "Default" saved search is gone (a merge slip, which had also dropped "Above the range against
+  should-cost": restored). Plainer words for the group range's middle half and the order size slab.
+- **Left:** the Prices section's row of page tabs is 41 px wider than 1280 px (it scrolls); it is the shell's navigation, left
+  to its owner. Rule 7: this round not yet cold-reviewed.
+
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
 
 GP asked what should have been done differently, then asked for it to be done. The agreed plan is a new foundation

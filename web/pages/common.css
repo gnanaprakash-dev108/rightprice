@@ -245,3 +245,6 @@
   body:has(.scrim[data-popup]) .popup { width: auto; height: auto; display: block; overflow: visible; box-shadow: none; border-radius: 0; background: #fff; }
   body:has(.scrim[data-popup]) .popup .ph { display: none; }
 }
+
+/* Prices > Exchange rates: the rates in force fit at 1280 px (their source and note wrap; second review of UI package B) */
+.pg .table-wrap[aria-label="Rates in force"] td:nth-child(4), .pg .table-wrap[aria-label="Rates in force"] td:nth-child(5) { white-space: normal; min-width: 160px; }
