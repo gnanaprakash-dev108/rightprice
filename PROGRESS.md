@@ -98,6 +98,12 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   fits at 1280 px ("ZLOI lines"). Fab groups list: "Purchases (all dates)". Exchange rates' "Rates in force" fits at 1280.
   The duplicated "Default" saved search is gone (a merge slip, which had also dropped "Above the range against
   should-cost": restored). Plainer words for the group range's middle half and the order size slab.
+- **GitHub's checks on 5a4fdf6 failed in the PostgreSQL move proof**: the SQLite and PostgreSQL moves ran side by side on
+  one data folder; the app leaves a note of the move and by design refuses a second, empty database for a moved folder, so
+  the two raced for the note and PostgreSQL lost (then everything after it, written out of an empty database, differed).
+  Each database now takes its own copy of the folder (`check_server.py` 2b). The move proof now also sets two app settings
+  and checks they come in with who and their log, and the write-out gives the same answers. Run here with PostgreSQL
+  (port 54329, RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1): ALL OK on files, SQLite and PostgreSQL.
 - **Left:** the Prices section's row of page tabs is 41 px wider than 1280 px (it scrolls); it is the shell's navigation, left
   to its owner. Rule 7: this round not yet cold-reviewed.
 
