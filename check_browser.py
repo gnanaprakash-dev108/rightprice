@@ -474,6 +474,7 @@ def phones_and_offline(browser, p, app, rich, check):
                 page.touchscreen.tap(sx, sy); page.wait_for_timeout(700)
                 real = [sheet_open(), is_open(), page.url.split("#")[1], page.locator(".scrim").count()]
                 # the same touch as Chromium may deliver it: aimed at the sheet's first link, the finger beside the sheet
+                if sheet_open(): page.tap("#flyout .flyx"); page.wait_for_timeout(500)          # (the real tap failed: said above)
                 page.tap(menu); page.wait_for_timeout(400)
                 page.evaluate("""([x, y]) => { const t = document.querySelector('#flyout .lnk');
                     t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y }));
@@ -484,6 +485,25 @@ def phones_and_offline(browser, p, app, rich, check):
         check(f"Phones: a tap on the dimmed strip a few px above the sheet folds the sheet and opens nothing, even when the touch lands on the sheet's own links ({device})",
               len(strip) >= 4 and all(r == [False, False, "rightcost", 0] and a == [False, False, "rightcost", 0] for _, _, r, a in strip) and not page.errors,
               f"{strip} {page.errors[:3]}")
+        # the third cold review (9c19945), on package E's bar: a sheet is a step in the history, so Back closes it and stays on
+        # the page; a page picked from the sheet takes its step (Back returns to the page before, no dead step)
+        page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        opened_b = sheet_open()
+        page.go_back(); page.wait_for_timeout(600)
+        back_sheet = [sheet_open(), page.url.split("#")[1]]
+        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        page.tap("#flyout .lnk >> text=Yarn prices"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(600)
+        picked_b = [sheet_open(), page.url.split("#")[1]]
+        page.go_back(); page.wait_for_timeout(800)
+        back_page = [sheet_open(), page.url.split("#")[1]]
+        page.go_back(); page.wait_for_timeout(800)
+        back_before = page.url.split("#")[1]
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
+        check(f"Phones: Back with a sheet open closes it and stays on the page; a page picked from the sheet takes its step, so Back returns to the page before it, and once more to the one before that ({device})",
+              opened_b and back_sheet == [False, "rightcost"] and picked_b == [False, "yarn"] and back_page == [False, "rightcost"] and back_before == "groups" and not page.errors,
+              f"open {opened_b} back {back_sheet} picked {picked_b} back {back_page} then {back_before} {page.errors[:3]}")
         # the price popup: a step in the history
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
@@ -2027,6 +2047,80 @@ def main():
                 check("Package B: on a phone a row the tool is unsure of shows its gap as \"Gap Rs (total)\", not \"Overpaid\", and its badge whole; each saved search is offered once",
                       "Gap Rs (total)" in ctext and "Overpaid" not in ctext and uns["trust"]["label"] in ctext and len(names) == len(set(names)) and not page.errors,
                       f"{uns['code']} {ctext[:300]!r} {names}")
+                page.context.close()
+            # 10. the third cold review (9c19945)
+            # a. the Suppliers tab's unsure rupees are the supplier page's and the Dashboard's to the rupee (each row to the
+            #    paisa as Python rounds, summed unrounded, rounded once); with "Tool sure?: Firm" on, the tab says the unsure are left out
+            page = tab()
+            open_at(page, "rightcost", None)
+            page.wait_for_selector(".grid tbody tr td .code")
+            page.click(".main .tabs .tab:has-text('Suppliers')")
+            page.wait_for_selector(".suptab tbody tr")
+            uns_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
+                const at = head.findIndex(t => t.startsWith('Push, tool unsure'));
+                return [...document.querySelectorAll('.suptab tbody tr')].map(tr => [tr.children[0].querySelector('.code').textContent, tr.children[at].textContent.trim()]); }""")
+            rounding = page.evaluate("() => [paisa(174.35 * 1.1), paisa(0.125), paisa(0.375), paisa(2.675), paisa(-1.005), paisa(191.785)]")
+            want_r = [round(174.35 * 1.1, 2), round(0.125, 2), round(0.375, 2), round(2.675, 2), round(-1.005, 2), round(191.785, 2)]
+            unsure_rs = {n: int(re.sub(r"[^0-9]", "", t.split("Rs")[1])) if "Rs" in t else 0 for n, t in uns_rows}
+            page.evaluate("() => { state.filters.trust = ['Firm']; render(); }")
+            page.wait_for_timeout(600)
+            filtered = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
+                const at = head.findIndex(t => t.startsWith('Push, tool unsure'));
+                return [[...document.querySelectorAll('.suptab tbody tr')].map(tr => tr.children[at].textContent.trim()), (document.querySelector('.suppage .unsureout') || {}).textContent || '']; }""")
+            check("Package B, third review: the Suppliers tab's unsure rupees equal the supplier page's and the Dashboard's to the rupee (to the paisa as the server rounds); "
+                  "with the filter \"Tool sure?: Firm\" on, the unsure column says \"filtered out\" and a line says why, not 0",
+                  rounding == want_r and unsure_rs and all(unsure_rs[n] == api_s[n]["bought_above_range_unsure"] for n in unsure_rs if n in api_s)
+                  and any(api_s[n]["bought_above_range_unsure"] for n in unsure_rs if n in api_s)
+                  and filtered[0] and all(t == "filtered out" for t in filtered[0]) and "unsure" in filtered[1] and not page.errors,
+                  f"rounding {rounding} vs {want_r}; tab {unsure_rs} api {[(n, api_s[n]['bought_above_range_unsure']) for n in unsure_rs if n in api_s]}; filtered {filtered} {page.errors[:3]}")
+            page.context.close()
+            # b. on a phone: an unsure row's card has its gap figures grey and its band's stripe muted; a fabric's page fits
+            #    the iPhone SE (title, badge and tabs wrap inside it); the supplier page says the unsure rupees as it says the firm
+            if uns:
+                page = device("iPhone SE")
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".cards .card")
+                page.fill("#search", uns["code"])
+                page.press("#search", "Enter")
+                page.wait_for_timeout(800)
+                soft = page.evaluate("""() => { const c = document.querySelector('.cards .card'), mv = [...c.querySelectorAll('.figs .mv')], b = c.querySelector('.bar');
+                    const col = e => getComputedStyle(e.querySelector('b')).color;
+                    return { soft: mv.filter(m => m.classList.contains('soft')).map(m => m.querySelector('small').textContent), price: col(mv[0]), gap: mv.filter(m => m.classList.contains('soft')).map(col),
+                             bar: b.classList.contains('soft') && parseFloat(getComputedStyle(b).opacity) <= .5 }; }""")
+                open_at(page, "item/" + "Purchase orders|" + uns["code"], None)
+                page.wait_for_selector(".dhead h1")
+                page.wait_for_timeout(500)
+                fits = page.evaluate("""() => [...document.querySelectorAll('.dhead, .dhead *, .tabs.dtabs, .tabs.dtabs .tab')].filter(e => e.getClientRects().length)
+                    .filter(e => e.getBoundingClientRect().right > innerWidth + .5).map(e => e.tagName + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().right))""")
+                tabs_b = page.evaluate("[...document.querySelectorAll('.tabs.dtabs .tab')].map(t => t.getBoundingClientRect().height)")
+                mill_u = next((x for x in api_s.values() if x["bought_push_unsure"]), None)
+                apart = short = ""
+                if mill_u:
+                    page.evaluate(f"location.hash = '#supplier/' + encodeURIComponent({json.dumps(mill_u['key'])})")
+                    page.wait_for_selector(".stiles .stile .ss")
+                    page.wait_for_timeout(600)
+                    apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
+                short = page.evaluate("() => { const e = rsShort(2848166); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
+                big = (mill_u or {}).get("bought_above_range_unsure", 0) >= 100000
+                check("Package B, third review: on a phone an unsure row's gap % and rupees are grey and its stripe muted; a fabric's page fits the iPhone SE, its tabs 44 px; "
+                      "the supplier page says the unsure rupees short as it does the firm figure (Rs 28.5 lakh, the full figure a tap away)",
+                      len(soft["soft"]) == 2 and all(g != soft["price"] for g in soft["gap"]) and soft["bar"] and not fits and min(tabs_b) >= 44
+                      and short == ["Rs 28.5 lakh", "Rs 28,48,166"] and (not mill_u or (apart and apart[1] == big)) and not page.errors,
+                      f"card {soft} overflow {fits} tabs {tabs_b} short {short} apart {apart} ({mill_u and mill_u['bought_above_range_unsure']}) {page.errors[:3]}")
+                page.context.close()
+            # c. a price chart's counts of piled points never sit on a line's label nor on one another (measured, not guessed)
+            for size in (DESK, {"width": 1280, "height": 800}):
+                page = tab(size=size)
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".grid tbody tr td .code")
+                page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})")
+                page.wait_for_selector(".pdialog .pchart svg")
+                page.wait_for_timeout(600)
+                clash_c = page.evaluate("""() => { const out = []; const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+                    for (const s of document.querySelectorAll('.pdialog .pchart svg')) { const ml = [...s.querySelectorAll('.mlabel')].map(e => e.getBoundingClientRect()), pc = [...s.querySelectorAll('.pcount')].map(e => e.getBoundingClientRect());
+                      pc.forEach((q, i) => { if (ml.some(m => hit(q, m)) || pc.some((o, j) => j !== i && hit(q, o))) out.push([Math.round(q.left), Math.round(q.top)]); }); } return [out, document.querySelectorAll('.pdialog .pcount').length]; }""")
+                check(f"Package B, third review: a price chart's counts of piled points (\u00D7n) clear its lines' labels and one another ({size['width']} px)",
+                      not clash_c[0] and not page.errors, f"{clash_c} {page.errors[:3]}")
                 page.context.close()
             # 9. package C's offline guard covers B's changes: offline, "Edit status and remarks" and the settings' Save change nothing
             page = tab()
