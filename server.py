@@ -32,6 +32,7 @@ import store
 from rules import (alerts, common, costing, costsheets, dashboard, drafts, fabric_list, pack as pack_rules, rates, rightcost,
                    supplier as supplier_rules, tracker)
 from rules import dated as dated_rules      # stage 5
+from rules import forecast as forecast_rules, yarn_data      # stage 6
 from rules import access
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -602,6 +603,97 @@ def dated_market_load(request: Request = None):
 @app.post("/api/intake/add-dated")
 def intake_add_dated(payload: dict = Body(...), request: Request = None):
     return dated_rules.intake_add(payload, who=_who(request))
+
+
+# ------------------------------------------------------------------ stage 6: the yarn forecast and the budget view (a database only)
+@app.get("/api/forecast")
+def forecast_page():
+    return forecast_rules.page()
+
+
+@app.get("/api/forecast/status")
+def forecast_status():
+    return forecast_rules.status()
+
+
+@app.get("/api/forecast/series")
+def forecast_series(key: str):
+    return forecast_rules.series_detail(key)
+
+
+@app.post("/api/forecast/train")
+def forecast_train(request: Request = None):
+    return forecast_rules.start("asked for", who=_who(request))
+
+
+@app.get("/api/forecast/report")
+def forecast_report():
+    return forecast_rules.report()
+
+
+@app.get("/api/forecast/report/download")
+def forecast_report_download():
+    return _file(forecast_rules.report_xlsx())
+
+
+@app.get("/api/budget/choices")
+def budget_choices():
+    return forecast_rules.budget_choices()
+
+
+@app.post("/api/budget")
+def budget(payload: dict = Body(...)):
+    return forecast_rules.budget(payload)
+
+
+@app.get("/api/yarn-data")
+def yarn_data_page():
+    return yarn_data.page()
+
+
+@app.get("/api/yarn-data/settings")
+def yarn_data_settings():
+    return yarn_data.settings_view()
+
+
+@app.post("/api/yarn-data/settings")
+def yarn_data_change(payload: dict = Body(...), request: Request = None):
+    return yarn_data.change_settings(payload, who=_who(request))
+
+
+@app.post("/api/yarn-data/fetch")
+def yarn_data_fetch(payload: dict = Body(...), request: Request = None):
+    return yarn_data.start_fetch(payload, who=_who(request))
+
+
+@app.get("/api/yarn-data/fetch/{fetch_id}")
+def yarn_data_review(fetch_id: int):
+    return yarn_data.review(fetch_id)
+
+
+@app.post("/api/yarn-data/keep")
+def yarn_data_keep(payload: dict = Body(...), request: Request = None):
+    return yarn_data.keep(payload, who=_who(request))
+
+
+@app.post("/api/yarn-data/discard")
+def yarn_data_discard(payload: dict = Body(...), request: Request = None):
+    return yarn_data.discard(payload, who=_who(request))
+
+
+@app.get("/api/yarn-data/prices")
+def yarn_data_prices(scope: str = "mills"):
+    return yarn_data.prices(scope)
+
+
+@app.post("/api/yarn-data/prices")
+def yarn_data_add_prices(payload: dict = Body(...), request: Request = None):
+    return yarn_data.add_prices(payload, who=_who(request))
+
+
+@app.post("/api/yarn-data/prices/remove")
+def yarn_data_remove_price(payload: dict = Body(...), request: Request = None):
+    return yarn_data.remove_price(payload, who=_who(request))
 
 
 # ------------------------------------------------------------------ stage 3: users, roles and permissions (rules/access.py)

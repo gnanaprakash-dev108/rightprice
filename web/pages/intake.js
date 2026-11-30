@@ -27,6 +27,10 @@
             const rows = [...body.rows].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim() === "" ? null : i.value.trim()));
             const box = h("div"); msg.replaceChildren(box); RPDated.fromIntake(rows, data.source, box, data);      // with what the server read of the document's date
           } }, "Add as dated yarn rates…") : null,
+          window.RPYarn && RP.kit.can("page:forecast") ? h("button", { class: "btn", type: "button", onclick: () => {          // stage 6: the same rows as a price site's data
+            const rows = [...body.rows].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim() === "" ? null : i.value.trim()));
+            const box = h("div"); msg.replaceChildren(box); RPYarn.siteFromIntake(rows, data.source, box);
+          } }, "Add as a price site's data…") : null,
           h("button", { class: "btn", type: "button", onclick: () => addRow(null).querySelector("input").focus() }, "Add a row"),
           h("button", { class: "btn", type: "button", onclick: () => work.replaceChildren() }, "Discard")),
         h("p", { class: "sub", style: "margin:12px 0 0" }, "Each row needs a count and a rate. Nothing reaches the market reference until you press Add, and the yarn master is never changed from here." + (window.RPDated ? " Add as dated yarn rates keeps the rows instead as the rates of their month, for the purchase orders of that month (each row is given a yarn of the yarn master first)." : ""))));

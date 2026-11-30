@@ -579,7 +579,7 @@ def shoulds(fabrics, lines=()):
     Kept while the rates, the dated rates and the history are unchanged."""
     st = store.get()
     win = default_period()              # as Right cost: on the last 12 months' lines (their order month), whatever the slider
-    key = (st.version("rates"), st.version(dp.KIND), data_dated.version(), win)
+    key = (common.rates_key(), st.version(dp.KIND), data_dated.version(), win)
     if _memo.get("should", (None,))[0] != key:
         _memo["should"] = (key, {})
     kept, m, table, by = _memo["should"][1], None, None, {}

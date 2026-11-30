@@ -153,6 +153,13 @@ def _dated_note(month, yarns):
     return notes
 
 
+# Stage 6 (GP, 29 Nov 2026: "should cost to be linked to setting selection"): today's yarn rate follows the scope chosen
+# for the yarn's fibre where that scope holds a price in rupees a kilo (our mills' prices, a price site's), else the rate
+# master's. Set by rules/common.py to rules.yarn_data.today_rates: () -> {yarn key: {'rate', 'basis'}}. None (the engine
+# on its own, check_engine.py): the rate master's rates, as before. The rate master itself is never changed by it.
+TODAY_YARN = None
+
+
 def resolve(sel, masters, on=None, dated=None):
     """Turn drop-down choices into numeric engine inputs.
 
@@ -228,6 +235,7 @@ def resolve(sel, masters, on=None, dated=None):
 
     # Yarn
     yr = masters["Yarn_Rates"].set_index("Yarn key")
+    scoped = TODAY_YARN() if TODAY_YARN is not None else {}
     system = pick("Count system", L["Count system"], L["Count system"][0])
     for side in ("Warp", "Weft"):
         key = pick(f"{side} yarn", L["Yarn"])
@@ -236,6 +244,15 @@ def resolve(sel, masters, on=None, dated=None):
         basis = "Typed override"
         if rate is None:
             rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
+            hit = scoped.get(key)
+            # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose
+            # rate for this yarn was changed (a what-if, a mill cost sheet's draft) is costed on its own figure
+            if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
+                if hit.get("rate") is not None:
+                    rate, basis = float(hit["rate"]), hit["basis"]
+                else:
+                    basis = f"{basis}; {hit['note']}"
+            today_rate = rate
             if month is not None:           # a costing on a date: the dated rate of that month, where there is one
                 hit = (dated.get(key) or {}).get(month)
                 if hit is not None:
@@ -244,7 +261,7 @@ def resolve(sel, masters, on=None, dated=None):
                     rate = float(hit["rate"])
                     basis = (f"Placeholder: dated rate for {month_label(month)} with no source ({hit['basis']})"
                              if str(hit["basis"]).startswith("Placeholder") else f"Dated rate for {month_label(month)}: {hit['basis']}")
-                dated_yarns.append({"side": side, "yarn": key, "dated": hit is not None, "rate": rate, "today": float(row["Rate Rs/kg"]),
+                dated_yarns.append({"side": side, "yarn": key, "dated": hit is not None, "rate": rate, "today": today_rate,
                                     "placeholder": basis.startswith("Placeholder")})
         elif month is not None:
             dated_yarns.append({"side": side, "yarn": key, "dated": False, "typed": True, "rate": rate})

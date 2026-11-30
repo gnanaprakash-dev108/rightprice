@@ -59,6 +59,11 @@ RATE_RULE = ("RULE: change a rate only when the person has explicitly asked for 
              "figure you will change, the old figure and the new one, and get their yes. Never change a rate to make a costing "
              "match a price, and never on your own initiative.")
 
+FORECAST_RULE_TEXT = ("A forecast never changes a rate or a verdict. Today's should-cost follows each fibre's scope in the forecast's "
+                      "Settings only where the scope holds a price in rupees a kilo (our mills' or a price site's), else the "
+                      "rate master's rate; the rate master is never changed. "
+                      "Say so when you quote a forecast, with the model used (or 'price stays as today') and its interval.")
+
 mcp = MCPServer(
     "RightPrice", version="2",
     instructions=(
@@ -91,6 +96,7 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 NOT_MIRRORED = {
     "POST /api/save": "the earlier name of POST /api/list/add, which add_fabric_to_list mirrors",
     "DELETE /api/saved/{saved_id}": "removes one list row, as POST /api/list/remove does (remove_fabric_list_rows)",
+    "GET /api/forecast/report/download": "the report as Excel, for the screen; yarn_forecast_report gives the same figures",
     "POST /api/intake/api": "bringing in prices from a price service takes the service's key, and a key is never given in a chat "
                             "(GP, 28 Nov 2026): a person does it on the screen (Prices > Bring in prices)",
 }
@@ -143,7 +149,7 @@ def tool(*, mirrors, writes=False, destructive=None, outside=False):
     asks the person before it runs; `outside` marks a tool that reaches beyond RightPrice (a web page, Claude's API)."""
     def register(f):
         MIRRORS[f.__name__] = mirrors
-        f.__doc__ = (f.__doc__ or "").replace("[RATE RULE]", RATE_RULE)
+        f.__doc__ = (f.__doc__ or "").replace("[RATE RULE]", RATE_RULE).replace("[FORECAST RULE]", FORECAST_RULE_TEXT)
 
         @functools.wraps(f)
         async def run(*args, **kwargs):
@@ -1507,6 +1513,166 @@ def import_exchange_rates(file_base64: str, file_name: str) -> dict:
     must confirm the table first. Recorded as entered by "AI assistant". [RATE RULE]"""
     from rules import fx
     return dict(fx.import_file(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+# ------------------------------------------------------------------ stage 6: the yarn forecast and the budget view (a database only)
+def _fc():
+    from rules import forecast, yarn_data
+    return forecast, yarn_data
+
+
+FORECAST_RULE = FORECAST_RULE_TEXT
+
+
+@tool(mirrors="GET /api/forecast")
+def yarn_forecast() -> dict:
+    """The yarn forecast (Prices > Yarn forecast): for each yarn of the yarn master and raw cotton, its fibre and scope,
+    the series it rests on (and why), the model used or 'price stays as today' with why (GP's rule: a model only where
+    its MAPE over the 12 months ahead is at least 2 points smaller than the naive baseline's with the 95% interval of the
+    gain above zero), its backtest, and its rate for each of the next 12 months with the 95% interval; every series'
+    backtest; the training shown (when, data through which month). [FORECAST RULE]"""
+    p = _fc()[0].page()
+    for y in p["yarns"]:
+        y.pop("candidates", None)
+    return dict(p, forecast_rule=FORECAST_RULE)
+
+
+@tool(mirrors="GET /api/forecast/status")
+def yarn_forecast_status() -> dict:
+    """The latest trainings of the yarn forecast (when, why, by whom, data through which month, failed or done), whether
+    one is running, and whether the data has changed since the one shown."""
+    return _fc()[0].status()
+
+
+@tool(mirrors="GET /api/forecast/series")
+def yarn_forecast_series(key: str) -> dict:
+    """One series of the yarn forecast (key from yarn_forecast's series): its monthly history with its source, its
+    forecast with the interval, and every model's backtest against the baseline."""
+    return _fc()[0].series_detail(key)
+
+
+@tool(mirrors="GET /api/forecast/report")
+def yarn_forecast_report() -> dict:
+    """The disagreement and backtest report: every series, each model against the baseline (MAPE, gain, 95% interval),
+    which pass GP's rule, where a model and the baseline disagree by 5% or more about the year ahead, and each yarn's
+    reference series. (The screen also gives it as Excel.)"""
+    return _fc()[0].report()
+
+
+@tool(mirrors="GET /api/budget/choices")
+def budget_choices() -> dict:
+    """What the budget view offers: the 12 months ahead, the previous months, the Fab groups and the fabric list's rows."""
+    return _fc()[0].budget_choices()
+
+
+@tool(mirrors="POST /api/budget")
+def budget_costing(month: str, codes: list[str] | None = None, group: str = "", list_ids: list[str] | None = None,
+                   previous: str = "") -> dict:
+    """The budget view (Prices > Budget): the fabrics asked for (fabric codes of Right cost, a Fab group's code such as
+    Fab-0001, or fabric-list row ids) costed on a previous month's yarn prices (default a year ago), today's (the yarn
+    price setting's: a fibre's scope that holds a price in rupees a kilo, else the rate master) and the chosen month ahead's (YYYY-MM, one of the next 12), and with the latest mill cost sheets' inputs:
+    each cost, the change and how much of it is yarn, and the yarn prices each figure rests on. Changes nothing.
+    [FORECAST RULE]"""
+    return _fc()[0].budget({"month": month, "codes": codes or [], "group": group, "list_ids": list_ids or [], "previous": previous})
+
+
+@tool(mirrors="GET /api/yarn-data")
+def yarn_data_sources() -> dict:
+    """The yarn forecast's data sources: each source (on or off, and why it is off; its terms; the copy saved with the
+    code), what is kept from it (series, months), the readings lately (their ids for yarn_source_review), and our mills'
+    and the price sites' figures held."""
+    return _fc()[1].page()
+
+
+@tool(mirrors="GET /api/yarn-data/settings")
+def yarn_forecast_settings() -> dict:
+    """The forecast's settings: each source's switch, each fibre's scope (1 RightPrice's combined dataset, 2 a price
+    site's data, 3 our mills' prices), the price sites, and the record of changes."""
+    return _fc()[1].settings_view()
+
+
+@tool(mirrors="POST /api/yarn-data/settings", writes=True)
+def change_yarn_forecast_settings(sources: dict | None = None, fibres: dict | None = None, add_fibre: str = "",
+                                  sites: list[dict] | None = None) -> dict:
+    """Change the forecast's settings, as Settings on the Yarn forecast page does: sources {source id: true/false} (CAI and
+    the Textile Commissioner are off until GP turns them on: their terms ask for consent or permission; never turn one on
+    unless GP has said so in his own words), fibres {fibre: {"scope": 1|2|3, "site": name for 2}}, add_fibre (a new
+    fibre's name), sites (the whole list of price sites: [{"name", "address", "api_url", "header_name"}]; a site's key is
+    never given here or kept: GP types it on the screen). Changes which yarn prices the forecast and the budget view rest
+    on, and today's should-cost of a fibre whose scope holds a price in rupees a kilo, for everyone, and starts a
+    training: THIS CHANGES THE FORECAST'S SETTINGS AND TODAY'S SHOULD-COST FOR EVERYONE (only GP decides a scope: never on
+    your own initiative); [RATE RULE] the person must confirm
+    first. Recorded as changed by "AI assistant"."""
+    payload = {k: v for k, v in (("sources", sources), ("fibres", fibres), ("add_fibre", add_fibre)) if v}
+    if sites is not None:
+        payload["sites"] = sites
+    return dict(_fc()[1].change_settings(payload, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/yarn-data/fetch", writes=True, destructive=False, outside=True)
+def read_yarn_source(source: str, how: str = "web") -> dict:
+    """Read one source into a review table, in the background on the server, as the Data sources tab does: source one of
+    worldbank, wpi, txc_note, txc_lint, cai, market_file, rate_master_cotton; how 'web' (public addresses only) or
+    'saved copy' (the copy saved with the code). A source that is off is refused. Nothing is kept until keep_yarn_source.
+    The server fetches the source's public address: the person must confirm first. Returns the reading's id; see
+    yarn_source_review. Recorded as asked by "AI assistant"."""
+    return dict(_fc()[1].start_fetch({"source": source, "how": how}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="GET /api/yarn-data/fetch/{fetch_id}")
+def yarn_source_review(fetch_id: int) -> dict:
+    """A reading of a source: whether it is still reading, failed (and why), or waiting for review; then each series it
+    gives (months, first and last, how many figures are new, changed or the same as those held) and its figures."""
+    return _fc()[1].review(fetch_id)
+
+
+@tool(mirrors="POST /api/yarn-data/keep", writes=True)
+def keep_yarn_source(fetch_id: int) -> dict:
+    """Keep a reading's figures (show the person yarn_source_review first): each series and month it gives takes the place
+    of the one held from that source (kept, marked replaced); then the forecast is trained again. THIS CHANGES THE DATA THE
+    FORECAST AND THE BUDGET VIEW REST ON, FOR EVERYONE; the person must confirm first. Recorded as kept by "AI assistant"."""
+    return dict(_fc()[1].keep({"fetch_id": fetch_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/yarn-data/discard", writes=True)
+def discard_yarn_source(fetch_id: int) -> dict:
+    """Discard a reading waiting for review (nothing of it is kept). THIS CHANGES THE READING'S STATE FOR EVERYONE (it can
+    no longer be kept); the person must confirm first. Recorded as discarded by "AI assistant"."""
+    return dict(_fc()[1].discard({"fetch_id": fetch_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/forecast/train", writes=True)
+def train_yarn_forecast() -> dict:
+    """Train the yarn forecast again now, in the background (one at a time; asked while one runs, it runs again after).
+    THIS CHANGES THE FORECAST EVERYONE SEES once it ends (no rate or verdict); the person must confirm first. Recorded as
+    asked by "AI assistant"."""
+    return dict(_fc()[0].start("asked for", who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="GET /api/yarn-data/prices")
+def yarn_scope_prices(scope: str = "mills") -> dict:
+    """Our mills' prices (scope 'mills') or the price sites' (scope 'site'): every figure in force (yarn, month, Rs/kg,
+    mill or site, GST, note, who entered it, its id for remove_yarn_scope_price)."""
+    return _fc()[1].prices(scope)
+
+
+@tool(mirrors="POST /api/yarn-data/prices", writes=True)
+def add_yarn_scope_prices(rows: list[dict], scope: str = "mills", site: str = "") -> dict:
+    """Add yarn prices to our mills' prices (scope 'mills': each row {"yarn_key", "month" YYYY-MM, "rate" Rs/kg, "mill",
+    "gst", "note"}) or to a price site's data (scope 'site', with the site's name). THIS ADDS YARN PRICES the forecast of
+    the fibres whose scope is 'our mills' prices' (or that site) rests on, AND TODAY'S SHOULD-COST of those fibres' yarns
+    (the latest month's price is today's rate: every costing, verdict and brief moves with it), for everyone; the rate
+    master itself is not changed. [RATE RULE] The person must confirm each figure first. Recorded as entered by "AI assistant"."""
+    return dict(_fc()[1].add_prices({"scope": scope, "site": site, "rows": rows, "via": "AI assistant"}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/yarn-data/prices/remove", writes=True)
+def remove_yarn_scope_price(price_id: int) -> dict:
+    """Take one of our mills' or a price site's figures out (kept, marked removed); the forecast is trained again. THIS
+    REMOVES A YARN PRICE the forecast rests on, and today's should-cost where it was the latest, for everyone. [RATE RULE] The person must confirm the yarn, month and
+    figure first. Recorded as removed by "AI assistant"."""
+    return dict(_fc()[1].remove_price({"id": price_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+
 
 if __name__ == "__main__":
     mcp.run()           # stdio: for an assistant on the same machine as the data
