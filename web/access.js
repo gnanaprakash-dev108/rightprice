@@ -26,7 +26,7 @@ async function loadMe() {
   try { const r = await fetch("/api/me"); if (r.ok) me = await r.json(); } catch (e) { /* asked again below */ }
   // the database slow or unreachable (or no answer at all): say so and ask again; never take it for "not let in"
   if (!me || (me.permissions_on && !me.let_in && me.why_kind === "database")) {
-    RPA.retrying = true; render(); setTimeout(loadMe, 5000); return;
+    RPA.retrying = true; render(); clearTimeout(loadMe.t); loadMe.t = setTimeout(loadMe, 5000); return;
   }
   RPA.retrying = false; RPA.me = me;
   applyMenus(); render(); meKnown();
@@ -51,11 +51,17 @@ const shutOut = () => !!(RPA.me && RPA.me.permissions_on && !RPA.me.let_in);
 function pageOk() { if (!RPA.me || shutOut()) return false; const need = pageNeed(); return !need || can(need); }
 function noPage(main) {
   $("#selbar").hidden = true;
-  if (!RPA.me) return fill(main, h("div", { class: "empty ua-nopage" }, RPA.retrying
-    ? (navigator.onLine === false          // no connection at all (package C): not the database's fault
-      ? [h("b", {}, "You're offline"), h("p", {}, "This page has not been kept on this phone or computer yet. It opens by itself when you're back online.")]
-      : [h("b", {}, "The database is slow or unreachable"), h("p", {}, "RightPrice is trying again every few seconds; this page opens by itself when it answers.")])
-    : "Loading…"));
+  // who this is not known yet: the page's grey outline while asking; the shared error design while the server does not
+  // answer (package E follow-up), still asking again by itself every few seconds
+  if (!RPA.me) {
+    if (!RPA.retrying) return fill(main, h("div", { class: "ua-nopage" }, waitShape()));
+    const off = navigator.onLine === false;          // no connection at all (package C): not the database's fault
+    return fill(main, h("div", { class: "ua-nopage" }, RP.kit.emptyState({ error: true, icon: off ? "offline" : "alert",
+      title: off ? "You're offline" : "The database is slow or unreachable",
+      line: off ? "This page has not been kept on this phone or computer yet. It opens by itself when you're back online."
+        : "RightPrice is trying again every few seconds; this page opens by itself when it answers.",
+      button: ["Try again", () => { clearTimeout(loadMe.t); loadMe(); }] })));
+  }
   if (shutOut()) {
     const me = RPA.me, k = me.why_kind;
     const title = k === "sign_in" ? "Sign in first" : k === "person" ? (/switched off/.test(me.why || "") ? "Your access is switched off" : "You have not been given access yet")
@@ -68,6 +74,12 @@ function noPage(main) {
   fill(main, h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') })),
     h("div", { class: "empty ua-nopage" }, h("b", {}, "This page is not open to your role"), h("p", {},
       `Your role (${(RPA.me && RPA.me.role) || "none"}) may not use it. Ask an admin if you need to.`)));
+}
+// the grey outline of the page being opened (RP.kit.skeleton; Right cost's own rows)
+function waitShape() {
+  if (state.frame) return RP.kit.skeleton(state.frame.split("/")[0]);
+  if (!state.detail && !state.supplier && !state.page && !state.library && !state.users) return skeletonRows();
+  return RP.kit.skeleton("page");
 }
 function profileExtras() {
   // under the user icon: the role, and the admin page for those who may see it
@@ -173,4 +185,6 @@ function renderUsers(main) {
     h("tbody", {}, v.audit.map(a => h("tr", {}, h("td", { class: "muted nowrap" }, uaWhen(a.at)), h("td", {}, a.who), h("td", {}, auditWords(a))))))) : h("p", { class: "muted" }, "No changes yet."));
   fill(main, crumbs, head, status, addBox, people, grid, log);
 }
-addEventListener("DOMContentLoaded", loadMe);      // after rightcost.js has run: its menus and render() exist then
+addEventListener("DOMContentLoaded", loadMe);
+// back online while the page waits for the server: ask at once (package E follow-up)
+addEventListener("online", () => { if (RPA.retrying) { clearTimeout(loadMe.t); loadMe(); } });      // after rightcost.js has run: its menus and render() exist then

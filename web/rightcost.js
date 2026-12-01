@@ -391,7 +391,7 @@ function resetColumns() {
   store.set("colOrder", null); store.set("colHidden", []); store.set("colShown", []); store.set("colWidth", {});
 }
 // END COLUMNS
-const widthOf = c => state.colWidth[c.id] || (phone() && c.id === "code" ? 96 : c.width);        // a phone: a narrow frozen code (the full code on its page)
+const widthOf = c => state.colWidth[c.id] || (phone() && c.id === "code" ? 132 : c.width);          // a phone: the frozen code just wide enough to be read whole (package E follow-up)        // a phone: a narrow frozen code (the full code on its page)
 function rerunWithSkeleton() { state.loading = true; state.shown = CONFIG.pageSize; render(); setTimeout(() => { state.loading = false; render(); }, 400); }
 
 // ================================================================== RENDER
@@ -663,6 +663,14 @@ function toolbar(rows) {
     !items || !state.rows.length ? null : h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, true)), sch,
     h("span", { class: "spacer" }), slider, ...views, saved, h("span", { style: "display:inline-flex;align-items:center" }, sortIcon, sortSel), filt, more);
 }
+// picks made in the phone's Filters sheet and not applied yet (kept for its next opening): said beside its button
+function unappliedWords() {
+  const k = openDrawer.kept; if (!k) return "";
+  const norm = f => JSON.stringify(Object.keys(f).filter(x => x !== "_codes").sort().map(x => [x, f[x]]));
+  if (norm(k.draft) === norm(state.filters) && k.costed === state.costedOnly) return "";
+  const n = Object.values(k.draft).reduce((t, f) => t + (Array.isArray(f) ? f.length : 1), 0) + (k.costed ? 1 : 0);
+  return ` (${n} picked, not applied)`;
+}
 // a phone's "Sort and filter": the view, how the search matches, the saved searches, the sort and the filters, in one sheet
 function sortSheet() {
   const mod = CONFIG.modules.costs, items = state.tab === "items";
@@ -677,7 +685,7 @@ function sortSheet() {
     items ? pick("Saved search", [...mod.savedSearches, ...state.userSearches].map(x => [x.name, x.name]), state.saved, v => applySaved([...mod.savedSearches, ...state.userSearches].find(x => x.name === v))) : null,
     pick("Sort by", sortFields().some(f => f[0] === sortState().field) ? sortFields() : [...sortFields(), [sortState().field, sortName()]], sortState().field, v => { setSort(v); paint(); }),
     seg("Order", [["asc", "Ascending"], ["desc", "Descending"]], sortState().dir, v => { if (sortState().dir !== v) flipSort(); }),
-    h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => leave(openDrawer) }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
+    h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => leave(openDrawer) }, (filtersOn() ? "Change the filters…" : "Filter the rows…") + unappliedWords()),
       canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => leave(saveSearchPrompt) }, "Save this search…") : null));
   paint();
   // a phone: the shared bottom sheet (package E); anywhere else (a screen that stopped being a phone meanwhile) the dialog
@@ -727,6 +735,8 @@ function loadFailed() {
     line: off ? "You're offline, and no copy of the costings was kept on this device." : "Try again; if it keeps happening, the detail below says why.",
     button: ["Try again", () => { state.loadError = null; render(); load(); }], detail: state.loadError });
 }
+// back online after the costings failed: ask again by itself
+addEventListener("online", () => { if (state.loadError && !state.rows.length) { state.loadError = null; render(); load(); } });
 // while the costings come: grey rows in the shape of the cards or the compact rows (package E), not "Loading…"
 function skeletonRows() {
   const compact = phone() && density() === "compact", bar = (w, ht = 11) => h("i", { class: "sk", style: `width:${w};height:${ht}px` });
@@ -1179,7 +1189,7 @@ function openDetail(r) {
 }
 function renderDetail(main) {
   const r = state.rows.find(x => keyOf(x) === state.detail.key);
-  if (!r) { if (!state.rows.length) return fill(main, h("div", { class: "empty" }, "Loading\u2026")); location.hash = "#rightcost"; return; }
+  if (!r) { if (!state.rows.length) return fill(main, state.loadError ? loadFailed() : RP.kit.skeleton("page")); location.hash = "#rightcost"; return; }          // a fabric's link opened first: its outline while the costings come
   const d = state.detail, k = keyOf(r);
   const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", h("button", { type: "button", onclick: () => { location.hash = "#rightcost"; } }, CONFIG.appName), "\u00A0\u203A\u00A0", h("span", {}, r.code));
   const ib = (icon, label, run) => { const b = ibIcon(icon, label, run); b.append(h("span", { class: "lbl2" }, label)); return b; };      // words beside the icons on a touch screen
@@ -1187,7 +1197,7 @@ function renderDetail(main) {
     ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
     ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
   const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null), headIcons);
-  const tabs = h("div", { class: "tabs dtabs" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
+  const tabs = h("div", { class: "tabs dtabs", role: "tablist" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
   let content;
   if (d.tab === "item") {
     const edit = state.edits[k] || {};
