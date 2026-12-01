@@ -144,6 +144,10 @@ for); a newer push to a branch cancels the run it replaces. No check was removed
   the API first (their quote alert and drafts are what gives a role "mark seen" and "apply drafts") and takes a fabric's and
   a supplier's address from the data. Each run prints each section's time, and each part of the server suite its time, so
   the shares can be measured again.
+  Since 1 Dec 2026 the shards run in Playwright's own image (`mcr.microsoft.com/playwright/python:v1.65.2-noble`, Python 3.12,
+  Chromium and its fonts installed; pip's playwright pinned to the same 1.65.2): `playwright install --with-deps` had to
+  fetch fonts from the runner's apt mirrors, which timed out and failed every run on the new Ubuntu image. PostgreSQL is
+  reached there as `postgres:5432` (the service's name). To move Playwright on, change the image tag and the pin together.
 - **Coverage, measured 1 Dec:** browser: GitHub's full run of main's code (with package D) 287 check lines (273 names), the
   three shards 294 (274); no name missing (the extra lines are each shard's setup checks and the one above). Server:
   GitHub's full run (before package D) 1464 lines (948 names); the six jobs locally 1479 (951); missing only "Bring in
