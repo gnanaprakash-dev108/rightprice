@@ -103,7 +103,11 @@ def fit_stats(rows, usual):
         if len(d) >= 15:
             within = float((d[gap].abs() <= 10).mean())
             mix = d.groupby(["route", "weave_group"]).size().sort_values(ascending=False)
-            sup.append({"supplier": name, "key": mills.mill_key(name), "fabrics": len(d), "gap": float(d[gap].median()),
+            # THE mill gap (the recheck of 2 Dec 2026): paid against should-cost over the metres, as the supplier list and pages
+            # give it; the median fabric's gap beside it, named so
+            w_paid, w_should = (d["price"] * d["metres"]).sum() / d["metres"].sum(), (d["should"] * d["metres"]).sum() / d["metres"].sum()
+            sup.append({"supplier": name, "key": mills.mill_key(name), "fabrics": len(d), "gap": float((round(w_paid, 2) / round(w_should, 2) - 1) * 100),
+                        "median_gap": float(d[gap].median()),
                         "within10": within, "trust": trust(within, float(d[gap].median())),
                         "mostly": f"{mix.index[0][0]} {str(mix.index[0][1]).lower()}", "mostly_share": float(mix.iloc[0] / len(d))})
     sup.sort(key=lambda c: (-c["fabrics"], c["supplier"]))

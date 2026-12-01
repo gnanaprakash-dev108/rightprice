@@ -10,8 +10,8 @@
 
   // a mill's name, opening its supplier page
   function millLink(name, key) {
-    if (!key || !can("page:rightcost")) return name;
-    return h("button", { type: "button", class: "linkish", title: "Open this mill's page: fabrics, money above the range, questions for the meeting", onclick: () => RP.shell.go("supplier/" + encodeURIComponent(key)) }, name);
+    if (!key || !can("page:rightcost")) return millName(name);
+    return h("button", { type: "button", class: "linkish", title: "Open this mill's page: fabrics, money above the range, questions for the meeting", onclick: () => RP.shell.go("supplier/" + encodeURIComponent(key)) }, millName(name));
   }
   // a gap is coloured only where the tool can be leaned on; elsewhere it is shown plainly with a caution
   function gapTag(gap, trust) {
@@ -113,15 +113,15 @@
       const phoneView = matchMedia("(max-width: 699.98px)").matches;
       const top = Math.max(...p.categories.map(c => Math.max(c.paid, c.should)));
       const rows = p.categories.map(c => h("tr", {}, h("td", {}, h("b", {}, c.route), " · ", c.weave), h("td", { class: "cmp-cell" }, h("div", { class: "cmp-bars", "aria-hidden": "true" }, h("div", { class: "cmp-bar", style: `width:${c.paid / top * 100}%;background:var(--total)` }), h("div", { class: "cmp-bar", style: `width:${c.should / top * 100}%;background:var(--g1)` }))),
-        h("td", { class: "n" }, fmt(c.paid, 2)), h("td", { class: "n" }, fmt(c.should, 2)), h("td", { class: "n" }, gapTag(c.gap, c.trust)), h("td", { class: "n" }, c.p25 === undefined ? "" : `${pctSigned(c.p25)} to ${pctSigned(c.p75)}`), h("td", { class: "n" }, pct(c.within10, 1)), h("td", { class: "n" }, fmt(c.fabrics, 0))));
+        h("td", { class: "n" }, fmt(c.paid, 2)), h("td", { class: "n" }, fmt(c.should, 2)), h("td", { class: "n" }, gapTag(c.median_gap ?? c.gap, c.trust)), h("td", { class: "n" }, c.p25 === undefined ? "" : `${pctSigned(c.p25)} to ${pctSigned(c.p75)}`), h("td", { class: "n" }, pct(c.within10, 1)), h("td", { class: "n" }, fmt(c.fabrics, 0))));
       nodes.push(h("div", { class: "card" }, panelHead("1. Cost per metre by fabric type", `What you paid against should-cost for each fabric type: ${fmt(p.period ? p.period.fabrics : p.fabrics, 0)} cotton fabrics bought in ${p.period ? p.period.label : "the last 12 months"}.` + (phoneView ? "" : " Dark bar: paid. Blue bar: should-cost."),
           "Averaged over the metres bought; fabric types with fewer than 20 fabrics are left out, so the rows add up to less. Plus means you paid above should-cost. Paid above should-cost is the average over the metres; the middle half is by fabric, half of them priced between the two figures. The average can sit outside the middle half when a few large orders were priced far from should-cost.",
           "The middle half, kept at least 5% and at most 10% either way, is the range against should-cost that every verdict for that fabric type uses.",
           "Where the tool fits past prices poorly the gap is marked “tool unsure”: it says more about the tool than about the price."),
         // a phone: one card a fabric type, its paid, should-cost and gap (the recheck of 2 Dec 2026); a computer: the table with bars
         phoneView ? h("div", { class: "typecards" }, p.categories.map(c => h("div", { class: "typecard" }, h("div", {}, h("b", {}, c.route), " · ", c.weave, h("span", { class: "sub", style: "margin:0 0 0 6px" }, `${fmt(c.fabrics, 0)} fabrics`)),
-          h("div", { class: "typefigs" }, h("span", {}, h("small", {}, "Paid Rs/m"), h("b", {}, fmt(c.paid, 2))), h("span", {}, h("small", {}, "Should-cost Rs/m"), h("b", {}, fmt(c.should, 2))), h("span", {}, h("small", {}, "Paid above it"), gapTag(c.gap, c.trust))))))
-        : h("div", { class: "table-wrap tall" }, h("table", { class: "cmp sticky" }, h("thead", {}, h("tr", {}, h("th", {}, "Fabric type"), h("th", { class: "cmp-cell" }, ""), h("th", { class: "n" }, "Paid Rs/m"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", { class: "n" }, "Paid above should-cost"), h("th", { class: "n", title: "Half of these fabrics were priced between these two figures against should-cost; one in four above the higher, one in four below the lower. Kept at least 5% and at most 10% either way, it is the range against should-cost that the verdicts use" }, "Middle half of fabrics"), h("th", { class: "n", title: "Share of these fabrics where the should-cost is within 10% of the price paid" }, "Tool within 10%"), h("th", { class: "n" }, "Fabrics"))), h("tbody", {}, rows))),
+          h("div", { class: "typefigs" }, h("span", {}, h("small", {}, "Paid Rs/m"), h("b", {}, fmt(c.paid, 2))), h("span", {}, h("small", {}, "Should-cost Rs/m"), h("b", {}, fmt(c.should, 2))), h("span", {}, h("small", {}, "Median fabric above it"), gapTag(c.median_gap ?? c.gap, c.trust))))))
+        : h("div", { class: "table-wrap tall" }, h("table", { class: "cmp sticky" }, h("thead", {}, h("tr", {}, h("th", {}, "Fabric type"), h("th", { class: "cmp-cell" }, ""), h("th", { class: "n" }, "Paid Rs/m"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", { class: "n", title: "The median fabric's gap: it sits inside the middle half beside it (the averages to its left are over the metres)" }, "Median fabric: paid above should-cost"), h("th", { class: "n", title: "Half of these fabrics were priced between these two figures against should-cost; one in four above the higher, one in four below the lower. Kept at least 5% and at most 10% either way, it is the range against should-cost that the verdicts use" }, "Middle half of fabrics"), h("th", { class: "n", title: "Share of these fabrics where the should-cost is within 10% of the price paid" }, "Tool within 10%"), h("th", { class: "n" }, "Fabrics"))), h("tbody", {}, rows))),
         h("p", { class: "sub", style: "margin:10px 0 0" }, "Poly cotton and linen are not here: there are no costed purchases of them yet.")));
 
       // 2. where the rupee goes
@@ -173,7 +173,7 @@
     } catch (e) { /* the tracker is not on this server yet */ }
 
     // 5. supplier cost ratios, and suppliers against should-cost
-    const sup = p ? h("div", { class: "table-wrap tall" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Supplier"), h("th", { class: "n" }, "Fabrics costed"), h("th", { class: "n" }, "Paid above should-cost, middle fabric"), h("th", { class: "n" }, "Tool within 10%"), h("th", {}, "Mostly buys"))),
+    const sup = p ? h("div", { class: "table-wrap tall" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Supplier"), h("th", { class: "n" }, "Fabrics costed"), h("th", { class: "n", title: "Paid against should-cost over the metres bought: the same figure as the supplier list and the supplier pages" }, "Paid above should-cost, over the metres"), h("th", { class: "n" }, "Tool within 10%"), h("th", {}, "Mostly buys"))),
       h("tbody", {}, p.suppliers.map(s => h("tr", {}, h("td", {}, millLink(s.supplier, s.key)), h("td", { class: "n" }, String(s.fabrics)), h("td", { class: "n" }, gapTag(s.gap, s.trust)), h("td", { class: "n" }, pct(s.within10, 1)), h("td", {}, `${s.mostly} (${pct(s.mostly_share, 1)})`)))))) : null;
     nodes.push(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "5. Supplier cost ratios, % of sales")),
       h("p", { class: "sub" }, "Whole-company figures from published accounts; they include yarn, garments and other businesses. Operating profit shows how much room a supplier has."),

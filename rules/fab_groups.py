@@ -762,6 +762,10 @@ def history(got, p=None):
     sh = shoulds(fabs, every)
     costed = sorted(v for v, _, _ in sh.values() if v is not None)
     weighted = weighted_should(sh, lines or every)
+    # the group's dye route and how most of its codes were costed disagree (a pattern that says print on a Piece Dyed or Yarn
+    # Dyed group): its should-cost is not to be relied on, anywhere (the recheck of 2 Dec 2026, one rule for every route)
+    clash = sum(1 for code, f in fabs.items() if sh[code][0] is not None and route_note(f))
+    unreliable = clash > 0 and clash * 2 >= len(costed)
     by_mill, out_by_mill = {}, {}
     for r in lines:
         by_mill.setdefault(r["mill_key"], []).append(r)
@@ -793,6 +797,7 @@ def history(got, p=None):
         _, held_codes, costs_ = brain.held()
     except Exception:
         held_codes, costs_ = {}, {}
+    range_only = []
     if rng["enough"]:
         for r in lines:
             # judged against the higher of the top of the group's price range and the code's own should-cost plus its freight (the
@@ -801,7 +806,10 @@ def history(got, p=None):
             own = None if own is None else own + (brain.freight_m(held_codes[r["fabric_code"]], costs_) if r["fabric_code"] in held_codes else 0.0)
             bar = max(rng["upper"], own) if own is not None else rng["upper"]
             gap_ = round(float(r["price"]), 2) - bar
-            if gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= bar * cfg["above_min_pct"] / 100:
+            if round(float(r["price"]), 2) > rng["upper"] and not (gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= bar * cfg["above_min_pct"] / 100):
+                # above the range's top, but at or under its own should-cost (or a trivial overage): said, never hidden (recheck 2)
+                range_only.append(dict(_line(r), own=None if own is None else round(own, 2), over_top=round(float(r["price"]) - rng["upper"], 2)))
+            elif gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= bar * cfg["above_min_pct"] / 100:
                 gap = round(float(r["price"]) - bar, 2)
                 above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2),
                                   pct=(float(r["price"]) / rng["median"] - 1) * 100))
@@ -835,7 +843,7 @@ def history(got, p=None):
             "mills_all": sorted(({"key": e["key"], "name": e["name"], "metres": round(e["metres"], 2)} for e in everyone.values()), key=lambda x: (-x["metres"], x["name"])),
             "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "benchmark": bench, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p), implausible=any(r is o for o in odd)) for r in every], "above": above,
             "above_rs": round(sum(a["above_rs"] for a in above), 0), "fabrics": fab_rows,
-            "above_rule": {"pct": cfg["above_min_pct"], "rs": cfg["above_min_rs"]},
+            "above_rule": {"pct": cfg["above_min_pct"], "rs": cfg["above_min_rs"]}, "above_range_only": range_only,
             "implausible": [dict(_line(r), far=far) for r in odd],
             "outliers": [_line(r) for r in got["outliers"]],
             # every other row of the purchase files stored for these codes (GP, 28 Nov 2026), in no figure: by why, and the
@@ -858,7 +866,8 @@ def history(got, p=None):
                        for r in got.get("renames", []) if r["kind"] != "renamed"],
             "mills_bought": sum(1 for x in mills_ if x["lines"]),          # mills with purchases beside ZLOI (a mill of ZLOI lines only is listed, not counted)
             # the group's should-cost: its codes' should-costs weighted by the metres bought (one definition: group_should)
-            "should": {"median": weighted, "weighted": True, "simple_median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
+            "unreliable": {"codes": clash, "of": len(costed)} if unreliable else None,
+            "should": {"median": None if unreliable else weighted, "unreliable_figure": weighted if unreliable else None, "weighted": True, "simple_median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
                        "high": costed[-1] if costed else None, "costed": len(costed), "fabrics": len(fabs), "why_not": whys[:3],
                        "dated": dated_}}          # which codes' order months have a dated yarn rate (stage 5), as Right cost costs them
 
@@ -873,7 +882,21 @@ def group_should(code):
         if hit is None:
             return None
         got = gather(c, final(groups, hit), groups)
-    return history(got)["should"]["median"]          # exactly the page's figure
+    return group_should_detail(code, got)["median"]
+
+
+def group_should_detail(code, got=None):
+    """{median, unreliable}: the group page's own should-cost figure, and whether its data conflict (then median is None)."""
+    if got is None:
+        st = need_db()
+        with st.tx() as c:
+            groups = dp.groups(c)
+            hit = next((i for i, g in groups.items() if g["code"].lower() == norm(code).lower()), None)
+            if hit is None:
+                return {"median": None, "unreliable": None}
+            got = gather(c, final(groups, hit), groups)
+    h_ = history(got)
+    return {"median": h_["should"]["median"], "unreliable": h_["unreliable"]}
 
 
 def weighted_should(sh, lines):

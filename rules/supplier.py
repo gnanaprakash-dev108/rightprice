@@ -101,18 +101,22 @@ def _bought_line(po):
     # the metres and the price paid on every purchase with a price, costed or not (a mill of non-cotton fabrics is still
     # one we bought from: the cold review of 2 Dec 2026); should-cost and the gap on the costed ones, over the same metres
     a_ = [r for r in po if r.get("metres") and r.get("price")]
-    m = [r for r in a_ if r.get("should") is not None]
+    # a fabric costed on another route than its dye method (the data conflicts) counts as not costed (recheck 2)
+    m = [r for r in a_ if r.get("should") is not None and not r.get("route_note")]
     met_all, met = sum(r["metres"] for r in a_), sum(r["metres"] for r in m)
     paid_all = sum(r["price"] * r["metres"] for r in a_) / met_all if met_all else None
     paid = sum(r["price"] * r["metres"] for r in m) / met if met else None
     should = sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in m) / met if met else None
     # paid, should-cost and the gap on the same costed metres (the recheck of 2 Dec 2026: a gap must follow from the columns
     # beside it); the metres and price paid of the fabrics not costed apart
-    un = [r for r in a_ if r.get("should") is None]
+    un = [r for r in a_ if r.get("should") is None or r.get("route_note")]
+    firm_m = sum(r["metres"] for r in m if rightcost.firm(r))
     met_un = sum(r["metres"] for r in un)
     return {"metres": round(met), "paid": None if paid is None else round(paid, 2),
             "should": None if should is None else round(should, 2),
             "gap": None if not paid or not should else round((round(paid, 2) / round(should, 2) - 1) * 100, 1),
+            # the tool unsure of most of those metres: the gap is marked so, as the mill's page and Home say (recheck 2)
+            "gap_unsure": bool(met) and firm_m < met / 2,
             "metres_uncosted": round(met_un), "paid_uncosted": round(sum(r["price"] * r["metres"] for r in un) / met_un, 2) if met_un else None,
             "metres_all": round(met_all), "paid_all": None if paid_all is None else round(paid_all, 2),
             "bought_high": sum(1 for r in po if r["band"] == "Ask break-up, above range"),
@@ -147,8 +151,8 @@ def _bought_rates(po):
     elif not known:
         text = "Purchases are costed on today's rates: their order months are not known on this server."
     elif dated_n == 0:
-        text = (f"Purchases are costed on the yarn rates of their order month where a dated rate exists. None of these {len(known)} "
-                f"has one yet (by order month, {months}), so all are on today's rates.")
+        from rules import dated
+        text = dated.TODAY_ONLY
     else:
         text = (f"Purchases are costed on the yarn rates of their order month where a dated rate exists: {dated_n} of {len(known)} "
                 f"use at least one dated yarn rate (by order month, {months}); the rest are on today's rates. Every other rate is today's.")
@@ -389,7 +393,7 @@ def supplier(mill: str):
             general.append(f"{t['code']} is still open: {where}" + (f", our counter is Rs {common._inr(t['counter'])}" if t["counter"] is not None else "") + ". Close it or agree the next step.")
     slim = lambda r: {k: r.get(k) for k in ("source", "id", "code", "description", "route", "weave_group", "should", "price", "gap", "gap_pct", "metres", "excess",
                                               "band", "range", "duplicate_of", "problems", "why_unsure", "placeholders", "above_range", "tracked", "sheet_price", "first_quote",
-                                              "rates", "trust", "above_range_unsure")}
+                                              "rates", "trust", "above_range_unsure", "weave", "warp", "weft", "epi", "ppi", "width", "route_note")}
     names = _mill_names(rows) if rows else [(zl or to_check or imports)[0]["mill"] if (zl or to_check or imports) else held_name]
     return {"key": key, "name": names[0], "names": names, "ready": d["ready"],
             "bought": dict(b_side, rows=[slim(r) for r in sorted(po, key=lambda r: (-r["above_range"], -(r["excess"] or 0)))],

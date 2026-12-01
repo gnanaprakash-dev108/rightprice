@@ -995,7 +995,7 @@ def package_b_checks(c, check, when):
               f"whose cheapest purchase (on {app_settings.DEFAULTS['trust_group_orders']} or more orders) is {app_settings.DEFAULTS['trust_group_far']} times the should-cost or more; none without a verdict",
               t_firm["level"] == "firm" and t_firm["label"] == "Firm" and t_group["level"] == "unsure" and "Fab group" in t_group["label"]
               and "Rs 225.00 to Rs 240.00" in t_group["reasons"][0] and t_near["level"] == "firm" and t_few["level"] == "firm"
-              and t_ph["label"] == "Tool unsure: placeholder rates" and t_ask["level"] == "unsure" and "ask the mill" in t_ask["reasons"][0]
+              and t_ph["label"] == "Tool unsure: rates not confirmed yet" and t_ask["level"] == "unsure" and "ask the mill" in t_ask["reasons"][0]
               and rightcost.trust(dict(row, band="No price", price=None)) is None and rightcost.trust(dict(row, band="Working it out")) is None,
               str([t_firm, t_group, t_near, t_ph, t_ask])[:400])
         # ---- the thresholds are settings (GP, 30 Nov 2026: "keep all as in setting"), with the defaults as built
@@ -1344,7 +1344,7 @@ def brain_checks(c, check):
     # the fit by fabric type, and the Dashboard, on every purchase costed (the first test's 1,696 rows retired)
     ins = c.get("/api/insights").json()
     fit = ins["fit"]
-    priced = [r for r in po.values() if r["price"] is not None and r["should"] is not None]
+    priced = [r for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note")]      # (recheck 2: a data conflict is in no fit)
     check(f"{k} the fit by fabric type rests on every purchase costed ({fit and fit['fabrics']} fabrics, {fit and len(fit['categories'])} fabric types of 20 "
           "or more): the ranges every verdict uses come from it; the Dashboard says so",
           fit and fit["fabrics"] == len(priced) and len(fit["categories"]) >= 5 and abs(sum(s_["share"] for s_ in fit["split"][0]["shares"]) - 1) < 0.01
@@ -1412,6 +1412,21 @@ def brain_checks(c, check):
     odd_ok = all(not (g_["range"].get("median") and 0) for g_ in gall) and all(isinstance(g_.get("implausible"), list) for g_ in gall)
     own_ok = all(x["against"] >= g_["range"]["upper"] - 0.005 and all(x["against"] >= f["should"] - 0.005 for f in g_["fabrics"] if f["code"] == x["code"] and f["should"] is not None)
                  for g_ in gall if g_["range"]["enough"] for x in g_["above"])
+    truthful = all((g_["above"] or g_["above_range_only"]) for g_ in gall if g_["range"]["enough"]
+                   and any(l["inside"] and not l.get("implausible") and round(l["price"], 2) > g_["range"]["upper"] for l in g_["lines"]))
+    check(f"{k} (recheck 2) a group with any purchase above its range's top never says every purchase is at or below it: those above the top only "
+          "(at or under their own should-cost) are listed apart", truthful and all("above_range_only" in g_ for g_ in gall),
+          str([(g_["code"], g_["range"].get("upper"), len(g_["above"]), len(g_["above_range_only"])) for g_ in gall][:5]))
+    with st.tx() as cur_:
+        gcodes_ = [g["code"] for g in dp.groups(cur_).values() if g["merged_into"] is None]
+    unrel = [g_ for g_ in (c.get(f"/api/groups/{x}").json() for x in gcodes_) if g_.get("unreliable")]
+    smp_u = [c.get("/api/purchases/samples", params={"group": g_["code"]}).json() for g_ in unrel[:3]]
+    rows_u = [r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r.get("route_note")]
+    check(f"{k} (recheck 2) one rule for a data conflict, any route: a group most of whose codes are costed on another route than its own "
+          f"({len(unrel)} here) shows no should-cost (page and Samples vs bulk); each such purchase is \"Tool unsure\" (out of firm Push totals) and in no fit",
+          all(g_["should"]["median"] is None for g_ in unrel) and all(x.get("should") is None and x.get("unreliable") for x in smp_u)
+          and all(r["trust"] is None or r["trust"]["level"] == "unsure" for r in rows_u),
+          str([(g_["code"], g_["unreliable"]) for g_ in unrel][:4]) + str([(r["code"], r.get("trust")) for r in rows_u if r["trust"] and r["trust"]["level"] != "unsure"][:3]))
     check(f"{k} (recheck) a group's should-cost is its codes' weighted by the metres bought, one figure for its page and Samples vs bulk; a purchase is "
           "\"well above\" only over the higher of the range's top and its own code's should-cost",
           own_ok and all(g_["should"].get("weighted") for g_ in gall), str([(g_["code"], g_["should"]) for g_ in gall][:3]))
@@ -2596,7 +2611,7 @@ def _stage2_right_cost(c, check, kind, when, popup=False):
                 or abs((r["metres"] or 0) - metres) > 1e-6 or (r["should"] is not None and (r["rates"] or {}).get("month") != (om or {}).get("month")):
             bad.append(code)
     fit = dashboard.insights()["fit"]
-    with_price = sum(1 for r in po.values() if r["price"] is not None and r["should"] is not None)
+    with_price = sum(1 for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note"))
     sup_off = [x for x, r in po.items() if r["choices"] is not None and not (r["choices"].get("Supplier")
                                                                              and re.sub(r"^\d+\s+", "", str(r["choices"]["Supplier"])).title() == r["supplier"])]
     check(f"[{kind}] Stage 2, the brain's rows {when}: every row's costing choices carry its supplier as written (Open in Create cost, the cost "
@@ -2926,7 +2941,7 @@ def period_checks(c, check):
     pages = {g["code"]: (c.get(f"/api/groups/{g['code']}").json(), c.get(f"/api/groups/{g['code']}", params={"from": "2000-01-01", "to": "2100-12-31"}).json()) for g in busy}
     keys = ("purchases", "orders", "metres", "range", "mills", "above", "above_rs", "should")
     ins = c.get("/api/insights").json()["fit"]
-    priced = [r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r["price"] is not None and r["should"] is not None]
+    priced = [r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r["price"] is not None and r["should"] is not None and not r.get("route_note")]
     check(f"{k} with the history held now ({first} to {last}, within the last 12 months) nothing changes: the {len(busy)} busiest Fab groups' figures "
           "on the default period are those of every purchase; every fabric type's range rests on every fabric bought, none left out",
           first >= fab_groups.default_period()[0] and all(all(a[x] == b[x] for x in keys) and a["outside_period"] == 0 and a["period"]["default"]
@@ -3373,7 +3388,7 @@ def dated_checks(c, check):
           all(r["rates_of"] == (f"{r['rates']['label']}: today's yarn rates (no dated rate)" if r["code"] not in zloi_only else "Today's rates") for r in po)
           and all(r["rates_of"] == "Today's rates" for r in d["rows"] if r["source"] == "Fabric list")
           and list(dl["Rates of"]) == [po[0]["rates_of"], "Today's rates"]
-          and "costed on the yarn rates of its order month" in ins["fit_rates"] and "worked out again" in ins["fit_rates"] and "None uses a dated yarn rate yet" in ins["fit_rates"],
+          and "costed on the yarn rates of its order month" in ins["fit_rates"] and "worked out again" in ins["fit_rates"] and "Costed on today's yarn rates (dated rates not entered yet)." in ins["fit_rates"],
           str(ins.get("fit_rates")))
     # Bring in prices: the document's own date where it can be read, and where from; never today's for a dated rate
     csv = b"Count,Yarn,Rate\n40s,Combed compact,351\n"

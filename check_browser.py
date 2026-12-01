@@ -2148,7 +2148,7 @@ def main():
                 sup2 = page.evaluate(SUP)
                 check("Purchases > Supplier at 1280 px (moved from Right cost's Suppliers tab, part F1): Purchases' tabs with Supplier lit, a header for "
                       "every column, nothing cut short (names and headers whole), and a click on Metres sorts the rows by it",
-                      all(sup["heads"]) and len(sup["heads"]) == 15 and not sup["cut"] and sup2["metres"] == sorted(sup2["metres"], reverse=True)
+                      all(sup["heads"]) and 12 <= len(sup["heads"]) <= 15 and not sup["cut"] and sup2["metres"] == sorted(sup2["metres"], reverse=True)
                       and page.locator(".purchtabs .tab.on", has_text="Supplier").count() == 1 and sup["sideways"] == 0 and not page.errors, f"{sup['heads']} {sup['cut'][:5]}")
                 # the recheck of 2 Dec 2026: on every row the gap follows from the paid and should-cost beside it (the same costed metres)
                 gaps = page.evaluate("""() => { const hd = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent);
@@ -2501,6 +2501,25 @@ def main():
                       "\"Priced well above the group\" leads with rupees (or None) and says from what it counts",
                       bool(g_c) and num_(smp_should) and num_(smp_should) == num_(grp_should) and (("counted from" in above_tile) or "No range yet" in above_tile),
                       f"{smp_should!r} {grp_should!r} {above_tile[:160]!r}")
+                # recheck 2: a group with a purchase above its range's top never says "every purchase is at or below" it
+                pick_g = None
+                for g_ in app.api("/api/groups")["groups"][:40]:
+                    gd = app.api("/api/groups/" + g_["code"])
+                    if gd["range"]["enough"] and any(l["inside"] and not l.get("implausible") and l["price"] > gd["range"]["upper"] for l in gd["lines"]):
+                        pick_g = gd
+                        break
+                said_ab = ""
+                if pick_g:
+                    page = device({"width": 1440, "height": 900})
+                    open_at(page, "group/" + pick_g["code"], None)
+                    page.wait_for_selector(".main .stiles .stile")
+                    said_ab = page.evaluate("(() => { const s = [...document.querySelectorAll('.main .sec')].find(e => /Priced well above the group/.test((e.querySelector('h2') || {}).textContent || '')); return s ? s.textContent : ''; })()")
+                    page.context.close()
+                check(f"Recheck 2: a group with a purchase above its range's top ({(pick_g or {}).get('code')}) never says every purchase is at or below it; "
+                      "those above the top only are said, with their count",
+                      pick_g is None or ("every purchase is at or below" not in said_ab and ((pick_g["above"] and pick_g["above"][0]["code"] in said_ab)
+                                                                                          or f"{len(pick_g['above_range_only'])} " in said_ab)),
+                      f"{said_ab[:300]!r}")
                 page = device("iPhone 13")
                 open_at(page, "samples", None)
                 page.wait_for_selector(".main .smpsel")

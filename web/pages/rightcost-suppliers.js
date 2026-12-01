@@ -28,7 +28,7 @@ const SUP_COLS = [
   { id: "metres", label: () => "Metres costed", n: true, show: x => x.metres ? n0(x.metres) : h("span", { class: "muted" }, "none") },
   { id: "paid", label: () => "Paid Rs/m, on those metres", sort: "Paid Rs/m", n: true, show: x => x.paid === null ? "" : n2(x.paid) },
   { id: "should", label: () => "Should-cost Rs/m, same metres", sort: "Should-cost Rs/m", n: true, show: x => x.should === null ? h("span", { class: "muted" }, "not costed") : n2(x.should) },
-  { id: "gap", label: () => "Average gap %", n: true, show: x => x.gap === null ? h("span", { class: "muted" }, "not costed") : pc(x.gap) },
+  { id: "gap", label: () => "Average gap %", n: true, show: x => x.gap === null ? h("span", { class: "muted" }, "not costed") : x.gap_unsure ? h("span", { class: "nw", title: "The tool is unsure of most of these metres' verdicts: not a figure to push on" }, pc(x.gap), " ", h("span", { class: "tag warn" }, "tool unsure")) : pc(x.gap) },
   { id: "metres_uncosted", label: () => "Not costed: metres, paid Rs/m", n: true, show: x => x.metres_uncosted ? h("span", { class: "nw" }, `${n0(x.metres_uncosted)} m · ${n2(x.paid_uncosted)}`) : "0" },
   { id: "bought_above_range", label: () => "Rs paid above range (Push, firm)", n: true, show: x => n0(x.bought_above_range) },
   { id: "bought_push", label: () => "Push, firm", sort: "Push, firm (fabrics)", n: true, show: x => n0(x.bought_push) },
@@ -63,6 +63,8 @@ function renderSuppliers(main) {
   const zNote = x => x.zloi ? h("div", { class: "muted znote" }, `+ ${n0(x.zloi)} bought only on letters of intent, not counted`) : null;
   const sortBy = id => { if (!id) return; state.supSort = { field: id, dir: state.supSort.field === id ? (state.supSort.dir === "asc" ? "desc" : "asc") : id === "name" ? "asc" : "desc" }; render(); };
   const fig = (label, v) => h("div", {}, h("div", { class: "muted", style: "font-size:12px" }, label), h("b", {}, v));
+  // a column empty for every mill (no quote in the fabric list) is left out, so the table fits a 1280 screen (recheck 2)
+  const cols_ = SUP_COLS.filter(c => !["quoted", "returned", "metres_uncosted"].includes(c.id) || list.some(x => x[c.id]));
   let shown;
   if (!list.length) shown = h("div", { class: "empty" }, "No fabric bought (with a price paid) or quoted yet");
   else if (phone()) {
@@ -75,12 +77,12 @@ function renderSuppliers(main) {
       h("div", { class: "fig" }, h("span", { class: "nw" }, `Ask break-up, above range ${n0(x.bought_high)}`), " · ", h("span", { class: "nw" }, `Ask break-up ${n0(x.bought_unsure)}`)),
       x.returned ? h("div", { class: "fig" }, h("span", { class: "tag warn" }, `Returned to supplier: ${n0(x.returned)} ${x.returned === 1 ? "line" : "lines"}`)) : null))));
   } else {
-    shown = h("div", { class: "gridscroll supscroll" }, h("table", { class: "grid suptab" }, h("thead", {}, h("tr", {}, SUP_COLS.map(c => {
+    shown = h("div", { class: "gridscroll supscroll" }, h("table", { class: "grid suptab" }, h("thead", {}, h("tr", {}, cols_.map(c => {
       const on = state.supSort.field === c.id;
       return h("th", { class: (c.n ? "n" : "") + (c.id === "name" ? " name" : ""), scope: "col", "aria-sort": on ? (state.supSort.dir === "asc" ? "ascending" : "descending") : null, onclick: () => sortBy(c.id) },
         c.label(), on ? h("span", { class: "sorted" }, state.supSort.dir === "asc" ? "▲" : "▼") : null);
     }))),
-      h("tbody", {}, list.map(x => h("tr", {}, SUP_COLS.map(c => c.id === "name" ? h("td", { class: "name" }, millLink(x), zNote(x)) : h("td", { class: "n" }, c.show(x))))))));
+      h("tbody", {}, list.map(x => h("tr", {}, cols_.map(c => c.id === "name" ? h("td", { class: "name" }, millLink(x), zNote(x)) : h("td", { class: "n" }, c.show(x))))))));
   }
   const zOnly = d.zloi_only || [];
   fill(main, h("div", { class: "rp-purch suppage" }, head,
@@ -88,7 +90,7 @@ function renderSuppliers(main) {
     d.updating ? h("p", { class: "note", role: "status" }, "The purchases are being costed again after a change (a minute or two); the figures shown are the last worked out.") : null,
     freightNote(d.freight),
     shown,
-    list.length ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "Push, firm: the purchases above the range against should-cost whose verdict the tool is sure of; their rupees above the range are the figure to negotiate on, as on each supplier's page. Push rows the tool is unsure of are counted apart, never added in. Not costed: a fabric whose construction the Fab library lacks, or that the tool does not cost yet (not 100% cotton). Returned to supplier: order lines of series 930, the constructions the mill could not make to standard (a quality flag; never in prices).") : null,
+    list.length ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "Push, firm: the purchases above the range against should-cost whose verdict the tool is sure of; their rupees above the range are the figure to negotiate on, as on each supplier's page. Push rows the tool is unsure of are counted apart, never added in. Not costed: a fabric whose construction the Fab library lacks, or that the tool does not cost yet (not 100% cotton). Returned to supplier: the order lines sent back, the constructions the mill could not make to standard (a quality flag; never in prices).") : null,
     zOnly.length ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "Bought only on letters of intent, so not in the table: ", zOnly.map((x, i) => [i ? ", " : "", h("button", { type: "button", class: "code", onclick: () => { location.hash = "#supplier/" + encodeURIComponent(x.key); } }, x.name), ` (${n0(x.codes)} ${x.codes === 1 ? "fabric" : "fabrics"})`])) : null));
 }
 window.RP_PAGES = Object.assign(window.RP_PAGES || {}, {
@@ -110,7 +112,7 @@ function returnedSection(x, whose) {
       h("thead", {}, h("tr", {}, ["Construction", "Codes", "Mill", "Lines", "Last"].map((t, i) => h("th", { class: i === 3 ? "n" : "" }, t)))),
       h("tbody", {}, x.constructions.map(c => h("tr", {},
         h("td", { class: "w" }, c.group ? h("a", { href: "#group/" + encodeURIComponent(c.group) }, c.group) : "Not in a Fab group", c.name ? h("div", { class: "muted" }, c.name) : null),
-        h("td", { class: "w" }, c.codes.join(", ")), h("td", { class: "w" }, c.mills.join(", ")), h("td", { class: "n" }, n0(c.lines)), h("td", {}, c.last ? dayOf(String(c.last).slice(0, 10)) : "")))))));
+        h("td", { class: "w" }, c.codes.join(", ")), h("td", { class: "w" }, c.mills.map(millName).join(", ")), h("td", { class: "n" }, n0(c.lines)), h("td", {}, c.last ? dayOf(String(c.last).slice(0, 10)) : "")))))));
 }
 
 // ------------------------------------------------------------------ supplier page: one mill, for the meeting with it
@@ -152,9 +154,9 @@ function renderSupplier(main) {
     side.no_metres ? h("li", {}, `${n0(side.no_metres)} with no metres: no rupee figure for them.`) : null];
   const swipe = () => h("p", { class: "muted swipe noprint" }, "Swipe the table sideways for the verdict and the money.");
   // a fabric's construction leads (the PO's remark, "REQD-DL", is its hover title: the cold review of 2 Dec 2026)
-  const constr = r => [r.weave, r.warp && r.weft ? `${String(r.warp).replace(/^Cotton /, "")} x ${String(r.weft).replace(/^Cotton /, "")}` : null, r.epi && r.ppi ? `${r.epi} x ${r.ppi}` : null, r.route].filter(Boolean).join(" · ");
+  const constr = r => [r.route, r.weave, r.warp && r.weft ? `${String(r.warp).replace(/^Cotton /, "")} x ${String(r.weft).replace(/^Cotton /, "")}` : null, r.epi && r.ppi ? `${r.epi} x ${r.ppi}` : null, r.width ? `${r.width} in` : null].filter(Boolean).join(" · ");
   const table = (rows, paidWord, withNego) => h("div", { class: "gridscroll sup" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Fabric", "Construction", "Should-cost Rs/m", paidWord + " Rs/m", "Against", "Metres", "Verdict", "Above range, Rs", withNego ? "Negotiation" : null].filter(Boolean).map((t, i) => h("th", { class: [2, 3, 4, 5, 7].includes(i) ? "n" : i === 1 ? "desc" : "" }, t)))),
-    h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, code(r)), h("td", { class: "w desc", title: r.description || null }, constr(r) || r.description || "", constr(r) && r.description ? h("div", { class: "muted", style: "font-size:12px" }, r.description) : null), h("td", { class: "n" }, n2(r.should)), h("td", { class: "n" }, n2(r.price), r.tracked && r.sheet_price && Math.abs(r.sheet_price - r.price) >= 0.005 ? h("div", { class: "muted" }, `${r.tracked === "Agreed" ? "agreed" : "now"}; sheet ${n2(r.sheet_price)}`) : null), h("td", { class: "n" }, pc(r.gap_pct)), h("td", { class: "n" }, n0(r.metres)),
+    h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, code(r)), h("td", { class: "w desc", title: r.description ? "Order remark: " + r.description : null }, constr(r) || h("span", { class: "muted" }, "construction not known")), h("td", { class: "n" }, n2(r.should)), h("td", { class: "n" }, n2(r.price), r.tracked && r.sheet_price && Math.abs(r.sheet_price - r.price) >= 0.005 ? h("div", { class: "muted" }, `${r.tracked === "Agreed" ? "agreed" : "now"}; sheet ${n2(r.sheet_price)}`) : null), h("td", { class: "n" }, pc(r.gap_pct)), h("td", { class: "n" }, n0(r.metres)),
       h("td", { class: "w" }, r.duplicate_of ? "Repeats " + r.duplicate_of : [r.tracked === "Agreed" ? h("b", {}, "Agreed \u00B7 ") : null, bandPill(r.band), r.trust ? h("div", {}, trustBadge(r, true)) : null]), h("td", { class: "n" }, r.above_range ? n0(r.above_range) : r.above_range_unsure ? h("span", { class: "muted", title: "The tool is unsure of this verdict: not in the totals" }, `(${n0(r.above_range_unsure)}, unsure)`) : ""),
       withNego ? h("td", { class: "w" }, (() => { const row = state.rows.find(x => x.source === r.source && x.id === r.id); return row ? val(row, "nego") : ""; })()) : null)))));
   const qlist = (items, empty) => items.length ? h("ol", { class: "qs" }, items.map(q => h("li", {}, q.text || q))) : h("p", { class: "muted" }, empty);

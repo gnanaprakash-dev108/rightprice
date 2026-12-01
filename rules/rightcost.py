@@ -60,7 +60,7 @@ NO_TRUST = ("No price", "Not costed", "Working it out")
 def _why_short(w):
     w = str(w)
     if "placeholder rates" in w:
-        return "placeholder rates"
+        return "rates not confirmed yet"          # a placeholder rate, in a buyer's words (recheck 2)
     if "too few purchases" in w:
         return "too few purchases of this fabric type"
     if "within 10%" in w:
@@ -120,7 +120,7 @@ def trust(r, group=None, cfg=None):
         long_.append("The price is more than 30% below should-cost: almost always a different cloth, a typing slip or a price per "
                      "something other than a metre")
     if r.get("ask_first"):
-        short.append("a placeholder could change the advice")
+        short.append("an unconfirmed rate could change the advice")
         long_.append("A placeholder rate is used and the price is close to the edge of the range against should-cost: if the "
                      "placeholder were off by half the advice could change, so ask the mill for its charge first")
     if printed_unpriced(r):
@@ -133,8 +133,8 @@ def trust(r, group=None, cfg=None):
                      f"{r.get('route') or 'its'} route with no printing step (no Printed route, no print method): the should-cost leaves "
                      "the printing out, so the gap is no case for a lower price until the printing is costed." + why_not)
     note = str(r.get("route_note") or "")
-    if note and not note.startswith("Costed as Printed"):          # a Yarn Dyed fabric whose PLM pattern says print (the recheck)
-        short.append("the data conflicts: Yarn Dyed, its pattern says print")
+    if note:            # costed on another route than its dye method says (its pattern says print): the data conflicts (recheck 2)
+        short.append("the data conflicts: its dye route and its pattern disagree")
         long_.append(f"{note} The Fab library's dye method and pattern disagree, so its should-cost is not to be relied on: it stays out "
                      "of every firm figure until the Fab library is corrected")
     clash = pattern_clash(r)

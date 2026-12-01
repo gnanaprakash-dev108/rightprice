@@ -1882,6 +1882,10 @@ def samples_vs_bulk(group="", mill=""):
     # like for like (the cold review of 2 Dec 2026): rupees a metre only (a sample in dollars or by the kilo is left out); a
     # token price (under Rs 5 a metre: a free sample) is no price; a sample far off the bulk (under a third, or over three
     # times, the group's bulk median, or the samples' own where no bulk) is shown apart as an outlier, never in a median
+    all_samples = {}
+    for r in rows:              # every sample line, before the like-for-like cut (the dropdown says both: recheck 2)
+        if r["kind"] == "sample":
+            all_samples[r["group"]] = all_samples.get(r["group"], 0) + 1
     rows = [r for r in rows if r["price"] and (r["kind"] == "bulk" or float(r["price"]) >= SAMPLE_TOKEN)]
     med = lambda xs: round(statistics.median(xs), 2) if xs else None
     bulk_med = {}
@@ -1906,7 +1910,7 @@ def samples_vs_bulk(group="", mill=""):
             if is_mill(r):
                 by.setdefault(r["group"], []).append(r)
         names = {g["code"]: g["name"] for g in groups.values()}
-        out = [dict(stats(rs), code=k, name=names.get(k)) for k, rs in by.items()]
+        out = [dict(stats(rs), code=k, name=names.get(k), sample_lines=all_samples.get(k, 0)) for k, rs in by.items()]
         out = [x for x in out if x["samples"] and x["bulk"]]
         if key_:            # a mill across its groups (the cold review of 2 Dec 2026), with its headline over them all
             name_ = next((r["mill"] for r in rows if is_mill(r)), mill)
@@ -1923,7 +1927,8 @@ def samples_vs_bulk(group="", mill=""):
     mine = [r for r in rows if r["group"] == code and is_mill(r)]
     if not mine and code not in {g["code"] for g in groups.values()}:
         raise common.Refused(404, f"There is no Fab group {group}.")
-    group_should = fab_groups.group_should(code)        # the group page's own figure: one source (the cold review of 2 Dec 2026)
+    gs_ = fab_groups.group_should_detail(code)          # the group page's own figure: one source (the cold review of 2 Dec 2026)
+    group_should = gs_["median"]
     by_mill = {}
     for r in mine:
         by_mill.setdefault(r["mill_key"], {"key": r["mill_key"], "name": r["mill"], "rows": []})["rows"].append(r)
@@ -1932,5 +1937,5 @@ def samples_vs_bulk(group="", mill=""):
     return {"group": code, "name": next((g["name"] for g in groups.values() if g["code"] == code), None), "mill": mill or None, "unit": "Rs/m",
             "points": [{"date": r["doc_date"], "price": round(r["price"], 2), "kind": r["kind"], "mill": r["mill"], "code": r["code"], "outlier": r["outlier"],
                         "metres": round(float(r["qty_m"] or 0), 2), "po": r["po_number"]} for r in sorted(mine, key=lambda r: (r["doc_date"], r["po_number"]))],
-            "should": group_should, "sample_median": al["sample_median"], "bulk_median": al["bulk_median"], "sample_vs_bulk": al["sample_vs_bulk"],
+            "should": group_should, "unreliable": gs_["unreliable"], "sample_median": al["sample_median"], "bulk_median": al["bulk_median"], "sample_vs_bulk": al["sample_vs_bulk"],
             "outliers": al["outliers"], "mills": sorted(mills_, key=lambda x: (-x["samples"], x["name"] or "")), "note": SAMPLE_NOTE}

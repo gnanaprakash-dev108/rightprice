@@ -450,6 +450,8 @@ def stats_rows(now_codes, costs, m):
         cs = costs.get(r["basis"]) if r["basis"] else None
         if cs is None or cs["shown"] is None or r["price"] is None or not r["metres"]:
             continue
+        if (r.get("extra") or {}).get("route_note"):        # costed on another route than its PLM's: unreliable, in no fit (recheck 2)
+            continue
         sh, ch = cs["shown"], cs["choices"]
         should = round(sh["should"] + freight_m(r, costs), 2)
         out.append({"code": code, "route": ch.get("Route"), "weave_group": group_of.get(ch.get("Weave"), ch.get("Weave")),

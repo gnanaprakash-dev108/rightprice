@@ -7,6 +7,9 @@
 "use strict";
 (function () {
   // ---------------------------------------------------------------- small helpers
+  // why a line is in no figure, in a buyer's words (the server's words stay its keys: recheck 2)
+  const WHY_WORDS = { "Deleted or blocked in SAP": "Cancelled order", "No PLM specification for this code": "No fabric spec for this code" };
+  const plainWhy = w => WHY_WORDS[w] || String(w || "").replace(/\bPLM specification\b/g, "fabric spec").replace(/\bin SAP\b/g, "");
   // who may (stage 3, web/access.js): a page's data is asked for only once the person's permissions are known
   const may = perm => typeof can !== "function" || can(perm);
   const known = async () => { if (typeof RPA !== "undefined") await RPA.ready; };
@@ -66,7 +69,7 @@
       o.band ? h("span", {}, h("i", { class: "bandkey" }), o.band.label) : null,
       o.points.some(p => p.inside === false) ? h("span", {}, h("i", { class: "dot s0 faded" }), "Faded: bought outside the period chosen") : null);
     const draw = () => {
-      const W = Math.max(300, box.clientWidth || 600), H = o.height || 260, m = { l: 52, r: 16, t: 12, b: 28 };
+      const W = Math.max(240, box.clientWidth || 600), H = o.height || 260, m = { l: 52, r: 16, t: 12, b: 28 };
       const t = p => new Date(p + "T00:00:00").getTime();
       const xs = o.points.map(p => t(p.date)), DAY = 86400000;
       let x0 = Math.min(...xs), x1 = Math.max(...xs);
@@ -155,7 +158,7 @@
   // mills: the three with the most metres in their own colours, the rest together (four or more colours on one scatter
   // cannot all be told apart); the legend and the table below name every mill
   function millSeries(mills) {
-    const top = mills.slice(0, 3).map((m, i) => ({ key: m.key, name: m.name, cls: "s" + (i + 1) }));
+    const top = mills.slice(0, 3).map((m, i) => ({ key: m.key, name: millName(m.name), cls: "s" + (i + 1) }));
     return mills.length > 3 ? top.concat([{ key: "*", name: `${mills.length - 3} other ${mills.length - 3 === 1 ? "mill" : "mills"}`, cls: "s0" }]) : top;
   }
   // one price for every purchase is said once: "Rs 208.00 (every purchase)", never "Rs 208.00 to 208.00"
@@ -217,7 +220,7 @@
     return h("div", { class: "othl" }, h("h3", {}, `Other order lines of ${whose}, in no rupees-per-metre figure: ${n0(total || list.length)}`),
       h("p", { class: "muted" }, OTHER_WORDS),
       table(heads, list.map(o => [day(o.date), `${o.po}/${o.item}`, o.type || "", o.order_type || ""].concat(withCode ? [codeLink(o.code)] : [], [o.mill, o.sourcing + (o.currency && o.currency !== "INR" ? `, ${o.currency}` : ""), qtyWords(o), priceWords(o), rsWords(o),
-        wide(h("span", { class: "muted" }, o.why + (o.detail && o.detail !== o.why ? `: ${o.detail}` : "")))])), withCode ? [7, 8] : [6, 7]),
+        wide(h("span", { class: "muted", title: o.detail || null }, plainWhy(o.why) + (o.detail && o.detail !== o.why && !/SAP|PLM|\.xlsx/.test(o.detail) ? `: ${o.detail}` : "")))])), withCode ? [7, 8] : [6, 7]),
       total && total > list.length ? h("p", { class: "muted" }, `The newest ${list.length} are shown.`) : null);
   }
   // what is kept apart, in tiles: the per-kg figures (their own range; no should-cost per kg yet) and the imports
@@ -281,7 +284,7 @@
     catch (e) { fill(body, h("p", { class: needsDb(e.message) ? "muted" : "err" }, e.message)); return; }
     const g = x.group, sp = x.spec;
     const num = v => v === "" || isNaN(Number(v)) ? v : String(Number(v));
-    const specLine = sp ? "PLM: " + [sp.blend_name, sp.dyemethod_name, sp.weavetype_name, `${sp.warpcount} x ${sp.weftcount}`, sp.epi || sp.ppi ? `${sp.epi ? num(sp.epi) : "blank"} x ${sp.ppi ? num(sp.ppi) : "blank"}` : "EPI and PPI blank", sp.finishedwidth ? `${num(sp.finishedwidth)} ${sp.finishedwidth_uom}` : "width blank", String(sp.finish_name || "").replace(/^F\s*-\s*/, "")].filter(Boolean).join(" · ") : "No PLM specification for this code";
+    const specLine = sp ? "Fabric spec: " + [sp.blend_name, sp.dyemethod_name, sp.weavetype_name, `${sp.warpcount} x ${sp.weftcount}`, sp.epi || sp.ppi ? `${sp.epi ? num(sp.epi) : "blank"} x ${sp.ppi ? num(sp.ppi) : "blank"}` : "EPI and PPI blank", sp.finishedwidth ? `${num(sp.finishedwidth)} ${sp.finishedwidth_uom}` : "width blank", String(sp.finish_name || "").replace(/^F\s*-\s*/, "")].filter(Boolean).join(" · ") : "No PLM specification for this code";
     const inside = l => l.date >= x.period.from && l.date <= x.period.to, ip = x.in_period;
     const pts = x.lines.map(l => ({ date: l.date, price: l.price, metres: l.metres, series: "this", inside: inside(l), text: `${l.mill}, order ${l.po}/${l.item}` }));
     if (g) for (const l of g.lines) if (l.code !== x.code) pts.push({ date: l.date, price: l.price, metres: l.metres, series: "group", inside: l.inside !== false, text: `${l.code}, ${l.mill}` });
@@ -379,7 +382,7 @@
     takeFreight(d);
     // the group's dye method and its codes' PLM pattern disagree (a Yarn Dyed group costed with a print added): its should-cost
     // is not to be relied on, and that, not a saving, is the headline (the cold review of 2 Dec 2026)
-    const clash = d.fabrics.filter(f => f.route_note && !/^Costed as Printed/.test(f.route_note)).length, conflict = clash > 0 && clash * 2 >= d.fabrics.filter(f => f.should !== null).length;
+    const conflict = !!d.unreliable, clash = conflict ? d.unreliable.codes : 0;       // the server's one rule, any route (recheck 2)
     // while the data conflict no should-cost figure is shown on this page (the warnings and the codes' rows neither: the recheck)
     if (conflict) d.should = Object.assign({}, d.should, { median: null });
     const vsShould = sh.median && r.median && !conflict ? (r.median / (sh.median + (FR.per_m || 0)) - 1) * 100 : null;
@@ -400,13 +403,13 @@
         d.purchases === 0 && d.imports && d.imports.lines ? tile("Purchases", "No domestic purchase", `in the period; the group's ${n0(d.imports.lines)} import ${d.imports.lines === 1 ? "line is" : "lines are"} kept apart, below` + (zlIn ? `; ${zlIn} ${zlIn === 1 ? "letter" : "letters"} of intent in the period left out` : "")) :
         tile("Purchases", `${n0(d.purchases)}`, `${n0(d.orders)} ${d.orders === 1 ? "order" : "orders"}, ${n0(d.metres)} m in the period` + (d.outside_period ? `; ${n0(d.outside_period)} more outside it` : "") + (zlIn ? `; ${zlIn} ${zlIn === 1 ? "letter" : "letters"} of intent in the period left out` : "")),
         (() => { const bought = d.mills.filter(m => m.lines), only = d.mills.length - bought.length;
-          return tile("Mills", `${bought.length}`, [bought.slice(0, 3).map(m => m.name).join(", ") + (bought.length > 3 ? ` and ${bought.length - 3} more` : ""),
+          return tile("Mills", `${bought.length}`, [bought.slice(0, 3).map(m => millName(m.name)).join(", ") + (bought.length > 3 ? ` and ${bought.length - 3} more` : ""),
             only ? `${bought.length ? only + " more" : only} with letters of intent only, not counted` : ""].filter(Boolean).join(" · ")); })(),
         tile("Median price paid", r.median ? `Rs ${n2(r.median)}` : "None", r.median ? "paid " + priceSpan(r.low, r.high) : (d.imports && d.imports.lines ? "no domestic purchase in the period" : "")),
         tile("Fab group price range", rangeWords(r), rangeSub(r, d.min_for_range) + (r.enough && d.mills.filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : ""), r.enough ? "" : "amber"),
-        conflict ? tile("Should-cost", "Not reliable", `the group says ${d.fields.route}, ${n0(clash)} of its codes' pattern in the Fab library says print: the data conflicts; correct the Fab library first`, "amber") :
+        conflict ? tile("Should-cost", "Not reliable", `the group says ${d.fields.route}, ${n0(clash)} of its ${n0(d.unreliable.of)} codes' pattern in the Fab library says print: the data conflicts; correct the Fab library first`, "amber") :
         tile("Should-cost", sh.median ? `Rs ${n2(sh.median)}` : "Not costed", sh.median ? (sh.low !== sh.high ? `Rs ${n2(sh.low)} to ${n2(sh.high)} across its codes (order size, pattern); ` : "") + (sh.dated && sh.dated.length ? `on the order months' yarn rates (some dated)` : `on today's rates`) + (vsShould !== null ? `; the median paid is ${pc(vsShould)} against it` : "") : (sh.why_not[0] || "")),
-        tile("Priced well above the group", r.enough ? (d.above.length ? `Rs ${n0(d.above_rs)}` : "None") : "No range yet", r.enough ? (d.above.length ? `paid above the top of the Fab group price range, on ${n0(d.above.length)} ${d.above.length === 1 ? "purchase" : "purchases"}` : "none above the top of its Fab group price range") + (d.above_rule ? ` (counted from ${n2(d.above_rule.pct)}% and Rs ${n2(d.above_rule.rs)} a metre above it)` : "") : "too few orders to say", d.above.length ? "red" : "")),
+        tile("Priced well above the group", r.enough ? (d.above.length ? `Rs ${n0(d.above_rs)}` : "None") : "No range yet", r.enough ? (d.above.length ? `paid above both the range's top and their own should-cost, on ${n0(d.above.length)} ${d.above.length === 1 ? "purchase" : "purchases"}` : (d.above_range_only || []).length ? `none above both the range and their own should-cost; ${n0(d.above_range_only.length)} above the range's top only` : "none above the top of its Fab group price range") + (d.above_rule ? ` (counted from ${n2(d.above_rule.pct)}% and Rs ${n2(d.above_rule.rs)} a metre above it)` : "") : "too few orders to say", d.above.length ? "red" : "")),
       h("section", { class: "sec" }, h("h2", {}, "Price over time, by mill"),
         pts.length ? priceChart({ points: pts, series, marks: conflict ? marks.filter(k => k.cls !== "should") : marks, period: d.period, band: r.enough ? { lower: r.lower, upper: r.upper, label: "Fab group price range" } : null, label: `Prices paid for ${d.code} by date and mill`, height: 300 }) : h("p", { class: "muted" }, d.imports && d.imports.lines ? "No domestic purchase on record, and no import line with an exchange rate to show in rupees." : "No purchase on record."),
         h("p", { class: "muted" }, "One dot per purchase (lines of one order at one price share a dot). " + (matchMedia("(hover: none)").matches ? "Tap" : "Point at") + " a dot for its date, price, metres, mill and code." + (r.enough ? " The band is the Fab group price range (its median, " + pc(r.lo) + " to " + pc(r.hi) + ")." : ""))),
@@ -424,23 +427,25 @@
         // long lists folded (the second review of package B: Fab-1993's page ran to 15,500 px): their counts stay in view
         d.returned && d.returned.lines && typeof returnedSection === "function" ? returnedSection(d.returned, "this group") : null,     // GP, 1 Dec 2026: learning, never prices
         d.outliers.length ? h("details", { id: "group-zloi", class: "fold" }, h("summary", {}, `Letters of intent: ${n0(d.outliers.length)} ${d.outliers.length === 1 ? "line" : "lines"}, in no figure (show)`), outliers(d.outliers, "this group", true)) : null,
-        d.others_count ? [h("p", { class: "muted" }, "In no figure, by why: " + d.others_by_kind.map(([k, n]) => `${k}: ${n0(n)}`).join("; ") + "."),
+        d.others_count ? [h("p", { class: "muted" }, "In no figure, by why: " + d.others_by_kind.map(([k, n]) => `${plainWhy(k)}: ${n0(n)}`).join("; ") + "."),
           h("details", { class: "fold" }, h("summary", {}, `Other order lines of this group, in no rupees-per-metre figure: ${n0(d.others_count)} (show)`), otherTable(d.others, "this group", true, d.others_count))] : null),
       h("section", { class: "sec" }, h("h2", {}, "Priced well above the group"),
         !r.enough ? h("p", { class: "muted" }, `${r.n} ${r.n === 1 ? "purchase" : "purchases"} on ${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"} in the period: too few for a Fab group price range (it needs purchases on at least ${d.min_for_range} orders, ZLOI left out), so no purchase is called high. Load more purchase files as they come.`)
-          : !d.above.length ? h("p", { class: "muted" }, `None: every purchase is at or below the top of the Fab group price range, Rs ${n2(r.upper)}.`)
+          : !d.above.length ? h("p", { class: "muted aboveword" }, (d.above_range_only || []).length
+              ? `None above both the range and their own should-cost. ${n0(d.above_range_only.length)} ${d.above_range_only.length === 1 ? "purchase is" : "purchases are"} above the range's top (Rs ${n2(r.upper)}) but at or under ${d.above_range_only.length === 1 ? "its" : "their"} own should-cost: see By mill.`
+              : `None: every purchase is at or below the top of the Fab group price range, Rs ${n2(r.upper)}.`)
             : [h("p", { class: "muted" }, `Above the top of the Fab group price range (Rs ${n2(r.upper)}) and above the code's own should-cost (with freight once set), whichever is higher; counted from ${n2(d.above_rule ? d.above_rule.pct : 1)}% and Rs ${n2(d.above_rule ? d.above_rule.rs : 1)} a metre above it. Already paid: use them for the next order of the same cloth.`),
               table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Judged against Rs/m", "Above it Rs/m", "Against the median", "Above it, Rs"],
                 d.above.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), n2(a.against ?? r.upper), n2(a.above), pc(a.pct), n0(a.above_rs)]), [3, 4, 5, 6, 7, 8])]),
       h("section", { class: "sec" }, h("h2", {}, "Fabric codes in this group"),
         h("p", { class: "muted" }, "Every code of the group bought is listed here, from every mill, each costed on the yarn rates of its order month as the supplier pages cost it."),
-        table(["Fabric code", "Mills", "Purchases", "Metres", "Last price Rs/m", "Last bought", "Should-cost Rs/m", "Note on the last order"],
-          d.fabrics.slice(0, p.all ? undefined : 25).map(f => [codeLink(f.code), wide(f.mills.join(", ")), n0(f.lines), n0(f.metres), f.last_price === null ? "" : n2(f.last_price), day(f.last_date), f.should && conflict && f.route_note && !/^Costed as Printed/.test(f.route_note) ? h("span", { class: "muted", title: f.route_note }, "not reliable (data conflict)") : f.should ? (f.route_note ? h("span", { title: f.route_note }, n2(f.should) + (/^Costed as Printed/.test(f.route_note) ? " (as Printed)" : " (with printing)")) : n2(f.should)) : h("span", { class: "muted", title: f.should_why || "" }, "not costed"),
-            wide(h("span", { class: "muted" }, (f.in_group !== d.code ? `(from ${f.in_group}) ` : "") + (f.description || "")))]), [2, 3, 4, 6]),
+        table(["Fabric code", "Mills", "Purchases", "Metres", "Last price Rs/m", "Last bought", "Should-cost Rs/m", "Merged from · order remark"],
+          d.fabrics.slice(0, p.all ? undefined : 25).map(f => [codeLink(f.code), wide(f.mills.join(", ")), n0(f.lines), n0(f.metres), f.last_price === null ? "" : n2(f.last_price), day(f.last_date), f.should && conflict && f.route_note ? h("span", { class: "muted", title: f.route_note }, "not reliable (data conflict)") : f.should ? (f.route_note ? h("span", { title: f.route_note }, n2(f.should) + (/^Costed as Printed/.test(f.route_note) ? " (as Printed)" : " (with printing)")) : n2(f.should)) : h("span", { class: "muted", title: f.should_why || "" }, "not costed"),
+            h("span", { class: "muted", title: f.description ? "Order remark: " + f.description : null }, (f.in_group !== d.code ? `from ${f.in_group}` : "") + (f.description ? (f.in_group !== d.code ? " · " : "") + "remark ⓘ" : ""))]), [2, 3, 4, 6]),
         d.fabrics.length > 25 && !p.all ? h("p", { class: "noprint" }, h("button", { type: "button", class: "btn line", onclick: () => { p.all = true; render(); } }, `Show all ${n0(d.fabrics.length)} codes (the 25 bought most often are shown)`)) : null),
       h("section", { class: "sec" }, h("h2", {}, "What makes this group"),
         h("dl", { class: "kv gfields" }, [["Content", d.fields.content], ["Dye method", d.fields.route], ["Weave", d.fields.weave], ["Warp", d.fields.warp], ["Weft", d.fields.weft], ["EPI x PPI", `${d.fields.epi} x ${d.fields.ppi}`], ["Finished width", d.fields.width_to && d.fields.width_to !== d.fields.width_in ? `${d.fields.width_in} to ${d.fields.width_to} in` : `${d.fields.width_in} in`], ["Finish", d.fields.finish]].map(([k, v]) => [h("dt", {}, k), h("dd", {}, String(v))])),
-        h("p", { class: "muted" }, "The nine fields of each code's PLM specification, tidied (spellings of a count or a fibre made one) and then matched exactly, but for the finished width: codes whose widths are within half an inch of each other (directly or through other codes) are one group. A code whose specification is missing or incomplete is not put in any group."),
+        h("p", { class: "muted" }, "The nine fields of each code's fabric spec, tidied (spellings of a count or a fibre made one) and then matched exactly, but for the finished width: codes whose widths are within half an inch of each other (directly or through other codes) are one group. A code whose specification is missing or incomplete is not put in any group."),
         (d.renamed || []).length ? [h("h3", {}, "Renamed"), h("ul", { class: "mon" }, d.renamed.map(x => h("li", {}, `On ${day(x.at)}: ${x.why}. It was ${x.from}; it is ${x.to}. Its code stays ${d.code}.`)))] : null,
         (d.respecified || []).length ? [h("h3", {}, "Specifications corrected"), h("ul", { class: "mon" }, d.respecified.map(m => h("li", {}, `${m.code} on ${day(m.at)}: ${m.why}.`)))] : null,
         (d.merges || []).length ? [h("h3", {}, "Merges"), h("ul", { class: "mon" }, d.merges.map(m => h("li", {}, `${m.code} ${m.why} on ${day(m.at)}${m.by ? " by " + m.by : ""}.`)))] : null,
@@ -863,7 +868,7 @@
         md ? h("p", { class: "muted" }, md.note) : null);
     }
     const pick = h("select", { class: "smpsel", "aria-label": "Fab group", onchange: e => { smp.group = e.target.value; smp.mill = ""; smp.data = null; render(); enterSamples(); } },
-      smp.list.groups.map(g => h("option", { value: g.code, selected: g.code === smp.group || null }, `${g.code} · ${n0(g.samples)} ${g.samples === 1 ? "sample" : "samples"}, ${n0(g.bulk)} bulk · ${g.name || ""}`.slice(0, 120))));
+      smp.list.groups.map(g => h("option", { value: g.code, selected: g.code === smp.group || null }, `${g.code} · ${n0(g.sample_lines ?? g.samples)} ${(g.sample_lines ?? g.samples) === 1 ? "sample" : "samples"}, ${n0(g.samples)} compared · ${n0(g.bulk)} bulk · ${g.name || ""}`.slice(0, 130))));
     const d = smp.data;
     if (!d) return fillP(main, top, head, lead, seg, h("div", { class: "toolbar smpbar" }, pick), h("div", { class: "empty" }, "Loading…"));
     const millPick = h("select", { class: "smpsel", "aria-label": "Mill", onchange: e => { smp.mill = e.target.value; smp.data = null; render(); enterSamples(); } },
