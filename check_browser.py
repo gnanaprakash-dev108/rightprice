@@ -1470,11 +1470,11 @@ def package_e(browser, p, app, check):
     page.context.close()
 
 
-# The sections of main(), in the order they run, with the seconds each took on a full run (measured in a build container,
-# 1 Dec 2026; a run prints each section's time, so these can be measured again), so that a shard can be given its share.
-# Every run first starts the app and loads the purchase file and the Fab library (about 90 s then), whatever its sections.
-# Three shards: 3 | 1, 1b, 1c, 2 | phones, package_e: about 470, 440 and 450 s.
-SECTIONS = {"1": 86, "1b": 16, "1c": 27, "2": 311, "phones": 255, "package_d": 150, "package_e": 195, "3": 470}
+# The sections of main(), in the order they run, with the seconds each took (measured in a build container, 1 Dec 2026, on
+# the three shards below; a run prints each section's time, so these can be measured again), so that a shard can be given
+# its share. Every run first starts the app and loads the purchase file and the Fab library (about 2 min), whatever its
+# sections. Three shards: 1b, 3 | 1c, 2, package_d | 1, phones, package_e: about 560, 565 and 570 s.
+SECTIONS = {"1": 106, "1b": 21, "1c": 34, "2": 335, "phones": 256, "package_d": 194, "package_e": 207, "3": 539}
 
 
 def shard_sections(spec=None):
