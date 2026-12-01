@@ -111,6 +111,8 @@ function cellFor(r, c, cls, pinStyle, pend) {
     td.addEventListener("click", startEdit); td.addEventListener("keydown", e => { if (e.key === "Enter") startEdit(); });
     return td;
   }
+  if (c.id === "route" && r.route_note) return h("td", { class: cls(c), style: st, title: r.route_note },
+    h("button", { type: "button", class: "routemark", "aria-label": `${r.route}: ${r.route_note}`, onclick: e => { e.stopPropagation(); toast(r.route_note, true); } }, routeMark(r)));
   const v = val(r, c.id), text = c.fmt ? c.fmt(v) : v === null || v === undefined ? "" : String(v);
   return h("td", { class: cls(c, c.wrap ? "wrap" : ""), style: st, title: typeof v === "string" && v.length > 18 ? v : null }, c.wrap ? h("span", { class: "c2" }, text) : text);
 }

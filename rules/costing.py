@@ -10,6 +10,8 @@ import rate_card
 import yarn_seed
 
 
+MINUS = "\u2212"           # a true minus in figures shown (the cold review of the print costing, 30 Nov 2026)
+
 def placeholder_count(m):
     return sum(int(df["Basis"].astype(str).str.startswith("Placeholder").sum())
                for df in m.values() if "Basis" in df.columns)
@@ -192,7 +194,7 @@ def brief(res, m, quantity=None, notes=(), sel=None):
             weak.append(f"there are too few purchases of {typ_named} fabrics to test the tool on")
         elif cat["trust"] == "weak":
             weak.append(f"on {typ} the tool is within 10% of the price paid for only {cat['within10']:.0%} of the "
-                        f"{cat['fabrics']} fabrics bought, and they were paid {cat['gap']:+.1f}% against should-cost on "
+                        f"{cat['fabrics']} fabrics bought, and they were paid {format(cat['gap'], '+.1f').replace('-', MINUS)}% against should-cost on "
                         "average (dashboard panel 1)")
 
     lo, hi = usual_range(None, None) if cat is None else usual_range(cat["p25"], cat["p75"])
