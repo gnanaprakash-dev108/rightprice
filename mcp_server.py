@@ -102,14 +102,9 @@ NOT_MIRRORED = {
 }
 
 
-def _recorded(on_files=False):
-    """What the answer says about who made the change: "AI assistant" where the store records it (a database; on the files
-    only the tracker's steps and mill cost sheet rows keep who made them), else that nothing records it."""
-    import store
-    if on_files or store.get().kind != "files":
-        return ASSISTANT
-    return ("nobody: this server keeps its data in files, which do not record who made this change (on the database it is "
-            "recorded as \"AI assistant\")")
+def _recorded():
+    """What the answer says about who made the change: the database records it as "AI assistant"."""
+    return ASSISTANT
 
 
 def _plain(o):
@@ -598,9 +593,9 @@ def _rows_as_dicts(records, first=1):
 
 @tool(mirrors="GET /api/store")
 def store_status() -> dict:
-    """Where RightPrice keeps its data (files, or a database) and what it holds: how many rate versions, fabric-list rows,
+    """Where RightPrice keeps its data (its PostgreSQL database) and what it holds: how many rate versions, fabric-list rows,
     tracker steps, alerts seen and mill cost sheet rows; the rate master in use (which version, saved when and by whom);
-    the copying in of the files; or, when it cannot be used, the error and the advice. Never a password."""
+    the copying in of the data files at a fresh install's first start; or, when it cannot be used, the error and the advice. Never a password."""
     import store
     return store.get().describe()
 
@@ -876,8 +871,8 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
     unless large_change_confirmed is true: set it only after telling the person the old and the new figure of each such cell and
     hearing them confirm that figure. The save is checked as on the screen: numbers where numbers belong, no rate below
     zero (or zero, for a rate always paid), no blank or repeated key, and the example fabric must still cost; anything
-    wrong and nothing is saved. The rate master as it was is kept (on a database every version is kept; on files a dated
-    copy). The answer lists every cell that changed, old and new, and the rows added and removed. Recorded as
+    wrong and nothing is saved. The rate master as it was is kept (the database keeps every
+    version). The answer lists every cell that changed, old and new, and the rows added and removed. Recorded as
     "AI assistant" on the database."""
     s = _s()
     from rules.common import Refused
@@ -1044,7 +1039,7 @@ def dated_rates() -> dict:
     of its order month (quotes and Cost a fabric stay on today's rates). Gives the rule they follow, every rate in force
     (yarn, month, rate, low and high, what it rests on, who entered it, its id for remove_dated_rate), the ones removed
     or replaced lately, the yarn master's yarns with today's rate, and how many purchase-order fabrics each month has a
-    dated rate for. Kept in the database only: on the files the answer says so."""
+    dated rate for. Kept in the database."""
     p = _dated().page()
     return {"rule": p["rule"], "this_month": p["this_month"], "in_force": p["entries"], "removed_or_replaced_lately": p["history"],
             "yarns": p["yarns"], "rests_on_choices": p["rests_on"], "orders_by_month": p["orders"], "rate_limits_rs_per_kg": p["limits"],
@@ -1191,7 +1186,7 @@ def upload_mill_cost_sheet(file_base64: str, file_name: str) -> dict:
     sheet sent again takes the place of that mill's earlier rows for the same fabric codes. The person must confirm the
     file first. Recorded as "AI assistant" on the database."""
     out = _s().costsheets.costsheet_upload(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT)
-    return dict(out, recorded_as=_recorded(on_files=True), next="mill_cost_sheets shows the rows and the drafts.")
+    return dict(out, recorded_as=_recorded(), next="mill_cost_sheets shows the rows and the drafts.")
 
 
 @tool(mirrors="POST /api/costsheet/remove", writes=True)
@@ -1307,7 +1302,7 @@ def remove_tracker_step(key: str, step_id: str) -> dict:
     s.tracker.negotiation_remove({"key": key, "id": step_id}, who=ASSISTANT)
     rec = s.tracker._negos().get(key) or {}
     return {"removed": True, "removed_step": None if step is None else {"kind": step["kind"], "price_per_m": step["price"], "date": step["date"], "recorded_by": step.get("by") or ""},
-            "now": _nego(rec, s.tracker.nego_summary(rec)) if rec.get("events") else {"status": "Not tracked", "steps": []}, "recorded_as": _recorded(on_files=True)}
+            "now": _nego(rec, s.tracker.nego_summary(rec)) if rec.get("events") else {"status": "Not tracked", "steps": []}, "recorded_as": _recorded()}
 
 
 @tool(mirrors="POST /api/users/add", writes=True)

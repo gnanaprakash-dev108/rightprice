@@ -1,14 +1,13 @@
 # Runs on every pull request, so nothing is merged unless the engine still matches the V1 workbook, the server still
-# gives the engine's numbers on the files, on SQLite and on PostgreSQL, and the move from files to a database gives
-# exactly the same answers, and every page of the front end opens in a browser. It deploys nothing, and never touches
-# the live database.
+# gives the engine's numbers on PostgreSQL (RightPrice's only store since 1 Dec 2026), data files copied into an empty
+# database give exactly the same answers, and every page of the front end opens in a browser. It deploys nothing, and
+# never touches the live database: every job uses a throwaway PostgreSQL 16 of its own.
 #
-# The checks run in nine jobs side by side (GP, 1 Dec 2026: about 43 minutes one after another before): the server in six
-# (the files and SQLite, and PostgreSQL, each split into the suite, the AI assistant, and users and roles with the move and
-# the data layer; the engine and the front end's scripts with the first of those), and the browser checks in three shards.
-# The last job, "checks", waits for all of them and passes only if every one passed: it is the check that gates a merge, as
-# the one job of that name did before. Every check runs in one job or more; none is left out
-# (check_server.py: RIGHTPRICE_CHECK_STORES; check_browser.py: RIGHTPRICE_CHECK_SHARD).
+# The checks run in six jobs side by side: the server in three (the suite, the AI assistant, and users and roles with
+# the move and the data layer; the engine and the front end's scripts with the last), and the browser checks in three
+# shards. The last job, "checks", waits for all of them and passes only if every one passed: it is the check that gates a
+# merge. Every check runs in one job; none is left out (check_server.py: RIGHTPRICE_CHECK_PARTS; check_browser.py:
+# RIGHTPRICE_CHECK_SHARD).
 name: Checks
 
 on:
@@ -25,22 +24,19 @@ concurrency:
 
 jobs:
   server:
-    # one job for each store group and part, so that no job carries both the long suite and the long assistant run; each
-    # part sets up its own data (its own data folder and database), so they need nothing from each other
-    name: server ${{ matrix.stores }} ${{ matrix.parts }}
+    # one job for each part, so that no job carries both the long suite and the long assistant run; each part sets up
+    # its own data (its own data folder and database), so they need nothing from each other
+    name: server postgres ${{ matrix.parts }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {stores: "files,sqlite", parts: "suite"}
-          - {stores: "files,sqlite", parts: "assistant"}
-          - {stores: "files,sqlite", parts: "access,move,layer", engine: true}
-          - {stores: "postgres", parts: "suite"}
-          - {stores: "postgres", parts: "assistant"}
-          - {stores: "postgres", parts: "access,move,layer"}
+          - {parts: "suite"}
+          - {parts: "assistant"}
+          - {parts: "access,move,layer", engine: true}
     services:
-      postgres:                         # a throwaway PostgreSQL 16, the version of the Azure database (used by the postgres jobs)
+      postgres:                         # a throwaway PostgreSQL 16, the version of the Azure database
         image: postgres:16
         env:
           POSTGRES_PASSWORD: checks
@@ -52,9 +48,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@localhost:5432/postgres
-      RIGHTPRICE_CHECK_REQUIRE_POSTGRES: "1"       # a postgres job without PostgreSQL fails rather than skip it
-      RIGHTPRICE_CHECK_STORES: ${{ matrix.stores }}
+      RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@localhost:5432/postgres     # without it check_server.py fails
       RIGHTPRICE_CHECK_PARTS: ${{ matrix.parts }}
     steps:
       - uses: actions/checkout@v4
@@ -70,37 +64,42 @@ jobs:
       - name: Front end script parses
         if: ${{ matrix.engine }}
         run: for f in web/rightcost.js web/shell-base.js web/access.js web/dated.js web/purchases.js web/library.js web/pages/*.js; do node --check "$f" || exit 1; done
-      - name: Server gives the engine's numbers on these stores; the move into each database changes nothing (this job's parts)
+      - name: Server gives the engine's numbers on PostgreSQL; data files copied into a database change nothing (this job's parts)
         run: python check_server.py
 
   browser:
     name: browser ${{ matrix.shard }} of 3
     runs-on: ubuntu-latest
+    # Playwright's own image: Chromium and the fonts it needs come installed, so nothing is fetched from apt (the runner's
+    # mirrors timed out on 1 Dec 2026 and failed every run). The image's version and the pip package below are the same,
+    # pinned together: change both at once.
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.65.2-noble
     strategy:
       fail-fast: false                  # each shard reports all its own failures
       matrix:
         shard: [1, 2, 3]
+    services:
+      postgres:                         # the app under test keeps its data in a throwaway PostgreSQL 16, as on Azure
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: checks
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
       RIGHTPRICE_CHECK_SHARD: ${{ matrix.shard }}/3
+      # inside a job's container a service is reached by its name, not localhost
+      RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@postgres:5432/postgres
+      PIP_BREAK_SYSTEM_PACKAGES: "1"    # the image's own Python (3.12); the container is thrown away after the job
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: pip
-      - name: Install packages
-        run: pip install -r requirements.txt playwright
-      - name: Playwright's version
-        id: pw
-        run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: A browser for the screen checks (not needed by the app itself)
-        run: python -m playwright install --with-deps chromium
+      - name: Install packages (Playwright pinned to the image's version)
+        run: python3 -m pip install -r requirements.txt playwright==1.65.2
       - name: Every page opens in a browser, light and dark and at phone width, and the main paths work (this shard's share)
-        run: python check_browser.py
+        run: python3 check_browser.py
 
   checks:                               # the required check: passes only if every job above passed
     needs: [server, browser]

@@ -1,6 +1,6 @@
 # RightPrice: progress and handover
 
-As of 1 December 2026 (GitHub's checks side by side, below; the front-end split: web/rightcost.js in seven files, nothing on screen changed, below), 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 1 December 2026 (PostgreSQL the only store, below; GitHub's checks side by side, below; the front-end split: web/rightcost.js in seven files, nothing on screen changed, below), 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
@@ -29,6 +29,62 @@ C, offline "Edit status and remarks" / Calculation settings' Save: the toast tex
 
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
+
+### PostgreSQL the only store (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-pgonly; GP approved)
+
+GP's decision of 1 Dec 2026: RightPrice keeps PostgreSQL as its only store; the files store and the SQLite store are gone.
+**Nothing in the live database is changed**: no table file is added, changed or removed (`db/` untouched), nothing is
+dropped or migrated. At each start the live app does what it did: applies table files not yet applied (none), finds the
+database holding the data and copies nothing. The one start-time step removed is the files' guard (the app refused to
+start when the data files had changed after the move); with the files never used again it can no longer protect anything,
+and it only ever refused, so the live app starts in every case it started before.
+- **Removed:** `FileStore` as a store, every SQLite branch of `SqlStore` (connection, locking, `?` parameters, types),
+  every `kind == "files"` path in `rules/`, `data_*.py`, `masters.py`, `mcp_server.py` (the "needs a database" refusals and
+  their words), the files' guard and `keep-database` (it now says it is not needed), the SQLite fallback in the docs.
+- **Kept:** the first-start copy of the data files into an **empty** database, with its checks (every file read back
+  exactly, every list fabric costed equal to the paisa, nothing kept otherwise) and `moved_to_database.json` (an empty
+  database named for files already copied in is refused): a fresh install is begun from `RIGHTPRICE_DATA`'s files, or
+  from `data/Rate_Master.xlsx`. The files are read by `store.DataFiles`, never a live store. `python store.py export
+  <folder>` is kept (`DataFiles` writes the files; nothing of `FileStore` was needed). The offline scripts (`pilot.py`,
+  `calibrate.py`, `apply_proposals.py`, `refresh_groups.py`, `rate_card.py`, `check_engine.py`) still run with no
+  database, on `data/Rate_Master.xlsx` (`masters.load()`/`save()` when `store.missing()`).
+- **No `DATABASE_URL`** (or an old `sqlite:///` one): the app starts; `server.py` `NeedsDatabase` answers every page with
+  one plain page "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)" (503), every `/api` and `/mcp`
+  address with the same words; `/mcp/health` still answers, `store_unavailable` saying so. No background job starts.
+- **Checks:** `check_server.py` runs on PostgreSQL only (`RIGHTPRICE_TEST_DATABASE_URL` required; without it the run fails
+  saying so); `RIGHTPRICE_CHECK_PARTS` as before. The move proof is now: a database filled through the app, written out
+  with `export`, the folder (with a dated rate master copy beside it) copied into an empty database at its first start:
+  every answer equal (all 1,708 costings to the paisa), the files only read, and the new database written out again gives
+  the same files byte for byte. New: no `DATABASE_URL` and an old `sqlite:///` one (the plain page, `/mcp/health`), an
+  empty database for files already copied in. Checks that ran only on the files leg but test no store (package D's text
+  checks, the dated-rates proof over every purchase order) now run on PostgreSQL. `check_browser.py` runs the app on a
+  throwaway database on the test server. GitHub: six jobs (server postgres suite | assistant | access,move,layer; browser
+  1 to 3 of 3), each with its own PostgreSQL 16; `checks` unchanged.
+- **Check counts (server):** before (GitHub run of a65574e, six jobs) 1,510 check lines, 980 names: files,sqlite 908
+  lines (676 names), postgres 602. After (one local full run) 606 lines, 606 names, all OK. Of the 602 postgres names,
+  591 are unchanged; 11 are gone or reworded: reworded for the new proof (the move's "exactly as on the files", "written
+  back out ... same answers", "a data folder filled ... on the files", the unreachable database's advice, the non-PostgreSQL
+  setting), removed as only about the files or SQLite (the files' guard and keep-database twice, the export while the guard
+  stops the app, the advice after the move, the relative SQLite path), and "Bring in prices reads a real public page"
+  (needs direct internet: GitHub only, as before). The files,sqlite legs' checks removed as files/SQLite only: every
+  "[files]/[sqlite]" duplicate of a postgres check, the files store's "needs the database" answers (stage 2, every line,
+  Fab library, dated rates, forecast, Paid for similar cloth, users and the admin page, the assistant's four files checks),
+  the dated backup file beside the rate master, the moves into SQLite, the SQLite heartbeats. Checks that ran only on the
+  files leg but test no store now run on PostgreSQL. New: 10 (the new move proof and export, no DATABASE_URL, an old
+  sqlite:/// one, an empty database for files already copied in, data files changed after the move).
+- **Local timings** (4 CPUs, shared with other sessions' checks): check_server.py all parts 31 min (suite 26, assistant
+  28, access 1.5, side by side); check_browser.py's three shards side by side about 12 min each (294 check lines, 274 names, as
+  before; one renamed: the app starts on a database of its own on the test PostgreSQL, not SQLite); check_engine.py 1 s.
+- **After merging PR 49 (print costing):** its new check ("the same construction asked on another dye method names the
+  group as filed on its route") runs on PostgreSQL; check_server.py 614 lines, ALL OK (29 min); the browser shards ALL OK.
+  GitHub's first run of this branch failed in browser 2 of 3 on two races of the check, not the app: the Item tab's save
+  was read from the server before it had landed (the moved values already said "Last changed by" the same person; now
+  the check waits for the saved status on the server), and a Fab library search typed while the page drew itself again
+  showed no rows (now typed again up to three times, saying what the page showed). Locally a third race showed once, in
+  package E's boot screen (its words not parsed yet): the check now waits for them.
+- **Offline scripts** say on start which rate master they use ("no DATABASE_URL: using the rate master in the code
+  folder ..., not a database; the live data is never touched"). The review skill keeps one seeded copy of GP's data
+  (`rp_seed`) and a database per review made from it, dropped once the review is merged (GP, 1 Dec 2026).
 
 ### Print patterns costed with printing (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-print; GP's decisions)
 
@@ -110,6 +166,10 @@ for); a newer push to a branch cancels the run it replaces. No check was removed
   the API first (their quote alert and drafts are what gives a role "mark seen" and "apply drafts") and takes a fabric's and
   a supplier's address from the data. Each run prints each section's time, and each part of the server suite its time, so
   the shares can be measured again.
+  Since 1 Dec 2026 the shards run in Playwright's own image (`mcr.microsoft.com/playwright/python:v1.65.2-noble`, Python 3.12,
+  Chromium and its fonts installed; pip's playwright pinned to the same 1.65.2): `playwright install --with-deps` had to
+  fetch fonts from the runner's apt mirrors, which timed out and failed every run on the new Ubuntu image. PostgreSQL is
+  reached there as `postgres:5432` (the service's name). To move Playwright on, change the image tag and the pin together.
 - **Coverage, measured 1 Dec:** browser: GitHub's full run of main's code (with package D) 287 check lines (273 names), the
   three shards 294 (274); no name missing (the extra lines are each shard's setup checks and the one above). Server:
   GitHub's full run (before package D) 1464 lines (948 names); the six jobs locally 1479 (951); missing only "Bring in
@@ -1263,15 +1323,18 @@ record_tracker_step (marked "AI assistant"; the tracker's refusals apply, plus: 
 2. `data/Rate_Master.xlsx` is the source of truth. Never run `build_masters.py --force`. Save a dated
    backup before any script changes it. Never change a rate unless GP asks (a rate changed by GP's own
    Apply on Mill cost sheets is GP's action).
-3. Run `python check_engine.py` and `python check_server.py` after changes; both must print ALL OK.
+3. Run `python check_engine.py` and `python check_server.py` after changes; both must print ALL OK (`check_server.py`
+   and `check_browser.py` need a test PostgreSQL: `RIGHTPRICE_TEST_DATABASE_URL`, since 1 Dec 2026).
 4. A rate with no data behind it gets the Basis "Placeholder".
 5. Calibration proposals stay drafts. Do not apply them.
 6. Merge when the pull request's "checks" job passes; confirm the deploy run is green; if the live site
    goes down, revert the merge.
 7. After building screens, run a cold review (a fresh reviewer that has not seen the code uses the
    running app). Fix what it finds; a second reviewer confirms. Every round so far found real faults.
-8. The live server keeps its own rate master in `/home/rightprice-data`; new tables reach it only
-   through `masters.load()` (`_add_missing_tables`), which saves a dated copy first.
+8. The live server's rate master lives in its PostgreSQL database, as rate versions (`rate_version`, every saved
+   version kept); `masters.load()` reads the newest. New tables reach it only through `masters.load()`
+   (`_add_missing_tables`), and every save (`masters.save()`) writes a new version, the old one kept as it was.
+   (`/home/rightprice-data` held it until 27 Nov 2026; its files there are no longer read.)
 9. Report plainly: what was checked, what was not, what did not improve. Ask GP before decisions that
    are his (use the select-an-option question form; GP prefers that). The build session cannot sign in
    to the live site: ask GP to confirm by eye.
@@ -1430,7 +1493,8 @@ prices, Cotton prices, Bring in prices, Rate tables, Mill rate card, Settings, P
 1. Work on a branch and open a pull request. Never push to `main`: every push there redeploys.
 2. `data/Rate_Master.xlsx` is the source of truth for rates. Never run `build_masters.py --force`.
    Save a dated backup before any script changes it. **Never change a rate without being asked.**
-3. Run `python check_engine.py` and `python check_server.py` after changes; both must print ALL OK.
+3. Run `python check_engine.py` and `python check_server.py` after changes; both must print ALL OK (`check_server.py`
+   and `check_browser.py` need a test PostgreSQL: `RIGHTPRICE_TEST_DATABASE_URL`, since 1 Dec 2026).
 4. A rate with no data behind it gets the Basis "Placeholder" so the app warns.
 5. Calibration proposals are drafts for review; nothing from `pilot/Proposed_Rate_Changes.xlsx` is
    applied without the owner's word.
@@ -1440,7 +1504,8 @@ prices, Cotton prices, Bring in prices, Rate tables, Mill rate card, Settings, P
    not seen the code uses the running app and reports what would trip up or mislead a buyer. Fix
    what it finds before, or straight after, merging. Eight rounds so far (two on the fixes of the sixth); each found real problems.
 8. The live server keeps its own rate master in `/home/rightprice-data`. New tables reach it only
-   through `masters.load()` (`_add_missing_tables`), which saves a dated copy first.
+   through `masters.load()` (`_add_missing_tables`), which saves a dated copy first. (So until 27 Nov 2026; since then
+   the rate master lives in the database as rate versions: see rule 8 of the current rules.)
 9. Report plainly: what was checked, what was not, and anything that did not improve.
 
 ### Sixth cold review: the negotiation brief (fixed 25 Nov, pull request 10)

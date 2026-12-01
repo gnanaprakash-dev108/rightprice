@@ -5,8 +5,8 @@ Run: python -m uvicorn server:app --port 8000
 Three layers since stage 1 of the rebuild (27 Nov 2026):
 - the costing engine: engine.py and masters.py (every number, from the rate master's rates);
 - the business rules: rules/ (briefs, the fabric list, the pack, Right cost, the tracker, supplier pages, alerts, drafts,
-  the dashboard, rate edits), which read and write only through the data layer, store.py (files, or a database when the
-  app setting DATABASE_URL is set);
+  the dashboard, rate edits), which read and write only through the data layer, store.py (the PostgreSQL database the
+  app setting DATABASE_URL names: without it every page says that RightPrice needs one, see NeedsDatabase);
 - the web requests: this file. It reads the request, calls one rule, and turns the answer into the response: a refusal
   into its status and words, a download into a file, an unreachable database into 503. It decides nothing itself.
 
@@ -49,11 +49,12 @@ async def lifespan(_app):
     # more worker threads than the default 40, so that requests waiting on a slow database cannot hold up the pages and files
     import anyio.to_thread
     anyio.to_thread.current_default_thread_limiter().total_tokens = 120
-    await asyncio.to_thread(store.get)      # with DATABASE_URL set: connect, add any new tables, copy the files in on the first start
-    from rules import purchases as _purchases       # stage 2: purchase files left half-read by a restart are read again
-    threading.Thread(target=_purchases.resume_at_start, daemon=True).start()
-    from rules import fab_library as _library        # the Fab library: a list left half-read by a restart is read again
-    threading.Thread(target=_library.resume_at_start, daemon=True).start()
+    await asyncio.to_thread(store.get)      # connect, add any new tables, copy the data files in on a fresh install's first start
+    if not store.missing():
+        from rules import purchases as _purchases       # stage 2: purchase files left half-read by a restart are read again
+        threading.Thread(target=_purchases.resume_at_start, daemon=True).start()
+        from rules import fab_library as _library        # the Fab library: a list left half-read by a restart is read again
+        threading.Thread(target=_library.resume_at_start, daemon=True).start()
     if _mcp_app is not None:
         async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
             yield
@@ -183,10 +184,10 @@ def route_keys():
     return out
 
 
-def _refusal_page(status, words):
+def _refusal_page(status, words, title=None):
     """What a browser is shown when RightPrice will not open for this person: plain words, in RightPrice's colours."""
     import html
-    title = {400: "RightPrice cannot tell who is asking", 401: "Sign in first", 503: "RightPrice cannot let you in just now"}.get(
+    title = title or {400: "RightPrice cannot tell who is asking", 401: "Sign in first", 503: "RightPrice cannot let you in just now"}.get(
         status, "Not open to your role" if words.startswith("Your role") else "Your access is switched off"
         if "switched off" in words else "You have not been given access yet")
     # signing out helps only when the refusal is about who the person is (with sign-in off, /.auth/logout leads nowhere)
@@ -334,6 +335,33 @@ class ApiInTheAddressBar:
 app.add_middleware(ApiInTheAddressBar)
 
 
+class NeedsDatabase:
+    """With no PostgreSQL named (no DATABASE_URL, or an old sqlite:/// one), RightPrice has nowhere to keep anything
+    (PostgreSQL is its only store since 1 Dec 2026): every page answers 503 with one plain page, "RightPrice needs a
+    PostgreSQL database: set DATABASE_URL (see README)", and every /api and /mcp address the same words as JSON, except
+    /mcp/health, left to McpGate so that it still answers (with store_unavailable saying the same). The outermost layer:
+    nothing else is asked, not even who is signed in, and no rule runs."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope["type"] != "http" or not store.missing() or path == "/mcp/health":
+            return await self.inner(scope, receive, send)
+        if path.startswith(("/api/", "/mcp")) or path == "/openapi.json":
+            body, kind = json.dumps({"detail": store.NEEDS_POSTGRES}).encode(), b"application/json"
+        else:
+            body = _refusal_page(503, store.NEEDS_POSTGRES, title="RightPrice needs a PostgreSQL database").encode("utf8")
+            kind = b"text/html; charset=utf-8"
+        await send({"type": "http.response.start", "status": 503,
+                    "headers": [(b"content-type", kind), (b"cache-control", b"no-store"), (b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
+
+app.add_middleware(NeedsDatabase)   # the outermost: with no PostgreSQL named, nothing else runs
+
+
 @app.exception_handler(store.StoreUnavailable)
 async def _store_unavailable(_request, e):
     from fastapi.responses import JSONResponse
@@ -342,7 +370,7 @@ async def _store_unavailable(_request, e):
 
 @app.get("/api/store")
 def store_status():
-    """Where the app keeps its data now (files or a database) and what it holds; never a password."""
+    """The database the app keeps its data in and what it holds; never a password."""
     return store.get().describe()
 
 
@@ -673,7 +701,7 @@ def intake_add(payload: dict = Body(...), request: Request = None):
     return rates.intake_add(payload, who=_who(request))
 
 
-# ------------------------------------------------------------------ dated yarn rates (stage 5; a database only: 503 on the files)
+# ------------------------------------------------------------------ dated yarn rates (stage 5)
 @app.get("/api/dated-rates")
 def dated_rates():
     return dated_rules.page()

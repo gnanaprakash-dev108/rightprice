@@ -40,10 +40,6 @@ RAW_COTTON = "Raw cotton (Shankar-6)"
 _job = {"lock": threading.Lock(), "again": None, "proc": None}
 
 
-def _need_db():
-    if not data_yarn.available():
-        raise common.Refused(503, yarn_data.NEED_DB)
-
 
 def _this_month():
     return masters.month_of(dt.date.today())
@@ -73,10 +69,6 @@ def data_key():
 # ------------------------------------------------------------------ training, in the background
 def start(why="asked for", who="", quiet=False, queued=False):
     """Start a training (one at a time: asked while one runs, it runs again once that one ends). Returns its state."""
-    if not data_yarn.available():
-        if quiet:
-            return None
-        raise common.Refused(503, yarn_data.NEED_DB)
     with _job["lock"]:
         running = [r for r in data_yarn.runs(5) if r["status"] == "training" and not _stale(r)]
         if running:
@@ -143,7 +135,6 @@ def train(rid):
 
 def status():
     """The latest trainings, and whether one is running now."""
-    _need_db()
     rs = data_yarn.runs(10)
     for r in rs:
         r["stale"] = _stale(r)
@@ -332,7 +323,6 @@ def yarn_view(run=None):
 
 def page():
     """The Yarn forecast page: the training it shows, each yarn, every series' backtest, the rule."""
-    _need_db()
     run = data_yarn.run(None)
     res = (run or {}).get("result") or {}
     st = status()
@@ -354,7 +344,6 @@ def page():
 
 def series_detail(key):
     """One series: its history (each month with its source), its forecast with the interval, and every model's backtest."""
-    _need_db()
     run = data_yarn.run(None)
     res = ((run or {}).get("result") or {}).get("series", {}).get(key)
     meta = data_yarn.series_meta().get(key)
@@ -406,7 +395,6 @@ def _sheet_masters(m):
 def budget(payload: dict):
     """A set of fabrics on a previous month's yarn prices, today's, and a month ahead's (and with the latest mill cost
     sheets' inputs): each cost, the change and how much of it is yarn, and the yarn prices each figure rests on."""
-    _need_db()
     now = _this_month()
     month = str(payload.get("month") or _add(now, 6))[:7]
     prev = str(payload.get("previous") or _add(now, -12))[:7]
@@ -523,7 +511,6 @@ def budget(payload: dict):
 
 def budget_choices():
     """What the budget view offers: the months, the Fab groups, the fabric list's rows (codes only)."""
-    _need_db()
     from rules import rightcost
     now = _this_month()
     rows = rightcost.costs()["rows"]
@@ -543,7 +530,6 @@ def budget_choices():
 def report():
     """The first disagreement and backtest report: every series, each model against the baseline; which pass GP's rule;
     where a model and the baseline disagree about the year ahead; what each yarn of the yarn master rests on."""
-    _need_db()
     run = data_yarn.run(None)
     if not run:
         return {"run": None, "rule": fc.RULE, "series": [], "passing": [], "disagree": [], "yarns": yarn_view({}), "origins": None,

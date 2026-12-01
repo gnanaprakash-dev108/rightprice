@@ -59,7 +59,8 @@ Web app > **Settings** > **Environment variables** > App settings. Add:
 
 | Name | Value | Why |
 |---|---|---|
-| `RIGHTPRICE_DATA` | `/home/rightprice-data` | Rate changes, saved costings and imported price files are kept here and survive redeploys and restarts |
+| `DATABASE_URL` | `postgresql://rpadmin:YOUR-PASSWORD@rightprice-db.postgres.database.azure.com:5432/postgres?sslmode=require` | The PostgreSQL database that keeps everything (see "The database" below). Without it every page says "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)" |
+| `RIGHTPRICE_DATA` | `/home/rightprice-data` | Imported price files are kept here and survive redeploys and restarts; a new install's first start copies the data files found here into an empty database |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` | Installs the packages in `requirements.txt` |
 
 Web app > **Settings** > **Configuration** > General settings:
@@ -79,43 +80,44 @@ Set "Restrict access" to **Require authentication**. Without this, anyone with t
 
 ## How the rate master behaves on the server
 
-- On first start the app copies `data/Rate_Master.xlsx` from the code into `/home/rightprice-data`.
-  From then on the server's copy is the live one, and edits made in the app stay.
-- A later push that changes `data/Rate_Master.xlsx` in GitHub does **not** replace the server's copy.
-  To replace it on purpose, delete `/home/rightprice-data/Rate_Master.xlsx` (web app >
-  Development Tools > SSH) and restart.
-- New rate tables are the exception. When a new version of the code needs tables the server's copy
-  does not have (the mill rate card, 24 Nov 2026), the app adds them to the server's copy the first
-  time it opens, after saving `Rate_Master before rate card <date>.xlsx` in the same folder. Rates
-  edited on the server are kept, the printing rate included. The one thing that changes is the
-  finishes the card prices, which take the card's figure.
-- To take a copy of the live rate master, download it from the same folder (Advanced Tools > Kudu >
-  file browser), or use the downloads on the Rate tables screen.
+- The rate master is kept in the database, every saved version of it (`rate_version`). The one in use is the latest.
+- A push that changes `data/Rate_Master.xlsx` in GitHub does **not** replace the database's rate master; that file is
+  only where an empty database begins (and what the offline scripts read and change on a laptop).
+- New rate tables are the exception. When a new version of the code needs tables the database's rate master does not
+  have (the mill rate card, 24 Nov 2026), the app adds them the first time it opens it, as a new version: the one before
+  is kept as it was. Rates edited on the server are kept, the printing rate included.
+- To take a copy of the live rate master, use the downloads on the Rate tables screen, or `python store.py export <new
+  folder>` in the SSH window (below).
 
-## The database (stage 1 of the rebuild, from 27 Nov 2026)
+## The database
 
-The app keeps its shared data (the rate master, the fabric list, the negotiation tracker, the alerts marked seen and the
-mill cost sheets) in the files in `/home/rightprice-data` until the app setting `DATABASE_URL` is added. With it, the
-data is kept in the PostgreSQL database instead. Yarn price documents
-brought in through the price intake stay as files in `/home/rightprice-data/price_sources`.
+RightPrice keeps all its data in PostgreSQL: the rate master (every version), the fabric list, the negotiation tracker,
+the alerts marked seen, the mill cost sheets, status and remarks, the app's settings, users and roles, dated yarn rates,
+the purchase history and Fab groups, the Fab library and the yarn forecast. **It is the only store since 1 Dec 2026**
+(GP's decision): the files store and the SQLite store are gone. Yarn price documents brought in through the price intake
+stay as files in `/home/rightprice-data/price_sources`.
 
 The database: Azure Database for PostgreSQL flexible server `rightprice-db`
 (`rightprice-db.postgres.database.azure.com`, port 5432, SSL required), administrator `rpadmin`, resource group
 `rightprice-rg`, India South Central, PostgreSQL 16, Burstable B1ms, 32 GiB, backups 7 days, public access with
 "allow Azure services" on. Created by GP; the deployment completed on 27 Nov 2026. The app uses the default database,
-`postgres`. **The live site moved to it on 27 Nov 2026 at 12:13 UTC.** Its firewall: "Allow public access from any
-Azure service within Azure to this server" ticked (without it the app timed out); a tighter choice is one firewall rule
-per outbound address of the web app (web app > Networking). Never add "0.0.0.0 - 255.255.255.255".
+`postgres`. **The live site moved to it on 27 Nov 2026 at 12:13 UTC**, when the files in `/home/rightprice-data` were
+copied in and checked; it has run on it since. Its firewall: "Allow public access from any Azure service within Azure to
+this server" ticked (without it the app timed out); a tighter choice is one firewall rule per outbound address of the
+web app (web app > Networking). Never add "0.0.0.0 - 255.255.255.255".
 
-### Switching the live site to the database
+### What dropping the files store changed on the live site (1 Dec 2026)
 
-Do this only once the code of stage 1 is merged and its deploy run is green; until then the app does not read the
-setting.
+Nothing in the database. No table is changed, dropped or emptied, and no new table file comes with the change. At each
+start the app adds any table files not yet applied (none new) and, finding the database holding the data, copies nothing.
+The files in `/home/rightprice-data` (as they were at the move, with `moved_to_database.json` beside them) are left as
+they are; the app no longer reads them. Removing `DATABASE_URL` no longer goes back to them: the app then shows "RightPrice
+needs a PostgreSQL database" on every page. `python store.py keep-database` is no longer needed (the files no longer
+stop a start); it says so and does nothing.
 
-1. Optional but cheap: a copy of the data folder. Web app > Development Tools > SSH, then
-   `cp -r /home/rightprice-data /home/rightprice-data-before-database`. The move only reads the files; this copy is for
-   peace of mind.
-2. Web app `rightprice` > **Settings** > **Environment variables** > **App settings** > **+ Add**:
+### A new install
+
+1. Create the database (as above) and add the app setting `DATABASE_URL`:
 
    | Name | Value |
    |---|---|
@@ -124,50 +126,42 @@ setting.
    Type the password exactly as it is, even with `@ # : / ? %` in it, and do not percent-encode it (write `@`, not
    `%40`): the app reads the setting itself. Apply, and confirm the restart. The password stays in Azure; never paste it
    into a chat.
-3. Wait two or three minutes, then open `https://rightprice-bnf2bwbga8bga6eb.indiasouthcentral-01.azurewebsites.net/api/store?raw=1`
-   (signed in). It should show `"store": "postgres"`, `"ok": true`, and under `copied_in` > `checked` > `summary`:
-   the rate master the same workbook byte for byte; the fabric list's rows the same and each costed on both, equal to
-   the paisa; the tracker, the alerts seen and the mill cost sheets the same. `counts` gives how many of each it holds.
-4. Look at the site as usual: Right cost, the fabric list, the Dashboard, a supplier page, the quote alert count, the
-   rate tables. They should be as they were before the setting was added.
-5. One change, to see it kept: mark one quote alert seen, restart the web app (Overview > Restart), check it is still
-   marked seen, then bring it back.
+2. At its first start on the empty database the app adds its tables and copies in the data files it finds in
+   `RIGHTPRICE_DATA` (`Rate_Master.xlsx` and any dated copies beside it, `costing_log.csv`, `negotiations.json`,
+   `alerts_seen.json`, `cost_sheets.json`, `item_status.json`, `app_settings.json`: what `python store.py export`
+   writes), in one transaction, checked: every file reads back exactly as from the file, every fabric on the list costs
+   the same to the paisa; anything different and nothing is kept. With none of them it begins from the rate master that
+   came with the code. The files are only read; `moved_to_database.json` is left beside them, and with it there an empty
+   database (a wrong database name in the setting) is refused instead of being filled again from old files.
+3. Open `/api/store?raw=1` (signed in): `"store": "postgres"`, `"ok": true`, and under `copied_in` > `checked` >
+   `summary` what came in. `counts` gives how many of each it holds.
 
 If something is wrong, `/api/store` says what and what to do. The pages answer "503" with the reason meanwhile.
 - **"could not be reached"** (a timeout): the app tries again by itself every 15 seconds. Check that `rightprice-db` is
   running (it can be stopped in the portal) and, under its own **Networking** (not the web app's), that "Allow public
-  access from any Azure service within Azure to this server" is ticked and saved. This was the cause on 27 Nov. A wrong password says "password authentication failed". Do not remove `DATABASE_URL` for an outage.
-- **"Copying the files in was stopped and nothing was kept"**: nothing moved. Remove `DATABASE_URL` and restart to go
-  back to the files, and send the message to the build session.
+  access from any Azure service within Azure to this server" is ticked and saved. This was the cause on 27 Nov. A wrong
+  password says "password authentication failed". Do not remove `DATABASE_URL` for an outage: without it nothing works.
+- **"Copying the files in was stopped and nothing was kept"**: nothing moved and the database was left empty; send the
+  message to the build session.
 
-### Going back to the files
+### A copy of the data as files
 
-Delete the app setting `DATABASE_URL` and restart. The app returns to the files in `/home/rightprice-data` **as they were
-when they were copied in**; `/api/store` then says so. Changes made on the database since stay in the database and are not
-in the files. To have them as files: `python store.py export /home/rightprice-data-from-database` in the SSH window
-with the setting still on (it writes a new folder and changes nothing else).
+`python store.py export /home/rightprice-data-export-YYYYMMDD` in the SSH window (web app > Development Tools > SSH, in
+`/home/site/wwwroot`) writes what the database holds, in the data files' own form, into a new folder (it changes nothing
+else): the rate master in use, the fabric list, the tracker, alerts seen, mill cost sheets, status and remarks and the
+app's settings. The purchase history, users, dated rates, the Fab library and the forecast are in the database's own
+backups (7 days, Azure portal) only.
 
-If work is done on the files while the setting is off and the setting is then added back, the app will not start on the
-database: it says which files changed, so that neither side's work is lost. Either keep working on the files (remove the
-setting again), or keep the database and set the files aside with `python store.py keep-database` (SSH window, in
-`/home/site/wwwroot`) and restart. Deleting or moving the old files away after the move does not stop the app.
-
-**Not tried by the build session** (it has no Azure access): the two `python store.py ...` commands in the web app's SSH
-window. That window may not have the app's packages or settings loaded; if a command says a module is missing or that
-`DATABASE_URL` is not set, stop and ask the build session rather than trying other things. Everything else above was
-tried on a test PostgreSQL 16 and SQLite in the build container.
-
-The app leaves one new file beside the data files after the move, `moved_to_database.json`, saying when and into which
-database they went. With it there, an empty database (a wrong database name in the setting) is refused instead of being
-filled again from old files.
+**Not tried by the build session** (it has no Azure access): `python store.py ...` in the web app's SSH window. That
+window may not have the app's packages or settings loaded; if a command says a module is missing or that `DATABASE_URL`
+is not set, stop and ask the build session rather than trying other things. Everything else above was tried on a test
+PostgreSQL 16 in the build container.
 
 ### Cost
 
 The portal showed USD 22.08 a month for this server, with "Free up to 750 hours" and "Free up to 32 GB" (the free
-services of the first 12 months). Check Cost analysis for `rightprice-db` after the first week. If it is charged, the
-agreed fallback is a database file on the web app's own storage: `DATABASE_URL=sqlite:////home/rightprice-data/rightprice.db`
-(four slashes). The build session should look at that again before it is used: `/home` on App Service is a network
-share, and SQLite needs care there with more than one process writing.
+services of the first 12 months). Check Cost analysis for `rightprice-db` after the first week. (The SQLite fallback
+agreed earlier is gone with the files store, GP 1 Dec 2026: PostgreSQL is the only store.)
 
 ## Users and roles (stage 3 of the rebuild)
 
@@ -364,8 +358,7 @@ through the sign-in, and is then protected by the token alone: every request mus
   the rate master's versions (`/api/store` shows who saved the one in use) for rates; on the fabric list, Mill cost
   sheets and the dated yarn rates for what was added or removed. There is one token, so the record cannot say which
   person was behind the assistant. Not recorded by name, on the screens either: who removed mill cost sheet rows (they
-  are deleted), and who brought in a PDF or picture kept as a price source (it is named by its time). On the files
-  (no `DATABASE_URL`) only tracker steps and mill cost sheet rows keep who made them; the assistant's answers say so.
+  are deleted), and who brought in a PDF or picture kept as a price source (it is named by its time).
 - The assistant is not on the admin page's list of people and its column there cannot be unticked: it is a fixed
   role in the code, and the token is the switch. `RIGHTPRICE_ADMINS` does not affect it (it needs its token, and
   only its token).
