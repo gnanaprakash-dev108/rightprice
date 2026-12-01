@@ -162,7 +162,7 @@ def month_figure(prices):
 # ------------------------------------------------------------------ the purchase orders' months
 def po_lines():
     """The purchase-order lines the pilot was costed from, by fabric code and month: metres and value. Read from the
-    purchase file (the same lines pilot.build_inputs keeps, ZLOI included as the pilot had them): calibrate_splits.py's
+    purchase file (the same lines pilot.build_inputs keeps, ZLOI included as the pilot had them): tools/calibrate_splits.py's
     test of the pilot splits on these. Right cost's order months come from ordered_lines() instead."""
     if not os.path.exists(PO_FILE):
         return None
@@ -240,7 +240,7 @@ def order_months():
 
 
 def pilot_order_months():
-    """The order months calibrate_splits.py splits the pilot on, from po_lines() (ZLOI included, as the pilot had them),
+    """The order months tools/calibrate_splits.py splits the pilot on, from po_lines() (ZLOI included, as the pilot had them),
     worked out as stage 5 first did, so its test reads the same."""
     g = po_lines()
     if g is None:

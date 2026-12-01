@@ -1,5 +1,6 @@
 """Checks that docs/BLOCKS.md, the map of RightPrice's named blocks, still fits the repository: every file git keeps is
-listed in exactly one block, and every file listed is there. Run: python tools/blocks_check.py   It must print ALL OK.
+listed in exactly one block, every file listed is there, and every block has its note (docs/blocks/<NAME>.md, its
+history) and every note is a block's. Run: python tools/blocks_check.py   It must print ALL OK.
 
 How the map is read: a block is a heading "### <NAME>" (FE-..., BE-..., DB-..., or TOOLS, CHECKS, DEPLOY, DOCS, DATA); its
 files are the list after its "**Files:**" line, one "- `path`" a line (anything after the closing ` is a note). A path
@@ -88,6 +89,14 @@ def main():
             problems.append(f"{n} is named {'on the screens (web/pages/blocks.js)' if n in shown else 'in the table of pages'} but is no block of the map")
     if not table:
         problems.append("docs/BLOCKS.md has no table of pages and their blocks")
+    # each block's history is its note, docs/blocks/<NAME>.md (since 1 Dec 2026, blocks step 3)
+    notes_dir = os.path.join(HERE, "docs", "blocks")
+    note_files = {f[:-3] for f in os.listdir(notes_dir) if f.endswith(".md")} if os.path.isdir(notes_dir) else set()
+    for n in mapped:
+        if n not in note_files:
+            problems.append(f"{n} has no note: add docs/blocks/{n}.md (its history, newest first)")
+    for n in sorted(note_files - set(mapped)):
+        problems.append(f"docs/blocks/{n}.md is the note of no block of the map")
     counts = {n: sum(1 for p, b in owner.items() if n in b) for n in mapped}
     print(f"docs/BLOCKS.md: {len(mapped)} blocks, {len(files)} files")
     print("  " + ", ".join(f"{n} {c}" for n, c in counts.items()))

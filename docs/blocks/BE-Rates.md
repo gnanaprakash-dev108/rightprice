@@ -1,0 +1,195 @@
+# BE-Rates: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#be-rates). The rate master and everything that changes a rate: the rate tables, yarn and cotton prices, bringing prices in, dated yarn rates (a yarn's rate for a month), exchange rates, the mill rate card, mill cost sheets and their drafts, the bulk costing template.
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## Stage 5 as built (27 Nov, branch claude/sleepy-dirac-dknzrp-stage5, pull request 27)
+
+GP's decision: purchase orders on the rates of their order month; quotes and Cost a fabric on today's rates; each costing
+says which. **Built so; no rate in the rate master changed, no calibration proposal applied.** A cold review found seven
+faults; all were fixed the same day (below, "After the cold review").
+- **Dated yarn rates** (`db/005_dated_rates.sql`, `data_dated.py`, `rules/dated.py`): one rate per yarn per month, in the
+  database only (on the files every dated endpoint answers 503 saying it needs a database, and every costing falls back).
+  Three ways in, each kept with its source: typed on Prices > Yarn prices (saying what it rests on: a circular, a price
+  list, a quote, an invoice, another document, or no source, which keeps it a Placeholder); "Add as dated yarn rates" on
+  Bring in prices; "Load" of the market history in hand. A replaced or removed rate is kept, marked. The rule for the
+  rate of a month is on the Yarn prices page and in `rules/dated.py` (RULE).
+- **The market history** (`inputs/Yarn_Inteliigence_Master.xlsx`, Yarn_Master, 5,275 prices, every date read; the Year
+  column is wrong on 227 rows and the date text is used): only Raymond 100% linen 40 and 60 lea, standard (June 2026)
+  surely match a yarn of the master (fibre, blend, count, kind and spinner checked, rupees a kilo, Rs 50 to 5,000). Left
+  out with the reason shown: raw cotton 3,312, polyester filament 806, semi-combed cotton 613 (the master does not say
+  semi-combed: question S5-1), viscose and modal 463, cotton/viscose 78, linen 44 lea 1. **Nothing is loaded until
+  someone presses Load** (the live database has none yet).
+- **Costing on a date**: `masters.cost(sel, m, on=<date>)`; without `on` nothing changes (check_engine.py proves it,
+  with the seven V1 qualities). With it each yarn is on its month's dated rate, else today's, and `rates_of` says so per
+  yarn. Right cost's 1,696 purchase-order verdicts, the supplier page's purchase questions and the MCP brief use the
+  order month (the month holding most of a code's metres, from the purchase file; the earlier on a tie, which 60 codes
+  have, said on the row); `/api/cost` takes `_rates_on` only from a purchase order's Negotiation tab. Cost a fabric shows
+  "Today's rates: the rate master in use". The negotiation pack holds fabric-list rows only (quotes), on today's rates.
+- **What shows a different figure: nothing today.** There is no dated rate for Aug to Nov 2026, so all 1,696
+  purchase-order costings (Aug 200, Sep 1,047, Oct 336, Nov 113 by order month) fall back to today's rates, equal to the
+  paisa, line by line (check_server.py proves all 1,696 on files). What is new on screen: each purchase order says its
+  order month and that today's rate was used ("Rates of" column in Right cost and its spreadsheet, the detail page); the
+  supplier page says which rates its purchases are on. Once a dated rate with a source is entered, the purchase orders of
+  that month on that yarn follow it (should-cost, gap, verdict, placeholder column), and say so.
+- **After the cold review** (27 Nov): (1) a dated rate entered with no source stays a Placeholder: on Cotton Slub 20S at
+  today's figure it had flipped 117 verdicts; now none moves (checked on all 1,696 rows). (2) Bring in prices reads the
+  document's own date (its name or its text) and says where from; with no date read, "Add as dated yarn rates" makes the
+  person choose the month, and asks once whether the prices include GST. (3) The brief says when its usual range is on
+  today's rates and its should-cost on a dated month; the dashboard says panels 1, 2 and 4 are on today's rates and how
+  many orders Right cost costs on a dated rate. (4) The split test was re-run (below). (5) A market rate a person
+  removed is not brought back by Load, and a Load that changes nothing writes nothing (no verdicts worked out again).
+  (6) The market match checks blend, material, kind and spinner, the unit and the Rs 50 to 5,000 range. (7) A typed
+  range is its midpoint (a different rate typed with it is refused); ties are said; Right cost's help, list and spreadsheet name the rates.
+- **The calibration test re-run** (`calibrate_splits.py`, `pilot/Held_Back_Splits.xlsx`, `docs/HELD_BACK_SPLITS.md`):
+  by construction (a stand-in for stage 2's Fab groups, `construction.py`) and by time with each order line on the side of
+  its own date. **No measurable gain from the draft on any fair split**: on unseen constructions 29 fabrics come within
+  10% and 23 drop out (+1.1 points, 95% interval −4.7 to +8.4); by time +1.3 (−2.1 to +4.9). Within 5% falls on the
+  construction split; piece-dyed satin gets clearly worse; the printing and order-size proposals change with the split.
+  Today's rates fit later months worse (median gap −4.8% in Aug to +3.9% in Nov).
+- Left as they are: the tracker card on a purchase order still says "today's should-cost" (true until a dated rate
+  exists for its month); `python store.py export` does not write dated rates (the files have no place for them); the
+  usual ranges stay on today's rates (said on the brief and the dashboard, not worked out again on dated rates); dashboard
+  panel 3 is still cotton only; Right cost's purchase-order rows not on a dated rate show the pilot's stored figures, which
+  predate any later rate edit (as before stage 5); a side-panel entry was not added (question S5-6).
+
+## Mill cost sheets (26 Nov, pull request 16)
+
+Prices > Mill cost sheets. A mill fills one row per fabric in the template (its yarn, sizing, weaving,
+dyeing and finishing rates, wastage, overhead, margin and price). Each row is set beside the rate
+master with each rate's basis, and the should-cost is worked again on the mill's own figures against
+its price. Where the figures differ from the rate master, a draft change is made (the median of the
+mills' figures for that rate, with the sheets behind it). Nothing changes until GP ticks drafts and
+presses Apply (asked twice); the rate master is copied with the date first, and the new rate's Basis
+names the mills. A wastage, overhead or margin for a route and weave the rate master has no row for
+adds that row (today such fabrics fall back to the placeholder Default row). `costsheet.py`.
+
+## Mill rate card, built in 24 Nov 2026
+
+The card is in [docs/Mill_Rate_Card.md](docs/Mill_Rate_Card.md), with a table of how each section is used.
+Two things about it are unconfirmed: which mill it is from, and that its per-end and per-pick
+figures are the price change for one extra end or pick.
+
+### What changed
+
+- New drop-downs, on screen and in the bulk upload template: Print method, Dobby shafts, Top beam,
+  Weft (yarn dyed), Rate card quantity. Finishes carry the card's Rs per metre.
+- New rate master sheets: `Print_Methods`, `Dobby_Charges`, `Weft_Options`, `Quantity_Terms`; a new
+  column in `Finishing_Rates`; one new row in `Settings`. Added by `python rate_card.py`.
+  Backup: `data/Rate_Master before rate card 20261124-0914.xlsx`.
+- **Printing keeps the calibrated Rs 390 per kg by default.** Print method is optional: only when
+  Rotary or Digital is chosen does the card's Rs per metre take the place of the per-kg rate, and
+  the cloth then carries preparation at the RFD rate (Rs 60 per kg, a placeholder). A first version
+  made rotary the default; that under-costed every print by 10% to 35% and was withdrawn.
+- Every card item is added to the price and not marked up. Each is its own second-level line in a new
+  bucket, "Upcharges and quantity terms".
+- Defaults charge nothing. `check_engine.py` prints ALL OK: the seven V1 qualities match to the paisa,
+  and 22 further checks confirm each card item adds what the card says.
+- Order size and the card's quantity terms are reconciled by using one or the other, never both
+  (see "Quantity" below).
+- The live server keeps its own rate master. The app adds the rate card tables to it the first time
+  it opens after the merge, after saving a dated backup beside it; every rate on the server,
+  including the printing rate, is kept. Tested against a copy of the pre-rate-card master with one
+  edited rate.
+
+### What the pilot could and could not set from PLM
+
+| Input | Set from data? | How |
+|---|---|---|
+| Finish | Yes | PLM finish name. Unrecognised finishes fell from 303 to 66 |
+| Rate card quantity | Yes | Metres of the fabric code across all orders, 1 Aug to 23 Nov. Not the size of one order, and split deliveries cannot be told apart |
+| Weft (yarn dyed) | Partly | 357 checks and horizontal stripes: dyed. 5 chambrays: undyed, by definition. **560 stripes, solids and textures: PLM does not say; left as dyed** |
+| Print method | **No** | Not in PLM. None is set, so all 219 prints stay on the printing rate per kg |
+| Dobby shafts, top beam | **No** | Not in PLM. All 394 dobbies left at no charge |
+
+### Results
+
+1,582 fabrics, held-back third 517. Gap is purchase price above should-cost.
+
+| | Before | After |
+|---|---|---|
+| All: median gap | −0.5% | 1.5% |
+| All: within 5% / 10% / 20% | 28% / 48% / 79% | 30% / 53% / 79% |
+| Held-back: median gap | −1.5% | 0.7% |
+| Held-back: within 5% / 10% / 20% | 27% / 47% / 78% | 27% / 51% / 77% |
+
+The known over-costed groups:
+
+| Type | Fabrics | Median gap before → after | Within 5% | Within 10% | Within 20% |
+|---|---|---|---|---|---|
+| Yarn-dyed plain | 220 | −13.9% → −10.4% | 7% → 14% | 19% → 38% | 86% → 90% |
+| Yarn-dyed plain, held-back | 71 | −13.9% → −10.4% | 6% → 16% | 20% → 35% | 86% → 90% |
+| Printed twill | 64 | −6.1% → −7.0% | 0% → 0% | 9% → 13% | 50% → 53% |
+| Printed twill, held-back | 20 | −10.4% → −10.5% | 0% → 0% | 5% → 5% | 55% → 55% |
+| Printed plain | 23 | −22.3% → −22.3% | 39% → 26% | 39% → 39% | 43% → 43% |
+| Printed plain, held-back | 10 | −25.6% → −25.0% | 20% → 10% | 20% → 20% | 30% → 30% |
+
+Other types, all fabrics, median gap and share within 10%: yarn-dyed dobby −1.7% → 1.4%, 47% → 58%;
+yarn-dyed twill −0.2% → 3.1%, 70% → 70%; yarn-dyed oxford −2.6% → −0.7%, 46% → 39%;
+piece-dyed plain 0.2% → 2.0%, 67% → 72%; piece-dyed twill 4.3% → 5.2%, 52% → 52%;
+piece-dyed satin 3.1% → 5.1%, 57% → 57%; printed satin 0.1% → 0.1%, 75% → 70%.
+
+Step by step (sheet "Rate card steps" in `pilot/Pilot_Results.xlsx`), all fabrics:
+
+| Inputs | Median gap | Within 10% | Within 20% |
+|---|---|---|---|
+| Before | −0.5% | 48% | 79% |
+| Finishes from the card | −0.5% | 50% | 80% |
+| ...and weft from the PLM pattern | −0.5% | 50% | 80% |
+| ...and rate card quantity in place of slabs (the result) | 1.5% | 53% | 79% |
+| What if every print were rotary | 3.1% | 49% | 72% |
+| What if every print were digital | 2.3% | 50% | 79% |
+| What if weft were undyed wherever PLM does not say | 3.5% | 52% | 75% |
+
+### What did not improve
+
+1. **Printed twill and plain are still over-costed** (−7% and −22%), as before the rate card. The
+   card's print charges are not the fix as they stand: with every print on rotary all print types
+   become under-costed by 10% to 35% (twill 27%, satin 35%), and with every print on digital twill
+   fits (3.2%) but satin does not. Either the cloth under a print is costed too low when the card's
+   method is used (preparation is a Rs 60 per kg placeholder), or these prints are priced above the card.
+2. **Yarn-dyed plain is still over-costed by 10%.** The weft input did almost nothing, because the
+   over-costing is the same on checks, where the weft is certainly dyed, as on stripes. Of the 220
+   fabrics, 175 are Amsler 24s or slub 24s from two mills. The gain that did come was from quantity
+   bands and finishes. The Amsler and slub yarn rates, and the higher wastage, overhead and margin
+   given to yarn-dyed plain (5%, 5%, 8% against 3%, 4%, 7% for twill), are the next places to look.
+3. **Yarn-dyed oxford** within 10% fell from 46% to 39% although its median improved.
+4. **Yarn-dyed twill** median moved from −0.2% to 3.1% and its share within 5% fell from 46% to 35%.
+5. **The whole level moved up about 2 points** because the card's quantity terms price a mid-size
+   order lower than the slabs did. The weaving rates were calibrated with the slabs in place.
+
+### Quantity: how order size and the card are reconciled
+
+The order size slabs (+9 points below 1,000 m, +2 from 1,000 to 3,000 m) were measured from purchase
+orders before the card. They already hold whatever small-lot premium and volume discount the mills
+gave, so adding the card's terms on top would count quantity twice.
+
+- **Now:** one or the other. When a rate card quantity band is chosen, the order size slab is not
+  charged (Settings: "Order size slabs with rate card quantity" = Replaced). The pilot uses the card
+  wherever it has a figure and the slab elsewhere (yarn dyed below 500 m, prints and piece dyed below
+  1,000 m, where the card takes no orders).
+- **Proposed, in the draft, not applied:** keep the card's bands and re-set the slabs to what the
+  card leaves unexplained, then switch the setting to Added. `calibrate.py` measures that remainder
+  as 0 points from 1,000 to 3,000 m (the card's discounts explain it) and 7 points below 1,000 m
+  (small orders cost more than the card says).
+
+### Calibration draft (`pilot/Proposed_Rate_Changes.xlsx`), not applied
+
+- Order size, added to the card's bands: below 1,000 m +7 points; 1,000 to 3,000 m +0; 3,000 m and above +0.
+- Weaving, piece-dyed twill: Rs 0.18 → 0.25 per pick. Piece-dyed satin: Rs 0.22 → 0.29.
+- Printing: Rs 390 → 395 per kg, in effect no change.
+- No change proposed for yarn-dyed plain: closing the gap through weaving would need Rs 0.04 per pick.
+- Held-back third with the draft: median 0.7% → −1.6%, within 5% / 10% / 20% 27% / 51% / 77% → 29% / 51% / 78%.
+
+## Also in other notes and the history
+
+Sections that mention this block's files (`masters.py`, `rate_card.py`, `yarn_seed.py`, `paths.py`, `costsheet.py`, `price_import.py`, `rates.py`, `dated.py`, `costsheets.py`, `fx.py`):
+
+- [New front end (started 24 Nov 2026)](FE-Shell.md#new-front-end-started-24-nov-2026) (FE-Shell)
+- [PostgreSQL the only store (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-pgonly; GP approved)](DB-Store.md#postgresql-the-only-store-1-dec-2026-branch-claudesleepy-dirac-dknzrp-pgonly-gp-approved) (DB-Store)
+- [Stage 1 as built (27 Nov, pull request 24)](DB-Store.md#stage-1-as-built-27-nov-pull-request-24) (DB-Store)
+- [Named blocks, step 1: the map (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks1; GP approved)](DOCS.md#named-blocks-step-1-the-map-1-dec-2026-branch-claudesleepy-dirac-dknzrp-blocks1-gp-approved) (DOCS)
+- [Rules (unchanged; all nine hold)](../HISTORY.md#rules-unchanged-all-nine-hold) (history)
+- [What the tool is now](../HISTORY.md#what-the-tool-is-now) (history)
+- [Rules that have held throughout](../HISTORY.md#rules-that-have-held-throughout) (history)

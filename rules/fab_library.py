@@ -15,7 +15,7 @@ those whose specification changed are costed again at once, by the same path a p
 fab_groups.regroup, then purchases.recost of the fabrics whose costing choices are stale): a corrected EPI moves a code to
 its Fab group, and a code that had no specification gets one, is grouped and costed, without another purchase upload.
 
-Accepted: a .csv (as plm_extract.py writes it: the 26 columns of COLUMNS), a .zip holding one such .csv, or an .xlsx with
+Accepted: a .csv (as tools/plm_extract.py writes it: the 26 columns of COLUMNS), a .zip holding one such .csv, or an .xlsx with
 those columns. Each is read as pilot.py reads data/plm_specs_for_po.csv (every value as text, the cells pandas reads as
 empty left blank), so a code of the deployed file has exactly the same specification here. A file larger than MAX_BYTES
 (the list itself: the .csv inside a .zip unzipped) is refused at once, with the limit named."""
@@ -43,7 +43,7 @@ with warnings.catch_warnings():         # pilot.py turns warnings off for its ow
     import pilot
 
 KIND, STATUS = dl.KIND, dl.STATUS
-# the columns of the PLM fabric list kept (plm_extract.py KEEP; check_server.py checks the two are the same)
+# the columns of the PLM fabric list kept (tools/plm_extract.py KEEP; check_server.py checks the two are the same)
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",
            "article_cust_blend_name", "article_cust_weight", "article_cust_weight_uom",
@@ -151,7 +151,7 @@ def _zip_member(z, name):
 
 
 def _cell(v):
-    """An .xlsx cell as the text plm_extract.py writes for it (a number as Python writes it: 200.0, 268)."""
+    """An .xlsx cell as the text tools/plm_extract.py writes for it (a number as Python writes it: 200.0, 268)."""
     if v is None:
         return ""
     if isinstance(v, dt.datetime):

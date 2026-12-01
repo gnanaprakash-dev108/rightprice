@@ -11,7 +11,7 @@ touched, DATABASE_URL from the environment is never used, and a setting naming a
 Chromium, each page and
 each path opened in a fresh tab (a first load, as from a bookmark or a reload). First the purchase file that came with
 the code is loaded through the app (stage 2's purchase history), so every page is checked with it in place.
-1. every page of the shell (Home, Prices, Right cost, a fabric's page, a supplier's page, a setup list) and every tab of the
+1. every page of the shell (Home, Prices, Right cost, a fabric's page, a supplier's page) and every tab of the
    New cost popup, in light and in dark at 1366 x 900 and in light at 390 x 844: it draws (nothing left on "Loading...",
    no "could not be loaded"), carries its heading or its tab, shows the theme's colours (computed, not only the switch),
    on a phone nothing reaches past the screen's edge (the page, its own box, or a part cut off where it cannot be
@@ -48,7 +48,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    Fab library: a code found, its page and its Fab group, a list uploaded from the page;
 3. with users and roles on (stage 3): a Viewer, a Buyer, a Rates editor and an Admin each see only the buttons their role
    may use; each walks every address (every page, every tab of the popup, Right cost, a fabric's page, a supplier's
-   page, a setup list, Users and roles, a Fab group, the list of Fab groups, Purchase files, the Fab library): what the role may open draws, what it may not says so, the menus offer exactly
+   page, Users and roles, a Fab group, the list of Fab groups, Purchase files, the Fab library): what the role may open draws, what it may not says so, the menus offer exactly
    what it may open, and the server is asked for nothing it refuses; and the same walk for a Buyer with each page
    unticked in turn; someone signed in but never added gets no New cost popup from its address.
 4. phones and offline (package C, 30 Nov 2026): the manifest and its icons; the side panel on a small phone (folds after a
@@ -158,7 +158,7 @@ NEEDS = {"dashboard": "page:dashboard", "pilot": "page:pilot", "yarn": "page:pri
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
 # what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
-OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)).filter(x => !x.startsWith('lib/')),
+OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)),
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
 # how many of these elements have a box drawn round them (a border or a background): stage 2's .note stays on its pages
 BOXED = """sel => [...document.querySelectorAll(sel)].map(e => getComputedStyle(e)).filter(c => c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)').length"""
@@ -565,9 +565,8 @@ def phones_and_offline(browser, p, app, rich, check):
               back1 == [0, "rightcost"] and closed == 0 and back2 == "groups" and all(counts) and all(w >= 43 for w in hits) and hint and not page.errors,
               f"back {back1} closed {closed} then {back2} counts {counts} hits {hits} hint {hint} {page.errors[:3]}")
         # touch areas, small text, folds, the account's pages lit, Create cost's tabs and form
-        page.goto(f"{app.base}/?at={time.time()}#lib/Payment terms"); page.wait_for_selector(".main .btn")
-        small_lib = page.evaluate(HIT, ".main .btn, .fab, #railToggle, .rail .item, #avatar")          # the hidden ones are left out
-        note = page.evaluate("Math.min(...[...document.querySelectorAll('.main p')].map(p => parseFloat(getComputedStyle(p).fontSize)))")
+        page.goto(f"{app.base}/?at={time.time()}#dashboard"); page.wait_for_selector(".rail .item")
+        small_lib = page.evaluate(HIT, ".fab, #railToggle, .rail .item, #avatar")          # the hidden ones are left out
         page.evaluate("location.hash = '#groups'"); page.wait_for_selector(".main input.search")
         small_groups = page.evaluate(HIT, ".main .btn, .main input.search")
         folds, lit = {}, {}
@@ -582,9 +581,9 @@ def phones_and_offline(browser, p, app, rich, check):
         page.evaluate("location.hash = '#dashboard?new=cost'"); page.wait_for_selector(".popup .ptab"); page.wait_for_timeout(800)
         tabs = page.evaluate("(() => { const x = document.querySelector('.popup .ph > .ib, .popup .ph .ib').getBoundingClientRect(); return [...document.querySelectorAll('.popup .ptab')].every(t => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && (r.right <= x.left + 1 || r.top >= x.bottom - 1 || r.bottom <= x.top + 1) && r.height >= 44; }); })()")
         pane = page.evaluate("(() => { const p = document.querySelector('.pane-in'); return !p || parseFloat(getComputedStyle(p).paddingRight) >= 10 && p.getBoundingClientRect().right <= innerWidth; })()")
-        check(f"Phones: 44 px to tap on the side panel, setup lists, New cost and Fab groups' search; text 12 px or more; About folds on the Fab library and Purchase files, Pilot's note inside it; the purchase history's pages light Purchases (package D); Create cost's tabs all in view beside the close, its form's edge shown ({device})",
-              all(small_lib) and all(small_groups) and note >= 12 and all(folds.values()) and all(lit.values()) and pilot and tiny == 0 and tabs and pane and not page.errors,
-              f"lib {small_lib} note {note} groups {small_groups} folds {folds} lit {lit} pilot {pilot} tiny {tiny} tabs {tabs} pane {pane} {page.errors[:3]}")
+        check(f"Phones: 44 px to tap on the side panel, New cost and Fab groups' search; text 12 px or more; About folds on the Fab library and Purchase files, Pilot's note inside it; the purchase history's pages light Purchases (package D); Create cost's tabs all in view beside the close, its form's edge shown ({device})",
+              all(small_lib) and all(small_groups) and all(folds.values()) and all(lit.values()) and pilot and tiny == 0 and tabs and pane and not page.errors,
+              f"rail {small_lib} groups {small_groups} folds {folds} lit {lit} pilot {pilot} tiny {tiny} tabs {tabs} pane {pane} {page.errors[:3]}")
         # the second cold review (6a8c1a2): grids say there is more, Fab groups lights Settings, no rail tooltip left over a
         # card, 44 px on the crumb's home, Right cost's title, pickers and sliders, the chart's counts 12 px, the sheet's
         # links in columns on a phone on its side and the dimmed edge closing it
@@ -753,8 +752,8 @@ def signed_out(browser, p, app, check):
 
 def package_d(browser, p, app, check):
     """Package D (30 Nov 2026), from the cold reviews of 30 Nov: the side panel's menu entries (Purchases with the purchase
-    history; Yarn forecast, Budget and Exchange rates under Prices; the setup lists kept in a browser hidden until an admin
-    shows them) and the item lit on every page; Create cost's messages for figures out of range, the cost waiting until
+    history; Yarn forecast, Budget and Exchange rates under Prices; no setup lists kept in a browser:
+    deleted on 1 Dec 2026) and the item lit on every page; Create cost's messages for figures out of range, the cost waiting until
     they are put right; one quantity control said plainly; Purchase lines opening on the lines that count with "All lines"
     one click away; one style of figures and dates (en-IN, a true minus, "23 Nov 2026"); method folded under a one-line
     lead; the Dashboard's labels at 4.5:1; the crumbs; an empty Budget asked for without a refusal in the console."""
@@ -780,28 +779,29 @@ def package_d(browser, p, app, check):
     page.click('.rail .item[data-id="purchases"]'); page.wait_for_timeout(200)
     page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(300)
     prices = links()
-    page.click("#flyout .lnk >> text=Show unused setup lists"); page.wait_for_timeout(300)
-    shown = links()
-    page.click("#flyout .lnk >> text=Hide unused setup lists"); page.wait_for_timeout(300)
-    hidden_again = links()
     page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(200)
     page.click("#avatar"); page.wait_for_timeout(300)
     account = links()
     acc_order = [x for x in account if x in ("Purchase files", "Purchase lines", "Fab library", "Fab groups")]
     page.click("#avatar"); page.wait_for_timeout(200)
-    UNUSED = ["Rating scale types", "Rating scales", "Cost sheet types", "Material cost configuration", "Seasonal exchange rates", "Payment terms", "Delivery terms", "Sample type"]
+    # the eight setup lists kept in a browser were deleted on 1 Dec 2026 (the costing never read them): none offered, and
+    # an old address of one opens the Dashboard
+    GONE = ["Rating scale types", "Rating scales", "Cost sheet types", "Material cost configuration", "Seasonal exchange rates", "Payment terms", "Delivery terms", "Sample type",
+            "Show unused setup lists", "Hide unused setup lists"]
+    page.evaluate("location.hash = '#lib/Payment terms'"); page.wait_for_timeout(900)
+    old_lib = page.url.split("#")[1]
     check("Package D: the rail has Purchases (Purchase files, Purchase lines, Fab library, Fab groups); Prices offers Yarn forecast, Budget and Exchange rates; "
-          "the setup lists kept in a browser are hidden until an admin shows them; the account menu keeps the purchase history",
+          "no setup lists kept in a browser (deleted), an old address of one opens the Dashboard; the account menu keeps the purchase history",
           rail == ["home", "costs", "prices", "purchases"] and purch == ["Purchase files", "Purchase lines", "Fab library", "Fab groups"]
-          and all(x in prices for x in ("Yarn forecast", "Budget", "Exchange rates", "Yarn prices", "Rate tables")) and not any(x in prices for x in UNUSED)
-          and all(x in shown for x in UNUSED) and not any(x in hidden_again for x in UNUSED) and acc_order == purch and purch_title == "Purchases" and not page.errors,
-          f"rail {rail} purchases {purch} prices {prices} shown {len(shown)} account {account} {page.errors[:3]}")
+          and all(x in prices for x in ("Yarn forecast", "Budget", "Exchange rates", "Yarn prices", "Rate tables")) and not any(x in prices + account for x in GONE)
+          and old_lib == "dashboard" and acc_order == purch and purch_title == "Purchases" and not page.errors,
+          f"rail {rail} purchases {purch} prices {prices} old address {old_lib} account {account} {page.errors[:3]}")
     lit, crumbs = {}, {}
-    for addr in ("dashboard", "pilot", "rightcost", "yarn", "forecast", "budget", "fx", "lib/Payment terms", "groups", "group/" + app.rich_group, "purchase-files", "purchase-lines", "fab-library", "users"):
+    for addr in ("dashboard", "pilot", "rightcost", "yarn", "forecast", "budget", "fx", "groups", "group/" + app.rich_group, "purchase-files", "purchase-lines", "fab-library", "users"):
         page.evaluate(f"location.hash = {json.dumps('#' + addr)}"); page.wait_for_timeout(900)
         lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join()")
         crumbs[addr] = page.evaluate("(document.querySelector('.main .crumb') || {}).textContent || ''").replace(" ", " ").strip()
-    want = {"dashboard": "home", "pilot": "home", "rightcost": "costs", "yarn": "prices", "forecast": "prices", "budget": "prices", "fx": "prices", "lib/Payment terms": "prices",
+    want = {"dashboard": "home", "pilot": "home", "rightcost": "costs", "yarn": "prices", "forecast": "prices", "budget": "prices", "fx": "prices",
             "groups": "purchases", "group/" + app.rich_group: "purchases", "purchase-files": "purchases", "purchase-lines": "purchases", "fab-library": "purchases", "users": ""}
     check("Package D: the rail lights the right item on every page (the purchase history lights Purchases; Users and roles none); "
           "the crumbs say where a page is (Dashboard: no \"Home › Dashboard\"; Purchase files: Purchases › Purchase files)",
@@ -1531,7 +1531,7 @@ def block_labels(data, check):
         po = next((r for r in rows_ if r["source"] == "Purchase orders" and r.get("fab_group")), rows_[0])
         mill = next(r["mill"] for r in rows_ if r.get("mill") and r.get("supplier"))
         fill = {"<a fabric>": urllib.parse.quote(f"{po['source']}|{po.get('id') or po['code']}", safe=""), "<a mill>": urllib.parse.quote(mill, safe=""),
-                "<a Fab group>": urllib.parse.quote(po.get("fab_group") or "", safe=""), "<a setup list>": "Payment terms"}
+                "<a Fab group>": urllib.parse.quote(po.get("fab_group") or "", safe="")}
         labels = "() => [...document.querySelectorAll('.rp-block')].map(e => [e.dataset.block, e.parentElement.id || e.parentElement.className])"
         with sync_playwright() as p:
             browser = p.chromium.launch()
@@ -1840,11 +1840,6 @@ def main():
                     page.wait_for_selector(".dhead h1")
                     wide = page.evaluate(SIDEWAYS, ".main")
                     check(f"A fabric's page opens ({look})", not page.errors and page.locator(".main .tabs .tab").count() == 4 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
-                    page.context.close()
-                    page = tab(theme, size)
-                    open_at(page, "lib/Payment terms", None)
-                    page.wait_for_selector(".main .title")
-                    check(f"A setup list opens ({look})", not page.errors and page.inner_text(".main .title") == "Payment terms", str(page.errors[:3]))
                     page.context.close()
 
                     # stage 2 (web/purchases.js), in the shell with no frame: a Fab group opened from Right cost's Fab group column,
@@ -3252,7 +3247,7 @@ def main():
 
                 # every address the shell has: how to reach it, and what shows once it has drawn
                 addresses = [(a, a, ".pgbox > .pg") for a, _ in PAGES] + [("rightcost", "rightcost", ".grid tbody tr td .code"),
-                             ("item", where["item"], ".dhead h1"), ("supplier", where["supplier"], ".dhead h1"), (None, "lib/Payment terms", ".main .title"),
+                             ("item", where["item"], ".dhead h1"), ("supplier", where["supplier"], ".dhead h1"),
                              ("users", "users", ".main .ua-card"), ("group", where["group"], ".main .dhead h1"), ("groups", "groups", ".main .toolbar"),
                              ("purchase-files", "purchase-files", ".main .stiles"), ("fab-library", "fab-library", ".main .rp-lib .stiles"),
                              ("purchase-lines", "purchase-lines", ".main .plfilters")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]

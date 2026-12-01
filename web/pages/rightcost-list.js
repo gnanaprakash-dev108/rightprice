@@ -283,7 +283,7 @@ async function loadItems() {
         if (moved.changed.length || moved.kept.length) toast(`Status and remarks kept in this browser: ${moved.changed.length} moved to the server` + (moved.kept.length ? `; ${moved.kept.length} not moved, as the server already had a value for those fabrics (this browser's copy is kept)` : ""), !moved.kept.length);
       }
     }
-    if (was !== JSON.stringify(state.edits) && !state.frame && !state.library && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
+    if (was !== JSON.stringify(state.edits) && !state.frame && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
   } catch (e) { /* the next opening will try again */ }
 }
 function bulkEdit(picked) {
