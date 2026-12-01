@@ -68,16 +68,19 @@ def _where(f, types):
     if code:
         sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE code = %s OR code = %s)")
         args += [code, code.upper()]
+    # what counts is what Purchase files counts (data_purchases.counts "lines"): not removed, not a letter of intent (ZLOI),
+    # not a price held to check in SAP (package D: the two pages said 23,778 and 15,677 for the same words)
     cnt = f.get("counts")
     if cnt == "counts":
-        sql.append("l.removed_upload_id IS NULL")
+        sql.append(f"(l.removed_upload_id IS NULL AND {dp._NOT_OUTLIER})")
     elif cnt == "apart":
-        sql.append("l.removed_upload_id IS NOT NULL")
+        sql.append(f"NOT (l.removed_upload_id IS NULL AND {dp._NOT_OUTLIER})")
     return " AND ".join(sql), args
 
 
 COLS = ("l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_po, l.unit, l.price_po, l.currency, l.qty_m, l.price, l.not_counted, "
-        "l.removed_upload_id, l.removed_why, l.deletion, l.fabric_id, l.mill_id")
+        "l.removed_upload_id, l.removed_why, l.deletion, l.fabric_id, l.mill_id, "
+        f"CASE WHEN {dp._OUTLIER} THEN 1 ELSE 0 END AS zloi, CASE WHEN {dp._HELD} THEN 1 ELSE 0 END AS held")
 
 
 def _rows(c, where, args, limit=None, offset=0, after=None):
@@ -120,7 +123,9 @@ def _shape(rows, fabs, mills, types, rates, groups):
                     "qty": None if qty_po is None else round(float(qty_po), 3), "unit": r["unit"] or "", "price": None if price_po is None else round(float(price_po), 4),
                     "currency": cur or "", "rate": None if cur in ("", "INR") else rate, "rate_why": None if rate is not None or cur in ("", "INR") else why,
                     "price_rs": rs, "value_rs": None if rs is None or qty_po is None else round(rs * float(qty_po), 2),
-                    "counts": r["removed_upload_id"] is None, "why": None if r["removed_upload_id"] is None else (r["not_counted"] or (r["removed_why"] or "").split(": ", 1)[-1]),
+                    "counts": r["removed_upload_id"] is None and not r["zloi"] and not r["held"],
+                    "why": (r["not_counted"] or (r["removed_why"] or "").split(": ", 1)[-1]) if r["removed_upload_id"] is not None
+                    else "letter of intent (ZLOI): kept apart" if r["zloi"] else "price held to check in SAP" if r["held"] else None,
                     "deletion": r["deletion"] or "", "group": g["code"] if g else None,
                     "construction": purchases_construction(spec)})
     return out
@@ -180,7 +185,7 @@ def listing(params):
     shaped = _shape(rows, fabs, mills, types, rates, groups)
     return {"rows": shaped, "total": total, "page": page, "size": size, "pages": max(1, -(-total // size)), "filters": {k: p.get(k) for k in FILTERS if p.get(k)},
             "facets": facets(), "excel_max": EXCEL_MAX,
-            "note": "Only domestic bulk orders per metre count in prices, ranges and verdicts; ZLOI is kept apart; imports are shown in rupees on "
+            "note": "Only domestic bulk orders per metre count in prices, ranges and verdicts; letters of intent (ZLOI) are kept apart; imports are shown in rupees on "
                     "their month's exchange rate (blank, with why, where none is entered); lines per kg have their own per-kg figures."}
 
 

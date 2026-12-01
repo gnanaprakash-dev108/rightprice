@@ -32,6 +32,17 @@
 /* ---------- the About and Filters folds (web/pages/common.js, web/purchases.js): shown only on a phone */
 .about-btn, .fold-btn { display: none; }
 
+/* ---------- "How this is worked out" (package D): a page's or a panel's method, folded under its one-line lead, on
+   every screen (RP.kit.how, RPPhone.how) */
+.howfold { margin: 6px 0 0; color: var(--muted, var(--text2)); font-size: 13px; }
+.howfold > summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 600; color: var(--accent, var(--text)); list-style: none; }
+.howfold > summary::-webkit-details-marker { display: none; }
+.howfold > summary::before { content: "▸"; font-size: 11px; }
+.howfold[open] > summary::before { content: "▾"; }
+.howfold > p, .howfold > ul { margin: 6px 0 0; max-width: 95ch; }
+.leadbox > p.lead { margin: 0; }
+.pg .sub.leadbox { margin-bottom: 20px; }
+
 /* ---------- Create cost's "See the cost" (web/pages/cost.js): on a phone only, and not once the cost is in view */
 .pg .seecost, .pg .seecost.near { display: none; }
 
@@ -309,3 +320,11 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 @keyframes sheetup { from { transform: translateY(40px); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .flyout, .bsheet, .drawer { animation: none !important; } }
 @media print { .offbar, .about-btn, .fold-btn, .seecost, .tabpick { display: none !important; } .about-txt, .fold-body { display: block !important; } }
+
+/* package D: with the fourth rail item (Purchases) the folded rail of a phone on its side (under 500 px high) keeps every
+   item and the avatar inside the screen: its head and the gaps between items a little tighter, each item still 44 px */
+@media (max-height: 499.98px) {
+  .rail .rhead { gap: 4px; margin-bottom: 4px; }
+  .rail .grp { gap: 2px; }
+  .rail .grp.bottom { padding-top: 6px; }
+}

@@ -236,7 +236,7 @@ def brief(res, m, quantity=None, notes=(), sel=None):
             ask_first = True            # the advice could change: Right cost's trust flag says so on the row
             caveats.append(f"A placeholder rate is used for {', '.join(res['placeholders'])}; {ph_share:.1%} of the price rests on it. "
                            f"If it were off by half the should-cost would move by up to Rs {swing:,.2f}, and this quote is only "
-                           f"Rs {edge:,.2f} from the edge of the usual range, so the advice could change: ask for the mill's charge for it first.")
+                           f"Rs {edge:,.2f} from the edge of the range against should-cost, so the advice could change: ask for the mill's charge for it first.")
         else:
             caveats.append(f"A placeholder rate is used for {', '.join(res['placeholders'])}, but only {ph_share:.1%} of the price rests on it: "
                            f"even if it were off by half, the should-cost would move by up to Rs {swing:,.2f}, which would not change the advice.")
@@ -309,7 +309,13 @@ def meta():
         "tables": rates.TABLES,
         "small_lot_bands": m["Quantity_Terms"][m["Quantity_Terms"]["Small-lot upcharge %"] > 0]["Quantity band"].tolist(),
         "placeholders": placeholder_count(m),
+        **_choices_for_meta(),          # UI package D: weave merges, weaves not offered, Create cost's limits (rules/choices.py)
     }
+
+
+def _choices_for_meta():
+    from rules import choices
+    return choices.for_meta()
 
 
 def _quantity_or_400(v):
