@@ -247,6 +247,17 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .drawer { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: min(88vh, calc(100vh - 24px)); height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 24px)); z-index: 61; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px); animation: sheetup .2s ease-out; }
   .drawer .hd { min-height: 52px; font-size: 17px; }
+  /* the Filters sheet's controls: 44 px (package E follow-up), the search boxes at 16 px so the phone does not zoom */
+  .drawer .hd .ib { width: 44px; height: 44px; }
+  .drawer .ft .btn { min-height: 44px; }
+  .drawer .fs input, .attr .vals input[type=text], .attr .vals input[type=number], .attr .vals input[type=date] { min-height: 44px; font-size: 16px; }
+  .drawer .switch { min-height: 44px; }
+  /* the list's chips: the ✕ of an applied filter and "Save this search" 44 px to tap, the chip the same to see */
+  .chips .chip > button { min-width: 44px; min-height: 44px; margin: -12px -10px -12px -8px; display: inline-grid; place-items: center; }
+  .chips .chiplink { min-height: 44px; }
+  /* the table on a phone: the code whole (package A's frozen column is just wide enough), the sort marks 12 px */
+  .grid td .code, .gridhead td .code { text-overflow: clip; }
+  .grid th .mark { font-size: 12px; }
 
   /* text: nothing to read under 12 px */
   .grid th, .pg th { font-size: 12px; }
