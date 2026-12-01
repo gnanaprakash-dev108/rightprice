@@ -9,6 +9,7 @@
   const { h, fmt, day, getJSON, postJSON, toast, dataTable, pageHead, can } = RP.kit;
 
   RP.page("freight", { title: "Freight rates", section: "Prices" }, async (arg, ctx) => {
+    // (phones: the boxes 44 px tall, web/rightcost.css .freight-lanes)
     let d;
     try { d = await getJSON("/api/freight-rates"); }
     catch (e) { return [...pageHead("Freight rates", "Freight by lane, in rupees a kilo."), h("div", { class: "notice" }, e.message)]; }
@@ -16,14 +17,17 @@
     const set = d.lanes.filter(x => x.rate !== null && x.rate !== undefined).length;
     const rateBox = x => {
       const inp = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", style: "width:90px", "aria-label": `Rs per kg, ${x.mill} to ${x.plant}`, value: x.rate ?? "" });
+      // the day it holds from: blank is today; a lane's first rate also covers the invoices before it (GP, 2 Dec 2026)
+      const from = h("input", { type: "date", style: "width:140px", "aria-label": `Valid from (blank: today), ${x.mill} to ${x.plant}`, title: "Valid from (blank: today)" });
       const go = h("button", { type: "button", class: "btn small", onclick: async () => {
+        if (inp.value === "") { toast("Type the rate in Rs a kg (0 is a rate: no freight on this lane)", false); return; }
         try {
-          const r = await postJSON("/api/freight-rates", { supplier_code: x.supplier_code, mill_group: x.mill_group, location: x.location, plant: x.plant, rs_per_kg: inp.value });
+          const r = await postJSON("/api/freight-rates", { supplier_code: x.supplier_code, mill_group: x.mill_group, location: x.location, plant: x.plant, rs_per_kg: inp.value, valid_from: from.value });
           if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
-          toast(`Freight Rs ${fmt(+inp.value, 2)} a kg from ${x.mill} to ${x.plant}, from today: every comparison of its prices paid follows`); ctx.reload();
+          toast(`Freight Rs ${fmt(+inp.value, 2)} a kg from ${x.mill} to ${x.plant}, from ${from.value ? day(from.value) : "today"}: every comparison of its prices paid follows`); ctx.reload();
         } catch (e) { toast(e.message, false); }
       } }, "Save");
-      return h("span", { class: "nw" }, inp, " ", go);
+      return h("span", { class: "nw" }, inp, " ", from, " ", go);
     };
     const locBox = x => {
       if (!x.supplier_code) return x.location || "";
@@ -34,12 +38,17 @@
       } }, "Save"));
     };
     // the standard list's look (a table in its own scrolling box); a row's boxes for an editor
-    const heads = ["Mill", "Supplier code", "Factory location", "Receiving plant", "Lines", "Metres", "Last ordered", "Rs per kg in force", "From", "Found by", ...(edit ? ["New rate (from today)"] : [])];
-    const num = new Set([4, 5, 7]);
+    // the rate and its box first (never cut off at the right edge), then the lane's purchases; a plant named "Plant F012", so
+    // it is never taken for a Fab group code (the cold review of 2 Dec 2026)
+    const per = d.period ? `${day(d.period.from)} to ${day(d.period.to)}` : "the last 12 months";
+    const heads = ["Mill", "Supplier code", "Receiving plant", "Rs per kg in force", ...(edit ? ["New rate: Rs a kg, valid from (blank: today)"] : []), "From", "Found by", "Factory location",
+      `Lines, ${per}`, `Metres, ${per}`, "Last ordered"];
+    const off = edit ? 1 : 0, num = new Set([3, 8 + off, 9 + off]);
     const lanes = d.lanes.length ? h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Freight lanes seen in the bulk purchases" },
       h("table", { class: "freight-lanes" }, h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: num.has(i) ? "n" : null }, t)))),
-        h("tbody", {}, d.lanes.map(x => h("tr", {}, [x.mill, x.supplier_code, edit ? locBox(x) : x.location, x.plant || "(not known)", fmt(x.lines, 0), fmt(x.metres, 0), day(x.last),
-          x.rate === null || x.rate === undefined ? "not set" : fmt(x.rate, 2), x.valid_from ? day(x.valid_from) : "", x.how || "", ...(edit ? [x.plant ? rateBox(x) : ""] : [])]
+        h("tbody", {}, d.lanes.map(x => h("tr", {}, [x.mill, x.supplier_code, x.plant ? "Plant " + x.plant : "(not known)",
+          x.rate === null || x.rate === undefined ? "not set" : fmt(x.rate, 2), ...(edit ? [x.plant ? rateBox(x) : ""] : []), x.valid_from ? day(x.valid_from) : "", x.how || "",
+          edit ? locBox(x) : x.location, fmt(x.lines, 0), fmt(x.metres, 0), day(x.last)]
           .map((v, i) => h("td", { class: num.has(i) ? "n" : null }, v)))))))
       : h("p", { class: "empty" }, "No bulk purchase is in the history yet: its lanes show here once a purchase file is read.");
     const upload = () => {
@@ -57,13 +66,14 @@
           if (!b.rejected.length) ctx.reload();
         } catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
       } }, h("h3", {}, "Fill the template in Excel and bring it back"),
-        h("p", { class: "sub" }, "The template lists every lane seen in the bulk purchases, Rs per kg blank. Fill Rs per kg (0 or more) and the day it holds from (blank: today); add a row for another factory location of a supplier code, or clear the code to give a whole mill group's rate. Each row is checked: a number of 0 or more, a lane of the purchases, a date; the others are listed."),
+        h("p", { class: "sub" }, "The template lists every lane seen in the bulk purchases, Rs per kg blank. Fill Rs per kg (0 or more; 0 is a rate) and the day it holds from (blank: today; a lane's first rate also covers the invoices before it); add a row for another factory location of a supplier code, or clear the code to give a whole mill group's rate. Each row is checked: a number of 0 or more, a lane of the purchases, a date; the others are listed."),
         h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end" },
           h("a", { class: "btn line", href: "/api/freight-rates/template", download: "" }, "Download the template (Excel)"), input, h("button", { class: "btn primary", type: "submit" }, "Bring in the rates")), msg);
     };
-    return [...pageHead("Freight rates", `Prices paid include freight and exclude GST: each is set against should-cost plus its lane's freight. ${set} of ${d.lanes.length} lanes have a rate.`,
-        d.rule),
-      h("div", { class: d.set ? "notice info" : "notice warn" }, d.words),
+    return [...pageHead("Freight rates", `${set} of ${d.lanes.length} lanes have a rate.`, d.rule),
+      // said once: the basis, and how a rate a kilo becomes rupees a metre
+      h("div", { class: d.set ? "notice info" : "notice warn" }, d.set ? d.words : "No lane has a rate yet: enter Rs a kg below (or fill the template). Until then every comparison of a price paid says the difference includes freight.",
+        h("div", { class: "sub", style: "margin-top:6px" }, "Prices paid include freight and exclude GST. A rate is in rupees a kilo; a fabric's freight a metre is that rate times its kilos a metre (GSM × finished width in metres ÷ 1000): 0.133 kg/m × Rs 6.00/kg = Rs 0.80/m, its own line of the cost break-up. A lane's first rate also covers the invoices before it.")),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Lanes of the bulk purchases"), h("span", { class: "sub" }, "mill factory to receiving plant; the rate in force today")), lanes),
       edit ? upload() : h("p", { class: "sub" }, "A rates editor or an admin enters the rates."),
       d.rates.length ? h("details", { class: "card" }, h("summary", {}, `Every rate entered (${d.rates.length}), newest first: none is ever overwritten`),

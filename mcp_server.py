@@ -101,7 +101,7 @@ NOT_MIRRORED = {
                             "(GP, 28 Nov 2026): a person does it on the screen (Prices > Bring in prices)",
     "POST /api/freight-rates/upload": "the freight template filled in Excel, a file for the screen (Prices > Freight rates); set_freight_rate "
                                       "enters the same rates one by one",
-    "GET /api/purchases/purge/backup/{backup_id}": "the Excel backup of the purchase lines deleted for good, a file for GP to download; "
+    "GET /api/purchases/purge/backup/{backup_id}": "the backup (a .zip of CSV files) of the rows deleted for good, a file for GP to download; "
                                                     "purge_other_series answers with its address",
 }
 
@@ -1409,18 +1409,20 @@ def samples_vs_bulk(group: str = "", mill: str = "") -> dict:
 @tool(mirrors="GET /api/purchases/purge")
 def purge_other_series_dry_run() -> dict:
     """The dry run of deleting the purchase lines of the series not kept (GP, 1 Dec 2026: only bulk 331/M33, sample 321/M70
-    and return to supplier 930 are kept): how many lines would go, per series (the order number's start) and per table
-    (lines, disagreements, mills no kept line names), and the backups taken so far. Changes nothing."""
+    and return to supplier 930 are kept): how many lines would go, per series (the order number's start), the mills left
+    with no line, the backups taken so far, and `plan`: the fingerprint purge_other_series must be given. Changes nothing."""
     return _purch()[0].purge_plan()
 
 
 @tool(mirrors="POST /api/purchases/purge", writes=True)
-def purge_other_series(confirm: str = "") -> dict:
-    """Delete FOR GOOD every purchase line of a series not kept (GP's explicit instruction, 1 Dec 2026), after writing them
-    into an Excel backup kept in the database (its download address is in the answer: /api/purchases/purge/backup/<id>,
-    for GP). Without confirm="DELETE" this is the dry run. THIS REMOVES PURCHASE LINES EVERYONE SEES AND CANNOT BE UNDONE (only
-    the backup holds the lines); run the dry run first and have the person confirm. Recorded as "AI assistant"."""
-    return dict(_purch()[0].purge_other_series({"confirm": confirm}, who=ASSISTANT), recorded_as=ASSISTANT)
+def purge_other_series(plan: str = "", confirm: str = "") -> dict:
+    """Delete FOR GOOD every purchase line of a series not kept (GP's explicit instruction, 1 Dec 2026), and the mills left
+    with no line, after writing every deleted row (all its columns) into a backup kept in the database (its download address
+    is in the answer: /api/purchases/purge/backup/<id>, for GP). Two steps: run purge_other_series_dry_run, show the person
+    what goes, then call this with its `plan` and confirm="DELETE"; a plan that no longer matches is refused. Fabric codes
+    and Fab groups stay. THIS REMOVES PURCHASE LINES EVERYONE SEES AND CANNOT BE UNDONE (only the backup holds them); the
+    person must confirm. Recorded as "AI assistant"."""
+    return dict(_purch()[0].purge_other_series({"plan": plan, "confirm": confirm}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
 @tool(mirrors="GET /api/purchases/plm-missing")
@@ -1516,7 +1518,7 @@ def fab_library_upload_status(upload_id: int) -> dict:
 @tool(mirrors="POST /api/fab-library/upload", writes=True)
 def upload_fab_library(file_base64: str, file_name: str) -> dict:
     """Upload the PLM fabric code list to the Fab library, as the Fab library page does: a .csv with the 26 columns
-    plm_extract.py keeps, a .zip holding that one .csv (send the .zip: the full list is about 4 MB zipped, and a file sent
+    of the PLM extract, a .zip holding that one .csv (send the .zip: the full list is about 4 MB zipped, and a file sent
     here may be at most 25 MB), or an .xlsx; sent as base64 with its name, read in the background
     (fab_library_upload_status says where it stands). THIS CHANGES THE SPECIFICATIONS EVERYONE SEES: from then on the
     purchase history takes every code's PLM specification from the library; codes whose specification changed are moved to

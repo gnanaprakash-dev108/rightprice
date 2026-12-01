@@ -72,7 +72,6 @@ LEFT_OUT = {
     "blended yarn": "Cotton/viscose 52/48: no such yarn in the yarn master",
     "linen yarn": "Linen not matching a yarn of the master in fibre, blend, count, kind and spinner (44 lea, or another kind)",
 }
-PO_FILE = paths.find("Fabric _ 3Months_4746.xlsx")
 
 
 def _has_gst(row):
@@ -160,27 +159,6 @@ def month_figure(prices):
 
 
 # ------------------------------------------------------------------ the purchase orders' months
-def po_lines():
-    """The purchase-order lines the pilot was costed from, by fabric code and month: metres and value. Read from the
-    purchase file (the same lines pilot.build_inputs keeps, ZLOI included as the pilot had them): tools/calibrate_splits.py's
-    test of the pilot splits on these. Right cost's order months come from ordered_lines() instead."""
-    if not os.path.exists(PO_FILE):
-        return None
-
-    def load():
-        po = pd.read_excel(PO_FILE, usecols=["Purchasing Document", "Document Date", "Material", "Purchasing Doc. Type",
-                                             "Order Quantity", "Order Unit", "Net Price", "Currency", "Deletion Indicator"])
-        po = po[po["Purchasing Document"].notna()]
-        b = po[po["Purchasing Doc. Type"].isin(["BO", "ZLOI", "BF"]) & (po["Net Price"] > 0) & po["Deletion Indicator"].isna()
-               & (po["Currency"] == "INR") & (po["Order Unit"] == "M")].copy()
-        b["Material"] = b["Material"].astype(str).str.strip()
-        b["month"] = pd.to_datetime(b["Document Date"], errors="coerce").dt.strftime("%Y-%m")
-        b["value"] = b["Net Price"] * b["Order Quantity"]
-        b = b.dropna(subset=["month"])
-        return b.groupby(["Material", "month"]).agg(qty=("Order Quantity", "sum"), value=("value", "sum")).reset_index()
-    return common.cached(PO_FILE + "#lines", load)
-
-
 def month_of(lines):
     """One fabric code's order month from its order lines ((date 'YYYY-MM-DD', metres), ZLOI already left out): the
     month holding most of its metres (the earlier on a tie, said so), with every month it was ordered in; None when no
@@ -236,25 +214,6 @@ def ordered_lines():
 def order_months():
     """Each fabric code's order month (month_of), from ordered_lines(): ZLOI orders count in no month."""
     return _ordered()[1]
-
-
-def pilot_order_months():
-    """The order months tools/calibrate_splits.py splits the pilot on, from po_lines() (ZLOI included, as the pilot had them),
-    worked out as stage 5 first did, so its test reads the same."""
-    g = po_lines()
-    if g is None:
-        return {}
-
-    def load():
-        out = {}
-        for code, d in g.groupby("Material"):
-            d = d.sort_values(["qty", "month"], ascending=[False, True])
-            total = float(d["qty"].sum())
-            out[str(code)] = {"month": d["month"].iloc[0], "months": sorted(d["month"].tolist()),
-                              "share": float(d["qty"].iloc[0]) / total if total else 1.0,
-                              "tie": len(d) > 1 and float(d["qty"].iloc[0]) == float(d["qty"].iloc[1])}
-        return out
-    return common.cached(PO_FILE + "#months", load)
 
 
 def rates_label(rates):

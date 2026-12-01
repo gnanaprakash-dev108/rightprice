@@ -36,8 +36,12 @@ def set_location(c, code, location, who, at):
         c.run("DELETE FROM supplier_location WHERE supplier_code = %s", (code,))
 
 
-def lanes_bought(c):
-    """Every (supplier as written, receiving plant) of the bulk lines that count: lines, metres, the last order date."""
+def lanes_bought(c, since=None, until=None):
+    """Every (supplier as written, receiving plant) of the bulk lines that count (dated since..until when given: the 12
+    months every page uses): lines, metres, the last order date."""
     import data_purchases as dp
+    when, args = "", ()
+    if since and until:
+        when, args = " AND l.doc_date >= %s AND l.doc_date <= %s", (since, until)
     return c.all("SELECT l.supplier, COALESCE(l.plant, ''), count(*), sum(l.qty_m), max(l.doc_date) FROM purchase_line l "
-                 f"WHERE l.removed_upload_id IS NULL AND l.fabric_id IS NOT NULL AND {dp._NOT_OUTLIER} GROUP BY 1, 2 ORDER BY 1, 2")
+                 f"WHERE l.removed_upload_id IS NULL AND l.fabric_id IS NOT NULL AND {dp._NOT_OUTLIER}{when} GROUP BY 1, 2 ORDER BY 1, 2", args)

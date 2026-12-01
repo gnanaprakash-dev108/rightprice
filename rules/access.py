@@ -108,6 +108,8 @@ PERMISSIONS = [
     ("do:draft", "Draft messages to mills (e-mail and WhatsApp; nothing is sent)", "draft messages to mills", ""),
     ("do:upload_purchases", "Upload purchase-order files, load the one that came with the code, and settle what a file and the purchase "
      "history disagree on (an admin action)", "upload purchase files", ""),
+    ("do:purge_purchases", "Delete for good the purchase lines of the series not kept (after a dry run and a backup; GP, 1 Dec 2026): "
+     "an admin's alone, and only with user roles on", "delete purchase lines for good", ""),
     ("do:merge_groups", "Merge two Fab groups, or undo a merge (an admin action)", "merge Fab groups", ""),
     ("do:upload_fab_library", "Upload the PLM fabric code list to the Fab library (an admin action: the purchase history is grouped and "
      "costed again on it)", "upload the PLM fabric code list", ""),
@@ -118,7 +120,7 @@ PERMISSIONS = [
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
 VERB = {k: verb for k, _, verb, _ in PERMISSIONS}
 ALL = [k for k, _, _, _ in PERMISSIONS]
-FIXED = {"page:users", "do:manage_users"}           # Admin's alone; not given to another role on the admin page
+FIXED = {"page:users", "do:manage_users", "do:purge_purchases"}     # Admin's alone; not given to another role on the admin page
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
@@ -216,8 +218,8 @@ ROUTES = {
     "GET /api/purchases/skipped/{upload_id}": "page:purchase_files",
     "POST /api/purchases/upload": "do:upload_purchases",
     "GET /api/purchases/purge": "page:purchase_files",            # the dry run of deleting the series not kept (GP, 1 Dec 2026): reads only
-    "POST /api/purchases/purge": "do:upload_purchases",
-    "GET /api/purchases/purge/backup/{backup_id}": "do:upload_purchases",
+    "POST /api/purchases/purge": "do:purge_purchases",            # an admin's alone, and refused while user roles are off (server.py)
+    "GET /api/purchases/purge/backup/{backup_id}": "do:purge_purchases",
     "GET /api/purchases/plm-missing": "page:fab_library",          # the purchase codes the Fab library lacks (an Excel for GP)
     "GET /api/purchases/samples": "page:groups",                   # samples against bulk and should-cost (GP, 1 Dec 2026)
     # freight rates by lane (GP, 1 Dec 2026): read with Prices, changed by an admin or a rates editor
@@ -290,7 +292,7 @@ PAGE_USES = {
     "page:users": ["GET /api/users"],
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
     "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history", "GET /api/purchases/samples"],
-    "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}"],
+    "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}", "GET /api/purchases/purge"],
     # the Fab library (web/library.js)
     "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}",
                          "GET /api/purchases/plm-missing"],

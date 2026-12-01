@@ -4,7 +4,8 @@ the receiving plant. The factory is the purchase line's SAP supplier code (the "
 TEXTILES LTD.": most mills have one code per factory) and, where one code serves several factories, a location; the
 receiving plant is the line's SAP Plant.
 
-A line finds its rate in this order, the rate in force on its order date (the latest whose valid_from is on or before it):
+A line finds its rate in this order, the rate in force on its order date (the latest whose valid_from is on or before it;
+a line dated before a lane's first rate takes that first rate: one number a lane covers the invoices before it too):
   1. its supplier code, its location (the supplier code's default location, supplier_location), its plant;
   2. its supplier code, any location, its plant;
   3. its mill group (the mill however written), its plant;
@@ -66,9 +67,16 @@ def held():
 
 
 def _in_force(rows, day):
+    """The rate of these rows (one lane's) for a day: the latest from on or before it; before the first, the first, marked
+    `older` (it covers the invoices before it too, GP 2 Dec 2026). A rate of 0 is a rate (that lane's freight is nothing)."""
+    if not rows:
+        return None
     day = str(day or dt.date.today().isoformat())[:10]
     hit = [r for r in rows if r["valid_from"] <= day]
-    return max(hit, key=lambda r: (r["valid_from"], r["id"])) if hit else None
+    if hit:
+        return max(hit, key=lambda r: (r["valid_from"], r["id"]))
+    first = min(rows, key=lambda r: (r["valid_from"], -r["id"]))
+    return dict(first, older=True)
 
 
 def rate_for(supplier, plant, day, h=None):
@@ -95,15 +103,24 @@ def rate_for(supplier, plant, day, h=None):
 def per_kg_of(lines, h=None):
     """A fabric code's freight a kilo over its lines [(qty, supplier, plant, day)]: the metre-weighted rate, or None when a
     line has none (then its comparison says freight is not set)."""
+    return per_kg_detail(lines, h)[0]
+
+
+def per_kg_detail(lines, h=None):
+    """(the metre-weighted rate a kilo, or None when a line has none; the earliest valid_from of a first rate that covered
+    lines dated before it, or None): what a code's break-up says."""
     h = h or held()
     total = qty_ = 0.0
+    older = None
     for qty, sup, plant, day in lines:
         r = rate_for(sup, plant, day, h)
         if r is None:
-            return None
+            return None, None
+        if r.get("older"):
+            older = min(older or r["valid_from"], r["valid_from"])
         total += float(qty) * r["rs_per_kg"]
         qty_ += float(qty)
-    return round(total / qty_, 4) if qty_ else None
+    return (round(total / qty_, 4) if qty_ else None), older
 
 
 def words():
@@ -119,18 +136,22 @@ def words():
 def page():
     """Every lane seen in the bulk purchases (mill group, supplier code, factory location, receiving plant) with its rate in
     force today and its history; the suppliers' locations; who may change them."""
+    from rules import fab_groups
+    win = fab_groups.default_period()       # the lanes' lines and metres: the 12 months every page uses (as the supplier pages)
     with store.get().tx() as c:
         seen, rates, locs = df_.lanes_bought(c), df_.rates(c), df_.locations(c)
+        inside = {(sup, plant): (n, metres) for sup, plant, n, metres, _ in df_.lanes_bought(c, win[0], win[1])}
     h = held()
     lanes = []
     for sup, plant, n, metres, last in seen:
         code, name, group = split_supplier(sup)
         r = rate_for(sup, plant, None, h)
         lanes.append({"mill": name, "mill_group": group, "supplier_code": code, "location": (locs.get(code) or {}).get("location", ""),
-                      "plant": plant, "lines": n, "metres": round(float(metres or 0)), "last": last, "rate": r and r["rs_per_kg"],
+                      "plant": plant, "lines": inside.get((sup, plant), (0, 0))[0], "metres": round(float(inside.get((sup, plant), (0, 0))[1] or 0)),
+                      "lines_all": n, "last": last, "rate": r and r["rs_per_kg"],
                       "valid_from": r and r["valid_from"], "how": r and r["how"]})
-    lanes.sort(key=lambda x: (-x["metres"], x["mill"], x["plant"]))
-    return {"lanes": lanes, "rates": list(reversed(rates)), "locations": sorted(locs.values(), key=lambda x: x["supplier_code"]),
+    lanes.sort(key=lambda x: (-x["metres"], -x["lines_all"], x["mill"], x["plant"]))
+    return {"lanes": lanes, "rates": list(reversed(rates)), "period": {"from": win[0], "to": win[1]}, "locations": sorted(locs.values(), key=lambda x: x["supplier_code"]),
             "rule": __doc__.split("\n\n")[1], "who_may": "do:edit_rates", **words()}
 
 
@@ -206,7 +227,8 @@ def template():
         pd.DataFrame(rows, columns=TEMPLATE_COLUMNS).to_excel(xw, sheet_name="Freight rates", index=False)
         pd.DataFrame({"How to fill it": [
             "One row per lane: the mill's factory (its SAP supplier code; a factory location where one code serves several) to the receiving plant.",
-            "Fill Rs per kg (0 or more) and the day it holds from (blank: the day of the upload). Leave a row blank to skip it.",
+            "Fill Rs per kg (0 or more: 0 is a rate, no freight on that lane) and the day it holds from (blank: the day of the upload). Leave a row blank to skip it.",
+            "A lane's first rate also covers the invoices dated before it; a later rate takes over from its own day.",
             "Add a row for another factory location of the same supplier code, or clear the supplier code to give a whole mill group's rate.",
             "A rate is never overwritten: an upload adds rates beside the ones before; each purchase takes the rate in force on its order date."]}).to_excel(
             xw, sheet_name="Read me", index=False)

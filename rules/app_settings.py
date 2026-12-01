@@ -5,6 +5,7 @@ table), with who changed it and when. A setting never changed holds its default.
 
 No costing number or rate rests on these: the trust thresholds decide only whether a verdict is shown as Firm or as Tool
 unsure, and so which rupees are counted in the firm totals. (Freight, GP 1 Dec 2026, is a table of rates by lane: rules/freight.py.)"""
+import datetime as dt
 from rules import common
 import store
 
@@ -20,6 +21,15 @@ DEFS = {
                       "the row \"Tool unsure: few purchases behind a large gap\"", "% above should-cost"),
     "trust_gap_purchases": (3, int, 1, 100,
                             "... where the Fab group has fewer than this many purchases in the last 12 months", "purchases"),
+    # the cold review of 2 Dec 2026: "priced well above the group" ignores trivial overages; a bulk price far off its group's
+    # (a typing slip: 88 m at Rs 3,448 a metre) is held apart from the medians and ranges
+    "above_min_pct": (1.0, float, 0.0, 50.0,
+                      "A purchase counts as priced well above its Fab group only when it is at least this far above the top of the "
+                      "group's price range ...", "% above the top of the range"),
+    "above_min_rs": (1.0, float, 0.0, 100.0, "... and at least this many rupees a metre above it", "Rs a metre"),
+    "outlier_far": (3.0, float, 1.5, 20.0,
+                    "A bulk price this many times its Fab group's median, or under its median divided by this, is held apart as "
+                    "implausible (a typing slip): listed, never in a median, a range or a verdict", "times the group's median"),
 }
 BASIS_WORDS = "Prices paid include freight and exclude GST"
 FREIGHT_NOT_SET = "Freight not set: the difference includes freight"
@@ -41,13 +51,25 @@ def kg_per_m(gsm, width_in):
         return None
 
 
-def freight_line(kg_m, per_kg):
-    """The freight in a price paid, a metre, as the cost break-up shows it: {kg_per_m, rate, amount, text}, or None."""
-    if not kg_m or not per_kg:
+def freight_line(kg_m, per_kg, older_from=None):
+    """The freight in a price paid, a metre, as the cost break-up shows it: {kg_per_m, rate, amount, text, older_from}, or
+    None while no rate is set (a rate of 0 is a rate: Rs 0.00). older_from: the day of a lane's first rate that also covers
+    invoices before it (GP, 2 Dec 2026), said in the line."""
+    if per_kg is None or kg_m is None:
         return None
     amount = round(kg_m * per_kg, 2)
-    return {"kg_per_m": round(kg_m, 3), "rate": per_kg, "amount": amount,
-            "text": f"Freight: {kg_m:.3f} kg/m \u00d7 Rs {per_kg:,.2f}/kg = Rs {amount:,.2f}/m"}
+    old = f" (rate from {_day(older_from)}, used for older invoices)" if older_from else ""
+    return {"kg_per_m": round(kg_m, 3), "rate": per_kg, "amount": amount, "older_from": older_from,
+            "text": f"Freight: {kg_m:.3f} kg/m \u00d7 Rs {per_kg:,.2f}/kg = Rs {amount:,.2f}/m{old}"}
+
+
+def _day(iso):
+    """'2026-04-01' -> '1 Apr 2026', as the pages write a day."""
+    try:
+        d = dt.date.fromisoformat(str(iso)[:10])
+        return f"{d.day} {d:%b %Y}"
+    except ValueError:
+        return str(iso)
 DEFAULTS = {k: d[0] for k, d in DEFS.items()}
 WHO_MAY = "do:edit_rates"       # an admin or a rates editor (rules/access.py)
 

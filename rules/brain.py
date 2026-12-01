@@ -101,7 +101,7 @@ def dated_fp(table):
 def inputs():
     """What the costings rest on now, cheaply (versions and fingerprints only): the purchase history (lines, choices,
     groups), today's rates, the dated yarn rates, the rate master's lists and the period (the last 12 months)."""
-    from rules import app_settings, fab_groups, purchases
+    from rules import fab_groups, purchases
     st = store.get()
     from rules import freight
     return json.dumps([st.version(dp.KIND), common.rates_key(), data_dated.version(), purchases.lists_fingerprint(),
@@ -200,6 +200,16 @@ def ensure(reason=None):
             t.start()
 
 
+def stop_stale_runs():
+    """At start: runs a restart cut short (no sign of life for a minute) say so, 'stopped', not 'working' for ever; the next
+    run carries on from their work. How many."""
+    try:
+        with store.get().tx(write=dpc.STATUS) as c:
+            return dpc.stop_stale(c, (dt.datetime.now() - dt.timedelta(seconds=max(4 * BEAT, 60))).isoformat(timespec="seconds"), _now())
+    except Exception:
+        return 0
+
+
 def watch():
     """At start: a run now (it carries on where a restart left it), and a look every WATCH seconds for a change made
     elsewhere (another process, the 12 months moving on at midnight)."""
@@ -213,6 +223,7 @@ def watch():
     with _lock:
         if _job["watch"] is not None:
             return
+        stop_stale_runs()
         _job["watch"] = threading.Thread(target=loop, daemon=True, name="rightprice-brain-watch")
         _job["watch"].start()
 
@@ -319,9 +330,10 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
                "basis": basis, "problems": [] if on else (problems or ["no costing choices"]), "sel": sel, "om": om}
         row["older"] = len(by[code]) - len(inside)
         # its freight a kilo (GP, 1 Dec 2026): each line's lane (supplier code and location, or mill group, to its plant) on its date
-        row["freight_kg"] = freight.per_kg_of([(x[4], x[3], x[6], x[2]) for x in inside], fh) if inside else None
+        # (a line before its lane's first rate takes that first rate: freight_from says from when, GP 2 Dec 2026)
+        row["freight_kg"], row["freight_from"] = freight.per_kg_detail([(x[4], x[3], x[6], x[2]) for x in inside], fh) if inside else (None, None)
         row["code_basis"] = _sha([basis, f.get("spec_sha"), price, metres, n, sup, row["description"], row["problems"], om, row["older"], win,
-                                  row["freight_kg"]])
+                                  row["freight_kg"], row["freight_from"]])
         want[code] = row
     note(force=True, codes=len(codes), costs_total=len({r["basis"] for r in want.values() if r["basis"]}), costs_new=len(todo), costs_done=0,
          step=f"Costing {common.inr(len(todo))} constructions (of {common.inr(len(codes))} fabric codes bought)")
@@ -355,7 +367,7 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
             r = want[code]
             spec = json.loads(specs[code]) if specs.get(code) else None
             s = fab_groups.short_spec(spec) if spec else {}
-            extra = {"om": r["om"], "older": r["older"], "period": fab_groups.period()["label"], "freight_kg": r["freight_kg"], "plm_pattern": (s.get("pattern_name") or "").strip() or None,
+            extra = {"om": r["om"], "older": r["older"], "period": fab_groups.period()["label"], "freight_kg": r["freight_kg"], "freight_from": r["freight_from"], "plm_pattern": (s.get("pattern_name") or "").strip() or None,
                      "route_note": pilot.route_note(s, r["sel"]) if spec and r["sel"] else None,
                      "spec_columns": purchases._spec_columns(spec) if r["basis"] is None else None}
             rows.append(dict(r, extra=extra))
@@ -426,7 +438,7 @@ def freight_m(code_row, costs):
     """A code's freight a metre in its price paid: its kilos a metre times its lanes' freight a kilo (0 while not set)."""
     kg_m = ((costs.get(code_row["basis"]) or {}).get("shown") or {}).get("kg_per_m") or 0.0
     fk = (code_row.get("extra") or {}).get("freight_kg")
-    return round(kg_m * fk, 2) if fk else 0.0
+    return round(kg_m * fk, 2) if fk is not None else 0.0
 
 
 def stats_rows(now_codes, costs, m):
@@ -545,6 +557,5 @@ def freight_for(codes):
         _, held_codes, costs = held()
     except Exception:
         return 0.0
-    got = [freight_m(held_codes[x], costs) for x in codes if x in held_codes and (held_codes[x]["extra"] or {}).get("freight_kg")]
-    got = [g for g in got if g]
+    got = [freight_m(held_codes[x], costs) for x in codes if x in held_codes and (held_codes[x]["extra"] or {}).get("freight_kg") is not None]
     return round(statistics.median(got), 2) if got else 0.0

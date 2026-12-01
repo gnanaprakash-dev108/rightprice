@@ -1,4 +1,5 @@
-"""The purchase history: purchase-order files (the SAP export, as `inputs/Fabric _ 3Months_4746.xlsx`) read in the
+"""The purchase history: purchase-order files (the SAP export "Fabric Inward" with its Purchasing Document, Item,
+Material, Plant ... columns) read in the
 background, one line per order line however often a file is uploaded, every mill once with every way it is written, one
 fabric per material code with its PLM specification and the costing choices pilot.py works out from it, and each fabric's
 Fab group (rules/fab_groups.py). Kept in the database.
@@ -1189,10 +1190,8 @@ def resume_at_start():
     try:
         st = store.get()
         with st.tx() as c:
-            ids = [i for (i,) in c.all("SELECT DISTINCT l.upload_id FROM purchase_line l JOIN upload u ON u.id = l.upload_id "
-                                       "WHERE l.plant IS NULL AND l.fabric_id IS NOT NULL AND u.file IS NOT NULL ORDER BY 1")]
-        if ids:
-            fill_plants(st, ids)
+            ids = [i for (i,) in c.all("SELECT u.id FROM upload u WHERE u.plants_read IS NULL AND u.file IS NOT NULL AND u.status = 'done' ORDER BY 1")]
+        if ids and fill_plants(st, ids):
             kick_right_cost()
     except Exception:           # the database not reachable yet: the next start tries again
         print("RightPrice: the purchase lines' plants could not be read from the files kept:\n" + traceback.format_exc(limit=6), file=sys.stderr, flush=True)
@@ -1269,7 +1268,8 @@ def uploads():
     # uploads read before every row of a file was stored (GP, 28 Nov 2026): they hold only the lines that count
     before = sorted(u["id"] for u in ups if u["status"] == "done" and u.get("rows_stored") is None)
     from rules import brain
-    return {"uploads": ups, "counts": counts, "costing": brain.status(),
+    p_ = fab_groups.default_period()        # the one 12-month window every page uses, ending today (the cold review of 2 Dec 2026)
+    return {"uploads": ups, "counts": counts, "costing": brain.status(), "period": {"from": p_[0], "to": p_[1]},
             "read_before_every_line": before,
             "max_bytes": MAX_BYTES,
             "who_may": "Uploading and merging are admin actions (rules/access.py: do:upload_purchases, do:merge_groups)."}
@@ -1452,10 +1452,10 @@ def history(code, frm=None, to=None):
         except Exception:
             sh = {}
         if sh.get("per_kg"):
-            fk = ((held_codes.get(code) or {}).get("extra") or {}).get("freight_kg") or 0.0
-            pk.update(should_kg=sh["per_kg"], should_kg_delivered=round(sh["per_kg"] + fk, 2),
+            fk = ((held_codes.get(code) or {}).get("extra") or {}).get("freight_kg")        # 0 is a rate; None: not set
+            pk.update(should_kg=sh["per_kg"], should_kg_delivered=round(sh["per_kg"] + (fk or 0.0), 2),
                       should=(f"should-cost Rs {sh['per_kg']:,.2f} a kg" + (f", Rs {sh['per_kg'] + fk:,.2f} delivered with freight of Rs {fk:,.2f} a kg"
-                                                                          if fk else "; freight not set: the difference includes freight")))
+                                                                          if fk is not None else "; freight not set: the difference includes freight")))
     return out
 
 
@@ -1675,55 +1675,89 @@ def imports_for_mill(key, limit=300):
 PURGE_CONFIRM = "DELETE"
 
 
+def _plan_hash(plan):
+    """The dry run's fingerprint: the delete must name it, so what is deleted is what the person saw (two steps)."""
+    import hashlib
+    return hashlib.sha256(json.dumps([plan["by_series"], plan["lines"], plan["last_line_id"], [m_["id"] for m_ in plan["mills"]]],
+                                     default=str).encode()).hexdigest()[:16]
+
+
 def purge_plan():
-    """The dry run of purge_other_series: what it would delete, per series (the order number's start) and per table, and
-    the backups already taken. Changes nothing."""
+    """The dry run of purge_other_series: what it would delete, per series (the order number's start) and per table, the
+    backups already taken, and the plan's fingerprint that the delete must name. Changes nothing."""
     st = need_db()
     with st.tx() as c:
         plan, kept = dp.other_series_counts(c), dp.backups(c)
+    h = _plan_hash(plan)
     plan["mills"] = [m_["name"] for m_ in plan["mills"]]
-    return dict(plan, dry_run=True, kept_series=SERIES_WORDS, backups=kept,
+    plan.pop("last_line_id", None)
+    return dict(plan, dry_run=True, plan=h, kept_series=SERIES_WORDS, backups=kept,
                 note=(f"Only the bulk (331, M33), sample (321, M70) and return-to-supplier (930) series are kept (GP, 1 Dec 2026). Deleting writes these "
-                      f"{common.inr(plan['lines'])} lines into an Excel backup first (kept in the database, to download), then deletes "
-                      f"them, their disagreements, the mills no kept line names and the fabric codes bought only on them, for good. Fab group numbers are kept. "
-                      f"To delete, send confirm: \"{PURGE_CONFIRM}\"."))
+                      f"{common.inr(plan['lines'])} lines, every column, and the {len(plan['mills'])} mills left with no line (with their spellings) into a "
+                      f"backup first (a .zip of CSV files kept in the database, to download), then deletes them for good. Fabric codes, Fab groups and "
+                      f"their history stay. To delete, send plan: \"{h}\" and confirm: \"{PURGE_CONFIRM}\"."))
 
 
 def purge_other_series(payload=None, who=""):
-    """Delete for good every purchase line of a series not kept (GP's explicit instruction, 1 Dec 2026), after writing them
-    into an Excel backup kept in the database (purge_backup_file downloads it). An admin action (do:upload_purchases); never
-    run at start. Without payload {"confirm": "DELETE"} it is the dry run (purge_plan)."""
+    """Delete for good every purchase line of a series not kept (GP's explicit instruction, 1 Dec 2026), and the mills left
+    with no line, after writing every deleted row (all its columns) into a backup kept in the database, in the same
+    transaction (purge_backup_file downloads it). Two steps: without {"confirm": "DELETE", "plan": <the dry run's plan>}
+    it is the dry run; a plan that no longer matches (the lines changed since) is refused. An admin action
+    (do:purge_purchases, with user roles on; the assistant's admin token); never run at start."""
+    import csv
+    import zipfile
     p = payload or {}
     if str(p.get("confirm") or "").strip() != PURGE_CONFIRM:
         return purge_plan()
     st = need_db()
+    name = f"RightPrice purchase lines deleted {dt.datetime.now():%Y-%m-%d %H%M}.zip"
     with st.tx() as c:
-        plan, lines = dp.other_series_counts(c), dp.other_series_lines(c)
-    if not lines:
+        plan = dp.other_series_counts(c)
+    if str(p.get("plan") or "").strip() != _plan_hash(plan):
+        raise common.Refused(409, "Run the dry run first and send its plan with the word DELETE: the lines to delete are not the ones "
+                                  "the dry run showed (or no plan was given). Nothing was deleted.")
+    if not plan["lines"]:
         return dict(purge_plan(), dry_run=False, deleted={}, backup=None, note="No line of another series is held: nothing to delete.")
-    buf = io.BytesIO()
-    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
-        pd.DataFrame(lines).to_excel(xw, sheet_name="Lines deleted", index=False)
-        pd.DataFrame(plan["by_series"], columns=["Series (order number's start)", "Lines"]).to_excel(xw, sheet_name="By series", index=False)
-    name = f"RightPrice purchase lines deleted {dt.datetime.now():%Y-%m-%d %H%M}.xlsx"
-    summary = {"by_series": plan["by_series"], "lines": plan["lines"], "mills": [m_["name"] for m_ in plan["mills"]]}
-    with st.tx(write=KIND) as c:            # one transaction: the backup is kept, and the lines deleted, or neither
-        bid = dp.add_backup(c, _now(), who, name, len(lines), summary, buf.getvalue())
-        deleted = dp.delete_other_series(c)
+    with st.tx(write=KIND) as c:            # one transaction: the plan checked again, the backup kept and the rows deleted, or none of it
+        plan = dp.other_series_counts(c)
+        if str(p.get("plan") or "").strip() != _plan_hash(plan):
+            raise common.Refused(409, "The lines to delete changed since the dry run: run it again. Nothing was deleted.")
+        buf, counts, open_ = io.BytesIO(), {}, {}
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            def write_rows(table, cols, rows):
+                """A batch of rows into its table's CSV (one table's file finished before the next is opened)."""
+                if open_.get("table") != table:
+                    if open_:
+                        open_["text"].close()
+                    text = io.TextIOWrapper(zf.open(f"{table}.csv", "w", force_zip64=True), encoding="utf-8", newline="")
+                    open_.update(table=table, text=text, csv=csv.writer(text))
+                    open_["csv"].writerow(cols)
+                open_["csv"].writerows(["" if v is None else v for v in r] for r in rows)
+                counts[table] = counts.get(table, 0) + len(rows)
+            gone = dp.other_series_rows(c, write_rows)
+            if open_:
+                open_["text"].close()
+            zf.writestr("README.txt", "Every row RightPrice deleted for good (GP's decision of 1 Dec 2026: only the bulk, sample and "
+                                      "return-to-supplier series are kept), each with every column as it was stored.\n" +
+                        "".join(f"{t}.csv: {n} rows\n" for t, n in counts.items()))
+        summary = {"by_series": plan["by_series"], "lines": plan["lines"], "mills": [m_["name"] for m_ in plan["mills"]], "rows": counts}
+        bid = dp.add_backup(c, _now(), who, name, counts.get("purchase_line", 0), summary, buf.getvalue())
+        del buf
+        deleted = dp.delete_other_series(c, gone)
         c.run("UPDATE purge_backup SET summary = %s WHERE id = %s", (json.dumps(dict(summary, deleted=deleted), default=str), bid))
     kick_right_cost()
-    return {"dry_run": False, "deleted": deleted, "by_series": plan["by_series"], "backup": {"id": bid, "filename": name, "rows": len(lines),
-            "download": f"/api/purchases/purge/backup/{bid}"}, "recorded_as": who or ""}
+    return {"dry_run": False, "deleted": deleted, "by_series": plan["by_series"], "backup": {"id": bid, "filename": name, "rows": counts.get("purchase_line", 0),
+            "tables": counts, "download": f"/api/purchases/purge/backup/{bid}"}, "recorded_as": who or ""}
 
 
 def purge_backup_file(backup_id):
-    """The Excel backup of a deletion, as it was written."""
+    """The backup of a deletion, as it was written (a .zip of CSV files; the first ones, before 2 Dec 2026, Excel)."""
     st = need_db()
     with st.tx() as c:
         got = dp.backup_file(c, int(backup_id))
     if got is None:
         raise common.Refused(404, "No such backup.")
-    return common.Download(got[1], got[0])
+    return common.Download(got[1], got[0], "application/zip" if got[0].endswith(".zip") else common.XLSX)
 
 
 # ------------------------------------------------------------------ purchase codes the Fab library lacks (GP, 1 Dec 2026)
@@ -1738,7 +1772,7 @@ def plm_missing():
                             "sum(CASE WHEN " + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.BULK_SERIES) + " THEN 1 ELSE 0 END) AS bulk_lines, "
                             "sum(CASE WHEN " + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.SAMPLE_SERIES) + " THEN 1 ELSE 0 END) AS sample_lines, "
                             "max(l.doc_date) AS last, max(m.name) AS mill FROM fabric f JOIN purchase_line l ON l.fabric_id = f.id "
-                            "LEFT JOIN mill m ON m.id = l.mill_id WHERE " + dp._KEPT_SERIES + " GROUP BY f.code, f.description, f.not_grouped, f.choices, f.problems")
+                            "LEFT JOIN mill m ON m.id = l.mill_id WHERE l.deletion IS NULL AND " + dp._KEPT_SERIES + " GROUP BY f.code, f.description, f.not_grouped, f.choices, f.problems")
     held = fab_library.specs_for({r["code"] for r in rows}) or {}
     out = []
     for r in rows:
@@ -1798,26 +1832,40 @@ def plants_of(data):
 
 
 def fill_plants(st, upload_ids):
-    """Each line's receiving plant from the files of these uploads (oldest first: a newer file's word last). Changes no figure."""
+    """Each line's receiving plant from the files of these uploads (oldest first: a newer file's word last). Changes no figure
+    but the freight lanes: the lines are written without moving the history's version, which moves once at the end (the
+    brain costs the lanes found once). Each upload is marked read (plants_read), blanks or not, and never read again at start."""
+    wrote = False
     for uid in sorted(set(upload_ids)):
         with st.tx() as c:
             got = c.one("SELECT file FROM upload WHERE id = %s", (uid,))
-        if not got or got[0] is None:
-            continue
-        found = sorted(plants_of(bytes(got[0])).items())
+        found = sorted(plants_of(bytes(got[0])).items()) if got and got[0] is not None else []
         for i in range(0, len(found), CHUNK):
-            with _job_tx(st, KIND) as c:       # the history's version moves: the brain costs the freight of the lanes found
+            with _job_tx(st, STATUS) as c:
                 dp._many(c, "UPDATE purchase_line SET plant = %s WHERE po_number = %s AND item = %s", [(p_, po, it) for (po, it), p_ in found[i:i + CHUNK]])
+        with _job_tx(st, STATUS) as c:
+            c.run("UPDATE upload SET plants_read = %s WHERE id = %s", (_now(), uid))
+        wrote = wrote or bool(found)
+    if wrote:
+        with st.tx(write=KIND):         # the history's version moves once: the brain costs the freight of the lanes found
+            pass
+    return wrote
 
 
 # ------------------------------------------------------------------ samples against bulk (GP, 1 Dec 2026): learning, never prices
+SAMPLE_TOKEN = 5.0      # Rs a metre: a sample priced under this is a free sample (a token price), no price
+SAMPLE_FAR = 3.0        # a sample over three times, or under a third of, the group's bulk median is an outlier, shown apart
+SAMPLE_NOTE = ("Samples are never in a price, a range or a verdict: shown beside the bulk purchases to learn from. They are charged "
+               "at sampling rates (most at Rs 400, 450 or 500 a metre on 1 to 50 metres), so they are compared in rupees a metre only; "
+               "a free sample and one far off the bulk are left out of the medians.")
+
+
 def samples_vs_bulk(group="", mill=""):
     """Sample orders (321, M70) against the bulk purchases (331, M33) and should-cost, over time, for one Fab group (and,
     with mill, one mill): every line's date, mill, price and kind, each mill's medians, and the group's should-cost (the
     median of its codes' costings). With no group: the groups that have both samples and bulk purchases, the most sampled
     first. Samples are never in a price, a range or a verdict."""
     import statistics
-    from rules import brain
     st = need_db()
     s_like = " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.SAMPLE_SERIES)
     b_like = " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.BULK_SERIES)
@@ -1826,39 +1874,57 @@ def samples_vs_bulk(group="", mill=""):
         rows = dp._dicts(c, "SELECT f.code, f.fab_group_id, l.po_number, l.doc_date, l.qty_m, l.price, l.price_po, l.unit, l.currency, m.name AS mill, m.key AS mill_key, "
                             f"CASE WHEN {s_like} THEN 'sample' ELSE 'bulk' END AS kind FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id "
                             f"LEFT JOIN mill m ON m.id = l.mill_id WHERE f.fab_group_id IS NOT NULL AND l.doc_date IS NOT NULL AND "
-                            f"(({s_like}) OR (({b_like}) AND l.removed_upload_id IS NULL AND {dp._NOT_OUTLIER}))")
+                            f"((({s_like}) AND l.deletion IS NULL) OR (({b_like}) AND l.removed_upload_id IS NULL AND {dp._NOT_OUTLIER}))")      # a line deleted in SAP never counts
     for r in rows:
         r["group"] = groups[fab_groups.final(groups, r["fab_group_id"])]["code"]
         if r["kind"] == "sample" and r["price"] is None and r["price_po"] is not None and (r["currency"] or "INR") == "INR" and r["unit"] in TO_METRES:
             r["price"] = float(r["price_po"]) / TO_METRES[r["unit"]]           # a sample line's rupees a metre
-    rows = [r for r in rows if r["price"]]
+    # like for like (the cold review of 2 Dec 2026): rupees a metre only (a sample in dollars or by the kilo is left out); a
+    # token price (under Rs 5 a metre: a free sample) is no price; a sample far off the bulk (under a third, or over three
+    # times, the group's bulk median, or the samples' own where no bulk) is shown apart as an outlier, never in a median
+    rows = [r for r in rows if r["price"] and (r["kind"] == "bulk" or float(r["price"]) >= SAMPLE_TOKEN)]
+    med = lambda xs: round(statistics.median(xs), 2) if xs else None
+    bulk_med = {}
+    for r in rows:
+        bulk_med.setdefault((r["group"], r["kind"]), []).append(float(r["price"]))
+    def ref(g):
+        return med(bulk_med.get((g, "bulk"))) or med(bulk_med.get((g, "sample")))
+    for r in rows:
+        rf = ref(r["group"]) if r["kind"] == "sample" else None
+        r["outlier"] = bool(rf) and not (rf / SAMPLE_FAR <= float(r["price"]) <= rf * SAMPLE_FAR)
+    key_ = mills.mill_key(mill) if str(mill or "").strip() else ""
+    is_mill = lambda r: not key_ or r["mill_key"] in (key_, mill)
+
+    def stats(rs):
+        s_ = [float(r["price"]) for r in rs if r["kind"] == "sample" and not r["outlier"]]
+        b_ = [float(r["price"]) for r in rs if r["kind"] == "bulk"]
+        return {"samples": len(s_), "bulk": len(b_), "outliers": sum(1 for r in rs if r["outlier"]), "sample_median": med(s_), "bulk_median": med(b_),
+                "sample_vs_bulk": round((med(s_) / med(b_) - 1) * 100, 1) if s_ and b_ else None}
     if not str(group or "").strip():
         by = {}
         for r in rows:
-            x = by.setdefault(r["group"], {"code": r["group"], "name": None, "samples": 0, "bulk": 0})
-            x[r["kind"] if r["kind"] == "bulk" else "samples"] += 1
-        out = [dict(x, name=next(g["name"] for g in groups.values() if g["code"] == k)) for k, x in by.items() if x["samples"] and x["bulk"]]
-        return {"groups": sorted(out, key=lambda x: (-x["samples"], -x["bulk"], x["code"])), "note": "Samples are never in a price, a range or a verdict."}
+            if is_mill(r):
+                by.setdefault(r["group"], []).append(r)
+        names = {g["code"]: g["name"] for g in groups.values()}
+        out = [dict(stats(rs), code=k, name=names.get(k)) for k, rs in by.items()]
+        out = [x for x in out if x["samples"] and x["bulk"]]
+        if key_:            # a mill across its groups (the cold review of 2 Dec 2026)
+            name_ = next((r["mill"] for r in rows if is_mill(r)), mill)
+            return {"mill": name_, "mill_key": key_, "unit": "Rs/m", "groups": sorted(out, key=lambda x: (-x["samples"], x["code"])), "note": SAMPLE_NOTE}
+        return {"groups": sorted(out, key=lambda x: (-x["samples"], -x["bulk"], x["code"])), "unit": "Rs/m", "note": SAMPLE_NOTE,
+                "mills": sorted({(r["mill_key"], r["mill"]) for r in rows if r["kind"] == "sample"}, key=lambda x: x[1] or "")}
     code = fab_groups.norm(group)
-    mine = [r for r in rows if r["group"] == code and (not mill or r["mill_key"] == mills.mill_key(mill) or r["mill_key"] == mill)]
+    mine = [r for r in rows if r["group"] == code and is_mill(r)]
     if not mine and code not in {g["code"] for g in groups.values()}:
         raise common.Refused(404, f"There is no Fab group {group}.")
-    _, held_codes, costs_ = brain.held()
-    shoulds = [((costs_.get(held_codes[x]["basis"]) or {}).get("shown") or {}).get("should") for x in {r["code"] for r in mine} if x in held_codes and held_codes[x]["basis"]]
-    shoulds = [s_ for s_ in shoulds if s_]
-    med = lambda xs: round(statistics.median(xs), 2) if xs else None
+    group_should = fab_groups.group_should(code)        # the group page's own figure: one source (the cold review of 2 Dec 2026)
     by_mill = {}
     for r in mine:
-        x = by_mill.setdefault(r["mill_key"], {"key": r["mill_key"], "name": r["mill"], "sample": [], "bulk": []})
-        x[r["kind"]].append(r["price"])
-    mills_ = [{"key": x["key"], "name": x["name"], "samples": len(x["sample"]), "bulk": len(x["bulk"]), "sample_median": med(x["sample"]),
-               "bulk_median": med(x["bulk"]), "sample_vs_bulk": (round((med(x["sample"]) / med(x["bulk"]) - 1) * 100, 1) if x["sample"] and x["bulk"] else None)}
-              for x in by_mill.values()]
-    s_all, b_all = [r["price"] for r in mine if r["kind"] == "sample"], [r["price"] for r in mine if r["kind"] == "bulk"]
-    return {"group": code, "name": next((g["name"] for g in groups.values() if g["code"] == code), None), "mill": mill or None,
-            "points": [{"date": r["doc_date"], "price": round(r["price"], 2), "kind": r["kind"], "mill": r["mill"], "code": r["code"],
+        by_mill.setdefault(r["mill_key"], {"key": r["mill_key"], "name": r["mill"], "rows": []})["rows"].append(r)
+    mills_ = [dict(stats(x["rows"]), key=x["key"], name=x["name"]) for x in by_mill.values()]
+    al = stats(mine)
+    return {"group": code, "name": next((g["name"] for g in groups.values() if g["code"] == code), None), "mill": mill or None, "unit": "Rs/m",
+            "points": [{"date": r["doc_date"], "price": round(r["price"], 2), "kind": r["kind"], "mill": r["mill"], "code": r["code"], "outlier": r["outlier"],
                         "metres": round(float(r["qty_m"] or 0), 2), "po": r["po_number"]} for r in sorted(mine, key=lambda r: (r["doc_date"], r["po_number"]))],
-            "should": med(shoulds), "sample_median": med(s_all), "bulk_median": med(b_all),
-            "sample_vs_bulk": round((med(s_all) / med(b_all) - 1) * 100, 1) if s_all and b_all else None,
-            "mills": sorted(mills_, key=lambda x: (-x["samples"], x["name"] or "")),
-            "note": "Samples (orders 321, M70) are never in a price, a range or a verdict: shown beside the bulk purchases to learn from."}
+            "should": group_should, "sample_median": al["sample_median"], "bulk_median": al["bulk_median"], "sample_vs_bulk": al["sample_vs_bulk"],
+            "outliers": al["outliers"], "mills": sorted(mills_, key=lambda x: (-x["samples"], x["name"] or "")), "note": SAMPLE_NOTE}

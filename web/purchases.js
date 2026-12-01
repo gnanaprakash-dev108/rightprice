@@ -62,7 +62,7 @@
   function priceChart(o) {
     const box = h("div", { class: "pchart" });
     const legend = h("div", { class: "plegend" }, o.series.filter(s => o.points.some(p => p.series === s.key)).map(s => h("span", {}, h("i", { class: "dot " + s.cls }), s.name)),
-      (o.marks || []).filter(m => m.y).map(m => h("span", {}, h("i", { class: "key " + m.cls }), m.label)),
+      (o.marks || []).filter(m => m.y).map(m => h("span", {}, h("i", { class: "key " + m.cls }), o.legendMarks ? `${m.label}: Rs ${n2(m.y)}${o.unit || ""}` : m.label)),
       o.band ? h("span", {}, h("i", { class: "bandkey" }), o.band.label) : null,
       o.points.some(p => p.inside === false) ? h("span", {}, h("i", { class: "dot s0 faded" }), "Faded: bought outside the period chosen") : null);
     const draw = () => {
@@ -94,7 +94,7 @@
       for (const p of o.points) { const key = p.series + "|" + p.date + "|" + p.price + "|" + (p.inside === false ? "out" : "in"); (dots[key] = dots[key] || Object.assign({ n: 0, metres: 0, texts: [] }, p)).n++; dots[key].metres += p.metres || 0; dots[key].texts.push(p.text); }
       const order = o.series.map(x => x.key);
       const drawn = Object.values(dots).sort((a, b) => order.indexOf(b.series) - order.indexOf(a.series)).map(p => Object.assign(p, { cx: X(t(p.date)), cy: Y(p.price),
-        words: `${day(p.date)} · Rs ${n2(p.price)} · ${n0(p.metres)} m` + (p.n > 1 ? ` (${p.n} lines)` : "") + " · " + [...new Set(p.texts)].slice(0, 3).join("; ") + (p.inside === false ? " · outside the period chosen" : "") }));
+        words: `${day(p.date)} · Rs ${n2(p.price)}${o.unit || ""} · ${n0(p.metres)} m` + (p.n > 1 ? ` (${p.n} lines)` : "") + " · " + [...new Set(p.texts)].slice(0, 3).join("; ") + (p.inside === false ? " · outside the period chosen" : "") }));
       // points that sit on one another (within 7 px): one pile, that says how many purchases it holds (package C, 30 Nov 2026)
       const piles = [];
       for (const p of drawn) { const near = piles.find(q => Math.hypot(q.cx - p.cx, q.cy - p.cy) < 7); if (near) { near.dots.push(p); near.n += p.n; } else piles.push({ cx: p.cx, cy: p.cy, n: p.n, dots: [p] }); }
@@ -123,7 +123,8 @@
       const wide = (t, words, per) => { let w = 0; try { w = t.getComputedTextLength(); } catch (e) { w = 0; } return w > 0 ? w : words.length * per; };
       // how far a label reaches above and below its baseline, as drawn (or a 12 px font's, before it is drawn)
       const tall = t => { try { const b = t.getBBox(), y = Number(t.getAttribute("y")); if (b.height > 0) return [y - b.y, b.y + b.height - y]; } catch (e) { /* not drawn yet */ } return [12, 4]; };
-      for (const k of (o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
+      // (o.legendMarks: the lines are named in the legend with their values instead, the cold review of 2 Dec 2026)
+      for (const k of (o.legendMarks ? [] : o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
         let y = Y(k.y) - 5; if (y - lastY < 16) y = lastY + 16; lastY = y;          // 16 px apart: two lines close together never print over each other
         const words = `${k.label} ${n2(k.y)}`, t = el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, words);
         s.append(t);
@@ -133,7 +134,7 @@
       // how many purchases a pile holds: over the pile, inside the plot, never on a line's label nor on another count (moved
       // under the pile, beside it, or further off; where every place is taken, the one that covers least)
       const cover = b => taken.reduce((a, t) => a + Math.max(0, Math.min(b.x1, t.x1) - Math.max(b.x0, t.x0)) * Math.max(0, Math.min(b.y1, t.y1) - Math.max(b.y0, t.y0)), 0);
-      for (const q of piles) if (q.n > 1) {
+      for (const q of piles) if (q.n > 1 && W >= (o.countsFrom || 0)) {          // (o.countsFrom: no counts on a narrower chart, where they cover the dots)
         const words = "×" + q.n, t = el("text", { x: q.cx, y: q.cy - 9, class: "pcount", "text-anchor": "middle" }, words);
         s.append(t);
         const w = wide(t, words, 7) + 4, [up, down] = tall(t);
@@ -168,7 +169,7 @@
   }
   // END GROUP SEARCH
   const rangeWords = r => r.enough ? `Rs ${n2(r.lower)} to ${n2(r.upper)}` : "Too few purchases";
-  const rangeSub = (r, min) => r.enough ? `${pc(r.lo)} to ${pc(r.hi)} round the median` + ((r.lo !== r.p25 || r.hi !== r.p75) ? `: half its prices fall ${pc(r.p25)} to ${pc(r.p75)} from the median, and the range is never narrower than 5% or wider than 10% either side` : ": where the middle half of its prices fall")
+  const rangeSub = (r, min) => r.enough ? `${pc(r.lo)} to ${pc(r.hi)} round the median` + ((r.lo !== r.p25 || r.hi !== r.p75) && r.p25 !== r.p75 ? `: half its prices fall ${pc(r.p25)} to ${pc(r.p75)} from the median, and the range is never narrower than 5% or wider than 10% either side` : ": where the middle half of its prices fall")
     : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}; a Fab group price range needs at least ${min}`;
   // ---------------------------------------------------------------- the period: what we usually pay over time (GP, 28 Nov 2026)
   // By default the last 12 months, ending today; the slider runs over the months the purchase history holds and chooses
@@ -370,16 +371,19 @@
     if (!d) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
     document.title = d.code + " - RightPrice";
     const r = d.range, sh = d.should, series = millSeries(d.mills_all || d.mills), shown = new Set(series.map(x => x.key));
-    const pts = d.lines.map(l => ({ date: l.date, price: l.price, metres: l.metres, inside: l.inside !== false, series: shown.has(l.mill_key) ? l.mill_key : "*", text: `${l.mill}, ${l.code}` }));
+    const pts = d.lines.filter(l => !l.implausible).map(l => ({ date: l.date, price: l.price, metres: l.metres, inside: l.inside !== false, series: shown.has(l.mill_key) ? l.mill_key : "*", text: `${l.mill}, ${l.code}` }));
     for (const o of d.others || []) if (o.plotted && o.import) pts.push({ date: o.date, price: o.price_rs_m, metres: o.qty || 0, series: "import", inside: o.date >= d.period.from && o.date <= d.period.to, text: `import, ${o.currency} ${n2(o.price)} at ${n2(o.rate)}, ${o.mill}, ${o.code}` });
     if (pts.some(x => x.series === "import")) series.push({ key: "import", name: "Imports, in rupees on their month's rate (kept apart)", cls: "imp" });
     const choose = async per => { p.per = per; p.data = null; render(); try { p.data = await api("/api/groups/" + encodeURIComponent(p.code) + (per ? "?" + periodQuery(per) : "")); } catch (e) { p.error = e.message; } render(); };
     const marks = [sh.median ? { y: sh.median, label: "Should-cost", cls: "should" } : null, r.enough ? { y: r.median, label: "Median paid", cls: "median" } : null].filter(Boolean);
     takeFreight(d);
-    const vsShould = sh.median && r.median ? (r.median / (sh.median + (FR.per_m || 0)) - 1) * 100 : null;
+    // the group's dye method and its codes' PLM pattern disagree (a Yarn Dyed group costed with a print added): its should-cost
+    // is not to be relied on, and that, not a saving, is the headline (the cold review of 2 Dec 2026)
+    const clash = d.fabrics.filter(f => f.route_note && !/^Costed as Printed/.test(f.route_note)).length, conflict = clash > 0 && clash * 2 >= d.fabrics.filter(f => f.should !== null).length;
+    const vsShould = sh.median && r.median && !conflict ? (r.median / (sh.median + (FR.per_m || 0)) - 1) * 100 : null;
     const zlIn = d.outliers.filter(o => o.date >= d.period.from && o.date <= d.period.to).length;     // ZLOI follows the period too
     fillP(main, top, basisNote(),
-      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, `Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? ` · bought ${day(d.first)} to ${day(d.last)}` : "")),
+      h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, `Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? (d.first === d.last ? ` · all bought on ${day(d.first)}` : ` · bought ${day(d.first)} to ${day(d.last)}`) : "")),
         h("h1", {}, d.code), h("div", { class: "gname" }, d.name)),
         h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()),
           null)),
@@ -387,7 +391,7 @@
       // codes costed with printing because their PLM pattern says print (decided on 30 Nov 2026), said under the heading, not
       // only in a hover (the cold review of 9aa559a)
       (() => { const pr = d.fabrics.filter(f => f.route_note && /^Costed as Printed/.test(f.route_note)).length, yd = d.fabrics.filter(f => f.route_note && !/^Costed as Printed/.test(f.route_note)).length;
-        return pr || yd ? h("p", { class: "note printnote" }, [pr ? `${n0(pr)} ${pr === 1 ? "code is" : "codes are"} costed as Printed` : "", yd ? `${n0(yd)} ${yd === 1 ? "code is" : "codes are"} costed with a print added to the yarn dyeing` : ""].filter(Boolean).join("; ")
+        return pr || yd ? h("p", { class: (conflict ? "notice warn" : "note") + " printnote", role: conflict ? "alert" : null }, conflict ? h("b", {}, "Should-cost not reliable: the data conflict. ") : null, [pr ? `${n0(pr)} ${pr === 1 ? "code is" : "codes are"} costed as Printed` : "", yd ? `${n0(yd)} ${yd === 1 ? "code is" : "codes are"} costed with a print added to the yarn dyeing` : ""].filter(Boolean).join("; ")
           + ` because ${pr + yd === 1 ? "its" : "their"} PLM pattern says print, though the group's dye method is ${d.fields.route}. ${pr + yd === 1 ? "Its" : "Their"} should-cost includes the printing, so it is above the other codes'.`) : null; })(),
       periodBar(d, choose),
       h("div", { class: "stiles" },
@@ -398,12 +402,15 @@
             only ? `${bought.length ? only + " more" : only} with letters of intent only, not counted` : ""].filter(Boolean).join(" · ")); })(),
         tile("Median price paid", r.median ? `Rs ${n2(r.median)}` : "None", r.median ? "paid " + priceSpan(r.low, r.high) : (d.imports && d.imports.lines ? "no domestic purchase in the period" : "")),
         tile("Fab group price range", rangeWords(r), rangeSub(r, d.min_for_range) + (r.enough && d.mills.filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : ""), r.enough ? "" : "amber"),
+        conflict ? tile("Should-cost", "Not reliable", `the group says ${d.fields.route}, ${n0(clash)} of its codes' PLM pattern says print: set the PLM right first`, "amber") :
         tile("Should-cost", sh.median ? `Rs ${n2(sh.median)}` : "Not costed", sh.median ? (sh.low !== sh.high ? `Rs ${n2(sh.low)} to ${n2(sh.high)} across its codes (order size, pattern); ` : "") + (sh.dated && sh.dated.length ? `on the order months' yarn rates (some dated)` : `on today's rates`) + (vsShould !== null ? `; the median paid is ${pc(vsShould)} against it` : "") : (sh.why_not[0] || "")),
-        tile("Priced well above the group", r.enough ? `${d.above.length} ${d.above.length === 1 ? "purchase" : "purchases"}` : "No range yet", r.enough ? (d.above.length ? `Rs ${n0(d.above_rs)} above the top of the Fab group price range` : "none above the top of its Fab group price range") : "too few orders to say", d.above.length ? "red" : "")),
+        tile("Priced well above the group", r.enough ? (d.above.length ? `Rs ${n0(d.above_rs)}` : "None") : "No range yet", r.enough ? (d.above.length ? `paid above the top of the Fab group price range, on ${n0(d.above.length)} ${d.above.length === 1 ? "purchase" : "purchases"}` : "none above the top of its Fab group price range") + (d.above_rule ? ` (counted from ${n2(d.above_rule.pct)}% and Rs ${n2(d.above_rule.rs)} a metre above it)` : "") : "too few orders to say", d.above.length ? "red" : "")),
       h("section", { class: "sec" }, h("h2", {}, "Price over time, by mill"),
-        pts.length ? priceChart({ points: pts, series, marks, period: d.period, band: r.enough ? { lower: r.lower, upper: r.upper, label: "Fab group price range" } : null, label: `Prices paid for ${d.code} by date and mill`, height: 300 }) : h("p", { class: "muted" }, d.imports && d.imports.lines ? "No domestic purchase on record, and no import line with an exchange rate to show in rupees." : "No purchase on record."),
-        h("p", { class: "muted" }, "One dot per purchase (lines of one order at one price share a dot). Point at a dot for its date, price, metres, mill and code." + (r.enough ? " The band is the Fab group price range (its median, " + pc(r.lo) + " to " + pc(r.hi) + ")." : ""))),
+        pts.length ? priceChart({ points: pts, series, marks: conflict ? marks.filter(k => k.cls !== "should") : marks, period: d.period, band: r.enough ? { lower: r.lower, upper: r.upper, label: "Fab group price range" } : null, label: `Prices paid for ${d.code} by date and mill`, height: 300 }) : h("p", { class: "muted" }, d.imports && d.imports.lines ? "No domestic purchase on record, and no import line with an exchange rate to show in rupees." : "No purchase on record."),
+        h("p", { class: "muted" }, "One dot per purchase (lines of one order at one price share a dot). " + (matchMedia("(hover: none)").matches ? "Tap" : "Point at") + " a dot for its date, price, metres, mill and code." + (r.enough ? " The band is the Fab group price range (its median, " + pc(r.lo) + " to " + pc(r.hi) + ")." : ""))),
       apartTiles(d),
+      (d.implausible || []).length ? h("div", { class: "notice warn" }, h("b", {}, `${n0(d.implausible.length)} ${d.implausible.length === 1 ? "price looks" : "prices look"} implausible, held apart: `),
+        d.implausible.map(l => `${day(l.date)} ${l.code} (${l.mill}) ${n0(l.metres)} m at Rs ${n2(l.price)}/m`).join("; ") + `. More than ${n2(d.implausible[0].far)} times the group's median (or under it divided by that): check them in SAP. They are in no median, range or verdict here.`) : null,
       h("section", { class: "sec" }, h("h2", {}, "By mill"),
         !d.mills.length ? h("p", { class: "muted" }, "No domestic purchase" + (d.imports && d.imports.lines ? ": the import lines are kept apart (above, and listed below)." : ".")) :
         benchWords(d),
@@ -570,12 +577,12 @@
       about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "The purchase-order files from SAP that the purchase history is read from. Uploading is for an admin or a rates editor."),
         how("Purchase-order files, as SAP exports them (Purchasing Document, Item, Document Date, Material, Short Text, Order Quantity, Net Price, Name of Supplier, Purchasing Doc. Type, Deletion Indicator ...). Each is read in the background: the page shows where it stands. The same order line uploaded twice is one line."))),
 
-      h("div", { class: "stiles" }, tile("Purchase lines that count", n0(c.lines), (c.first ? `${day(c.first)} to ${day(c.last)}; ` : "none yet; ") + `${n0(c.stored)} stored in all, with ${n0(c.outliers)} letters of intent (ZLOI) in force, kept apart (Purchase lines' order-type filter counts every stored one, deleted, blocked, import and non-metre ones too), and the other lines in no figure: see Purchase lines`),
+      h("div", { class: "stiles" }, tile("Purchase lines that count", n0(c.lines), (c.first ? `bought ${day(c.first)} to ${day(c.last)}; the figures use the 12 months ${d.period ? `${day(d.period.from)} to ${day(d.period.to)}` : "to today"}; ` : "none yet; ") + `${n0(c.stored)} stored in all, with ${n0(c.outliers)} letters of intent in force, kept apart, and the other lines in no figure: see Purchase lines`),
         tile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
         tile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""), tile("Mills", n0(c.mills), "every spelling kept" + (c.plants ? `; and ${n0(c.plants)} of our own plants (stock transfers), not counted as mills` : ""))),
       // the brain (part F1): how far the costing of every purchase is
       d.costing ? costingNote(d.costing) : null,
-      !d.uploads.length ? h("p", { class: "note" }, "Nothing is loaded yet. Upload SAP's purchase-order export: only the bulk (331, M33), sample (321, M70) and return-to-supplier (930) orders are kept; every purchase is then costed in the background.") : null,
+      !d.uploads.length ? h("p", { class: "note" }, "Nothing is loaded yet. Upload SAP's purchase-order export: only bulk orders, samples and returns to the supplier are kept; every purchase is then costed in the background.") : null,
       (d.read_before_every_line || []).length ? h("div", { class: "note readagain" },
         h("p", {}, `${d.read_before_every_line.length === 1 ? "Upload" : "Uploads"} ${d.read_before_every_line.map(i => "#" + i).join(", ")} ${d.read_before_every_line.length === 1 ? "was" : "were"} read before every row of a file was stored (28 Nov 2026): ${d.read_before_every_line.length === 1 ? "it holds" : "they hold"} only the lines that count, so Purchase lines, the imports, the per-kg lines and the sampling and stock-transfer orders of ${d.read_before_every_line.length === 1 ? "that file" : "those files"} are not shown. ` +
           (may("do:upload_purchases") ? "Reading them again from the files kept stores every row; each line keeps the word of the newest file. It is never done by itself." : "An admin can read them again with every line.")),
@@ -588,7 +595,34 @@
         d.uploads.length ? h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(row))))
           : h("p", { class: "muted" }, "No file uploaded yet."),
         det ? skippedView(det) : null),
+      purgeSection(),
       h("details", { class: "howfold", style: "margin-top:14px" }, h("summary", {}, "How the files are read, and which file wins"), h("p", {}, "Every row of a file is stored and shown in the price history by its type; what counts in prices, ranges and verdicts is as the first test of the tool kept it: bulk orders (BO, BF), priced, in rupees, per metre, not deleted or blocked in SAP; letters of intent (ZLOI) are kept apart and left out of every figure. The newest file wins. Which is newer is read first from what a file covers: a file was taken no earlier than its latest document date (or the report date it carries in a column of its own) and no later than it was saved; one file taken after the other for certain is newer, and that decides. Where what they cover cannot tell (a correction of the same orders, the same file saved again), the file saved later wins, exactly as a newer file does. A saved date after the upload (a clock set wrong) is not used: such a file, or one with no saved date, is taken by its upload at the latest and never wins by a saved date. A row dated after the file was saved (a forward-dated order, or a typo) is left out, listed with why, so the file keeps its saved date; a report date counts only between its latest order and its saved date. Document dates are days in India; saved times are UTC. The upload's page says which file won and why, with both saved times, and every date it did not use. Every order line keeps the word of the newest file that covered it: its figures, or that it was deleted, blocked, no longer bulk, not in rupees or not per metre; an older or earlier-saved file never changes it or brings it back. A line simply not in a newer file is never taken as cancelled: the history keeps it, so a later download covering a longer span takes each line once. Only where nothing can tell (saved at the very same moment, or either file without a saved date it can be dated by) and a file disagrees with the history, the history stands and the upload lists the disagreement, for an admin to keep or to take the file's figures. Dates in a file may be date cells or text; text is read year first, as year-month-day (2026-04-03 is 3 Apr 2026), and a date that could be read two ways is left out with why. Fabric codes are matched to their PLM specification and Fab group; a code whose specification is missing or incomplete is not grouped. The PLM specifications come from the Fab library once the PLM fabric code list is uploaded there (a list that corrects a code moves it to its Fab group and costs it again at once); before that, from the fabric list that came with RightPrice.")));
+  }
+  // the series not kept, deleted for good (GP, 1 Dec 2026): an admin's alone, and only with user roles on (with them off the
+  // server refuses it and the owner asks Claude to run it, 2 Dec 2026): the dry run first, then the word DELETE with its plan
+  const purge = { plan: null, error: null, done: null };
+  function purgeSection() {
+    const on = typeof RPA !== "undefined" && RPA.me && RPA.me.permissions_on;
+    if (!on || !may("do:purge_purchases")) return null;
+    const look = async () => { try { purge.plan = await api("/api/purchases/purge"); purge.error = null; } catch (e) { purge.error = e.message; } render(); };
+    const word = h("input", { type: "text", "aria-label": "Type DELETE to delete these lines for good", placeholder: "Type DELETE", style: "width:140px" });
+    const go = async () => {
+      try {
+        const r = await fetch("/api/purchases/purge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: purge.plan.plan, confirm: word.value.trim() }) });
+        const b = await r.json(); if (!r.ok) throw new Error(b.detail || r.statusText);
+        if (b.dry_run) throw new Error("Type DELETE to delete them.");
+        purge.done = b; purge.plan = null; toast(`${n0(b.deleted.purchase_line || 0)} lines deleted; the backup is kept`); enterFiles();
+      } catch (e) { purge.error = e.message; render(); }
+    };
+    const p_ = purge.plan;
+    return h("section", { class: "sec purge" }, h("h2", {}, "Series not kept (an admin's action)"),
+      h("p", { class: "muted" }, "Only bulk orders, samples and returns to the supplier are kept. Lines of other series read before that are in no figure; they can be deleted for good, after a backup of every row."),
+      purge.error ? h("p", { class: "err", role: "alert" }, purge.error) : null,
+      purge.done && purge.done.backup ? h("p", { class: "note" }, `Deleted: ${n0(purge.done.deleted.purchase_line || 0)} lines, ${n0(purge.done.deleted.mill || 0)} mills. `, h("a", { href: purge.done.backup.download, download: "" }, "Download the backup")) : null,
+      !p_ ? h("button", { type: "button", class: "btn line", onclick: look }, "Look at what would be deleted (dry run)")
+        : !p_.lines ? h("p", { class: "note" }, "No line of another series is held: nothing to delete.")
+        : h("div", {}, h("p", {}, `${n0(p_.lines)} lines: ` + p_.by_series.map(([k, n]) => `${k}: ${n0(n)}`).join(", ") + `; ${n0(p_.mills.length)} mills left with no line.`),
+            h("div", { class: "uprow" }, word, h("button", { type: "button", class: "btn fill", onclick: go }, "Delete these lines for good"))));
   }
   // FILE BOX: the file box and the words under it are made once and kept across the page's redraws (it redraws every two
   // seconds while a file is read, and redrew on choosing a file: the chosen file was lost, the cold review of 28 Nov), so a
@@ -780,7 +814,7 @@
   // ---------------------------------------------------------------- Purchases > Samples vs bulk (GP, 1 Dec 2026)
   // samples (orders 321, M70) are never in a price, a range or a verdict: shown beside the bulk purchases and should-cost,
   // over time, for a Fab group (and a mill), to learn from. The chart is the price popup's own (priceChart).
-  const smp = { list: null, data: null, group: "", mill: "", error: null };
+  const smp = { list: null, data: null, group: "", mill: "", view: "group", millData: null, millKey: "", error: null };
   async function enterSamples(p) {
     await known(); if (!may("page:groups")) return;
     const want = decodeURIComponent((p && p.arg) || "");
@@ -788,7 +822,10 @@
       if (!smp.list) smp.list = await api("/api/purchases/samples");
       if (!want && smp.list.groups.length && !smp.group) smp.group = smp.list.groups[0].code;
       if (want) smp.group = want;
-      smp.data = smp.group ? await api("/api/purchases/samples?group=" + encodeURIComponent(smp.group) + (smp.mill ? "&mill=" + encodeURIComponent(smp.mill) : "")) : null;
+      if (smp.view === "mill") {
+        if (!smp.millKey && (smp.list.mills || []).length) smp.millKey = smp.list.mills[0][0];
+        smp.millData = smp.millKey ? await api("/api/purchases/samples?mill=" + encodeURIComponent(smp.millKey)) : null;
+      } else smp.data = smp.group ? await api("/api/purchases/samples?group=" + encodeURIComponent(smp.group) + (smp.mill ? "&mill=" + encodeURIComponent(smp.mill) : "")) : null;
       smp.error = null;
     } catch (e) { smp.error = e.message; }
     if (state.page && state.page.id === "samples") render();
@@ -800,23 +837,45 @@
     const head = h("h1", { class: "ptitle" }, "Samples vs bulk");
     if (smp.error) return fillP(main, top, head, h("p", { class: needsDb(smp.error) ? "note" : "err" }, smp.error));
     if (!smp.list) return fillP(main, top, head, h("div", { class: "empty" }, "Loading…"));
-    const lead = about(h("p", { class: "lead" }, "What the samples (orders 321, M70) cost against the bulk purchases of the same Fab group, and against should-cost, over time. Samples are never in a price, a range or a verdict: they are here to learn from."));
+    const lead = about(h("p", { class: "lead" }, "What samples cost against the bulk purchases of the same Fab group, and against should-cost, over time, in rupees a metre. Samples are never in a price, a range or a verdict: they are here to learn from."));
     if (!smp.list.groups.length) return fillP(main, top, head, lead, h("div", { class: "empty" }, "No Fab group has both samples and bulk purchases yet."));
-    const pick = h("select", { "aria-label": "Fab group", onchange: e => { smp.group = e.target.value; smp.mill = ""; smp.data = null; render(); enterSamples(); } },
+    const per = "/m";
+    // by Fab group, or a mill across its groups (the cold review of 2 Dec 2026)
+    const seg = h("div", { class: "purchsub smpview", role: "tablist", "aria-label": "Look at" }, [["group", "By Fab group"], ["mill", "By mill"]].map(([k, t]) =>
+      h("a", { href: "javascript:void 0", role: "tab", class: smp.view === k ? "on" : null, "aria-selected": String(smp.view === k), onclick: e => { e.preventDefault(); smp.view = k; render(); enterSamples(); } }, t)));
+    if (smp.view === "mill") {
+      const mp = h("select", { class: "smpsel", "aria-label": "Mill", onchange: e => { smp.millKey = e.target.value; smp.millData = null; render(); enterSamples(); } },
+        (smp.list.mills || []).map(([k, n]) => h("option", { value: k, selected: k === smp.millKey || null }, n)));
+      const md = smp.millData;
+      return fillP(main, top, head, lead, seg, h("div", { class: "toolbar smpbar" }, mp),
+        !md ? h("div", { class: "empty" }, "Loading…") : !md.groups.length ? h("p", { class: "muted" }, `${md.mill} has no Fab group with both samples and bulk purchases.`)
+          : h("section", { class: "sec" }, h("h2", {}, `${md.mill}: samples against bulk, by Fab group`),
+            table(["Fab group", "Samples", "Sample median Rs/m", "Bulk lines", "Bulk median Rs/m", "Samples against bulk", "Left out (far off)"],
+              md.groups.map(g => [groupLink(g.code), n0(g.samples), g.sample_median === null ? "" : n2(g.sample_median), n0(g.bulk), g.bulk_median === null ? "" : n2(g.bulk_median),
+                g.sample_vs_bulk === null ? "" : pc(g.sample_vs_bulk), n0(g.outliers)]), [1, 2, 3, 4, 5, 6])),
+        md ? h("p", { class: "muted" }, md.note) : null);
+    }
+    const pick = h("select", { class: "smpsel", "aria-label": "Fab group", onchange: e => { smp.group = e.target.value; smp.mill = ""; smp.data = null; render(); enterSamples(); } },
       smp.list.groups.map(g => h("option", { value: g.code, selected: g.code === smp.group || null }, `${g.code} · ${n0(g.samples)} ${g.samples === 1 ? "sample" : "samples"}, ${n0(g.bulk)} bulk · ${g.name || ""}`.slice(0, 120))));
     const d = smp.data;
-    if (!d) return fillP(main, top, head, lead, h("div", { class: "toolbar" }, pick), h("div", { class: "empty" }, "Loading…"));
-    const millPick = h("select", { "aria-label": "Mill", onchange: e => { smp.mill = e.target.value; smp.data = null; render(); enterSamples(); } },
+    if (!d) return fillP(main, top, head, lead, seg, h("div", { class: "toolbar smpbar" }, pick), h("div", { class: "empty" }, "Loading…"));
+    const millPick = h("select", { class: "smpsel", "aria-label": "Mill", onchange: e => { smp.mill = e.target.value; smp.data = null; render(); enterSamples(); } },
       h("option", { value: "" }, "Every mill"), d.mills.map(m => h("option", { value: m.key, selected: m.key === smp.mill || null }, m.name)));
-    const series = [{ key: "bulk", name: "Bulk purchases (331, M33)", cls: "s1" }, { key: "sample", name: "Samples (321, M70)", cls: "s2" }];
-    const pts = d.points.map(x => ({ date: x.date, price: x.price, metres: x.metres, series: x.kind, text: `${x.kind === "sample" ? "Sample" : "Bulk"} · ${x.code} · ${x.mill} · ${day(x.date)} · Rs ${n2(x.price)} · ${n0(x.metres)} m` }));
-    const marks = [d.should ? { y: d.should, label: "Should-cost (the group's median)", cls: "should" } : null, d.bulk_median ? { y: d.bulk_median, label: "Bulk median", cls: "median" } : null].filter(Boolean);
-    return fillP(main, top, head, lead, h("div", { class: "toolbar" }, pick, millPick),
-      h("div", { class: "stiles" }, tile("Samples, median", d.sample_median ? `Rs ${n2(d.sample_median)}` : "None", `${n0(d.points.filter(x => x.kind === "sample").length)} sample lines`),
-        tile("Bulk, median", d.bulk_median ? `Rs ${n2(d.bulk_median)}` : "None", `${n0(d.points.filter(x => x.kind === "bulk").length)} bulk lines`),
-        tile("Samples against bulk", d.sample_vs_bulk === null ? "Not comparable" : pc(d.sample_vs_bulk), "the medians, Rs a metre"),
-        tile("Should-cost", d.should ? `Rs ${n2(d.should)}` : "Not costed", "the median of the group's codes")),
-      pts.length ? priceChart({ points: pts, series, marks, label: `Samples and bulk purchases of ${d.group} by date`, height: 300 }) : h("p", { class: "muted" }, "No line to show."),
+    const series = [{ key: "bulk", name: "Bulk purchases", cls: "s1" }, { key: "sample", name: "Samples", cls: "s2" }];
+    const shown = d.points.filter(x => !x.outlier), far = d.points.filter(x => x.outlier);       // a sample far off the bulk: listed, not drawn (it would squash the chart)
+    const pts = shown.map(x => ({ date: x.date, price: x.price, metres: x.metres, series: x.kind, text: `${x.kind === "sample" ? "Sample" : "Bulk"} · ${x.code} · ${x.mill}` }));
+    const marks = [d.should ? { y: d.should, label: "Should-cost (the group's)", cls: "should" } : null, d.bulk_median ? { y: d.bulk_median, label: "Bulk median", cls: "median" } : null].filter(Boolean);
+    return fillP(main, top, head, lead, seg, h("div", { class: "toolbar smpbar" }, pick, millPick),
+      h("div", { class: "stiles" }, tile("Samples, median", d.sample_median ? `Rs ${n2(d.sample_median)}${per}` : "None", `${n0(shown.filter(x => x.kind === "sample").length)} sample lines` + (far.length ? `; ${n0(far.length)} far off, left out` : "")),
+        tile("Bulk, median", d.bulk_median ? `Rs ${n2(d.bulk_median)}${per}` : "None", `${n0(shown.filter(x => x.kind === "bulk").length)} bulk lines`),
+        tile("Samples against bulk", d.sample_vs_bulk === null ? "Not comparable" : pc(d.sample_vs_bulk), "the medians, in rupees a metre"),
+        tile("Should-cost", d.should ? `Rs ${n2(d.should)}${per}` : "Not costed", "the group's, as its page shows it")),
+      pts.length ? priceChart({ points: pts, series, marks, label: `Samples and bulk purchases of ${d.group} by date`, height: 300, unit: per, legendMarks: true, countsFrom: 480 }) : h("p", { class: "muted" }, "No line to show."),
+      h("p", { class: "muted chartcap" }, (matchMedia("(hover: none)").matches ? "Tap a dot" : "Point at a dot") + " for its purchases."),
+      far.length ? h("section", { class: "sec" }, h("h2", {}, "Samples far off the bulk (left out of the medians and the chart)"),
+        table(["Date", "Mill", "Price Rs/m", "Lines", "Fabric codes", "Metres"], Object.values(far.reduce((a, x) => { const k = x.date + "|" + x.mill + "|" + x.price;
+          const g = a[k] = a[k] || { date: x.date, mill: x.mill, price: x.price, n: 0, codes: [], metres: 0 }; g.n++; g.codes.push(x.code); g.metres += x.metres || 0; return a; }, {}))
+          .map(g => [day(g.date), g.mill, n2(g.price), n0(g.n), g.codes.length > 3 ? `${g.codes.slice(0, 3).join(", ")} and ${g.codes.length - 3} more` : g.codes.join(", "), n0(g.metres)]), [2, 3, 5])) : null,
       h("section", { class: "sec" }, h("h2", {}, "By mill"),
         table(["Mill", "Samples", "Sample median Rs/m", "Bulk lines", "Bulk median Rs/m", "Samples against bulk"],
           d.mills.map(m => [millLink(m.name, m.key), n0(m.samples), m.sample_median === null ? "" : n2(m.sample_median), n0(m.bulk), m.bulk_median === null ? "" : n2(m.bulk_median),

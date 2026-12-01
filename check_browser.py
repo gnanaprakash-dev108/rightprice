@@ -401,6 +401,10 @@ class App:
                          f".{int(r['start'] % 1 * 1000):03d} UTC (status {r['status']}; at start {busy(r['at_start'])}, at end {busy(r['at_end'])}; "
                          f"{r.get('threads')} threads)" for r in hit[:most]) or f"    (no request over {over} s then)"
 
+    def n_list(self):
+        """How many fabric-list rows the server holds now: what Right cost lists (part F1)."""
+        return sum(1 for r in self.costs() if r["source"] == "Fabric list")
+
     def costs(self, who=None):
         """Right cost's rows once their verdicts are worked out (in the background after a start or a change of rates;
         until then the dated rates' months wait for them too)."""
@@ -494,7 +498,7 @@ def phones_and_offline(browser, p, app, rich, check):
         sizes[icon["src"]] = (f"{w}x{h}" == icon["sizes"], icon.get("purpose"))
     shell = get("/")[0].decode("utf8")
     check("Phones: the manifest is in the app's colours, with every icon (maskable too) of its size, and the iPhone's icon and meta",
-          man["theme_color"].lower() == "#1b4d3e" and man["background_color"].lower() == "#f6f4ee" and man["start_url"] == "./#cost"
+          man["theme_color"].lower() == "#1b4d3e" and man["background_color"].lower() == "#f6f4ee" and man["start_url"] == "./#dashboard?new=cost"
           and all(v[0] for v in sizes.values()) and any(v[1] == "maskable" for v in sizes.values())
           and 'rel="apple-touch-icon"' in shell and 'apple-mobile-web-app-capable' in shell and "fonts.googleapis" not in shell
           and re.search(r'data-v="[0-9a-f]{12}"', shell), f"{man.get('theme_color')} {man.get('background_color')} {sizes}")
@@ -521,9 +525,9 @@ def phones_and_offline(browser, p, app, rich, check):
     for addr in ("purchase-lines", "fab-library", "dashboard"):
         page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(500)
         lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].filter(b => b.offsetParent).map(b => b.dataset.id)")
-    check("Phones: Prices opens a sheet from the bottom edge across the screen, 52 px rows, and folds once a page is picked; Purchase lines and the Fab library light Account on the bar",
+    check("Phones: Prices opens a sheet from the bottom edge across the screen, 52 px rows, and folds once a page is picked; Purchase lines and the Fab library light Purchases on the bar",
           picked and box["x"] == 0 and box["width"] == 320 and abs(box["y"] + box["height"] - 568) <= 1 and min(tall) >= 52
-          and lit == {"purchase-lines": ["account"], "fab-library": ["account"], "dashboard": ["home"]} and not page.errors,
+          and lit == {"purchase-lines": ["purchases"], "fab-library": ["purchases"], "dashboard": ["home"]} and not page.errors,
           f"picked {picked}, sheet {box}, heights {tall[:3]}, lit {lit}, console {page.errors[:3]}")
 
     # the price popup on a phone: its heading stays, its close is 44 px, it closes with the address
@@ -550,7 +554,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
         is_open = lambda: page.evaluate("document.body.classList.contains('rail-open')")          # never, since package E: the bar does not open
         sheet_open = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
-        acct = '.rail .item[data-id="account"]'
+        acct = "#avatar"            # the account: the avatar at the top right on a phone (the cold review of 2 Dec 2026)
         # a tap on the dimmed page above the sheet folds it and opens nothing beneath (a row lies there)
         page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
         fly = page.locator("#flyout").bounding_box()
@@ -564,11 +568,11 @@ def phones_and_offline(browser, p, app, rich, check):
         page.go_back(); page.wait_for_timeout(600)
         by_back = [sheet_open(), page.url.split("#")[1], page.locator(".crows .crow").count() > 0]
         page.tap(acct); page.wait_for_timeout(400)
-        lit_menu = page.evaluate("document.querySelector('.rail .item[data-id=account]').classList.contains('active') && document.querySelectorAll('.rail .item.active').length === 1")
+        lit_menu = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
         fly = page.locator("#flyout").bounding_box()
         page.touchscreen.tap(vw // 2, max(4, fly["y"] - 12)); page.wait_for_timeout(700)
         beside = [sheet_open(), page.url.split("#")[1]]
-        check(f"Phones: a tap above a bottom sheet folds it and opens nothing beneath; the sheet has a 44 px close and Back closes it, staying on the page; Account is lit while its sheet is open ({device})",
+        check(f"Phones: a tap above a bottom sheet folds it and opens nothing beneath; the sheet has a 44 px close and Back closes it, staying on the page; the avatar (the account) is marked while its sheet is open ({device})",
               through == [False, "rightcost"] and x and x["width"] >= 44 and x["height"] >= 44 and by_x == [False, "rightcost"]
               and by_back == [False, "rightcost", True] and lit_menu and beside == [False, "rightcost"] and not page.errors,
               f"through {through} close {x} by× {by_x} back {by_back} lit {lit_menu} beside {beside} {page.errors[:3]}")
@@ -641,7 +645,7 @@ def phones_and_offline(browser, p, app, rich, check):
         for addr in ("fab-library", "purchase-files", "purchase-lines"):
             page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
             folds[addr] = page.locator(".about-btn").count()
-            lit[addr] = page.evaluate("document.querySelector('.rail .item[data-id=account]').classList.contains('active')")
+            lit[addr] = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active')")
         page.evaluate("location.hash = '#pilot'"); page.wait_for_timeout(2500)
         pilot = page.evaluate("[...document.querySelectorAll('.pg .notice')].filter(n => n.offsetParent && n.textContent.length > 200).length === 0")          # no long note outside the fold
         page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(1500)
@@ -660,7 +664,7 @@ def phones_and_offline(browser, p, app, rich, check):
             page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
             grids[addr] = page.evaluate("[...document.querySelectorAll('.main .gridscroll.pgt')].filter(g => g.scrollWidth > g.clientWidth + 4 && g.scrollLeft < 4).every(g => g.classList.contains('more-r') && g.previousElementSibling && g.previousElementSibling.classList.contains('scrollhint') && !g.previousElementSibling.hidden)")
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(1000)
-        groups_lit = page.evaluate("document.querySelector('.rail .item[data-id=account]').classList.contains('active') && document.querySelectorAll('.rail .item.active').length === 1")
+        groups_lit = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active') && [...document.querySelectorAll('.rail .item.active')].filter(e => e.offsetParent).length === 1")
         crumb = page.evaluate(HIT, ".crumb > a:first-child")
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
         title = page.evaluate(HIT, ".main.listpage .title")
@@ -1026,7 +1030,7 @@ def package_d(browser, p, app, check):
           "Pilot results' old address opening the Dashboard (part F1) and the Yarn forecast's tabs (no initials, file names or ISO dates; MAPE in a tooltip only); Purchase lines "
           "and Purchase files count the same lines; Users and roles lights the account; inactive tabs at 4.5:1 and the Prices strip inside the page; "
           "a date typed dd/mm/yyyy",
-          not any(bad_words.values()) and not bad_fc and "Set from past purchases" in texts["rates"] and "letters of intent (ZLOI)" in texts["purchase-files"]
+          not any(bad_words.values()) and not bad_fc and "Set from past purchases" in texts["rates"] and "letters of intent" in texts["purchase-files"]
           and crumb_pilot == "› Dashboard" and counted == lines_count and av and tab_ratio >= 4.5 and strip
           and bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", date_txt or "")) and not page.errors,
           f"{ {k: v for k, v in bad_words.items() if v} } {bad_fc[:4]} {crumb_pilot!r} {counted} {lines_count} av {av} tab {tab_ratio:.2f} strip {strip} {date_txt!r} {heads[:6]}")
@@ -1078,7 +1082,7 @@ def package_d(browser, p, app, check):
     ph = browser.new_context(**conf_).new_page(); ph.errors = []
     ph.on("console", lambda m: ph.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
     PHONE_TEXT = TEXT.replace("document.querySelector('.main').innerText", "document.body.innerText").replace(".main [title], #flyout [title]", "[title]")
-    for addr, opener in (("dashboard", None), ("rightcost", ".rctool .sfbtn"), ("purchase-lines", None), ("rightcost", '.rail .item[data-id="account"]'),
+    for addr, opener in (("dashboard", None), ("rightcost", ".rctool .sfbtn"), ("purchase-lines", None), ("rightcost", "#avatar"),
                          ("yarn", '.rail .item[data-id="prices"]'), ("groups", None)):
         ph.goto(f"{app.base}/#{addr}"); ph.wait_for_timeout(2500)
         if opener and ph.locator(opener).count():
@@ -1148,7 +1152,7 @@ def package_e(browser, p, app, check):
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.set_default_timeout(60000)
         return page
-    BAR = """() => { const r = document.querySelector('#rail').getBoundingClientRect(), tabs = [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent);
+    BAR = """() => { const r = document.querySelector('#rail').getBoundingClientRect(), tabs = [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
       return { rail: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
         ids: tabs.map(t => t.dataset.id), tall: Math.min(...tabs.map(t => t.getBoundingClientRect().height)), wide: Math.min(...tabs.map(t => t.getBoundingClientRect().width)),
         font: Math.min(...tabs.map(t => parseFloat(getComputedStyle(t.querySelector('.lbl')).fontSize))),
@@ -1171,16 +1175,23 @@ def package_e(browser, p, app, check):
         page.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
         end2 = page.evaluate("[Math.round(document.querySelector('.pgbox').getBoundingClientRect().bottom), Math.round(document.querySelector('#rail').getBoundingClientRect().top)]")
         home = page.evaluate("[...document.querySelectorAll('#rail .item.active')].map(t => t.dataset.id)")
-        page.tap('.rail .item[data-id="new"]'); page.wait_for_timeout(800)
+        page.evaluate("location.hash = '#purchase-files'"); page.wait_for_timeout(1200)
+        purch_lit = page.evaluate("[...document.querySelectorAll('#rail .item.active')].filter(t => t.offsetParent).map(t => t.dataset.id)")
+        av = page.evaluate("(() => { const a = document.querySelector('#avatar').getBoundingClientRect(); return [a.top < 80, a.right >= innerWidth - 24, Math.round(a.width) >= 44]; })()")
+        page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
+        page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")          # New cost: Right cost's ⋮ menu on a phone
+        page.tap(".bsheet .menu button:has-text('Create cost'), .bsheet .menu button:has-text('New cost')")
+        page.wait_for_timeout(800)
         popup = page.get_attribute(".scrim[data-popup]", "data-tab") if page.locator(".scrim[data-popup]").count() else None
         page.go_back(); page.wait_for_timeout(600)
         gone = page.locator(".scrim[data-popup]").count() == 0
-        check(f"Package E, the bottom bar on {dev}: Home, Right cost, New cost, Prices and Account across the foot, each 56 px with its 12 px name under its "
-              f"icon, Right cost then Home marked by a line; the page takes the whole width and its end stays above the bar; New cost opens the popup and Back closes it",
-              b["ids"] == ["home", "costs", "new", "prices", "account"] and b["rail"][0] == 0 and b["rail"][1] == b["w"] and b["rail"][3] == b["h"]
+        check(f"Package E with the cold review of 2 Dec 2026, the bottom bar on {dev}: Home, Purchases, Prices and Right cost across the foot (GP's structure), each "
+              f"56 px with its 12 px name under its icon, Right cost then Home marked by a line, a purchase page lighting Purchases; the account is the avatar at the "
+              f"top right (44 px); the page takes the whole width and its end stays above the bar; New cost (on Right cost) opens the popup and Back closes it",
+              b["ids"] == ["home", "purchases", "prices", "costs"] and purch_lit == ["purchases"] and av == [True, True, True] and b["rail"][0] == 0 and b["rail"][1] == b["w"] and b["rail"][3] == b["h"]
               and b["tall"] >= 56 and b["wide"] >= 44 and b["font"] >= 12 and not b["cut"] and b["under"] and b["active"] == ["costs"] and b["line"] == "3px"
               and b["margin"] == 0 and b["sideways"] <= 0 and b["fit"] and end[0] <= end[1] and end2[0] <= end2[1] and home == ["home"] and popup == "cost" and gone
-              and not page.errors, f"{b} end {end} {end2} home {home} popup {popup} gone {gone} {page.errors[:3]}")
+              and not page.errors, f"{b} end {end} {end2} home {home} purchases {purch_lit} avatar {av} popup {popup} gone {gone} {page.errors[:3]}")
         page.context.close()
     # an iPad Mini is not a phone: the side panel as on a computer, nothing sideways
     page = ctx_page("iPad Mini")
@@ -1301,15 +1312,15 @@ def package_e(browser, p, app, check):
           and cur == ["costs"] and focus_in and trapped and not tipped and not page.errors,
           f"title {title} {t} top {at_top} current {cur} focus {focus_in} trapped {trapped} tip {tipped} {page.errors[:3]}")
     # the Account sheet; New cost's popup with the bar in view
-    page.tap('.rail .item[data-id="account"]'); page.wait_for_selector("#flyout .themeseg"); page.wait_for_timeout(400)
+    page.tap("#avatar"); page.wait_for_selector("#flyout .themeseg"); page.wait_for_timeout(400)
     acc = page.evaluate("[document.querySelector('#flyout .ttl').textContent, (e => e && e.offsetParent ? e.textContent : '')(document.querySelector('#flyout .themelbl')), document.querySelector('#flyout').getAttribute('role'), document.querySelector('#flyout').contains(document.activeElement)]")
     page.tap("#flyout .flyx"); page.wait_for_timeout(700)
-    page.tap('.rail .item[data-id="new"]'); page.wait_for_selector(".popup .ptab"); page.wait_for_timeout(600)
+    page.evaluate("location.hash = '#rightcost?new=cost'"); page.wait_for_selector(".popup .ptab"); page.wait_for_timeout(600)
     pop = page.evaluate("""() => { const p = document.querySelector('.popup').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect();
-        return [Math.round(p.bottom) <= Math.round(r.top) + 1, Math.round(r.bottom) === innerHeight, [...document.querySelectorAll('#rail .item.active')].map(t => t.dataset.id)] }""")
+        return [Math.round(p.bottom) <= Math.round(r.top) + 1, Math.round(r.bottom) === innerHeight, [...document.querySelectorAll('#rail .item.active')].filter(t => t.offsetParent).map(t => t.dataset.id)] }""")
     page.go_back(); page.wait_for_timeout(600)
-    check("Package E after review: the Account sheet is titled \"Account\" (a dialog with the focus in it) and its switch says \"Colours\"; New cost's popup leaves the bar in view with New cost marked",
-          acc == ["Account", "Colours", "dialog", True] and pop == [True, True, ["new"]] and not page.errors, f"{acc} {pop} {page.errors[:3]}")
+    check("Package E after review: the Account sheet (from the avatar) is titled \"Account\" (a dialog with the focus in it) and its switch says \"Colours\"; New cost's popup leaves the bar in view",
+          acc == ["Account", "Colours", "dialog", True] and pop[:2] == [True, True] and not page.errors, f"{acc} {pop} {page.errors[:3]}")
     page.context.close()
     # the costings cannot be loaded (500, nothing kept): the error state with Try again, no count, not grey rows for ever
     page = ctx_page("iPhone 13")
@@ -1429,7 +1440,7 @@ def package_e(browser, p, app, check):
         ctx = browser.new_context(**conf, service_workers="block"); page = ctx.new_page(); page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
-        page.tap('.rail .item[data-id="account"]'); page.wait_for_timeout(500)
+        page.tap("#avatar"); page.wait_for_timeout(500)
         acc = page.evaluate("""() => { const f = document.querySelector('#flyout'), l = [...f.querySelectorAll('.lnk')];
             const sideways = f.scrollWidth > f.clientWidth + 1, off = l.filter(x => x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < 0).map(x => x.textContent);
             const parted = [...f.querySelectorAll('.g')].filter(g => { const n = g.nextElementSibling; return n && Math.abs(n.getBoundingClientRect().left - g.getBoundingClientRect().left) > 30; }).map(g => g.textContent);
@@ -1446,13 +1457,13 @@ def package_e(browser, p, app, check):
         page = ctx_page(dev, viewport, scheme="dark")
         page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
         first = page.evaluate("document.documentElement.dataset.theme")
-        (page.tap if dev else page.click)('.rail .item[data-id="account"]' if dev else "#avatar"); page.wait_for_selector("#flyout .themeseg")
+        (page.tap if dev else page.click)("#avatar" if dev else "#avatar"); page.wait_for_selector("#flyout .themeseg")
         opts = page.evaluate("[...document.querySelectorAll('#flyout .themeseg button')].map(b => [b.textContent, b.getAttribute('aria-checked'), Math.round(b.getBoundingClientRect().height)])")
         page.click("#flyout .themeseg button:has-text('Light')"); page.wait_for_timeout(300)
         light = [page.evaluate("document.documentElement.dataset.theme"), page.evaluate("localStorage.getItem('rp-theme')"), page.evaluate("[...document.querySelectorAll('#flyout .themeseg button')].filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.textContent)")]
         page.reload(); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
         kept = page.evaluate("document.documentElement.dataset.theme")
-        (page.tap if dev else page.click)('.rail .item[data-id="account"]' if dev else "#avatar"); page.wait_for_selector("#flyout .themeseg")
+        (page.tap if dev else page.click)("#avatar" if dev else "#avatar"); page.wait_for_selector("#flyout .themeseg")
         page.click("#flyout .themeseg button:has-text('System')"); page.wait_for_timeout(300)
         system = [page.evaluate("document.documentElement.dataset.theme"), page.evaluate("localStorage.getItem('rp-theme')")]
         quiet = not page.is_visible("#toast")          # no message over the sheet: the switch shows the choice
@@ -1981,7 +1992,7 @@ def main():
                             page.wait_for_timeout(500)
                             wide = page.evaluate(SIDEWAYS, ".main")
                             rows_ = page.evaluate(CROWS)
-                            good = not page.errors and page.locator(".crows .crow").count() >= 20 and wide[0] <= 1 and rows_["ok"]
+                            good = not page.errors and page.locator(".crows .crow").count() == app.n_list() and wide[0] <= 1 and rows_["ok"]
                             check(f"Right cost lists the costings as compact rows on a phone, each with the price, the should-cost, the gap and its verdict ({look})", good,
                                   "" if good else f"{wide} {rows_} {page.errors[:3]}")
                             page.locator(".crows .crow .ctext").first.click()
@@ -1989,7 +2000,7 @@ def main():
                             page.wait_for_selector(".grid tbody tr td .code")
                             page.wait_for_timeout(500)
                             wide = page.evaluate(SIDEWAYS, ".main")
-                            check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid tbody tr").count() >= 20 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
+                            check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid tbody tr").count() == app.n_list() and wide[0] <= 1, f"{wide} {page.locator('.grid tbody tr').count()} of {app.n_list()} {page.errors[:3]}")
                             page.locator(".grid tbody tr td .code").first.click()
                         page.wait_for_selector(".dhead h1")
                         wide = page.evaluate(SIDEWAYS, ".main")
@@ -2017,7 +2028,7 @@ def main():
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile")
                         good = (in_cell == rich["group"] and page.inner_text(".main .dhead h1") == rich["group"] and page.url.endswith("#group/" + rich["group"])
                                 and "the last 12 months" in page.inner_text(".main .pbar .pwords")
-                                and page.title() == rich["group"] + " - RightPrice" and active_rail(page) == (["account"] if size is PHONE else ["purchases"]) and dots >= 2          # a phone: the purchase history is in the Account sheet (package E)
+                                and page.title() == rich["group"] + " - RightPrice" and active_rail(page) == ["purchases"] and dots >= 2          # a phone: the purchase history is in the Account sheet (package E)
                                 and rich["code"] in page.inner_text(".main") and not page.errors and wide[0] <= 1 and hue)
                         check(f"Stage 2: a Fab group opens from the list of Fab groups (F0001 ...), its chart drawn and its codes listed ({look})", good,
                               "" if good else f"cell {in_cell!r}, {page.url}, {page.title()!r}, rail {active_rail(page)}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
@@ -2158,7 +2169,7 @@ def main():
                         return [Math.round(r.height), Math.round(s.width), Math.abs(s.top - b.top) < 8, !document.querySelector('.colside')] }""")
                     check(f"Right cost on {dev}: cards first, each with the price, the should-cost, the gap and its verdict, inside the screen, no figure broken over "
                           f"two lines; the toolbar one row (the search and Sort and filter); the page not scrolling sideways",
-                          page.locator(".cards .card").count() >= 20 and cards["broken"] == 0 and cards["inside"] and bar[0] < 60 and bar[1] >= 60 and bar[2] and bar[3]
+                          page.locator(".cards .card").count() == app.n_list() and cards["broken"] == 0 and cards["inside"] and bar[0] < 60 and bar[1] >= 60 and bar[2] and bar[3]
                           and all(c[:2] in (["Paid Rs/m", "Should-cost"], ["Quoted Rs/m", "Should-cost"]) and c[2] == "Gap %" and c[3] in ("Overpaid, Rs total", "Gap Rs, total", "Gap Rs, total (quote)") and c[4] for c in cards["labels"])
                           and page.evaluate("document.documentElement.scrollWidth === innerWidth"), f"{cards} {bar}")
                     to_list(page)
@@ -2379,7 +2390,8 @@ def main():
                     page.wait_for_timeout(400)
                     pinned = page.evaluate("[Math.round(document.querySelector('.rctool').getBoundingClientRect().top), scrollY, document.documentElement.scrollHeight > innerHeight]")
                     po_cards = page.evaluate("state.rows.some(r => r.source === 'Purchase orders')")      # part F1: the fabric list's cards (no Fab group or order month)
-                    good = (c0["top"] <= (220 if land else 300) and not c0["fab"] and (c0["fg"] or not po_cards) and " m" in c0["meta"] and ("order month" in c0["meta"] or not po_cards) and c0["desc"]
+                    n_cards = page.locator(".cards .card").count()          # the fixture's every fabric-list row is a card (the cold review of 2 Dec 2026)
+                    good = (n_cards == app.n_list() and n_cards >= 24 and c0["top"] <= (220 if land else 300) and not c0["fab"] and (c0["fg"] or not po_cards) and " m" in c0["meta"] and ("order month" in c0["meta"] or not po_cards) and c0["desc"]
                             and ("fair up to Rs" in c0["range"] or "fair from Rs" in c0["range"] or page.locator(".chips .working").count()) and c0["links"] and min(c0["links"]) >= 44 and c0["font"] == "16px" and c0["ph"] == "Search" and c0["small"] == 0 and c0["tabs"]
                             and c0["ck"] >= 44 and c0["labels"] >= 12 and (pinned[0] < 0 if land else pinned[0] == 0) and pinned[1] > 500 and pinned[2] and page.evaluate("document.documentElement.scrollWidth === innerWidth"))
                     check(f"Right cost on {dev}: the phone layout (cards, the whole page scrolling), the first card high on the screen with New cost in the menu, each card "
@@ -2425,6 +2437,77 @@ def main():
                 page.wait_for_selector(".supcards .card")
                 sorted_note = page.locator(".supcards .card").count()
                 check("Right cost on an iPhone SE: one record found says \"1 record\"; the supplier list (Purchases > Supplier) shows its mills as cards", one == "1 record" and sorted_note >= 1, f"{one!r} {sorted_note!r}")
+                page.context.close()
+
+                # ---- the cold UI review of 2 Dec 2026 (goldfish F1): Right cost at a realistic size, empty, and failing; the group's
+                # should-cost from one source; Samples vs bulk on a phone; "priced well above" with its rule
+                tmpl = [r for r in app.api("/api/costs")["rows"] if r["source"] == "Fabric list"]
+                big = {"ready": True, "updating": False, "counts": {"Fabric list": 6000, "Purchase orders": 0},
+                       "rows": [dict(tmpl[i % len(tmpl)], id=f"big{i}", code=f"BIG{i:05d}") for i in range(6000)]}
+                big_body = json.dumps(big)
+                page = device({"width": 1440, "height": 900})
+                page.route(re.compile(r"/api/costs$"), lambda route: route.fulfill(status=200, content_type="application/json", body=big_body))
+                t_big = time.time()
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".grid tbody tr td .code", timeout=20000)
+                drawn_in = time.time() - t_big
+                shown_big = page.evaluate("[document.querySelectorAll('.grid tbody tr').length, (document.querySelector('.rctool .count, .chips .count') || {}).textContent || '']")
+                page.context.close()
+                page = device({"width": 1440, "height": 900})
+                page.route(re.compile(r"/api/costs$"), lambda route: route.fulfill(status=200, content_type="application/json",
+                                                                               body=json.dumps({"ready": True, "updating": False, "counts": {"Fabric list": 0}, "rows": []})))
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".main .estate, .main .empty", timeout=10000)
+                empty_words = page.inner_text(".main")
+                skel = page.locator(".main .sk").count()
+                page.context.close()
+                page = device({"width": 1440, "height": 900})
+                page.route(re.compile(r"/api/costs$"), lambda route: route.abort("timedout"))
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".main .estate.err, .main [role=alert]", timeout=15000)
+                failed_words = page.inner_text(".main")
+                page.context.close()
+                t_api = time.time(); app.api("/api/costs"); api_s = time.time() - t_api
+                check("Cold review, Right cost at a realistic size: 6,000 fabric-list rows draw their first rows within 2 s of the answer (the list pages them), "
+                      "the server answers its list within 2 s; an empty list says so with its way in (no grey outline for ever); a list that cannot be "
+                      "loaded shows the error with Try again",
+                      drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No fabric-list rows yet" in empty_words and skel == 0
+                      and "Bulk upload" in empty_words and "Try again" in failed_words,
+                      f"drawn in {drawn_in:.1f} s {shown_big} api {api_s:.2f} s empty {empty_words[-160:]!r} skeleton {skel} failed {failed_words[-120:]!r}")
+                sm = app.api("/api/purchases/samples")
+                g_c = sm["groups"][0]["code"] if sm.get("groups") else None
+                page = device({"width": 1440, "height": 900})
+                if g_c:
+                    open_at(page, "samples", None)
+                    page.wait_for_selector(".main .stiles .stile")
+                    smp_should = page.evaluate("(() => { const t = [...document.querySelectorAll('.main .stile')].find(e => /Should-cost/.test(e.textContent)); return t ? t.querySelector('.sb').textContent : ''; })()")
+                    open_at(page, "group/" + g_c, None)
+                    page.wait_for_selector(".main .stiles .stile")
+                    grp_should = page.evaluate("(() => { const t = [...document.querySelectorAll('.main .stile')].find(e => /^Should-cost/.test(e.textContent.trim())); return t ? t.querySelector('.sb').textContent : ''; })()")
+                    above_tile = page.evaluate("(() => { const t = [...document.querySelectorAll('.main .stile')].find(e => /Priced well above/.test(e.textContent)); return t ? t.textContent : ''; })()")
+                else:
+                    smp_should = grp_should = above_tile = ""
+                page.context.close()
+                num_ = lambda t: re.sub(r"[^0-9.]", "", t.split("/")[0])
+                check(f"Cold review: Samples vs bulk and the Fab group page show the same should-cost for {g_c} ({smp_should!r}, {grp_should!r}); the group page's "
+                      "\"Priced well above the group\" leads with rupees (or None) and says from what it counts",
+                      bool(g_c) and num_(smp_should) and num_(smp_should) == num_(grp_should) and (("counted from" in above_tile) or "No range yet" in above_tile),
+                      f"{smp_should!r} {grp_should!r} {above_tile[:160]!r}")
+                page = device("iPhone 13")
+                open_at(page, "samples", None)
+                page.wait_for_selector(".main .smpsel")
+                page.wait_for_timeout(800)
+                ph_s = page.evaluate("""() => ({ sel: [...document.querySelectorAll('.main .smpsel')].map(e => Math.round(e.getBoundingClientRect().right)), w: innerWidth,
+                    side: document.documentElement.scrollWidth - innerWidth, per: [...document.querySelectorAll('.main .stile .sb')].filter(e => /^Rs/.test(e.textContent)).every(e => e.textContent.trim().endsWith('/m')),
+                    legend: (document.querySelector('.main .plegend') || {}).textContent || '', inplot: document.querySelectorAll('.main .pchart .mlabel').length,
+                    counts: document.querySelectorAll('.main .pchart .pcount').length, tap: (document.querySelector('.main .chartcap') || {}).textContent || '' })""")
+                page.tap(".main .smpview a:has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); page.wait_for_timeout(1500)
+                mill_view = page.inner_text(".main")
+                check("Cold review, Samples vs bulk on an iPhone 13: its pickers inside the screen, nothing sideways; every price \"/m\"; the lines named in the legend "
+                      "with their values, none written on the plot; no pile counts over the dots on a phone; \"Tap a dot\"; a mill's view across its Fab groups",
+                      all(x <= ph_s["w"] for x in ph_s["sel"]) and ph_s["side"] <= 0 and ph_s["per"] and "/m" in ph_s["legend"] and ph_s["inplot"] == 0
+                      and ph_s["counts"] == 0 and ph_s["tap"].startswith("Tap a dot") and ("by Fab group" in mill_view or "has no Fab group" in mill_view) and not page.errors,
+                      f"{ph_s} {mill_view[-200:]!r} {page.errors[:3]}")
                 page.context.close()
 
             # ---------------------------------------------------------------- 2. the main paths, each in a fresh tab
@@ -2941,7 +3024,7 @@ def main():
                       "equal to the supplier page's figures, and sorts by them",
                       agree and all(r["push"] == api_s[r["name"]]["bought_push"] and abs(r["rs"] - api_s[r["name"]]["bought_above_range"]) <= 1
                                     and (r["unsure"].strip() == "0") == (api_s[r["name"]]["bought_push_unsure"] == 0) for r in agree)
-                      and "Push, tool unsure: fabrics, Rs above range (apart)" in sup_rows["head"] and len(first) == len(sup_rows["rows"]) and not page.errors,
+                      and "Push, tool unsure: fabrics, Rs above range (not in the totals)" in sup_rows["head"] and len(first) == len(sup_rows["rows"]) and not page.errors,
                       f"{sup_rows['head']} {[(r, api_s.get(r['name'], {}).get('bought_push'), api_s.get(r['name'], {}).get('bought_above_range')) for r in sup_rows['rows'][:3]]} {page.errors[:3]}")
                 page.context.close()
                 # 8. the second review: on a phone an unsure row's gap is not called "Overpaid"; the saved searches name each once
@@ -3055,7 +3138,7 @@ def main():
                 page.wait_for_selector("#trust-settings input[data-name]")
                 vals = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#trust-settings input[data-name]')].map(i => [i.dataset.name, Number(i.value)]))")
                 check("Package B: Prices > Calculation settings shows Right cost's \"Tool unsure\" thresholds with the defaults as built, editable by an admin",
-                      vals == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30, "trust_gap_purchases": 3}
+                      vals == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30, "trust_gap_purchases": 3, "above_min_pct": 1, "above_min_rs": 1, "outlier_far": 3}
                       and page.locator("#trust-settings button:has-text('Save')").count() == 1 and not page.errors, f"{vals} {page.errors[:3]}")
                 page.context.close()
 

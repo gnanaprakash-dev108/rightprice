@@ -67,7 +67,8 @@ function chipsRow(rows) {
 function body(rows) {
   state.inView = rows.length;
   if (!state.rows.length && state.loadError) return loadFailed();
-  if (!state.rows.length) return skeletonRows();
+  if (!state.loaded) return skeletonRows();          // the outline only while the first answer comes (an empty list says so, 2 Dec 2026)
+  if (!state.rows.length) return emptyState();
   if (state.loading) return state.view === "list" ? gridView(rows, true) : skeletonRows();
   if (!rows.length) return emptyState();
   return state.view === "list" ? gridView(rows) : cardView(rows);

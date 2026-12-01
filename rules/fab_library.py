@@ -3,9 +3,8 @@ read in the background, as purchase files are (a job with its progress, read aga
 kept in the database with every upload (who, when, its file and its counts). Every code can be found on the Fab
 library page with its construction, its Fab group and its purchases.
 
-The purchase history takes each fabric code's PLM specification from it (rules/purchases.py plm_specs), in place of
-data/plm_specs_for_po.csv deployed with the code: once the library holds an upload read in full, it is the source; before
-any, the deployed file, as before (so nothing changes until an admin uploads the list). A code's specification is the
+The purchase history takes each fabric code's PLM specification from it (rules/purchases.py plm_specs): it is the only
+source since part F1 (1 Dec 2026; before any upload a code has no specification). A code's specification is the
 one of the latest upload that holds it (uploads go in order of their number, so an older upload read again after a
 restart never undoes a later one); a code missing from a later upload keeps the specification it had. Codes with a
 blank EPI, PPI, width or count are stored as they are, blanks kept.
@@ -15,9 +14,9 @@ those whose specification changed are costed again at once, by the same path a p
 fab_groups.regroup, then purchases.recost of the fabrics whose costing choices are stale): a corrected EPI moves a code to
 its Fab group, and a code that had no specification gets one, is grouped and costed, without another purchase upload.
 
-Accepted: a .csv (as tools/plm_extract.py writes it: the 26 columns of COLUMNS), a .zip holding one such .csv, or an .xlsx with
-those columns. Each is read as pilot.py reads data/plm_specs_for_po.csv (every value as text, the cells pandas reads as
-empty left blank), so a code of the deployed file has exactly the same specification here. A file larger than MAX_BYTES
+Accepted: a .csv (the 26 columns of COLUMNS), a .zip holding one such .csv, or an .xlsx with
+those columns. Each is read with every value as text, the cells pandas reads as
+empty left blank. A file larger than MAX_BYTES
 (the list itself: the .csv inside a .zip unzipped) is refused at once, with the limit named."""
 import contextlib
 import csv
@@ -43,7 +42,7 @@ with warnings.catch_warnings():         # pilot.py turns warnings off for its ow
     import pilot
 
 KIND, STATUS = dl.KIND, dl.STATUS
-# the columns of the PLM fabric list kept (tools/plm_extract.py KEEP; check_server.py checks the two are the same)
+# the columns of the PLM fabric list kept (check_server.py checks the made-up list of checks/fixtures/made_up.py has the same)
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",
            "article_cust_blend_name", "article_cust_weight", "article_cust_weight_uom",
@@ -151,7 +150,7 @@ def _zip_member(z, name):
 
 
 def _cell(v):
-    """An .xlsx cell as the text tools/plm_extract.py writes for it (a number as Python writes it: 200.0, 268)."""
+    """An .xlsx cell as text, as a .csv of the list holds it (a number as Python writes it: 200.0, 268)."""
     if v is None:
         return ""
     if isinstance(v, dt.datetime):
@@ -160,8 +159,7 @@ def _cell(v):
 
 
 def chunks(fmt, data, size=20000):
-    """The rows of a list as dicts over COLUMNS, every value text, the cells pandas reads as empty left blank (as pilot.py
-    reads data/plm_specs_for_po.csv), in lists of `size`. Yields (rows, columns ignored) once per list."""
+    """The rows of a list as dicts over COLUMNS, every value text, the cells pandas reads as empty left blank, in lists of `size`. Yields (rows, columns ignored) once per list."""
     import pandas as pd
     if fmt in ("csv.gz", "zip"):
         with contextlib.ExitStack() as stack:

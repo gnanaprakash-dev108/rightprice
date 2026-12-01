@@ -114,6 +114,12 @@ def start_run(c, reason, at, runner, inputs):
                  "RETURNING id", (reason, "Starting", at, at, runner, inputs))[0]
 
 
+def stop_stale(c, before, at):
+    """Runs left 'working' by a process that stopped (no sign of life since `before`): marked 'stopped'. How many."""
+    return c.run("UPDATE po_costing_run SET status = 'stopped', step = '', finished_at = %s WHERE status = 'working' AND "
+                 "(alive_at IS NULL OR alive_at < %s)", (at, before)).cur.rowcount
+
+
 def set_run(c, run_id, **fields):
     if fields:
         c.run(f"UPDATE po_costing_run SET {', '.join(k + ' = %s' for k in fields)} WHERE id = %s", list(fields.values()) + [run_id])

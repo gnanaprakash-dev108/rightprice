@@ -142,7 +142,7 @@
         : h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
       h("td", { class: "w" }, kept(u), rg ? h("div", { class: "muted" }, regroupWords(rg)) : null));
   }
-  const regroupWords = rg => !rg.fabrics ? "No purchase history yet to group again." :
+  const regroupWords = rg => !rg.fabrics ? "When this list was read no purchase was held yet: the purchase files read since were grouped on it as they came." :
     `Purchase history grouped again on it: ${n0(rg.fabrics)} fabric codes (${n0(rg.with_spec)} with a specification in the library); ${n0(rg.grouped_now)} put in a Fab group, ${n0(rg.moved)} moved, ${n0(rg.respecified)} with a corrected specification, ${n0(rg.groups_new)} new groups; ${n0(rg.costed_again)} costed again.`;
   function uploadDetail(u) {
     const s = u.summary || {}, rg = s.regroup;

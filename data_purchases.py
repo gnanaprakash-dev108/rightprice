@@ -481,7 +481,7 @@ def lines(c, fabric_ids, outliers=False):
         out += _dicts(c, "SELECT l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_m, l.price, l.supplier, l.fabric_id, "
                          "f.code AS fabric_code, l.mill_id, m.name AS mill, m.key AS mill_key "
                          "FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id JOIN mill m ON m.id = l.mill_id "
-                         f"WHERE l.removed_upload_id IS NULL AND {_OUTLIER if outliers else _NOT_OUTLIER} AND l.fabric_id IN {store._in(len(part))}", part)
+                         f"WHERE l.removed_upload_id IS NULL AND {(_OUTLIER + " AND " + _BULK) if outliers else _NOT_OUTLIER} AND l.fabric_id IN {store._in(len(part))}", part)
     out.sort(key=lambda r: (r["doc_date"], r["po_number"], r["item"]))
     return out
 
@@ -520,7 +520,7 @@ def lines_for_codes(c, codes):
 def outlier_lines(c):
     """Every ZLOI line still counted as bought: (code, po, item, date, type, supplier, qty, price)."""
     return c.all("SELECT f.code, l.po_number, l.item, l.doc_date, l.doc_type, l.supplier, l.qty_m, l.price FROM purchase_line l "
-                 f"JOIN fabric f ON f.id = l.fabric_id WHERE l.removed_upload_id IS NULL AND {_OUTLIER} ORDER BY l.doc_date, l.po_number, l.item")
+                 f"JOIN fabric f ON f.id = l.fabric_id WHERE l.removed_upload_id IS NULL AND {_OUTLIER} AND {_BULK} ORDER BY l.doc_date, l.po_number, l.item")
 
 
 def group_stats(c):
@@ -570,7 +570,7 @@ def _mills_and_plants(c):
 def counts(c):
     one = lambda sql: c.one(sql)[0]
     return {"lines": one(f"SELECT count(*) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER}"),
-            "outliers": one(f"SELECT count(*) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_OUTLIER}"),
+            "outliers": one(f"SELECT count(*) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_OUTLIER} AND {_BULK}"),
             "lines_removed": one("SELECT count(*) FROM purchase_line WHERE removed_upload_id IS NOT NULL AND fabric_id IS NOT NULL"),
             "marks": one("SELECT count(*) FROM purchase_line WHERE fabric_id IS NULL"),
             "price_checks": one(f"SELECT count(*) FROM purchase_line l WHERE l.removed_upload_id IS NULL AND {_HELD}"),
@@ -622,7 +622,7 @@ def counted_prices(c, fabric_ids):
     out = {}
     for part in _chunks(sorted(set(fabric_ids))):
         for i, f, p, ok in c.all("SELECT l.id, l.fabric_id, l.price, l.price_ok_by FROM purchase_line l WHERE l.removed_upload_id IS NULL "
-                                 f"AND l.doc_type NOT IN ({', '.join(repr(t) for t in OUTLIER_TYPES)}) AND NOT {_HELD} "
+                                 f"AND l.doc_type NOT IN ({', '.join(repr(t) for t in OUTLIER_TYPES)}) AND NOT {_HELD} AND {_BULK} "      # only bulk counts (GP, 1 Dec 2026)
                                  f"AND l.fabric_id IN {store._in(len(part))}", part):
             out.setdefault(f, []).append((i, float(p), ok is not None))
     return out
@@ -697,44 +697,48 @@ _KEPT_SERIES = "(" + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in BUL
 
 
 def other_series_counts(c):
-    """What purge_other_series would delete: lines by the order number's start, and per table."""
+    """What purge_other_series would delete: lines by the order number's start, and the mills (with their spellings) that
+    have no other line, so are left with none. Fabric codes and their grouping history stay (GP, 2 Dec 2026)."""
     by = c.all(f"SELECT upper(left(l.po_number, 3)), count(*) FROM purchase_line l WHERE NOT {_KEPT_SERIES} GROUP BY 1 ORDER BY 2 DESC, 1")
-    dis = c.one("SELECT count(*) FROM line_disagreement d WHERE NOT (" + " OR ".join(f"upper(d.po_number) LIKE '{p}%%'" for p in BULK_SERIES + SAMPLE_SERIES + RETURN_SERIES) + ")")[0]
     mills_ = _dicts(c, "SELECT m.id, m.name FROM mill m WHERE EXISTS (SELECT 1 FROM purchase_line l WHERE l.mill_id = m.id) "
                        f"AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.mill_id = m.id AND {_KEPT_SERIES}) ORDER BY m.name")
     aliases = c.one("SELECT count(*) FROM mill_alias WHERE mill_id IN (SELECT m.id FROM mill m WHERE EXISTS (SELECT 1 FROM purchase_line l "
                     f"WHERE l.mill_id = m.id) AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.mill_id = m.id AND {_KEPT_SERIES}))")[0]
-    fabrics = c.one("SELECT count(*) FROM fabric f WHERE EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id) "
-                    f"AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id AND {_KEPT_SERIES})")[0]
-    return {"by_series": [[k, n] for k, n in by], "lines": sum(n for _, n in by), "disagreements": dis, "mills": mills_, "aliases": aliases,
-            "fabrics": fabrics}
+    top = c.one(f"SELECT max(l.id) FROM purchase_line l WHERE NOT {_KEPT_SERIES}")[0]
+    return {"by_series": [[k, n] for k, n in by], "lines": sum(n for _, n in by), "mills": mills_, "aliases": aliases, "last_line_id": top}
 
 
-def other_series_lines(c):
-    """Every line of a series not kept, as stored, with its fabric code and mill: the backup's rows."""
-    return _dicts(c, "SELECT l.id, l.po_number, l.item, l.doc_date, l.doc_type, f.code AS fabric_code, m.name AS mill, l.supplier, l.qty_m, l.price, "
-                     "l.qty_po, l.price_po, l.currency, l.unit, l.deletion, l.not_counted, l.removed_why, l.upload_id, l.removed_upload_id, "
-                     "l.price_check, l.price_ok_by FROM purchase_line l LEFT JOIN fabric f ON f.id = l.fabric_id LEFT JOIN mill m ON m.id = l.mill_id "
-                     f"WHERE NOT {_KEPT_SERIES} ORDER BY l.po_number, l.item")
+PURGE_BATCH = 5000
 
 
-def delete_other_series(c):
-    """Delete for good every line of a series not kept, the disagreements over them, and the mills (with their spellings)
-    no kept line names. {table: rows deleted}."""
-    gone_mills = [r["id"] for r in other_series_counts(c)["mills"]]
-    gone_fabrics = [i for (i,) in c.all("SELECT f.id FROM fabric f WHERE EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id) "
-                                        f"AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id AND {_KEPT_SERIES})")]
-    out = {"line_disagreement": c.run("DELETE FROM line_disagreement d WHERE NOT (" + " OR ".join(f"upper(d.po_number) LIKE '{p}%%'" for p in BULK_SERIES + SAMPLE_SERIES + RETURN_SERIES) + ")").cur.rowcount,
-           "purchase_line": c.run(f"DELETE FROM purchase_line l WHERE NOT {_KEPT_SERIES}").cur.rowcount, "mill_alias": 0, "mill": 0}
+def other_series_rows(c, write_rows):
+    """Every row the purge deletes, every column as stored, handed to write_rows(table, columns, rows) a batch at a time
+    (never the whole table in memory): purchase_line (the lines of the series not kept), then mill and mill_alias (the mills
+    left with no line). The caller holds the transaction that then deletes them, so the backup is what is deleted."""
+    last = 0
+    while True:
+        cur = c.run(f"SELECT l.* FROM purchase_line l WHERE NOT {_KEPT_SERIES} AND l.id > %s ORDER BY l.id LIMIT {PURGE_BATCH}", (last,)).cur
+        cols, rows = [d[0] for d in cur.description], cur.fetchall()
+        if not rows:
+            break
+        write_rows("purchase_line", cols, rows)
+        last = rows[-1][cols.index("id")]
+    gone = [r["id"] for r in other_series_counts(c)["mills"]]
+    for table, col in (("mill", "id"), ("mill_alias", "mill_id")):
+        for part in _chunks(gone):
+            cur = c.run(f"SELECT * FROM {table} WHERE {col} IN {store._in(len(part))} ORDER BY 1", part).cur
+            write_rows(table, [d[0] for d in cur.description], cur.fetchall())
+    return gone
+
+
+def delete_other_series(c, gone_mills):
+    """Delete for good every line of a series not kept, and the mills (with their spellings) left with no line at all.
+    Fabric codes, their Fab groups and grouping history stay (library data); so do the disagreements on record. {table: rows}."""
+    out = {"purchase_line": c.run(f"DELETE FROM purchase_line l WHERE NOT {_KEPT_SERIES}").cur.rowcount, "mill_alias": 0, "mill": 0}
     for part in _chunks(gone_mills):
         out["mill_alias"] += c.run(f"DELETE FROM mill_alias WHERE mill_id IN {store._in(len(part))}", part).cur.rowcount
-        out["mill"] += c.run(f"DELETE FROM mill WHERE id IN {store._in(len(part))}", part).cur.rowcount
-    # the fabric codes bought only on those lines go too (with their regrouping record): a Fab group keeps its number,
-    # and one left with no code drops out of the list of groups
-    out["fabric_regroup"] = out["fabric"] = 0
-    for part in _chunks(gone_fabrics):
-        out["fabric_regroup"] += c.run(f"DELETE FROM fabric_regroup WHERE fabric_id IN {store._in(len(part))}", part).cur.rowcount
-        out["fabric"] += c.run(f"DELETE FROM fabric WHERE id IN {store._in(len(part))}", part).cur.rowcount
+        out["mill"] += c.run(f"DELETE FROM mill m WHERE m.id IN {store._in(len(part))} AND NOT EXISTS "
+                             "(SELECT 1 FROM purchase_line l WHERE l.mill_id = m.id)", part).cur.rowcount
     return out
 
 
@@ -757,7 +761,7 @@ def returns(c, mill_id=None, group_ids=None):
     """The lines returned to the supplier (series 930), each with its fabric code, Fab group and mill: what a mill could not
     make to standard. mill_id: one mill's; group_ids: those of these Fab groups' fabrics."""
     sql = ("SELECT l.po_number, l.item, l.doc_date, f.code AS fabric_code, f.fab_group_id, m.id AS mill_id, m.name AS mill, m.key AS mill_key, "
-           "l.qty_po, l.unit FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id LEFT JOIN mill m ON m.id = l.mill_id WHERE ("
+           "l.qty_po, l.unit FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id LEFT JOIN mill m ON m.id = l.mill_id WHERE l.deletion IS NULL AND ("
            + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in RETURN_SERIES) + ")")
     args = []
     if mill_id is not None:

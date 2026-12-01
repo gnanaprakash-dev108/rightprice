@@ -1003,7 +1003,8 @@ def package_b_checks(c, check, when):
         by_name = {x["name"]: x for x in sv["settings"]}
         check(f"{k} the trust flag's thresholds are settings with the defaults as built (1.5 times on 3 orders; more than 30% above on fewer than 3 purchases), "
               "never changed yet, changed by an admin or a rates editor",
-              app_settings.DEFAULTS == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30.0, "trust_gap_purchases": 3}
+              app_settings.DEFAULTS == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30.0, "trust_gap_purchases": 3,
+                                        "above_min_pct": 1.0, "above_min_rs": 1.0, "outlier_far": 3.0}
               and app_settings.values() == app_settings.DEFAULTS and set(by_name) == set(app_settings.DEFAULTS)
               and all(x["value"] == x["default"] and x["at"] is None for x in sv["settings"]) and sv["who_may"] == "do:edit_rates"
               and access.ROUTES["POST /api/app-settings"] == "do:edit_rates", str(sv)[:300])
@@ -1251,7 +1252,7 @@ def package_b_checks(c, check, when):
             good_b &= b["mill"] is None and all(m["vs_cheapest"] is None for m in pg["mills"])
             continue
         best = min(regular, key=lambda m: (m["median"], -m["metres"], m["name"]))
-        lines = [l for l in pg["lines"] if l["inside"]]
+        lines = [l for l in pg["lines"] if l["inside"] and not l.get("implausible")]
         saving = {m["key"]: round(sum(max(0.0, l["price"] - best["median"]) * l["metres"] for l in lines if l["mill_key"] == m["key"]), 0) for m in bought if m["key"] != best["key"]}
         many += len(bought) > 1
         good_b &= (b["mill"] == best["name"] and b["median"] == best["median"] and b["min_orders"] == 3 and "upper bound" in b["caveat"]
@@ -1291,7 +1292,7 @@ def brain_checks(c, check):
     import store
     import data_po_costing as dpc
     import data_purchases as dp
-    from rules import app_settings, brain, dated, fab_groups, purchases
+    from rules import access, app_settings, brain, dated, fab_groups, freight, purchases
     st = store.get()
     k = f"[{st.kind}] Part F1, the brain:"
     d = _ready_costs(c)
@@ -1394,6 +1395,20 @@ def brain_checks(c, check):
           g_s and sv1["group"] == g_s and {p_["kind"] for p_ in sv1["points"]} == {"sample", "bulk"} and sv1["sample_median"] and sv1["bulk_median"]
           and sv1["should"] and sv1["mills"] and sv_old.get("group") == g_s and all(not p_["po"].startswith("321") for x in po.values() for p_ in [] )
           and sv["groups"] == sorted(sv["groups"], key=lambda x: (-x["samples"], -x["bulk"], x["code"])), str(sv1)[:300])
+    gpage = c.get(f"/api/groups/{g_s}").json() if g_s else {}
+    mv = c.get("/api/purchases/samples", params={"mill": sv1["mills"][0]["key"]}).json() if g_s and sv1.get("mills") else {}
+    check(f"{k} (cold review) Samples vs bulk names the group's should-cost from the one source its page uses ({sv1.get('should')} = "
+          f"{(gpage.get('should') or {}).get('median')}); prices in rupees a metre (\"Rs/m\"); a free sample (under Rs {purchases.SAMPLE_TOKEN:g}) is no "
+          f"price and one over {purchases.SAMPLE_FAR:g} times off the bulk is an outlier, in no median; a mill's view across its groups",
+          g_s and sv1["should"] == (gpage.get("should") or {}).get("median") and sv1.get("unit") == "Rs/m"
+          and all(p_["price"] >= purchases.SAMPLE_TOKEN for p_ in sv1["points"] if p_["kind"] == "sample") and "outliers" in sv1
+          and mv.get("mill") and isinstance(mv.get("groups"), list) and mv.get("unit") == "Rs/m", str((sv1.get("should"), gpage.get("should"), mv))[:300])
+    gall = [c.get(f"/api/groups/{g_}").json() for g_ in sorted({r["fab_group"] for r in po.values() if r.get("fab_group")})[:12]]
+    rule_ok = all(x["above"] >= max(g_["above_rule"]["rs"], g_["range"]["upper"] * g_["above_rule"]["pct"] / 100) - 0.005 for g_ in gall if g_["range"]["enough"] for x in g_["above"])
+    odd_ok = all(not (g_["range"].get("median") and 0) for g_ in gall) and all(isinstance(g_.get("implausible"), list) for g_ in gall)
+    check(f"{k} (cold review) \"priced well above the group\" counts a purchase only from the settings' minimum (1% and Rs 1 a metre above the top "
+          "of the range by default); a price far off its group's median is held apart as implausible, in no median or range",
+          bool(gall) and rule_ok and odd_ok and all("above_rule" in g_ for g_ in gall), str([(g_["code"], g_.get("above_rule"), len(g_["above"])) for g_ in gall][:4]))
     kav = brain.mill_name(made_up.MILLS[0])
     sp = c.get("/api/supplier", params={"mill": kav}).json()
     grp = po[made_up.RETURNED[0]]["fab_group"]
@@ -1437,13 +1452,31 @@ def brain_checks(c, check):
     l1 = add_(supplier_code=kav_code, location="Made Up Town", plant="F006", rs_per_kg=8, valid_from="2025-01-01")
     loc_now = on("2026-07-10")
     other = freight.rate_for(made_up.MILLS[1], "F006", "2026-07-10")
+    early = on("2024-05-01")            # before every rate of its lane: the lane's first rate covers it (GP, 2 Dec 2026)
     check(f"{k} a freight rate is looked up in order: supplier code and its factory location, supplier code, mill group, none; each the rate in force "
-          "on the line's date (a rate never overwritten: an earlier line keeps the earlier rate); a rate below 0, not a number, a lane not bought, "
-          "or a date not readable is refused",
+          "on the line's date (a rate never overwritten); a line before a lane's first rate takes that first rate, marked so (GP, 2 Dec 2026: one "
+          "number a lane covers the older invoices); a rate below 0, not a number, a lane not bought, or a date not readable is refused",
           [b.status_code for b in bad_] == [400, 400, 400, 400] and g1.status_code == c1.status_code == l1.status_code == loc_.status_code == 200
-          and (before_.get("rs_per_kg"), before_.get("how")) == (4.0, "mill group") and (after_.get("rs_per_kg"), after_.get("how")) == (6.0, "supplier code")
-          and (loc_now.get("rs_per_kg"), loc_now.get("how")) == (8.0, "supplier code and location") and other is None,
-          str([b.status_code for b in bad_]) + str((before_.get("rs_per_kg"), after_.get("rs_per_kg"), loc_now.get("rs_per_kg"))))
+          and (before_.get("rs_per_kg"), before_.get("how"), before_.get("older")) == (6.0, "supplier code", True)
+          and (after_.get("rs_per_kg"), after_.get("how"), after_.get("older")) == (6.0, "supplier code", None)
+          and (loc_now.get("rs_per_kg"), loc_now.get("how")) == (8.0, "supplier code and location")
+          and (early.get("rs_per_kg"), early.get("older"), early.get("valid_from")) == (8.0, True, "2025-01-01") and other is None,
+          str([b.status_code for b in bad_]) + str((before_, after_.get("rs_per_kg"), loc_now.get("rs_per_kg"), early)))
+    # a rate of 0 is a rate (no freight on that lane), not "not set"; a break-up line says when a first rate covers older invoices
+    z_code, _, z_group = freight.split_supplier(made_up.MILLS[1])
+    z_ = add_(supplier_code=z_code, plant="F006", rs_per_kg=0, valid_from="2026-01-01") if z_code else add_(mill_group=z_group, plant="F006", rs_per_kg=0, valid_from="2026-01-01")
+    zr = freight.rate_for(made_up.MILLS[1], "F006", "2026-07-10")
+    zk, zold = freight.per_kg_detail([(100, made_up.MILLS[1], "F006", "2025-08-01"), (50, made_up.MILLS[1], "F006", "2026-08-01")])
+    zl, ol = app_settings.freight_line(0.15, 0.0), app_settings.freight_line(0.15, 8.0, "2025-01-01")
+    fjs = open(os.path.join(HERE, "web", "pages", "freight.js"), encoding="utf8").read()
+    check(f"{k} a freight rate of 0 is a rate: kept, found, a code's freight Rs 0.00 a kg with its break-up line (\"{zl and zl['text']}\"), not \"not set\"; "
+          "a line dated before its lane's first rate says so (\"rate from 1 Jan 2025, used for older invoices\"); the page takes an optional Valid from "
+          "(blank: today), and the template has the column",
+          z_.status_code == 200 and zr is not None and zr["rs_per_kg"] == 0.0 and zk == 0.0 and zold == "2026-01-01"
+          and zl is not None and zl["amount"] == 0.0 and "Rs 0.00/kg" in zl["text"]
+          and ol["text"].endswith("(rate from 1 Jan 2025, used for older invoices)") and app_settings.freight_line(0.15, None) is None
+          and 'type: "date"' in fjs and "valid_from: from.value" in fjs and "Valid from (YYYY-MM-DD)" in freight.TEMPLATE_COLUMNS,
+          str((z_.status_code, zr, zk, zold, zl, ol)))
     t2 = time.time()
     while time.time() - t2 < 300 and (brain.busy() or brain.version() == v0):
         time.sleep(0.5)
@@ -1494,29 +1527,88 @@ def brain_checks(c, check):
                     "removed_why, state_upload_id, state_from) VALUES (%s, %s, '10', '2026-07-01', %s, %s, %s, %s, 100, 150, %s, %s, %s, '2026-07-01')",
                     (up_id, po_, typ, fid, plant, "F099 MADE UP PLANT", removed, "made up" if removed else None, up_id))
     n_lines = c.get("/api/purchases/status").json()["counts"]
+    fabrics_before = c.get("/api/purchases/status").json()["counts"]["fabrics"]
     dry = c.get("/api/purchases/purge").json()
-    dry2 = c.post("/api/purchases/purge", json={}).json()
-    wrong = c.post("/api/purchases/purge", json={"confirm": "yes"}).json()
+    roles_off = c.post("/api/purchases/purge", json={"plan": dry.get("plan"), "confirm": "DELETE"}, headers=gp_h)     # user roles off, as on live now
+    os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"            # user roles on: an admin may
+    try:
+        not_admin = c.post("/api/purchases/purge", json={"plan": dry.get("plan"), "confirm": "DELETE"}, headers={"X-MS-CLIENT-PRINCIPAL-NAME": "someone@example.com"})
+        dry2 = c.post("/api/purchases/purge", json={}, headers=gp_h).json()
+        wrong = c.post("/api/purchases/purge", json={"confirm": "yes"}, headers=gp_h).json()
+        no_plan = c.post("/api/purchases/purge", json={"confirm": "DELETE"}, headers=gp_h)
+        bad_plan = c.post("/api/purchases/purge", json={"plan": "0123456789abcdef", "confirm": "DELETE"}, headers=gp_h)
+    finally:
+        os.environ.pop("RIGHTPRICE_ADMINS", None)
     with st.tx() as cur:
         still = cur.one("SELECT count(*) FROM purchase_line WHERE po_number LIKE '5309900%%' OR po_number LIKE '3719900%%'")[0]
-    check(f"{k} deleting the series not kept: the dry run (also without the word DELETE) counts the lines per series and per table and deletes "
-          "nothing",
+    acc_src = open(os.path.join(HERE, "rules", "access.py"), encoding="utf8").read()
+    check(f"{k} deleting the series not kept: the dry run counts the lines per series and the mills left with none, and gives the plan the delete must "
+          "name; the delete is its own admin-only permission (not a rates editor's), refused while user roles are off (\"Turn on user roles ...\"), "
+          "refused without the dry run's plan or with another; nothing is deleted meanwhile",
           dry["dry_run"] is True and dict(dry["by_series"]) == {"530": 2, "371": 1} and dry["lines"] == 3 and "F099 Made Up Plant" in dry["mills"]
-          and dry2["dry_run"] is True and wrong["dry_run"] is True and still == 3, str({x: dry.get(x) for x in ("by_series", "lines", "mills", "fabrics")}))
-    done_ = c.post("/api/purchases/purge", json={"confirm": "DELETE"}, headers=gp_h).json()
-    bk = c.get(done_["backup"]["download"]) if done_.get("backup") else None
-    sheet = pd.read_excel(io.BytesIO(bk.content), sheet_name=None) if bk is not None and bk.status_code == 200 else {}
+          and len(dry.get("plan") or "") == 16 and roles_off.status_code == 403 and "Turn on user roles" in roles_off.text and not_admin.status_code == 403
+          and dry2["dry_run"] is True and wrong["dry_run"] is True and no_plan.status_code == 409 and bad_plan.status_code == 409 and still == 3
+          and "do:purge_purchases" in access.FIXED and "do:purge_purchases" not in access.DEFAULTS[access.RATES]
+          and access.ROUTES["POST /api/purchases/purge"] == "do:purge_purchases" and "do:upload_purchases\"" not in acc_src.split('"POST /api/purchases/purge"')[1][:30],
+          str({x: dry.get(x) for x in ("by_series", "lines", "mills", "plan")}) + str((roles_off.status_code, not_admin.status_code, no_plan.status_code, bad_plan.status_code)))
+    os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
+    try:
+        done_ = c.post("/api/purchases/purge", json={"plan": dry["plan"], "confirm": "DELETE"}, headers=gp_h).json()
+        bk = c.get(done_["backup"]["download"], headers=gp_h) if done_.get("backup") else None
+        again_dry = c.get("/api/purchases/purge", headers=gp_h).json()
+        again_ = c.post("/api/purchases/purge", json={"plan": again_dry["plan"], "confirm": "DELETE"}, headers=gp_h).json()
+    finally:
+        os.environ.pop("RIGHTPRICE_ADMINS", None)
+    import zipfile
+    zf = zipfile.ZipFile(io.BytesIO(bk.content)) if bk is not None and bk.status_code == 200 else None
+    tabs = {n.rsplit(".", 1)[0]: pd.read_csv(zf.open(n), dtype=str) for n in zf.namelist() if n.endswith(".csv")} if zf else {}
     with st.tx() as cur:
         left = cur.one("SELECT count(*) FROM purchase_line WHERE po_number LIKE '5309900%%' OR po_number LIKE '3719900%%'")[0]
         plant_left = cur.one("SELECT count(*) FROM mill WHERE key = 'zz made up plant'")[0]
         kept_n = cur.one("SELECT count(*) FROM purchase_line")[0]
-    again_ = c.post("/api/purchases/purge", json={"confirm": "DELETE"}).json()
-    check(f"{k} deleted for good after the Excel backup (kept, to download, with every line): the lines, the plant no kept line names; the "
-          "bulk, sample and return lines stay; asked again, nothing is left to delete",
-          done_["dry_run"] is False and done_["deleted"]["purchase_line"] == 3 and done_["deleted"]["mill"] == 1 and left == 0 and plant_left == 0
-          and len(sheet.get("Lines deleted", [])) == 3 and set(sheet["Lines deleted"]["po_number"].astype(str)) == {"5309900001", "5309900002", "3719900001"}
+        line_cols = [d[0] for d in cur.run("SELECT * FROM purchase_line LIMIT 0").cur.description]
+        fab_kept = cur.one("SELECT count(*) FROM fabric WHERE id = %s", (fid,))[0]
+    pl = tabs.get("purchase_line")
+    check(f"{k} deleted for good after the backup (a .zip of CSV files, to download; written in the same transaction as the delete): every deleted row "
+          "with every column (purchase_line with its plant, state, price check, fabric and mill ids; the mill; its spellings); the mill left with "
+          "no line goes; fabric codes, Fab groups and their history stay; the bulk, sample and return lines stay; asked again, nothing is left",
+          done_.get("dry_run") is False and done_["deleted"]["purchase_line"] == 3 and done_["deleted"]["mill"] == 1 and left == 0 and plant_left == 0
+          and pl is not None and len(pl) == 3 and list(pl.columns) == line_cols and set(pl["po_number"]) == {"5309900001", "5309900002", "3719900001"}
+          and len(tabs.get("mill", [])) == 1 and len(tabs.get("mill_alias", [])) >= 1 and "fabric" not in done_["deleted"] and fab_kept == 1
+          and c.get("/api/purchases/status").json()["counts"]["fabrics"] == fabrics_before
           and kept_n > 0 and again_.get("deleted") == {} and again_["backups"][0]["by_whom"] == "gp@example.com"
-          and c.get("/api/purchases/status").json()["counts"]["lines"] == n_lines["lines"], str(done_)[:300] + str(again_.get("note")))
+          and c.get("/api/purchases/status").json()["counts"]["lines"] == n_lines["lines"], str(done_)[:300] + str(list(tabs)) + str(again_.get("note")))
+    # the code review of 2 Dec 2026: plants read once per upload, the version moved once; runs a restart cut short marked
+    # stopped; a line deleted in SAP is no return to the supplier and no sample
+    with st.tx(write=dp.KIND) as cur:
+        u1 = cur.one("SELECT min(id) FROM upload WHERE file IS NOT NULL AND status = 'done'")[0]
+        cur.run("UPDATE upload SET plants_read = NULL WHERE id = %s", (u1,))
+        cur.run("UPDATE purchase_line SET plant = NULL WHERE upload_id = %s", (u1,))
+    pv0 = st.version(dp.KIND)
+    fp1 = purchases.fill_plants(st, [u1])
+    pv1 = st.version(dp.KIND)
+    with st.tx() as cur:
+        read_at = cur.one("SELECT plants_read FROM upload WHERE id = %s", (u1,))[0]
+        unread = cur.one("SELECT count(*) FROM upload WHERE plants_read IS NULL AND file IS NOT NULL AND status = 'done'")[0]
+    with st.tx(write=dpc.STATUS) as cur:
+        run_id = dpc.start_run(cur, "a made-up run cut short", "2026-01-01T00:00:00", "nowhere:1", "[]")
+    stopped = brain.stop_stale_runs()
+    with st.tx() as cur:
+        run_st = cur.one("SELECT status FROM po_costing_run WHERE id = %s", (run_id,))[0]
+    with st.tx() as cur:
+        n930 = len(dp.returns(cur))
+    with st.tx(write=dp.KIND) as cur:
+        up_id2 = cur.one("SELECT max(id) FROM upload")[0]
+        fid2, mid2 = cur.one("SELECT fabric_id, mill_id FROM purchase_line WHERE po_number LIKE '930%%' LIMIT 1")
+        cur.run("INSERT INTO purchase_line (upload_id, po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, deletion, removed_upload_id, "
+                "removed_why, state_upload_id, state_from) VALUES (%s, '9309900001', '10', '2026-07-01', 'RK', %s, %s, 'MADE UP', 100, 150, 'L', %s, 'deleted', %s, '2026-07-01')",
+                (up_id2, fid2, mid2, up_id2, up_id2))
+    with st.tx() as cur:
+        n930b = len(dp.returns(cur))
+    check(f"{k} (code review) each upload is read for its lines' plants once: marked read, blanks or not, and the history's version moves once a "
+          "reading (not a chunk); a start finds nothing left to read; a run a restart cut short is marked stopped; a line deleted in SAP is no return",
+          fp1 is True and pv1 == pv0 + 1 and read_at and unread == 0 and stopped >= 1 and run_st == "stopped" and n930b == n930,
+          str((fp1, pv0, pv1, read_at, unread, stopped, run_st, n930, n930b)))
     srv = open(os.path.join(HERE, "server.py"), encoding="utf8").read()
     life = srv[srv.index("async def lifespan"):srv.index("app = FastAPI(")]
     check(f"{k} the deletion never runs by itself: not at start (the lifespan does not call it), only by an admin's request or the assistant's tool",
@@ -2357,12 +2449,13 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
     big_g = max(c.get("/api/groups").json()["groups"], key=lambda g: g["purchases"])
     gp = c.get(f"/api/groups/{big_g['code']}").json()
     r_ = gp["range"]
-    ps = sorted(x["price"] for x in gp["lines"])
+    ps = sorted(x["price"] for x in gp["lines"] if not x.get("implausible"))
     q2 = statistics.quantiles(ps, n=4, method="inclusive")
     exp = costing.usual_range((q2[0] / statistics.median(ps) - 1) * 100, (q2[2] / statistics.median(ps) - 1) * 100)
     check(f"{k} the busiest real group ({big_g['code']}, {gp['purchases']} purchases on {r_['orders']} orders, {len(gp['mills'])} mills): range by the brief's rule; purchases above it listed",
           (r_["lo"], r_["hi"]) == exp and all(x["price"] > r_["upper"] for x in gp["above"]) and all(x["type"] != "ZLOI" for x in gp["lines"])
-          and len(gp["above"]) == sum(1 for x in gp["lines"] if round(x["price"], 2) > r_["upper"]) and gp["purchases"] == len(gp["lines"]) == big_g["purchases"])
+          and len(gp["above"]) == sum(1 for x in gp["lines"] if not x.get("implausible") and round(x["price"], 2) - r_["upper"] >= max(gp["above_rule"]["rs"], r_["upper"] * gp["above_rule"]["pct"] / 100, 0.001))
+          and gp["purchases"] == sum(1 for x in gp["lines"] if not x.get("implausible")) == big_g["purchases"] - len(gp["implausible"]))
     live = {g["code"] for g in c.get("/api/groups").json()["groups"]}
     with st.tx() as cur:
         groups = [g for g in dp.groups(cur).values() if g["code"] in live]
@@ -2537,7 +2630,7 @@ REAL_LIBRARY = os.environ.get("RIGHTPRICE_CHECK_PLM_LIST", "")     # GP's list: 
 
 
 def _library_csv(rows, columns=None):
-    """A PLM fabric code list as a .csv, as plm_extract.py writes it (every value as text), from rows (dicts)."""
+    """A PLM fabric code list as a .csv (every value as text), from rows (dicts)."""
     import pandas as pd
     from rules import fab_library
     cols = columns or fab_library.COLUMNS
@@ -2565,12 +2658,11 @@ def library_checks(c, check):
     deployed file's values. On the files store: a plain refusal."""
     import pandas as pd
     import store
-    sys.path.insert(0, os.path.join(HERE, "tools"))       # plm_extract.py is a script in tools/
-    import plm_extract
     from rules import fab_library, purchases
     kind = store.get().kind
     k = f"[{kind}] Fab library:"
-    check(f"{k} it keeps exactly the 26 columns plm_extract.py keeps", fab_library.COLUMNS == plm_extract.KEEP)
+    check(f"{k} it keeps exactly the 26 columns of the made-up PLM list (checks/fixtures/made_up.py, the PLM extract's columns)",
+          fab_library.COLUMNS == made_up.COLUMNS)
     if shutil.which("node"):            # the page says a list is too large at once, before sending it: its own function, run here
         js = open(os.path.join(HERE, "web", "library.js"), encoding="utf8").read()
         fn = js[js.index("  function tooBig"):js.index("  // END TOO BIG")]
@@ -2826,7 +2918,7 @@ def period_checks(c, check):
           first >= fab_groups.default_period()[0] and all(all(a[x] == b[x] for x in keys) and a["outside_period"] == 0 and a["period"]["default"]
                                                           for a, b in pages.values())
           and ins["period"]["outside"] == 0 and ins["period"]["fabrics"] == len(priced),
-          str([g for g, (a, b) in pages.items() if any(a[x] != b[x] for x in keys)][:3]) + str(ins.get("period")))
+          str([g for g, (a, b) in pages.items() if any(a[x] != b[x] for x in keys)][:3]) + str(ins.get("period")) + f" priced {len(priced)} first {first} from {fab_groups.default_period()[0]}")
     big = busy[0]["code"]
     g_all = pages[big][1]
     # a period chosen on the page (a view only): its figures for that period, every purchase still on the chart
@@ -2970,7 +3062,7 @@ def every_line_checks(c, check):
     g1 = c.get(f"/api/groups/{gcode}").json()
     want = fab_groups_range = None
     from rules import fab_groups
-    want = fab_groups.price_range([(l["price"], l["po"]) for l in g1["lines"] if l["inside"]])
+    want = fab_groups.price_range([(l["price"], l["po"]) for l in g1["lines"] if l["inside"] and not l.get("implausible")])
     rc1 = next(r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r["code"] == a1)
     metres = sum(l["metres"] for l in after["lines"])
     paid = round(sum(l["metres"] * l["price"] for l in after["lines"]) / metres, 2)
@@ -3984,7 +4076,7 @@ def access_checks():
         # the setting off: everything as before
         r = c.get("/api/me").json()
         off = sweep({})
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k != "GET /api/users")}
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge"))}      # (the purge is refused while roles are off, 2 Dec 2026)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -5229,7 +5321,7 @@ def assistant_checks():
         check(tag + "purchase_costing_status, purge_other_series_dry_run and purchase_codes_missing_in_fab_library give what the app gives; "
                     "purge_other_series without the word DELETE deletes nothing (the dry run)",
               cs_m.get("counts") == cs_w.get("counts") and dr_m.get("by_series") == dr_w.get("by_series") and dr_m.get("dry_run") is True
-              and call("purge_other_series").get("dry_run") is True and isinstance(pm_m.get("rows"), list), str(dr_m)[:200])
+              and call("purge_other_series").get("dry_run") is True and "error" in call("purge_other_series", confirm="DELETE") and isinstance(pm_m.get("rows"), list), str(dr_m)[:200])
         sh_up = w_up          # an upload by the assistant, read again below
         ra_m = call("read_purchase_files_again", upload_id=sh_up["id"])
         ra_up = read_(sh_up["id"])
@@ -5357,7 +5449,7 @@ def assistant_checks():
             mid = cur.one("SELECT min(id) FROM mill")[0]
             cur.run("INSERT INTO purchase_line (upload_id, po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, state_upload_id, state_from) "
                     "VALUES (%s, '5309900009', '10', '2026-07-01', 'YB', %s, %s, 'MADE UP', 100, 150, %s, '2026-07-01')", (up_id, fid, mid, up_id))
-        pg_m = call("purge_other_series", confirm="DELETE")
+        pg_m = call("purge_other_series", plan=call("purge_other_series_dry_run")["plan"], confirm="DELETE")       # two steps (2 Dec 2026)
         check(tag + "set_freight_rate, set_supplier_location and purge_other_series do what Prices > Freight rates and Purchase files do, recorded as "
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])

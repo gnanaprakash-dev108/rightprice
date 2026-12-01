@@ -50,7 +50,7 @@ WIDTH_TOLERANCE = 0.5               # inches: widths this close (directly or thr
 
 # ------------------------------------------------------------------ the nine fields, tidied
 def short_spec(spec):
-    """A PLM row (data/plm_specs_for_po.csv) with the short field names pilot.py uses, every value text."""
+    """A PLM row (as the Fab library holds it) with the short field names pilot.py uses, every value text."""
     return {k.replace("article_", "").replace("cust_", ""): ("" if v is None else str(v)) for k, v in spec.items()}
 
 
@@ -750,6 +750,13 @@ def history(got, p=None):
     types_, rates_ = purchases.order_types(), fx.table()
     others_ = [other_line(r, types_, rates_) for r in got.get("others", [])]
     lines = [r for r in every if in_period(r["doc_date"], p)]
+    # a price far off the group's (outlier_far times its median, or under it divided by that: a typing slip, 88 m at Rs 3,448)
+    # is held apart: listed, never in a median, a range or "priced well above" (the cold review of 2 Dec 2026)
+    from rules import app_settings
+    far = app_settings.values()["outlier_far"]
+    med0 = statistics.median([float(r["price"]) for r in lines]) if lines else None
+    odd = [r for r in lines if med0 and not (med0 / far <= float(r["price"]) <= med0 * far)]
+    lines = [r for r in lines if r not in odd]
     g = groups[gid]
     rng = price_range([(r["price"], r["po_number"]) for r in lines])
     sh = shoulds(fabs, every)
@@ -778,9 +785,13 @@ def history(got, p=None):
     mills_.sort(key=lambda x: (-x["metres"], x["name"]))
     bench = benchmark(mills_, by_mill)
     above = []
+    from rules import app_settings
+    cfg = app_settings.values()
     if rng["enough"]:
         for r in lines:
-            if round(float(r["price"]), 2) > rng["upper"]:
+            gap_ = round(float(r["price"]), 2) - rng["upper"]
+            # a trivial overage is no "well above" (at least above_min_pct % and above_min_rs a metre, Calculation settings)
+            if gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= rng["upper"] * cfg["above_min_pct"] / 100:
                 gap = round(float(r["price"]) - rng["upper"], 2)
                 above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0),
                                   pct=(float(r["price"]) / rng["median"] - 1) * 100))
@@ -810,10 +821,12 @@ def history(got, p=None):
                           for i in member_ids if i != gid],
             "purchases": len(lines), "metres": round(total_m, 2), "orders": len({r["po_number"] for r in lines}),
             "first": every[0]["doc_date"] if every else None, "last": every[-1]["doc_date"] if every else None,
-            "period": p, "purchases_all": len(every), "outside_period": len(every) - len(lines),
+            "period": p, "purchases_all": len(every), "outside_period": len(every) - len(lines) - len(odd),
             "mills_all": sorted(({"key": e["key"], "name": e["name"], "metres": round(e["metres"], 2)} for e in everyone.values()), key=lambda x: (-x["metres"], x["name"])),
-            "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "benchmark": bench, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p)) for r in every], "above": above,
+            "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "benchmark": bench, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p), implausible=any(r is o for o in odd)) for r in every], "above": above,
             "above_rs": round(sum(a["above_rs"] for a in above), 0), "fabrics": fab_rows,
+            "above_rule": {"pct": cfg["above_min_pct"], "rs": cfg["above_min_rs"]},
+            "implausible": [dict(_line(r), far=far) for r in odd],
             "outliers": [_line(r) for r in got["outliers"]],
             # every other row of the purchase files stored for these codes (GP, 28 Nov 2026), in no figure: by why, and the
             # newest few hundred
@@ -837,6 +850,20 @@ def history(got, p=None):
             "should": {"median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
                        "high": costed[-1] if costed else None, "costed": len(costed), "fabrics": len(fabs), "why_not": whys[:3],
                        "dated": dated_}}          # which codes' order months have a dated yarn rate (stage 5), as Right cost costs them
+
+
+def group_should(code):
+    """The group's should-cost as its page shows it (the median of its codes' should-costs, each on its order month): the one
+    source for every page that names a group's should-cost (the cold review of 2 Dec 2026). None when none is costed."""
+    st = need_db()
+    with st.tx() as c:
+        groups = dp.groups(c)
+        hit = next((i for i, g in groups.items() if g["code"].lower() == norm(code).lower()), None)
+        if hit is None:
+            return None
+        got = gather(c, final(groups, hit), groups)
+    costed = sorted(v for v, _, _ in shoulds(got["fabs"], got["lines"]).values() if v is not None)
+    return round(statistics.median(costed), 2) if costed else None
 
 
 def page(code, frm=None, to=None):

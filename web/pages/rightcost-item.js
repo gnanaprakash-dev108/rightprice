@@ -65,7 +65,7 @@ function openDetail(r) {
 function renderDetail(main) {
   const r = rowByKey(state.detail.key);
   if (!r && state.detail.key.startsWith("Purchase orders|") && state.poRows[state.detail.key] !== false) { loadRow(state.detail.key); return fill(main, RP.kit.skeleton("page")); }
-  if (!r) { if (!state.rows.length) return fill(main, state.loadError ? loadFailed() : RP.kit.skeleton("page")); location.hash = "#rightcost"; return; }          // a fabric's link opened first: its outline while the costings come
+  if (!r) { if (!state.loaded) return fill(main, state.loadError ? loadFailed() : RP.kit.skeleton("page")); location.hash = "#rightcost"; return; }          // a fabric's link opened first: its outline while the costings come
   const d = state.detail, k = keyOf(r);
   const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", r.source === "Purchase orders" ? [h("button", { type: "button", onclick: () => { location.hash = "#suppliers"; } }, "Purchases: suppliers"), "\u00A0\u203A\u00A0", h("button", { type: "button", onclick: () => { location.hash = "#supplier/" + encodeURIComponent(r.mill || ""); } }, r.supplier)]
     : h("button", { type: "button", onclick: () => { location.hash = "#rightcost"; } }, CONFIG.appName), "\u00A0\u203A\u00A0", h("span", {}, r.code));

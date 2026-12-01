@@ -543,7 +543,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 - `rules/purchases.py`
 - `rules/purchase_lines.py`
 - `rules/brain.py` (every purchase costed: the background job, its runs, what the pages read)
-- `pilot.py` (also the command-line pilot, which needs the retired files from git history; `fabric_inputs`, `print_costing`, `PRINT_RULE`, `plm_numbers`, `order_size` are used at run time)
+- `pilot.py` (its command-line run retired with its files in part F1; `fabric_inputs`, `print_costing`, `PRINT_RULE`, `plm_numbers`, `order_size` are used at run time)
 
 **Requests:** serves `GET /api/purchases/status`, `GET /api/purchases/uploads`, `POST /api/purchases/upload`, `GET /api/purchases/costing`, `GET /api/purchases/purge`, `POST /api/purchases/purge`, `GET /api/purchases/purge/backup/{backup_id}`, `GET /api/purchases/plm-missing`, `POST /api/purchases/read-again`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`.
 
@@ -740,7 +740,8 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 **Files:**
 - `db/002_purchases_and_fab_groups.sql`
 - `db/007_every_po_line.sql` (also creates DB-Rates' fx_rate)
-- `db/012_purge_backup.sql` (the Excel backup of the purchase lines deleted for good, part F1)
+- `db/012_purge_backup.sql` (the backup of the rows deleted for good, a .zip of CSV files, part F1)
+- `db/014_plants_read.sql` (when each upload was read for its lines' receiving plants, part F1 review)
 - `data_purchases.py`
 
 **Tables:** mill, mill_alias, fab_group, fabric, fabric_regroup, fab_group_change, upload, purchase_line, line_disagreement, order_type, purge_backup.
@@ -827,16 +828,13 @@ and with no `DATABASE_URL` reads and writes only `data/Rate_Master.xlsx`). The a
 
 **Files:**
 - `tools/build_masters.py` (never with `--force`)
-- `tools/calibrate.py` (writes the draft `pilot/Proposed_Rate_Changes.xlsx`)
-- `tools/calibrate_splits.py` (writes `pilot/Held_Back_Splits.xlsx`, not kept in the repository)
-- `tools/construction.py` (a construction's signature, for `calibrate_splits.py`)
-- `tools/apply_proposals.py` (calibration proposals stay drafts: not applied)
-- `tools/plm_extract.py` (needs GP's PLM fabric code list, not in the repository; writes `data/plm_specs_for_po.csv`)
 - `tools/refresh_groups.py` (needs GP's PLM master data, not in the repository)
 
 **Depends on:** BE-Rates, BE-Engine, BE-Purchases (`pilot`), BE-FabGroups (`grouping`).
 
-**Checks:** none of their own; check_server suite reads `tools/plm_extract.py`'s KEEP list against the Fab library's columns.
+**Checks:** none of their own. (The pilot's calibration scripts, `calibrate.py`, `calibrate_splits.py`, `construction.py`,
+`apply_proposals.py` and `plm_extract.py`, read the files retired in part F1 and were deleted with them on 2 Dec 2026; they are in
+git history.)
 
 **Check tags:** check_server: library; a change here runs every check
 
@@ -960,6 +958,7 @@ holds the same list).
 | `db/011_po_costing.sql` | po_cost, po_costing, po_costing_run (DB-RightCost) |
 | `db/012_purge_backup.sql` | purge_backup (DB-Purchases) |
 | `db/013_freight_rates.sql` | freight_rate, supplier_location (DB-Rates); purchase_line.plant (DB-Purchases) |
+| `db/014_plants_read.sql` | upload.plants_read (DB-Purchases) |
 
 ## Changes from the proposal
 

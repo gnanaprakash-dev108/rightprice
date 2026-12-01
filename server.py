@@ -515,9 +515,10 @@ def costs(source: str = "", key: str = ""):
     if key:
         return rightcost.costs_view(key=key)
     kept, body = _costs_body[0]
-    if kept != (id(full), source):
+    # the answer it was made from is held (not its id: a new answer could take a freed one's id and serve the old JSON)
+    if kept is None or kept[0] is not full or kept[1] != source:
         body = JSONResponse(jsonable_encoder(rightcost.costs_view(source or None))).body
-        _costs_body[0] = ((id(full), source), body)
+        _costs_body[0] = ((full, source), body)
     return Response(body, media_type="application/json")
 
 
@@ -876,9 +877,16 @@ def purchase_purge_plan():
     return purchases.purge_plan()
 
 
+PURGE_ROLES_OFF = ("Turn on user roles to use this; until then the owner asks Claude to run it (the assistant's tool "
+                   "purge_other_series, after its dry run). Nothing was deleted.")
+
+
 @app.post("/api/purchases/purge")
 def purchase_purge(payload: dict = Body(None), request: Request = None):
-    # deleted for good, after an Excel backup kept in the database; only with {"confirm": "DELETE"} (else the dry run)
+    # deleted for good, after a backup kept in the database; only with the dry run's plan and {"confirm": "DELETE"} (else the
+    # dry run). An admin's alone (do:purge_purchases), and refused while user roles are off: then anyone could (2 Dec 2026)
+    if not access.enforced():
+        raise common.Refused(403, PURGE_ROLES_OFF)
     return purchases.purge_other_series(payload, who=_who(request))
 
 

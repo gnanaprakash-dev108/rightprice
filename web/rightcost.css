@@ -661,3 +661,23 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 /* a purchase order costed with printing because its pattern says print (30 Nov 2026): the route marked, the reason on hover or a tap */
 .grid td .routemark { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 .croute { color: var(--text2); font-size: 12px; }
+
+/* Purchases' tabs and the pages under the tab picked (part F1; the cold review of 2 Dec 2026): spaced chips, the current
+   one marked, 44 px tall on a phone */
+.purchtabs { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 10px; }
+.purchsub { display: flex; flex-wrap: wrap; gap: 8px; }
+.purchsub a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 17px;
+  background: var(--panel); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
+.purchsub a:hover { border-color: var(--text2); }
+.purchsub a.on { background: var(--cta); border-color: var(--cta); color: var(--on-cta); }
+@media (max-width: 699.98px), (max-height: 499.98px) { .purchsub a { min-height: 44px; padding: 0 16px; font-size: 14px; border-radius: 22px; } }
+/* Samples vs bulk: its pickers take the width they need, never more than the screen (the cold review of 2 Dec 2026) */
+.smpbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.smpbar .smpsel { max-width: 100%; min-width: 0; min-height: 40px; }
+.smpview { margin: 4px 0 10px; }
+@media (max-width: 699.98px) { .smpbar .smpsel { width: 100%; min-height: 44px; font-size: 16px; } }
+/* Freight rates: the lane's boxes (the cold review of 2 Dec 2026): 44 px on a phone */
+@media (max-width: 699.98px), (max-height: 499.98px) { .freight-lanes input, .freight-lanes .btn { min-height: 44px; font-size: 16px; } }
+/* the Dashboard's first tile: how far should-cost can be trusted (the cold review of 2 Dec 2026) */
+.acc-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.acc-tile .acc-v { font-size: 26px; font-weight: 800; margin: 4px 0; font-variant-numeric: tabular-nums; }

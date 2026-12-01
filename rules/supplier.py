@@ -98,11 +98,16 @@ def suppliers():
 def _bought_line(po):
     """A mill's line on Purchases > Supplier, from its purchases (the rows with a price paid): the metres, the price paid and
     the should-cost over the same metres, the average gap, and the verdicts (as the supplier page counts them)."""
-    m = [r for r in po if r.get("metres") and r.get("price") and r.get("should") is not None]
-    met = sum(r["metres"] for r in m)
+    # the metres and the price paid on every purchase with a price, costed or not (a mill of non-cotton fabrics is still
+    # one we bought from: the cold review of 2 Dec 2026); should-cost and the gap on the costed ones, over the same metres
+    a_ = [r for r in po if r.get("metres") and r.get("price")]
+    m = [r for r in a_ if r.get("should") is not None]
+    met_all, met = sum(r["metres"] for r in a_), sum(r["metres"] for r in m)
+    paid_all = sum(r["price"] * r["metres"] for r in a_) / met_all if met_all else None
     paid = sum(r["price"] * r["metres"] for r in m) / met if met else None
     should = sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in m) / met if met else None
-    return {"metres": round(met), "paid": None if paid is None else round(paid, 2), "should": None if should is None else round(should, 2),
+    return {"metres": round(met_all), "paid": None if paid_all is None else round(paid_all, 2), "metres_costed": round(met),
+            "should": None if should is None else round(should, 2), "paid_costed": None if paid is None else round(paid, 2),
             "gap": None if not paid or not should else round((paid / should - 1) * 100, 1),
             "bought_high": sum(1 for r in po if r["band"] == "Ask break-up, above range"),
             "bought_unsure": sum(1 for r in po if r["band"] == "Ask break-up"),
@@ -167,9 +172,10 @@ def _side(rows):
                                                      and (sure is None or rightcost.firm(r) == sure)))
     push_unsure = [r for r in live if r["band"] == "Push" and not rightcost.firm(r)]
     with_m = [r for r in live + closed if r.get("metres") and r.get("price") and r.get("should") is not None]
+    priced = [r for r in live + closed if r.get("metres") and r.get("price")]          # costed or not (the cold review of 2 Dec 2026)
     return {"fabrics": len(live) + len(closed), "duplicates": len(rows) - len(live) - len(closed), "counts": cnt,
-            "metres": round(sum(r["metres"] for r in with_m)),
-            "value": round(sum(r["price"] * r["metres"] for r in with_m)),
+            "metres": round(sum(r["metres"] for r in priced)), "metres_costed": round(sum(r["metres"] for r in with_m)),
+            "value": round(sum(r["price"] * r["metres"] for r in priced)), "value_costed": round(sum(r["price"] * r["metres"] for r in with_m)),
             "should_value": round(sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in with_m)),
             "above_range": round(sum(_above_range(r) for r in live)),      # summed unrounded, rounded once (as /api/suppliers)
             "push_excess": ex(("Push",), sure=True), "fair_excess": ex(("Fair",)), "below_saving": -ex(("Below",)),

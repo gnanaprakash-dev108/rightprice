@@ -3,7 +3,7 @@ Nothing changes a rate until GP ticks a draft and applies it."""
 import datetime as dt
 import io
 import pandas as pd
-from rules import common, rightcost
+from rules import common
 import costsheet
 import masters
 import store

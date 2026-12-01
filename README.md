@@ -65,8 +65,7 @@ rate master that came with the code. The files are only read, never changed and 
 naming the wrong database). A database that holds the data already copies nothing. `/api/store` says what the database
 holds. `python store.py export <new folder>` writes the database out in those files' own form: a backup readable without
 RightPrice, and a folder another install can be begun from. The tables are in `db/` (numbered files, applied once at
-start); the full design for the later stages is `db/schema.sql`. The offline scripts (`pilot.py`, `tools/calibrate.py`,
-`tools/calibrate_splits.py`, `rate_card.py`, `tools/apply_proposals.py`, `tools/refresh_groups.py`, `check_engine.py`), run without
+start); the full design for the later stages is `db/schema.sql`. The offline scripts (`rate_card.py`, `tools/refresh_groups.py`, `check_engine.py`), run without
 `DATABASE_URL`, read and change only `data/Rate_Master.xlsx` in the code folder, and say so in one line when they start;
 they never touch the live data (which is in the live database alone).
 
@@ -292,8 +291,8 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `paths.py` | Finds the source workbooks (`inputs/`, or the env variable `SHOULD_COST_INPUTS`) |
 | `check_engine.py` | Regression check against the V1 workbook |
 | `rate_card.py` | The mill rate card tables. `python rate_card.py` adds them to the rate master, the one before kept; safe to run twice |
-| `pilot.py` | Costs purchase-order fabrics and compares with the price paid (the app imports its costing choices) |
-| `tools/` | Scripts run by hand, never by the app (TOOLS in docs/BLOCKS.md); each says what it does with `--help`: `build_masters.py` creates a starting rate master (**`--force` overwrites `data/Rate_Master.xlsx` and loses the calibration; do not use it on a calibrated master**); `plm_extract.py` streams the PLM fabric list and writes specs for purchase-order codes; `refresh_groups.py` adds content groups and PLM weave types to the rate master; `calibrate.py` drafts rate changes from the pilot with a held-back test (applies nothing); `calibrate_splits.py` the draft's held-back test split by construction and by order month (writes `pilot/Held_Back_Splits.xlsx`, not kept in the repository); `construction.py` a fabric's construction as one text; `apply_proposals.py` applies the draft to the rate master after a dated backup (calibration proposals stay drafts: do not run it unless GP asks); `blocks_check.py` checks the block map |
+| `pilot.py` | How a purchase-order fabric's PLM specification becomes costing choices (the app imports it; its command-line run retired in part F1) |
+| `tools/` | Scripts run by hand, never by the app (TOOLS in docs/BLOCKS.md); each says what it does with `--help`: `build_masters.py` creates a starting rate master (**`--force` overwrites `data/Rate_Master.xlsx` and loses the calibration; do not use it on a calibrated master**); `refresh_groups.py` adds content groups and PLM weave types to the rate master; `blocks_check.py` checks the block map (the pilot's calibration scripts were deleted with the files they read, part F1; they are in git history) |
 | `forecast.py`, `forecast_job.py`, `rules/forecast.py` | Stage 6: the models and their backtest (numbers in, numbers out), a training in its own process, each yarn's reference series and months ahead, the budget view, the backtest report |
 | `yarn_sources.py`, `rules/yarn_data.py`, `data_yarn.py` | Stage 6: the public sources' readers (copies saved in `inputs/public_sources/`), reading into review and keeping, the settings, our mills' prices; the tables (`db/008_yarn_forecast.sql`) |
 | `rules/dated.py`, `data_dated.py` | Dated yarn rates (stage 5): the rate of a month, the purchase orders' months, the market history in hand; the table `yarn_rate_dated` (`db/005_dated_rates.sql`) |
@@ -307,10 +306,9 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 ## Rerunning the analysis
 
 ```
-python tools/plm_extract.py      # needs the two large workbooks (not in the repository); about 90 seconds
 python tools/refresh_groups.py   # needs the master data workbook (not in the repository)
-# pilot.py, tools/calibrate.py and tools/calibrate_splits.py need the files retired on 1 Dec 2026 (part F1), from git history:
-# inputs/Fabric _ 3Months_4746.xlsx and data/plm_specs_for_po.csv
+# the pilot and its calibration (pilot.py's run, tools/calibrate.py, calibrate_splits.py, apply_proposals.py, plm_extract.py)
+# were retired with their files in part F1 (1-2 Dec 2026): git history has them
 ```
 
 See [docs/INPUT_FILES.md](docs/INPUT_FILES.md) for what each source file is and which script reads it.

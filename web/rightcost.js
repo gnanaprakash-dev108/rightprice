@@ -22,7 +22,8 @@ function railActive(id) {
   // own item is not on the bar
   const acct = $('.rail .item[data-id="account"]');
   if (acct && !popupOpen) { const lit = $(".rail .item.active"), on = onPhone() && (now === null || now === "profile" || (!!lit && lit !== acct && !lit.offsetParent));
-    acct.classList.toggle("active", on); if (on) { acct.setAttribute("aria-current", "page"); if (lit && lit !== acct) { lit.classList.remove("active"); lit.removeAttribute("aria-current"); } } else acct.removeAttribute("aria-current"); }
+    acct.classList.toggle("active", on); if (av && onPhone()) av.classList.toggle("here", on);      // the avatar stands for the account on a phone
+    if (on) { acct.setAttribute("aria-current", "page"); if (lit && lit !== acct) { lit.classList.remove("active"); lit.removeAttribute("aria-current"); } } else acct.removeAttribute("aria-current"); }
 }
 function renderRail() {
   const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, hidden: it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length ? true : null, onclick: e => {
@@ -358,16 +359,22 @@ addEventListener("scroll", () => { if (phone() && onList() && innerHeight + scro
 PHONE_Q.addEventListener("change", () => { state.view = viewFirst(); document.querySelectorAll(".colpanel").forEach(e => e.remove()); if (!state.frame && !state.page) render(); });
 addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) { e.preventDefault(); e.returnValue = ""; } });
 
+const LOAD_LIMIT = 20000;          // ms: Right cost's list answers in well under a second; past this, say so
 async function load() {
   await RPA.ready; if (!can("page:rightcost")) return;           // a role without Right cost has no costings to load
   try {
-    const res = await fetch("/api/costs");
+    // a page never waits for ever: after LOAD_LIMIT the error state with Try again (the cold review of 2 Dec 2026)
+    const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), LOAD_LIMIT);
+    let res;
+    try { res = await fetch("/api/costs", { signal: ctl.signal }); }
+    catch (e) { throw new Error(e.name === "AbortError" ? `the server took more than ${LOAD_LIMIT / 1000} seconds to answer` : e.message); }
+    finally { clearTimeout(cut); }
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `the server answered ${res.status} ${res.statusText || ""}`.trim());
     const [d, ng] = await Promise.all([res.json(), fetch("/api/negotiations").then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
     if (!d || !Array.isArray(d.rows)) throw new Error("the costings came back incomplete");
     state.loadError = null;
     state.negos = ng.items || {}; state.negoKinds = ng.kinds || [];
-    state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating;      // the rows last worked out, while new ones are
+    state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating; state.loaded = true;      // the rows last worked out, while new ones are
     clearTimeout(load.t); if (!d.ready) load.t = setTimeout(load, 8000);       // the purchases are costed in the background (rules/brain.py)
     state.cls = "Fabric list";          // part F1: Right cost's own page lists the fabric list
     if (!state.frame) render();

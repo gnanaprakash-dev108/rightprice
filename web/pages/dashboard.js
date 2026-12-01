@@ -101,6 +101,13 @@
     // the basis of every comparison of a price paid (GP, 1 Dec 2026): prices paid include freight and exclude GST
     if (ins.freight) nodes.push(h("p", { class: (ins.freight.set ? "sub" : "notice warn") + " basis", role: "note" }, ins.freight.words + " ", !ins.freight.set && can("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null));
 
+    // first: how far should-cost can be trusted (the cold review of 2 Dec 2026)
+    const ac = ins.accuracy;
+    if (ac && ac.fabrics) nodes.push(h("div", { class: "card acc" }, h("div", { class: "acc-tiles" },
+      [["Within 10% of the price paid", `${Math.round((ac.within10 || 0) * 100)}%`, `of ${fmt(ac.fabrics, 0)} fabrics costed and bought`],
+       ["Median gap", pctSigned(ac.median_gap), ac.median_gap < 0 ? "paid below should-cost: should-cost runs high" : "paid above should-cost"],
+       ["Tool sure of its verdict", ac.sure_share === null ? "" : `${Math.round(ac.sure_share * 100)}%`, `of ${fmt(ac.costed, 0)} purchases costed`]]
+        .map(([k, v, sub]) => h("div", { class: "acc-tile" }, h("div", { class: "sub", style: "margin:0" }, k), h("div", { class: "acc-v" }, v), h("div", { class: "sub", style: "margin:0" }, sub))))));
     if (p) {
       // 1. cost per metre by fabric type
       const top = Math.max(...p.categories.map(c => Math.max(c.paid, c.should)));

@@ -311,11 +311,9 @@ def po_rows(codes, costs_, m, L):
              "route_note": ext.get("route_note"), "pattern_costed": ch.get("Pattern"), "print_line": print_line(ch),
              "rates": dated.po_rates(code, {code: om} if om else {}, {"rates_of": sh.get("rates_of")} if sh and om else {}),
              "why_unsure": None, "ask_first": False}
-        fk = ext.get("freight_kg")
-        fl = app_settings.freight_line(sh.get("kg_per_m") if sh else None, fk)
+        fk = ext.get("freight_kg")          # a rate of 0 is a rate (that lane's freight is nothing), not "not set"
+        fl = app_settings.freight_line((sh.get("kg_per_m") or 0.0) if sh else None, fk, ext.get("freight_from"))
         r["freight"], r["freight_line"], r["freight_set"] = (fl["amount"] if fl else 0.0), fl, fk is not None
-        if fk == 0 and sh:      # a lane whose rate is 0: set, nothing to add
-            r["freight_line"] = {"kg_per_m": round(sh.get("kg_per_m") or 0, 3), "rate": 0.0, "amount": 0.0, "text": "Freight: Rs 0.00/kg on its lane"}
         if sh is not None and price is not None:
             delivered = round(sh["should"] + r["freight"], 2)
             gap = round(price - delivered, 2)
@@ -345,7 +343,7 @@ def costs_download(payload: dict = None):
     rows = [dict(r) for r in costs()["rows"]]
     src, order, extra = payload.get("source"), payload.get("keys") or [], payload.get("extra") or {}
     key = lambda r: f"{r['source']}|{r.get('id') or r['code']}"
-    if order:           # the rows asked for, in the order the page shows them
+    if "keys" in payload:           # the rows asked for, in the order the page shows them (none asked: none, not every purchase)
         at = {key(r): r for r in rows}
         pick = [at[k] for k in order if k in at]
     else:

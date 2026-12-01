@@ -1,6 +1,5 @@
 """The dashboard and its insights (on every purchase costed: rules/brain.py), the rate tables shown read-only, cotton prices."""
 import json
-import os
 import re
 import pandas as pd
 from rules import common, costing, mills, rates
@@ -145,11 +144,26 @@ def insights():
             "quantity": common.records(m["Quantity_Terms"][["Quantity band", "Small-lot upcharge %", "Volume discount Rs per metre"]])}
     from rules import dated          # stage 5: which rates panels 1, 2 and 4 are on, beside Right cost's
     from rules import app_settings
-    return {"fit": p, "fit_rates": dated.fit_rates_note() if p else None, "freight": app_settings.freight(),
+    return {"fit": p, "fit_rates": dated.fit_rates_note() if p else None, "freight": app_settings.freight(), "accuracy": accuracy(p),
             "cotton_years": years, "cotton_unit": str(cot["Unit"].iloc[-1]) if len(cot) else "",
             "reference": {"name": masters.EXAMPLE_ROW["Description"], "total": ref["total_per_m"], **ys},
             "order_slab": {k: common.clean(v) for k, v in slab.items()}, "card": card,
             "placeholders": costing.placeholder_count(m), "benchmarks": common.records(m["Supplier_Benchmarks"])}
+
+
+def accuracy(p):
+    """The Dashboard's first tile (the cold review of 2 Dec 2026): how near should-cost comes to the prices paid (the share
+    within 10%, the median gap) and on what share of the costed purchases the tool is sure of its verdict."""
+    if not p:
+        return None
+    from rules import rightcost
+    try:
+        rows = [r for r in rightcost.costs()["rows"] if r["source"] == "Purchase orders" and r.get("should") is not None and r.get("price") is not None]
+    except Exception:
+        rows = []
+    sure = sum(1 for r in rows if rightcost.firm(r))
+    return {"fabrics": p.get("fabrics"), "within10": p.get("within10"), "median_gap": p.get("median_gap"),
+            "sure_share": round(sure / len(rows), 3) if rows else None, "costed": len(rows)}
 
 
 def table(sheet: str):
