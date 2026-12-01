@@ -114,7 +114,7 @@
 
       // 2. where the rupee goes
       const names = p.split[0].shares.map(s => s.name);
-      const bars = p.split.map(sp => { const conv = 1 - sp.shares[0].share; const seg = sp.shares.filter(s => s.share > 0.0005).map(s => { const i = names.indexOf(s.name); const el = h("div", { class: "stack-seg", tabindex: "0", style: `width:${s.share * 100}%;background:var(${GROUP_COLOR[i % 8]});color:var(${GROUP_COLOR[i % 8]}-ink)` }, s.share > 0.06 ? h("span", {}, pct(s.share, 0)) : null); withTip(el, () => `<b>${s.name}</b>${pct(s.share)} of the should-cost of ${sp.route.toLowerCase()} fabrics`); return el; });
+      const bars = p.split.map(sp => { const conv = 1 - sp.shares[0].share; const seg = sp.shares.filter(s => s.share > 0.0005).map(s => { const i = names.indexOf(s.name); const el = h("div", { class: "stack-seg", tabindex: "0", style: `width:${s.share * 100}%;background:var(${GROUP_COLOR[i % 8]});color:var(${GROUP_COLOR[i % 8]}-ink)` }, s.share > (matchMedia("(max-width: 699px)").matches ? 0.09 : 0.06) ? h("span", {}, pct(s.share, 0)) : null); withTip(el, () => `<b>${s.name}</b>${pct(s.share)} of the should-cost of ${sp.route.toLowerCase()} fabrics`); return el; });
         return h("div", { class: "stack-row" }, h("div", { class: "stack-name" }, h("b", {}, sp.route), h("small", {}, `${fmt(sp.fabrics, 0)} fabrics · median Rs ${fmt(sp.median_cost, 2)}/m`)), h("div", { class: "stack", role: "img", "aria-label": `${sp.route}: ` + sp.shares.map(s => `${s.name} ${pct(s.share, 1)}`).join(", ") }, seg), h("div", { class: "stack-note num" }, `conversion ${pct(conv, 1)}`)); });
       const tbl = { columns: ["Cost group", ...p.split.map(s => s.route)], rows: names.map(n => [n, ...p.split.map(sp => pct((sp.shares.find(s => s.name === n) || { share: 0 }).share))]) };
       nodes.push(h("div", { class: "card" }, panelHead("2. Where the rupee goes, by process", "How the should-cost of each route splits between yarn and what the mill adds (conversion: where negotiation has room).",
@@ -189,8 +189,11 @@
         }
         const top = d.suppliers.filter(x => x.bought_above_range > 0 || x.bought_above_range_unsure > 0).sort((a, b) => b.bought_above_range - a.bought_above_range || b.bought_above_range_unsure - a.bought_above_range_unsure);
         const link = x => h("a", { href: "#supplier/" + encodeURIComponent(x.key) }, x.name);
-        firmSlot.replaceChildren(...(top.length ? top.flatMap((x, i) => [i ? "; " : "", link(x), ` Rs ${fmt(x.bought_above_range, 0)} on ${x.bought_push} Push ${x.bought_push === 1 ? "fabric" : "fabrics"}`,
-          x.bought_push_unsure ? ` (apart: Rs ${fmt(x.bought_above_range_unsure, 0)} on ${x.bought_push_unsure} Push the tool is unsure of)` : ""]).concat(["."]) : ["none."]));
+        // a mill with no firm Push fabric is not given "Rs 0 on 0 Push fabrics" (the cold review of 9aa559a): only its unsure ones, apart
+        firmSlot.replaceChildren(...(top.length ? top.flatMap((x, i) => [i ? "; " : "", link(x),
+          x.bought_push ? ` Rs ${fmt(x.bought_above_range, 0)} on ${x.bought_push} Push ${x.bought_push === 1 ? "fabric" : "fabrics"}` : "",
+          x.bought_push_unsure ? (x.bought_push ? ` (apart: Rs ${fmt(x.bought_above_range_unsure, 0)} on ${x.bought_push_unsure} Push the tool is unsure of)`
+            : ` only Push the tool is unsure of: Rs ${fmt(x.bought_above_range_unsure, 0)} on ${x.bought_push_unsure} (apart)`) : ""]).concat(["."]) : ["none."]));
       } catch (e) { firmSlot.textContent = "could not be read (" + e.message + ")."; }
     };
     fillFirm();
