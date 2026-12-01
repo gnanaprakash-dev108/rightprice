@@ -144,11 +144,22 @@ def insights():
             "quantity": common.records(m["Quantity_Terms"][["Quantity band", "Small-lot upcharge %", "Volume discount Rs per metre"]])}
     from rules import dated          # stage 5: which rates panels 1, 2 and 4 are on, beside Right cost's
     from rules import app_settings
-    return {"fit": p, "fit_rates": dated.fit_rates_note() if p else None, "freight": app_settings.freight(), "accuracy": accuracy(p),
+    return {"fit": p, "fit_rates": dated.fit_rates_note() if p else None, "freight": app_settings.freight(), "accuracy": accuracy(p), "costing": _costing_now(),
             "cotton_years": years, "cotton_unit": str(cot["Unit"].iloc[-1]) if len(cot) else "",
             "reference": {"name": masters.EXAMPLE_ROW["Description"], "total": ref["total_per_m"], **ys},
             "order_slab": {k: common.clean(v) for k, v in slab.items()}, "card": card,
             "placeholders": costing.placeholder_count(m), "benchmarks": common.records(m["Supplier_Benchmarks"])}
+
+
+def _costing_now():
+    """Whether the purchases are being costed now (the recheck: a cold start says "being worked out", not "none yet")."""
+    from rules import brain
+    try:
+        st = brain.status()
+        return {"working": bool(st["working"] or st["pending"]), "done": bool(st["last_done"]), "codes": (st.get("run") or {}).get("codes"),
+                "step": (st.get("run") or {}).get("step")}
+    except Exception:
+        return None
 
 
 def accuracy(p):

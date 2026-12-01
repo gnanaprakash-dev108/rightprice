@@ -106,9 +106,15 @@ def _bought_line(po):
     paid_all = sum(r["price"] * r["metres"] for r in a_) / met_all if met_all else None
     paid = sum(r["price"] * r["metres"] for r in m) / met if met else None
     should = sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in m) / met if met else None
-    return {"metres": round(met_all), "paid": None if paid_all is None else round(paid_all, 2), "metres_costed": round(met),
-            "should": None if should is None else round(should, 2), "paid_costed": None if paid is None else round(paid, 2),
-            "gap": None if not paid or not should else round((paid / should - 1) * 100, 1),
+    # paid, should-cost and the gap on the same costed metres (the recheck of 2 Dec 2026: a gap must follow from the columns
+    # beside it); the metres and price paid of the fabrics not costed apart
+    un = [r for r in a_ if r.get("should") is None]
+    met_un = sum(r["metres"] for r in un)
+    return {"metres": round(met), "paid": None if paid is None else round(paid, 2),
+            "should": None if should is None else round(should, 2),
+            "gap": None if not paid or not should else round((round(paid, 2) / round(should, 2) - 1) * 100, 1),
+            "metres_uncosted": round(met_un), "paid_uncosted": round(sum(r["price"] * r["metres"] for r in un) / met_un, 2) if met_un else None,
+            "metres_all": round(met_all), "paid_all": None if paid_all is None else round(paid_all, 2),
             "bought_high": sum(1 for r in po if r["band"] == "Ask break-up, above range"),
             "bought_unsure": sum(1 for r in po if r["band"] == "Ask break-up"),
             "bought_not_costed": sum(1 for r in po if r["band"] in ("Not costed", "Working it out"))}
@@ -174,8 +180,8 @@ def _side(rows):
     with_m = [r for r in live + closed if r.get("metres") and r.get("price") and r.get("should") is not None]
     priced = [r for r in live + closed if r.get("metres") and r.get("price")]          # costed or not (the cold review of 2 Dec 2026)
     return {"fabrics": len(live) + len(closed), "duplicates": len(rows) - len(live) - len(closed), "counts": cnt,
-            "metres": round(sum(r["metres"] for r in priced)), "metres_costed": round(sum(r["metres"] for r in with_m)),
-            "value": round(sum(r["price"] * r["metres"] for r in priced)), "value_costed": round(sum(r["price"] * r["metres"] for r in with_m)),
+            "metres": round(sum(r["metres"] for r in with_m)), "metres_all": round(sum(r["metres"] for r in priced)),
+            "value": round(sum(r["price"] * r["metres"] for r in with_m)), "value_all": round(sum(r["price"] * r["metres"] for r in priced)),
             "should_value": round(sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in with_m)),
             "above_range": round(sum(_above_range(r) for r in live)),      # summed unrounded, rounded once (as /api/suppliers)
             "push_excess": ex(("Push",), sure=True), "fair_excess": ex(("Fair",)), "below_saving": -ex(("Below",)),

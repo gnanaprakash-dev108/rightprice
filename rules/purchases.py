@@ -1908,11 +1908,17 @@ def samples_vs_bulk(group="", mill=""):
         names = {g["code"]: g["name"] for g in groups.values()}
         out = [dict(stats(rs), code=k, name=names.get(k)) for k, rs in by.items()]
         out = [x for x in out if x["samples"] and x["bulk"]]
-        if key_:            # a mill across its groups (the cold review of 2 Dec 2026)
+        if key_:            # a mill across its groups (the cold review of 2 Dec 2026), with its headline over them all
             name_ = next((r["mill"] for r in rows if is_mill(r)), mill)
-            return {"mill": name_, "mill_key": key_, "unit": "Rs/m", "groups": sorted(out, key=lambda x: (-x["samples"], x["code"])), "note": SAMPLE_NOTE}
+            al_ = stats([r for rs in by.values() for r in rs])
+            return dict(al_, mill=name_, mill_key=key_, unit="Rs/m", groups=sorted(out, key=lambda x: (-x["samples"], x["code"])), note=SAMPLE_NOTE)
+        met_ = {}
+        for r in rows:              # the mills that sampled, the biggest by bulk metres first (the By mill view opens on it)
+            if r["kind"] == "bulk":
+                met_[r["mill_key"]] = met_.get(r["mill_key"], 0.0) + float(r["qty_m"] or 0)
+        sampled = {(r["mill_key"], r["mill"]) for r in rows if r["kind"] == "sample"}
         return {"groups": sorted(out, key=lambda x: (-x["samples"], -x["bulk"], x["code"])), "unit": "Rs/m", "note": SAMPLE_NOTE,
-                "mills": sorted({(r["mill_key"], r["mill"]) for r in rows if r["kind"] == "sample"}, key=lambda x: x[1] or "")}
+                "mills": sorted(sampled, key=lambda x: (-met_.get(x[0], 0.0), x[1] or ""))}
     code = fab_groups.norm(group)
     mine = [r for r in rows if r["group"] == code and is_mill(r)]
     if not mine and code not in {g["code"] for g in groups.values()}:

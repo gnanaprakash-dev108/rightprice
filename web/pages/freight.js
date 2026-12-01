@@ -46,7 +46,7 @@
     const off = edit ? 1 : 0, num = new Set([3, 8 + off, 9 + off]);
     const lanes = d.lanes.length ? h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Freight lanes seen in the bulk purchases" },
       h("table", { class: "freight-lanes" }, h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: num.has(i) ? "n" : null }, t)))),
-        h("tbody", {}, d.lanes.map(x => h("tr", {}, [x.mill, x.supplier_code, x.plant ? "Plant " + x.plant : "(not known)",
+        h("tbody", {}, d.lanes.map(x => h("tr", {}, [millName(x.mill), x.supplier_code, x.plant ? "Plant " + x.plant : "(not known)",
           x.rate === null || x.rate === undefined ? "not set" : fmt(x.rate, 2), ...(edit ? [x.plant ? rateBox(x) : ""] : []), x.valid_from ? day(x.valid_from) : "", x.how || "",
           edit ? locBox(x) : x.location, fmt(x.lines, 0), fmt(x.metres, 0), day(x.last)]
           .map((v, i) => h("td", { class: num.has(i) ? "n" : null }, v)))))))

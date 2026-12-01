@@ -132,6 +132,11 @@ def trust(r, group=None, cfg=None):
         long_.append(f"Its pattern or description says print ({r.get('pattern') or 'see the description'}), but it is costed on the "
                      f"{r.get('route') or 'its'} route with no printing step (no Printed route, no print method): the should-cost leaves "
                      "the printing out, so the gap is no case for a lower price until the printing is costed." + why_not)
+    note = str(r.get("route_note") or "")
+    if note and not note.startswith("Costed as Printed"):          # a Yarn Dyed fabric whose PLM pattern says print (the recheck)
+        short.append("the data conflicts: Yarn Dyed, its pattern says print")
+        long_.append(f"{note} The Fab library's dye method and pattern disagree, so its should-cost is not to be relied on: it stays out "
+                     "of every firm figure until the Fab library is corrected")
     clash = pattern_clash(r)
     if clash:
         short.append(f"the fabric's pattern fields disagree ({clash[0]} vs {clash[1]})")

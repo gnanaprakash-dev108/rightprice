@@ -761,6 +761,7 @@ def history(got, p=None):
     rng = price_range([(r["price"], r["po_number"]) for r in lines])
     sh = shoulds(fabs, every)
     costed = sorted(v for v, _, _ in sh.values() if v is not None)
+    weighted = weighted_should(sh, lines or every)
     by_mill, out_by_mill = {}, {}
     for r in lines:
         by_mill.setdefault(r["mill_key"], []).append(r)
@@ -787,13 +788,22 @@ def history(got, p=None):
     above = []
     from rules import app_settings
     cfg = app_settings.values()
+    from rules import brain
+    try:
+        _, held_codes, costs_ = brain.held()
+    except Exception:
+        held_codes, costs_ = {}, {}
     if rng["enough"]:
         for r in lines:
-            gap_ = round(float(r["price"]), 2) - rng["upper"]
-            # a trivial overage is no "well above" (at least above_min_pct % and above_min_rs a metre, Calculation settings)
-            if gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= rng["upper"] * cfg["above_min_pct"] / 100:
-                gap = round(float(r["price"]) - rng["upper"], 2)
-                above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0),
+            # judged against the higher of the top of the group's price range and the code's own should-cost plus its freight (the
+            # recheck of 2 Dec 2026: a purchase below its own should-cost is never "well above"); a trivial overage neither
+            own = sh.get(r["fabric_code"], (None,))[0]
+            own = None if own is None else own + (brain.freight_m(held_codes[r["fabric_code"]], costs_) if r["fabric_code"] in held_codes else 0.0)
+            bar = max(rng["upper"], own) if own is not None else rng["upper"]
+            gap_ = round(float(r["price"]), 2) - bar
+            if gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= bar * cfg["above_min_pct"] / 100:
+                gap = round(float(r["price"]) - bar, 2)
+                above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2),
                                   pct=(float(r["price"]) / rng["median"] - 1) * 100))
         above.sort(key=lambda x: -x["above_rs"])
     codes = {}
@@ -847,7 +857,8 @@ def history(got, p=None):
             "merges": [{"code": name(r["group_id"]), "kind": r["kind"], "why": r["why"], "at": r["at"], "by": r["by_whom"]}
                        for r in got.get("renames", []) if r["kind"] != "renamed"],
             "mills_bought": sum(1 for x in mills_ if x["lines"]),          # mills with purchases beside ZLOI (a mill of ZLOI lines only is listed, not counted)
-            "should": {"median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
+            # the group's should-cost: its codes' should-costs weighted by the metres bought (one definition: group_should)
+            "should": {"median": weighted, "weighted": True, "simple_median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
                        "high": costed[-1] if costed else None, "costed": len(costed), "fabrics": len(fabs), "why_not": whys[:3],
                        "dated": dated_}}          # which codes' order months have a dated yarn rate (stage 5), as Right cost costs them
 
@@ -862,8 +873,22 @@ def group_should(code):
         if hit is None:
             return None
         got = gather(c, final(groups, hit), groups)
-    costed = sorted(v for v, _, _ in shoulds(got["fabs"], got["lines"]).values() if v is not None)
-    return round(statistics.median(costed), 2) if costed else None
+    return history(got)["should"]["median"]          # exactly the page's figure
+
+
+def weighted_should(sh, lines):
+    """A group's should-cost (the recheck of 2 Dec 2026, one definition for every page): its codes' should-costs weighted by
+    the metres bought of each (the lines given: the period's); a code with no metres there weighs nothing; with no metres
+    at all, the plain median of the codes costed. None when none is costed."""
+    met = {}
+    for r in lines:
+        met[r["fabric_code"]] = met.get(r["fabric_code"], 0.0) + float(r["qty_m"] or 0)
+    pairs = [(v, met.get(code, 0.0)) for code, (v, _, _) in sh.items() if v is not None]
+    tot = sum(w for _, w in pairs)
+    if tot > 0:
+        return round(sum(v * w for v, w in pairs) / tot, 2)
+    vals = sorted(v for v, _ in pairs)
+    return round(statistics.median(vals), 2) if vals else None
 
 
 def page(code, frm=None, to=None):

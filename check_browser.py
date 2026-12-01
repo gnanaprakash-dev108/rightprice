@@ -2148,8 +2148,16 @@ def main():
                 sup2 = page.evaluate(SUP)
                 check("Purchases > Supplier at 1280 px (moved from Right cost's Suppliers tab, part F1): Purchases' tabs with Supplier lit, a header for "
                       "every column, nothing cut short (names and headers whole), and a click on Metres sorts the rows by it",
-                      all(sup["heads"]) and len(sup["heads"]) == 14 and not sup["cut"] and sup2["metres"] == sorted(sup2["metres"], reverse=True)
+                      all(sup["heads"]) and len(sup["heads"]) == 15 and not sup["cut"] and sup2["metres"] == sorted(sup2["metres"], reverse=True)
                       and page.locator(".purchtabs .tab.on", has_text="Supplier").count() == 1 and sup["sideways"] == 0 and not page.errors, f"{sup['heads']} {sup['cut'][:5]}")
+                # the recheck of 2 Dec 2026: on every row the gap follows from the paid and should-cost beside it (the same costed metres)
+                gaps = page.evaluate("""() => { const hd = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent);
+                    const at = w => hd.findIndex(t => t.startsWith(w)), num = t => Number(String(t).replace(/,/g, '').replace('\u2212', '-').replace(/[^0-9.+-]/g, ''));
+                    return [...document.querySelectorAll('.suptab tbody tr')].map(tr => [tr.children[at('Paid Rs/m')].textContent, tr.children[at('Should-cost Rs/m')].textContent, tr.children[at('Average gap')].textContent])
+                      .filter(([p, s_, g]) => /[0-9]/.test(s_) && /[0-9]/.test(g)).map(([p, s_, g]) => [num(p), num(s_), num(g)]); }""")
+                bad_gap = [g for g in gaps if abs((g[0] / g[1] - 1) * 100 - g[2]) > 0.051]
+                check("Purchases > Supplier (recheck): on every row the average gap is the paid against the should-cost beside it, on the same costed metres",
+                      bool(gaps) and not bad_gap, f"{len(gaps)} rows, off: {bad_gap[:5]}")
                 page.context.close()
                 # phones: cards first; the toolbar one row; the list freezes only the code, has no Image column, Columns is in the
                 # menu, the page scrolls with the header row pinned; the Suppliers tab as cards

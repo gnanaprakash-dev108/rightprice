@@ -339,3 +339,14 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .grp { gap: 2px; }
   .rail .grp.bottom { padding-top: 6px; }
 }
+
+/* the recheck of 2 Dec 2026: 44 px to tap on a phone for the banner's links, the tables' code and mill links, Print and Show,
+   the "How this is worked out" folds and the settings' boxes; the supplier cards' labels 12 px */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .basis a, .notice a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+  .grid td button.code, .grid td a[href^="#group/"] { min-height: 44px; display: inline-flex; align-items: center; }
+  .dicons .ib, .dicons .btn, .btn.small, .btn.line { min-height: 44px; min-width: 44px; }
+  details > summary, .howfold > summary { min-height: 44px; display: flex; align-items: center; }
+  .pg input.cell, #trust-settings input { min-height: 44px; font-size: 16px; }
+  .supcard .muted, .supcard .figs .muted, .supcard div[style*="font-size:11px"] { font-size: 12px !important; }
+}

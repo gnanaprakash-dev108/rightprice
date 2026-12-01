@@ -4,12 +4,14 @@
 (function () {
   "use strict";
   const { h, fill, getJSON, postJSON, toast, can } = RP.kit;
-  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Prices are ex-mill, so freight is left out; the arithmetic is that of the first costing workbook, corrected.",
+  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Should-cost is ex-mill; a price paid (with freight, without GST) is set against it plus the freight of its lane (Prices > Freight rates). The arithmetic is that of the first costing workbook, corrected.",
     ["Settings", "Mill_Tier", "Order_Slab", "Supplier_Benchmarks"]);
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const when = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const LABEL = { trust_group_far: "Fab group always paid far more: times the should-cost", trust_group_orders: "... on at least this many orders",
-    trust_gap_pct: "Few purchases behind a large gap: % above should-cost", trust_gap_purchases: "... with fewer than this many purchases" };
+    trust_gap_pct: "Few purchases behind a large gap: % above should-cost", trust_gap_purchases: "... with fewer than this many purchases",
+    above_min_pct: "Priced well above its Fab group: at least this % above", above_min_rs: "... and at least this many rupees a metre above",
+    outlier_far: "A price paid looks implausible: this many times its group's median" };
 
   async function trustCard() {
     const box = h("div", { class: "card", id: "trust-settings" });

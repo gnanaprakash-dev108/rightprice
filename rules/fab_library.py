@@ -632,14 +632,27 @@ def _zero_blank(k, v):
     return k in NUMERIC and re.fullmatch(r"0+(\.0+)?", t) is not None
 
 
+def _width_in(v, uom):
+    """A finished width in inches, as the Fab groups say it (the recheck of 2 Dec 2026: one unit everywhere); a cm width
+    converted, with the PLM's own figure kept for the eye where it was not inches."""
+    try:
+        x = float(str(v).strip())
+    except (TypeError, ValueError):
+        return f"{v} {uom or ''}".strip()
+    u = str(uom or "").strip().lower()
+    if u in ("cm", "cms", "centimetre", "centimeter"):
+        return f"{x / 2.54:.2f} in ({x:g} cm)"
+    return f"{x:g} in"
+
+
 def _construction(s):
-    """A code's construction in one line, as the PLM writes it."""
+    """A code's construction in one line, as the PLM writes it (the width in inches; "100% Cotton" spaced)."""
     num = lambda v: (f"{float(v):g}" if re.fullmatch(r"\s*\d+(\.\d+)?\s*", str(v or "")) else str(v or "").strip())
     has = lambda k: not _zero_blank(k, s.get(k))          # a 0 the PLM keeps for a blank EPI, PPI or width is shown blank
-    parts = [s.get("blend_name"), s.get("dyemethod_name"), s.get("weavetype_name"),
+    parts = [re.sub(r"(\d+%)(?=\S)", r"\1 ", str(s.get("blend_name") or "")), s.get("dyemethod_name"), s.get("weavetype_name"),
              f"{s.get('warpcount', '').strip()} x {s.get('weftcount', '').strip()}" if (s.get("warpcount", "").strip() or s.get("weftcount", "").strip()) else "",
              f"{num(s.get('epi')) if has('epi') else 'blank'} x {num(s.get('ppi')) if has('ppi') else 'blank'}" if (has("epi") or has("ppi")) else "",
-             f"{num(s.get('finishedwidth'))} {s.get('finishedwidth_uom', '')}".strip() if has("finishedwidth") else "",
+             _width_in(s.get("finishedwidth"), s.get("finishedwidth_uom")) if has("finishedwidth") else "",
              re.sub(r"^F\s*-\s*", "", str(s.get("finish_name") or "").strip())]
     return " · ".join(p.strip() for p in parts if p and str(p).strip())
 

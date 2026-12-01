@@ -1403,9 +1403,18 @@ def brain_checks(c, check):
           g_s and sv1["should"] == (gpage.get("should") or {}).get("median") and sv1.get("unit") == "Rs/m"
           and all(p_["price"] >= purchases.SAMPLE_TOKEN for p_ in sv1["points"] if p_["kind"] == "sample") and "outliers" in sv1
           and mv.get("mill") and isinstance(mv.get("groups"), list) and mv.get("unit") == "Rs/m", str((sv1.get("should"), gpage.get("should"), mv))[:300])
+    sl_all = c.get("/api/suppliers").json()["suppliers"]
+    off_ = [(x["key"], x["paid"], x["should"], x["gap"]) for x in sl_all if x["gap"] is not None and abs(round((x["paid"] / x["should"] - 1) * 100, 1) - x["gap"]) > 0.051]
+    check(f"{k} (recheck) on every row of the supplier list the gap is paid against should-cost on the same costed metres; what is not costed is apart",
+          bool([x for x in sl_all if x["gap"] is not None]) and not off_ and all("metres_uncosted" in x for x in sl_all), str(off_[:4]))
     gall = [c.get(f"/api/groups/{g_}").json() for g_ in sorted({r["fab_group"] for r in po.values() if r.get("fab_group")})[:12]]
     rule_ok = all(x["above"] >= max(g_["above_rule"]["rs"], g_["range"]["upper"] * g_["above_rule"]["pct"] / 100) - 0.005 for g_ in gall if g_["range"]["enough"] for x in g_["above"])
     odd_ok = all(not (g_["range"].get("median") and 0) for g_ in gall) and all(isinstance(g_.get("implausible"), list) for g_ in gall)
+    own_ok = all(x["against"] >= g_["range"]["upper"] - 0.005 and all(x["against"] >= f["should"] - 0.005 for f in g_["fabrics"] if f["code"] == x["code"] and f["should"] is not None)
+                 for g_ in gall if g_["range"]["enough"] for x in g_["above"])
+    check(f"{k} (recheck) a group's should-cost is its codes' weighted by the metres bought, one figure for its page and Samples vs bulk; a purchase is "
+          "\"well above\" only over the higher of the range's top and its own code's should-cost",
+          own_ok and all(g_["should"].get("weighted") for g_ in gall), str([(g_["code"], g_["should"]) for g_ in gall][:3]))
     check(f"{k} (cold review) \"priced well above the group\" counts a purchase only from the settings' minimum (1% and Rs 1 a metre above the top "
           "of the range by default); a price far off its group's median is held apart as implausible, in no median or range",
           bool(gall) and rule_ok and odd_ok and all("above_rule" in g_ for g_ in gall), str([(g_["code"], g_.get("above_rule"), len(g_["above"])) for g_ in gall][:4]))
@@ -2170,8 +2179,12 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           page["range"]["orders"] == 6 and len(page["mills"]) == 2 and page["range"]["median"] == 102 and page["range"]["enough"]
           and (page["range"]["lo"], page["range"]["hi"]) == (lo, hi) == (-5.0, 5.0) and page["range"]["upper"] == upper == 107.1
           and page["should"]["median"] is not None, str(page["range"]))
-    check(f"{k} priced well above the group: only the purchase above the top of the usual range, with the rupees above it",
-          [(x["code"], x["price"], x["above"], x["above_rs"]) for x in page["above"]] == [(a1, 140.0, 32.9, 65800.0)] and page["above_rs"] == 65800, str(page["above"]))
+    own_a1 = next((f["should"] for f in page["fabrics"] if f["code"] == a1), None)
+    bar_a1 = max(upper, own_a1 or 0)         # the recheck of 2 Dec 2026: the higher of the range's top and its own should-cost (freight not set)
+    want_ab = [] if 140 - bar_a1 < max(1.0, bar_a1 * 0.01) else [(a1, 140.0, round(140 - bar_a1, 2), round(round(140 - bar_a1, 2) * 2000, 0))]
+    check(f"{k} priced well above the group: only the purchase above the higher of the top of the usual range and its code's own should-cost "
+          f"(Rs {bar_a1:.2f}), with the rupees above it",
+          [(x["code"], x["price"], x["above"], x["above_rs"]) for x in page["above"]] == want_ab and page["above_rs"] == sum(w[3] for w in want_ab), str(page["above"]) + str(want_ab))
     pb = c.get("/api/groups/fab-0002").json()
     check(f"{k} a group with purchases on too few separate orders says so, and calls nothing high", pb["code"] == "F0002" and pb["range"]["enough"] is False
           and pb["range"]["orders"] == 2 and pb["above"] == [] and pb["min_for_range"] == 5 and [x["date"] for x in pb["lines"]] == ["2026-08-01", "2026-09-05"])
@@ -2454,7 +2467,8 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
     exp = costing.usual_range((q2[0] / statistics.median(ps) - 1) * 100, (q2[2] / statistics.median(ps) - 1) * 100)
     check(f"{k} the busiest real group ({big_g['code']}, {gp['purchases']} purchases on {r_['orders']} orders, {len(gp['mills'])} mills): range by the brief's rule; purchases above it listed",
           (r_["lo"], r_["hi"]) == exp and all(x["price"] > r_["upper"] for x in gp["above"]) and all(x["type"] != "ZLOI" for x in gp["lines"])
-          and len(gp["above"]) == sum(1 for x in gp["lines"] if not x.get("implausible") and round(x["price"], 2) - r_["upper"] >= max(gp["above_rule"]["rs"], r_["upper"] * gp["above_rule"]["pct"] / 100, 0.001))
+          and len(gp["above"]) == sum(1 for x in gp["lines"] if x["inside"] and not x.get("implausible") and (lambda bar: round(x["price"], 2) - bar >= max(gp["above_rule"]["rs"], bar * gp["above_rule"]["pct"] / 100, 0.001))(
+              max(r_["upper"], next((f["should"] for f in gp["fabrics"] if f["code"] == x["code"] and f["should"] is not None), 0))))
           and gp["purchases"] == sum(1 for x in gp["lines"] if not x.get("implausible")) == big_g["purchases"] - len(gp["implausible"]))
     live = {g["code"] for g in c.get("/api/groups").json()["groups"]}
     with st.tx() as cur:
@@ -2993,7 +3007,7 @@ def period_checks(c, check):
           "the list of groups gives that median; every purchase stays on the chart",
           u["status"] == "done" and gy and page["purchases"] == 7 and page["outside_period"] == 7 and page["range"] == want12 and page["range"]["median"] == 113
           and every["purchases"] == 14 and every["range"] == want_all and len(page["lines"]) == 14 and sum(1 for l in page["lines"] if l["inside"]) == 7
-          and [a["price"] for a in page["above"]] == ([140] if want12["enough"] and 140 > want12["upper"] else []) and lst.get("median") == 113
+          and [a["price"] for a in page["above"]] == ([140] if want12["enough"] and 140 - max(want12["upper"], max([f["should"] or 0 for f in page["fabrics"] if any(l["price"] == 140 and l["code"] == f["code"] for l in page["lines"])] or [0])) >= 1 else []) and lst.get("median") == 113
           and page["months"][0] == "2023-03" and page["months"][-1] == "2026-11", str({x: page.get(x) for x in ("purchases", "outside_period", "range")})[:400] + str(u.get("error")))
     check(f"{k} the slider's period over 2024 works the figures out on 2024's purchases alone", y24.get("purchases") == 2
           and y24["range"] == fab_groups.price_range([(95, "3316000003"), (97, "3316000004")]) and h["in_period"]["lines"] == sum(1 for n, x, _, _ in recent if x == "ZZYEAR01"),
