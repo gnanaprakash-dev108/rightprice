@@ -2,6 +2,17 @@
    Split from web/rightcost.js on 1 Dec 2026, moved as it was. */
 "use strict";
 // ------------------------------------------------------------------ detail page and quick view
+// a purchase's row (part F1, 1 Dec 2026): Right cost's own page lists the fabric list only, so a purchase's page (opened
+// from a supplier page, the Dashboard or an address) asks the server for its one row: /api/costs?key=<source|code>
+state.poRows = state.poRows || {};
+function rowByKey(k) { return state.rows.find(x => keyOf(x) === k) || state.poRows[k] || null; }
+async function loadRow(k) {
+  if (state.poRows[k] !== undefined) return;
+  state.poRows[k] = null;            // asked for
+  try { const res = await fetch("/api/costs?key=" + encodeURIComponent(k)); const d = res.ok ? await res.json() : null; state.poRows[k] = d && d.rows && d.rows[0] ? d.rows[0] : false; }
+  catch (e) { state.poRows[k] = false; }
+  if (state.detail && state.detail.key === k) render();
+}
 // the Fab group's price range, for a fabric's page (its group's page and the price popup show the same): fetched once
 const groupRanges = {};
 function groupRangeCell(r) {
@@ -52,12 +63,14 @@ function openDetail(r) {
   scrollTo(0, 0); render();
 }
 function renderDetail(main) {
-  const r = state.rows.find(x => keyOf(x) === state.detail.key);
+  const r = rowByKey(state.detail.key);
+  if (!r && state.detail.key.startsWith("Purchase orders|") && state.poRows[state.detail.key] !== false) { loadRow(state.detail.key); return fill(main, RP.kit.skeleton("page")); }
   if (!r) { if (!state.rows.length) return fill(main, state.loadError ? loadFailed() : RP.kit.skeleton("page")); location.hash = "#rightcost"; return; }          // a fabric's link opened first: its outline while the costings come
   const d = state.detail, k = keyOf(r);
-  const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", h("button", { type: "button", onclick: () => { location.hash = "#rightcost"; } }, CONFIG.appName), "\u00A0\u203A\u00A0", h("span", {}, r.code));
+  const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", r.source === "Purchase orders" ? [h("button", { type: "button", onclick: () => { location.hash = "#suppliers"; } }, "Purchases: suppliers"), "\u00A0\u203A\u00A0", h("button", { type: "button", onclick: () => { location.hash = "#supplier/" + encodeURIComponent(r.mill || ""); } }, r.supplier)]
+    : h("button", { type: "button", onclick: () => { location.hash = "#rightcost"; } }, CONFIG.appName), "\u00A0\u203A\u00A0", h("span", {}, r.code));
   const ib = (icon, label, run) => { const b = ibIcon(icon, label, run); b.append(h("span", { class: "lbl2" }, label)); return b; };      // words beside the icons on a touch screen
-  const headIcons = h("div", { class: "dicons" }, ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
+  const headIcons = h("div", { class: "dicons" }, r.source === "Purchase orders" ? null : ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
     ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
     ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
   const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null), headIcons);
@@ -107,6 +120,9 @@ function costingTab(r, when) {
   const top = Math.max(...Object.values(b).map(v => Math.abs(v || 0)), 1);
   return h("div", { class: "buckets" }, Object.entries(b).map(([name, v]) => h("div", { class: "bk" }, h("span", {}, name), h("div", {}, h("div", { class: "b", style: { width: Math.abs(v || 0) / top * 100 + "%" } })), h("span", { style: "text-align:right" }, n2(v)), h("span", { style: "text-align:right;color:var(--text2)" }, r.should ? (100 * (v || 0) / r.should).toFixed(1).replace("-", "\u2212") + "%" : ""))),
     h("div", { class: "bk tot" }, h("span", {}, "Should-cost"), h("span"), h("span", { style: "text-align:right" }, n2(r.should)), h("span", { style: "text-align:right" }, "100%")),
+    // freight (GP, 1 Dec 2026): a price paid includes it (and excludes GST), so it is set against should-cost plus freight
+    r.freight_line && when !== "today" ? h("div", { class: "bk freight" }, h("span", { title: r.freight_line.text }, r.freight_line.text), h("span"), h("span", { style: "text-align:right" }, "+" + n2(r.freight_line.amount)), h("span")) : null,
+    r.freight_line && when !== "today" ? h("div", { class: "bk tot" }, h("span", {}, "Should-cost delivered (with freight)"), h("span"), h("span", { style: "text-align:right" }, n2(r.should + r.freight_line.amount)), h("span")) : null,
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
     h("p", { style: "color:var(--text2);font-size:11px" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. Create cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
     when !== "today" && r.rates ? h("p", { class: "rates-note", style: "color:var(--text2);font-size:11px" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates

@@ -53,8 +53,60 @@ def suppliers():
                     "bought_above_range": round(sum(_above_range(r) for r in po)),
                     "bought_push_unsure": sum(1 for r in po if r["band"] == "Push" and not rightcost.firm(r)),
                     "bought_above_range_unsure": round(sum(_above_range(r, unsure=True) for r in po)),
-                    "open": t.get("open", 0), "agreed": t.get("agreed", 0), "won": t.get("won", 0)})
-    return {"ready": d["ready"], "suppliers": sorted(out, key=lambda s: (-s["above_range"], -s["bought"] - s["quoted"], s["name"]))}
+                    "open": t.get("open", 0), "agreed": t.get("agreed", 0), "won": t.get("won", 0),
+                    # Purchases > Supplier (part F1, moved from Right cost's Suppliers tab): the purchases' figures, one line a mill
+                    **_bought_line(po)})
+    # codes a mill sold only on letters of intent (ZLOI): not counted for it (GP, 27 Nov 2026), named by the ZLOI lines' own mill
+    counted = {}
+    for k, rows in by.items():
+        counted[k] = {r["code"] for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None}
+    zl, names = {}, {}
+    for r in d["rows"]:
+        if r["source"] != "Purchase orders":
+            continue
+        for o in r.get("outliers") or []:
+            k = mills.mill_key(o["mill"])
+            if k and r["code"] not in counted.get(k, set()):
+                zl.setdefault(k, set()).add(r["code"])
+                names.setdefault(k, {}).setdefault(o["mill"], 0)
+                names[k][o["mill"]] += 1
+    from rules import brain
+    for code, ls in brain.zloi().items():           # codes bought only on letters of intent have no row of their own
+        for o in ls:
+            k = mills.mill_key(o["mill"])
+            if k and code not in counted.get(k, set()):
+                zl.setdefault(k, set()).add(code)
+                names.setdefault(k, {}).setdefault(o["mill"], 0)
+                names[k][o["mill"]] += 1
+    import data_purchases as dp
+    import store
+    with store.get().tx() as c:
+        rts = dp.returns(c)
+    back = {}
+    for r in rts:                   # lines returned to the supplier (series 930), a quality flag on the mill's line
+        back[r["mill_key"]] = back.get(r["mill_key"], 0) + 1
+    for x in out:
+        x["zloi"] = len(zl.get(x["key"], ()))
+        x["returned"] = back.get(x["key"], 0)
+    listed = {x["key"] for x in out}
+    zloi_only = sorted(({"key": k, "name": max(names[k], key=lambda n: (names[k][n], len(n))), "codes": len(v)} for k, v in zl.items() if k not in listed),
+                       key=lambda z: (-z["codes"], z["name"]))
+    return {"ready": d["ready"], "updating": d.get("updating", False), "freight": _freight(), "suppliers": sorted(out, key=lambda s: (-s["above_range"], -s["bought"] - s["quoted"], s["name"])),
+            "zloi_only": zloi_only}
+
+
+def _bought_line(po):
+    """A mill's line on Purchases > Supplier, from its purchases (the rows with a price paid): the metres, the price paid and
+    the should-cost over the same metres, the average gap, and the verdicts (as the supplier page counts them)."""
+    m = [r for r in po if r.get("metres") and r.get("price") and r.get("should") is not None]
+    met = sum(r["metres"] for r in m)
+    paid = sum(r["price"] * r["metres"] for r in m) / met if met else None
+    should = sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in m) / met if met else None
+    return {"metres": round(met), "paid": None if paid is None else round(paid, 2), "should": None if should is None else round(should, 2),
+            "gap": None if not paid or not should else round((paid / should - 1) * 100, 1),
+            "bought_high": sum(1 for r in po if r["band"] == "Ask break-up, above range"),
+            "bought_unsure": sum(1 for r in po if r["band"] == "Ask break-up"),
+            "bought_not_costed": sum(1 for r in po if r["band"] in ("Not costed", "Working it out"))}
 
 
 def _above_range(r, unsure=False):
@@ -65,7 +117,8 @@ def _above_range(r, unsure=False):
         return 0.0
     if rightcost.firm(r) == unsure:
         return 0.0
-    upper = round(round(r["should"], 2) * (1 + r["range"][1] / 100), 2)
+    # a price paid is set against should-cost + freight (GP, 1 Dec 2026; a quote's freight is 0)
+    upper = round(round(r["should"] + (r.get("freight") or 0.0), 2) * (1 + r["range"][1] / 100), 2)     # freight: Rs a metre, this fabric's
     return max(0.0, round(round(r["price"], 2) - upper, 2)) * r["metres"]
 
 
@@ -117,7 +170,7 @@ def _side(rows):
     return {"fabrics": len(live) + len(closed), "duplicates": len(rows) - len(live) - len(closed), "counts": cnt,
             "metres": round(sum(r["metres"] for r in with_m)),
             "value": round(sum(r["price"] * r["metres"] for r in with_m)),
-            "should_value": round(sum(r["should"] * r["metres"] for r in with_m)),
+            "should_value": round(sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in with_m)),
             "above_range": round(sum(_above_range(r) for r in live)),      # summed unrounded, rounded once (as /api/suppliers)
             "push_excess": ex(("Push",), sure=True), "fair_excess": ex(("Fair",)), "below_saving": -ex(("Below",)),
             # Push rows the tool is unsure of (its Fab group always paid far more, or a placeholder could change the advice):
@@ -143,7 +196,9 @@ def supplier(mill: str):
     to_check = purchases.to_check_for_mill(key) if key else []      # prices held apart to check in SAP: counted nowhere
     imports = _imports(key) if key else []
     held_name = purchases.mill_in_history(key) if key else None     # every mill of the purchase history has a page (an import mill too)
-    if not key or (not rows and not zl and not to_check and not imports and not held_name):
+    from rules import fab_groups
+    returned = fab_groups.returns_for_mill(key) if key else fab_groups.returns_summary([], {})     # GP, 1 Dec 2026: a quality flag
+    if not key or (not rows and not zl and not to_check and not imports and not held_name and not returned["lines"]):
         raise common.Refused(404, "No fabric bought from or quoted by that mill")
     m = common.get_masters()
     po = [r for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None]     # ZLOI-only codes: listed apart, not bought
@@ -296,6 +351,12 @@ def supplier(mill: str):
     track.sort(key=lambda t: (t["status"] == "Agreed", t["last_date"] or ""), reverse=False)
 
     general = list(unsure_q)
+    if returned["lines"]:           # the constructions the mill could not make to standard: asked about before ordering again
+        first_ = returned["constructions"][0]
+        general.append(f"Returned to you: {common.inr(returned['lines'])} {'line' if returned['lines'] == 1 else 'lines'} on "
+                       f"{common.inr(len(returned['constructions']))} {'construction' if len(returned['constructions']) == 1 else 'constructions'} "
+                       f"(the most: {first_['group'] or first_['codes'][0]}{', ' + first_['name'] if first_['name'] else ''}). What went wrong, "
+                       "and what has changed so that the next order of these is made to standard?")
     b_side, q_side = _side(po), _side(fl)
     unsure = b_side["unsure_high"] + b_side["unsure_other"] + q_side["unsure_high"] + q_side["unsure_other"]
     hint = None
@@ -326,6 +387,10 @@ def supplier(mill: str):
             "tracker": {"fabrics": len(track), "agreed": agreed, "open": open_, "won": round(won), "lost": round(lost), "items": track},
             "questions": {"quoted": quoted_q, "bought": bought_q, "general": general},
             "outliers": zl, "to_check": to_check, "imports": imports,
+            # returned to the supplier (series 930): the constructions it could not make to standard; learning, never prices
+            "returned": returned,
+            # the basis of every comparison of a price paid (GP, 1 Dec 2026): delivered, without GST; freight set or not
+            "freight": _freight(),
             # bought from only on lines in no rupee figure (imports, sampling, stock transfers ...): said, not guessed
             "history_only": not rows}
 
@@ -340,3 +405,8 @@ def _outliers(key):
     """The mill's ZLOI order lines (letters of intent), shown apart; they are in none of the figures above."""
     from rules import purchases
     return purchases.outliers_for_mill(key)
+
+
+def _freight():
+    from rules import app_settings
+    return app_settings.freight()

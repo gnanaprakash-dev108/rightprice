@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+The Suppliers tab moved to **Purchases > Supplier** (`#suppliers`, a page in RP_PAGES): the server's figures (no counting in
+the browser any more: `supplierCounts`, `aboveRange` gone), sortable, cards on a phone, the ZLOI-only mills, returns to the
+supplier. A supplier page's crumb is Purchases › Supplier list, with Purchases' tabs, the freight basis and "Returned to
+supplier". A purchase's fabric opened from it loads its own row (`/api/costs?key=`).
+
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
 ## Also in other notes and the history

@@ -18,8 +18,10 @@ const CONFIG = {
   modules: {
     costs: {
       crumbs: ["Costing", "Right cost"],
-      classes: [["Purchase orders", "Purchase-order costings"], ["Fabric list", "Fabric list (mill sheets)"], ["*", "All costings"]],
-      tabs: [["items", "Items"], ["suppliers", "Suppliers"]],
+      // part F1 (GP, 1 Dec 2026): Right cost's own page lists the fabric list (part F2 rebuilds it as the calculator); the
+      // purchases are costed by the brain and read on Purchases (Order, Fabric, Supplier) and the supplier pages
+      classes: [["Fabric list", "Fabric list (mill sheets)"]],
+      tabs: [["items", "Items"]],
       // id, header (head: a header that depends on the view), width, pinned, hidden (at first), type (num, link, band, edit-dd, edit-text,
       // thumb, select, status), value. The order here is the default: money first (GP's UI review, 30 Nov 2026)
       columns: [
@@ -84,18 +86,20 @@ const CONFIG = {
     prices: { title: "Prices and rates", icon: "chart", groups: [
       ["Market prices", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"], ["Bring in prices", "#intake"]]],
       ["Forecast and budget", [["Yarn forecast", "#forecast"], ["Budget", "#budget"]]],
-      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Calculation settings", "#settings"]]]] },
+      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Freight rates", "#freight"], ["Calculation settings", "#settings"]]]] },
+    // Purchases: the brain (part F1, GP 1 Dec 2026): Order, Fabric and Supplier, as its pages' tabs (purchTabs)
     purchases: { title: "Purchases", icon: "box", groups: [
-      ["Orders", [["Purchase files", "#purchase-files"], ["Purchase lines", "#purchase-lines"]]],
-      ["Fabrics", [["Fab library", "#fab-library"], ["Fab groups", "#groups"]]]] },
+      ["Order", [["Purchase lines", "#purchase-lines"], ["Purchase files", "#purchase-files"]]],
+      ["Fabric", [["Fab library", "#fab-library"], ["Fab groups", "#groups"], ["Samples vs bulk", "#samples"]]],
+      ["Supplier", [["Supplier list", "#suppliers"]]]] },
   },
   // the pages of the shell under Home and Prices (their code is in web/pages/): section and title, and each section's tabs
   frames: {
-    dashboard: ["Home", "Dashboard"], pilot: ["Home", "Pilot results"],
+    dashboard: ["Home", "Dashboard"],
     yarn: ["Prices", "Yarn prices"], cotton: ["Prices", "Cotton prices"], intake: ["Prices", "Bring in prices"],
     rates: ["Prices", "Rate tables"], ratecard: ["Prices", "Mill rate card"], costsheets: ["Prices", "Mill cost sheets"], settings: ["Prices", "Calculation settings"],
   },
-  sections: { Home: ["dashboard", "pilot"], Prices: ["yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings"] },
+  sections: { Home: ["dashboard"], Prices: ["yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings"] },
   popupTabs: [["cost", "Create cost"], ["bulk", "Bulk upload"], ["compare", "Compare"], ["pack", "Negotiation pack"]],
 };
 const ICONS = {
@@ -170,6 +174,26 @@ function h(tag, attrs, ...kids) {
 // replaceChildren turns an array or a null into text: flatten and drop the empties first
 const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return el; };
 const keyOf = r => `${r.source}|${r.id || r.code}`;
+/* Purchases' tabs (part F1, GP 1 Dec 2026): Order (purchase lines and files) · Fabric (Fab library, Fab groups) · Supplier (the
+   supplier list and a supplier's page, moved from Right cost), each tab with its pages under it. Drawn under the crumb of
+   every page of Purchases (web/purchases.js, web/library.js, web/pages/rightcost-suppliers.js); a tab this role may not
+   open is not offered. */
+const PURCH_TABS = [
+  { id: "order", label: "Order", pages: [["purchase-lines", "Purchase lines", "page:purchase_lines"], ["purchase-files", "Purchase files", "page:purchase_files"]] },
+  { id: "fabric", label: "Fabric", pages: [["fab-library", "Fab library", "page:fab_library"], ["groups", "Fab groups", "page:groups"], ["samples", "Samples vs bulk", "page:groups"]], also: ["group"] },
+  { id: "supplier", label: "Supplier", pages: [["suppliers", "Supplier list", "page:rightcost"]], also: ["supplier"] },
+];
+function purchTabs() {
+  const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0];
+  const ok = perm => typeof can !== "function" || can(perm);
+  const tabs = PURCH_TABS.map(t => Object.assign({}, t, { pages: t.pages.filter(p => ok(p[2])) })).filter(t => t.pages.length);
+  const on = tabs.find(t => t.pages.some(p => p[0] === first) || (t.also || []).includes(first));
+  if (!tabs.length) return null;
+  return h("div", { class: "purchtabs noprint" },
+    h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t.id,
+      onclick: () => { location.hash = "#" + t.pages[0][0]; } }, t.label))),
+    on && on.pages.length > 1 ? h("div", { class: "purchsub" }, on.pages.map(p => h("a", { href: "#" + p[0], class: p[0] === first ? "on" : null, "aria-current": p[0] === first ? "page" : null }, p[1]))) : null);
+}
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
 const val = (r, id) => {
   const col = CONFIG.modules.costs.columns.find(c => c.id === id);

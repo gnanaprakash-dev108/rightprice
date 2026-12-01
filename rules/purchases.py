@@ -75,7 +75,6 @@ KIND, STATUS = dp.KIND, dp.STATUS
 OUTLIER_TYPES = set(dp.OUTLIER_TYPES)
 REQUIRED = ["Purchasing Document", "Item", "Document Date", "Material", "Order Quantity", "Order Unit", "Net Price",
             "Name of Supplier", "Purchasing Doc. Type", "Deletion Indicator", "Currency"]
-SHIPPED_NAME = "Fabric _ 3Months_4746.xlsx (the purchase file that came with the code)"
 BEAT = 15                   # seconds between a running job's signs of life
 STALE = 90                  # seconds without one after which a job is taken to have stopped (a restart): it is read again
 CHUNK = 1000                # order lines written per transaction, so pages are never held up for long
@@ -98,6 +97,29 @@ CATEGORIES = ("Bulk", "Letter of intent", "Sampling", "Stock transfer", "Return"
 SEED_TYPES = {"BO": "Bulk", "BF": "Bulk", "ZLOI": "Letter of intent", "BA": "Sampling", "YB": "Stock transfer", "ZB": "Stock transfer",
               "UB1": "Stock transfer", "UB": "Stock transfer", "UBRF": "Stock transfer", "RK": "Return"}
 TO_METRES = {"M": 1.0, "YD": 0.9144, "CM": 0.01}     # exact: a yard is 0.9144 m by definition
+# GP, 1 Dec 2026 (evening): only these purchase-order series are kept, by the start of the order number (Purchasing
+# Document): 331 and M33 are BULK fabric, 321 and M70 SAMPLE fabric. The order type comes from the series, not SAP's
+# document type. Every other series (530 UB/UBRF/YB, 570 ZB, 590 UB1: stock and internal transfers between plants; 371
+# ZLOI letters of intent; 930 RK; 441 BF; 311 NB; 501, 511, 604, 800, 486 ...) is not wanted: its lines in an upload are
+# skipped and counted on the upload's report, and the ones already held are deleted by an admin (purge_other_series).
+# GP's correction (1 Dec 2026): 930 (SAP type RK) is kept too, as "Return to supplier": the mill could not make that
+# construction to standard and the goods went back. Never in prices; shown on the supplier and Fab group pages as a
+# quality flag (learning).
+SERIES = (("331", "Bulk"), ("M33", "Bulk"), ("321", "Sample"), ("M70", "Sample"), ("930", "Return to supplier"))
+SERIES_WORDS = "bulk 331 and M33, sample 321 and M70, return to supplier 930"
+SAMPLE_WHY = "Sample order (series 321 or M70): kept and shown apart, never in prices"
+RETURN_WHY = "Return to supplier (series 930): the mill could not make it to standard; kept as a quality flag, never in prices"
+
+
+def series_of(po):
+    """The series a purchase-order number belongs to: "Bulk" (331..., M33...), "Sample" (321..., M70...), or None (not kept)."""
+    t = str(po or "").strip().upper()
+    return next((kind for start, kind in SERIES if t.startswith(start)), None)
+
+
+def series_key(po):
+    """The start of an order number the reports count by: its first three characters (331, 530, M33 ...)."""
+    return str(po or "").strip().upper()[:3] or "(blank)"
 
 
 def order_types(c=None):
@@ -323,6 +345,7 @@ class Read:
         self.future = 0                          # rows dated after the file was saved (or uploaded): left out
         self.dating = {}
         self.unknown_types = {}                  # SAP types not in the table of order types (Other): listed on the upload
+        self.series_skipped = {}                 # rows of a series not kept (GP, 1 Dec 2026), by the order number's start
 
 
 def read_po_file(data, filename="", at=None, types=None):
@@ -377,6 +400,12 @@ def read_po_file(data, filename="", at=None, types=None):
             if not po or not item:
                 skip("No order number", "No order number or item: a total line or an empty row")
                 continue
+            series = series_of(po)
+            if series is None:              # GP, 1 Dec 2026: only bulk (331, M33) and sample (321, M70) orders are kept
+                k_ = series_key(po)
+                out.series_skipped[k_] = out.series_skipped.get(k_, 0) + 1
+                skip("Not a kept series", f"Order {po}: series {k_}, not one kept ({SERIES_WORDS}); not stored")
+                continue
             out.orders.setdefault(po, set()).add(item)
             if (po, item) in first:
                 skip("Repeated in this file", f"The same order line as row {first[(po, item)]} of this file")
@@ -402,9 +431,10 @@ def read_po_file(data, filename="", at=None, types=None):
             why = None
             if flag:
                 why = ("Deleted or blocked in SAP", f"Deletion indicator {flag} in SAP ({'deleted' if flag == 'L' else 'blocked' if flag == 'S' else 'marked'})")
-            elif dtype not in bulk:
-                cat = types.get(dtype, "Other")
-                why = ("Not a bulk order", f"Order type {dtype or '(blank)'}: {cat if cat != 'Other' else 'not in the table of order types (Other)'}, not a bulk order")
+            elif series == "Sample":
+                why = ("Not a bulk order", SAMPLE_WHY)
+            elif series == "Return to supplier":
+                why = ("Not a bulk order", RETURN_WHY)
             elif cur != "INR":
                 why = ("Not in rupees", f"Priced in {cur or '(no currency)'}: an import, kept apart from the rupee figures")
             elif unit not in TO_METRES:
@@ -449,43 +479,29 @@ def read_po_file(data, filename="", at=None, types=None):
 
 
 # ------------------------------------------------------------------ PLM specifications
-_plm = {"key": None, "rows": None}
-
-
-def deployed_specs():
-    """{material code: its row of the PLM extract deployed with the code (pilot.PLM_SPECS: data/plm_specs_for_po.csv in the
-    code's own folder, not the data folder; a corrected extract goes in with a code change), as received}, read again only
-    when the file changes."""
-    key = common._mtime(pilot.PLM_SPECS)
-    if _plm["key"] != key or _plm["rows"] is None:
-        rows = {}
-        if key is not None:
-            plm = pd.read_csv(pilot.PLM_SPECS, dtype=str).fillna("")
-            code = next(c for c in plm.columns if c.replace("article_", "") == "code")
-            for r in plm.drop_duplicates(code).to_dict("records"):
-                rows[str(r[code]).strip()] = r
-        _plm.update(key=key, rows=rows)
-    return _plm["rows"]
-
-
 def plm_specs(codes=None):
-    """{material code: its PLM specification, as received} for these codes (None: the codes of the file deployed with the
-    code). From the Fab library once it holds an upload read in full (rules/fab_library.py, GP's decision of 28 Nov 2026):
-    every code it has, with the latest upload's specification; before any upload, from the PLM extract deployed with the
-    code (deployed_specs), as before. A code the source does not have is simply not in the answer."""
+    """{material code: its PLM specification, as received} for these codes, from the Fab library (rules/fab_library.py, GP's
+    decision of 28 Nov 2026): every code it has, with the latest upload's specification. Before any list is uploaded there
+    is none (part F1, 1 Dec 2026: the PLM extract that came with the code, data/plm_specs_for_po.csv, is retired), and a
+    code not in the library is simply not in the answer. codes=None: every code the library holds."""
     from rules import fab_library
-    shipped = deployed_specs()
-    want = set(shipped) if codes is None else {str(c) for c in codes}
-    lib = fab_library.specs_for(want)
-    if lib is not None:
-        return lib
-    return shipped if codes is None else {c: shipped[c] for c in want if c in shipped}
+    if codes is None:
+        return dict(CHECK_SPECS)
+    want = {str(c) for c in codes}
+    lib = fab_library.specs_for(want) or {}
+    lib.update({c: CHECK_SPECS[c] for c in want if c in CHECK_SPECS})
+    return lib
+
+
+# the checks only (check_server.py): specifications laid over the Fab library's, so a check can give a made-up code one
+# without uploading a list. Always empty in the app.
+CHECK_SPECS = {}
 
 
 def plm_key():
-    """What the specifications rest on now: the deployed extract's time, and the library's latest upload read in full."""
+    """What the specifications rest on now: the library's latest upload read in full."""
     from rules import fab_library
-    return common._mtime(pilot.PLM_SPECS), fab_library.source()
+    return fab_library.source()
 
 
 def quantity_terms(route, metres, m):
@@ -1102,6 +1118,8 @@ def _load(st, uid):
                    "other_new": n["other_new"],
                    # SAP types not in the table of order types: Other, listed for an admin to put in it (Purchase lines)
                    "unknown_types": sorted(rd.unknown_types.items(), key=lambda x: -x[1]),
+                   # rows of a series not kept (GP, 1 Dec 2026: only 331/M33 bulk and 321/M70 sample), by the order number's start
+                   "series_skipped": sorted(rd.series_skipped.items(), key=lambda x: (-x[1], x[0])),
                    # rows dated in the future: kept as they are, not used to date the file
                    "changed_lines": changed_lines, "dating_notes": dating_["notes"], "future_count": rd.future,
                    "price_checks": [{k: x[k] for k in ("id", "po", "item", "code", "price", "reference", "why")} for x in price_checks[:300]],
@@ -1114,6 +1132,7 @@ def _load(st, uid):
         said = lambda d: [dict(others.get(u, {"id": u}), lines=k) for u, k in sorted(d.items())]
         summary.update(saved_later_than=said(won), saved_earlier_than=said(lost))
         dp.set_upload(c, uid, status="done", step="", finished_at=_now(), alive_at=_now(), summary=summary)
+    fill_plants(st, [uid])      # each line's receiving plant, for its freight lane (GP, 1 Dec 2026)
     kick_right_cost()           # a fresh pass that covers this file's lines, whoever asks next
 
 
@@ -1164,16 +1183,25 @@ def _resume_quietly():
 
 def resume_at_start():
     """At start: pick up what a restart left, and look again once a job elsewhere would have shown it is alive; work out
-    any costing choices left stale (refresh_choices)."""
+    any costing choices left stale (refresh_choices); give the lines read before plants were kept their receiving plant."""
     _resume_quietly()
     refresh_choices()
+    try:
+        st = store.get()
+        with st.tx() as c:
+            ids = [i for (i,) in c.all("SELECT DISTINCT l.upload_id FROM purchase_line l JOIN upload u ON u.id = l.upload_id "
+                                       "WHERE l.plant IS NULL AND l.fabric_id IS NOT NULL AND u.file IS NOT NULL ORDER BY 1")]
+        if ids:
+            fill_plants(st, ids)
+            kick_right_cost()
+    except Exception:           # the database not reachable yet: the next start tries again
+        print("RightPrice: the purchase lines' plants could not be read from the files kept:\n" + traceback.format_exc(limit=6), file=sys.stderr, flush=True)
     later = threading.Timer(STALE + 10, _resume_quietly)
     later.daemon = True
     later.start()
 
 
 # ------------------------------------------------------------------ the web requests' rules
-FIRST_NAME = SHIPPED_NAME[:-1] + ", loaded first: the history starts from it)"
 
 
 def too_big(size, name):
@@ -1185,9 +1213,8 @@ def too_big(size, name):
 
 def upload(filename, data, who=""):
     """A purchase-order file uploaded: kept as it came, and read in the background. Answers at once with its number.
-    The purchase history always starts from the purchase file that came with the code (GP, 28 Nov 2026: "load it for
-    entire analysis"): when it is not in yet (not read, nor waiting), it goes in first, as its own upload by the same
-    person, and this file after it; the usual rules put the two in order."""
+    (Until 1 Dec 2026 the purchase file that came with the code went in first; part F1 retired it: the history holds
+    GP's own uploads.)"""
     st = need_db()
     if not data:
         raise common.Refused(400, "The file is empty.")
@@ -1195,28 +1222,9 @@ def upload(filename, data, who=""):
         raise common.Refused(413, too_big(len(data), os.path.basename(str(filename or "The file"))))
     if not str(filename or "").lower().endswith((".xlsx", ".xlsm")):
         raise common.Refused(400, "Upload the purchase-order export as an Excel workbook (.xlsx), as SAP gives it.")
-    sha, ship, first = hashlib.sha256(data).hexdigest(), shipped_sha(), None
+    sha = hashlib.sha256(data).hexdigest()
     with st.tx(write=KIND) as c:            # a new upload on the Purchase files page: the history's version moves
-        if ship is not None and ship != sha and not dp.shipped_in(c, ship):
-            with open(pilot.PO_FILE, "rb") as f:
-                first = dp.add_upload(c, "purchase_orders", FIRST_NAME, who, f.read(), ship, _now())
         uid = dp.add_upload(c, "purchase_orders", os.path.basename(str(filename)), who, data, sha, _now())
-    _kick()
-    return {"id": uid, "status": "queued", "shipped_first": first}
-
-
-def upload_shipped(who=""):
-    """The purchase file that came with the code (inputs/Fabric _ 3Months_4746.xlsx, 1 Aug to 23 Nov 2026), read as
-    any upload is: it covers its latest order (23 Nov 2026) up to when SAP saved it (05:48 UTC that day), so it never
-    undoes a newer file, nor one covering the same orders saved later."""
-    need_db()
-    if not os.path.exists(pilot.PO_FILE):
-        raise common.Refused(404, "The purchase file that came with the code is not on this server.")
-    with open(pilot.PO_FILE, "rb") as f:
-        data = f.read()
-    st = store.get()
-    with st.tx(write=KIND) as c:
-        uid = dp.add_upload(c, "purchase_orders", SHIPPED_NAME, who, data, hashlib.sha256(data).hexdigest(), _now())
     _kick()
     return {"id": uid, "status": "queued"}
 
@@ -1256,15 +1264,12 @@ def uploads():
     """The uploads, newest first, with where each stands; and what the purchase history holds."""
     st = need_db()
     resume()
-    sha = shipped_sha()
     with st.tx() as c:
         ups, counts = dp.uploads(c), dp.counts(c)
-        history = c.one("SELECT count(*) FROM purchase_line")[0] > 0
-        loaded = sha is not None and dp.shipped_loaded(c, sha)
-    # Right cost's purchase-order rows: the file that came with the code until the history holds a file, then the history's
     # uploads read before every row of a file was stored (GP, 28 Nov 2026): they hold only the lines that count
     before = sorted(u["id"] for u in ups if u["status"] == "done" and u.get("rows_stored") is None)
-    return {"uploads": ups, "counts": counts, "shipped": {"name": SHIPPED_NAME, "available": sha is not None, "loaded": loaded, "history": history},
+    from rules import brain
+    return {"uploads": ups, "counts": counts, "costing": brain.status(),
             "read_before_every_line": before,
             "max_bytes": MAX_BYTES,
             "who_may": "Uploading and merging are admin actions (rules/access.py: do:upload_purchases, do:merge_groups)."}
@@ -1436,6 +1441,21 @@ def history(code, frm=None, to=None):
         out["group"]["lines"] = grp["lines"]
         out["group"]["codes"] = len(grp["fabrics"])
         out["group"]["via"] = None if g0["id"] == gid else g0["code"]          # its own group was merged into this one
+    from rules import app_settings, brain
+    out["freight"] = dict(app_settings.freight(), per_m=brain.freight_for([code]))     # prices paid include freight, exclude GST (GP, 1 Dec 2026)
+    # lines bought per kg are compared per kg (GP, 1 Dec 2026): the code's should-cost a kg plus the freight a kg
+    pk = out.get("per_kg")
+    if isinstance(pk, dict) and pk.get("lines"):
+        try:
+            _, held_codes, costs_ = brain.held()
+            sh = (costs_.get((held_codes.get(code) or {}).get("basis")) or {}).get("shown") or {}
+        except Exception:
+            sh = {}
+        if sh.get("per_kg"):
+            fk = ((held_codes.get(code) or {}).get("extra") or {}).get("freight_kg") or 0.0
+            pk.update(should_kg=sh["per_kg"], should_kg_delivered=round(sh["per_kg"] + fk, 2),
+                      should=(f"should-cost Rs {sh['per_kg']:,.2f} a kg" + (f", Rs {sh['per_kg'] + fk:,.2f} delivered with freight of Rs {fk:,.2f} a kg"
+                                                                          if fk else "; freight not set: the difference includes freight")))
     return out
 
 
@@ -1446,142 +1466,12 @@ def status():
         return {"available": True, "counts": dp.counts(c)}
 
 
-# ------------------------------------------------------------------ Right cost's purchase-order rows, ZLOI left out
-# Right cost lists the 1,696 fabrics the pilot costed (pilot/Pilot_Results.xlsx, never changed or re-run). Their price
-# paid, metres, quantity band, should-cost and verdict are worked out again from the order lines bought, ZLOI left out
-# (GP, 27 Nov 2026): from the purchase history; until the purchase file that came with the code has been loaded into
-# it, that file is read the same way as well (the history's lines win). A fabric whose lines are the pilot's own (no ZLOI,
-# nothing bought since) keeps the pilot's lines and choices (its should-cost follows the rates in use: rightcost.costs).
-_lines_memo = {"hit": None}          # (key, bought_lines(), lines_source()), replaced whole
-_shipped_memo = {"key": None, "val": None}
-_sha_memo = {"key": None, "val": None}
-
-
-def shipped_sha():
-    """The SHA-256 of the purchase file that came with the code (None when it is not on this server), kept until it changes."""
-    key = common._mtime(pilot.PO_FILE)
-    if _sha_memo["key"] != key:
-        val = None
-        if key is not None:
-            with open(pilot.PO_FILE, "rb") as f:
-                val = hashlib.sha256(f.read()).hexdigest()
-        _sha_memo.update(key=key, val=val)
-    return _sha_memo["val"]
-_rows_memo = {"key": None, "val": None, "running": False, "asked": 0, "failing": False}
-_rows_lock = threading.Lock()
-
-
-def _shipped():
-    """The purchase file that came with the code, read as an upload is: (its SHA-256, its kept lines)."""
-    key = common._mtime(pilot.PO_FILE)
-    if _shipped_memo["key"] != key:
-        val = (None, [])
-        if key is not None:
-            with open(pilot.PO_FILE, "rb") as f:
-                data = f.read()
-            val = (hashlib.sha256(data).hexdigest(), read_po_file(data, os.path.basename(pilot.PO_FILE)).kept)
-        _shipped_memo.update(key=key, val=val)
-    return _shipped_memo["val"]
-
-
-def pilot_records():
-    """The pilot's purchase-order fabrics, as pilot/Pilot_Results.xlsx (sheet Fabrics) holds them."""
-    def load():
-        f = pd.read_excel(common.PILOT, sheet_name="Fabrics")
-        f = f.astype(object).where(pd.notna(f), None)
-        return f.to_dict("records")
-    return common.cached(common.PILOT + "#fabrics", load) if os.path.exists(common.PILOT) else []
-
-
-def bought_lines():
-    """(key, {code: [(po, item, date, type, supplier, qty, price)]} for the pilot's codes, [ZLOI lines of every code as
-    (code, po, item, date, type, supplier, qty, price)]): the order lines counted as bought, ZLOI included and flagged
-    by their type. The key changes when they do. Before any file is in the purchase history,
-    they are the lines of the purchase file that came with the code, as the pilot was run on them; from the first file
-    on, the purchase history's alone, as the price popup and the Fab group pages read them, so Right cost and the popup
-    always read the same lines (the second review, 28 Nov 2026). lines_source() says which."""
-    return _bought()[0]
-
-
-def _bought():
-    """(bought_lines(), lines_source()) read together, from one reading."""
-    st = store.get()
-    dbv = st.version(KIND)
-    # Right cost's purchase-order rows rest on the purchases of the last 12 months, ending today, as the usual ranges and
-    # the Dashboard do (GP's 12-month rule, 28 Nov 2026); older lines stay on the price popup's chart
-    win = fab_groups.default_period()
-    key = (dbv, common._mtime(pilot.PO_FILE), common._mtime(common.PILOT), win)
-    hit = _lines_memo["hit"]
-    if hit is not None and hit[0] == key:
-        return hit[1], hit[2]
-    codes = {str(r["Fabric code"]) for r in pilot_records()}
-    held, zl, loaded, any_lines = [], [], False, False
-    sha = shipped_sha()
-    with st.tx() as c:
-        any_lines = c.one("SELECT count(*) FROM purchase_line")[0] > 0
-        if any_lines:
-            loaded = sha is not None and dp.shipped_loaded(c, sha)
-            held = dp.lines_for_codes(c, codes)
-            zl = dp.outlier_lines(c)
-    lines, outl = {}, {}
-    if not any_lines:                   # nothing in the purchase history yet: the file that came with the code
-        for l in (_shipped()[1] if sha is not None else []):
-            if l.code in codes:
-                lines[(l.po, l.item)] = (l.code, l.po, l.item, l.date, l.type, l.supplier, float(l.qty), float(l.price))
-            if l.type in OUTLIER_TYPES:
-                outl[(l.po, l.item)] = (l.code, l.po, l.item, l.date, l.type, l.supplier, float(l.qty), float(l.price))
-    for code, po, item, day, typ, sup, qty, price, removed in held:
-        if not removed:
-            lines[(po, item)] = (code, po, item, day, typ, sup, float(qty), float(price))
-    for code, po, item, day, typ, sup, qty, price in zl:
-        outl[(po, item)] = (code, po, item, day, typ, sup, float(qty), float(price))
-    inside = lambda x: x[3] is not None and win[0] <= x[3] <= win[1]
-    older = {}
-    for x in lines.values():
-        if not inside(x):
-            older[x[0]] = older.get(x[0], 0) + 1
-    lines = {k: x for k, x in lines.items() if inside(x)}
-    # (the ZLOI lines of every code stay whole: a mill's page lists them all, apart)
-    by_code = {}
-    for code, po, item, day, typ, sup, qty, price in sorted(lines.values(), key=lambda x: (x[3], x[1], x[2])):
-        by_code.setdefault(code, []).append((po, item, day, typ, sup, qty, price))
-    val = (hashlib.sha256(repr((win, sorted(lines.values()))).encode()).hexdigest(), by_code, sorted(outl.values(), key=lambda x: (x[3], x[1], x[2])))
-    hit = (key, val, {"history": any_lines, "shipped_loaded": loaded, "shipped_available": sha is not None, "period": fab_groups.period(),
-                      "older": older})
-    _lines_memo["hit"] = hit
-    return hit[1], hit[2]
-
-
-def lines_source():
-    """Where Right cost's purchase-order rows come from: {"history": True once the purchase history holds a file (they
-    come from it alone), "shipped_loaded": whether the purchase file that came with the code is among its files,
-    "shipped_available": whether that file is on this server}."""
-    return dict(_bought()[1])
-
-
-def _outlier(code, po, item, day, sup, qty, price):
-    return {"code": code, "date": day, "po": po, "item": item, "mill": VENDOR_NO.sub("", sup).strip().title(), "metres": round(qty, 2), "price": round(price, 2)}
-
-
-def _held_fabrics(codes):
-    """({code: (choices, problems, spec, the metres and the lists' fingerprint they were worked out on)}, their digest) of
-    the codes the purchase history holds (its choices are what the price popup costs), kept until the history changes.
-    The two are read together: a digest from another thread's newer read would let rows worked out on older choices pass
-    for up to date."""
-    st = store.get()
-    key = st.version(KIND)
-    hit = _held_memo["hit"]
-    if hit is None or hit[0] != key:
-        with st.tx() as c:
-            fabs = dp.fabrics(c, codes=sorted(codes), read=False)
-        fabs = {code: dp.fabric_of(f) for code, f in fabs.items()}          # read once the store is free
-        val = {code: (f["choices"], f["problems"], f["spec"], f["choices_metres"], f["choices_lists"]) for code, f in fabs.items()}
-        hit = (key, val, hashlib.sha256(json.dumps(val, sort_keys=True, default=str).encode()).hexdigest() if val else None)
-        _held_memo["hit"] = hit
-    return hit[1], hit[2]
-
-
-_held_memo = {"hit": None}
+# ------------------------------------------------------------------ the brain (part F1): every purchase costed, rules/brain.py
+def kick_right_cost():
+    """An upload read (or its disagreements settled, a held price counted, a Fab library read): the brain costs what moved,
+    in the background, without waiting for a page to ask (rules/brain.py)."""
+    from rules import brain
+    brain.ensure("purchases")
 
 
 def _costed_on(sel):
@@ -1624,233 +1514,6 @@ def _spec_columns(spec):
             "PLM pattern": text("pattern_name"), "Print method": None, "GSM": None}
 
 
-NOT_IN_HISTORY = "not in the purchase history, so no price paid"
-NOT_LOADED = (": the purchase file that came with the code (the first test's purchases, 1 Aug to 23 Nov 2026) is not loaded, and Right "
-              "cost reads the purchase history alone once it holds a file (Purchase files loads it)")
-
-
-def pilot_rows():
-    """(key, rows): the pilot's purchase-order fabrics with their price paid, metres, quantity band, should-cost and gap
-    worked out again from the lines bought, ZLOI left out, and costed on the choices the price popup costs: the purchase
-    history's (worked out from each code's PLM specification by pilot.py's own functions), else the same worked out from
-    the PLM list here. Each row keeps the pilot's columns, plus "Costing choices", "Outliers (ZLOI)" and "Worked out
-    again" (why, or None when the pilot's own figures stand: the same lines and the same choices). Kept until the lines,
-    the rates, the history or the PLM list change. Once worked out, a change is worked out in the background and the last
-    complete answer served meanwhile: rows_up_to_date(key) says whether the rows a caller got rest on what is held now."""
-    key, by_code, src, fp, held = _rows_key()
-    if _rows_memo["key"] == key:
-        return _rows_memo["val"]
-    if _rows_memo["val"] is None:           # the first time: worked out here, once (a request at the same time waits for it)
-        with _work_lock:
-            if _rows_memo["val"] is None:
-                _work_rows(*_rows_key())        # on what is held once it has the lock (a pass may have worked meanwhile)
-        return _rows_memo["val"]
-    # since then: worked out again in the background, and the last complete answer served meanwhile, so no page waits for
-    # it (after a save to the rate master, every page waited half a minute: the stage 4 builder, 28 Nov)
-    _bring_up_to_date()
-    return _rows_memo["val"]
-
-
-# one working-out of the rows at a time, each on what is held when it takes this lock, so an answer worked out on older
-# lines never replaces a newer one (a pass started by an upload before the first page asked raced that page's own)
-_work_lock = threading.Lock()
-RETRY_ROWS = (2, 120)           # seconds before a failed pass is tried again: the first wait, doubled each time up to the second
-
-
-def _bring_up_to_date():
-    """Rows found stale: make sure a pass runs in this process. Every ask is counted, and the pass ends only when no ask
-    came while it worked and the rows rest on what is held now: an ask that comes as a pass ends is never lost (stale rows
-    with no pass running: the CI run of 4e1f6f0)."""
-    with _rows_lock:
-        _rows_memo["asked"] += 1
-        if _rows_memo["running"]:
-            return
-        _rows_memo["running"] = True
-    try:
-        threading.Thread(target=store.in_own("rows", _passes), daemon=True, name="rightprice-purchase-order-rows").start()
-    except Exception:
-        with _rows_lock:
-            _rows_memo["running"] = False
-        raise
-
-
-def _passes():
-    """The background passes: each works on what is held when it starts (never on what an earlier caller saw), and they go
-    on while the rows are stale or someone asked meanwhile. A pass that fails (the store busy or unreachable) is logged and
-    tried again after a wait, so stale rows always end up worked out."""
-    wait = RETRY_ROWS[0]
-    while True:
-        with _rows_lock:
-            asked = _rows_memo["asked"]
-        try:
-            with _work_lock:
-                key, by_code, src, fp, held = _rows_key()
-                if _rows_memo["key"] != key:
-                    _work_rows(key, by_code, src, fp, held)
-            now = _rows_key()[0]            # what is held may have moved while it worked, with no one asking
-            wait, _rows_memo["failing"] = RETRY_ROWS[0], False
-        except Exception:
-            _rows_memo["failing"] = True
-            print(f"RightPrice: Right cost's purchase-order rows could not be worked out; tried again in {wait} s:\n"
-                  + traceback.format_exc(limit=8), file=sys.stderr, flush=True)
-            time.sleep(wait)
-            wait = min(wait * 2, RETRY_ROWS[1])
-            continue
-        with _rows_lock:
-            if _rows_memo["asked"] == asked and _rows_memo["key"] == now:
-                _rows_memo["running"] = False
-                return
-
-
-def rows_failing():
-    """Whether the last background pass of the purchase-order rows failed (it is being tried again)."""
-    return _rows_memo["failing"]
-
-
-def kick_right_cost():
-    """An upload read (or its disagreements settled, or a held price counted): Right cost's purchase-order rows start on the
-    new lines at once, in the background, without waiting for a page to ask (the verdicts follow when one does)."""
-    _bring_up_to_date()
-
-
-def _rows_key():
-    """(key, lines by code, where they come from, the lists' fingerprint, the history's choices): what the purchase-order
-    rows rest on now. Each part is kept until what it reads changes, so this is quick."""
-    (digest, by_code, _), src = _bought()          # the lines and where they come from, of one reading
-    fp = lists_fingerprint()
-    st = store.get()
-    codes = {str(r["Fabric code"]) for r in pilot_records()}
-    held, held_digest = _held_fabrics(codes)
-    key = (digest, common.rates_key(), common._mtime(common.PILOT), held_digest, plm_key(),
-           src["history"], src["shipped_loaded"], fp)
-    return key, by_code, src, fp, held
-
-
-def rows_up_to_date(key):
-    """Whether purchase-order rows with this key (pilot_rows()[0]) rest on what is held now: worked out afresh for the
-    caller's own rows, never read from a flag another thread could have set meanwhile (the CI run of d438c21: a verdict
-    thread asking for the rows at the moment new ones were ready let a page take the old ones for up to date). Rows found
-    stale are being brought up to date when this returns: what is held may have moved since the caller got them."""
-    now = _rows_key()[0]
-    if key == now:
-        return True
-    if _rows_memo["key"] != now:
-        _bring_up_to_date()
-    return False
-
-
-def _work_rows(key, by_code, src, fp, held):
-    """pilot_rows' work: every pilot fabric's row worked out on these lines, this history and these lists. A row whose
-    lines and choices are as at the last pass, on the same rates, pilot, PLM list and lists, is that pass's row: after an
-    upload only the codes it touched are worked out again (all of them took minutes on a slow machine, the stage 4 run
-    of 28 Nov; a rate edit still works out every row)."""
-    m = common.get_masters()
-    patterns, contents = masters.lists(m)["Pattern"], list(yarn_seed.CONTENTS)
-    ctx, specs = pilot.inputs_context(m), plm_specs({str(r["Fabric code"]) for r in pilot_records()})
-    group_of = m["Weaves"].set_index("Weave")["Weave group"]
-    on = (common._mtime(common.PILOT), plm_key(), src["history"], src["shipped_loaded"], fp, src.get("period", {}).get("from"),
-          common.rates_key())         # stage 6: today's yarn rates follow the Settings' scope too
-    last_m, last_on, last = _row_memo["hit"]
-    last = last if last_m is m and last_on == on else {}
-    out, now, give_way = [], {}, common.GiveWay()
-    for i, r in enumerate(pilot_records()):
-        give_way()
-        code = str(r["Fabric code"])
-        ls, h = by_code.get(code, []), held.get(code)
-        if h is not None and h[4] != fp and _refresh["fp"] != fp:
-            refresh_choices()                   # the history's choices worked out again in the background
-        elif h is not None and h[3] is not None and abs(h[3] - sum(x[5] for x in ls if x[3] not in OUTLIER_TYPES)) > 1e-6:
-            refresh_choices()                   # the 12 months moved on (a line dropped out): worked out again on them
-        inputs = (repr(ls), repr(h))
-        row = last[i][1] if i in last and last[i][0] == inputs else _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, fp)
-        now[i] = (inputs, row)
-        out.append(row)
-    _row_memo["hit"] = (m, on, now)
-    _rows_memo.update(key=key, val=(key, out))
-
-
-_row_memo = {"hit": (None, None, {})}     # (the rate master, what every row rests on, {pilot row: (its inputs, its row)})
-
-
-def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, fp):
-    """One pilot fabric's purchase-order row (_work_rows)."""
-    regular = [x for x in ls if x[3] not in OUTLIER_TYPES]
-    zl = [_outlier(code, po, item, day, sup, qty, price) for po, item, day, typ, sup, qty, price in ls if typ in OUTLIER_TYPES]
-    metres = sum(x[5] for x in regular)
-    value = sum(x[5] * x[6] for x in regular)
-    price = round(value / metres, 2) if metres else None
-    if h is not None and h[3] is not None and abs(h[3] - metres) < 1e-6 and h[4] == fp:
-        sel, problems = h[0], h[1]
-    else:                   # not held, or held choices not worked out on these metres or these lists: worked out here
-        sel, problems = costing_choices(code, h[2] if h is not None else specs.get(code), metres, m, ctx, patterns)
-    # the choices Right cost opens in Cost a fabric: with the row's supplier as written (the pilot's, or the one most of
-    # its metres were bought from) and the price paid
-    quoted = lambda s, sup: None if s is None else dict(s, Supplier=sup, **({"Quoted price (Rs/m)": price} if price is not None else {}))
-    pilots = rightcost._pilot_choices(dict(r, **{"PO price Rs/m": None}), patterns, contents)
-    # why a print pattern on a Piece Dyed or Yarn Dyed fabric is costed as Printed (GP, 30 Nov 2026), on the row it changes
-    spec = h[2] if h is not None else specs.get(code)
-    note = {"Route note": pilot.route_note(fab_groups.short_spec(spec), sel) if spec and sel else None}
-    # the pattern the PLM gives and the pattern the costing used (a PLM pattern not on the rate master's list is costed as
-    # Solid): both shown, so a page never says "Solid" beside "the order's pattern is ... With Print" (the cold review)
-    plm_pat = (fab_groups.short_spec(spec).get("pattern_name") or "").strip() if spec else None
-    note.update({"PLM pattern as read": plm_pat or None, "Pattern costed": (sel or {}).get("Pattern")})
-    same = (not zl and len(regular) == r["PO lines"] and abs(metres - float(r["PO metres"] or 0)) < 1e-6
-            and price is not None and r["PO price Rs/m"] is not None and abs(price - round(float(r["PO price Rs/m"]), 2)) < 0.005
-            and _costed_on(sel) == _costed_on(pilots))
-    if same:
-        return dict(r, **note, **{"Costing choices": quoted(sel, r["Supplier"]), "Outliers (ZLOI)": [], "Worked out again": None})
-    nr = dict(r, **note)
-    band, slab = quantity_terms(r["Route"], metres, m)
-    top = {}
-    for x in regular:
-        top[x[4]] = top.get(x[4], 0) + x[5]
-    why = [("letters of intent (ZLOI) left out (the first test's figures included them)" if zl else "purchases since the first test")] if (zl or len(regular) != r["PO lines"] or abs(metres - float(r["PO metres"] or 0)) >= 1e-6
-                                                                              or price is None or abs(price - round(float(r["PO price Rs/m"] or 0), 2)) >= 0.005) else []
-    if note["Route note"] and _costed_on(sel) != _costed_on(pilots):
-        why.append(note["Route note"] + " (decided on 30 Nov 2026; the first test costed it without printing); differs from the first test: "
-                   + _differs(_costed_on(pilots), _costed_on(sel)))
-    elif _costed_on(sel) != _costed_on(pilots):     # what differs, never why (its specification or the rate master's lists)
-        why.append(("costed on choices that differ from the first test's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
-                   else "not costed now: " + "; ".join(problems or ["no costing choices"]))
-    old_n = (src.get("older") or {}).get(code, 0)
-    if not ls and old_n:                    # bought, but not in the last 12 months
-        why[:1] = [f"no purchase in {src['period']['label']}, so no price paid"]
-    elif not ls and src["history"]:         # the purchase history holds files, and none has this code
-        why[:1] = [NOT_IN_HISTORY + ("" if src["shipped_loaded"] else NOT_LOADED)]
-    if old_n:                               # bought before the last 12 months: on the price popup, not in the price paid
-        why.append(f"price paid and metres on the purchases of {src['period']['label']}; {old_n} older "
-                   f"{'line' if old_n == 1 else 'lines'} on the price popup's chart")
-    sup = max(top, key=lambda s: (top[s], s)) if top else r["Supplier"]
-    nr.update({"PO metres": metres or None, "PO price Rs/m": price, "PO lines": len(regular), "Rate card quantity": band, "Order size": slab,
-               "Supplier": sup, "Outliers (ZLOI)": zl, "Costing choices": quoted(sel, sup),
-               "Worked out again": "; ".join(why) + ("; no other purchase, so no price paid" if not regular and ls else "")})
-    if sel is None:                         # nothing to cost: the row says why, with no should-cost
-        nr.update({"Should-cost Rs/m": None, "Should-cost Rs/kg": None, "PO minus should-cost Rs/m": None, "PO above should-cost %": None, "Excess Rs": None})
-        nr.update(_spec_columns(h[2] if h is not None else specs.get(code)))      # its construction now, not the pilot's
-        nr.update({k: None for k in nr if k.endswith(" Rs/m") and k != "PO price Rs/m"})
-        nr["Placeholder rates used"] = None
-        return nr
-    if _costed_on(sel) != _costed_on(pilots):       # the row's construction follows its choices
-        nr.update({col: sel.get(k) for col, k in FROM_CHOICES.items()})
-        if note["PLM pattern as read"]:
-            nr["PLM pattern"] = note["PLM pattern as read"]          # the PLM's pattern; the costed one is "Pattern costed"
-        nr["Weave group"] = group_of.get(sel.get("Weave"), r["Weave group"])
-        nr.update({"Rate card quantity": sel.get("Rate card quantity"), "Order size": sel.get("Order size")})
-    try:
-        res = masters.cost(quoted(sel, sup), m)
-    except Exception as e:                  # a choice no longer on today's lists
-        nr["Worked out again"] += f"; not costed on today's rates: {e}"
-        return nr
-    nr.update({"Should-cost Rs/m": round(res["total_per_m"], 2), "Should-cost Rs/kg": round(res["per_kg"], 1), "GSM": round(res["gsm"], 1),
-               "Placeholder rates used": ", ".join(res["placeholders"]) or None})
-    for b in res["buckets"]:
-        nr[f"{b['name']} Rs/m"] = round(b["amount"], 2)
-    gap = None if price is None else round(price - res["total_per_m"], 2)
-    nr.update({"PO minus should-cost Rs/m": gap, "PO above should-cost %": None if gap is None else round((price / res["total_per_m"] - 1) * 100, 1),
-               "Excess Rs": None if gap is None else gap * metres})
-    return nr
-
-
 def _held_view(r):
     return {"id": r["id"], "code": r["fabric_code"], "po": r["po_number"], "item": r["item"], "date": r["doc_date"], "type": r["doc_type"],
             "mill": r["mill"], "metres": r["qty_m"], "price": r["price"], "why": r["price_check"], "counted_by": r["price_ok_by"], "counted_at": r["price_ok_at"]}
@@ -1866,18 +1529,30 @@ def to_check_for_mill(key):
 
 def outliers_for_mill(key):
     """The ZLOI lines of one mill (mills.mill_key, as Right cost learned the names), newest first."""
-    _, _, zl = bought_lines()
+    st = store.get()
+    with st.tx() as c:
+        zl = dp.outlier_lines(c)
     return [_outlier(code, po, item, day, sup, qty, price) for code, po, item, day, typ, sup, qty, price in reversed(zl)
             if mills.mill_key(VENDOR_NO.sub("", sup).strip()) == key]
 
 
+def _outlier(code, po, item, day, sup, qty, price):
+    return {"code": code, "date": day, "po": po, "item": item, "mill": VENDOR_NO.sub("", sup).strip().title(), "metres": round(qty, 2), "price": round(price, 2)}
+
+
 # ------------------------------------------------------------------ the order types (GP, 28 Nov 2026)
-def classify(dtype, flag, cur, unit, price, qty, types):
+def classify(dtype, flag, cur, unit, price, qty, types, po=None):
     """Why a line counts in no rupees-per-metre figure, as read_po_file says it: (kind, words), or None when it counts (a
-    bulk order, or ZLOI kept apart, in rupees, per metre or converted to metres, priced, with a quantity)."""
+    bulk order in rupees, per metre or converted to metres, priced, with a quantity). po: its order number, whose series
+    decides bulk or sample (GP, 1 Dec 2026); a line of another series (held from before) goes by its SAP type as before."""
     if flag:
         return "Deleted or blocked in SAP", f"Deletion indicator {flag} in SAP"
-    if dtype not in counted_types(types):
+    series = series_of(po) if po is not None else None
+    if series == "Sample":
+        return "Not a bulk order", SAMPLE_WHY
+    if series == "Return to supplier":
+        return "Not a bulk order", RETURN_WHY
+    if series is None and dtype not in counted_types(types):
         cat = types.get(dtype, "Other")
         return "Not a bulk order", f"Order type {dtype or '(blank)'}: {cat if cat != 'Other' else 'not in the table of order types (Other)'}, not a bulk order"
     if (cur or "") != "INR":
@@ -1938,13 +1613,13 @@ def recount(sap_type):
     st = store.get()
     types = order_types()
     with st.tx() as c:
-        rows = c.all("SELECT id, doc_date, doc_type, deletion, currency, unit, qty_po, price_po, removed_upload_id, not_counted, state_upload_id, fabric_id "
+        rows = c.all("SELECT id, doc_date, doc_type, deletion, currency, unit, qty_po, price_po, removed_upload_id, not_counted, state_upload_id, fabric_id, po_number "
                      "FROM purchase_line WHERE fabric_id IS NOT NULL AND doc_type = %s", (sap_type,))
     to_count, to_apart, touched, moved_apart = [], [], set(), 0
-    for i, day, dtype, flag, cur, unit, qty, price, removed, kind, state_uid, fid in rows:
+    for i, day, dtype, flag, cur, unit, qty, price, removed, kind, state_uid, fid, po in rows:
         if removed is not None and kind is None:
             continue                            # removed by a newer file (or settled): stays as it is
-        why = classify(dtype, flag, cur, unit, price, qty, types)
+        why = classify(dtype, flag, cur, unit, price, qty, types, po)
         if why is None and removed is not None:
             f_ = TO_METRES[unit]
             to_count.append((float(qty) * f_, float(price) / f_, i))
@@ -1994,3 +1669,196 @@ def imports_for_mill(key, limit=300):
         types = order_types(c)
     rates = fx.table()
     return [fab_groups.other_line(r, types, rates) for r in rows]
+
+
+# ------------------------------------------------------------------ the series not kept, deleted for good (GP, 1 Dec 2026, evening)
+PURGE_CONFIRM = "DELETE"
+
+
+def purge_plan():
+    """The dry run of purge_other_series: what it would delete, per series (the order number's start) and per table, and
+    the backups already taken. Changes nothing."""
+    st = need_db()
+    with st.tx() as c:
+        plan, kept = dp.other_series_counts(c), dp.backups(c)
+    plan["mills"] = [m_["name"] for m_ in plan["mills"]]
+    return dict(plan, dry_run=True, kept_series=SERIES_WORDS, backups=kept,
+                note=(f"Only the bulk (331, M33), sample (321, M70) and return-to-supplier (930) series are kept (GP, 1 Dec 2026). Deleting writes these "
+                      f"{common.inr(plan['lines'])} lines into an Excel backup first (kept in the database, to download), then deletes "
+                      f"them, their disagreements, the mills no kept line names and the fabric codes bought only on them, for good. Fab group numbers are kept. "
+                      f"To delete, send confirm: \"{PURGE_CONFIRM}\"."))
+
+
+def purge_other_series(payload=None, who=""):
+    """Delete for good every purchase line of a series not kept (GP's explicit instruction, 1 Dec 2026), after writing them
+    into an Excel backup kept in the database (purge_backup_file downloads it). An admin action (do:upload_purchases); never
+    run at start. Without payload {"confirm": "DELETE"} it is the dry run (purge_plan)."""
+    p = payload or {}
+    if str(p.get("confirm") or "").strip() != PURGE_CONFIRM:
+        return purge_plan()
+    st = need_db()
+    with st.tx() as c:
+        plan, lines = dp.other_series_counts(c), dp.other_series_lines(c)
+    if not lines:
+        return dict(purge_plan(), dry_run=False, deleted={}, backup=None, note="No line of another series is held: nothing to delete.")
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        pd.DataFrame(lines).to_excel(xw, sheet_name="Lines deleted", index=False)
+        pd.DataFrame(plan["by_series"], columns=["Series (order number's start)", "Lines"]).to_excel(xw, sheet_name="By series", index=False)
+    name = f"RightPrice purchase lines deleted {dt.datetime.now():%Y-%m-%d %H%M}.xlsx"
+    summary = {"by_series": plan["by_series"], "lines": plan["lines"], "mills": [m_["name"] for m_ in plan["mills"]]}
+    with st.tx(write=KIND) as c:            # one transaction: the backup is kept, and the lines deleted, or neither
+        bid = dp.add_backup(c, _now(), who, name, len(lines), summary, buf.getvalue())
+        deleted = dp.delete_other_series(c)
+        c.run("UPDATE purge_backup SET summary = %s WHERE id = %s", (json.dumps(dict(summary, deleted=deleted), default=str), bid))
+    kick_right_cost()
+    return {"dry_run": False, "deleted": deleted, "by_series": plan["by_series"], "backup": {"id": bid, "filename": name, "rows": len(lines),
+            "download": f"/api/purchases/purge/backup/{bid}"}, "recorded_as": who or ""}
+
+
+def purge_backup_file(backup_id):
+    """The Excel backup of a deletion, as it was written."""
+    st = need_db()
+    with st.tx() as c:
+        got = dp.backup_file(c, int(backup_id))
+    if got is None:
+        raise common.Refused(404, "No such backup.")
+    return common.Download(got[1], got[0])
+
+
+# ------------------------------------------------------------------ purchase codes the Fab library lacks (GP, 1 Dec 2026)
+def plm_missing():
+    """Every fabric code bought (bulk) or sampled (the series kept) that cannot be costed for want of its construction: not
+    in the Fab library, or there without a field the costing needs (which ones), or not a woven fabric; with the other
+    codes that are not costed and why. GP updates the Fab library from it."""
+    from rules import fab_library
+    st = need_db()
+    with st.tx() as c:
+        rows = dp._dicts(c, "SELECT f.code, f.description, f.not_grouped, f.choices IS NOT NULL AS costed, f.problems, "
+                            "sum(CASE WHEN " + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.BULK_SERIES) + " THEN 1 ELSE 0 END) AS bulk_lines, "
+                            "sum(CASE WHEN " + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.SAMPLE_SERIES) + " THEN 1 ELSE 0 END) AS sample_lines, "
+                            "max(l.doc_date) AS last, max(m.name) AS mill FROM fabric f JOIN purchase_line l ON l.fabric_id = f.id "
+                            "LEFT JOIN mill m ON m.id = l.mill_id WHERE " + dp._KEPT_SERIES + " GROUP BY f.code, f.description, f.not_grouped, f.choices, f.problems")
+    held = fab_library.specs_for({r["code"] for r in rows}) or {}
+    out = []
+    for r in rows:
+        why = r["not_grouped"] or ""
+        problems = json.loads(r["problems"] or "[]")
+        if r["code"] not in held:
+            what, fields = "Not in the Fab library", ""
+        elif why.startswith("PLM specification incomplete"):
+            what, fields = "In the Fab library, construction incomplete", why.split(": ", 1)[-1].replace(" missing", "")
+        elif why:
+            what, fields = "In the Fab library: " + why, ""
+        elif not r["costed"]:
+            what, fields = "In the Fab library, complete, but not costed", ""
+        else:
+            continue
+        out.append({"Fabric code": r["code"], "Bought as": "Bulk" if r["bulk_lines"] else "Sample", "Bulk lines": r["bulk_lines"],
+                    "Sample lines": r["sample_lines"], "Last ordered": r["last"], "Mill": r["mill"], "Description": r["description"],
+                    "Fab library": what, "Missing construction fields": fields, "Why not costed": "; ".join(problems) or why})
+    out.sort(key=lambda x: (x["Fab library"] != "Not in the Fab library", -x["Bulk lines"], x["Fabric code"]))
+    return out
+
+
+def plm_missing_download():
+    rows = plm_missing()
+    cols = ["Fabric code", "Bought as", "Bulk lines", "Sample lines", "Last ordered", "Mill", "Description", "Fab library",
+            "Missing construction fields", "Why not costed"]
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        pd.DataFrame(rows, columns=cols).to_excel(xw, sheet_name="Codes to complete", index=False)
+        pd.DataFrame([{"What": k, "Codes": sum(1 for r in rows if r["Fab library"] == k)} for k in sorted({r["Fab library"] for r in rows})],
+                     columns=["What", "Codes"]).to_excel(xw, sheet_name="Summary", index=False)
+    return common.Download(buf.getvalue(), "Purchase codes to complete in the Fab library.xlsx")
+
+
+
+# ------------------------------------------------------------------ the receiving plant of each line (GP, 1 Dec 2026: freight lanes)
+def plants_of(data):
+    """{(order number, item): its receiving plant (SAP's Plant)} of a purchase-order file."""
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    out = {}
+    try:
+        rows = wb.worksheets[0].iter_rows(values_only=True)
+        header = [("" if h is None else str(h).strip()) for h in (next(rows, None) or ())]
+        if "Plant" not in header:
+            return out
+        ip, ipo, iit = header.index("Plant"), header.index("Purchasing Document"), header.index("Item")
+        for v in rows:
+            if v is None or max(ip, ipo, iit) >= len(v):
+                continue
+            po, item, plant = _text_id(v[ipo]), _text_id(v[iit]), v[ip]
+            if po and item and not _blank(plant):
+                out[(po, item)] = str(plant).strip()
+    finally:
+        wb.close()
+    return out
+
+
+def fill_plants(st, upload_ids):
+    """Each line's receiving plant from the files of these uploads (oldest first: a newer file's word last). Changes no figure."""
+    for uid in sorted(set(upload_ids)):
+        with st.tx() as c:
+            got = c.one("SELECT file FROM upload WHERE id = %s", (uid,))
+        if not got or got[0] is None:
+            continue
+        found = sorted(plants_of(bytes(got[0])).items())
+        for i in range(0, len(found), CHUNK):
+            with _job_tx(st, KIND) as c:       # the history's version moves: the brain costs the freight of the lanes found
+                dp._many(c, "UPDATE purchase_line SET plant = %s WHERE po_number = %s AND item = %s", [(p_, po, it) for (po, it), p_ in found[i:i + CHUNK]])
+
+
+# ------------------------------------------------------------------ samples against bulk (GP, 1 Dec 2026): learning, never prices
+def samples_vs_bulk(group="", mill=""):
+    """Sample orders (321, M70) against the bulk purchases (331, M33) and should-cost, over time, for one Fab group (and,
+    with mill, one mill): every line's date, mill, price and kind, each mill's medians, and the group's should-cost (the
+    median of its codes' costings). With no group: the groups that have both samples and bulk purchases, the most sampled
+    first. Samples are never in a price, a range or a verdict."""
+    import statistics
+    from rules import brain
+    st = need_db()
+    s_like = " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.SAMPLE_SERIES)
+    b_like = " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in dp.BULK_SERIES)
+    with st.tx() as c:
+        groups = dp.groups(c)
+        rows = dp._dicts(c, "SELECT f.code, f.fab_group_id, l.po_number, l.doc_date, l.qty_m, l.price, l.price_po, l.unit, l.currency, m.name AS mill, m.key AS mill_key, "
+                            f"CASE WHEN {s_like} THEN 'sample' ELSE 'bulk' END AS kind FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id "
+                            f"LEFT JOIN mill m ON m.id = l.mill_id WHERE f.fab_group_id IS NOT NULL AND l.doc_date IS NOT NULL AND "
+                            f"(({s_like}) OR (({b_like}) AND l.removed_upload_id IS NULL AND {dp._NOT_OUTLIER}))")
+    for r in rows:
+        r["group"] = groups[fab_groups.final(groups, r["fab_group_id"])]["code"]
+        if r["kind"] == "sample" and r["price"] is None and r["price_po"] is not None and (r["currency"] or "INR") == "INR" and r["unit"] in TO_METRES:
+            r["price"] = float(r["price_po"]) / TO_METRES[r["unit"]]           # a sample line's rupees a metre
+    rows = [r for r in rows if r["price"]]
+    if not str(group or "").strip():
+        by = {}
+        for r in rows:
+            x = by.setdefault(r["group"], {"code": r["group"], "name": None, "samples": 0, "bulk": 0})
+            x[r["kind"] if r["kind"] == "bulk" else "samples"] += 1
+        out = [dict(x, name=next(g["name"] for g in groups.values() if g["code"] == k)) for k, x in by.items() if x["samples"] and x["bulk"]]
+        return {"groups": sorted(out, key=lambda x: (-x["samples"], -x["bulk"], x["code"])), "note": "Samples are never in a price, a range or a verdict."}
+    code = fab_groups.norm(group)
+    mine = [r for r in rows if r["group"] == code and (not mill or r["mill_key"] == mills.mill_key(mill) or r["mill_key"] == mill)]
+    if not mine and code not in {g["code"] for g in groups.values()}:
+        raise common.Refused(404, f"There is no Fab group {group}.")
+    _, held_codes, costs_ = brain.held()
+    shoulds = [((costs_.get(held_codes[x]["basis"]) or {}).get("shown") or {}).get("should") for x in {r["code"] for r in mine} if x in held_codes and held_codes[x]["basis"]]
+    shoulds = [s_ for s_ in shoulds if s_]
+    med = lambda xs: round(statistics.median(xs), 2) if xs else None
+    by_mill = {}
+    for r in mine:
+        x = by_mill.setdefault(r["mill_key"], {"key": r["mill_key"], "name": r["mill"], "sample": [], "bulk": []})
+        x[r["kind"]].append(r["price"])
+    mills_ = [{"key": x["key"], "name": x["name"], "samples": len(x["sample"]), "bulk": len(x["bulk"]), "sample_median": med(x["sample"]),
+               "bulk_median": med(x["bulk"]), "sample_vs_bulk": (round((med(x["sample"]) / med(x["bulk"]) - 1) * 100, 1) if x["sample"] and x["bulk"] else None)}
+              for x in by_mill.values()]
+    s_all, b_all = [r["price"] for r in mine if r["kind"] == "sample"], [r["price"] for r in mine if r["kind"] == "bulk"]
+    return {"group": code, "name": next((g["name"] for g in groups.values() if g["code"] == code), None), "mill": mill or None,
+            "points": [{"date": r["doc_date"], "price": round(r["price"], 2), "kind": r["kind"], "mill": r["mill"], "code": r["code"],
+                        "metres": round(float(r["qty_m"] or 0), 2), "po": r["po_number"]} for r in sorted(mine, key=lambda r: (r["doc_date"], r["po_number"]))],
+            "should": med(shoulds), "sample_median": med(s_all), "bulk_median": med(b_all),
+            "sample_vs_bulk": round((med(s_all) / med(b_all) - 1) * 100, 1) if s_all and b_all else None,
+            "mills": sorted(mills_, key=lambda x: (-x["samples"], x["name"] or "")),
+            "note": "Samples (orders 321, M70) are never in a price, a range or a verdict: shown beside the bulk purchases to learn from."}

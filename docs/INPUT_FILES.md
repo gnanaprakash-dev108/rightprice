@@ -8,13 +8,20 @@ checks read (GP's clean-up, blocks step 3); the others were deleted from the rep
 
 | File | What it is | Read by |
 |---|---|---|
-| `inputs/Fabric _ 3Months_4746.xlsx` | SAP purchase order export, 1 Aug–23 Nov 2026, 32,322 lines | The app (`rules/purchases.py`: "Load the shipped file", Right cost before any purchase file is loaded; `rules/dated.py`: the orders' months), `pilot.py`, `tools/plm_extract.py`, `tools/calibrate.py`; check_server |
 | `inputs/Yarn_Inteliigence_Master.xlsx` | Sourcing platform's yarn and cotton price file | The app (`rules/dated.py`, the assistant: the market history offered as dated yarn rates), `tools/build_masters.py` (Shankar-6 cotton history) |
 | `inputs/public_sources/` | Saved copies of the public price sources (World Bank, WPI, Textile Commissioner, CAI), 29 Nov 2026 | The app (`yarn_sources.py`, when a server cannot reach a source); check_server |
 | `data/Rate_Master.xlsx` | The seed rate master | A fresh database's first rate version; the offline scripts; check_engine |
-| `data/plm_specs_for_po.csv` | Specs for the 19,669 purchase-order codes, from the PLM list | The app (the Fab library's source until a list is uploaded; `pilot.py`); check_browser |
-| `pilot/Pilot_Results.xlsx` | The pilot's 1,696 costed fabrics | The app (Right cost's purchase-order rows, Pilot results, the Dashboard); check_server |
-| `pilot/Proposed_Rate_Changes.xlsx` | The calibration draft (never applied) | The app (Pilot results) |
+
+## Retired on 1 Dec 2026 (part F1: the pilot retired, the checks on made-up data in `checks/fixtures/made_up.py`; in git history)
+
+| File | What it was |
+|---|---|
+| `inputs/Fabric _ 3Months_4746.xlsx` | SAP purchase order export, 1 Aug–23 Nov 2026, 32,322 lines (the "shipped file"; GP loads his purchase files on Purchases > Purchase files) |
+| `data/plm_specs_for_po.csv` | Specs for the 19,669 purchase-order codes (the Fab library, uploaded by GP, is the only source now) |
+| `pilot/Pilot_Results.xlsx` | The pilot's 1,696 costed fabrics (every purchase is costed by the brain, `rules/brain.py`; the learnings are in docs/BLOCKS.md, BE-Dashboard) |
+| `pilot/Proposed_Rate_Changes.xlsx` | The calibration draft (never applied) |
+
+`pilot.py`, `tools/calibrate.py` and `tools/calibrate_splits.py` need the first three back from git history to run.
 
 ## Deleted on 1 Dec 2026 (nothing read them; in git history)
 
@@ -51,6 +58,6 @@ Their useful content is already extracted: `data/plm_specs_for_po.csv`, and `dat
 
 ## Confidentiality
 
-The purchase order file, the PLM extract and the pilot results hold prices paid, supplier names and fabric
-specifications. Keep the repository private. Taking them out of GitHub too needs a decision from GP (PROGRESS.md, "Open
-decisions"): the live app could read them from its database, but the checks use them as their test data.
+Since part F1 (1 Dec 2026) the purchase order file, the PLM extract and the pilot results are out of the working tree
+(the checks use made-up data); they remain in git history, so keep the repository private. Removing them from the history
+too needs GP's word.

@@ -18,8 +18,15 @@
   };
   const day = iso => iso ? dayOf(String(iso).slice(0, 10)) : "";
   // the crumb: home › Purchases (the rail's entry these pages are under) › the page
-  const crumbs = (...parts) => h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
-    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])]));
+  const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
+    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
+  // the brain (part F1, 1 Dec 2026): every purchase costed in the background (rules/brain.py), how far it is
+  const costingNote = x => {
+    const last = x.last_done, run = x.run;
+    if (run) return h("p", { class: "note costing", role: "status" }, `Costing every purchase: ${run.step || "starting"}. The figures shown meanwhile are the last worked out.`);
+    if (x.pending) return h("p", { class: "note costing", role: "status" }, "A change was made: every purchase it touches is costed again in a moment.");
+    return last ? h("p", { class: "muted costing" }, `Every purchase costed: ${n0(last.codes)} fabric codes on ${n0(last.costs_total)} constructions, last worked out ${day(last.finished_at)} in ${n0(last.seconds)} s.`) : null;
+  };
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const table = (heads, rows, numeric) => h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } },
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
@@ -40,7 +47,8 @@
     if (!(e.state && e.state.rpPop)) { if (open) closePopups(); }
     else if (!open) history.back();            // a popup's step whose popup has gone (Back from a page opened out of it): passed over
   });
-  const millLink = (name, key) => (state.rows || []).some(r => r.mill === key) ? h("button", { type: "button", class: "code", onclick: () => leave("#supplier/" + encodeURIComponent(key)) }, name) : name;
+  // a mill's page (Purchases > Supplier: every mill bought from has one, part F1)
+  const millLink = (name, key) => key && may("page:rightcost") ? h("button", { type: "button", class: "code", onclick: () => leave("#supplier/" + encodeURIComponent(key)) }, name) : name;
   const needsDb = msg => /kept in the database/.test(msg || "");
   // a page's explanation and its filters fold on a phone (web/phone.js); on a computer they are as they were
   const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
@@ -152,9 +160,11 @@
   // one price for every purchase is said once: "Rs 208.00 (every purchase)", never "Rs 208.00 to 208.00"
   const priceSpan = (lo, hi) => n2(lo) === n2(hi) ? `Rs ${n2(lo)} (every purchase)` : `Rs ${n2(lo)} to ${n2(hi)}`;
   // GROUP SEARCH: every word of the search, anywhere in the code or the name ("Twill 40s" finds "Twill-2/1 · 40s x 40s")
+  // a group number typed the old way (Fab-0012, fab-12) or short (F12) is read as the number shown, F0012 (part F1)
+  const groupWord = w => { const m = /^(?:fab-?|f)0*(\d{1,6})$/.exec(w); return m ? "f" + m[1].padStart(4, "0") : w; };
   function groupMatches(g, q) {
     const t = (g.code + " " + g.name).toLowerCase();
-    return String(q || "").toLowerCase().split(/\s+/).filter(Boolean).every(w => t.includes(w));
+    return String(q || "").toLowerCase().split(/\s+/).filter(Boolean).map(groupWord).every(w => t.includes(w));
   }
   // END GROUP SEARCH
   const rangeWords = r => r.enough ? `Rs ${n2(r.lower)} to ${n2(r.upper)}` : "Too few purchases";
@@ -266,7 +276,7 @@
     if (!popStep()) history.pushState({ rpPop: 1 }, "", location.href);
     if (!matchMedia("(pointer: coarse)").matches) d.querySelector("button").focus();          // on a touch screen no "Close" tip over the heading
     let x;
-    try { x = await api("/api/purchases/history?code=" + encodeURIComponent(code) + (per ? "&" + periodQuery(per) : "")); }
+    try { x = await api("/api/purchases/history?code=" + encodeURIComponent(code) + (per ? "&" + periodQuery(per) : "")); takeFreight(x); }
     catch (e) { fill(body, h("p", { class: needsDb(e.message) ? "muted" : "err" }, e.message)); return; }
     const g = x.group, sp = x.spec;
     const num = v => v === "" || isNaN(Number(v)) ? v : String(Number(v));
@@ -294,6 +304,7 @@
           const far = benchFar(b.median, x.should);
           return tile("Cheapest regular mill", `Rs ${n2(b.median)}`, (far !== null ? `${pc(far)} against this code's should-cost: it may be a different quality or a one-off, check it before quoting it. ` : "") + (b.saving > 0 ? `Up to Rs ${n0(b.saving)} (an upper bound: see the group page) in the group at its median; ` : "") + `${b.mill}'s median in ${g.code} (${n0(b.orders)} orders)` + own.map(m => m.key === b.key ? `; this code's mill ${m.name} is the benchmark` : `; this code's mill ${m.name}: median ${pc(m.vs_cheapest)} against it (${pc(m.vs_group)} against the group)`).join(""), own.some(m => m.vs_cheapest > 10) || far !== null ? "amber" : ""); })() : null),
       g && benchFar(g.range.median, x.should) !== null ? h("div", { class: "note warn bench-far" }, `Fab group ${g.code}'s median price paid, Rs ${n2(g.range.median)}, is ${pc(benchFar(g.range.median, x.should))} against this code's should-cost of Rs ${n2(x.should)}: the purchases may be of another quality or one-offs, or the costing may be off. Check before quoting either figure to a mill.`) : null,
+      basisNote(),
       pts.length ? priceChart({ points: pts, series, marks, period: x.period, band: g && g.range.enough ? { lower: g.range.lower, upper: g.range.upper, label: `${g.code} price range` } : null, label: `Price over time for ${x.code}` }) : null,
       g ? h("p", { class: "muted" }, others ? `Grey dots: ${others} ${others === 1 ? "purchase" : "purchases"} of ${otherCodes} other ${otherCodes === 1 ? "code" : "codes"} of Fab group ${g.code}, ${g.name} (the group has ${g.codes} ${g.codes === 1 ? "code" : "codes"} in all). Most codes are ordered once, so the group shows the history.`
         : `No other code of Fab group ${g.code} has been bought${x.imports && x.imports.lines ? " domestically" : ""} yet.`) : h("p", { class: "muted" }, `Not in a Fab group: ${x.not_grouped}. Nothing is guessed, so there is no group history to show.`),
@@ -328,7 +339,12 @@
   }
   // a benchmark far below the tool's own should-cost is more likely another quality or a one-off than a price to quote
   const BENCH_FAR = 15;           // % below should-cost
-  const benchFar = (median, should) => should && median && (median / should - 1) * 100 <= -BENCH_FAR ? (median / should - 1) * 100 : null;
+  // GP, 1 Dec 2026: a price paid includes freight and excludes GST: it is set against should-cost + freight (FR, from the
+  // page's own answer); with freight not set the page says the difference includes freight
+  const FR = { per_m: 0, words: "" };
+  const takeFreight = d => { if (d && d.freight) Object.assign(FR, d.freight); };
+  const basisNote = () => FR.words ? h("p", { class: "muted basis" }, FR.words + " ", !FR.set && may("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null) : null;
+  const benchFar = (median, should) => { const s = should ? should + (FR.per_m || 0) : should; return s && median && (median / s - 1) * 100 <= -BENCH_FAR ? (median / s - 1) * 100 : null; };
   const benchWarn = (median, should) => { const v = benchFar(median, should); return v === null ? null : h("div", { class: "note warn bench-far" }, `Its median, Rs ${n2(median)}, is ${pc(v)} against the tool's should-cost of Rs ${n2(should)}: it may be a different quality or a one-off, so check it before quoting it to a mill.`); };
   // a price far below the tool's should-cost, said before any figure rests on it: the group's median paid (whatever the
   // number of mills), and the cheapest regular mill's median (the second review of package B, 30 Nov 2026)
@@ -359,14 +375,14 @@
     if (pts.some(x => x.series === "import")) series.push({ key: "import", name: "Imports, in rupees on their month's rate (kept apart)", cls: "imp" });
     const choose = async per => { p.per = per; p.data = null; render(); try { p.data = await api("/api/groups/" + encodeURIComponent(p.code) + (per ? "?" + periodQuery(per) : "")); } catch (e) { p.error = e.message; } render(); };
     const marks = [sh.median ? { y: sh.median, label: "Should-cost", cls: "should" } : null, r.enough ? { y: r.median, label: "Median paid", cls: "median" } : null].filter(Boolean);
-    const vsShould = sh.median && r.median ? (r.median / sh.median - 1) * 100 : null;
+    takeFreight(d);
+    const vsShould = sh.median && r.median ? (r.median / (sh.median + (FR.per_m || 0)) - 1) * 100 : null;
     const zlIn = d.outliers.filter(o => o.date >= d.period.from && o.date <= d.period.to).length;     // ZLOI follows the period too
-    const inList = (state.rows || []).filter(x => x.fab_group === d.code).length;
-    fillP(main, top,
+    fillP(main, top, basisNote(),
       h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, `Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? ` · bought ${day(d.first)} to ${day(d.last)}` : "")),
         h("h1", {}, d.code), h("div", { class: "gname" }, d.name)),
         h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()),
-          inList ? ib("pin", `Show its ${inList} purchase-order ${inList === 1 ? "costing" : "costings"} in Right cost`, () => { state.filters = { fab_group: [d.code] }; state.cls = "Purchase orders"; state.saved = "Default"; state.tab = "items"; location.hash = "#rightcost"; }) : null)),
+          null)),
       d.asked ? h("p", { class: "note" }, `${d.asked.code} (${d.asked.name}) was merged into this group` + (d.asked.merged_at ? ` on ${day(d.asked.merged_at)}` : "") + (d.asked.merged_by ? ` by ${d.asked.merged_by}` : "") + `. Its code stays ${d.asked.code} and is never given to another group.`) : null,
       // codes costed with printing because their PLM pattern says print (decided on 30 Nov 2026), said under the heading, not
       // only in a hover (the cold review of 9aa559a)
@@ -395,6 +411,7 @@
           d.mills.map(m => [millLink(m.name, m.key), n0(m.lines), n0(m.orders), n0(m.metres), m.share === null ? "" : Math.round(m.share * 100) + "%", m.median === null ? "" : n2(m.median), m.low === null ? "" : n2(m.low), m.high === null ? "" : n2(m.high),
             m.vs_group === null ? "" : pc(m.vs_group), benchCell(d, m), m.saving === null || m.saving === undefined ? "" : d.benchmark && d.benchmark.key === m.key ? "the benchmark" : n0(m.saving), day(m.last), m.outliers.length ? h("span", { class: "nw" }, `${n0(m.outliers.length)} `, h("button", { type: "button", class: "code", title: `${m.name}'s letters of intent (ZLOI), in the list below`, onclick: () => { const el = document.getElementById("group-zloi"); if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } } }, "show")) : ""]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])),
         // long lists folded (the second review of package B: Fab-1993's page ran to 15,500 px): their counts stay in view
+        d.returned && d.returned.lines && typeof returnedSection === "function" ? returnedSection(d.returned, "this group") : null,     // GP, 1 Dec 2026: learning, never prices
         d.outliers.length ? h("details", { id: "group-zloi", class: "fold" }, h("summary", {}, `Letters of intent (ZLOI): ${n0(d.outliers.length)} ${d.outliers.length === 1 ? "line" : "lines"}, in no figure (show)`), outliers(d.outliers, "this group", true)) : null,
         d.others_count ? [h("p", { class: "muted" }, "In no figure, by why: " + d.others_by_kind.map(([k, n]) => `${k}: ${n0(n)}`).join("; ") + "."),
           h("details", { class: "fold" }, h("summary", {}, `Other order lines of this group, in no rupees-per-metre figure: ${n0(d.others_count)} (show)`), otherTable(d.others, "this group", true, d.others_count))] : null),
@@ -405,8 +422,7 @@
               table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Above the range Rs/m", "Against the median", "Above the range, Rs"],
                 d.above.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), n2(a.above), pc(a.pct), n0(a.above_rs)]), [3, 4, 5, 6, 7])]),
       h("section", { class: "sec" }, h("h2", {}, "Fabric codes in this group"),
-        // the second review of package B: a group page lists every code bought, Right cost only the pilot's purchase-order fabrics
-        h("p", { class: "muted" }, `Every code of the group bought is listed here, from every mill. Right cost's purchase-order rows are the 1,696 fabrics of the first test of the tool only, so a code outside it (and its mill) is here and in the price popup but not in Right cost` + ((state.rows || []).length ? `: Right cost has ${n0(inList)} of these ${n0(d.fabrics.length)} codes.` : ".")),
+        h("p", { class: "muted" }, "Every code of the group bought is listed here, from every mill, each costed on the yarn rates of its order month as the supplier pages cost it."),
         table(["Fabric code", "Mills", "Purchases", "Metres", "Last price Rs/m", "Last bought", "Should-cost Rs/m", "Note on the last order"],
           d.fabrics.slice(0, p.all ? undefined : 25).map(f => [codeLink(f.code), wide(f.mills.join(", ")), n0(f.lines), n0(f.metres), f.last_price === null ? "" : n2(f.last_price), day(f.last_date), f.should ? (f.route_note ? h("span", { title: f.route_note }, n2(f.should) + (/^Costed as Printed/.test(f.route_note) ? " (as Printed)" : " (with printing)")) : n2(f.should)) : h("span", { class: "muted", title: f.should_why || "" }, "not costed"),
             wide(h("span", { class: "muted" }, (f.in_group !== d.code ? `(from ${f.in_group}) ` : "") + (f.description || "")))]), [2, 3, 4, 6]),
@@ -442,11 +458,11 @@
     const rows = d.groups.filter(g => groupMatches(g, q)).sort((a, b) => b.purchases - a.purchases || a.code.localeCompare(b.code));
     const search = h("input", { type: "search", class: "search", placeholder: "Search a code or the construction (e.g. Twill 40s)", value: list.q, "aria-label": "Search the Fab groups" });
     search.addEventListener("keydown", e => { if (e.key === "Enter") { list.q = search.value; list.shown = 100; render(); } });
-    const a = h("input", { type: "text", placeholder: "Fab-0012", "aria-label": "The group to merge" }), b = h("input", { type: "text", placeholder: "Fab-0003", "aria-label": "The group to merge it into" });
+    const a = h("input", { type: "text", placeholder: "F0012", "aria-label": "The group to merge" }), b = h("input", { type: "text", placeholder: "F0003", "aria-label": "The group to merge it into" });
     const merge = async () => {
       const from = a.value.trim(), into = b.value.trim();
       if (!from || !into) return toast("Give both Fab group codes", false);
-      const ga = d.groups.find(g => g.code.toLowerCase() === from.toLowerCase()), gb = d.groups.find(g => g.code.toLowerCase() === into.toLowerCase());
+      const ga = d.groups.find(g => g.code.toLowerCase() === groupWord(from.toLowerCase())), gb = d.groups.find(g => g.code.toLowerCase() === groupWord(into.toLowerCase()));
       const ok = await confirmBox(`Merge ${from} into ${into}?`, [h("p", {}, `${from}: ${ga ? ga.name : "?"}`), h("p", {}, `into ${into}: ${gb ? gb.name : "?"}`),
         h("p", { class: "muted" }, `From now on the codes of ${from} count in ${into}, and its page says so. The code ${from} is kept and never given to another group. It can be undone below.`)], "Merge");
       if (!ok) return;
@@ -525,17 +541,13 @@
       files.serverError = null; sayFile(files, tooBig);
       if (files.uploadError) return;
       const fd = new FormData(); fd.append("file", input.files[0]);
-      try { const r = await api("/api/purchases/upload", { method: "POST", body: fd }); files.open = r.id; files.detail = null; input.value = ""; sayFile(files, tooBig); toast(r.shipped_first ? "Uploaded: the purchase orders that came with RightPrice are read first, then this one, in the background" : "Uploaded: it is read in the background"); enterFiles(); }
+      try { const r = await api("/api/purchases/upload", { method: "POST", body: fd }); files.open = r.id; files.detail = null; input.value = ""; sayFile(files, tooBig); toast("Uploaded: it is read in the background, then every purchase is costed again"); enterFiles(); }
       catch (e) { files.serverError = e.message; sayFile(files, tooBig); }
     };
     const readAgain = async () => {
       const ids = d.read_before_every_line || [];
       if (!await confirmBox(`Read ${ids.length === 1 ? "upload" : "uploads"} ${ids.map(i => "#" + i).join(", ")} again with every line?`, [h("p", {}, "Each is read again from the file kept, oldest first, in the background, and every row is stored. Each line keeps the word of the newest file; nothing counted changes unless a file says so.")], "Read them again")) return;
       try { const r = await api("/api/purchases/read-again", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }); files.open = null; files.detail = null; toast(`Reading ${r.read_again.length === 1 ? "upload" : "uploads"} ${r.read_again.map(i => "#" + i).join(", ")} again with every line, in the background`); enterFiles(); }
-      catch (e) { toast(e.message, false); }
-    };
-    const shipped = async () => {
-      try { const r = await api("/api/purchases/load-shipped", { method: "POST" }); files.open = r.id; files.detail = null; toast("Loading the purchase orders that came with RightPrice"); enterFiles(); }
       catch (e) { toast(e.message, false); }
     };
     const row = u => {
@@ -561,9 +573,9 @@
       h("div", { class: "stiles" }, tile("Purchase lines that count", n0(c.lines), (c.first ? `${day(c.first)} to ${day(c.last)}; ` : "none yet; ") + `${n0(c.stored)} stored in all, with ${n0(c.outliers)} letters of intent (ZLOI) in force, kept apart (Purchase lines' order-type filter counts every stored one, deleted, blocked, import and non-metre ones too), and the other lines in no figure: see Purchase lines`),
         tile("Fabric codes", n0(c.fabrics), `${n0(c.fabrics_grouped)} in Fab groups`),
         tile("Fab groups", n0(c.groups), c.groups_merged ? `${c.groups_merged} merged into others` : "", ""), tile("Mills", n0(c.mills), "every spelling kept" + (c.plants ? `; and ${n0(c.plants)} of our own plants (stock transfers), not counted as mills` : ""))),
-      // where Right cost's purchase-order rows come from: the file that came with the code until the history holds a file, then the history alone
-      // the purchase orders that came with RightPrice: spoken of only while the history holds no file (package D)
-      d.shipped.available && !d.shipped.loaded && !d.shipped.history && !d.uploads.length ? h("p", { class: "note" }, "Nothing is loaded yet. Until a file is, Right cost shows the purchase orders that came with RightPrice (1 Aug to 23 Nov 2026). They are loaded first, by themselves, when the first file is uploaded here (or with the button below); from then on Right cost, the price popup and the Fab groups read the purchase history.") : null,
+      // the brain (part F1): how far the costing of every purchase is
+      d.costing ? costingNote(d.costing) : null,
+      !d.uploads.length ? h("p", { class: "note" }, "Nothing is loaded yet. Upload SAP's purchase-order export: only the bulk (331, M33), sample (321, M70) and return-to-supplier (930) orders are kept; every purchase is then costed in the background.") : null,
       (d.read_before_every_line || []).length ? h("div", { class: "note readagain" },
         h("p", {}, `${d.read_before_every_line.length === 1 ? "Upload" : "Uploads"} ${d.read_before_every_line.map(i => "#" + i).join(", ")} ${d.read_before_every_line.length === 1 ? "was" : "were"} read before every row of a file was stored (28 Nov 2026): ${d.read_before_every_line.length === 1 ? "it holds" : "they hold"} only the lines that count, so Purchase lines, the imports, the per-kg lines and the sampling and stock-transfer orders of ${d.read_before_every_line.length === 1 ? "that file" : "those files"} are not shown. ` +
           (may("do:upload_purchases") ? "Reading them again from the files kept stores every row; each line keeps the word of the newest file. It is never done by itself." : "An admin can read them again with every line.")),
@@ -571,9 +583,7 @@
       !may("do:upload_purchases") ? h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the uploads but not upload: that is an admin action.`) :
       h("section", { class: "sec" }, h("h2", {}, "Upload a purchase-order file"), h("div", { class: "uprow" }, input, h("button", { type: "button", class: "btn fill", onclick: send }, "Upload")),
         fileNote,
-        d.shipped.available && !d.uploads.length ? [h("h3", {}, "Or start from the purchase orders that came with RightPrice"),
-          h("p", { class: "muted" }, "The purchase orders of 1 Aug to 23 Nov 2026, as SAP exported them on 23 Nov 2026. Each order line is kept once, and it never undoes a newer file."),
-          h("button", { type: "button", class: "btn line", onclick: shipped }, "Load these purchase orders")] : null),
+        null),
       h("section", { class: "sec" }, h("h2", {}, "Uploads"), c.disagreements ? h("p", { class: "note" }, `${n0(c.disagreements)} ${c.disagreements === 1 ? "disagreement" : "disagreements"} between a file and the history ${c.disagreements === 1 ? "is" : "are"} open, for an admin: the uploads with them are listed below, however old.`) : null,
         d.uploads.length ? h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(row))))
           : h("p", { class: "muted" }, "No file uploaded yet."),
@@ -662,6 +672,7 @@
       ch.length && ch.length < (u.rows_changed || 0) + (u.rows_removed || 0) ? h("p", { class: "muted" }, `The first ${ch.length} are shown.`) : null,
       noSpec ? h("p", { class: "note" }, `${n0(noSpec)} ${noSpec === 1 ? "code has" : "codes have"} no PLM specification, or an incomplete one: ${noSpec === 1 ? "its lines are" : "their lines are"} loaded and counted in ${noSpec === 1 ? "its" : "their"} prices like any other, with the construction blank (not in a Fab group, no should-cost).`) : null,
       notes.filter(t => !/left out \(check them in SAP\)/.test(t)).length ? h("p", { class: "note" }, "Dates not used to put this file in order: " + notes.filter(t => !/left out \(check them in SAP\)/.test(t)).join("; ") + ".") : null,
+      (s.series_skipped || []).length ? h("p", { class: "note series-skipped" }, `Not kept: ${n0(s.series_skipped.reduce((a, x) => a + x[1], 0))} rows of other order series (only bulk 331 and M33, and sample 321 and M70, are kept: GP, 1 Dec 2026), not stored: ` + s.series_skipped.map(([k, n]) => `${k}: ${n0(n)}`).join(", ") + ".") : null,
       s.future_count ? h("p", { class: "note" }, `${n0(s.future_count)} ${s.future_count === 1 ? "row is" : "rows are"} dated after the file was saved (a forward-dated order, or a typo), so ${s.future_count === 1 ? "it is" : "they are"} left out and the file keeps its saved date: check ${s.future_count === 1 ? "it" : "them"} in SAP. ` +
         (fut.length ? fut.slice(0, 5).map(x => `row ${x.row} (order ${x.po}/${x.item}): ${x.why}`).join("; ") + (s.future_count > 5 ? `; and ${n0(s.future_count - 5)} more (in the rows left out below)` : "") : "")) : null,
       u.status === "done" ? h("p", {}, `Order lines dated ${day(s.first)} to ${day(s.last)}, from ${n0(s.mills)} ${s.mills === 1 ? "spelling of a mill" : "mill spellings"}, for ${n0(s.fabrics)} fabric codes: ${n0(s.grouped)} in Fab groups, ${n0(s.costed)} costed.` +
@@ -722,7 +733,7 @@
       sel[k] = h("select", { "aria-label": label }, h("option", { value: "" }, `${label}: all`), opts(k).map(([v, n]) => h("option", { value: v, selected: pl.f[k] === v ? true : null },
         k === "counts" ? n : `${k === "month" ? monthWords(v) : k === "unit" ? unitLabel(v) : v || "(blank)"}${n !== null && n !== undefined && k !== "counts" ? ` (${n0(n)})` : ""}`)));
       return h("label", {}, sel[k]);
-    }), [["group", "Fab group", "Fab-0012"], ["code", "Fabric code", "a code"]].map(([k, label, ph]) => { text[k] = h("input", { type: "text", "aria-label": label, placeholder: `${label}: ${ph}`, value: pl.f[k] || "" }); return h("label", {}, text[k]); }),
+    }), [["group", "Fab group", "F0012"], ["code", "Fabric code", "a code"]].map(([k, label, ph]) => { text[k] = h("input", { type: "text", "aria-label": label, placeholder: `${label}: ${ph}`, value: pl.f[k] || "" }); return h("label", {}, text[k]); }),
       h("button", { type: "button", class: "btn fill", onclick: () => { pl.f = {}; for (const k in sel) pl.f[k] = sel[k].value; for (const k in text) pl.f[k] = text[k].value.trim(); pl.page = 1; plGo(); } }, "Filter"),
       h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "Clear filters"));
     const go = n => { pl.page = n; plGo(); };
@@ -766,7 +777,55 @@
   }
 
   // ---------------------------------------------------------------- what the shell sees
+  // ---------------------------------------------------------------- Purchases > Samples vs bulk (GP, 1 Dec 2026)
+  // samples (orders 321, M70) are never in a price, a range or a verdict: shown beside the bulk purchases and should-cost,
+  // over time, for a Fab group (and a mill), to learn from. The chart is the price popup's own (priceChart).
+  const smp = { list: null, data: null, group: "", mill: "", error: null };
+  async function enterSamples(p) {
+    await known(); if (!may("page:groups")) return;
+    const want = decodeURIComponent((p && p.arg) || "");
+    try {
+      if (!smp.list) smp.list = await api("/api/purchases/samples");
+      if (!want && smp.list.groups.length && !smp.group) smp.group = smp.list.groups[0].code;
+      if (want) smp.group = want;
+      smp.data = smp.group ? await api("/api/purchases/samples?group=" + encodeURIComponent(smp.group) + (smp.mill ? "&mill=" + encodeURIComponent(smp.mill) : "")) : null;
+      smp.error = null;
+    } catch (e) { smp.error = e.message; }
+    if (state.page && state.page.id === "samples") render();
+  }
+  function renderSamples(main) {
+    tip.hidden = true;
+    $("#selbar").hidden = true;
+    const top = crumbs("Samples vs bulk");
+    const head = h("h1", { class: "ptitle" }, "Samples vs bulk");
+    if (smp.error) return fillP(main, top, head, h("p", { class: needsDb(smp.error) ? "note" : "err" }, smp.error));
+    if (!smp.list) return fillP(main, top, head, h("div", { class: "empty" }, "Loading…"));
+    const lead = about(h("p", { class: "lead" }, "What the samples (orders 321, M70) cost against the bulk purchases of the same Fab group, and against should-cost, over time. Samples are never in a price, a range or a verdict: they are here to learn from."));
+    if (!smp.list.groups.length) return fillP(main, top, head, lead, h("div", { class: "empty" }, "No Fab group has both samples and bulk purchases yet."));
+    const pick = h("select", { "aria-label": "Fab group", onchange: e => { smp.group = e.target.value; smp.mill = ""; smp.data = null; render(); enterSamples(); } },
+      smp.list.groups.map(g => h("option", { value: g.code, selected: g.code === smp.group || null }, `${g.code} · ${n0(g.samples)} ${g.samples === 1 ? "sample" : "samples"}, ${n0(g.bulk)} bulk · ${g.name || ""}`.slice(0, 120))));
+    const d = smp.data;
+    if (!d) return fillP(main, top, head, lead, h("div", { class: "toolbar" }, pick), h("div", { class: "empty" }, "Loading…"));
+    const millPick = h("select", { "aria-label": "Mill", onchange: e => { smp.mill = e.target.value; smp.data = null; render(); enterSamples(); } },
+      h("option", { value: "" }, "Every mill"), d.mills.map(m => h("option", { value: m.key, selected: m.key === smp.mill || null }, m.name)));
+    const series = [{ key: "bulk", name: "Bulk purchases (331, M33)", cls: "s1" }, { key: "sample", name: "Samples (321, M70)", cls: "s2" }];
+    const pts = d.points.map(x => ({ date: x.date, price: x.price, metres: x.metres, series: x.kind, text: `${x.kind === "sample" ? "Sample" : "Bulk"} · ${x.code} · ${x.mill} · ${day(x.date)} · Rs ${n2(x.price)} · ${n0(x.metres)} m` }));
+    const marks = [d.should ? { y: d.should, label: "Should-cost (the group's median)", cls: "should" } : null, d.bulk_median ? { y: d.bulk_median, label: "Bulk median", cls: "median" } : null].filter(Boolean);
+    return fillP(main, top, head, lead, h("div", { class: "toolbar" }, pick, millPick),
+      h("div", { class: "stiles" }, tile("Samples, median", d.sample_median ? `Rs ${n2(d.sample_median)}` : "None", `${n0(d.points.filter(x => x.kind === "sample").length)} sample lines`),
+        tile("Bulk, median", d.bulk_median ? `Rs ${n2(d.bulk_median)}` : "None", `${n0(d.points.filter(x => x.kind === "bulk").length)} bulk lines`),
+        tile("Samples against bulk", d.sample_vs_bulk === null ? "Not comparable" : pc(d.sample_vs_bulk), "the medians, Rs a metre"),
+        tile("Should-cost", d.should ? `Rs ${n2(d.should)}` : "Not costed", "the median of the group's codes")),
+      pts.length ? priceChart({ points: pts, series, marks, label: `Samples and bulk purchases of ${d.group} by date`, height: 300 }) : h("p", { class: "muted" }, "No line to show."),
+      h("section", { class: "sec" }, h("h2", {}, "By mill"),
+        table(["Mill", "Samples", "Sample median Rs/m", "Bulk lines", "Bulk median Rs/m", "Samples against bulk"],
+          d.mills.map(m => [millLink(m.name, m.key), n0(m.samples), m.sample_median === null ? "" : n2(m.sample_median), n0(m.bulk), m.bulk_median === null ? "" : n2(m.bulk_median),
+            m.sample_vs_bulk === null ? "" : pc(m.sample_vs_bulk)]), [1, 2, 3, 4, 5])),
+      h("p", { class: "muted" }, d.note));
+  }
+
   window.RP_PAGES = {
+    samples: { enter: enterSamples, render: renderSamples, title: () => "Samples vs bulk", rail: "purchases" },
     group: { enter: enterGroup, render: renderGroup, title: p => p.arg || "Fab group", rail: "purchases" },
     groups: { enter: () => enterGroups(true), render: renderGroups, title: () => "Fab groups", rail: "purchases" },
     "purchase-files": { enter: enterFiles, render: renderFiles, title: () => "Purchase files", rail: "purchases" },

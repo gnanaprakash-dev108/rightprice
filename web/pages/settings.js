@@ -25,7 +25,7 @@
       const save = edit ? h("button", { class: "btn primary", type: "button", onclick: async () => {
         const values = {}; for (const [k, inp] of Object.entries(inputs)) values[k] = inp.value;
         save.disabled = true;
-        try { const got = await (await postJSON("/api/app-settings", { values })).json(); toast("Saved: Right cost's verdicts are flagged on these from now on"); draw(got); }
+        try { const got = await (await postJSON("/api/app-settings", { values })).json(); toast("Saved: the verdicts follow these from now on (the purchases are costed again in the background)"); draw(got); }
         catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); save.disabled = false; }
       } }, "Save") : null;
       fill(box, h("div", { class: "card-head" }, h("h2", {}, "Right cost: when the tool says “Tool unsure”")),

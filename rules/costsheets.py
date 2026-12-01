@@ -117,5 +117,6 @@ def costsheet_apply(payload: dict, who: str = ""):
     kept = masters.save(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
                         backup=f" before mill cost sheet {dt.datetime.now():%Y%m%d-%H%M%S}")
     common._cache.pop("#rates", None)
-    rightcost._briefs.update(key=None)
+    from rules import brain
+    brain.ensure("rates")           # every purchase costed again on the new rates, in the background (part F1)
     return {"applied": log, "backup": kept}

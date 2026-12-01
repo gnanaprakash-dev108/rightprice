@@ -694,7 +694,7 @@ def status():
     with st.tx() as c:
         ups, total, latest = dl.uploads(c), dl.total(c), dl.latest_done(c)
     return {"available": True, "codes": total, "uploads": ups, "latest": latest, "max_bytes": MAX_BYTES,
-            "source": f"the Fab library (upload #{latest})" if latest else "the file deployed with the code (data/plm_specs_for_po.csv, 19,669 codes): no list uploaded yet",
+            "source": f"the Fab library (upload #{latest})" if latest else "no list uploaded yet: purchase codes have no PLM specification, so none is grouped or costed until one is",
             "who_may": "Uploading is an admin action (Admin and Rates editor: do:upload_fab_library, rules/access.py)."}
 
 

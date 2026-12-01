@@ -1,0 +1,251 @@
+"""Freight rates by lane (GP's decisions of 1 Dec 2026). Prices paid (invoice prices) include freight and exclude GST, so a
+price paid is set against should-cost plus freight. Freight is a rupees-a-kilo rate for a lane: from the mill's factory to
+the receiving plant. The factory is the purchase line's SAP supplier code (the "Name of Supplier" column: "1200001 MADE UP
+TEXTILES LTD.": most mills have one code per factory) and, where one code serves several factories, a location; the
+receiving plant is the line's SAP Plant.
+
+A line finds its rate in this order, the rate in force on its order date (the latest whose valid_from is on or before it):
+  1. its supplier code, its location (the supplier code's default location, supplier_location), its plant;
+  2. its supplier code, any location, its plant;
+  3. its mill group (the mill however written), its plant;
+  4. none: "Freight not set: the difference includes freight".
+A fabric's freight a metre is the rate times its kilos a metre (GSM x finished width in metres / 1000, from its costing).
+A rate is never overwritten: a new one is added with the day it holds from (Prices > Freight rates; or the template filled in
+Excel and uploaded)."""
+import datetime as dt
+import io
+import re
+
+import pandas as pd
+
+import data_freight as df_
+import store
+from rules import common, mills
+
+VENDOR = re.compile(r"^\s*(\d+)\s+(.*)$")
+BASIS_WORDS = "Prices paid include freight and exclude GST"
+FREIGHT_NOT_SET = "Freight not set: the difference includes freight"
+TEMPLATE_COLUMNS = ["Mill", "Mill group", "Supplier code", "Factory location", "Receiving plant", "Lines", "Metres", "Last ordered",
+                    "Rs per kg", "Valid from (YYYY-MM-DD)", "Note"]
+
+
+def _now():
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def split_supplier(supplier):
+    """'1200001    MADE UP TEXTILES LTD.' -> ('1200001', 'Made Up Textiles Ltd.', its mill group)."""
+    m = VENDOR.match(str(supplier or ""))
+    code, name = (m.group(1), m.group(2).strip()) if m else ("", str(supplier or "").strip())
+    name = name.title()
+    return code, name, mills.mill_key(name)
+
+
+def version():
+    try:
+        return store.get().version(df_.KIND)
+    except store.StoreUnavailable:
+        return None
+
+
+_memo = {"key": None, "val": None}
+
+
+def held():
+    """(rates by lane, the suppliers' locations), read again only when they change."""
+    key = version()
+    if _memo["key"] != key or _memo["val"] is None:
+        with store.get().tx() as c:
+            rates, locs = df_.rates(c), df_.locations(c)
+        by = {}
+        for r in rates:
+            for k in (("code", r["supplier_code"], r["location"], r["plant"]) if r["supplier_code"] else ("group", r["mill_group"], "", r["plant"]),):
+                by.setdefault(k, []).append(r)
+        _memo.update(key=key, val=(by, {k: v["location"] for k, v in locs.items()}, len(rates)))
+    return _memo["val"]
+
+
+def _in_force(rows, day):
+    day = str(day or dt.date.today().isoformat())[:10]
+    hit = [r for r in rows if r["valid_from"] <= day]
+    return max(hit, key=lambda r: (r["valid_from"], r["id"])) if hit else None
+
+
+def rate_for(supplier, plant, day, h=None):
+    """The rate in force for a line (its supplier as written, its receiving plant, its order date): the rate's row with how it
+    was found ("supplier code and location", "supplier code", "mill group"), or None."""
+    by, locs, _ = h or held()
+    code, _, group = split_supplier(supplier)
+    plant = str(plant or "").strip()
+    if not plant:
+        return None
+    tries = []
+    if code and locs.get(code):
+        tries.append((("code", code, locs[code], plant), "supplier code and location"))
+    if code:
+        tries.append((("code", code, "", plant), "supplier code"))
+    tries.append((("group", group, "", plant), "mill group"))
+    for k, how in tries:
+        r = _in_force(by.get(k, []), day)
+        if r is not None:
+            return dict(r, how=how)
+    return None
+
+
+def per_kg_of(lines, h=None):
+    """A fabric code's freight a kilo over its lines [(qty, supplier, plant, day)]: the metre-weighted rate, or None when a
+    line has none (then its comparison says freight is not set)."""
+    h = h or held()
+    total = qty_ = 0.0
+    for qty, sup, plant, day in lines:
+        r = rate_for(sup, plant, day, h)
+        if r is None:
+            return None
+        total += float(qty) * r["rs_per_kg"]
+        qty_ += float(qty)
+    return round(total / qty_, 4) if qty_ else None
+
+
+def words():
+    """The basis of a comparison, said once on a page."""
+    n = held()[2]
+    return {"set": n > 0, "basis": BASIS_WORDS, "not_set": FREIGHT_NOT_SET,
+            "words": (f"{BASIS_WORDS}: should-cost is compared with them plus the freight of each purchase's lane (mill factory to "
+                      f"receiving plant, Prices > Freight rates); where a lane has no rate: {FREIGHT_NOT_SET}." if n else
+                      f"{BASIS_WORDS}. {FREIGHT_NOT_SET} (enter the lanes' rates on Prices > Freight rates).")}
+
+
+# ------------------------------------------------------------------ the page: Prices > Freight rates
+def page():
+    """Every lane seen in the bulk purchases (mill group, supplier code, factory location, receiving plant) with its rate in
+    force today and its history; the suppliers' locations; who may change them."""
+    with store.get().tx() as c:
+        seen, rates, locs = df_.lanes_bought(c), df_.rates(c), df_.locations(c)
+    h = held()
+    lanes = []
+    for sup, plant, n, metres, last in seen:
+        code, name, group = split_supplier(sup)
+        r = rate_for(sup, plant, None, h)
+        lanes.append({"mill": name, "mill_group": group, "supplier_code": code, "location": (locs.get(code) or {}).get("location", ""),
+                      "plant": plant, "lines": n, "metres": round(float(metres or 0)), "last": last, "rate": r and r["rs_per_kg"],
+                      "valid_from": r and r["valid_from"], "how": r and r["how"]})
+    lanes.sort(key=lambda x: (-x["metres"], x["mill"], x["plant"]))
+    return {"lanes": lanes, "rates": list(reversed(rates)), "locations": sorted(locs.values(), key=lambda x: x["supplier_code"]),
+            "rule": __doc__.split("\n\n")[1], "who_may": "do:edit_rates", **words()}
+
+
+def _check(row, known):
+    """A rate typed or uploaded, checked: (clean row, None) or (None, why)."""
+    try:
+        rate = float(str(row.get("rs_per_kg")).replace(",", ""))
+    except (TypeError, ValueError):
+        return None, "Rs per kg is not a number"
+    if rate < 0 or rate > 500:
+        return None, "Rs per kg must be 0 or more (and under 500)"
+    vf = str(row.get("valid_from") or "").strip()[:10] or dt.date.today().isoformat()
+    try:
+        dt.date.fromisoformat(vf)
+    except ValueError:
+        return None, f"valid from {vf!r} is not a date (YYYY-MM-DD)"
+    code, plant = str(row.get("supplier_code") or "").strip(), str(row.get("plant") or "").strip()
+    group = str(row.get("mill_group") or "").strip()
+    if code:
+        lane = known["codes"].get((code, plant))
+        if lane is None:
+            return None, f"supplier code {code} and plant {plant or '(none)'} are not a lane of the purchases"
+        group = lane
+    elif (group, plant) not in known["groups"]:
+        return None, f"mill group {group or '(none)'} and plant {plant or '(none)'} are not a lane of the purchases"
+    return {"mill_group": group, "supplier_code": code, "location": str(row.get("location") or "").strip(), "plant": plant,
+            "rs_per_kg": rate, "valid_from": vf, "note": str(row.get("note") or "").strip()[:200]}, None
+
+
+def _known():
+    with store.get().tx() as c:
+        seen = df_.lanes_bought(c)
+    codes, groups = {}, set()
+    for sup, plant, *_ in seen:
+        code, _, group = split_supplier(sup)
+        if code:
+            codes[(code, plant)] = group
+        groups.add((group, plant))
+    return {"codes": codes, "groups": groups}
+
+
+def add(payload, who=""):
+    """A rate for a lane (supplier code and plant, or mill group and plant; a location where one code serves several
+    factories), holding from valid_from (today if not given). Kept beside the rates before it, never over them."""
+    row, why = _check(payload or {}, _known())
+    if why:
+        raise common.Refused(400, why[0].upper() + why[1:] + ".")
+    with store.get().tx(write=df_.KIND) as c:
+        df_.add_rates(c, [row], who, _now())
+    _kick()
+    return dict(page(), added=row)
+
+
+def set_location(payload, who=""):
+    """A supplier code's factory location (empty: none), so its lines find the rate of that location."""
+    code = str((payload or {}).get("supplier_code") or "").strip()
+    if not code or not code.isdigit():
+        raise common.Refused(400, "Give the supplier code (its number in SAP).")
+    with store.get().tx(write=df_.KIND) as c:
+        df_.set_location(c, code, str(payload.get("location") or "").strip()[:80], who, _now())
+    _kick()
+    return page()
+
+
+def template():
+    """The Excel template: one row per lane seen in the bulk purchases, Rs per kg blank, for GP to fill and upload."""
+    p = page()
+    rows = [{"Mill": x["mill"], "Mill group": x["mill_group"], "Supplier code": x["supplier_code"], "Factory location": x["location"],
+             "Receiving plant": x["plant"], "Lines": x["lines"], "Metres": x["metres"], "Last ordered": x["last"], "Rs per kg": None,
+             "Valid from (YYYY-MM-DD)": None, "Note": ""} for x in p["lanes"]]
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xw:
+        pd.DataFrame(rows, columns=TEMPLATE_COLUMNS).to_excel(xw, sheet_name="Freight rates", index=False)
+        pd.DataFrame({"How to fill it": [
+            "One row per lane: the mill's factory (its SAP supplier code; a factory location where one code serves several) to the receiving plant.",
+            "Fill Rs per kg (0 or more) and the day it holds from (blank: the day of the upload). Leave a row blank to skip it.",
+            "Add a row for another factory location of the same supplier code, or clear the supplier code to give a whole mill group's rate.",
+            "A rate is never overwritten: an upload adds rates beside the ones before; each purchase takes the rate in force on its order date."]}).to_excel(
+            xw, sheet_name="Read me", index=False)
+    return common.Download(buf.getvalue(), "Freight rates template.xlsx")
+
+
+def upload(filename, data, who=""):
+    """The template filled in: every row with a rate is checked (a number of 0 or more, a lane of the purchases, a date);
+    the good ones are added, the rest listed with why. A factory location given on a row also becomes its supplier code's."""
+    try:
+        t = pd.read_excel(io.BytesIO(data), sheet_name=0, dtype=str).fillna("")
+    except Exception as e:
+        raise common.Refused(400, f"{filename or 'The file'} could not be read as the freight rates template ({type(e).__name__}).")
+    missing = [x for x in ("Supplier code", "Receiving plant", "Rs per kg") if x not in t.columns]
+    if missing:
+        raise common.Refused(400, f"{filename or 'The file'} is not the freight rates template: {', '.join(missing)} missing.")
+    known, good, rejected, locs = _known(), [], [], {}
+    for i, r in enumerate(t.to_dict("records"), start=2):
+        if not str(r.get("Rs per kg", "")).strip():
+            continue
+        row = {"mill_group": r.get("Mill group", ""), "supplier_code": str(r.get("Supplier code", "")).strip().split(".")[0],
+               "location": r.get("Factory location", ""), "plant": r.get("Receiving plant", ""), "rs_per_kg": r.get("Rs per kg"),
+               "valid_from": r.get("Valid from (YYYY-MM-DD)", ""), "note": r.get("Note", "")}
+        ok, why = _check(row, known)
+        if why:
+            rejected.append({"row": i, "why": why})
+            continue
+        good.append(ok)
+        if ok["supplier_code"] and ok["location"]:
+            locs[ok["supplier_code"]] = ok["location"]
+    if good or locs:
+        with store.get().tx(write=df_.KIND) as c:
+            df_.add_rates(c, good, who, _now())
+            for code, loc in locs.items():
+                df_.set_location(c, code, loc, who, _now())
+        _kick()
+    return {"added": len(good), "rejected": rejected, "locations": len(locs), "page": page()}
+
+
+def _kick():
+    from rules import brain
+    brain.ensure("freight rates")       # every purchase's comparison follows its lane's rate (part F1)

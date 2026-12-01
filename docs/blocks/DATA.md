@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+Deleted: `pilot/Pilot_Results.xlsx`, `pilot/Proposed_Rate_Changes.xlsx`, `inputs/Fabric _ 3Months_4746.xlsx`,
+`data/plm_specs_for_po.csv` (in git history; their learnings in docs/blocks/BE-Dashboard.md).
+
 ## Blocks step 3: clean-ups (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks3; GP approved)
 
 GP: data files out of GitHub, without breaking the live site or the checks. Deleted from the repository

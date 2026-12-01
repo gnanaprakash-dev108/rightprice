@@ -60,8 +60,8 @@
     // offline (web/offline.js) the fabric list cannot be asked for (it is a POST, never kept): the rest of the page still shows
     const [ins, list] = await Promise.all([getJSON("/api/insights"), postJSON("/api/list", {}).then(r => r.json()).catch(e => { if (navigator.onLine === false) return { rows: [] }; throw e; })]);
     state.list = list;
-    const p = ins.pilot, nodes = [...pageHead("Dashboard", "What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
-      "Panels 1, 2 and 4 are your purchase orders as Right cost costs them now: on the rates in use (the order month's dated yarn rate where there is one), worked out again at every rate edit or applied cost-sheet draft; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.pilot_rates ? " " + ins.pilot_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""))];          // stage 5: and beside Right cost's rates
+    const p = ins.fit, nodes = [...pageHead("Dashboard", "What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
+      "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""))];          // stage 5: and beside Right cost's rates
     // first: newly quoted fabrics that need a look before their price is accepted
     try {
       const box = h("div", { class: "card alerts", hidden: true });
@@ -98,17 +98,18 @@
       const timer = setInterval(again, 30000); addEventListener("focus", again);
     } catch (e) { /* no alerts on this server yet */ }
     nodes.push(yarnWhatIf(ins, list));
+    // the basis of every comparison of a price paid (GP, 1 Dec 2026): prices paid include freight and exclude GST
+    if (ins.freight) nodes.push(h("p", { class: (ins.freight.set ? "sub" : "notice warn") + " basis", role: "note" }, ins.freight.words + " ", !ins.freight.set && can("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null));
 
     if (p) {
       // 1. cost per metre by fabric type
       const top = Math.max(...p.categories.map(c => Math.max(c.paid, c.should)));
       const rows = p.categories.map(c => h("tr", {}, h("td", {}, h("b", {}, c.route), " · ", c.weave), h("td", { class: "cmp-cell" }, h("div", { class: "cmp-bars", "aria-hidden": "true" }, h("div", { class: "cmp-bar", style: `width:${c.paid / top * 100}%;background:var(--total)` }), h("div", { class: "cmp-bar", style: `width:${c.should / top * 100}%;background:var(--g1)` }))),
         h("td", { class: "n" }, fmt(c.paid, 2)), h("td", { class: "n" }, fmt(c.should, 2)), h("td", { class: "n" }, gapTag(c.gap, c.trust)), h("td", { class: "n" }, c.p25 === undefined ? "" : `${pctSigned(c.p25)} to ${pctSigned(c.p75)}`), h("td", { class: "n" }, pct(c.within10, 1)), h("td", { class: "n" }, fmt(c.fabrics, 0))));
-      nodes.push(h("div", { class: "card" }, panelHead("1. Cost per metre by fabric type", `What you paid against should-cost for each fabric type: ${fmt(p.period ? p.period.fabrics : p.fabrics, 0)} cotton fabrics bought in ${p.period ? p.period.label : "Aug to Nov 2026"}. Dark bar: paid. Blue bar: should-cost.`,
+      nodes.push(h("div", { class: "card" }, panelHead("1. Cost per metre by fabric type", `What you paid against should-cost for each fabric type: ${fmt(p.period ? p.period.fabrics : p.fabrics, 0)} cotton fabrics bought in ${p.period ? p.period.label : "the last 12 months"}. Dark bar: paid. Blue bar: should-cost.`,
           "Averaged over the metres bought; fabric types with fewer than 20 fabrics are left out, so the rows add up to less. Plus means you paid above should-cost. Paid above should-cost is the average over the metres; the middle half is by fabric, half of them priced between the two figures. The average can sit outside the middle half when a few large orders were priced far from should-cost.",
           "The middle half, kept at least 5% and at most 10% either way, is the range against should-cost that every verdict for that fabric type uses.",
           "Where the tool fits past prices poorly the gap is marked “tool unsure”: it says more about the tool than about the price."),
-        h("p", { class: "sub dash-set", style: "margin:0 0 10px" }, "Pilot results shows the first test as it was run (every cotton fabric bought from 1 Aug to 23 Nov 2026, letters of intent included), so its figures differ from these."),
         h("div", { class: "table-wrap tall" }, h("table", { class: "cmp sticky" }, h("thead", {}, h("tr", {}, h("th", {}, "Fabric type"), h("th", { class: "cmp-cell" }, ""), h("th", { class: "n" }, "Paid Rs/m"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", { class: "n" }, "Paid above should-cost"), h("th", { class: "n", title: "Half of these fabrics were priced between these two figures against should-cost; one in four above the higher, one in four below the lower. Kept at least 5% and at most 10% either way, it is the range against should-cost that the verdicts use" }, "Middle half of fabrics"), h("th", { class: "n", title: "Share of these fabrics where the should-cost is within 10% of the price paid" }, "Tool within 10%"), h("th", { class: "n" }, "Fabrics"))), h("tbody", {}, rows))),
         h("p", { class: "sub", style: "margin:10px 0 0" }, "Poly cotton and linen are not here: there are no costed purchases of them yet.")));
 
@@ -121,7 +122,7 @@
           "Share of the should-cost, which is the tool's estimate, not the mill's accounts. Yarn, dyeing and weaving rest on rates and purchase prices; losses, overhead and margin are the percentages assumed in the rate master. Conversion is everything except yarn: what the mill adds."),
         h("div", { class: "stacks" }, bars), h("div", { class: "legend", "aria-hidden": "true" }, names.map((n, i) => h("span", {}, h("i", { style: `background:var(${GROUP_COLOR[i % 8]})` }), n))),
         h("details", { style: "margin-top:12px" }, h("summary", { style: "cursor:pointer;color:var(--muted)" }, "The same as a table"), h("div", { style: "margin-top:8px" }, dataTable(tbl, { label: "Share of should-cost by cost group and route" })))));
-    } else nodes.push(h("div", { class: "notice info" }, "Panels 1 and 2 need the pilot results, which are not on this server."));
+    } else nodes.push(h("div", { class: "notice info" }, "Panels 1 and 2 need purchases costed: none yet (upload a purchase file on Purchases, and the Fab library for their constructions; the costing runs in the background)."));
 
     // 3. the trend there is data for: cotton
     const yrs = ins.cotton_years.filter(y => y.year >= 2022), ytop = Math.max(...yrs.map(y => y.average), 1), last = yrs[yrs.length - 1];
@@ -170,7 +171,7 @@
 
   /* What to ask before a negotiation, from the buyer's chair. The answers quote the buyer's own figures. */
   function askCard(ins) {
-    const p = ins.pilot, ref = ins.reference, q = ins.card.quantity, col = n => q.columns.indexOf(n);
+    const p = ins.fit, ref = ins.reference, q = ins.card.quantity, col = n => q.columns.indexOf(n);
     const small = q.rows.filter(r => r[col("Small-lot upcharge %")] > 0).map(r => `${r[col("Quantity band")]} +${r[col("Small-lot upcharge %")]}%`).join(", ");
     const disc = q.rows.filter(r => r[col("Volume discount Rs per metre")] > 0).map(r => `${r[col("Quantity band")]} −Rs ${r[col("Volume discount Rs per metre")]}`).join(", ");
     const share = ref.yarn_share;

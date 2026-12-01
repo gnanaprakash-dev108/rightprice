@@ -148,7 +148,6 @@ def list_view(options: dict = None):
     also costs every row with those yarn rates moved, to show what a yarn price move would do."""
     options = options or {}
     m = common.get_masters()
-    dashboard._warm_pilot()
     moves = {k: float(v) for k, v in (options.get("yarn_pct") or {}).items() if v not in ("", None) and float(v) != 0}
     memo = None if moves else common._state_key()
     if memo is not None and _list_memo["key"] == memo:

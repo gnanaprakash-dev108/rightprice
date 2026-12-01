@@ -14,7 +14,13 @@ STATUS = "purchase_status"  # a job's progress and signs of life: written withou
 OUTLIER_TYPES = ("ZLOI",)   # order types kept but left out of every calculation (GP, 27 Nov 2026)
 # a line counted in a figure: not ZLOI, and not a price held apart to check in SAP (unless an admin counted it)
 _HELD = "(l.price_check IS NOT NULL AND l.price_ok_by IS NULL)"
-_NOT_OUTLIER = "l.doc_type NOT IN (" + ", ".join(f"'{t}'" for t in OUTLIER_TYPES) + f") AND NOT {_HELD}"
+# GP, 1 Dec 2026: only the bulk series (331..., M33...) count in prices; samples (321, M70) are kept apart, other series
+# are not kept (a line held from before is in no figure until an admin deletes it: rules/purchases.py purge_other_series)
+BULK_SERIES = ("331", "M33")
+SAMPLE_SERIES = ("321", "M70")
+RETURN_SERIES = ("930",)       # return to supplier (GP's correction, 1 Dec 2026): kept, never in prices, a quality flag
+_BULK = "(" + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in BULK_SERIES) + ")"
+_NOT_OUTLIER = "l.doc_type NOT IN (" + ", ".join(f"'{t}'" for t in OUTLIER_TYPES) + f") AND NOT {_HELD} AND {_BULK}"
 _OUTLIER = "l.doc_type IN (" + ", ".join(f"'{t}'" for t in OUTLIER_TYPES) + ")"
 
 
@@ -214,9 +220,27 @@ GROUP = ("id, code, name, content, route, weave, warp, weft, epi, ppi, width_in,
          "merged_by, created_at, upload_id")
 
 
+def shown_code(code):
+    """A Fab group's code as it is shown (part F1, GP 1 Dec 2026): F0001 for the stored Fab-0001. The stored code never
+    changes (the same construction keeps its number; a new one takes the next; none is ever numbered again)."""
+    m = re.fullmatch(r"Fab-(\d+)", str(code or ""))
+    return f"F{m.group(1)}" if m else code
+
+
+def stored_code(text):
+    """The stored code of a group as it may be typed or linked: F0001, f1, Fab-0001 or fab-1 -> Fab-0001; None when the
+    text is no group code (the old "Fab-0001" is still read in addresses and searches)."""
+    m = re.fullmatch(r"\s*(?:fab\s*-?|f)\s*0*(\d{1,6})\s*", str(text or ""), re.I)
+    return f"Fab-{int(m.group(1)):04d}" if m else None
+
+
 def groups(c):
-    """{id: group}, every group, merged ones included."""
-    return {r["id"]: r for r in _dicts(c, f"SELECT {GROUP} FROM fab_group ORDER BY id")}
+    """{id: group}, every group, merged ones included; each code as shown (F0001)."""
+    out = {}
+    for r in _dicts(c, f"SELECT {GROUP} FROM fab_group ORDER BY id"):
+        r["code"] = shown_code(r["code"])
+        out[r["id"]] = r
+    return out
 
 
 def group_ids_by_signature(c, signatures):
@@ -637,4 +661,111 @@ def held_lines(c, fabric_ids=None, line_ids=None):
     out, col, vals = [], ("l.fabric_id" if fabric_ids is not None else "l.id"), (fabric_ids if fabric_ids is not None else line_ids)
     for part in _chunks(sorted(set(vals))):
         out += _dicts(c, sql + f" AND {col} IN {store._in(len(part))}", part)
+    return sorted(out, key=lambda r: (r["doc_date"] or "", r["po_number"], r["item"]))
+
+
+# ------------------------------------------------------------------ the brain (part F1): every purchase costed
+def counted_lines(c, since, until):
+    """Every line that counts in prices (a domestic bulk order in rupees per metre, priced, live; ZLOI and prices held apart
+    left out) dated from `since` to `until` (ISO days, both included): (code, po, item, date, supplier, qty, price, plant)."""
+    return c.all("SELECT f.code, l.po_number, l.item, l.doc_date, l.supplier, l.qty_m, l.price, l.plant FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id "
+                 f"WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER} AND l.doc_date >= %s AND l.doc_date <= %s "
+                 "ORDER BY l.doc_date, l.po_number, l.item", (since, until))
+
+
+def costing_inputs(c, codes):
+    """{code: {id, description, choices, problems, spec_sha, choices_lists, choices_metres}} for these codes (the choices and
+    problems as stored, JSON text; no specification)."""
+    out = {}
+    for part in _chunks(sorted(set(codes))):
+        for r in _dicts(c, "SELECT id, code, description, choices, problems, spec_sha, choices_lists, choices_metres FROM fabric "
+                           f"WHERE code IN {store._in(len(part))}", part):
+            out[r["code"]] = r
+    return out
+
+
+def specs_of_codes(c, codes):
+    """{code: its PLM specification (JSON text)} for these codes."""
+    out = {}
+    for part in _chunks(sorted(set(codes))):
+        out.update(dict(c.all(f"SELECT code, spec FROM fabric WHERE code IN {store._in(len(part))}", part)))
+    return out
+
+
+# ------------------------------------------------------------------ the series kept (GP, 1 Dec 2026, evening)
+_KEPT_SERIES = "(" + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in BULK_SERIES + SAMPLE_SERIES + RETURN_SERIES) + ")"
+
+
+def other_series_counts(c):
+    """What purge_other_series would delete: lines by the order number's start, and per table."""
+    by = c.all(f"SELECT upper(left(l.po_number, 3)), count(*) FROM purchase_line l WHERE NOT {_KEPT_SERIES} GROUP BY 1 ORDER BY 2 DESC, 1")
+    dis = c.one("SELECT count(*) FROM line_disagreement d WHERE NOT (" + " OR ".join(f"upper(d.po_number) LIKE '{p}%%'" for p in BULK_SERIES + SAMPLE_SERIES + RETURN_SERIES) + ")")[0]
+    mills_ = _dicts(c, "SELECT m.id, m.name FROM mill m WHERE EXISTS (SELECT 1 FROM purchase_line l WHERE l.mill_id = m.id) "
+                       f"AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.mill_id = m.id AND {_KEPT_SERIES}) ORDER BY m.name")
+    aliases = c.one("SELECT count(*) FROM mill_alias WHERE mill_id IN (SELECT m.id FROM mill m WHERE EXISTS (SELECT 1 FROM purchase_line l "
+                    f"WHERE l.mill_id = m.id) AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.mill_id = m.id AND {_KEPT_SERIES}))")[0]
+    fabrics = c.one("SELECT count(*) FROM fabric f WHERE EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id) "
+                    f"AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id AND {_KEPT_SERIES})")[0]
+    return {"by_series": [[k, n] for k, n in by], "lines": sum(n for _, n in by), "disagreements": dis, "mills": mills_, "aliases": aliases,
+            "fabrics": fabrics}
+
+
+def other_series_lines(c):
+    """Every line of a series not kept, as stored, with its fabric code and mill: the backup's rows."""
+    return _dicts(c, "SELECT l.id, l.po_number, l.item, l.doc_date, l.doc_type, f.code AS fabric_code, m.name AS mill, l.supplier, l.qty_m, l.price, "
+                     "l.qty_po, l.price_po, l.currency, l.unit, l.deletion, l.not_counted, l.removed_why, l.upload_id, l.removed_upload_id, "
+                     "l.price_check, l.price_ok_by FROM purchase_line l LEFT JOIN fabric f ON f.id = l.fabric_id LEFT JOIN mill m ON m.id = l.mill_id "
+                     f"WHERE NOT {_KEPT_SERIES} ORDER BY l.po_number, l.item")
+
+
+def delete_other_series(c):
+    """Delete for good every line of a series not kept, the disagreements over them, and the mills (with their spellings)
+    no kept line names. {table: rows deleted}."""
+    gone_mills = [r["id"] for r in other_series_counts(c)["mills"]]
+    gone_fabrics = [i for (i,) in c.all("SELECT f.id FROM fabric f WHERE EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id) "
+                                        f"AND NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id AND {_KEPT_SERIES})")]
+    out = {"line_disagreement": c.run("DELETE FROM line_disagreement d WHERE NOT (" + " OR ".join(f"upper(d.po_number) LIKE '{p}%%'" for p in BULK_SERIES + SAMPLE_SERIES + RETURN_SERIES) + ")").cur.rowcount,
+           "purchase_line": c.run(f"DELETE FROM purchase_line l WHERE NOT {_KEPT_SERIES}").cur.rowcount, "mill_alias": 0, "mill": 0}
+    for part in _chunks(gone_mills):
+        out["mill_alias"] += c.run(f"DELETE FROM mill_alias WHERE mill_id IN {store._in(len(part))}", part).cur.rowcount
+        out["mill"] += c.run(f"DELETE FROM mill WHERE id IN {store._in(len(part))}", part).cur.rowcount
+    # the fabric codes bought only on those lines go too (with their regrouping record): a Fab group keeps its number,
+    # and one left with no code drops out of the list of groups
+    out["fabric_regroup"] = out["fabric"] = 0
+    for part in _chunks(gone_fabrics):
+        out["fabric_regroup"] += c.run(f"DELETE FROM fabric_regroup WHERE fabric_id IN {store._in(len(part))}", part).cur.rowcount
+        out["fabric"] += c.run(f"DELETE FROM fabric WHERE id IN {store._in(len(part))}", part).cur.rowcount
+    return out
+
+
+def add_backup(c, at, who, filename, rows, summary, data):
+    return c.one("INSERT INTO purge_backup (at, by_whom, filename, rows_kept, summary, file) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                 (at, who or "", filename, rows, json.dumps(summary, default=str), data))[0]
+
+
+def backups(c):
+    return [dict(r, summary=json.loads(r["summary"])) for r in _dicts(c, "SELECT id, at, by_whom, filename, rows_kept, summary FROM purge_backup ORDER BY id DESC")]
+
+
+def backup_file(c, backup_id):
+    r = c.one("SELECT filename, file FROM purge_backup WHERE id = %s", (backup_id,))
+    return None if r is None else (r[0], bytes(r[1]))
+
+
+
+def returns(c, mill_id=None, group_ids=None):
+    """The lines returned to the supplier (series 930), each with its fabric code, Fab group and mill: what a mill could not
+    make to standard. mill_id: one mill's; group_ids: those of these Fab groups' fabrics."""
+    sql = ("SELECT l.po_number, l.item, l.doc_date, f.code AS fabric_code, f.fab_group_id, m.id AS mill_id, m.name AS mill, m.key AS mill_key, "
+           "l.qty_po, l.unit FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id LEFT JOIN mill m ON m.id = l.mill_id WHERE ("
+           + " OR ".join(f"upper(l.po_number) LIKE '{p}%%'" for p in RETURN_SERIES) + ")")
+    args = []
+    if mill_id is not None:
+        sql += " AND l.mill_id = %s"
+        args.append(mill_id)
+    if group_ids is None:
+        return _dicts(c, sql + " ORDER BY l.doc_date, l.po_number, l.item", args)
+    out = []
+    for part in _chunks(sorted(set(group_ids))):
+        out += _dicts(c, sql + f" AND f.fab_group_id IN {store._in(len(part))}", args + list(part))
     return sorted(out, key=lambda r: (r["doc_date"] or "", r["po_number"], r["item"]))

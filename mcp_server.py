@@ -99,6 +99,10 @@ NOT_MIRRORED = {
     "GET /api/forecast/report/download": "the report as Excel, for the screen; yarn_forecast_report gives the same figures",
     "POST /api/intake/api": "bringing in prices from a price service takes the service's key, and a key is never given in a chat "
                             "(GP, 28 Nov 2026): a person does it on the screen (Prices > Bring in prices)",
+    "POST /api/freight-rates/upload": "the freight template filled in Excel, a file for the screen (Prices > Freight rates); set_freight_rate "
+                                      "enters the same rates one by one",
+    "GET /api/purchases/purge/backup/{backup_id}": "the Excel backup of the purchase lines deleted for good, a file for GP to download; "
+                                                    "purge_other_series answers with its address",
 }
 
 
@@ -638,28 +642,21 @@ def yarn_master() -> dict:
 @tool(mirrors="GET /api/insights")
 def dashboard() -> dict:
     """The Dashboard's own-data panels: what was paid against what it should cost, by fabric type and by supplier (from
-    the pilot's 1,696 costed purchase-order fabrics), with how far the should-cost can be leaned on for each ('firm' or
+    every purchase of the last 12 months, costed by the brain on its order month's yarn rates), with how far the should-cost can be leaned on for each ('firm' or
     'weak'); where the rupee goes by route; prices paid by order size; the cotton price by year; how far a yarn price move
     carries into a fabric; and what negotiation has won so far (from the tracker)."""
     s = _s()
     return {"panels": s.dashboard.insights(), "negotiation_won": s.tracker.negotiations_summary(),
-            "note": "The pilot figures are purchase orders already paid, costed on today's rates. 'weak' means the gap says more about the tool than the supplier."}
+            "note": "The 'fit' figures are the purchases of the last 12 months, each costed on the yarn rates of its order month. 'weak' means the gap says more about the tool than the supplier."}
 
 
-@tool(mirrors="GET /api/pilot")
-def pilot_results(sheet: str = "") -> dict:
-    """The pilot results (Home > Pilot results): the funnel of purchase-order fabrics costed, the overall fit, the rate
-    card steps and inputs, the fit by route and weave and by supplier, and the calibration drafts (proposals only: no
-    rate was changed by them). sheet: one of the names returned, to get only that one."""
-    p = dict(_s().dashboard.pilot())
-    as_run = p.pop("as_run", None)          # stage 2: what the page is (the pilot as run, ZLOI included)
-    names = list(p)
-    if sheet:
-        if sheet not in p:
-            return {"error": f"No sheet '{sheet}'. The sheets are: {', '.join(names)}."}
-        p = {sheet: p[sheet]}
-    return {"sheets": names, "tables": {k: _rows_as_dicts(v) for k, v in p.items()}, "as_run": as_run,
-            "note": "Sheets starting 'Draft:' are calibration proposals, not applied. The held-back test splits by fabric code, so it is optimistic."}
+@tool(mirrors="GET /api/purchases/costing")
+def purchase_costing_status() -> dict:
+    """The brain (part F1, GP 1 Dec 2026): how far the background costing of every purchase of the last 12 months is: the
+    run going (its step and counts), the last run that ended (when, how long, how many fabric codes and constructions it
+    costed), and what the tables hold. Every verdict, supplier page and Dashboard figure rests on these costings."""
+    from rules import brain
+    return brain.status()
 
 
 @tool(mirrors="GET /api/cotton")
@@ -1330,7 +1327,7 @@ def change_person(email: str, role: str | None = None, name: str | None = None, 
 @tool(mirrors="POST /api/users/permissions", writes=True)
 def change_role_permissions(changes: list[dict]) -> dict:
     """Give a role a permission or take one away, as the grid on Users and roles does: changes, each {"role": "Buyer",
-    "permission": "page:pilot", "allowed": false} (permission keys from users_and_roles). THIS CHANGES WHAT EVERYONE IN
+    "permission": "page:forecast", "allowed": false} (permission keys from users_and_roles). THIS CHANGES WHAT EVERYONE IN
     THAT ROLE MAY DO, AT ONCE; the person must confirm first. Admin always has everything, and user admin stays Admin's
     alone. Recorded in the change record as made by "AI assistant"."""
     from rules import access
@@ -1361,21 +1358,79 @@ def upload_purchase_file(file_base64: str, file_name: str) -> dict:
     """Upload a purchase-order file as SAP exports it (.xlsx, sent as base64 with its name), as Purchase files does: it is
     read in the background (purchase_upload_status says where it stands). THIS ADDS TO AND CHANGES THE PURCHASE HISTORY
     EVERYONE SEES (each order line once; a file newer than what is held, or covering the same orders and saved later,
-    changes or removes lines; Fab groups, price over time, Right cost's purchase-order rows follow; when the purchase file
-    that came with the code is not in yet, it is loaded first, as its own upload: shipped_first); the person must
-    confirm the file first. Recorded as uploaded by "AI assistant"."""
+    changes or removes lines; Fab groups, price over time, and every purchase's costing and verdict follow: the brain costs
+    what moved in the background, purchase_costing_status); the person must confirm the file first. Recorded as uploaded by "AI assistant"."""
     out = _purch()[0].upload(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT)
     return dict(out, recorded_as=ASSISTANT, next="purchase_upload_status with this upload_id says where it stands")
 
 
-@tool(mirrors="POST /api/purchases/load-shipped", writes=True)
-def load_shipped_purchase_file() -> dict:
-    """Load the purchase file that came with the code (1 Aug to 23 Nov 2026, the one the pilot was run on) into the purchase
-    history, as Purchase files does; read in the background like any upload. THIS ADDS TO THE PURCHASE HISTORY EVERYONE
-    SEES (a line a newer file already changed or removed is not undone); the person must confirm first. Recorded as
-    uploaded by "AI assistant"."""
-    return dict(_purch()[0].upload_shipped(who=ASSISTANT), recorded_as=ASSISTANT,
-                next="purchase_upload_status with this upload_id says where it stands")
+@tool(mirrors="GET /api/freight-rates")
+def freight_rates() -> dict:
+    """Freight rates by lane (Prices > Freight rates; GP, 1 Dec 2026: prices paid include freight and exclude GST): every lane
+    seen in the bulk purchases (mill group, SAP supplier code, factory location, receiving plant) with the rate in force today
+    and how it was found, every rate entered (never overwritten), the suppliers' factory locations, and the rule a purchase
+    line finds its rate by."""
+    from rules import freight
+    return freight.page()
+
+
+@tool(mirrors="POST /api/freight-rates", writes=True)
+def set_freight_rate(plant: str, rs_per_kg: float, supplier_code: str = "", mill_group: str = "", location: str = "",
+                     valid_from: str = "", note: str = "") -> dict:
+    """Enter a freight rate (Rs a kg) for a lane: a supplier code (and a factory location where one code serves several) or a
+    whole mill group, to a receiving plant, holding from valid_from (today if not given), as Prices > Freight rates does. THIS
+    CHANGES EVERY COMPARISON OF THAT LANE'S PRICES PAID WITH SHOULD-COST (a rate is added beside the earlier ones, never over
+    them). Change one only when the person explicitly asked for that change, telling them the old figure and the new one
+    first; the person must confirm. Recorded as "AI assistant"."""
+    from rules import freight
+    out = freight.add({"plant": plant, "rs_per_kg": rs_per_kg, "supplier_code": supplier_code, "mill_group": mill_group, "location": location,
+                       "valid_from": valid_from, "note": note}, who=ASSISTANT)
+    return {"added": out["added"], "recorded_as": ASSISTANT}
+
+
+@tool(mirrors="POST /api/freight-rates/location", writes=True)
+def set_supplier_location(supplier_code: str, location: str = "") -> dict:
+    """A supplier code's factory location (empty: none), so its lines find the freight rate of that location, as Prices >
+    Freight rates does. THIS CHANGES WHICH FREIGHT RATE THAT SUPPLIER'S PURCHASES TAKE. Change it only when the person
+    explicitly asked for that change, telling them the old figure and the new one first; the person must confirm.
+    Recorded as "AI assistant"."""
+    from rules import freight
+    freight.set_location({"supplier_code": supplier_code, "location": location}, who=ASSISTANT)
+    return {"supplier_code": supplier_code, "location": location, "recorded_as": ASSISTANT}
+
+
+@tool(mirrors="GET /api/purchases/samples")
+def samples_vs_bulk(group: str = "", mill: str = "") -> dict:
+    """Samples (orders 321, M70: never in prices) against bulk purchases and should-cost over time, for a Fab group (F0001)
+    and optionally one mill, as Purchases > Samples vs bulk shows them; with no group, the groups that have samples."""
+    return _purch()[0].samples_vs_bulk(group, mill)
+
+
+@tool(mirrors="GET /api/purchases/purge")
+def purge_other_series_dry_run() -> dict:
+    """The dry run of deleting the purchase lines of the series not kept (GP, 1 Dec 2026: only bulk 331/M33, sample 321/M70
+    and return to supplier 930 are kept): how many lines would go, per series (the order number's start) and per table
+    (lines, disagreements, mills no kept line names), and the backups taken so far. Changes nothing."""
+    return _purch()[0].purge_plan()
+
+
+@tool(mirrors="POST /api/purchases/purge", writes=True)
+def purge_other_series(confirm: str = "") -> dict:
+    """Delete FOR GOOD every purchase line of a series not kept (GP's explicit instruction, 1 Dec 2026), after writing them
+    into an Excel backup kept in the database (its download address is in the answer: /api/purchases/purge/backup/<id>,
+    for GP). Without confirm="DELETE" this is the dry run. THIS REMOVES PURCHASE LINES EVERYONE SEES AND CANNOT BE UNDONE (only
+    the backup holds the lines); run the dry run first and have the person confirm. Recorded as "AI assistant"."""
+    return dict(_purch()[0].purge_other_series({"confirm": confirm}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="GET /api/purchases/plm-missing")
+def purchase_codes_missing_in_fab_library(limit: int = 200) -> dict:
+    """The purchase codes (bulk and sample) the Fab library does not have, or has without a construction field the costing
+    needs (which ones), and the other codes not costed with why: what GP completes in the Fab library (Purchases > Fabric
+    has it as an Excel). `limit` rows (the count is of all)."""
+    rows = _purch()[0].plm_missing()
+    n = max(1, min(int(limit or 200), 5000))
+    return {"codes": len(rows), "rows": rows[:n], "download": "/api/purchases/plm-missing"}
 
 
 @tool(mirrors="POST /api/purchases/read-again", writes=True)
@@ -1633,7 +1688,7 @@ def budget_choices() -> dict:
 def budget_costing(month: str, codes: list[str] | None = None, group: str = "", list_ids: list[str] | None = None,
                    previous: str = "") -> dict:
     """The budget view (Prices > Budget): the fabrics asked for (fabric codes of Right cost, a Fab group's code such as
-    Fab-0001, or fabric-list row ids) costed on a previous month's yarn prices (default a year ago), today's (the yarn
+    F0001, or fabric-list row ids) costed on a previous month's yarn prices (default a year ago), today's (the yarn
     price setting's: a fibre's scope that holds a price in rupees a kilo, else the rate master) and the chosen month ahead's (YYYY-MM, one of the next 12), and with the latest mill cost sheets' inputs:
     each cost, the change and how much of it is yarn, and the yarn prices each figure rests on. Changes nothing.
     [FORECAST RULE]"""

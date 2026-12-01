@@ -59,13 +59,10 @@ MEMBER = "anyone let in"                    # the lists for the drop-downs, wher
 PERMISSIONS = [
     ("page:dashboard", "Home: Dashboard", "see the Dashboard",
      "Unticked, the Dashboard (the home page) shows a notice instead. Its figures still reach the role elsewhere: the "
-     "fabric list and quote alerts in Right cost and Bulk upload, the tracker in Right cost, the pilot results on Pilot "
-     "results, the cotton prices and the mill rate card on the Prices pages."),
-    ("page:pilot", "Home: Pilot results", "see the pilot results",
-     "Unticked, Pilot results is not offered. The Dashboard still shows the pilot's summary (should-cost against the "
-     "price paid by fabric type and by supplier, and the overall fit) to a role that has the Dashboard."),
-    ("page:rightcost", "Right cost: the list, each fabric's page, supplier pages, the tracker's steps and quote alerts (to look at)", "see Right cost",
-     "Unticked, Right cost, the fabric pages and the supplier pages are not offered. Quote alerts still show on the "
+     "fabric list and quote alerts in Right cost and Bulk upload, the tracker in Right cost, the supplier list and pages "
+     "under Purchases, the cotton prices and the mill rate card on the Prices pages."),
+    ("page:rightcost", "Right cost: the list, each fabric's page, Purchases > Supplier (the supplier list and pages), the tracker's steps and quote alerts (to look at)", "see Right cost",
+     "Unticked, Right cost, the fabric pages, the supplier list and the supplier pages are not offered. Quote alerts still show on the "
      "Dashboard; fabric-list rows in Bulk upload, Compare and the negotiation pack; purchase orders summed by fabric "
      "type and by supplier on the Dashboard."),
     ("page:cost", "Create cost and Compare (cost a fabric; download its cost sheet)", "cost a fabric",
@@ -151,14 +148,14 @@ ROUTES = {
     "GET /api/dashboard": "page:prices",     # Yarn prices sets the master against the market from it (the Dashboard page reads /api/insights)
     "GET /api/insights": "page:dashboard",
     "GET /api/negotiations/summary": "page:dashboard",
-    "GET /api/pilot": "page:pilot",
     "GET /api/costs": "page:rightcost",
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
     "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
     "GET /api/app-settings": "page:prices",             # the trust flag's thresholds (Prices > Calculation settings)
     "GET /api/item-status/log": "page:rightcost",
-    "GET /api/suppliers": "page:dashboard",             # the Dashboard's firm rupees above the range by supplier (the Suppliers tab works them out from /api/costs)
+    # the Dashboard's firm rupees above the range by supplier; Purchases > Supplier's list (part F1, moved from Right cost)
+    "GET /api/suppliers": ("page:dashboard", "page:rightcost"),
     "GET /api/supplier": "page:rightcost",
     "GET /api/alerts": ("page:rightcost", "page:dashboard"),         # the Dashboard shows the alerts first
     "POST /api/cost": ("page:cost", "page:rightcost"),               # Right cost's Costing and Negotiation tabs cost the fabric
@@ -218,7 +215,18 @@ ROUTES = {
     "GET /api/purchases/uploads/{upload_id}": "page:purchase_files",
     "GET /api/purchases/skipped/{upload_id}": "page:purchase_files",
     "POST /api/purchases/upload": "do:upload_purchases",
-    "POST /api/purchases/load-shipped": "do:upload_purchases",
+    "GET /api/purchases/purge": "page:purchase_files",            # the dry run of deleting the series not kept (GP, 1 Dec 2026): reads only
+    "POST /api/purchases/purge": "do:upload_purchases",
+    "GET /api/purchases/purge/backup/{backup_id}": "do:upload_purchases",
+    "GET /api/purchases/plm-missing": "page:fab_library",          # the purchase codes the Fab library lacks (an Excel for GP)
+    "GET /api/purchases/samples": "page:groups",                   # samples against bulk and should-cost (GP, 1 Dec 2026)
+    # freight rates by lane (GP, 1 Dec 2026): read with Prices, changed by an admin or a rates editor
+    "GET /api/freight-rates": "page:prices",
+    "GET /api/freight-rates/template": "page:prices",
+    "POST /api/freight-rates": "do:edit_rates",
+    "POST /api/freight-rates/location": "do:edit_rates",
+    "POST /api/freight-rates/upload": "do:edit_rates",
+    "GET /api/purchases/costing": ("page:purchase_files", "page:rightcost", "page:dashboard"),     # the brain: how far the costing of every purchase is
     "POST /api/purchases/read-again": "do:upload_purchases",             # uploads read before every line was stored, read again
     "POST /api/purchases/disagreements": "do:upload_purchases",          # settle what a file and the history disagree on
     "POST /api/purchases/price-check": "do:upload_purchases",            # count a price held apart to check in SAP, or hold it again
@@ -267,8 +275,7 @@ ROUTES = {
 # permission opens every address on its list, so unticking another page cannot break it.
 PAGE_USES = {
     "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary", "GET /api/suppliers"],
-    "page:pilot": ["GET /api/meta", "GET /api/pilot"],
-    "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier",
+    "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier", "GET /api/suppliers",
                        "GET /api/item-status", "GET /api/item-status/log",
                        "POST /api/costs/download", "GET /api/purchases/history"],         # stage 2: the price popup (web/purchases.js)
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
@@ -277,14 +284,16 @@ PAGE_USES = {
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
                     "GET /api/fx-rates",                                            # Prices > Exchange rates (GP, 28 Nov 2026)
-                    "GET /api/app-settings"],                                       # Calculation settings: the trust flag's thresholds
+                    "GET /api/app-settings",                                        # Calculation settings: the trust flag's thresholds
+                    "GET /api/freight-rates", "GET /api/freight-rates/template"],   # Freight rates (GP, 1 Dec 2026)
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
-    "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history"],
+    "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history", "GET /api/purchases/samples"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}"],
     # the Fab library (web/library.js)
-    "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}"],
+    "page:fab_library": ["GET /api/fab-library", "GET /api/fab-library/search", "GET /api/fab-library/code/{code}", "GET /api/fab-library/uploads/{upload_id}",
+                         "GET /api/purchases/plm-missing"],
     # every purchase line (web/purchases.js); the exchange rates on Prices (web/pages/fx.js)
     "page:purchase_lines": ["GET /api/purchases/lines", "GET /api/purchases/lines/download", "GET /api/purchases/order-types"],
     # stage 6 (web/pages/forecast.js): Yarn forecast (its tabs: the forecast, the data sources, our mills' prices, the

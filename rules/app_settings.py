@@ -3,8 +3,8 @@
 setting an admin or a rates editor changes on Prices > Calculation settings, kept through store.py (the app_setting
 table), with who changed it and when. A setting never changed holds its default.
 
-No costing number or rate rests on these: they decide only whether a verdict is shown as Firm or as Tool unsure, and so
-which rupees are counted in the firm totals."""
+No costing number or rate rests on these: the trust thresholds decide only whether a verdict is shown as Firm or as Tool
+unsure, and so which rupees are counted in the firm totals. (Freight, GP 1 Dec 2026, is a table of rates by lane: rules/freight.py.)"""
 from rules import common
 import store
 
@@ -21,6 +21,33 @@ DEFS = {
     "trust_gap_purchases": (3, int, 1, 100,
                             "... where the Fab group has fewer than this many purchases in the last 12 months", "purchases"),
 }
+BASIS_WORDS = "Prices paid include freight and exclude GST"
+FREIGHT_NOT_SET = "Freight not set: the difference includes freight"
+# (freight is a table of rates by lane since 1 Dec 2026, rules/freight.py: Prices > Freight rates; no setting of its own here)
+
+
+def freight():
+    """{set, words}: whether freight rates are entered (by lane: rules/freight.py, GP 1 Dec 2026), and how a page says the
+    basis of a comparison of a price paid with should-cost."""
+    from rules import freight as fr
+    return fr.words()
+
+
+def kg_per_m(gsm, width_in):
+    """A fabric's weight a metre in kg (GP, 1 Dec 2026): GSM x its finished width in metres / 1000."""
+    try:
+        return float(gsm) * float(width_in) * 0.0254 / 1000 if gsm and width_in else None
+    except (TypeError, ValueError):
+        return None
+
+
+def freight_line(kg_m, per_kg):
+    """The freight in a price paid, a metre, as the cost break-up shows it: {kg_per_m, rate, amount, text}, or None."""
+    if not kg_m or not per_kg:
+        return None
+    amount = round(kg_m * per_kg, 2)
+    return {"kg_per_m": round(kg_m, 3), "rate": per_kg, "amount": amount,
+            "text": f"Freight: {kg_m:.3f} kg/m \u00d7 Rs {per_kg:,.2f}/kg = Rs {amount:,.2f}/m"}
 DEFAULTS = {k: d[0] for k, d in DEFS.items()}
 WHO_MAY = "do:edit_rates"       # an admin or a rates editor (rules/access.py)
 

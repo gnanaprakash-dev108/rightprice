@@ -6,7 +6,8 @@ Nov 2026: widths within half an inch are one group): codes alike in the other ei
 an inch of each other, directly or through other codes, are one group (57 in and 145 cm; 57.4 and 57.5 in); the group's
 name gives the widths it runs from and to. It depends only on the widths held, never on the order the files came in.
 A code whose specification is missing or incomplete is "not grouped":
-nothing is guessed. Codes run Fab-0001 onward in order of first appearance; a code is never changed and never handed out
+nothing is guessed. Codes run F0001 onward in order of first appearance (stored as Fab-0001 ...: shown F0001 since 1 Dec
+2026, data_purchases.shown_code; the old form is still read); a code is never changed and never handed out
 again, even after an admin merges its group into another (the merged group keeps its code and its page says where it
 went). When a code's specification is corrected or completed, or the way the fields are tidied changes, the code moves
 at the next upload and both group pages say so; a group whose codes all changed together keeps its code under its new
@@ -412,6 +413,12 @@ def _regroup_from(tx, held, specs, first_seen, new_codes, at, upload_id, ready, 
 def need_db():
     """The store (the database: the only one since 1 Dec 2026)."""
     return store.get()
+
+
+def norm(code):
+    """A group code as typed or linked (F0001, Fab-0001, f1) in the form shown (F0001); other text as it is."""
+    stored = dp.stored_code(code)
+    return dp.shown_code(stored) if stored else str(code or "").strip()
 
 
 def final(groups, gid):
@@ -836,7 +843,7 @@ def page(code, frm=None, to=None):
     """The Fab group page (#group/<code>), its figures on the period asked for (by default the last 12 months, ending
     today); with the months the history holds, for the page's time slider."""
     st = need_db()
-    code = str(code or "").strip()
+    code = norm(code)               # F0001 (an old address with Fab-0001 still opens it)
     p = period(frm, to)
     with st.tx() as c:
         first, last = dp.span(c)
@@ -846,7 +853,12 @@ def page(code, frm=None, to=None):
             raise common.Refused(404, f"There is no Fab group {code}.")
         now = final(groups, hit)
         got = gather(c, now, groups)
+        rts = returns_for_group(now, groups, c)
     out = history(got, p)
+    out["returned"] = rts           # returned to the supplier: learning, never in prices (GP, 1 Dec 2026)
+    from rules import app_settings, brain
+    # prices paid include freight, exclude GST: compared with should-cost + freight (its codes' freight a metre, the median)
+    out["freight"] = dict(app_settings.freight(), per_m=brain.freight_for([f["code"] for f in out.get("fabrics") or []]))     # by lane: rules/freight.py
     out["months"] = months_held(first, last)
     if now != hit:
         out["asked"] = {"code": groups[hit]["code"], "name": groups[hit]["name"], "merged_at": groups[hit]["merged_at"],
@@ -978,7 +990,7 @@ def merge(payload, who=""):
     says where it went) and is never handed out again. When the two differ in more than width or finish, nothing is
     merged until the person confirms (payload "confirm": true). An admin action: do:merge_groups (rules/access.py)."""
     st = need_db()
-    a, b = str(payload.get("code") or "").strip(), str(payload.get("into") or "").strip()
+    a, b = norm(payload.get("code")), norm(payload.get("into"))
     if not a or not b:
         raise common.Refused(400, "Give the Fab group to merge and the one to merge it into.")
     with st.tx(write=dp.KIND) as c:
@@ -1005,7 +1017,7 @@ def merge(payload, who=""):
 def unmerge(payload, who=""):
     """Undo a merge: the group counts on its own again."""
     st = need_db()
-    a = str(payload.get("code") or "").strip()
+    a = norm(payload.get("code"))
     with st.tx(write=dp.KIND) as c:
         groups = dp.groups(c)
         hit = next((i for i, g in groups.items() if g["code"].lower() == a.lower()), None)
@@ -1017,3 +1029,42 @@ def unmerge(payload, who=""):
         dp.set_merged(c, hit, None, None, None)
         dp.add_group_changes(c, [(hit, groups[hit]["name"], groups[hit]["name"], f"its merge into {into} undone")], store._now(), kind="unmerged", who=who)
     return {"unmerged": groups[hit]["code"], "was_in": into, "by": who or ""}
+
+
+# ------------------------------------------------------------------ returned to the supplier (GP, 1 Dec 2026): learning, never prices
+def returns_summary(rows, groups):
+    """Lines returned to the supplier (series 930: the mill could not make the construction to standard), told as GP asked:
+    "Returned to supplier: n lines, these constructions", each construction (its Fab group, or the code where none) with
+    the mills that failed on it. Never in prices, ranges or verdicts."""
+    by = {}
+    for r in rows:
+        gid = final(groups, r["fab_group_id"]) if r["fab_group_id"] is not None else None
+        g = groups.get(gid) if gid is not None else None
+        k = g["code"] if g else r["fabric_code"]
+        x = by.setdefault(k, {"group": g["code"] if g else None, "name": g["name"] if g else None, "codes": set(), "mills": set(), "lines": 0, "last": None})
+        x["codes"].add(r["fabric_code"])
+        if r["mill"]:
+            x["mills"].add(r["mill"])
+        x["lines"] += 1
+        x["last"] = max(x["last"] or "", r["doc_date"] or "") or None
+    cons = [dict(v, codes=sorted(v["codes"]), mills=sorted(v["mills"])) for v in by.values()]
+    cons.sort(key=lambda v: (-v["lines"], v["group"] or "", v["codes"][0]))
+    n = len(rows)
+    return {"lines": n, "constructions": cons,
+            "text": (f"Returned to supplier: {common.inr(n)} {'line' if n == 1 else 'lines'}, {common.inr(len(cons))} "
+                     f"{'construction' if len(cons) == 1 else 'constructions'}: the mill could not make "
+                     f"{'it' if len(cons) == 1 else 'them'} to standard (a quality flag; never in prices)") if n else None}
+
+
+def returns_for_mill(key):
+    """The lines a mill (mills.mill_key) took back, as returns_summary tells them."""
+    st = need_db()
+    with st.tx() as c:
+        groups = dp.groups(c)
+        rows = [r for r in dp.returns(c) if r["mill_key"] == key]
+    return returns_summary(rows, groups)
+
+
+def returns_for_group(gid, groups, c):
+    """The lines of a Fab group's fabrics (and of the groups merged into it) returned to the supplier."""
+    return returns_summary(dp.returns(c, group_ids=[g for g in groups if final(groups, g) == gid]), groups)

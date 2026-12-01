@@ -60,12 +60,6 @@ class Download:
 
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder
-PILOT = os.path.join(HERE, "pilot", "Pilot_Results.xlsx")
-
-
-DRAFT = os.path.join(HERE, "pilot", "Proposed_Rate_Changes.xlsx")
-
-
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -158,11 +152,11 @@ def rates_key():
 
 
 def _state_key():
-    """What the list and Right cost are worked out from: the fabric list, the rate master, and the purchase history.
-    While none of them changes, the answer is kept (the pages ask every half minute)."""
-    ins = _cache.get(PILOT + "#insights")
+    """What the list and Right cost are worked out from: the fabric list, the rate master, and the brain's costings (the fit
+    by fabric type every range rests on: rules/brain.py). While none of them changes, the answer is kept (the pages ask
+    every half minute)."""
     st = store.get()
-    return (st.version("list"), rates_key(), bool(ins and ins[1]), ins[0] if ins else None, _mtime(PILOT))
+    return (st.version("list"), rates_key(), st.version("costings"))
 
 
 def _inr(v, d=2):
