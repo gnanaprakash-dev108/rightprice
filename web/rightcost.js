@@ -885,6 +885,8 @@ function cellFor(r, c, cls, pinStyle, pend) {
     td.addEventListener("click", startEdit); td.addEventListener("keydown", e => { if (e.key === "Enter") startEdit(); });
     return td;
   }
+  if (c.id === "route" && r.route_note) return h("td", { class: cls(c), style: st, title: r.route_note },
+    h("button", { type: "button", class: "routemark", "aria-label": `${r.route}: ${r.route_note}`, onclick: e => { e.stopPropagation(); toast(r.route_note, true); } }, routeMark(r)));
   const v = val(r, c.id), text = c.fmt ? c.fmt(v) : v === null || v === undefined ? "" : String(v);
   return h("td", { class: cls(c, c.wrap ? "wrap" : ""), style: st, title: typeof v === "string" && v.length > 18 ? v : null }, c.wrap ? h("span", { class: "c2" }, text) : text);
 }
@@ -903,6 +905,10 @@ const belowRange = r => { const f = fairRs(r); return !!f && r.price !== null &&
 const shouldRangeWords = r => { const f = fairRs(r); if (!f) return "";
   return belowRange(r) ? `below range (fair from Rs ${n2(f[0])}): check the spec or the should-cost` : `fair up to Rs ${n2(f[1])} (range against should-cost ${pc(r.range[0])} to ${pc(r.range[1])})`; };
 const ABOVE = new Set(["Push", "Ask break-up, above range"]);
+// a purchase order whose PLM pattern says print, costed with printing (decided on 30 Nov 2026): its route marked so in the list
+// ("Printed*", "Yarn Dyed + print") and a short line on a phone's row, the reason on hover or a tap (the cold review of 9aa559a)
+const routeMark = r => !r.route_note ? (r.route || "") : r.route === "Printed" ? "Printed*" : `${r.route} + print`;
+const routeShort = r => !r.route_note ? "" : r.route === "Printed" ? "Costed as Printed: its pattern says print" : `Costed as ${r.route} with printing: its pattern says print`;
 /* A phone's compact rows (package E, GP's choice of 30 Nov 2026, as Mailhub's list): flush rows with dividers, about 100 px
    each, so four or more show on an iPhone 13. Line 1 the code and the supplier; line 2 Paid, Should-cost and the gap (%
    and Rs); line 3 the verdict and whether the tool is sure. A tap anywhere opens the fabric; the tick box is its own 44 px
@@ -931,7 +937,8 @@ function compactView(rows) {
           gapRs ? h("span", { class: "cgrs" + up, title: (r.source === "Purchase orders" ? "Gap Rs (total): " : "Gap Rs, total (quote): ") + gapFull }, gapRs) : null),
         // a row the tool is unsure of says why, as the computer's list does ("Tool unsure: placeholder rates"): a phone shows no
         // tooltips, so the reason is a line of its own on these rows only (the combined review of 1 Dec 2026)
-        r.trust && !working && !r.duplicate_of && r.trust.level !== "firm" ? h("div", { class: "c4" }, h("span", { class: "ctrust unsure" }, r.trust.label || "Tool unsure")) : null));
+        r.trust && !working && !r.duplicate_of && r.trust.level !== "firm" ? h("div", { class: "c4" }, h("span", { class: "ctrust unsure" }, r.trust.label || "Tool unsure")) : null,
+        r.route_note ? h("div", { class: "c4 croute", title: r.route_note }, routeShort(r)) : null));
     row.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openDetail(r); });
     return row;
   }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
@@ -962,6 +969,7 @@ function cardView(rows) {
         h("div", { class: "fig meta" }, r.metres ? h("span", { class: "nw" }, `${n0(r.metres)} m`) : null, r.metres && month ? " · " : null, month ? h("span", { class: "nw" }, `order month ${month}`) : null),
         working ? null : h("div", { class: "fig range" }, r.duplicate_of ? "Duplicate of " + r.duplicate_of : [bandPill(r.band), fair ? h("div", { class: "fairw" }, fair) : null]),
         r.trust && !working && !r.duplicate_of ? h("div", { class: "fig trustl" }, trustBadge(r, true, true)) : null,
+        r.route_note ? h("div", { class: "fig croute", title: r.route_note }, routeShort(r)) : null,
         fg ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Fab group "), fg) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
       tick, h("button", { type: "button", class: "qv", onclick: e => { e.stopPropagation(); quickView(r); } }, "Quick view"));
@@ -1205,7 +1213,7 @@ function fields(r) {
     ["Supplier", millButton(r)],
     ["Fab group", r.fab_group ? h("span", {}, can("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { location.hash = "#group/" + encodeURIComponent(r.fab_group); } }, r.fab_group) : r.fab_group, `: ${r.fab_group_name || ""}`) : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""],
     ["Description", r.description], ["Route", r.route_note ? `${r.route}. ${r.route_note}` : r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
-    ["Finish", r.finish], ["Pattern", r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
+    ["Finish", r.finish], ["Pattern", r.pattern_costed && r.pattern && String(r.pattern_costed).toLowerCase() !== String(r.pattern).toLowerCase() ? `${r.pattern} (the PLM's pattern; costed as ${r.pattern_costed}, as it is not on the tool's list of patterns)` : r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
     ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""],
     ["Duplicate of", r.duplicate_of || ""], ["Order size", r.qty_band && r.qty_band !== "Not applied" ? `${RP.kit.sizeLabel(r.order_size || "")} (not used: quantity is charged by the band below)` : RP.kit.sizeLabel(r.order_size || "")], ["Quantity band (mill rate card)", r.qty_band && r.qty_band !== "Not applied" ? r.qty_band : "None (quantity charged by the order size)"], ["Placeholder rates used", r.placeholders || "None"], ["Kept aside as a fair test", val(r, "held_back")],
     ["Added on", r.added || ""], ["Not costed because", (r.problems || []).join("; ")],
@@ -1279,7 +1287,10 @@ function renderDetail(main) {
   renderSelbar();
 }
 function costingTab(r, when) {
-  const b = r.buckets, top = Math.max(...Object.values(b).map(v => Math.abs(v || 0)), 1);
+  // a print method's charge per metre is its own line, "Printing (Rotary)", not lost in the upcharges (the cold review of 9aa559a)
+  const pl = r.print_line && r.print_line.amount ? r.print_line : null, up = "Upcharges and quantity terms";
+  const b = pl && up in r.buckets ? Object.assign({}, r.buckets, { [up]: (r.buckets[up] || 0) - pl.amount, [pl.label]: pl.amount }) : r.buckets;
+  const top = Math.max(...Object.values(b).map(v => Math.abs(v || 0)), 1);
   return h("div", { class: "buckets" }, Object.entries(b).map(([name, v]) => h("div", { class: "bk" }, h("span", {}, name), h("div", {}, h("div", { class: "b", style: { width: Math.abs(v || 0) / top * 100 + "%" } })), h("span", { style: "text-align:right" }, n2(v)), h("span", { style: "text-align:right;color:var(--text2)" }, r.should ? (100 * (v || 0) / r.should).toFixed(1).replace("-", "\u2212") + "%" : ""))),
     h("div", { class: "bk tot" }, h("span", {}, "Should-cost"), h("span"), h("span", { style: "text-align:right" }, n2(r.should)), h("span", { style: "text-align:right" }, "100%")),
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
@@ -1292,7 +1303,8 @@ async function liveCosting(r, box) {
   try {
     const res = await (await fetch("/api/cost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r.choices) })).json();
     const b = Object.fromEntries(res.buckets.map(x => [x.name, x.amount]));
-    fill(box, costingTab(Object.assign({}, r, { buckets: b, should: res.total_per_m }), "today"));
+    const pm = res.buckets.flatMap(x => x.lines || []).find(l => l.name === "Print method" && l.amount);
+    fill(box, costingTab(Object.assign({}, r, { buckets: b, should: res.total_per_m, print_line: pm ? { label: `Printing (${String(pm.basis).split(",")[0]})`, amount: pm.amount } : r.print_line }), "today"));
   } catch (e) { box.textContent = "Could not cost it: " + e.message; }
 }
 async function negotiationTab(r, box) {

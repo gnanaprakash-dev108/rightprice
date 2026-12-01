@@ -176,6 +176,18 @@ def printed_unpriced(r):
     return method in ("", "Not selected", "None")
 
 
+def pattern_clash(r):
+    """The PLM pattern and the pattern the costing used, when they disagree: (costed, PLM) or None. A PLM pattern not on the
+    rate master's list of patterns is costed as Solid (its weaving uplift), so a check or stripe with a print reads "Solid"
+    beside a reason that names the print (the cold review of the print costing, 30 Nov 2026: F327ALS810348)."""
+    if r.get("source") != "Purchase orders":
+        return None
+    plm, costed = str(r.get("pattern") or "").strip(), str(r.get("pattern_costed") or "").strip()
+    if not plm or not costed or plm.lower() == costed.lower():
+        return None
+    return costed, plm
+
+
 def trust(r, group=None, cfg=None):
     """Whether the tool is sure of a row's verdict: {"level": "firm" | "unsure", "label", "short": [...], "reasons": [...]},
     or None for a row with no verdict (no price, not costed, still being worked out). group: the row's Fab group's
@@ -207,6 +219,12 @@ def trust(r, group=None, cfg=None):
         long_.append(f"Its pattern or description says print ({r.get('pattern') or 'see the description'}), but it is costed on the "
                      f"{r.get('route') or 'its'} route with no printing step (no Printed route, no print method): the should-cost leaves "
                      "the printing out, so the gap is no case for a lower price until the printing is costed." + why_not)
+    clash = pattern_clash(r)
+    if clash:
+        short.append(f"the fabric's pattern fields disagree ({clash[0]} vs {clash[1]})")
+        long_.append(f"Its PLM pattern is {clash[1]}, which is not on the tool's list of patterns, so it is costed as {clash[0]} (the "
+                     f"weaving rate's allowance for a {clash[0].lower()} pattern): the costing may miss what the pattern costs, so check it "
+                     "before pushing")
     should = r["should"]
     far, orders = cfg["trust_group_far"], cfg["trust_group_orders"]
     if group and group.get("orders", 0) >= orders and should and group["low"] >= far * should:
@@ -275,6 +293,13 @@ def _costs():
         if hit["ready"] or hit["updating"] or not _costs_memo["ask"] or _pilot_briefs(*_costs_memo["ask"]) is None:
             return hit
     out = []
+    pm_rate = m["Print_Methods"].set_index("Print method")["Rs per metre"]
+    def print_line(ch):
+        """A print method's charge per metre, for the Costing tab's own "Printing (Rotary)" line (the cold review of 9aa559a)."""
+        meth = (ch or {}).get("Print method")
+        if not meth or meth == L["Print method"][0] or meth not in pm_rate.index:
+            return None
+        return {"label": f"Printing ({meth})", "amount": float(pm_rate[meth])}
     if os.path.exists(common.PILOT):
         for r in pilot_rows:
             gap = r["PO above should-cost %"]
@@ -296,7 +321,8 @@ def _costs():
                 "choices": r["Costing choices"] if "Costing choices" in r else _pilot_choices(r, L["Pattern"], list(yarn_seed.CONTENTS)),
                 "outliers": r["Outliers (ZLOI)"], "worked_out_again": r["Worked out again"],
                 # GP, 30 Nov 2026: a print pattern on a Piece Dyed or Yarn Dyed fabric is costed with printing; why, on the row
-                "route_note": r.get("Route note")})
+                "route_note": r.get("Route note"), "pattern_costed": r.get("Pattern costed"),
+                "print_line": print_line(r["Costing choices"] if "Costing choices" in r else None)})
     version = common.rates_key()
     po_rows = [r for r in out if r["source"] == "Purchase orders"]
     # the verdicts rest on each row's choices and metres (and the rates): rows served while new ones are worked out

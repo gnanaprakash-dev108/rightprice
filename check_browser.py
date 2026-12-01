@@ -924,7 +924,7 @@ def package_d(browser, p, app, check):
     # every page's words, its tables' tabs and folds opened, and every title (what shows on a hover): no process words, no
     # raw rate-master words, no file paths, no ISO dates, the overlapping slab, and "ZLOI" only with its plain words
     JARGON = re.compile(r"\bGP\b|V1 workbook|\bV1\b|Pilot calibration|Pilot-checked|plm_extract|RIGHTPRICE_|AZURE_DEPLOY|docs/|data/|inputs/|\.py\b|Inteliigence|"
-                        r"1,000 to 3,000 m|usual range|pilot slab|pilot costing|model has been trained|\bPO\b|Backtest|Train now|Endpoint|should-cost workbook|own check|Held-back|purchase-order pilot|"
+                        r"1,000 to 3,000 m|usual range|pilot's figures|since the pilot|from the pilot's|ZLOI lines left out|pilot slab|pilot costing|model has been trained|\bPO\b|Backtest|Train now|Endpoint|should-cost workbook|own check|Held-back|purchase-order pilot|"
                         r"(?<![\w/.,:#-])\d{4,}(?= (?:lines|fabrics|codes|purchases|orders|rows|groups|mills)\b)|not used: the quantity band|\bMAPE\b|Remove this row to add|https?://\S+\.(?:xlsx|xls|pdf)")
     TEXT = """() => { document.querySelectorAll('.main details').forEach(d => d.open = true);
         const hid = [...document.querySelectorAll('.main code, .main select, .main textarea')].filter(e => e.style.display !== 'none');
@@ -1890,6 +1890,23 @@ def main():
             route_f = next((x for x in page.locator(".form2 .f").all_inner_texts() if x.startswith("Route")), "") if pcode else ""
             check("A purchase order whose PLM pattern says print is costed with printing and its page says why (\"Costed as Printed: the order's pattern is ...\")",
                   bool(pcode) and re.search(r"Costed as (Printed|Yarn Dyed with printing): the order's pattern is", route_f) is not None and not page.errors, f"{pcode} {route_f!r} {page.errors[:3]}")
+            # the cold review of 9aa559a: the list's route cell is marked (Printed*, Yarn Dyed + print) with the reason as its title; a Yarn Dyed
+            # print's Costing tab gives "Printing (Rotary)" its own line; its Pattern shows the PLM's beside the one costed
+            ycode = page.evaluate("(state.rows.find(r => r.route_note && r.route === 'Yarn Dyed' && r.print_line) || {}).code || null")
+            marks = page.evaluate("""() => { const p = state.rows.find(r => r.route_note && r.route === 'Printed'), y = state.rows.find(r => r.route_note && r.route === 'Yarn Dyed');
+                const td = r => r ? cellFor(r, { id: 'route' }, () => '', () => null) : null;
+                return [p && td(p).textContent, p && td(p).title === p.route_note, y && td(y).textContent] }""")
+            ytext, ypat = "", ""
+            if ycode:
+                open_at(page, "item/" + urllib.parse.quote("Purchase orders|" + ycode), None)
+                page.wait_for_selector(".form2 .f")
+                ypat = next((x for x in page.locator(".form2 .f").all_inner_texts() if x.startswith("Pattern")), "")
+                page.locator(".main .tab", has_text="Costing").first.click(); page.wait_for_selector(".buckets .bk")
+                ytext = page.inner_text(".buckets")
+            check("A purchase order costed with printing is marked in the list's Route cell (\"Printed*\", \"Yarn Dyed + print\") with the reason on hover; a "
+                  "Yarn Dyed print's Costing tab shows \"Printing (Rotary)\" as its own line",
+                  marks[0] == "Printed*" and marks[1] is True and (marks[2] in (None, "Yarn Dyed + print")) and bool(ycode) and "Printing (Rotary)" in ytext and not page.errors,
+                  f"{marks} {ycode} {ytext[:200]!r} {ypat!r} {page.errors[:3]}")
             page.context.close()
             # the Suppliers tab's Rs paid above range (Push) adds up to what the supplier list (rules/supplier.py) counts
             page = device({"width": 1280, "height": 800})
