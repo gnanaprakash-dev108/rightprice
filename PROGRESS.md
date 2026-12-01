@@ -65,6 +65,22 @@ the account's menu and a rail tooltip, light and dark, are pixel-identical excep
   iPad's headers and "Not set yet"; package A's walk to the table uses ⋮ > Table. The computer's side panel: still
   pixel-identical to main apart from the colours entry (its "Colours" words are shown on a phone only).
 
+#### UI package E follow-up (after the final review of 4abcd6c; branch claude/sleepy-dirac-dknzrp-uiE2)
+- Phones: the Filters sheet's ×, Clear, Apply, its search boxes and "Costed only" 44 px (search boxes 16 px, no zoom); an
+  applied filter's ✕ and "Save this search" 44 px; Sort and filter says "(n picked, not applied)" for picks kept in the
+  Filters sheet; the table's frozen code 132 px wide, so codes read whole; its sort marks 12 px; a fabric's tabs are a
+  tablist with `aria-selected`.
+- The whole app unanswered (/api/me failing): the shared error design ("The database is slow or unreachable", Try again),
+  still asking again every few seconds and at once when the connection comes back; before /api/me answers, the page's grey
+  outline (`waitShape` in web/access.js). A fabric's link opened first: its outline while the costings come. The boot
+  screen's "Loading RightPrice…" is for a screen reader only; Rate tables' chip switch shows an outline too.
+- A page that failed offline (RP.show) draws itself again on `online`; so do Right cost's costings.
+- Left: the iPhone SE (320 px) puts Gap % on a fourth line of a compact row (shortening the labels further would not read
+  cleanly).
+- Checks: `package_e` 3c (the sizes, the unapplied count, the table's codes and marks, the tabs, the whole-app failure and its
+  recovery, outlines on first load and at boot, an offline error clearing itself); package A's frozen-code check asks for
+  whole codes (at most 140 px).
+
 ### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
 
 From two cold UI reviews of the running app with GP's real data. No costing number or rate changed.
