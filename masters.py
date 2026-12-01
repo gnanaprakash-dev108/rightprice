@@ -2,6 +2,7 @@
 import io
 import os
 import re
+import sys
 
 import pandas as pd
 from openpyxl import Workbook
@@ -21,6 +22,7 @@ SHIPPED_MASTER = os.path.join(HERE, "data", "Rate_Master.xlsx")
 # a fresh install's first start copies in.
 DATA_DIR = store.data_dir()
 
+_said = {"offline": False}     # the offline scripts' one line saying which rate master they use, said once
 ROUTES = ["Yarn Dyed", "Piece Dyed", "RFD / Bleached", "Printed"]
 
 
@@ -29,6 +31,10 @@ def load():
     a laptop running the offline scripts, pilot.py, calibrate.py, apply_proposals.py, refresh_groups.py, check_engine.py),
     the rate master that comes with the code, data/Rate_Master.xlsx, which those scripts read and change."""
     if store.missing():
+        if not _said["offline"]:
+            _said["offline"] = True
+            print(f"RightPrice: no DATABASE_URL: using the rate master in the code folder ({SHIPPED_MASTER}), "
+                  "not a database; the live data is never touched", file=sys.stderr)
         if not os.path.exists(SHIPPED_MASTER):
             import build_masters
             build_masters.build()

@@ -1295,9 +1295,10 @@ record_tracker_step (marked "AI assistant"; the tracker's refusals apply, plus: 
    goes down, revert the merge.
 7. After building screens, run a cold review (a fresh reviewer that has not seen the code uses the
    running app). Fix what it finds; a second reviewer confirms. Every round so far found real faults.
-8. The live server keeps its own rate master in its PostgreSQL database (every version; until 27 Nov 2026 in
-   `/home/rightprice-data`); new tables reach it only through `masters.load()` (`_add_missing_tables`), as a new
-   version, the one before kept.
+8. The live server's rate master lives in its PostgreSQL database, as rate versions (`rate_version`, every saved
+   version kept); `masters.load()` reads the newest. New tables reach it only through `masters.load()`
+   (`_add_missing_tables`), and every save (`masters.save()`) writes a new version, the old one kept as it was.
+   (`/home/rightprice-data` held it until 27 Nov 2026; its files there are no longer read.)
 9. Report plainly: what was checked, what was not, what did not improve. Ask GP before decisions that
    are his (use the select-an-option question form; GP prefers that). The build session cannot sign in
    to the live site: ask GP to confirm by eye.
@@ -1467,7 +1468,8 @@ prices, Cotton prices, Bring in prices, Rate tables, Mill rate card, Settings, P
    not seen the code uses the running app and reports what would trip up or mislead a buyer. Fix
    what it finds before, or straight after, merging. Eight rounds so far (two on the fixes of the sixth); each found real problems.
 8. The live server keeps its own rate master in `/home/rightprice-data`. New tables reach it only
-   through `masters.load()` (`_add_missing_tables`), which saves a dated copy first.
+   through `masters.load()` (`_add_missing_tables`), which saves a dated copy first. (So until 27 Nov 2026; since then
+   the rate master lives in the database as rate versions: see rule 8 of the current rules.)
 9. Report plainly: what was checked, what was not, and anything that did not improve.
 
 ### Sixth cold review: the negotiation brief (fixed 25 Nov, pull request 10)

@@ -63,7 +63,9 @@ naming the wrong database). A database that holds the data already copies nothin
 holds. `python store.py export <new folder>` writes the database out in those files' own form: a backup readable without
 RightPrice, and a folder another install can be begun from. The tables are in `db/` (numbered files, applied once at
 start); the full design for the later stages is `db/schema.sql`. The offline scripts (`pilot.py`, `calibrate.py`,
-`apply_proposals.py`, `refresh_groups.py`, `check_engine.py`) run without a database, on `data/Rate_Master.xlsx`.
+`calibrate_splits.py`, `rate_card.py`, `apply_proposals.py`, `refresh_groups.py`, `check_engine.py`), run without
+`DATABASE_URL`, read and change only `data/Rate_Master.xlsx` in the code folder, and say so in one line when they start;
+they never touch the live data (which is in the live database alone).
 
 To host it on Azure, follow [docs/AZURE_DEPLOY.md](docs/AZURE_DEPLOY.md). The environment variable
 `RIGHTPRICE_DATA` moves the data folder (imported price files, and the data files a first start copies in) to a folder
