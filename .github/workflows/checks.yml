@@ -69,7 +69,7 @@ jobs:
         run: python check_engine.py
       - name: Front end script parses
         if: ${{ matrix.engine }}
-        run: for f in web/rightcost.js web/access.js web/dated.js web/purchases.js web/library.js web/pages/*.js; do node --check "$f" || exit 1; done
+        run: for f in web/rightcost.js web/shell-base.js web/access.js web/dated.js web/purchases.js web/library.js web/pages/*.js; do node --check "$f" || exit 1; done
       - name: Server gives the engine's numbers on these stores; the move into each database changes nothing (this job's parts)
         run: python check_server.py
 
