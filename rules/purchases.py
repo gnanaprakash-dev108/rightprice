@@ -1814,7 +1814,7 @@ def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, f
     why = [("ZLOI lines left out (the pilot's figures included them)" if zl else "purchases since the pilot")] if (zl or len(regular) != r["PO lines"] or abs(metres - float(r["PO metres"] or 0)) >= 1e-6
                                                                               or price is None or abs(price - round(float(r["PO price Rs/m"] or 0), 2)) >= 0.005) else []
     if note["Route note"] and _costed_on(sel) != _costed_on(pilots):
-        why.append(note["Route note"] + " (GP's decision of 30 Nov 2026; the pilot costed it without printing): "
+        why.append(note["Route note"] + " (decided on 30 Nov 2026; the first test costed it without printing): "
                    + _differs(_costed_on(pilots), _costed_on(sel)))
     elif _costed_on(sel) != _costed_on(pilots):     # what differs, never why (its specification or the rate master's lists)
         why.append(("costed on choices that differ from the pilot's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
