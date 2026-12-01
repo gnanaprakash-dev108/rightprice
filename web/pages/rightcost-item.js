@@ -1,0 +1,279 @@
+/* Right cost: a fabric's page (detail page, its tabs, quick view), the negotiation tracker and the draft to the mill.
+   Split from web/rightcost.js on 1 Dec 2026, moved as it was. */
+"use strict";
+// ------------------------------------------------------------------ detail page and quick view
+// the Fab group's price range, for a fabric's page (its group's page and the price popup show the same): fetched once
+const groupRanges = {};
+function groupRangeCell(r) {
+  if (!r.fab_group || r.source !== "Purchase orders") return "";
+  const out = h("span", { class: "grange" }, "Working it out…"), g = r.fab_group;
+  const show = d => fill(out, !d ? "Could not be read" : d.enough ? `Rs ${n2(d.lower)} to Rs ${n2(d.upper)}: the median, Rs ${n2(d.median)}, ${pc(d.lo)} to ${pc(d.hi)} (${g}, the last 12 months)` + (d.one_mill ? "; one mill only: no cross-mill check" : "") : `Too few purchases in ${g} for a price range`);
+  if (g in groupRanges) { show(groupRanges[g]); return out; }
+  // the price popup's own reading (the code's history with its group), which Right cost may ask for
+  fetch("/api/purchases/history?code=" + encodeURIComponent(r.code)).then(x => x.ok ? x.json() : null).then(d => { groupRanges[g] = d && d.group ? Object.assign({}, d.group.range, { one_mill: (d.group.mills || []).filter(m => m.lines).length === 1 }) : null; show(groupRanges[g]); }).catch(() => show(null));
+  return out;
+}
+function fields(r) {
+  const fair = fairRs(r), po = r.source === "Purchase orders";
+  return [["Fabric code", r.code], ["Source", r.source],
+    // money first, as in the list: the price, should-cost, the gap, the verdict and both ranges
+    [po ? "Price paid Rs/m" : "Mill's quote Rs/m", po && r.price === null && (r.outliers || []).length ? "None: bought only on letters of intent (ZLOI; listed below)" : po && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
+    ["Should-cost Rs/m", n2(r.should)],
+    ["Against should-cost", r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""],
+    ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` + (belowRange(r) ? ". Below range: check the spec or the should-cost" : "") : "")],
+    ["Fab group price range", groupRangeCell(r)],
+    ["Is the tool sure", r.trust ? [r.trust.label].concat(r.trust.reasons || []).join(". ") : (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
+    [po ? "Paid against should-cost, Rs (total)" : "Quote against should-cost, Rs (total, not paid)", r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
+    ["Supplier", millButton(r)],
+    ["Fab group", r.fab_group ? h("span", {}, can("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { location.hash = "#group/" + encodeURIComponent(r.fab_group); } }, r.fab_group) : r.fab_group, `: ${r.fab_group_name || ""}`) : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""],
+    ["Description", r.description], ["Route", r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
+    ["Finish", r.finish], ["Pattern", r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
+    ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""],
+    ["Duplicate of", r.duplicate_of || ""], ["Order size", r.qty_band && r.qty_band !== "Not applied" ? `${RP.kit.sizeLabel(r.order_size || "")} (not used: quantity is charged by the band below)` : RP.kit.sizeLabel(r.order_size || "")], ["Quantity band (mill rate card)", r.qty_band && r.qty_band !== "Not applied" ? r.qty_band : "None (quantity charged by the order size)"], ["Placeholder rates used", r.placeholders || "None"], ["Kept aside as a fair test", val(r, "held_back")],
+    ["Added on", r.added || ""], ["Not costed because", (r.problems || []).join("; ")],
+    ["Worked out again", r.worked_out_again ? r.worked_out_again.charAt(0).toUpperCase() + r.worked_out_again.slice(1) : ""], ["Letters of intent (ZLOI)", (r.outliers || []).length ? `${n0(r.outliers.length)}, left out of every figure (listed below)` : ""]].filter(([, v]) => v !== "" && v !== null && v !== undefined);
+}
+function quickView(r) {
+  document.querySelectorAll(".side").forEach(e => e.remove());
+  const p = h("aside", { class: "side", "aria-label": "Quick view" }, h("div", { style: "display:flex;justify-content:space-between;align-items:center" }, h("h2", {}, r.code), ib("x", "Close", () => p.remove())),
+    h("div", { style: "color:var(--text2);font-size:12px" }, r.description || ""), h("dl", { class: "kv" }, fields(r).map(([k, v]) => [h("dt", {}, k), h("dd", {}, v instanceof Node ? v : String(v))])),
+    h("div", { style: "margin-top:14px;display:flex;gap:8px" }, h("button", { type: "button", class: "btn fill", onclick: () => { p.remove(); openDetail(r); } }, "Open"), h("button", { type: "button", class: "btn line", onclick: () => openCostPopup(r) }, "Open in Create cost")));
+  document.body.append(p);
+}
+// the tab a fabric was left on, so a reload or Back returns to it (this browser tab only)
+function tabMemo(key, tab) {
+  try { const m = JSON.parse(sessionStorage.getItem("rc-tabs") || "{}"); if (tab === undefined) return m[key]; m[key] = tab; sessionStorage.setItem("rc-tabs", JSON.stringify(m)); } catch (e) { /* no memory */ }
+}
+function openDetail(r) {
+  closeLayers(); state.library = null; state.frame = null;
+  state.detail = { key: keyOf(r), tab: "item", editing: false }; tabMemo(keyOf(r), "item");
+  if (decodeURIComponent(location.hash.slice(1)) !== "item/" + keyOf(r)) { location.hash = "#item/" + encodeURIComponent(keyOf(r)); return; }
+  state.recent = [{ key: keyOf(r), code: r.code, at: new Date().toISOString() }, ...state.recent.filter(v => v.key !== keyOf(r))].slice(0, 12); store.set("recent", state.recent);
+  scrollTo(0, 0); render();
+}
+function renderDetail(main) {
+  const r = state.rows.find(x => keyOf(x) === state.detail.key);
+  if (!r) { if (!state.rows.length) return fill(main, state.loadError ? loadFailed() : RP.kit.skeleton("page")); location.hash = "#rightcost"; return; }          // a fabric's link opened first: its outline while the costings come
+  const d = state.detail, k = keyOf(r);
+  const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", h("button", { type: "button", onclick: () => { location.hash = "#rightcost"; } }, CONFIG.appName), "\u00A0\u203A\u00A0", h("span", {}, r.code));
+  const ib = (icon, label, run) => { const b = ibIcon(icon, label, run); b.append(h("span", { class: "lbl2" }, label)); return b; };      // words beside the icons on a touch screen
+  const headIcons = h("div", { class: "dicons" }, ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
+    ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
+    ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
+  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null), headIcons);
+  const tabs = h("div", { class: "tabs dtabs", role: "tablist" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(d.tab === t), class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
+  let content;
+  if (d.tab === "item") {
+    const edit = state.edits[k] || {};
+    const statusIn = h("select", { id: "f-status", disabled: !d.editing || null }, STATUS.map(o => h("option", {}, o))); statusIn.value = edit.status || "Not started";
+    const remIn = h("input", { id: "f-remarks", type: "text", value: edit.remarks || "", disabled: !d.editing || null });
+    content = [h("div", { style: "margin-top:12px;display:flex;gap:8px" }, d.editing ? [h("button", { type: "button", class: "btn fill", onclick: async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } } }, "Save"), h("button", { type: "button", class: "btn", onclick: () => { d.editing = false; render(); } }, "Discard")] : can("do:record_steps") ? h("button", { type: "button", class: "btn line", onclick: () => { d.editing = true; render(); } }, "Edit status and remarks") : null),
+      h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
+      h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
+      typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
+  } else if (d.tab === "costing") {
+    if (r.buckets) content = costingTab(r);
+    else if (r.problems && r.problems.length) content = h("div", { class: "empty" }, "Not costed yet: " + r.problems.join("; ") + ".", h("div", { style: "margin-top:10px" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost")));
+    else { content = h("div", { class: "buckets" }, "Working it out…"); liveCosting(r, content); }
+  } else if (d.tab === "negotiation") {
+    const brief = h("div", { class: "brief" }, "Working it out\u2026"), slot = h("div", {}, trackerCard(r));
+    const al = r.source === "Fabric list" ? (state.alerts.all || {})[r.id] : null;
+    const flagged = al ? h("div", { class: "brief flagged" }, h("h3", { style: "margin:0 0 6px;font-size:15px" }, "Flagged on this quote" + (al.state === "seen" ? " (marked seen)" : al.state === "agreed" ? " (agreed since)" : "")),
+      h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, ((state.alerts.kinds || {})[f.kind] || f.kind) + ": "), f.text))),
+      !can("do:mark_seen") ? null : al.state === "live" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id]) }, "Mark seen (for everyone)") : al.state === "seen" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id], true) }, "Bring the alert back") : null) : null;
+    const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
+    content = [flagged, brief, slot];
+  } else {
+    // this browser's own record of a status or remarks change, only from before they were kept on the server (each later
+    // change is in the server's record, and is marked so in the browser's log, so it is never shown twice)
+    const movedAt = (store.get("edits-moved", null) || {}).at || "9999";
+    const mine = state.log.filter(x => !x.server && x.text.startsWith(r.code + ": status") && x.at < movedAt).map(x => ({ at: x.at, text: x.text.slice(r.code.length + 2) + " (kept in this browser only, before status and remarks were kept on the server)" }));
+    const kept = (state.itemLog || {})[k];
+    if (kept === undefined) loadItemLog(k);
+    const changes = (kept || []).map(e => ({ at: e.at, text: `Status ${e.status || "Not started"}${e.remarks ? `, remarks “${e.remarks}”` : ", no remarks"} (${e.by || "not signed in"})${e.how && e.how !== "typed" ? ` – ${e.how}` : ""}` }));
+    const ng = state.negos[k] || {}, who = x => x ? ` (${x})` : "", stepText = e => `${e.kind} Rs ${n2(e.price)}, dated ${dayOf(e.date)}${e.note ? ` \u2013 ${e.note}` : ""}`;
+    const steps = [...(ng.events || []).map(e => ({ at: e.at, text: `Negotiation step recorded${who(e.by)}: ${stepText(e)}` })),
+      ...(ng.removed || []).flatMap(e => [{ at: e.at, text: `Negotiation step recorded${who(e.by)}, since removed: ${stepText(e)}` }, { at: e.removed_at, text: `Negotiation step removed${who(e.removed_by)}: ${stepText(e)}` }])];
+    const all = [...mine, ...changes, ...steps].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    content = h("div", { class: "log" }, all.length ? all.map(x => h("div", {}, `${whenOf(x.at)} · ${x.text}`)) : h("div", { class: "empty" }, !kept ? "Loading\u2026" : "Nothing recorded yet: no negotiation steps (recorded or removed), and no change of status or remarks."));
+  }
+  fill(main, crumbs, head, tabs, content);
+  renderSelbar();
+}
+function costingTab(r, when) {
+  const b = r.buckets, top = Math.max(...Object.values(b).map(v => Math.abs(v || 0)), 1);
+  return h("div", { class: "buckets" }, Object.entries(b).map(([name, v]) => h("div", { class: "bk" }, h("span", {}, name), h("div", {}, h("div", { class: "b", style: { width: Math.abs(v || 0) / top * 100 + "%" } })), h("span", { style: "text-align:right" }, n2(v)), h("span", { style: "text-align:right;color:var(--text2)" }, r.should ? (100 * (v || 0) / r.should).toFixed(1).replace("-", "\u2212") + "%" : ""))),
+    h("div", { class: "bk tot" }, h("span", {}, "Should-cost"), h("span"), h("span", { style: "text-align:right" }, n2(r.should)), h("span", { style: "text-align:right" }, "100%")),
+    r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
+    h("p", { style: "color:var(--text2);font-size:11px" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. Create cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
+    when !== "today" && r.rates ? h("p", { class: "rates-note", style: "color:var(--text2);font-size:11px" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
+    h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost"));
+}
+async function liveCosting(r, box) {
+  // a fabric-list row is costed on today's rates, as the list does
+  try {
+    const res = await (await fetch("/api/cost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r.choices) })).json();
+    const b = Object.fromEntries(res.buckets.map(x => [x.name, x.amount]));
+    fill(box, costingTab(Object.assign({}, r, { buckets: b, should: res.total_per_m }), "today"));
+  } catch (e) { box.textContent = "Could not cost it: " + e.message; }
+}
+async function negotiationTab(r, box) {
+  if (r.problems && r.problems.length) { box.textContent = "Not costed yet: " + r.problems.join("; ") + ". Open it in Create cost to finish it."; return; }
+  // the price the brief judges: the agreed price or the mill's latest in the tracker, else the price on the row
+  const ng = negoOf(keyOf(r)), s_ = ng && ng.summary, tracked = s_ ? (s_.status === "Agreed" ? s_.agreed : s_.latest) : null, price = tracked ?? r.price;
+  if (!r.choices || !price) { box.textContent = "No price on this row and no mill price in the tracker yet, so there is nothing to judge."; return; }
+  const what = tracked === null ? "the price" : s_.status === "Agreed" ? "the agreed price" : "the mill's latest price";
+  try {
+    // stage 5: a purchase order is judged on the yarn rates of its order month (GP's decision), a quote on today's
+    const onMonth = r.source === "Purchase orders" && r.rates && r.rates.month ? { _rates_on: r.rates.month } : {};
+    const res = await (await fetch("/api/cost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({}, r.choices, { "Quoted price (Rs/m)": price }, r.metres ? { "Order quantity (m)": r.metres } : {}, onMonth)) })).json();
+    const ratesWords = res.rates_of && res.rates_of.month ? (res.rates_of.dated ? `On the yarn rates of ${res.rates_of.label} (the order month) and today's other rates` : `On today's rates (there is no dated yarn rate for the order month, ${res.rates_of.label})`) : "On today's rates";
+    if (res.total_per_m) briefShould[keyOf(r)] = res.total_per_m;
+    const b = res.brief; if (!b) { box.textContent = "No brief: the price is not usable."; return; }
+    const label = { push: ["Push", "#E5484D"], fair: ["Fair", "#2E9E5B"], below: ["Below", "#3D8BFD"], ask: ["Ask for the break-up", "#B98900"] }[b.stance];
+    const done = s_ && s_.status === "Agreed";
+    fill(box, h("div", {}, h("span", { class: "st", style: { background: label[1] + "22", color: label[1] } }, b.implausible ? "Check the quote first" : done ? { push: "Agreed above the range against should-cost", fair: "Agreed in the range against should-cost", below: "Agreed below the range against should-cost", ask: "Agreed; the tool is unsure of this fabric" }[b.stance] : label[0]),
+        ` ${ratesWords} the should-cost is Rs ${n2(b.should)}; ${what} is Rs ${n2(b.quote)}, Rs ${n2(Math.abs(b.gap))} ${b.gap >= 0 ? "above" : "below"}.`,
+        tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? ` (The ${r.source === "Purchase orders" ? "purchase order" : "fabric list"} has Rs ${n2(r.price)}; this brief follows the tracker below.)` : ""),
+      h("ul", {}, h("li", {}, `Range against should-cost for this fabric: Rs ${n2(b.lower)} to Rs ${n2(b.settle_up_to)} (${b.band.why}).`), b.stance === "push" && !done ? h("li", {}, s_ && s_.counter !== null ? `You have countered at Rs ${n2(s_.counter)}` + (s_.counter <= b.settle_up_to ? `: do not open above it. Aim for Rs ${n2(s_.counter)} to Rs ${n2(b.settle_up_to)}, the top of the range against should-cost.` : `, which is above the top of the range against should-cost (Rs ${n2(b.settle_up_to)}).`) : `Open at Rs ${n2(b.open_at)}; aim for Rs ${n2(b.settle_up_to)}.`) : null,
+        b.weak.length ? h("li", {}, "Why no target: " + b.weak.join("; ") + ".") : null, (b.caveats || []).map(c => h("li", {}, c)),
+        b.at_stake !== null && b.quantity ? h("li", {}, `On ${n0(b.quantity)} m that is Rs ${n0(Math.abs(b.at_stake))} ${b.gap >= 0 ? "above" : "below"} should-cost.`) : null),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? "Open in Create cost (on the row's own price)" : "Full brief in Create cost"),
+        r.supplier && !done && can("do:draft") ? h("button", { type: "button", class: "btn line", onclick: () => draftDialog({ type: "fabric", key: keyOf(r) }, r.supplier, r.mill) }, "Draft a message to the mill") : null));
+  } catch (e) { box.textContent = "Could not work it out: " + e.message; }
+}
+
+// ------------------------------------------------------------------ negotiation tracker
+/* Each step with the mill, in order: its quote, our counter, a revised quote, the agreed price. What was
+   won is the first quote less the agreed price, times the metres. Kept on the server for everyone. */
+const briefShould = {}, drafts = {};
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+// "3 Sep 2026": the month written the same way everywhere (the browser's en-IN writes "Sept"; the server writes "Sep")
+const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "30 Nov 2026 at 06:13", as the app writes a time: the server's times as they are kept (its own clock), a browser's (UTC, "Z") in local time
+const whenOf = iso => { const t = String(iso || ""); if (/(Z|[+-]\d\d:\d\d)$/.test(t)) { const d = new Date(t); if (!isNaN(d)) return `${d.getDate()} ${MONTHS3[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; } return t.length >= 16 ? `${dayOf(t)} at ${t.slice(11, 16)}` : dayOf(t); };
+const dayTime = whenOf;          // package D's name for it
+const dayOf = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${+m[3]} ${MONTHS3[+m[2] - 1]} ${m[1]}` : String(iso || ""); };
+function negoWords(rec, should) {
+  const s_ = rec.summary, ref = s_.status === "Agreed" ? s_.agreed : s_.latest, out = [];
+  let head = s_.status === "Agreed" ? `Agreed at Rs ${n2(s_.agreed)}` : s_.latest !== null ? `Open: the mill is at Rs ${n2(s_.latest)}` + (s_.counter !== null ? `, our counter Rs ${n2(s_.counter)}` : "")
+    : `Open: our counter is Rs ${n2(s_.counter)}; no mill quote recorded yet`;
+  if (s_.reopened !== null && s_.reopened !== undefined) head += ` (open again after an agreement at Rs ${n2(s_.reopened)})`;
+  if (s_.won_per_m !== null && (s_.status === "Agreed" || s_.won_per_m !== 0)) {
+    const d = s_.won_per_m, money = s_.status === "Agreed" && s_.warnings.length ? " (no rupee total, and not counted as won, until the step flagged below is put right)" : s_.won === null ? " (no metres on this fabric, so no rupee total)"
+      : d === 0 ? "" : s_.status === "Agreed" ? ` (Rs ${n0(Math.abs(s_.won))} ${d > 0 ? "saved" : "more"} on ${n0(rec.metres)} m${d > 0 ? "" : ": a loss"})` : ` (Rs ${n0(Math.abs(s_.won))} ${d > 0 ? "less" : "more"} on ${n0(rec.metres)} m if agreed there)`;
+    out.push(d === 0 ? `the same as the first quote of Rs ${n2(s_.first)}` : `Rs ${n2(Math.abs(d))} a metre ${d > 0 ? "below" : "above"} the first quote of Rs ${n2(s_.first)}${money}`);
+
+  }
+  if (s_.status === "Agreed" && s_.first === null) out.push("no mill quote is recorded, so nothing is counted as won: record the mill's first quote, with its date");
+  if (ref !== null && should) { const g = ref - should, w = s_.status === "Agreed" ? "the agreed price is" : "the mill's price is"; out.push(Math.abs(g) < 0.005 ? `${w} today's should-cost of Rs ${n2(should)}` : `${w} Rs ${n2(Math.abs(g))} a metre ${g > 0 ? "above" : "below"} today's should-cost of Rs ${n2(should)}`); }
+  return [head, out];
+}
+function trackerCard(r) {
+  const k = keyOf(r), rec = negoOf(k), s_ = rec && rec.summary, should = briefShould[k] || r.should;
+  const box = h("div", { class: "brief tracker" });
+  const steps = rec ? rec.events : [];           // in the server's order: by date, the agreed price last on its day
+  const lastKind = steps.length ? steps[steps.length - 1].kind : null, dr = drafts[k] || {};
+  const kind = h("select", { "aria-label": "What happened" }, state.negoKinds.map(x => h("option", {}, x)));
+  kind.value = dr.kind || (!lastKind ? "Mill's quote" : lastKind === "Our counter" || lastKind === "Agreed" ? "Mill's revised quote" : "Our counter");
+  const minDay = (() => { const d = new Date(); d.setDate(d.getDate() - 730); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); })();
+  const price = h("input", { type: "number", step: "0.01", min: "0", inputmode: "decimal", placeholder: "Rs per metre", "aria-label": "Price, Rs per metre", value: dr.price ?? (!rec && r.price ? r.price : "") });
+  const date = RP.kit.dateBox({ value: dr.date || today(), max: today(), min: minDay, label: "Date (dd/mm/yyyy)" });          // dd/mm/yyyy whatever the browser's language
+  const note = h("input", { type: "text", maxlength: "500", placeholder: "Note (optional): what was said", "aria-label": "Note", value: dr.note || "" });
+  const msg = h("p", { class: "formmsg", role: "alert", hidden: true }), say = t => { msg.textContent = t; msg.hidden = !t; };
+  const asked = { stamp: null, at: 0 }; let busy = false;
+  const btn = h("button", { type: "button", class: "btn fill" }, "Record");
+  const keep = () => { drafts[k] = { kind: kind.value, price: price.value, date: date.value, note: note.value }; };
+  [kind, price, date, note].forEach(el => { el.addEventListener("input", keep); el.addEventListener("change", keep); });
+  const add = async () => {
+    const p = Number(price.value);
+    if (!price.value || !(p > 0)) { say("Type the price in rupees per metre."); price.focus(); return; }
+    if (!date.value) { say(date.typed ? "Type the date as dd/mm/yyyy (23/11/2026), or choose it on the calendar." : "Choose the date."); date.focus(); return; }
+    if (date.value > today()) { say("The date is in the future."); date.focus(); return; }
+    if (date.value < minDay) { say(`The date is ${dayOf(date.value)}, more than two years ago: check the year.`); date.focus(); return; }
+    if (p < 1 || p > 50000) { say("A price per metre is between Rs 1 and Rs 50,000: check what was typed."); price.focus(); return; }
+    // a figure that looks mistyped is asked about once: against the should-cost (or the row's price), and against the first quote
+    const base = should || r.price, first = s_ && s_.first;
+    const odd = base && (p > 1.5 * base || p < 0.67 * base) ? `${should ? "the should-cost" : "the price on the row"} of Rs ${n2(base)}` : first && (p > 1.25 * first || p < 0.75 * first) ? `the mill's first quote of Rs ${n2(first)}` : null;
+    const stamp = `${kind.value}|${price.value}`;
+    if (odd && (asked.stamp !== stamp || Date.now() - asked.at < 700)) { if (asked.stamp !== stamp) { asked.stamp = stamp; asked.at = Date.now(); } say(`Rs ${n2(p)} is a long way from ${odd}. If it is right, press Record again.`); price.focus(); return; }
+    if (busy) return; busy = true; btn.disabled = true; say("");
+    try {
+      const res = await fetch("/api/negotiations/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        key: k, kind: kind.value, price: price.value, date: date.value, note: note.value, code: r.code, supplier: r.supplier, description: r.description, source: r.source, metres: r.metres, should, row_price: r.price, seen: steps.length }) });
+      if (res.status === 409) { const t = (await res.json()).detail; await loadNegos(true); toast(t, false); return; }
+      if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+      state.negos[k] = await res.json(); delete drafts[k]; if (state.detail) state.detail.further = false; toast("Recorded"); render(); loadAlerts();
+    } catch (e) { say(e.message); toast(e.message, false); } finally { busy = false; btn.disabled = false; }
+  };
+  const words = rec ? negoWords(rec, should) : null;
+  const other = r.duplicate_of ? state.rows.find(x => x.source === r.source && x.code === r.duplicate_of && !x.duplicate_of) : null, otherN = other && negoOf(keyOf(other));
+  fill(box, h("h3", { style: "margin:0 0 6px;font-size:15px" }, "Where it stands with the mill"),
+    !rec && r.duplicate_of ? null : !rec ? h("p", { style: "margin:4px 0 10px;color:var(--text2)" }, "Nothing recorded yet. Record the mill's quote, then each counter and revision, and the agreed price.")
+      : h("p", { style: "margin:4px 0 10px" }, h("b", { class: s_.status === "Agreed" && s_.won_per_m < 0 ? "loss" : null }, words[0]), words[1].map(w => " · " + w)),
+    rec && s_.warnings.length ? h("ul", { class: "warns" }, s_.warnings.map(w => h("li", {}, w))) : null,
+    steps.length ? h("table", { class: "steps" }, h("tbody", {}, steps.map(e => h("tr", {}, h("td", { class: "d" }, dayOf(e.date)), h("td", { class: "k" }, e.kind), h("td", { class: "n" }, "Rs " + n2(e.price)),
+      h("td", { class: "note" }, e.note || ""),
+      !can("do:record_steps") ? null : h("td", { class: "x" }, h("button", { type: "button", class: "btn rm", "aria-label": `Remove this step: ${e.kind} Rs ${n2(e.price)}`, title: "Remove this step", onclick: async ev => { const b = ev.currentTarget; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure?"; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Remove"; } }, 4000); return; }
+        try { const res = await fetch("/api/negotiations/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, id: e.id }) }); if (!res.ok) throw new Error((await res.json()).detail || res.statusText); toast("Removed (the Log tab keeps a record)"); } catch (err) { toast(err.message, false); }
+        await loadNegos(true); loadAlerts(); } }, "Remove")))))) : null,
+    r.duplicate_of && !rec ? h("p", { style: "margin:4px 0 0" }, `This row repeats the order of ${r.duplicate_of}, so its negotiation is kept there and the order is counted once. `,
+        otherN ? h("b", {}, `On ${r.duplicate_of}: ${val(other, "nego")}. `) : `Nothing is recorded on ${r.duplicate_of} yet. `, other ? h("button", { type: "button", class: "code", onclick: () => { openDetail(other); state.detail.tab = "negotiation"; tabMemo(keyOf(other), "negotiation"); } }, `Open ${r.duplicate_of}`) : null)
+      : !can("do:record_steps") ? h("p", { style: "margin:4px 0 0;color:var(--text2)" }, `Your role (${RPA.me.role}) may look at the steps but not record them.`)
+      : s_ && s_.status === "Agreed" && !(state.detail && state.detail.further) && !drafts[k] ? h("div", {}, h("button", { type: "button", class: "btn line", onclick: () => { state.detail.further = true; render(); } }, "The price was reopened: record a further step"))
+      : [h("div", { class: "stepform" }, kind, price, date, note, btn), msg],
+    r.duplicate_of && rec ? h("p", { style: "margin:8px 0 0;font-size:12px" }, `This row repeats the order of ${r.duplicate_of}: it is not counted in what was won. Keep the steps on ${r.duplicate_of}.`) : null,
+    h("p", { style: "margin:8px 0 0;font-size:12px;color:var(--text2)" }, "Kept on the server: everyone using RightPrice sees the same steps (this page looks for new ones every half minute). Steps run in date order; on one day the agreed price comes last. What was won is the mill's first quote less the agreed price, times the metres; a fabric with a step to check is not counted until it is put right."));
+  btn.addEventListener("click", add);
+  [price, note].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") add(); }));
+  return box;
+}
+/* The steps are shared, so another person (or another tab) may have added one: read them again when the
+   Negotiation tab or the list opens and when the window is looked at again. Only a change redraws the page. */
+// ------------------------------------------------------------------ a draft to the mill: e-mail and WhatsApp, edited and copied here, never sent
+/* scope: {type: "fabric", key} | {type: "rows", keys} | {type: "supplier", mill}. Each press of Draft writes a fresh one. */
+function draftDialog(scope, title, millKey) {
+  const me = store.get("draftMe", { writer: "", contact: {} }), millId = millKey || scope.mill || title;
+  const ask = h("select", { "aria-label": "What to ask for" }, [["both", "The break-up and a revised price"], ["breakup", "The cost break-up only"], ["price", "A revised price"]].map(([v, l]) => h("option", { value: v }, l)));
+  const writer = h("input", { type: "text", maxlength: "60", placeholder: "Your name, as you sign", value: me.writer || "", "aria-label": "Your name" });
+  const contact = h("input", { type: "text", maxlength: "60", placeholder: "Who it goes to at the mill", value: (me.contact || {})[millId] || "", "aria-label": "Contact at the mill" });
+  const out = h("div", { class: "draftout" }), go = h("button", { type: "button", class: "btn fill" }, "Write the draft");
+  let dirty = false, armed = false;
+  const copy = (el, what) => h("button", { type: "button", class: "btn line", onclick: async () => {
+    try { await navigator.clipboard.writeText(el.value); } catch (e) { el.select(); document.execCommand("copy"); }
+    const left = (el.value.match(/\[(Name|Your name)\]/g) || []).length;
+    toast(left ? `${what} copied, but it still has ${left === 1 ? "a blank" : "blanks"} to fill: ${[...new Set(el.value.match(/\[(Name|Your name)\]/g))].join(", ")}` : what + " copied", !left); } }, "Copy " + what.toLowerCase());
+  const run = async () => {
+    if (dirty && !armed) { armed = true; go.textContent = "Your edits will be replaced: press again"; setTimeout(() => { if (armed) { armed = false; go.textContent = "Write another"; } }, 5000); return; }
+    armed = false; dirty = false;
+    store.set("draftMe", { writer: writer.value, contact: Object.assign({}, me.contact, { [millId]: contact.value }) });
+    go.disabled = true; go.textContent = "Writing…"; fill(out, h("p", { class: "muted" }, "Writing a fresh draft: this can take up to half a minute."));
+    try {
+      const res = await fetch("/api/draft", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope, ask: ask.value, writer: writer.value, contact: contact.value }) });
+      const d = await res.json(); if (!res.ok) throw new Error(d.detail || res.statusText);
+      const subj = h("input", { type: "text", value: d.subject, "aria-label": "Subject" }), mail = h("textarea", { rows: "12", "aria-label": "E-mail" }), wa = h("textarea", { rows: "4", "aria-label": "WhatsApp message" });
+      mail.value = d.email; wa.value = d.whatsapp;
+      [subj, mail, wa].forEach(el => el.addEventListener("input", () => { dirty = true; if (armed) { armed = false; go.textContent = "Write another"; } }));
+      fill(out, h("p", { class: "draftnote" + (d.source === "claude" ? "" : " warn") }, d.note),
+        h("p", { class: "muted" }, `To ${d.mill}, about ${d.fabrics.join(", ")}.`,
+          d.left_out.length ? ` Left for a second message (one stays readable with at most 12 fabrics): ${d.left_out.length > 12 ? d.left_out.length + " more fabrics; tick the ones you want in Right cost and draft on those" : d.left_out.join(", ")}.` : "",
+          d.skipped.length ? " Not in this message: " + d.skipped.map(x => `${x.code} (${x.why})`).join("; ") + "." : ""),
+        d.adjusted.length ? h("p", { class: "muted" }, "What is asked differs by fabric: " + d.adjusted.join("; ") + ".") : null,
+        h("label", {}, "Subject", subj), h("label", {}, "E-mail, for the mill (edit it here before copying)", mail), h("div", { class: "acts2" }, copy(mail, "E-mail"), copy(subj, "Subject")),
+        h("label", {}, "WhatsApp, for the mill", wa), h("div", { class: "acts2" }, copy(wa, "WhatsApp")),
+        h("div", { class: "mynotes" }, h("b", {}, "Your notes, not for the mill"), h("p", { class: "muted", style: "margin:2px 0 6px" }, "The working behind this message. It is never copied. It may name figures you would not show a mill (the top of your range, your counter)."),
+          h("ul", {}, d.notes.map(pt => h("li", {}, pt)))));
+      go.textContent = d.source === "claude" ? "Write another (a fresh draft)" : "Fill the template again";
+    } catch (e) { fill(out, h("p", { class: "draftnote warn" }, e.message)); go.textContent = "Write the draft"; }
+    go.disabled = false;
+  };
+  go.addEventListener("click", run);
+  ask.addEventListener("change", () => { if (out.firstChild) go.textContent = "Write it again for this choice"; });
+  [writer, contact].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") run(); }));
+  const s = dialog("Draft a message to " + title, h("div", { class: "draftbox" },
+    h("p", { class: "muted" }, "An e-mail and a WhatsApp-length message asking the mill for the break-up or a better price, with the figures of the fabrics chosen and nothing else. You edit and copy it; RightPrice sends nothing. Closing this window discards the draft."),
+    h("div", { class: "draftform" }, ask, writer, contact, go), out),
+    [h("button", { type: "button", class: "btn", onclick: () => s.remove() }, "Close")]);
+  s.querySelector(".dialog").classList.add("wide");
+}
+
