@@ -10,14 +10,15 @@ helps a fabric buyer walk into a meeting with a mill better prepared. The owner 
 
 ### GitHub's checks side by side (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-ci; GP approved)
 
-The one "checks" job took about 43 min (check_server.py ~29, check_browser.py ~20, one after the other). Now five jobs run
-side by side, and the job named `checks` waits for them and passes only if all five passed (still the check a merge waits
+The one "checks" job took about 43 min (check_server.py ~29, check_browser.py ~20, one after the other). Now nine jobs run
+side by side, and the job named `checks` waits for them and passes only if all nine passed (still the check a merge waits
 for); a newer push to a branch cancels the run it replaces. No check was removed and none changed what it checks.
-- **Server on files and SQLite** (with check_engine.py and `node --check`): `RIGHTPRICE_CHECK_STORES=files,sqlite`.
-  **Server on PostgreSQL**: `RIGHTPRICE_CHECK_STORES=postgres`, `RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1`, the postgres service.
-  Each leg runs every part for its stores (`RIGHTPRICE_CHECK_PARTS`: suite, access, assistant, move, layer; default all):
-  the move is proved into SQLite in one and into PostgreSQL in the other (each with its export and guards). Neither set:
-  everything, as before. When the files and SQLite are dropped, the PostgreSQL leg is all that is left.
+- **Server, six jobs** (one matrix): `RIGHTPRICE_CHECK_STORES` files,sqlite or postgres, times `RIGHTPRICE_CHECK_PARTS`
+  suite | assistant | access,move,layer (check_engine.py and `node --check` with the files,sqlite access job). The parts
+  are independent: each runs in its own process on its own data folder and its own database (the move builds its own
+  folder), so they need nothing from each other. The move is proved into SQLite in one job and into PostgreSQL in another
+  (each with its export and guards). The postgres jobs keep `RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1`. Neither setting given:
+  everything, as before. When the files and SQLite are dropped, the three postgres jobs are all that is left.
 - **Browser, three shards** (`RIGHTPRICE_CHECK_SHARD=i/3`): sections shared out by measured time (`SECTIONS` in
   check_browser.py): 3 | 1, 1b, 1c, 2 | phones, package_e. Each shard loads the purchase file and the Fab library first
   (~90 s). Section 3 without section 2 sends section 2's mill sheet and cost sheets through the API first (their quote alert

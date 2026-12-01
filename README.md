@@ -61,9 +61,10 @@ RIGHTPRICE_CHECK_PARTS=suite python check_server.py               # parts: suite
 RIGHTPRICE_CHECK_SHARD=1/3 python check_browser.py                # the first of three shares of the browser checks (2/3, 3/3)
 ```
 
-On GitHub (`.github/workflows/checks.yml`) five jobs run side by side: the engine, the front end's scripts and the server
-on the files and SQLite; the server on PostgreSQL; the browser checks in three shards. The job named `checks` waits for
-them and passes only if all five passed; it is the check a merge waits for. A newer push to the same branch cancels the
+On GitHub (`.github/workflows/checks.yml`) nine jobs run side by side: the server in six (the files and SQLite, then
+PostgreSQL, each split into `suite`, `assistant`, and `access,move,layer`; the engine and the front end's scripts run
+with the first `access,move,layer` job) and the browser checks in three shards. The job named `checks` waits for them and
+passes only if all nine passed; it is the check a merge waits for. A newer push to the same branch cancels the
 run it replaces.
 
 ## Users and roles
