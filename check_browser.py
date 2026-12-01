@@ -651,6 +651,62 @@ def phones_and_offline(browser, p, app, rich, check):
     check("Offline: on a first visit with no connection the page says \"You're offline\", never that the database is slow",
           "You're offline" in said and "database" not in said, said[:120])
     ctx.close()
+    signed_out(browser, p, app, check)
+
+
+def signed_out(browser, p, app, check):
+    """Azure's sign-in lapsing (the owner's iPhone, 30 Nov 2026): an /api/ address opened as a page goes to the app, never
+    raw JSON; with the app open, Azure's redirect answering its requests shows "Your sign-in has ended" with Sign in
+    (never "You're offline" from the kept answers, nor "Unexpected end of JSON input"), with the service worker and
+    without; and back from signing in at "/", the page the person was on opens again."""
+    conf = dict(p.devices["iPhone 13"]); conf.pop("default_browser_type", None)
+    lapsed = lambda r: r.fulfill(status=302, headers={"Location": "https://login.microsoftonline.invalid/authorize"})
+    for sw in ("allow", "block"):
+        ctx = browser.new_context(**conf, service_workers=sw); page = ctx.new_page(); errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(f"{app.base}/api/store"); page.wait_for_timeout(1500)
+        landed = page.url
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".cards .card, .crows .crow", timeout=60000)
+        if sw == "allow":
+            page.wait_for_function("() => !!navigator.serviceWorker.controller", timeout=60000)
+            page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pg .btn >> text=Edit", timeout=30000)    # kept by the worker
+            page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card, .crows .crow", timeout=30000)
+        ctx.route("**/api/**", lapsed)
+        page.evaluate("location.hash = '#yarn'"); page.wait_for_timeout(3000)
+        page.evaluate("location.hash = '#rightcost/all'"); page.wait_for_timeout(2500)
+        page.evaluate("location.hash = '#users'"); page.wait_for_timeout(2500)
+        line = page.evaluate("(() => { const b = document.querySelector('#offline'); return b && !b.hidden ? b.innerText : ''; })()")
+        # the bar sits above the phone's bottom tab bar (package E), not over it
+        above = page.evaluate("(() => { const o = document.querySelector('#offline').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect(); return o.bottom <= r.top + 1; })()")
+        text = page.inner_text("body")
+        # a page whose data the lapsed sign-in stopped: the shared state says so with Sign in, not "could not be loaded"
+        page.evaluate("RP.state.meta = null; location.hash = '#cotton'"); page.wait_for_timeout(2500)
+        state_ = page.inner_text(".main")
+        ctx.unroute("**/api/**", lapsed)
+        back = ""
+        if sw == "block":
+            # Sign in reloads the page; Azure's sign-in page then comes back to "/" with no '#': the page opens again
+            state = {"n": 0}
+
+            def sign_in(r):
+                if r.request.is_navigation_request() and not state["n"]:
+                    state["n"] = 1
+                    return r.fulfill(status=200, content_type="text/html", body=f'<a id="signed-in" href="{app.base}/">Continue</a>')
+                return r.continue_()
+            ctx.route(f"{app.base}/**", sign_in)
+            page.locator("#offline button", has_text="Sign in").click()
+            page.wait_for_selector("#signed-in", timeout=30000); page.click("#signed-in")
+            page.wait_for_function("() => !document.querySelector('.boot')", timeout=60000); page.wait_for_timeout(1500)
+            back = page.url
+        check(f"Signed out ({'service worker' if sw == 'allow' else 'no service worker'}): an /api/ address opened as a page goes to the app; "
+              "the app's requests answered by Azure's sign-in say \"Your sign-in has ended\" with Sign in, never offline or a JSON error"
+              + ("; back from signing in, the page the person was on opens again" if sw == "block" else ""),
+              landed.rstrip("/") == app.base.rstrip("/") and "Your sign-in has ended" in line and "Sign in" in line and above
+              and "Your sign-in has ended" in state_ and "could not be loaded" not in state_
+              and "offline" not in line and "Unexpected end of JSON" not in text and "could not be loaded" not in text
+              and '"store"' not in text and not errors and (sw == "allow" or back.endswith("/#cotton")),
+              f"landed {landed} line {line!r} above {above} page {state_[:120]!r} back {back} errors {errors[:2]} text {text[:160]!r}")
+        ctx.close()
 
 
 def package_e(browser, p, app, check):
