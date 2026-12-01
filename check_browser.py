@@ -989,6 +989,38 @@ def package_e(browser, p, app, check):
           f"{down} recovered {recovered} waits {waits}")
     page.context.close()
 
+    # 3d. the combined review of 1 Dec 2026: an unsure compact row says why (no tooltips on a phone) and its verdict is whole;
+    # the Account sheet on a phone on its side reaches everything up and down, each heading with its links
+    for dev in ("iPhone SE", "iPhone 13"):
+        page = ctx_page(dev)
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
+        page.evaluate("state.filters = { trust: ['Tool unsure'] }; render();"); page.wait_for_timeout(500)
+        why = page.evaluate("""() => { const want = {}; for (const r of state.rows) want[r.code] = r.trust ? r.trust.label : '';
+            return [...document.querySelectorAll('.crows .crow')].slice(0, 20).map(row => { const code = row.querySelector('.ccode').textContent, c4 = row.querySelector('.c4'), pt = row.querySelector('.c3 .pill .pt');
+              return [code, c4 ? c4.textContent : '', want[code], !pt || pt.scrollWidth <= pt.clientWidth + 1, row.getBoundingClientRect().right <= innerWidth]; }) }""")
+        page.evaluate("state.filters = { trust: ['Firm'] }; render();"); page.wait_for_timeout(500)
+        firm4 = page.locator(".crows .crow .c4").count()
+        check(f"Package E, combined review: on {dev} a compact row the tool is unsure of says why (\"Tool unsure: placeholder rates\"), its verdict whole; a firm row has no such line",
+              why and all(c4 == w and w.startswith("Tool unsure") and whole and inside for _, c4, w, whole, inside in why) and firm4 == 0 and not page.errors,
+              f"{why[:4]} firm lines {firm4} {page.errors[:3]}")
+        page.context.close()
+    for vp in ({"width": 664, "height": 390}, {"width": 844, "height": 390}):
+        conf = {"viewport": vp, "device_scale_factor": 2, "is_mobile": True, "has_touch": True}
+        ctx = browser.new_context(**conf, service_workers="block"); page = ctx.new_page(); page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
+        page.tap('.rail .item[data-id="account"]'); page.wait_for_timeout(500)
+        acc = page.evaluate("""() => { const f = document.querySelector('#flyout'), l = [...f.querySelectorAll('.lnk')];
+            const sideways = f.scrollWidth > f.clientWidth + 1, off = l.filter(x => x.getBoundingClientRect().right > innerWidth + 1 || x.getBoundingClientRect().left < 0).map(x => x.textContent);
+            const parted = [...f.querySelectorAll('.g')].filter(g => { const n = g.nextElementSibling; return n && Math.abs(n.getBoundingClientRect().left - g.getBoundingClientRect().left) > 30; }).map(g => g.textContent);
+            const out = l.find(x => x.hasAttribute('data-logout')); out.scrollIntoView({ block: 'nearest' });
+            const q = out.getBoundingClientRect(), fr = f.getBoundingClientRect();
+            return { sideways, off, parted, logout: q.left >= 0 && q.right <= innerWidth && q.top >= fr.top - 1 && q.bottom <= fr.bottom + 1 } }""")
+        check(f"Package E, combined review: the Account sheet on a phone on its side ({vp['width']} x {vp['height']}) never runs off sideways, keeps each heading with its links, "
+              "and Log out is reached by scrolling up and down",
+              not acc["sideways"] and not acc["off"] and not acc["parted"] and acc["logout"] and not page.errors, f"{acc} {page.errors[:3]}")
+        ctx.close()
+
     # 4. colours: System (the device's, following it), Light, Dark, in the account's menu; on a phone and a computer
     for dev, viewport in (("iPhone 13", None), (None, {"width": 1440, "height": 900})):
         page = ctx_page(dev, viewport, scheme="dark")
