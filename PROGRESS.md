@@ -1,12 +1,69 @@
 # RightPrice: progress and handover
 
-As of 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
 
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
+
+### UI package E: the phone app follows Mailhub's (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiE)
+
+GP's choice of 30 Nov 2026 (all four groups approved), from the comparison of RightPrice's phone app with his Mailhub app.
+**No costing number, rate, verdict, trust rule or figure changed. The computer's side panel is as it was**: desktop
+screenshots before (main 6160c14) and after at 1440 x 900 and 1280 x 800, folded, open, the Prices menu (clicked and hovered),
+the account's menu and a rail tooltip, light and dark, are pixel-identical except the account menu's colours entry (rows
+85 to 117 px), now the three-way choice; it is the height of the link it replaced, so nothing under it moves.
+- **Bottom bar (phones: under 700 px wide or under 500 px high).** `#rail` is laid out as a bar of tabs at the foot (Home,
+  Right cost, New cost, Prices, Account; 56 px, a 12 px name under each icon, the current one marked by a saffron line and
+  words), padded for the iPhone's home bar (`viewport-fit=cover`, `env(safe-area-inset-*)`). New cost and Account are two
+  tabs that exist only on a phone (`.item.ponly`, never displayed on a computer); the logo, arrow and avatar are not shown.
+  The page takes the whole width with room under it for the bar; the selection bar, toasts and the offline line sit above
+  the bar. Account is lit on the account's pages and on a page whose own item is not on the bar (D's Purchases: in the Account
+  sheet on a phone, six tabs do not fit 320 px). The page heading's New cost button is hidden on a phone (it is a tab).
+- **One bottom sheet** (`web/rightcost.js` `bottomSheet`, `sheetOpened`, `shutSheet`; `web/phone.css` `.bsheet`): the Prices
+  and Account menus (`#flyout`), Right cost's Sort and filter and every ⋮ menu (`menu()` on a phone) open from the bottom edge,
+  full width: handle, title, 44 px ×, 52 px rows, at most 90% high with their own scroll, the page dimmed and held still
+  (`html.sheet-open`). A tap beside a sheet is decided by the finger's position (package C's `under()`), Back closes only the
+  sheet (package C's history step), a page picked in a sheet takes its step; a choice in a ⋮ sheet runs once the step is given
+  back. Right cost's Filters drawer also rises from the bottom on a phone.
+- **Compact Right cost rows** (`compactView`): flush rows with dividers, about 100 px: code · supplier; Paid · Should · Gap %
+  and Rs; the verdict and Firm / Tool unsure (grey). Four whole rows show on an iPhone 13 (two cards before). Tap anywhere opens the fabric, the tick is its
+  own 44 px. ⋮ > Compact rows / Detailed cards (and Sort and filter > Rows), kept per browser (`rc-density`); Detailed is
+  package A's cards.
+- **Everywhere:** page-shaped grey outlines while a page comes (`RP.kit.skeleton` for the Dashboard and every page of
+  web/pages; Right cost's `skeletonRows`), busy for a screen reader; one empty and error state (`RP.kit.emptyState`: icon,
+  title, line, one button, detail behind "Details"; page load errors, Right cost's "No records to view" and load failure);
+  toasts of 10 s that wait under a finger, the pointer or the focus, with × and Undo (status and remarks put back on the
+  server; the columns' Reset to default); colours System (default, follows the device as it changes) / Light / Dark where
+  the two-way switch was (`rp-theme` holds light or dark, nothing for System; `theme-color` follows).
+- **Checks:** `check_browser.py` `package_e` (the bar on iPhone SE, 13, Pixel 7 and a phone on its side, the iPad Mini as a
+  computer; compact rows, four or more in view; the sheet; colours on a phone and a computer; toasts and Undo; outlines; the
+  error and empty states; the computer's side panel measured against main's geometry). Package C's phone checks now drive
+  the bar and sheets (a tap above a sheet, ×, Back, Account lit; the offline line above the bar); package A's card checks
+  run with Detailed set; `DRAWN` waits past a page's grey outline.
+- **Not done / left:** Purchases' own tab on a phone (in the Account sheet instead); a weave-merge Undo waits for package D;
+  rule 7's cold review of these screens. In a phone on its side the 56 px bar leaves about 1.5 compact rows in view.
+
+#### UI package E after its cold review of 3cdd01e ("fix the 2 highs, then merge"), fixed the same day
+- **High:** Filters on a phone is the shared bottom sheet (handle, a dialog, a history step: Back or a tap above it closes only it
+  and keeps a pick not yet applied for the next opening; Apply applies). A costs request that fails with nothing kept shows the
+  error state with Try again (`loadFailed`), never grey rows for ever, and no "0 of 0 records" count while loading or failed
+  (the Dashboard and Prices pages already showed the error state; its title is in sentence case: "Prices could not be loaded").
+- **Medium:** compact rows are three lines on an iPhone 13 and a Pixel 7 (Paid · Should · Gap % on one line; the gap in rupees
+  said short, "Rs 4.9 lakh" as the tiles say it, on the verdict's line, the full figure in its title): five rows in view on an
+  iPhone 13. An iPhone SE (320 px) still puts Gap % on a line of its own. 44 px on Right cost's title, a fabric's tabs, its
+  status and remarks, the crumb's links and the Filters rows; a page opened from the list starts at its top; choosing colours
+  shows no toast.
+- **Low:** `aria-current="page"` on the current tab; every sheet a dialog (`aria-modal`, labelled) that takes the focus, keeps
+  it (Tab goes round) and gives it back; no tooltips on a touch screen; one Rows control in ⋮ (Compact / Detailed / Table; Sort
+  and filter no longer has a View switch on a phone); the Account sheet titled "Account" (the name under it when signed in) with
+  "Colours" over its switch; New cost's popup leaves the bar in view with New cost marked; table headers 12 px on a touch
+  screen (iPad); a first status change undone says "Not set yet" again. Desktop click-opened flyouts staying open: as main, left.
+- Checks: `package_e` gains the Filters sheet, the failed load, the targets, the top of a fabric, focus, Account, New cost, the
+  iPad's headers and "Not set yet"; package A's walk to the table uses ⋮ > Table. The computer's side panel: still
+  pixel-identical to main apart from the colours entry (its "Colours" words are shown on a phone only).
 
 ### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
 
@@ -113,6 +170,33 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   phones only, the computer's side panel unchanged, the click still swallowed. `check_browser.py` taps the strip 4 px left
   of and below the sheet (Prices and the account's menu, iPhone SE and iPhone 13 on its side), for real and as a touch
   aimed at the sheet's own link: the sheet folds and nothing opens.
+
+### UI package B, fourth round: the third cold review of 9c19945 (30 Nov 2026)
+
+"Merge after one fix". All seen on GP's data at :8020; no costing number or rate changed, no server code changed.
+- **A fabric's page on the iPhone SE** ran to x 379 on a 320 px screen (title, the "Tool unsure" badge, the Negotiation and
+  Log tabs cut off): the header's text column shrinks (`min-width: 0`), the title wraps anywhere, the badge wraps, the four
+  tabs wrap to a second row on a phone (44 px each).
+- **MU Jade's unsure rupees**: Suppliers tab Rs 3,16,442, supplier page and Dashboard Rs 3,16,446. The tab rounded each row
+  to the paisa with `Math.round` (174.35 x 1.1 = 191.785 went up), the server with Python's `round` (191.78). The tab's
+  `paisa()` now rounds as Python does (the number's exact decimal value, a tie to even), summed unrounded and rounded once:
+  Rs 3,16,446 everywhere.
+- **Phone card of an unsure row**: gap % and rupees grey (`.mv.soft`), the band's stripe muted (`.bar.soft`).
+- **Suppliers tab with "Tool sure?: Firm" on** (the saved search "Firm verdicts only"): the unsure column says "filtered out"
+  and a line above says why, not 0.
+- **Phone: Back with the side panel open** left the page. Opening the panel on a phone is now a history step (as the sheets
+  are): Back folds it and stays; a sheet opened over it shares its step (one Back closes both); a page picked from the open
+  panel takes its step, so Back returns to the page before it. Phones only; the computer's panel unchanged.
+- **Phone supplier page**: the unsure rupees beside the tile's big figure are said short as the big figure is (Rs 2.5 lakh,
+  the full figure a tap away).
+- **Price chart (Fab-1993)**: "x45" sat on "Median paid 241.00". The lines' labels are now measured as drawn (not guessed
+  from their letters), and a count tries eight places round its pile, else the one that covers least.
+- Left as it is: the Log's "(not signed in)" locally (no sign-in here). Checks: `check_browser.py` "Package B, third
+  review" and the phone Back check.
+- **Found by the new strip check on a phone on its side** (now branch claude/sleepy-dirac-dknzrp-uiB2, after pull request 41
+  merged package B): a tap on the dimmed strip just left of the Prices sheet folded it, but Chromium's touch adjustment
+  moved the tap's click onto the side panel's Prices item 2 px away, which the swallowing let through, so the sheet opened
+  again. The click of a tap beside is now swallowed wherever it lands; a new tap on the panel clears it (phones only).
 
 ### NEXT: the rebuild in six stages (agreed with GP on 27 Nov; stage 1 built, pull request 24)
 
