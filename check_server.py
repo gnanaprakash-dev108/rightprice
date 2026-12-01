@@ -792,6 +792,11 @@ def package_d_checks(c, check):
                   "EPI and PPI, a width within an inch), with its purchases of the last 12 months; another EPI is another cloth",
                   m is not None and set(m) >= {"median", "n", "low", "high", "enough", "lower", "upper"} and g["code"] not in [x["code"] for x in off["matches"]]
                   and got["period"]["default"], f"{q} {got['matches'][:2]}")
+            other_r = "Printed" if g["route"] != "Printed" else "Piece Dyed"
+            ot = c.get("/api/groups/similar", params=dict(q, route=other_r)).json()
+            check(f"[{kind}] Print costing review: the same construction asked on another dye method ({other_r}) names {g['code']} as filed on "
+                  f"{g['route']}, so Create cost never says no group has this construction", g["code"] not in [x["code"] for x in ot["matches"]]
+                  and {"code": g["code"], "name": g["name"], "route": g["route"]} in ot.get("other_routes", []), str(ot.get("other_routes"))[:300])
         else:
             check(f"[{kind}] Package D: \"Paid for similar cloth\" (no 100% cotton group in the history to try it on)", True)
     # an empty pack
@@ -909,6 +914,18 @@ def package_b_checks(c, check, when):
         t_pdp = rightcost.trust(dict(pr_row, route="Printed"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
         check(f"{k} a print costed as Printed (from Piece Dyed) or as Yarn Dyed with a print is no longer 'printed cloth costed without printing' (Firm here)",
               t_pdp["level"] == "firm" and t_ydp["level"] == "firm", str([t_pdp, t_ydp])[:300])
+        # ---- the cold review of 9aa559a: the PLM pattern and the pattern costed, a print method's own line, plain "not set"
+        cl_row = dict(pr_row, source="Purchase orders", route="Yarn Dyed", pattern="Yarn Dyed Checks With Print", pattern_costed="Solid", choices={"Print method": "Rotary"})
+        t_cl = rightcost.trust(cl_row, {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_cl0 = rightcost.trust(dict(cl_row, pattern="Check", pattern_costed="Check"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        t_clf = rightcost.trust(dict(cl_row, source="Fabric list"), {"purchases": 9, "orders": 9, "low": 200.0, "high": 260.0})
+        check(f"{k} a purchase order whose PLM pattern (Yarn Dyed Checks With Print) is not the pattern it is costed on (Solid) is 'Tool unsure: the fabric's "
+              "pattern fields disagree (Solid vs Yarn Dyed Checks With Print)', saying why; the same pattern, or a fabric-list row, is not",
+              t_cl["label"].startswith("Tool unsure: the fabric's pattern fields disagree (Solid vs Yarn Dyed Checks With Print)") and "not on the tool's list" in t_cl["reasons"][0]
+              and t_cl0["level"] == "firm" and t_clf["level"] == "firm", str([t_cl, t_cl0, t_clf])[:400])
+        check(f"{k} \"Worked out again\" says a choice not made as \"not set\", never \"blank\", and a number written two ways is not a difference",
+              pur._differs({"Piece shade": "Medium", "EPI": 144}, {"Print method": "Rotary", "EPI": 144.0}) == "Piece shade: Medium to not set; Print method: not set to Rotary",
+              pur._differs({"Piece shade": "Medium", "EPI": 144}, {"Print method": "Rotary", "EPI": 144.0}))
         gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
         bad_s = [c.post("/api/app-settings", json=j, headers=gp_h).status_code for j in ({"values": {"trust_gap_pct": 0}}, {"values": {"trust_gap_purchases": 2.5}},
                                                                                          {"values": {"nonsense": 1}}, {"values": {}})]
@@ -956,6 +973,20 @@ def package_b_checks(c, check, when):
               and not any(rightcost.printed_unpriced(r) for r in rows if r["source"] == "Purchase orders")
               and not any(r.get("route_note") for code, r in po_all.items() if code not in should_p),
               str([(x, po_all[x]["route"], po_all[x].get("route_note")) for x in costed_p if po_all[x]["route"] != want_p[x][0]][:4]))
+        # the cold review of 9aa559a on the data: a row's pattern is the PLM's, beside the one costed; where they differ it is unsure; a Yarn Dyed
+        # print's Rotary charge is its own line; no purchase-order row's "Worked out again" says "pilot" or "blank"
+        clash = [r for r in po_all.values() if rightcost.pattern_clash(r)]
+        f348 = po_all.get("MUFAB0001") or {}
+        ydp = [r for x, r in po_all.items() if x in costed_p and want_p[x][1]]
+        check(f"{k} on the data, every purchase order whose PLM pattern is not the one it is costed on ({len(clash)} here) is unsure and says both; "
+              "MUFAB0001 reads Yarn Dyed Checks With Print beside Solid; each Yarn Dyed print's Rotary charge is its own line; no 'Worked out again' "
+              "says pilot or blank",
+              all("the fabric's pattern fields disagree" in " ".join((r.get("trust") or {}).get("short") or []) for r in clash if r.get("trust"))
+              and f348.get("pattern") == "Yarn Dyed Checks With Print" and f348.get("pattern_costed") == "Solid" and f348 in clash
+              and (f348.get("trust") is None or f348["trust"]["level"] == "unsure")
+              and ydp and all(r["print_line"] == {"label": "Printing (Rotary)", "amount": float(m_["Print_Methods"].set_index("Print method")["Rs per metre"]["Rotary"])} for r in ydp)
+              and not any(re.search(r"\bpilot|\bblank\b", r.get("worked_out_again") or "") for r in po_all.values()),
+              str([(r["code"], r["pattern"], r.get("pattern_costed")) for r in clash][:6]) + " " + str([r.get("worked_out_again") for r in po_all.values() if re.search(r"\bpilot|\bblank\b", r.get("worked_out_again") or "")][:2]))
         # ---- the supplier page: the money above the range counts only verdicts the tool is sure of; the unsure Push rows apart
         sups = c.get("/api/suppliers").json()["suppliers"]
         good_s, seen_s = True, 0

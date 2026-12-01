@@ -368,6 +368,11 @@
         h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()),
           inList ? ib("pin", `Show its ${inList} purchase-order ${inList === 1 ? "costing" : "costings"} in Right cost`, () => { state.filters = { fab_group: [d.code] }; state.cls = "Purchase orders"; state.saved = "Default"; state.tab = "items"; location.hash = "#rightcost"; }) : null)),
       d.asked ? h("p", { class: "note" }, `${d.asked.code} (${d.asked.name}) was merged into this group` + (d.asked.merged_at ? ` on ${day(d.asked.merged_at)}` : "") + (d.asked.merged_by ? ` by ${d.asked.merged_by}` : "") + `. Its code stays ${d.asked.code} and is never given to another group.`) : null,
+      // codes costed with printing because their PLM pattern says print (decided on 30 Nov 2026), said under the heading, not
+      // only in a hover (the cold review of 9aa559a)
+      (() => { const pr = d.fabrics.filter(f => f.route_note && /^Costed as Printed/.test(f.route_note)).length, yd = d.fabrics.filter(f => f.route_note && !/^Costed as Printed/.test(f.route_note)).length;
+        return pr || yd ? h("p", { class: "note printnote" }, [pr ? `${n0(pr)} ${pr === 1 ? "code is" : "codes are"} costed as Printed` : "", yd ? `${n0(yd)} ${yd === 1 ? "code is" : "codes are"} costed with a print added to the yarn dyeing` : ""].filter(Boolean).join("; ")
+          + ` because ${pr + yd === 1 ? "its" : "their"} PLM pattern says print, though the group's dye method is ${d.fields.route}. ${pr + yd === 1 ? "Its" : "Their"} should-cost includes the printing, so it is above the other codes'.`) : null; })(),
       periodBar(d, choose),
       h("div", { class: "stiles" },
         d.purchases === 0 && d.imports && d.imports.lines ? tile("Purchases", "No domestic purchase", `in the period; the group's ${n0(d.imports.lines)} import ${d.imports.lines === 1 ? "line is" : "lines are"} kept apart, below` + (zlIn ? `; ${zlIn} ${zlIn === 1 ? "letter" : "letters"} of intent in the period left out` : "")) :

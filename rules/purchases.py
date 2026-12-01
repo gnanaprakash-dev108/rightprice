@@ -1602,7 +1602,8 @@ def _costed_on(sel):
                                                                          "Rate card quantity", "Order size")}
 def _differs(a, b):
     """What differs between two sets of costing choices, in words: 'Finish: Normal to F- ETI Easy to Iron; EPI: 96 to 100'."""
-    show = lambda v: f"{v:g}" if isinstance(v, float) else ("blank" if v in (None, "") else str(v))
+    # a choice not made reads "not set" (the cold review of the print costing: "Piece shade: Medium to blank")
+    show = lambda v: f"{v:g}" if isinstance(v, float) else ("not set" if v in (None, "", "Not selected") else str(v))
     # a number written two ways (144 and 144.0) is the same value: never listed as "EPI: 144 to 144"
     same = lambda x, y: str(x) == str(y) or (isinstance(x, (int, float)) and isinstance(y, (int, float)) and abs(x - y) < 1e-9)
     out = [f"{k}: {show(a.get(k))} to {show(b.get(k))}" for k in sorted(set(a or {}) | set(b or {}), key=str)
@@ -1636,7 +1637,7 @@ def _spec_columns(spec):
 
 
 NOT_IN_HISTORY = "not in the purchase history, so no price paid"
-NOT_LOADED = (": the purchase file that came with the code (the pilot's purchases, 1 Aug to 23 Nov 2026) is not loaded, and Right "
+NOT_LOADED = (": the purchase file that came with the code (the first test's purchases, 1 Aug to 23 Nov 2026) is not loaded, and Right "
               "cost reads the purchase history alone once it holds a file (Purchase files loads it)")
 
 
@@ -1801,6 +1802,10 @@ def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, f
     # why a print pattern on a Piece Dyed or Yarn Dyed fabric is costed as Printed (GP, 30 Nov 2026), on the row it changes
     spec = h[2] if h is not None else specs.get(code)
     note = {"Route note": pilot.route_note(fab_groups.short_spec(spec), sel) if spec and sel else None}
+    # the pattern the PLM gives and the pattern the costing used (a PLM pattern not on the rate master's list is costed as
+    # Solid): both shown, so a page never says "Solid" beside "the order's pattern is ... With Print" (the cold review)
+    plm_pat = (fab_groups.short_spec(spec).get("pattern_name") or "").strip() if spec else None
+    note.update({"PLM pattern as read": plm_pat or None, "Pattern costed": (sel or {}).get("Pattern")})
     same = (not zl and len(regular) == r["PO lines"] and abs(metres - float(r["PO metres"] or 0)) < 1e-6
             and price is not None and r["PO price Rs/m"] is not None and abs(price - round(float(r["PO price Rs/m"]), 2)) < 0.005
             and _costed_on(sel) == _costed_on(pilots))
@@ -1811,13 +1816,13 @@ def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, f
     top = {}
     for x in regular:
         top[x[4]] = top.get(x[4], 0) + x[5]
-    why = [("ZLOI lines left out (the pilot's figures included them)" if zl else "purchases since the pilot")] if (zl or len(regular) != r["PO lines"] or abs(metres - float(r["PO metres"] or 0)) >= 1e-6
+    why = [("letters of intent (ZLOI) left out (the first test's figures included them)" if zl else "purchases since the first test")] if (zl or len(regular) != r["PO lines"] or abs(metres - float(r["PO metres"] or 0)) >= 1e-6
                                                                               or price is None or abs(price - round(float(r["PO price Rs/m"] or 0), 2)) >= 0.005) else []
     if note["Route note"] and _costed_on(sel) != _costed_on(pilots):
-        why.append(note["Route note"] + " (decided on 30 Nov 2026; the first test costed it without printing): "
+        why.append(note["Route note"] + " (decided on 30 Nov 2026; the first test costed it without printing); differs from the first test: "
                    + _differs(_costed_on(pilots), _costed_on(sel)))
     elif _costed_on(sel) != _costed_on(pilots):     # what differs, never why (its specification or the rate master's lists)
-        why.append(("costed on choices that differ from the pilot's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
+        why.append(("costed on choices that differ from the first test's: " + _differs(_costed_on(pilots), _costed_on(sel))) if sel
                    else "not costed now: " + "; ".join(problems or ["no costing choices"]))
     old_n = (src.get("older") or {}).get(code, 0)
     if not ls and old_n:                    # bought, but not in the last 12 months
@@ -1839,6 +1844,8 @@ def _one_row(r, code, ls, h, m, patterns, contents, ctx, specs, group_of, src, f
         return nr
     if _costed_on(sel) != _costed_on(pilots):       # the row's construction follows its choices
         nr.update({col: sel.get(k) for col, k in FROM_CHOICES.items()})
+        if note["PLM pattern as read"]:
+            nr["PLM pattern"] = note["PLM pattern as read"]          # the PLM's pattern; the costed one is "Pattern costed"
         nr["Weave group"] = group_of.get(sel.get("Weave"), r["Weave group"])
         nr.update({"Rate card quantity": sel.get("Rate card quantity"), "Order size": sel.get("Order size")})
     try:

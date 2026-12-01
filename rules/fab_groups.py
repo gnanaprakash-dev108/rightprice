@@ -956,12 +956,17 @@ def similar(q):
     low = lambda v: str(v or "").strip().lower()
     with st.tx() as c:
         groups = dp.groups(c)
-        hits = [gid for gid, g in groups.items() if g["merged_into"] is None
-                and low(g["route"]) == low(want["route"]) and low(g["weave"]) == low(want["weave"])
+        same_cloth = [gid for gid, g in groups.items() if g["merged_into"] is None
+                and low(g["weave"]) == low(want["weave"])
                 and low(g["warp"]) == low(want["warp"]) and low(g["weft"]) == low(want["weft"])
                 and (want["content"] is None or low(g["content"]) == low(want["content"]))
                 and g["epi"] is not None and abs(float(g["epi"]) - epi) < 0.05 and g["ppi"] is not None and abs(float(g["ppi"]) - ppi) < 0.05
                 and g["width_in"] is not None and float(g["width_in"]) - SIMILAR_WIDTH <= width <= float(g["width_to"] or g["width_in"]) + SIMILAR_WIDTH]
+        hits = [gid for gid in same_cloth if low(groups[gid]["route"]) == low(want["route"])]
+        # the same construction filed on another dye method (a print bought as Piece Dyed, decided on 30 Nov 2026 to be costed
+        # as Printed): named, so the card never says no group has this construction (the cold review of 9aa559a)
+        out["other_routes"] = [{"code": groups[gid]["code"], "name": groups[gid]["name"], "route": groups[gid]["route"]}
+                               for gid in same_cloth if gid not in hits][:6]
         members = {gid: [x for x in groups if final(groups, x) == gid] for gid in hits}
         prices = dp.prices_of_groups_dated(c, [x for m in members.values() for x in m], usual["from"], usual["to"])
     for gid in hits:

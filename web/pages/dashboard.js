@@ -189,8 +189,11 @@
         }
         const top = d.suppliers.filter(x => x.bought_above_range > 0 || x.bought_above_range_unsure > 0).sort((a, b) => b.bought_above_range - a.bought_above_range || b.bought_above_range_unsure - a.bought_above_range_unsure);
         const link = x => h("a", { href: "#supplier/" + encodeURIComponent(x.key) }, x.name);
-        firmSlot.replaceChildren(...(top.length ? top.flatMap((x, i) => [i ? "; " : "", link(x), ` Rs ${fmt(x.bought_above_range, 0)} on ${x.bought_push} Push ${x.bought_push === 1 ? "fabric" : "fabrics"}`,
-          x.bought_push_unsure ? ` (apart: Rs ${fmt(x.bought_above_range_unsure, 0)} on ${x.bought_push_unsure} Push the tool is unsure of)` : ""]).concat(["."]) : ["none."]));
+        // a mill with no firm Push fabric is not given "Rs 0 on 0 Push fabrics" (the cold review of 9aa559a): only its unsure ones, apart
+        firmSlot.replaceChildren(...(top.length ? top.flatMap((x, i) => [i ? "; " : "", link(x),
+          x.bought_push ? ` Rs ${fmt(x.bought_above_range, 0)} on ${x.bought_push} Push ${x.bought_push === 1 ? "fabric" : "fabrics"}` : "",
+          x.bought_push_unsure ? (x.bought_push ? ` (apart: Rs ${fmt(x.bought_above_range_unsure, 0)} on ${x.bought_push_unsure} Push the tool is unsure of)`
+            : ` only Push the tool is unsure of: Rs ${fmt(x.bought_above_range_unsure, 0)} on ${x.bought_push_unsure} (apart)`) : ""]).concat(["."]) : ["none."]));
       } catch (e) { firmSlot.textContent = "could not be read (" + e.message + ")."; }
     };
     fillFirm();

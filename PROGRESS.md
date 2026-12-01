@@ -46,6 +46,20 @@ Rs 390/kg printing rate himself.
   on 20 / unsure Rs 29,63,418 on 16; firm Rs 15,780 on 1 / unsure Rs 3,16,446 on 4). MUFAB0002: should-cost Rs 171.31 to
   **Rs 233.42**, paid Rs 254, +48.3% Push to +8.8% "Ask break-up, above range" (unsure: placeholder rates; printed plain
   fits poorly).
+- **The cold review of 9aa559a, fixed (1 Dec 2026):** (HIGH) a row's Pattern showed the costing's pattern, "Solid" for a PLM
+  pattern not on the rate master's list (Yarn Dyed Checks/Stripes With Print, Engineered Print, Yarn Dyed Chambray), beside a
+  reason naming the print. A row now carries the PLM's pattern and the one costed (`pattern_costed`); where they differ the
+  page says both and the row is "Tool unsure: the fabric's pattern fields disagree (Solid vs ...)" (`rightcost.pattern_clash`):
+  **12 purchase-order rows** (5 Yarn Dyed Chambray, 4 Engineered Print, 2 Yarn Dyed Stripes With Print, 1 Yarn Dyed Checks
+  With Print; 10 priced). Only MUFAB0001 changes verdict trust (Push, firm to unsure): **Mu Nile Textiles firm Push Rs 56,951
+  on 1 → none; unsure Push Rs 2,87,614 on 3**. MU Arc, MU Ridgeway, MU Jade unchanged. (MEDIUM) the list's Route cell reads
+  "Printed*" / "Yarn Dyed + print" with the reason on hover or a tap; a phone's row and card a line; a Fab group page a note
+  under its heading; the Costing tab "Printing (Rotary)" as its own line (`print_line`, the rate card's charge; the engine
+  unchanged); "Worked out again" says "not set", not "blank", and "the first test", not "the pilot" (also "letters of intent
+  (ZLOI) left out"; the jargon scan now looks for those). (LOW) a true minus in "paid −18.3% against should-cost on average";
+  Create cost's "Paid for similar cloth" names a group of the same construction filed on another dye method (MUFAB0002:
+  Fab-2078, Piece Dyed) instead of "No Fab group has this construction yet"; the Dashboard no longer says "Rs 0 on 0 Push
+  fabrics" for a mill with only unsure Push rows (MU Sunrise Fashion India).
 - **For GP:** (1) the Piece Dyed print rows were close to their price as Piece Dyed (median +6%) and are 19% below it as
   Printed: the printing rate (Rs 390/kg) looks high for these cloths, as the pilot found for printed plain and twill (GP
   reviews it). (2) Rotary for the Yarn Dyed prints. (3) The 60 knock-on rows. (4) Rerunning `pilot.py`/`calibrate.py` now
