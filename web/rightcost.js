@@ -499,6 +499,17 @@ function go(href) {
   if (href.startsWith("detail:")) { const r = state.rows.find(x => keyOf(x) === href.slice(7)); if (r) return openDetail(r); }
   location.href = href;
 }
+// a phone's sheet: each heading with its links in one box, so a column never parts a heading from what is under it
+function phoneGroups(kids) {
+  const out = []; let grp = null;
+  for (const k of kids.flat(Infinity)) {
+    if (!k) continue;
+    if (k.classList && k.classList.contains("g")) { grp = h("div", { class: "fgrp" }, k); out.push(grp); }
+    else if (grp && k.classList && !k.classList.contains("ttl") && !k.classList.contains("flyx") && !k.classList.contains("bshandle")) grp.append(k);
+    else out.push(k);
+  }
+  return out;
+}
 function openFly(name, anchor, hover, keep) {
   const fly = $("#flyout");
   if (hover && onPhone()) return;          // a phone has no pointer to rest: its menus open on a tap, as a sheet
@@ -534,7 +545,10 @@ function openFly(name, anchor, hover, keep) {
   // on a phone the menu is a sheet with its own close button, and a step in the history (Back closes it)
   if (onPhone()) kids.unshift(h("div", { class: "bshandle", "aria-hidden": "true" }), h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
   const wasOpen = !fly.hidden;
-  fill(fly, ...kids); fly.hidden = false;
+  fill(fly, ...(onPhone() ? phoneGroups(kids) : kids)); fly.hidden = false;
+  // a phone on its side lays the sheet out in columns; where they would run off the screen sideways (the Account sheet at
+  // 664 x 390), one column that scrolls up and down instead (the combined review of 1 Dec 2026)
+  if (onPhone()) { fly.classList.remove("onecol"); if (fly.scrollWidth > fly.clientWidth + 1) fly.classList.add("onecol"); }
   if (onPhone()) { fly.scrollTop = wasOpen ? fly.scrollTop : 0; fly.removeAttribute("aria-label"); sheetOpened(fly, () => { fly.hidden = true; railActive(); }); }
   else { fly.removeAttribute("role"); fly.removeAttribute("aria-modal"); fly.removeAttribute("aria-label"); }
   if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
@@ -912,9 +926,12 @@ function compactView(rows) {
         h("div", { class: "c2" }, part(priceWord(r), priced ? n2(r.price) : "no price"), part("Should", costed ? n2(r.should) : "not costed"),
           priced && costed ? h("span", { class: "cf gap" + up }, h("small", {}, "Gap"), " ", h("b", {}, pc(r.gap_pct))) : null),
         h("div", { class: "c3" }, working ? h("span", { class: "cmuted" }, "Verdict being worked out") : r.duplicate_of ? h("span", { class: "cmuted" }, "Duplicate of " + r.duplicate_of) : bandPill(r.band),
-          r.trust && !working && !r.duplicate_of ? h("span", { class: "ctrust", title: [r.trust.label].concat(r.trust.reasons || []).join(". ") }, r.trust.level === "firm" ? "Firm" : "Tool unsure") : null,
+          r.trust && !working && !r.duplicate_of && r.trust.level === "firm" ? h("span", { class: "ctrust", title: [r.trust.label].concat(r.trust.reasons || []).join(". ") }, "Firm") : null,
           val(r, "nego") ? h("span", { class: "cnego" }, val(r, "nego")) : null,
-          gapRs ? h("span", { class: "cgrs" + up, title: (r.source === "Purchase orders" ? "Gap Rs (total): " : "Gap Rs, total (quote): ") + gapFull }, gapRs) : null)));
+          gapRs ? h("span", { class: "cgrs" + up, title: (r.source === "Purchase orders" ? "Gap Rs (total): " : "Gap Rs, total (quote): ") + gapFull }, gapRs) : null),
+        // a row the tool is unsure of says why, as the computer's list does ("Tool unsure: placeholder rates"): a phone shows no
+        // tooltips, so the reason is a line of its own on these rows only (the combined review of 1 Dec 2026)
+        r.trust && !working && !r.duplicate_of && r.trust.level !== "firm" ? h("div", { class: "c4" }, h("span", { class: "ctrust unsure" }, r.trust.label || "Tool unsure")) : null));
     row.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openDetail(r); });
     return row;
   }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
