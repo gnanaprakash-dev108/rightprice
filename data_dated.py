@@ -1,6 +1,5 @@
 """Dated yarn rates (stage 5): the table yarn_rate_dated (db/005_dated_rates.sql), read and written through the data
-layer. Only in a database: on the files store there are none, and every costing on a date uses today's yarn rates and
-says so for each yarn.
+layer. A costing on a date with no dated rate uses today's yarn rates and says so for each yarn.
 
 What the rate of a month is, and who may enter one, is decided in rules/dated.py; this module only keeps the rows.
 """
@@ -16,15 +15,9 @@ _memo = {"key": None, "table": {}}
 _lock = threading.Lock()
 
 
-def available():
-    """Whether dated rates can be kept here: a database, not the files."""
-    return store.get().kind != "files"
-
-
 def version():
-    """What the dated rates are at (None on the files): the screens' memory keys on it."""
-    s = store.get()
-    return None if s.kind == "files" else s.version("dated")
+    """What the dated rates are at: the screens' memory keys on it."""
+    return store.get().version("dated")
 
 
 def _now():
@@ -45,8 +38,6 @@ def _row(r):
 
 def rows(include_removed=False):
     """Every dated rate, by yarn and month (the removed and replaced ones too, when asked)."""
-    if not available():
-        return []
     where = "" if include_removed else " WHERE removed_at IS NULL"
     with store.get().tx() as c:
         return [_row(r) for r in c.all(f"SELECT {', '.join(COLS)} FROM yarn_rate_dated{where} ORDER BY yarn_key, valid_from, id")]
@@ -54,8 +45,6 @@ def rows(include_removed=False):
 
 def table():
     """The dated rates in force: {yarn key: {'YYYY-MM': row}}. Read again only when they have changed."""
-    if not available():
-        return {}
     key = version()
     with _lock:
         if _memo["key"] == key:

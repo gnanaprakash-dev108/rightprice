@@ -1,11 +1,14 @@
 """Checks the screens in a browser: every page of the shell opens, in light and dark and at phone width, with no error
 in the browser's console, the main paths work, and each role is offered only what it may do.
 
-Run: python check_browser.py     It must print ALL OK. It needs Python's playwright package and its Chromium
-(on GitHub: pip install playwright; python -m playwright install --with-deps chromium).
+Run: RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python check_browser.py
+It must print ALL OK. It needs Python's playwright package and its Chromium (on GitHub: pip install playwright;
+python -m playwright install --with-deps chromium), and a test PostgreSQL (PostgreSQL is RightPrice's only store).
 
-What it does: starts the app on a temporary data folder and a SQLite file in it (the rate master that comes with the
-code; nothing in data/ is touched, and DATABASE_URL from the environment is never used), then in Chromium, each page and
+What it does: starts the app on a temporary data folder and a throwaway database made for the run on the test server
+RIGHTPRICE_TEST_DATABASE_URL names (dropped at the end; the rate master that comes with the code; nothing in data/ is
+touched, DATABASE_URL from the environment is never used, and a setting naming an Azure server is refused), then in
+Chromium, each page and
 each path opened in a fresh tab (a first load, as from a bookmark or a reload). First the purchase file that came with
 the code is loaded through the app (stage 2's purchase history), so every page is checked with it in place.
 1. every page of the shell (Home, Prices, Right cost, a fabric's page, a supplier's page, a setup list) and every tab of the
@@ -75,6 +78,35 @@ import urllib.parse
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+NEEDS_TEST_DB = ("check_browser.py runs the app on PostgreSQL (its only store): set RIGHTPRICE_TEST_DATABASE_URL to a test server "
+                 "(never the live one), e.g. RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres")
+
+
+class TestDatabase:
+    """A throwaway database for this run on the test server RIGHTPRICE_TEST_DATABASE_URL names; drop() removes it."""
+
+    def __init__(self):
+        self.admin = os.environ.get("RIGHTPRICE_TEST_DATABASE_URL", "").strip()
+        if not self.admin:
+            raise SystemExit(NEEDS_TEST_DB)
+        if "azure.com" in self.admin.split("@")[-1] or self.admin == os.environ.get("DATABASE_URL", "").strip():
+            raise SystemExit("RIGHTPRICE_TEST_DATABASE_URL names the live database: the checks never run on it")
+        import psycopg
+        from urllib.parse import urlsplit, urlunsplit
+        self.name = f"rp_browser_{os.getpid()}"
+        with psycopg.connect(self.admin, autocommit=True, connect_timeout=10) as conn:
+            conn.execute(f'DROP DATABASE IF EXISTS "{self.name}" WITH (FORCE)')
+            conn.execute(f'CREATE DATABASE "{self.name}"')
+        u = urlsplit(self.admin)
+        self.url = urlunsplit((u.scheme, u.netloc, "/" + self.name, u.query, u.fragment))
+
+    def drop(self):
+        import psycopg
+        with psycopg.connect(self.admin, autocommit=True, connect_timeout=10) as conn:
+            conn.execute(f'DROP DATABASE IF EXISTS "{self.name}" WITH (FORCE)')
+
+
+DB = {"url": None}          # the run's database (main() makes it); every App started uses it
 DESK, PHONE = {"width": 1366, "height": 900}, {"width": 390, "height": 844}
 # the pages of the shell: address, the heading it shows
 PAGES = [("dashboard", "Dashboard"), ("pilot", "Pilot results"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
@@ -303,7 +335,7 @@ def rich_row(app):
 
 
 class App:
-    """The app on a free port, on the given data folder, with extra settings; stopped by stop()."""
+    """The app on a free port, on the given data folder and the run's database, with extra settings; stopped by stop()."""
 
     def __init__(self, data, extra=None):
         self.port = free_port()
@@ -314,7 +346,7 @@ class App:
         env.setdefault("RIGHTPRICE_TODAY", "2026-11-28")
         # every request's time, and whether Right cost's background work was running, for a timing check that fails
         self.timings = os.path.join(data, f"timings-{self.port}.jsonl")
-        env.update(RIGHTPRICE_DATA=data, DATABASE_URL=f"sqlite:///{os.path.join(data, 'rightprice.db')}", PYTHONUNBUFFERED="1",
+        env.update(RIGHTPRICE_DATA=data, DATABASE_URL=DB["url"], PYTHONUNBUFFERED="1",
                    RIGHTPRICE_CHECK_TIMINGS=self.timings, **(extra or {}))
         self.log = open(os.path.join(data, f"server-{self.port}.log"), "w")
         self.proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", str(self.port)],
@@ -1522,6 +1554,8 @@ def main():
         clock.update(name=name if name in mine else None, t=time.time())
         return name in mine
 
+    db = TestDatabase()
+    DB["url"] = db.url
     data = tempfile.mkdtemp(prefix="rightprice-browser-")
     files = {"sheet": os.path.join(data, "mill sheet.xlsx"), "prices": os.path.join(data, "yarn prices.csv"), "costsheet": os.path.join(data, "cost sheets.xlsx"),
              "orders": os.path.join(data, "purchase orders for the check.xlsx")}
@@ -1532,7 +1566,7 @@ def main():
         with open(files["prices"], "w") as f:
             f.write("Count,Rate,Yarn\n40s,352,Combed compact\n60s,430,Combed compact\n")
         app = App(data)
-        check("The app starts on a temporary folder and SQLite", app.api("/api/store")["store"] == "sqlite")
+        check("The app starts on a temporary folder and a database of its own on the test PostgreSQL", app.api("/api/store")["store"] == "postgres")
         with open(files["costsheet"], "wb") as f:
             f.write(cost_sheet_file(app.api("/api/costsheet/template")))
         # stage 2: the purchase history, as on the live site once GP loads it: the purchase file that came with the code,
@@ -3124,8 +3158,9 @@ def main():
             app.stop()
         if ok:
             shutil.rmtree(data, ignore_errors=True)
+            db.drop()
         else:
-            print(f"The servers' logs and the data are kept in {data}")
+            print(f"The servers' logs and the data are kept in {data}; the database in {db.name} on the test server")
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 
