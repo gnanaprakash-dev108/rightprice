@@ -25,8 +25,6 @@ import masters
 import price_import as pi
 import yarn_sources as ys
 
-NEED_DB = ("The yarn forecast keeps its data in the database, and this server keeps its data in files (the app setting "
-           "DATABASE_URL is not set). Today's costing is unchanged.")
 SCOPES = {
     1: ("RightPrice's combined dataset", "The public sources that are on, and the model trained on them: no input from you"),
     2: ("A price site's data", "Sootbazar, YarnPriceLive or another price site: brought in as PDF or Excel (Bring in prices), "
@@ -38,10 +36,6 @@ SCOPE_SOURCES = {"mills", "site"}           # a person's own figures (typed or b
 STALE_BEAT = 600                            # seconds without a sign of life: a reading has stopped
 _threads = {}
 
-
-def _need_db():
-    if not data_yarn.available():
-        raise common.Refused(503, NEED_DB)
 
 
 def fibre_of(blend):
@@ -59,7 +53,7 @@ def fibre_of(blend):
 
 # ------------------------------------------------------------------ settings
 def _settings():
-    return data_yarn.settings() if data_yarn.available() else {}
+    return data_yarn.settings()
 
 
 def source_on(source, st=None):
@@ -88,7 +82,6 @@ def sites(st=None):
 def settings_view():
     """What Settings shows: every source with its switch (and why it is off), the scope of each fibre, the price sites,
     and the record of changes."""
-    _need_db()
     st = _settings()
     return {"sources": [dict(id=k, name=s["name"], what=s["what"], url=s["url"], terms=s["terms"], on=source_on(k, st), default_on=s["on"],
                              why_off="" if source_on(k, st) else (s["why_off"] or "Turned off in Settings."), local=k in ys.LOCAL,
@@ -128,7 +121,6 @@ def _site_entry(s):
 
 def change_settings(payload: dict, who: str = ""):
     """Change the sources' switches, a fibre's scope, add a fibre, or the price sites. Each change is recorded."""
-    _need_db()
     st = _settings()
     changed = []
     for k, on in (payload.get("sources") or {}).items():
@@ -214,7 +206,6 @@ def held_summary():
 
 def page():
     """The Data sources tab: each source, what is held from it, the readings lately, and the review of one."""
-    _need_db()
     v = settings_view()
     summary = held_summary()
     for s in v["sources"]:
@@ -275,7 +266,6 @@ def _work(fid, source, how):
 def start_fetch(payload: dict, who: str = ""):
     """Read a source into a review table, in the background (an admin action). how: 'web' or 'saved copy' (the source's
     own data on the server for the market file and the rate master's cotton prices)."""
-    _need_db()
     source = str(payload.get("source") or "")
     if source not in ys.SOURCES:
         raise common.Refused(400, f"There is no source '{source}'")
@@ -301,7 +291,6 @@ def start_fetch(payload: dict, who: str = ""):
 def review(fetch_id, limit=400):
     """A reading: its state, and when read, each series it gives set beside what is held (new, changed, the same) and
     its figures."""
-    _need_db()
     f = data_yarn.fetch(fetch_id)
     if f is None:
         raise common.Refused(404, "There is no such reading")
@@ -338,7 +327,6 @@ def review(fetch_id, limit=400):
 def keep(payload: dict, who: str = ""):
     """Keep a reading's figures (each series and month it gives takes the place of the one held from that source, which
     is kept, marked replaced), then train the forecast again."""
-    _need_db()
     try:
         fid = int(payload.get("fetch_id") or 0)
     except (TypeError, ValueError):
@@ -362,7 +350,6 @@ def keep(payload: dict, who: str = ""):
 
 
 def discard(payload: dict, who: str = ""):
-    _need_db()
     try:
         fid = int(payload.get("fetch_id") or 0)
     except (TypeError, ValueError):
@@ -402,8 +389,6 @@ def _add_months(month, k):
 def _today_compute():
     """TODAY_RULE, yarn by yarn. An entry with a rate takes the rate master's place; one with rate None says why the rate
     master's rate stands although the scope holds prices (too old, or only with GST)."""
-    if not data_yarn.available():
-        return {}
     st = _settings()
     yr = common.get_masters()["Yarn_Rates"]
     want, rows = {}, {}
@@ -461,8 +446,8 @@ def today_rates():
             return _today["val"]
     import store
     s = store._store            # never store.get() here: while the store is being made, get() waits on its own making
-    if s is None or s.kind == "files" or not getattr(s, "started", True):
-        # no store yet, the files, or a database still being made ready (the files copied in and checked, costing every
+    if s is None or not getattr(s, "started", True):
+        # no store yet, or a database still being made ready (or none named) (the files copied in and checked, costing every
         # list row on the rate master as the files did): no price of a scope can be held, and nothing is asked of it
         return {}
     key = (data_yarn.version("yarndata"), store_rates_version())
@@ -507,7 +492,6 @@ def scope_series(scope, yarn_key, site=""):
 
 def prices(scope="mills"):
     """Our mills' prices (or the price sites'): every figure in force, newest first."""
-    _need_db()
     src = "site" if scope == "site" else "mills"
     rows = []
     for p in data_yarn.points(sources=[src]):
@@ -524,7 +508,6 @@ def prices(scope="mills"):
 def add_prices(payload: dict, who: str = ""):
     """Add figures to our mills' prices (scope 'mills') or a price site's (scope 'site', with its name): each a yarn of
     the yarn master, a month that has begun, rupees a kilo (Rs 50 to 5,000), and for a mill its name. Then trains again."""
-    _need_db()
     scope = "site" if payload.get("scope") == "site" else "mills"
     site = str(payload.get("site") or "").strip()
     if scope == "site" and site not in {s["name"] for s in sites()}:
@@ -564,7 +547,6 @@ def add_prices(payload: dict, who: str = ""):
 
 
 def remove_price(payload: dict, who: str = ""):
-    _need_db()
     try:
         pid = int(payload.get("id"))
     except (TypeError, ValueError):

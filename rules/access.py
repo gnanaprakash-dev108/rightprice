@@ -9,9 +9,7 @@ With it:
 - every address the server answers needs a permission (ROUTES below: page:<name> to see, do:<action> to change),
   checked in one place (server.py, AccessGate) before the request reaches its route. An address with no permission
   assigned is refused to everyone, and check_server.py fails while one exists, so a later stage cannot forget one;
-- a request with no sign-in is refused, never treated as an admin; a person not added is told so (403);
-- on the files store (no DATABASE_URL) there is nowhere to keep the list of people: only the admins named in the setting
-  get in, and everyone else is told why.
+- a request with no sign-in is refused, never treated as an admin; a person not added is told so (403).
 
 What a page's tick does, and does not do. Actions (do:) are strict: a role without one cannot do it anywhere. A page
 (page:) decides whether the role can open that page; it is not a way to keep figures secret. An address that several
@@ -312,9 +310,6 @@ MARKS_NOTE = ("Status and Remarks in Right cost are kept on the server (everyone
               "in their own browser, as before; they are not shared and not part of these permissions.")
 OFF_WORDS = ("Permissions are off: everyone signed in may use everything. They are switched on by the app setting "
              f"{ADMINS_ENV} (the first admins' sign-in addresses).")
-FILES_WORDS = (f"Permissions are on (the app setting {ADMINS_ENV}), but RightPrice is keeping its data in files, which cannot "
-               "hold the list of people. Until the app setting DATABASE_URL is added, only the admins named in "
-               f"{ADMINS_ENV} can use it. Ask an admin.")
 NO_ADMIN_WORDS = (f"Note for the admins: the app setting {ADMINS_ENV} names no valid e-mail address, so it gives nobody "
                   "admin rights. Correct it in the Azure portal (web app > Settings > Environment variables).")
 UNTRUSTED_WORDS = ("App Service sign-in (Authentication) is off on this web app, so RightPrice cannot trust who is asking and "
@@ -470,8 +465,6 @@ def _before_database(me, setting):
         return 401, NO_SIGN_IN_WORDS + hint, "sign_in"
     if me["email"] in admins:
         return "admin"
-    if store.get().kind == "files":
-        return 503, FILES_WORDS + hint, "setup"
     return None
 
 
@@ -491,7 +484,7 @@ def person(headers):
         return dict(out, status=first[0], why=first[1], why_kind=first[2])
     try:
         found, changed = store.get()._read(lambda c: (data_users.find(c, [me["email"]]), data_users.overrides(c)))
-    except Exception:           # unreachable, busy, or a SQLite file locked by another process: never let in on a guess
+    except Exception:           # unreachable, busy, or no database named: never let in on a guess
         return dict(out, status=503, why=DB_DOWN_WORDS + hint, why_kind="database")
     if not found:
         return dict(out, status=403, why=f"You have not been given access to RightPrice yet. Ask an admin to add you: you are "
@@ -571,12 +564,7 @@ def sign_in_seen():
 
 # ------------------------------------------------------------------ the admin page
 def _store_for_users():
-    st = store.get()
-    if st.kind == "files":
-        raise Refused(503, "Users and roles are kept in the database, and RightPrice is keeping its data in files (the app "
-                           "setting DATABASE_URL is not set). Add the database first; until then permissions cannot be switched on "
-                           "for anyone but the admins named in " + ADMINS_ENV + ".")
-    return st
+    return store.get()
 
 
 def _admin(headers, assistant=False):

@@ -11,7 +11,7 @@ the rate master is not changed here, and no costing number moves unless a merged
   extra charge, weaving override), editable, the defaults below until changed.
 
 Every decision is kept through store.py as one of the app's own settings (package B's app_setting and its record of
-changes, app_settings.json on the files: no table of its own), with who and when, and can be undone: an undo sets it back
+changes: no table of its own), with who and when, and can be undone: an undo sets it back
 to "not decided" (a weave pair) or the default (a limit), and the record keeps both."""
 import re
 

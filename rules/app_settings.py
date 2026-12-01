@@ -1,7 +1,7 @@
 """The app's own settings that are not rates (GP's decision of 30 Nov 2026): the thresholds of Right cost's trust flag
 ("Tool unsure: ..."). GP was not sure of the build session's 1.5 times and asked to "keep all as in setting": each is a
-setting an admin or a rates editor changes on Prices > Calculation settings, kept through store.py (app_setting, or
-app_settings.json on the files), with who changed it and when. A setting never changed holds its default.
+setting an admin or a rates editor changes on Prices > Calculation settings, kept through store.py (the app_setting
+table), with who changed it and when. A setting never changed holds its default.
 
 No costing number or rate rests on these: they decide only whether a verdict is shown as Firm or as Tool unsure, and so
 which rupees are counted in the firm totals."""
