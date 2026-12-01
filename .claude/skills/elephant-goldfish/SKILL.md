@@ -12,10 +12,15 @@ A reviewer that has read the code explains faults away, so the goldfish never re
 ## 1. Run the app to review
 - Use a clean worktree of the branch under review, e.g. `git worktree add --detach /home/user/wt-review <ref>`.
 - Run it on a PostgreSQL database of its own (RightPrice's only store), on the test server:
-  `psql postgresql://postgres@127.0.0.1:54329/postgres -c 'CREATE DATABASE rp_review'` (start it first if it is down:
+  `psql postgresql://postgres@127.0.0.1:54329/postgres -c 'CREATE DATABASE rp_review_<name> TEMPLATE rp_seed'` (see the next point; start it first if it is down:
   README, "The checks"), then
-  `DATABASE_URL=postgresql://postgres@127.0.0.1:54329/rp_review RIGHTPRICE_DATA=<folder> RIGHTPRICE_MCP_TOKEN=<24+ chars> python3 -m uvicorn server:app --port 8000`.
-  Copy `data/` into `<folder>` first. Never the live database. Drop it after: `DROP DATABASE rp_review WITH (FORCE)`.
+  `DATABASE_URL=postgresql://postgres@127.0.0.1:54329/rp_review_<name> RIGHTPRICE_DATA=<folder> RIGHTPRICE_MCP_TOKEN=<24+ chars> python3 -m uvicorn server:app --port 8000`.
+  Copy `data/` into `<folder>` first. Never the live database.
+- Copies of GP's data (GP's standing instruction, 1 Dec 2026; do this by default, without asking each time): keep ONE
+  seeded copy, a database on the test server (`rp_seed`), loaded once from GP's files. Each review gets its own database
+  made from it, `CREATE DATABASE rp_review_<name> TEMPLATE rp_seed`, and DROPPED (`DROP DATABASE rp_review_<name> WITH
+  (FORCE)`) as soon as that review and its fixes are merged. Never leave per-review copies of GP's data behind, and never
+  commit or upload them.
 - Load real data through the local `/mcp` endpoint, using the bearer token:
   - `upload_fab_library`: the PLM list;
   - `import_exchange_rates`: the RBI rates;
