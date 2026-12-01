@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const { h, fill, getJSON, postJSON, toast, can } = RP.kit;
-  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Prices are ex-mill, so freight is left out; the arithmetic is that of the first should-cost workbook, corrected.",
+  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Prices are ex-mill, so freight is left out; the arithmetic is that of the first costing workbook, corrected.",
     ["Settings", "Mill_Tier", "Order_Slab", "Supplier_Benchmarks"]);
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const when = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };

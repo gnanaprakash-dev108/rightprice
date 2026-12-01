@@ -16,7 +16,7 @@
   const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const err = (box, e) => fill(box, h("div", { class: "notice err", role: "alert" }, e.message || String(e)));
   const note = (text, kind) => h("div", { class: "notice" + (kind ? " " + kind : "") }, text);
-  const TABS = [["forecast", "Forecast"], ["sources", "Data sources"], ["mills", "Our mills' prices"], ["report", "Backtest report"], ["settings", "Settings"]];
+  const TABS = [["forecast", "Forecast"], ["sources", "Data sources"], ["mills", "Our mills' prices"], ["report", "How well it predicted the past"], ["settings", "Settings"]];
 
   // ------------------------------------------------------------------ a line chart: history, forecast and its interval
   function chart(hist, fcs, unit, label) {
@@ -63,13 +63,13 @@
     const st = p.status;
     const head = h("div", { class: "card yf-head" },
       h("div", { class: "yf-headrow" },
-        h("div", {}, p.run ? h("b", {}, `Training ${p.run.id}: ${day(p.run.finished_at)}, data through ${ml(p.run.data_through)}`) : h("b", {}, "No training yet"),
+        h("div", {}, p.run ? h("b", {}, `Forecast worked out (run ${p.run.id}): ${day(p.run.finished_at)}, data through ${ml(p.run.data_through)}`) : h("b", {}, "Not worked out yet"),
           h("div", { class: "sub", style: "margin:4px 0 0" }, st.training ? "A training is running in the background; this page shows the last one until it ends."
-            : st.out_of_date ? "The data has changed since this training; a new one starts when data is kept." : p.run ? `Why: ${p.run.why}${p.run.asked_by ? ", " + p.run.asked_by : ""}.` : "Read and keep a source on Data sources: a training starts by itself.")),
+            : st.out_of_date ? "The data has changed since the forecast was worked out; it is worked out again when data is kept." : p.run ? `Why: ${p.run.why}${p.run.asked_by ? ", " + p.run.asked_by : ""}.` : "Read and keep a source on Data sources: the forecast is then worked out by itself.")),
         can("do:yarn_data") && (p.trained || st.training) ? h("button", { class: "btn", type: "button", disabled: st.training || null, onclick: async () => {
-          try { await postJSON("/api/forecast/train", {}); toast("Training started in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
-        } }, st.training ? "Training…" : p.trained ? "Train again" : "Train now") : null),
-      st.runs.some(r => r.status === "failed") && st.runs[0].status === "failed" ? note(`The last training failed: ${st.runs[0].error || "it stopped"}`, "err") : null);
+          try { await postJSON("/api/forecast/train", {}); toast("Working out the forecast in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
+        } }, st.training ? "Working it out…" : p.trained ? "Work it out again" : "Work out the forecast") : null),
+      st.runs.some(r => r.status === "failed") && st.runs[0].status === "failed" ? note(`The last working-out failed: ${st.runs[0].error || "it stopped"}`, "err") : null);
     if (st.training) {         // the training runs in the background: ask how it is going, and draw the page again once it ends
       const poll = async () => {
         if (!(ctx.root && ctx.root.isConnected && location.hash.startsWith("#forecast"))) return;
@@ -92,11 +92,11 @@
   // no training yet: say so plainly, and show no figure ahead (a flat line shown as a prediction misled: UI review, 30 Nov 2026)
   function emptyState(p, st, ctx) {
     return h("div", { class: "card yf-empty", role: "status" }, h("h2", {}, "No forecast yet — the forecast has not been worked out"),
-      h("p", { style: "margin:6px 0 0" }, "Nothing on this page is a prediction yet: the months ahead are left blank until a training has run. Today's rates are shown as they are. " +
-        (can("do:yarn_data") ? "Train the forecast now (it runs in the background), or read and keep a source on Data sources, which starts a training by itself." : "An admin starts a training (or keeps a source on Data sources, which starts one).")),
+      h("p", { style: "margin:6px 0 0" }, "Nothing on this page is a prediction yet: the months ahead are left blank until the forecast has been worked out. Today's rates are shown as they are. " +
+        (can("do:yarn_data") ? "Work out the forecast now (it runs in the background), or read and keep a source on Data sources, which starts it by itself." : "An admin works it out (or keeps a source on Data sources, which starts it).")),
       can("do:yarn_data") ? h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "button", disabled: st.training || null, onclick: async () => {
-        try { await postJSON("/api/forecast/train", {}); toast("Training started in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
-      } }, st.training ? "Training…" : "Train now")) : null);
+        try { await postJSON("/api/forecast/train", {}); toast("Working out the forecast in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
+      } }, st.training ? "Working it out…" : "Work out the forecast")) : null);
   }
   const ahead = (p, y, f) => !p.trained ? "—" : f && f.rate !== null && f.rate !== undefined ? (y.today === null ? fmt(f.rate, 0) : rs(f.rate)) : "—";
   const aheadSub = (p, y, f) => !p.trained ? "No forecast yet" : y.flat ? y.flat_label : ml((f || {}).month);
@@ -182,7 +182,7 @@
           s.saved_copy.length ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "saved copy") }, `Read the saved copy (${day(s.saved_copy[0].taken)})`) : null]) : null));
     const fl = d.fetches.length ? dataTable({ columns: ["Reading", "Source", "From", "State", "Asked", "By", "Note"], rows: d.fetches.map(f => [f.id, f.source_name, f.how, f.stale ? "stopped" : f.status, day(f.asked_at), f.asked_by, f.error || f.progress || ""]) },
       { label: "Readings", onRow: r => watch(r[0]) }) : h("p", { class: "empty" }, "Nothing read yet.");
-    fill(body, note("Each source is read on the server into a review table; nothing is kept until you keep it. Keeping starts a training. A source that is off is not read, and what is kept from it is left out of the forecast.", "info"),
+    fill(body, note("Each source is read on the server into a review table; nothing is kept until you keep it. Keeping works the forecast out again. A source that is off is not read, and what is kept from it is left out of the forecast.", "info"),
       h("div", { class: "grid g2 yf-grid" }, cards), h("div", { class: "card" }, h("h2", {}, "Readings lately"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a reading to see it."), fl), review);
   }
 
@@ -305,7 +305,7 @@
         const pctTag = v => v === null || v === undefined ? "—" : h("span", { class: "tag " + (v > 0.05 ? "down" : v < -0.05 ? "up" : "flat") }, sgn(v) + "%");
         const none = !!r.no_forecast, allFlat = !none && r.rows.length && t.flat === r.rows.length;
         fill(out, none ? h("div", { class: "card yf-empty", role: "status" }, h("h2", {}, r.no_forecast.replace(": ", " — ")),
-            h("p", { style: "margin:6px 0 0" }, `So there is no predicted cost for ${r.month_label}: only the previous month and today's are worked out. ` + (can("do:yarn_data") ? "Train the forecast on Prices > Yarn forecast." : "An admin trains it on Prices > Yarn forecast."))) : null,
+            h("p", { style: "margin:6px 0 0" }, `So there is no predicted cost for ${r.month_label}: only the previous month and today's are worked out. ` + (can("do:yarn_data") ? "Work out the forecast on Prices > Yarn forecast." : "An admin works it out on Prices > Yarn forecast."))) : null,
           h("div", { class: "grid g4" }, stat(`Previous (${r.previous_label})`, t.previous === null ? "—" : rs(t.previous), t.previous_is_today ? "the same as today's: no dated yarn rate of that month" : "per metre, " + r.weighted),
           stat("Current (today's rates)", t.current === null ? "—" : rs(t.current), t.previous_is_today ? "today's rates; the previous month could not be told apart" : t.from_previous_pct === null || t.from_previous_pct === undefined ? "" : `${sgn(t.from_previous_pct)}% from ${r.previous_label}`),
           stat(`Predicted (${r.month_label})`, none || t.predicted === null ? "—" : rs(t.predicted), none ? "No forecast yet" : allFlat ? r.flat_label : t.change_pct === undefined ? "" : `${sgn(t.change_pct)}% from today, all of it yarn` + (t.flat ? `; ${t.flat} of ${r.rows.length} flat` : "")),

@@ -828,6 +828,7 @@ def package_d(browser, p, app, check):
     lit_cc = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join()")
     crumb_cc = re.sub(r"\s+", " ", page.evaluate("document.querySelector('.main .crumb').textContent")).strip()
     tabs_cc = page.evaluate("[...document.querySelectorAll('.framehead .tab')].map(t => t.textContent)")
+    on_cc = page.evaluate("(document.querySelector('.framehead .tab.on') || {}).textContent || ''")
     page.goto(f"{app.base}/#dashboard?new=cost"); page.wait_for_selector(".cost-split")
     page.click("text=Load the example"); page.wait_for_selector(".cost-out .hero")
     page.click("[data-step=cons]"); page.wait_for_timeout(300)
@@ -844,7 +845,7 @@ def package_d(browser, p, app, check):
           "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
           "when, and undone (the defaults back)",
           pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
-          and lit_cc == "prices" and crumb_cc == "› Prices › Create cost checks" and "Create cost checks" not in tabs_cc
+          and lit_cc == "prices" and crumb_cc == "› Prices › Create cost checks" and "Create cost checks" not in tabs_cc and on_cc == "Calculation settings"
           and len(in_force) == 2 and len(rec["log"]) >= 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
@@ -889,7 +890,7 @@ def package_d(browser, p, app, check):
         wt.first.click(); page.wait_for_timeout(1200); texts["ratecard"] += page.evaluate("document.querySelector('.main').innerText")
     page.goto(f"{app.base}/#forecast"); page.wait_for_timeout(2500)
     fc = ""
-    for t in ("Data sources", "Backtest report", "Settings"):
+    for t in ("Data sources", "How well it predicted the past", "Settings"):
         loc = page.locator(".pg button", has_text=t)
         if loc.count():
             loc.first.click(); page.wait_for_timeout(2500); fc += page.evaluate("document.querySelector('.pg').innerText")
@@ -923,7 +924,8 @@ def package_d(browser, p, app, check):
     # every page's words, its tables' tabs and folds opened, and every title (what shows on a hover): no process words, no
     # raw rate-master words, no file paths, no ISO dates, the overlapping slab, and "ZLOI" only with its plain words
     JARGON = re.compile(r"\bGP\b|V1 workbook|\bV1\b|Pilot calibration|Pilot-checked|plm_extract|RIGHTPRICE_|AZURE_DEPLOY|docs/|data/|inputs/|\.py\b|Inteliigence|"
-                        r"1,000 to 3,000 m|usual range|pilot slab|pilot costing|model has been trained|not used: the quantity band|\bMAPE\b|Remove this row to add|https?://\S+\.(?:xlsx|xls|pdf)")
+                        r"1,000 to 3,000 m|usual range|pilot slab|pilot costing|model has been trained|\bPO\b|Backtest|Train now|Endpoint|should-cost workbook|own check|Held-back|purchase-order pilot|"
+                        r"(?<![\w/.,:#-])\d{4,}(?= (?:lines|fabrics|codes|purchases|orders|rows|groups|mills)\b)|not used: the quantity band|\bMAPE\b|Remove this row to add|https?://\S+\.(?:xlsx|xls|pdf)")
     TEXT = """() => { document.querySelectorAll('.main details').forEach(d => d.open = true);
         const hid = [...document.querySelectorAll('.main code, .main select, .main textarea')].filter(e => e.style.display !== 'none');
         hid.forEach(e => { e.dataset.was = e.style.display; e.style.display = 'none'; });
@@ -952,6 +954,16 @@ def package_d(browser, p, app, check):
                     pass
         else:
             scan(addr)
+    # Right cost's Suppliers tab, a supplier's page and a purchase order's page (each of its tabs)
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".main .tab")
+    page.locator(".main .tab", has_text="Suppliers").first.click(); page.wait_for_timeout(2500); scan("rightcost: Suppliers")
+    rows_ = app.api("/api/costs")["rows"]
+    po_ = next((r for r in rows_ if r["source"] == "Purchase orders" and r.get("price") is not None and r.get("mill")), None)
+    if po_:
+        page.goto(f"{app.base}/#supplier/{po_['mill']}"); page.wait_for_timeout(4000); scan("supplier/" + po_["mill"])
+        page.goto(f"{app.base}/#item/" + urllib.parse.quote(f"Purchase orders|{po_['code']}")); page.wait_for_selector(".main .tab")
+        for t_ in ("Item", "Costing", "Negotiation", "Log"):
+            page.locator(".main .tab", has_text=t_).first.click(); page.wait_for_timeout(1800); scan("item " + t_)
     # package E's phone screens too: the bottom bar, the Account sheet, the Sort and filter sheet, its empty states
     conf_ = dict(p.devices["iPhone 13"]); conf_.pop("default_browser_type", None)
     ph = browser.new_context(**conf_).new_page(); ph.errors = []
@@ -970,6 +982,9 @@ def package_d(browser, p, app, check):
             if hit or zl:
                 at = hit.start() if hit else line.index("ZLOI")
                 found.setdefault("phone " + addr + (" " + opener if opener else ""), []).append(line.strip()[max(0, at - 40):at + 60])
+    ph.goto(f"{app.base}/#cost-checks"); ph.wait_for_timeout(2500)
+    pick_cc = ph.evaluate("(() => { const s = document.querySelector('.tabpick'); return s ? s.options[s.selectedIndex].textContent : ''; })()")
+    check("Package D: on a phone the page switcher of Create cost checks names it (listed under Calculation settings), not another page", pick_cc == "Create cost checks", repr(pick_cc))
     check("Package D: no jargon on any page (its tables, folds and hover titles included; and package E's phone sheets and bar): no initials, no \"V1\" or pilot words for a rate's basis, no file "
           "paths or settings' names outside an admin's code box, no ISO dates, no raw file links, the slabs not overlapping, and \"ZLOI\" only beside "
           "\"letters of intent\"", not found and not page.errors and not ph.errors, str({k: v[:4] for k, v in found.items()})[:900])
@@ -2299,8 +2314,8 @@ def main():
             page.wait_for_selector(".pg .stat:has-text('In 12 months')")
             ft = page.inner_text(".pgbox > .pg")
             in12 = page.inner_text(".pg .stat:has-text('In 12 months')")
-            check("Package B: with no training the Yarn forecast says 'No forecast yet — the forecast has not been worked out', offers Train now, and shows no figure ahead or interval",
-                  "No forecast yet — the forecast has not been worked out" in ft and page.locator(".pg .yf-empty button:has-text('Train now')").count() == 1
+            check("Package B: with no training the Yarn forecast says 'No forecast yet — the forecast has not been worked out', offers \"Work out the forecast\", and shows no figure ahead or interval",
+                  "No forecast yet — the forecast has not been worked out" in ft and page.locator(".pg .yf-empty button:has-text('Work out the forecast')").count() == 1
                   and "Rs" not in in12 and "No forecast yet" in in12 and "95% low" not in ft and "12 months ahead" not in ft and not page.errors,
                   f"{in12!r} {ft[:300]!r} {page.errors[:3]}")
             page.context.close()

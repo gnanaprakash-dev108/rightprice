@@ -23,15 +23,15 @@ import store
 # field: (label, unit, default low, default high, what the default rests on). The costing's own limits where it has them
 # (rules/costing.py sanity), else a range a woven fabric's figures sit in.
 LIMITS = {
-    "EPI": ("Ends per inch (EPI)", "", 20, 400, "the costing's own check"),
-    "PPI": ("Picks per inch (PPI)", "", 20, 400, "the costing's own check"),
-    "Finished width (in)": ("Finished width", "inches", 30, 130, "the costing's own check"),
-    "Reed space (in)": ("Reed space", "inches", 30, 176, "a range for woven fabric; never narrower than the finished width, at most 35% wider (the costing's own check)"),
-    "Yarn count (Ne)": ("A typed warp or weft count", "Ne", 4, 200, "the costing's own check"),
-    "Quoted price (Rs/m)": ("Supplier's quote", "Rs a metre", 1, 5000, "a range for woven fabric"),
-    "Order quantity (m)": ("Order quantity", "metres", 1, 1000000, "a range for an order"),
-    "Extra charge (Rs/m)": ("Extra charge", "Rs a metre", -500, 500, "a range for woven fabric"),
-    "Weaving rate override (Rs/pick)": ("Weaving rate override", "Rs a pick", 0.05, 2, "a range for weaving rates"),
+    "EPI": ("Ends per inch (EPI)", "", 20, 400, "as the costing checks a fabric"),
+    "PPI": ("Picks per inch (PPI)", "", 20, 400, "as the costing checks a fabric"),
+    "Finished width (in)": ("Finished width", "inches", 30, 130, "as the costing checks a fabric"),
+    "Reed space (in)": ("Reed space", "inches", 30, 176, "a usual range for woven fabric (and never narrower than the finished width, at most 35% wider, as the costing checks it)"),
+    "Yarn count (Ne)": ("A typed warp or weft count", "Ne", 4, 200, "as the costing checks a fabric"),
+    "Quoted price (Rs/m)": ("Supplier's quote", "Rs a metre", 1, 5000, "a usual range for woven fabric"),
+    "Order quantity (m)": ("Order quantity", "metres", 1, 1000000, "a usual range for an order"),
+    "Extra charge (Rs/m)": ("Extra charge", "Rs a metre", -500, 500, "a usual range for woven fabric"),
+    "Weaving rate override (Rs/pick)": ("Weaving rate override", "Rs a pick", 0.05, 2, "a usual range for weaving rates"),
 }
 
 # ------------------------------------------------------------------ weaves

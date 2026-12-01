@@ -91,7 +91,8 @@
       : [h("div", { class: "libfound" }, table(["Fabric code", "Construction", "Product", "Fab group", "Purchases"], f.results.map(r => [codeLink(r.code), wide(h("span", {}, r.construction || h("span", { class: "muted" }, "blank in the PLM"))), wide(h("span", { class: "muted" }, r.product)), wide(groupCell(r.group)), wide(boughtCell(r.code, r.bought))]), [])),
         f.more ? h("p", { class: "muted" }, `The first ${f.limit} are shown: more codes match. Add a word to narrow it.`) : null];
     fillP(main, top, title,
-      aboutP(h("p", { class: "muted" }, "The PLM fabric code list: every code with its construction, its Fab group and its purchases. Once a list is uploaded, the purchase history takes each code's PLM specification from here (in place of the file deployed with the code), and a code whose specification a later list corrects is moved to its Fab group and costed again at once.")),
+      aboutP(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every fabric code of the PLM, with what the cloth is made of and what was bought of it."),
+        typeof RPPhone !== "undefined" ? RPPhone.how("The PLM fabric code list: every code with its construction, its Fab group and its purchases. Once a list is uploaded, the purchase history takes each code's PLM specification from here (in place of the list that came with RightPrice), and a code whose specification a later list corrects is moved to its Fab group and costed again at once.") : null)),
 
       h("div", { class: "stiles" }, tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : (d.uploads || []).some(u => u.status === "working") ? "written so far: the first list is being read" : "no list uploaded yet"),
         tile("Latest list", latest ? `#${latest.id}` : "None", latest ? `${day(latest.uploaded_at)}${latest.uploaded_by ? " by " + latest.uploaded_by : ""}` : ""),
