@@ -26,8 +26,8 @@ function fields(r) {
     [po ? "Paid against should-cost, Rs (total)" : "Quote against should-cost, Rs (total, not paid)", r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
     ["Supplier", millButton(r)],
     ["Fab group", r.fab_group ? h("span", {}, can("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { location.hash = "#group/" + encodeURIComponent(r.fab_group); } }, r.fab_group) : r.fab_group, `: ${r.fab_group_name || ""}`) : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""],
-    ["Description", r.description], ["Route", r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
-    ["Finish", r.finish], ["Pattern", r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
+    ["Description", r.description], ["Route", r.route_note ? `${r.route}. ${r.route_note}` : r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
+    ["Finish", r.finish], ["Pattern", r.pattern_costed && r.pattern && String(r.pattern_costed).toLowerCase() !== String(r.pattern).toLowerCase() ? `${r.pattern} (the PLM's pattern; costed as ${r.pattern_costed}, as it is not on the tool's list of patterns)` : r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
     ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""],
     ["Duplicate of", r.duplicate_of || ""], ["Order size", r.qty_band && r.qty_band !== "Not applied" ? `${RP.kit.sizeLabel(r.order_size || "")} (not used: quantity is charged by the band below)` : RP.kit.sizeLabel(r.order_size || "")], ["Quantity band (mill rate card)", r.qty_band && r.qty_band !== "Not applied" ? r.qty_band : "None (quantity charged by the order size)"], ["Placeholder rates used", r.placeholders || "None"], ["Kept aside as a fair test", val(r, "held_back")],
     ["Added on", r.added || ""], ["Not costed because", (r.problems || []).join("; ")],
@@ -101,7 +101,10 @@ function renderDetail(main) {
   renderSelbar();
 }
 function costingTab(r, when) {
-  const b = r.buckets, top = Math.max(...Object.values(b).map(v => Math.abs(v || 0)), 1);
+  // a print method's charge per metre is its own line, "Printing (Rotary)", not lost in the upcharges (the cold review of 9aa559a)
+  const pl = r.print_line && r.print_line.amount ? r.print_line : null, up = "Upcharges and quantity terms";
+  const b = pl && up in r.buckets ? Object.assign({}, r.buckets, { [up]: (r.buckets[up] || 0) - pl.amount, [pl.label]: pl.amount }) : r.buckets;
+  const top = Math.max(...Object.values(b).map(v => Math.abs(v || 0)), 1);
   return h("div", { class: "buckets" }, Object.entries(b).map(([name, v]) => h("div", { class: "bk" }, h("span", {}, name), h("div", {}, h("div", { class: "b", style: { width: Math.abs(v || 0) / top * 100 + "%" } })), h("span", { style: "text-align:right" }, n2(v)), h("span", { style: "text-align:right;color:var(--text2)" }, r.should ? (100 * (v || 0) / r.should).toFixed(1).replace("-", "\u2212") + "%" : ""))),
     h("div", { class: "bk tot" }, h("span", {}, "Should-cost"), h("span"), h("span", { style: "text-align:right" }, n2(r.should)), h("span", { style: "text-align:right" }, "100%")),
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
@@ -114,7 +117,8 @@ async function liveCosting(r, box) {
   try {
     const res = await (await fetch("/api/cost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(r.choices) })).json();
     const b = Object.fromEntries(res.buckets.map(x => [x.name, x.amount]));
-    fill(box, costingTab(Object.assign({}, r, { buckets: b, should: res.total_per_m }), "today"));
+    const pm = res.buckets.flatMap(x => x.lines || []).find(l => l.name === "Print method" && l.amount);
+    fill(box, costingTab(Object.assign({}, r, { buckets: b, should: res.total_per_m, print_line: pm ? { label: `Printing (${String(pm.basis).split(",")[0]})`, amount: pm.amount } : r.print_line }), "today"));
   } catch (e) { box.textContent = "Could not cost it: " + e.message; }
 }
 async function negotiationTab(r, box) {

@@ -136,6 +136,10 @@ const belowRange = r => { const f = fairRs(r); return !!f && r.price !== null &&
 const shouldRangeWords = r => { const f = fairRs(r); if (!f) return "";
   return belowRange(r) ? `below range (fair from Rs ${n2(f[0])}): check the spec or the should-cost` : `fair up to Rs ${n2(f[1])} (range against should-cost ${pc(r.range[0])} to ${pc(r.range[1])})`; };
 const ABOVE = new Set(["Push", "Ask break-up, above range"]);
+// a purchase order whose PLM pattern says print, costed with printing (decided on 30 Nov 2026): its route marked so in the list
+// ("Printed*", "Yarn Dyed + print") and a short line on a phone's row, the reason on hover or a tap (the cold review of 9aa559a)
+const routeMark = r => !r.route_note ? (r.route || "") : r.route === "Printed" ? "Printed*" : `${r.route} + print`;
+const routeShort = r => !r.route_note ? "" : r.route === "Printed" ? "Costed as Printed: its pattern says print" : `Costed as ${r.route} with printing: its pattern says print`;
 /* A phone's compact rows (package E, GP's choice of 30 Nov 2026, as Mailhub's list): flush rows with dividers, about 100 px
    each, so four or more show on an iPhone 13. Line 1 the code and the supplier; line 2 Paid, Should-cost and the gap (%
    and Rs); line 3 the verdict and whether the tool is sure. A tap anywhere opens the fabric; the tick box is its own 44 px
@@ -164,7 +168,8 @@ function compactView(rows) {
           gapRs ? h("span", { class: "cgrs" + up, title: (r.source === "Purchase orders" ? "Gap Rs (total): " : "Gap Rs, total (quote): ") + gapFull }, gapRs) : null),
         // a row the tool is unsure of says why, as the computer's list does ("Tool unsure: placeholder rates"): a phone shows no
         // tooltips, so the reason is a line of its own on these rows only (the combined review of 1 Dec 2026)
-        r.trust && !working && !r.duplicate_of && r.trust.level !== "firm" ? h("div", { class: "c4" }, h("span", { class: "ctrust unsure" }, r.trust.label || "Tool unsure")) : null));
+        r.trust && !working && !r.duplicate_of && r.trust.level !== "firm" ? h("div", { class: "c4" }, h("span", { class: "ctrust unsure" }, r.trust.label || "Tool unsure")) : null,
+        r.route_note ? h("div", { class: "c4 croute", title: r.route_note }, routeShort(r)) : null));
     row.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openDetail(r); });
     return row;
   }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
@@ -195,6 +200,7 @@ function cardView(rows) {
         h("div", { class: "fig meta" }, r.metres ? h("span", { class: "nw" }, `${n0(r.metres)} m`) : null, r.metres && month ? " · " : null, month ? h("span", { class: "nw" }, `order month ${month}`) : null),
         working ? null : h("div", { class: "fig range" }, r.duplicate_of ? "Duplicate of " + r.duplicate_of : [bandPill(r.band), fair ? h("div", { class: "fairw" }, fair) : null]),
         r.trust && !working && !r.duplicate_of ? h("div", { class: "fig trustl" }, trustBadge(r, true, true)) : null,
+        r.route_note ? h("div", { class: "fig croute", title: r.route_note }, routeShort(r)) : null,
         fg ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Fab group "), fg) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
       tick, h("button", { type: "button", class: "qv", onclick: e => { e.stopPropagation(); quickView(r); } }, "Quick view"));

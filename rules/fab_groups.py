@@ -632,6 +632,15 @@ def _should(fabric, m, om=None, table=None):
     return round(res["total_per_m"], 2), None, f"on the dated yarn rates of {ro['label']}" if ro.get("dated") else "on today's rates"
 
 
+def route_note(fabric):
+    """Why this fabric is costed with printing although its PLM route is Piece Dyed or Yarn Dyed (GP, 30 Nov 2026: a print
+    pattern is costed as Printed, or as Yarn Dyed with a print), or None."""
+    import pilot
+    if not fabric.get("choices") or not fabric.get("spec"):
+        return None
+    return pilot.route_note(short_spec(fabric["spec"]), fabric["choices"])
+
+
 def shoulds(fabrics, lines=()):
     """{fabric code: (should-cost or None, why, which rates)}, each on the yarn rates of its order month, worked out from
     its own lines (rows of the history with fabric_code, doc_date and qty_m; ZLOI left out) as Right cost works it out.
@@ -792,7 +801,8 @@ def history(got, p=None):
         s, why, _ = sh[code]
         fab_rows.append({"code": code, "description": f["description"], "lines": len(rs), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
                          "mills": sorted({r["mill"] for r in rs}), "last_price": round(float(rs[-1]["price"]), 2) if rs else None,
-                         "last_date": rs[-1]["doc_date"] if rs else None, "should": s, "should_why": why, "outliers": zcodes.get(code, 0),
+                         "last_date": rs[-1]["doc_date"] if rs else None, "should": s, "should_why": why, "route_note": route_note(f) if s is not None else None,
+                         "outliers": zcodes.get(code, 0),
                          "in_group": groups[f["fab_group_id"]]["code"]})
     fab_rows.sort(key=lambda x: (-x["lines"], x["code"]))
     whys = sorted({why for v, why, _ in sh.values() if v is None and why})
@@ -946,12 +956,17 @@ def similar(q):
     low = lambda v: str(v or "").strip().lower()
     with st.tx() as c:
         groups = dp.groups(c)
-        hits = [gid for gid, g in groups.items() if g["merged_into"] is None
-                and low(g["route"]) == low(want["route"]) and low(g["weave"]) == low(want["weave"])
+        same_cloth = [gid for gid, g in groups.items() if g["merged_into"] is None
+                and low(g["weave"]) == low(want["weave"])
                 and low(g["warp"]) == low(want["warp"]) and low(g["weft"]) == low(want["weft"])
                 and (want["content"] is None or low(g["content"]) == low(want["content"]))
                 and g["epi"] is not None and abs(float(g["epi"]) - epi) < 0.05 and g["ppi"] is not None and abs(float(g["ppi"]) - ppi) < 0.05
                 and g["width_in"] is not None and float(g["width_in"]) - SIMILAR_WIDTH <= width <= float(g["width_to"] or g["width_in"]) + SIMILAR_WIDTH]
+        hits = [gid for gid in same_cloth if low(groups[gid]["route"]) == low(want["route"])]
+        # the same construction filed on another dye method (a print bought as Piece Dyed, decided on 30 Nov 2026 to be costed
+        # as Printed): named, so the card never says no group has this construction (the cold review of 9aa559a)
+        out["other_routes"] = [{"code": groups[gid]["code"], "name": groups[gid]["name"], "route": groups[gid]["route"]}
+                               for gid in same_cloth if gid not in hits][:6]
         members = {gid: [x for x in groups if final(groups, x) == gid] for gid in hits}
         prices = dp.prices_of_groups_dated(c, [x for m in members.values() for x in m], usual["from"], usual["to"])
     for gid in hits:

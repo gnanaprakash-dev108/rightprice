@@ -460,7 +460,13 @@
       const bought = d.matches.filter(m => m.n);
       const head = h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Paid for similar cloth"),
         h("div", { class: "sub", style: "margin:2px 0 0" }, `What was paid in ${d.period.label} for Fab groups of this construction (the same content, route, weave, counts, EPI and PPI, a width within an inch; any finish).`)));
-      if (!d.matches.length) { box.replaceChildren(head, h("p", { class: "sub", style: "margin:0" }, "No Fab group has this construction yet.")); box.hidden = false; return; }
+      if (!d.matches.length) {
+        // the same cloth filed on another dye method is named and linked (the cold review of 9aa559a: MUFAB0002 costed as
+        // Printed, its group Fab-2078 filed as Piece Dyed)
+        const other = d.other_routes || [];
+        RP.kit.fill(box, head, h("p", { class: "sub", style: "margin:0" }, other.length ? [`No Fab group has this construction as ${sel.Route}, but the same construction is filed as `,
+          other.map((m, i) => [i ? ", " : "", groupLink(m.code), ` (${m.route})`]), ": its purchases are on that group's page."] : "No Fab group has this construction yet."));
+        box.hidden = false; return; }
       // nothing bought in the period: the sentence only, with the groups named (no table of empty cells)
       if (!bought.length) { RP.kit.fill(box, head, h("p", { class: "sub", style: "margin:0" }, `${d.matches.length === 1 ? "One Fab group has" : d.matches.length + " Fab groups have"} this construction (`,
         d.matches.slice(0, 6).map((m, i) => [i ? ", " : "", groupLink(m.code)]), `), but none was bought in ${d.period.label}.`)); box.hidden = false; return; }
