@@ -3,7 +3,7 @@ from rules import common, fabric_list, mills, pack, tracker
 import store
 
 
-ALERT_KINDS = {"above": "Above its usual range", "sums": "Mill's sums off", "repeat": "Repeats an order", "low": "Far below should-cost"}
+ALERT_KINDS = {"above": "Above its range against should-cost", "sums": "Mill's sums off", "repeat": "Repeats an order", "low": "Far below should-cost"}
 
 
 def _seen():
@@ -45,7 +45,7 @@ def _alerts_all():
                 unsure = bool(r.get("ask_first"))
                 flags.append({"kind": "above", "money": 0 if dup else r["above_range_money"], "counted": not dup and bool(qty) and not unsure,
                               "unsure": unsure and not dup and bool(qty),
-                              "text": f"Quoted Rs {common._inr(r['quote'])}, Rs {common._inr(r['above_band'])} a metre above the top of its usual range (Rs {common._inr(r['upper'])}; should-cost Rs {common._inr(r['should'])})" + on(r["above_band"]) + "."
+                              "text": f"Quoted Rs {common._inr(r['quote'])}, Rs {common._inr(r['above_band'])} a metre above the top of its range against should-cost (Rs {common._inr(r['upper'])}; should-cost Rs {common._inr(r['should'])})" + on(r["above_band"]) + "."
                                       + (" The tool is unsure: a placeholder rate could change the advice, so ask the mill for its charge first." if unsure else "")})
             if r["stance"] == "check":
                 flags.append({"kind": "low", "money": 0, "counted": False,

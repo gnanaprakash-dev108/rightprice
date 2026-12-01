@@ -81,6 +81,8 @@ def pack(options: dict = None):
     ids = {str(i) for i in (options.get("ids") or [])}
     chosen = [r for r in v["rows"] if not ids or r["id"] in ids]
     if not chosen:
+        if options.get("empty_ok"):          # the pack page asks so: an empty list is said in words, not as a refusal
+            return {"empty": True, "rows": [], "sheets": [], "totals": {"rows": 0}}
         raise common.Refused(400, "There are no rows to put in the pack")
     rows, not_costed, seen = [], [], {}
     for r in chosen:
