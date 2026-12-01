@@ -1,9 +1,29 @@
 # RightPrice: progress and handover
 
-As of 1 December 2026 (GitHub's checks side by side, below; the front-end split: web/rightcost.js in seven files, nothing on screen changed, below), 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 1 December 2026 (named blocks, step 1: the map in docs/BLOCKS.md, below; GitHub's checks side by side, below; the front-end split: web/rightcost.js in seven files, nothing on screen changed, below), 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
+
+### Named blocks, step 1: the map (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks1; GP approved)
+
+GP approved rebuilding the app as named blocks, so a change is asked for by name ("FE-Fabric-Page: ...") and touches and
+is checked only in that block. Step 1 is the map; no behaviour, no figure and nothing a non-admin sees changed.
+- **docs/BLOCKS.md:** 42 blocks (15 FE, 14 BE, 8 DB; TOOLS, CHECKS, DEPLOY, DOCS, DATA), each with its purpose, files,
+  `/api` requests, tables, what it depends on and its checks; a table of pages and their blocks, of tables and their
+  blocks, and the changes from the proposal (FE-FabGroups is in FE-Purchases and FE-Budget/BE-Budget in FE-/BE-Forecast,
+  as one file draws each pair; new FE-Bulk, FE-Compare, FE-Pack, BE-Server, BE-Dashboard, BE-Pack, DB-Store,
+  DB-RightCost; `pilot.py`, `rate_card.py`, `yarn_seed.py`, `paths.py`, `grouping.py` are app code, not TOOLS, because the
+  app imports them). Written for after PostgreSQL only (PR 50; nothing moves with it); the front-end split is in.
+- **`tools/blocks_check.py`** (GitHub's checks, with check_engine): every file git keeps in exactly one block, every file
+  named there present, every name on the screens a block of the map.
+- **Block names on the screens, admins only:** user icon > "Show block names" (off at first; kept in that browser;
+  `web/pages/blocks.js`): a small label at the top right of each page and on the New cost popup's tabs, the price popup,
+  the quick view and the Filters drawer. None in the side panel (its look unchanged; the one new entry is in the account
+  menu). "Admin" is a person who may manage users; with permissions off (no `RIGHTPRICE_ADMINS`) that is everyone, as for
+  "Show unused setup lists".
+- Checks: check_browser's new section "blocks" (each page and panel of the table shows its label as an admin with it on,
+  and blocks.js names the same; none with it off; the menu entry turns it on and off; a Buyer never sees it).
 
 ### Front-end split (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-split; GP approved)
 

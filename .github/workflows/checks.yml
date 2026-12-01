@@ -67,6 +67,9 @@ jobs:
       - name: Engine matches the V1 workbook
         if: ${{ matrix.engine }}
         run: python check_engine.py
+      - name: Every file is in exactly one block of docs/BLOCKS.md
+        if: ${{ matrix.engine }}
+        run: python tools/blocks_check.py
       - name: Front end script parses
         if: ${{ matrix.engine }}
         run: for f in web/rightcost.js web/shell-base.js web/access.js web/dated.js web/purchases.js web/library.js web/pages/*.js; do node --check "$f" || exit 1; done

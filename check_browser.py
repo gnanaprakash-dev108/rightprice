@@ -53,10 +53,12 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    price popup's heading and close staying in view, and the popup closing with the address; no page scrolling sideways
    on a small phone or a phone on its side; offline after one visit (the service worker of the deployed version, the
    last data shown with "You're offline – showing data from ...", a change saying it needs a connection).
+5. block names (docs/BLOCKS.md, 1 Dec 2026): with users and roles on, an admin with "Show block names" on sees on every page
+   of the map's table the block label it gives, and none in the side panel; off, none; a Buyer never (block_labels).
 A crash fails the run like any check, and whenever something failed the data folder and the servers' logs are kept.
 
 One shard only: RIGHTPRICE_CHECK_SHARD=2/3 python check_browser.py runs the second of three shares of the sections above
-(1, 1b, 1c, 2, package C's phones and offline, package D, package E, 3), shared out by the time each takes (SECTIONS below); the
+(1, 1b, 1c, 2, package C's phones and offline, package D, package E, 3, blocks), shared out by the time each takes (SECTIONS below); the
 shards of one n together run every section once. Each shard starts the app and loads the purchase file and the Fab library
 first, and prints ALL OK or SOMETHING FAILED of its own. Not set: every section, as before. GitHub runs three shards.
 """
@@ -1474,7 +1476,147 @@ def package_e(browser, p, app, check):
 # the three shards below; a run prints each section's time, so these can be measured again), so that a shard can be given
 # its share. Every run first starts the app and loads the purchase file and the Fab library (about 2 min), whatever its
 # sections. Three shards: 1b, 3 | 1c, 2, package_d | 1, phones, package_e: about 560, 565 and 570 s.
-SECTIONS = {"1": 106, "1b": 21, "1c": 34, "2": 335, "phones": 256, "package_d": 194, "package_e": 207, "3": 539}
+def block_labels(data, check):
+    """Block names (docs/BLOCKS.md, step 1 of the named blocks, GP 1 Dec 2026), with users and roles on: an admin with "Show
+    block names" on sees, on every page of the map's table "Pages and their blocks", the label that table gives (and on the
+    New cost popup's tabs, the price popup and the Filters drawer), and web/pages/blocks.js names no page the table does
+    not; none in the side panel or its menus. With it off, no label anywhere, and the account menu's entry turns it on and
+    off again. A Buyer with it on in the browser sees no label and no entry."""
+    from playwright.sync_api import sync_playwright
+    with open(os.path.join(HERE, "docs", "BLOCKS.md"), encoding="utf8") as f:
+        text = f.read()
+    names = set(re.findall(r"^### ((?:FE|BE|DB)-[A-Za-z-]+)\s*$", text, re.M))
+    table = text.split("## Pages and their blocks", 1)[1].split("\n## ", 1)[0]
+    rows = re.findall(r"^\|[ \t]*(.+?)[ \t]*\|[ \t]*(.+?)[ \t]*\|[ \t]*((?:FE|BE|DB)-[A-Za-z-]+)[ \t]*\|[ \t]*$", table, re.M)
+    admin, buyer = "gp@example.com", "blocks.buyer@example.com"
+    app = App(data, {"RIGHTPRICE_ADMINS": admin})
+    try:
+        try:
+            app.api("/api/users/add", {"email": buyer, "role": "Buyer", "name": "Buyer"}, who=admin)
+        except Exception:  # noqa: BLE001 - already added by an earlier run on this data
+            pass
+        rows_ = app.costs(who=admin)
+        po = next((r for r in rows_ if r["source"] == "Purchase orders" and r.get("fab_group")), rows_[0])
+        mill = next(r["mill"] for r in rows_ if r.get("mill") and r.get("supplier"))
+        fill = {"<a fabric>": urllib.parse.quote(f"{po['source']}|{po.get('id') or po['code']}", safe=""), "<a mill>": urllib.parse.quote(mill, safe=""),
+                "<a Fab group>": urllib.parse.quote(po.get("fab_group") or "", safe=""), "<a setup list>": "Payment terms"}
+        labels = "() => [...document.querySelectorAll('.rp-block')].map(e => [e.dataset.block, e.parentElement.id || e.parentElement.className])"
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+
+            def person(who, on):
+                ctx = browser.new_context(viewport=DESK, extra_http_headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})
+                ctx.add_init_script(INIT + ("\ntry { localStorage.setItem('rp-show-blocks', '1'); } catch (e) {}" if on else ""))
+                page = ctx.new_page()
+                page.set_default_timeout(60000)
+                page.errors = []
+                page.on("pageerror", lambda e: page.errors.append(str(e)))
+                page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+                return page
+
+            def go(page, address):
+                page.goto(f"{app.base}/?at={time.time()}#{address}")
+                page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
+                page.wait_for_timeout(600)
+
+            # ---- an admin with the names on: each page of the table, its label
+            page, wrong, seen = person(admin, True), [], 0
+            for addr, what, block in rows:
+                want = "page" if addr.startswith("`#") else "popup" if addr.startswith("`?new=") else what
+                try:
+                    if addr.startswith("`#"):
+                        hsh = addr.split("`")[1][1:]
+                        for k, v in fill.items():
+                            hsh = hsh.replace(k, v)
+                        go(page, hsh)
+                        if "Suppliers tab" in addr:
+                            page.click(".main .tabs .tab:has-text('Suppliers')")
+                            page.wait_for_function("() => (document.getElementById('rp-block-page') || {}).dataset?.block === 'FE-Suppliers'", timeout=15000)
+                        page.wait_for_selector("#rp-block-page", state="attached")
+                        got = page.get_attribute("#rp-block-page", "data-block")
+                    elif addr.startswith("`?new="):
+                        go(page, "dashboard" + addr.split("`")[1])
+                        page.wait_for_selector(".scrim[data-popup] .popup > .rp-block", state="attached")
+                        got = page.get_attribute(".scrim[data-popup] .popup > .rp-block", "data-block")
+                    elif "price popup" in what:
+                        go(page, "rightcost")
+                        page.locator(".grid tbody tr .fgcell .pib").first.click()
+                        page.wait_for_selector(".scrim.pdlg .pdialog > .rp-block", state="attached")
+                        got = page.get_attribute(".scrim.pdlg .pdialog > .rp-block", "data-block")
+                    elif "Filters drawer" in what:
+                        go(page, "rightcost")
+                        page.click(".rctool button[aria-label=Filters]")
+                        page.wait_for_selector("#drawer > .rp-block", state="attached")
+                        got = page.get_attribute("#drawer > .rp-block", "data-block")
+                    elif "side panel" in what:
+                        go(page, "dashboard")
+                        page.click("#avatar")
+                        page.wait_for_selector(".flyout:not([hidden]) button[aria-pressed]")
+                        got = "FE-Shell" if page.locator(".rail .rp-block, .flyout .rp-block").count() == 0 else "a label in the side panel"
+                    else:
+                        continue            # a panel the check cannot open from an address (the quick view): its name is checked in blocks.js below
+                    seen += 1
+                    if got != block or block not in names:
+                        wrong.append(f"{addr} ({want}): {got} for {block}")
+                except Exception as e:  # noqa: BLE001 - reported with the check
+                    wrong.append(f"{addr}: {str(e).splitlines()[0]}")
+            in_js = page.evaluate("() => ({ pages: RP_BLOCKS.pages, popup: RP_BLOCKS.popup, panels: RP_BLOCKS.panels })")
+            table_pages = {a.split("`")[1][1:].split("/")[0]: b for a, _, b in rows if a.startswith("`#") and "Suppliers tab" not in a}
+            if in_js["pages"] != table_pages:
+                wrong.append(f"web/pages/blocks.js's pages differ from the table: {sorted(set(in_js['pages'].items()) ^ set(table_pages.items()))}")
+            table_popup = {a.split("`")[1].split("=")[1]: b for a, _, b in rows if a.startswith("`?new=")}
+            if in_js["popup"] != table_popup:
+                wrong.append(f"web/pages/blocks.js's popup tabs differ from the table: {in_js['popup']} {table_popup}")
+            if not {b for _, b in in_js["panels"]} <= {b for a, _, b in rows if a == "(panel)"}:
+                wrong.append(f"web/pages/blocks.js's panels name a block the table does not: {in_js['panels']}")
+            check(f"Block names: with \"Show block names\" on, an admin sees on each of the {seen} pages and panels of docs/BLOCKS.md's table the label it gives, "
+                  "none in the side panel or its menus, and web/pages/blocks.js names the same", not wrong and seen >= 25 and not page.errors,
+                  "; ".join(wrong[:5]) + f" {page.errors[:3]}")
+            page.context.close()
+
+            # ---- an admin with the names off (the first time): no label; the account menu's entry turns them on and off
+            page, found = person(admin, False), []
+            for hsh in ("dashboard", "rightcost", "item/" + fill["<a fabric>"], "yarn", "dashboard?new=cost"):
+                go(page, hsh)
+                if hsh.endswith("new=cost"):
+                    page.wait_for_selector(".scrim[data-popup] .popup .pgbox")
+                    page.wait_for_timeout(500)
+                found += [f"{hsh}: {x}" for x in page.evaluate(labels)]
+            go(page, "rightcost")
+            page.click("#avatar")
+            entry = page.locator(".flyout button[aria-pressed]", has_text="block names")
+            first = (entry.inner_text(), entry.get_attribute("aria-pressed"))
+            entry.click()
+            page.wait_for_selector("#rp-block-page", state="attached")
+            on_now = (page.get_attribute("#rp-block-page", "data-block"), page.evaluate("() => localStorage.getItem('rp-show-blocks')"),
+                      page.locator(".flyout button[aria-pressed]", has_text="block names").get_attribute("aria-pressed"))
+            page.locator(".flyout button[aria-pressed]", has_text="block names").click()
+            page.wait_for_timeout(500)
+            off_again = (page.locator(".rp-block").count(), page.evaluate("() => localStorage.getItem('rp-show-blocks')"))
+            check("Block names: off at first, an admin sees no label on any page or popup; the account menu's \"Show block names\" shows them "
+                  "(kept in the browser) and \"Hide block names\" takes them away", not found and first == ("Show block names", "false")
+                  and on_now == ("FE-RightCost-List", "1", "true") and off_again == (0, None) and not page.errors,
+                  f"{found[:3]} {first} {on_now} {off_again} {page.errors[:3]}")
+            page.context.close()
+
+            # ---- a Buyer, even with the setting left on in the browser: nothing, and no entry in the account menu
+            page, found = person(buyer, True), []
+            for hsh in ("dashboard", "rightcost", "dashboard?new=cost"):
+                go(page, hsh)
+                found += [f"{hsh}: {x}" for x in page.evaluate(labels)]
+            go(page, "dashboard")
+            page.click("#avatar")
+            page.wait_for_selector(".flyout:not([hidden]) [data-logout]")
+            entries = page.locator(".flyout button", has_text="block names").count()
+            check("Block names: a Buyer (not an admin) sees no label and no \"Show block names\", even with it left on in the browser",
+                  not found and entries == 0 and not page.errors, f"{found[:3]} entries {entries} {page.errors[:3]}")
+            page.context.close()
+            browser.close()
+    finally:
+        app.stop()
+
+
+SECTIONS = {"1": 106, "1b": 21, "1c": 34, "2": 335, "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "blocks": 60}
 
 
 def shard_sections(spec=None):
@@ -3139,6 +3281,13 @@ def main():
                     app.api("/api/users/permissions", {"changes": [{"role": "Buyer", "permission": perm, "allowed": True}]}, who="gp@example.com")
                     check(f"Roles: a Buyer with {perm} unticked walks every address as the role now says, nothing refused", not wrong, "; ".join(wrong[:4]))
                 browser.close()
+
+        # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
+        if run_section("blocks"):
+            if app:
+                app.stop()          # section 3's app (or the first one, already stopped): one app on the data at a time
+                app = None
+            block_labels(data, check)
     except BaseException:           # a crash fails the run like any check, and keeps what it needs to be looked into
         ok = False
         print("CRASHED:")

@@ -67,6 +67,14 @@ with the first `access,move,layer` job) and the browser checks in three shards. 
 passes only if all nine passed; it is the check a merge waits for. A newer push to the same branch cancels the
 run it replaces.
 
+## Blocks
+
+Since 1 Dec 2026 the app is mapped into named blocks: [docs/BLOCKS.md](docs/BLOCKS.md) (FE-... the screens, BE-... the
+rules, DB-... the tables, and TOOLS, CHECKS, DEPLOY, DOCS, DATA). Ask for a change by a block's name ("FE-Fabric-Page:
+..."); the change then touches and is checked only in that block. Every file is in exactly one block
+(`python tools/blocks_check.py`, run in GitHub's checks). An admin can see the names on the screens: user icon > Show
+block names (off at first, kept in that browser).
+
 ## Users and roles
 
 Off until the app setting `RIGHTPRICE_ADMINS` (the first admins' sign-in addresses) is added; until then everyone
