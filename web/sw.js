@@ -59,7 +59,10 @@ function marked(res, savedAt) {
 async function networkFirst(req, cacheName, key) {
   const cache = await caches.open(cacheName);
   try {
-    const res = await fetch(req);
+    // an API answer that is a redirect is Azure's sign-in (the session lapsed): said as 401, never "offline" from the cache
+    const res = await fetch(req, req.mode === "navigate" ? undefined : { redirect: "manual" });
+    if (res.type === "opaqueredirect" && req.mode !== "navigate")
+      return new Response("", { status: 401, statusText: "Sign in again", headers: { "X-RP-Signed-Out": "1" } });
     if (keepable(res)) {
       const copy = res.clone(), headers = new Headers(copy.headers);
       headers.set("X-RP-Saved", new Date().toISOString());

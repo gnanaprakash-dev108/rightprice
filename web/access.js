@@ -24,7 +24,8 @@ const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Bulk upload"
 
 async function loadMe() {
   let me = null;
-  try { const r = await fetch("/api/me"); if (r.ok) me = await r.json(); } catch (e) { /* asked again below */ }
+  try { const r = await fetch("/api/me"); if (r.ok) me = await r.json(); }
+  catch (e) { if (e.name === "SignedOut") { setTimeout(loadMe, 5000); return; } /* asked again below */ }      // signed out: the bar says so, not "the database"
   // the database slow or unreachable (or no answer at all): say so and ask again; never take it for "not let in"
   if (!me || (me.permissions_on && !me.let_in && me.why_kind === "database")) {
     RPA.retrying = true; render(); setTimeout(loadMe, 5000); return;
