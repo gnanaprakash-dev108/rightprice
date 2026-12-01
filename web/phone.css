@@ -130,7 +130,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .pg .seg button { min-height: 44px; }
   .pg .btn.small { min-height: 40px; }
   .menu button { min-height: 44px; }
-  /* buttons, search boxes and New cost: 44 px (the setup lists, Fab groups, the Fab library, Create cost) */
+  /* buttons, search boxes and New cost: 44 px (Fab groups, the Fab library, Create cost) */
   .main .btn, .pg .btn, .pg .btn.small, .popup .btn { min-height: 44px; min-width: 44px; }
   .main input.search, .pg input.search, .main .search input { min-height: 44px; }
   .fab { min-height: 44px; }

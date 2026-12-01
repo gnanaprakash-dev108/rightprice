@@ -7,7 +7,10 @@ missing), and an admin can see the block names on the screens (below). Nothing a
 
 The map is of the code after PostgreSQL only (pull request 50: the files store and SQLite gone, no file added or
 removed) and the front-end split (pull request 51: `web/rightcost.js` split into `web/shell-base.js` and
-`web/pages/rightcost-{filters,table,list,suppliers,item}.js`), both merged on 1 Dec 2026.
+`web/pages/rightcost-{filters,table,list,suppliers,item}.js`), both merged on 1 Dec 2026. Step 3 (1 Dec 2026, GP
+approved) tidied it: the one-off scripts moved into `tools/`, data files nothing reads deleted (the ones the app or the
+checks read are listed under [DATA](#data), with what reads each), the eight setup lists kept in a browser deleted, and
+PROGRESS.md cut to a short status page, each block's history moved to its own note in `docs/blocks/<NAME>.md`.
 
 ## How to ask for a change
 
@@ -60,6 +63,10 @@ each block's Check tags line.
 - [Pages and their blocks](#pages-and-their-blocks), [Tables and their blocks](#tables-and-their-blocks),
   [Changes from the proposal](#changes-from-the-proposal), [Files not placed](#files-not-placed)
 
+**Each block's history** (what changed and why, newest first) is its note, `docs/blocks/<NAME>.md` (for example
+[docs/blocks/FE-Shell.md](blocks/FE-Shell.md)); what belongs to no one block is in [docs/HISTORY.md](HISTORY.md).
+`tools/blocks_check.py` checks that every block has its note and every note is a block's.
+
 How to read a block: **Files** it owns; **Requests** the `/api/...` addresses it serves (BE: the rule behind the address
 in `server.py`) or calls (FE: from its scripts); **Tables** it owns; **Depends on** the blocks it uses; **Checks** the
 checks that cover it: `check_server.py` by part (`RIGHTPRICE_CHECK_PARTS`: suite, access, assistant, move, layer), function
@@ -77,7 +84,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Files:**
 - `web/rightcost.html` (the one page; loads every script)
-- `web/rightcost.js` (the side panel, routing, the page frame, quote alerts' count, the "+" popup, the setup lists, the start)
+- `web/rightcost.js` (the side panel, routing, the page frame, quote alerts' count, the "+" popup, the start)
 - `web/shell-base.js` (CONFIG: the side panel's menus and Right cost's columns; state, menus, sheets, dialogs, toasts, colours)
 - `web/rightcost.css` (the shell's look, and Right cost's)
 - `web/phone.js`
@@ -94,7 +101,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Depends on:** FE-Kit, FE-Users (who may see what: `web/access.js`), every FE page block (it draws them), BE-RightCost, BE-Access.
 
-**Checks:** check_browser 1 ("{page} opens", "A setup list opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
+**Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
 **Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-bulk, 2-fabric, 2-classic, phones, package_d, package_e, 3, blocks
 
@@ -434,7 +441,7 @@ drafts, the bulk costing template.
 
 **Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate).
 
-**Depends on:** BE-Engine, DB-Store, DB-Rates, BE-Purchases (dated rates move the purchase orders of their month), TOOLS (`build_masters.build`, only when no rate master exists yet).
+**Depends on:** BE-Engine, DB-Store, DB-Rates, BE-Purchases (dated rates move the purchase orders of their month), TOOLS (`tools/build_masters.py`'s `build`, only when no rate master exists yet: `masters._build_starting_master`).
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
@@ -548,7 +555,7 @@ and "Paid for similar cloth".
 
 **Files:**
 - `rules/fab_groups.py`
-- `grouping.py` (blend and weave groups; also used by TOOLS' `refresh_groups.py`)
+- `grouping.py` (blend and weave groups; also used by TOOLS' `tools/refresh_groups.py`)
 
 **Requests:** serves `GET /api/groups`, `GET /api/groups/similar`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
 
@@ -801,21 +808,23 @@ remarks.
 
 ### TOOLS
 
-**Purpose:** scripts run by hand on a laptop to build or study the rate master and the pilot; never run by the app,
-except `build_masters.build` when no rate master exists at all.
+**Purpose:** scripts run by hand on a laptop to build or study the rate master and the pilot, all in `tools/` (moved
+there on 1 Dec 2026; each runs from the project folder as `python tools/<script>.py`, says what it does with `--help`,
+and with no `DATABASE_URL` reads and writes only `data/Rate_Master.xlsx`). The app never runs them, except
+`tools/build_masters.py`'s `build` when no rate master exists at all (`masters._build_starting_master`).
 
 **Files:**
-- `build_masters.py` (never with `--force`)
-- `calibrate.py`
-- `calibrate_splits.py`
-- `construction.py`
-- `apply_proposals.py` (calibration proposals stay drafts: not applied)
-- `plm_extract.py`
-- `refresh_groups.py`
+- `tools/build_masters.py` (never with `--force`)
+- `tools/calibrate.py` (writes the draft `pilot/Proposed_Rate_Changes.xlsx`)
+- `tools/calibrate_splits.py` (writes `pilot/Held_Back_Splits.xlsx`, not kept in the repository)
+- `tools/construction.py` (a construction's signature, for `calibrate_splits.py`)
+- `tools/apply_proposals.py` (calibration proposals stay drafts: not applied)
+- `tools/plm_extract.py` (needs GP's PLM fabric code list, not in the repository; writes `data/plm_specs_for_po.csv`)
+- `tools/refresh_groups.py` (needs GP's PLM master data, not in the repository)
 
 **Depends on:** BE-Rates, BE-Engine, BE-Purchases (`pilot`), BE-FabGroups (`grouping`).
 
-**Checks:** none of their own; check_server suite reads `plm_extract.py`'s KEEP list against the Fab library's columns.
+**Checks:** none of their own; check_server suite reads `tools/plm_extract.py`'s KEEP list against the Fab library's columns.
 
 **Check tags:** check_server: library; a change here runs every check
 
@@ -827,8 +836,9 @@ except `build_masters.build` when no rate master exists at all.
 - `check_engine.py`
 - `check_server.py`
 - `check_browser.py`
-- `tools/blocks_check.py` (every file in exactly one block of this map; every check tagged with blocks of it; which blocks a change touches)
+- `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
+- `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
 - `.claude/skills/elephant-goldfish/SKILL.md` (the cold review, rule 7)
 
@@ -851,30 +861,35 @@ except `build_masters.build` when no rate master exists at all.
 
 ### DOCS
 
-**Purpose:** what the tool is, where it stands, and the questions for GP.
+**Purpose:** what the tool is, where it stands, the questions for GP, and the history (one note per block).
 
 **Files:**
 - `README.md`
-- `PROGRESS.md`
+- `PROGRESS.md` (the short status page: what is live, GP's open decisions, the nine rules, how to work by blocks)
 - `docs/BLOCKS.md`
+- `docs/HISTORY.md` (the history that belongs to no one block, and the record of the handovers)
+- `docs/blocks/` (one note per block: what changed and why, newest first)
 - `docs/HELD_BACK_SPLITS.md`
 - `docs/INPUT_FILES.md`
 - `docs/Mill_Rate_Card.md`
 - `docs/QUESTIONS_FOR_GP.md`
-- `docs/screens/`
 
 **Check tags:** none of its own (a change here runs the smoke test)
 
 ### DATA
 
-**Purpose:** the rate master, its dated copies, the source workbooks and the pilot's results (keep the repository
-private).
+**Purpose:** the files the app or the checks still read from the code folder (keep the repository private). Since
+1 Dec 2026 nothing else is kept: old analysis outputs, screenshots, reference workbooks and PDFs, the dated rate master
+copies and the upload template were deleted (they stay in git history). `docs/INPUT_FILES.md` says what each is.
 
 **Files:**
-- `data/`
-- `inputs/`
-- `pilot/`
-- `templates/`
+- `data/Rate_Master.xlsx` (the seed rate master: a database's first rate version, and the offline scripts' rate master)
+- `data/plm_specs_for_po.csv` (PLM specifications of the purchase-order codes: the Fab library before any list is uploaded; the pilot; check_browser)
+- `inputs/Fabric _ 3Months_4746.xlsx` (the purchase file that came with the code: the pilot's orders, "Load the shipped file", dated rates; check_server)
+- `inputs/Yarn_Inteliigence_Master.xlsx` (the market yarn history offered as dated yarn rates; `tools/build_masters.py`)
+- `inputs/public_sources/` (saved copies of the public price sources, read when a server cannot reach them: World Bank, WPI, Textile Commissioner, CAI)
+- `pilot/Pilot_Results.xlsx` (the pilot's 1,696 costed fabrics: Right cost's purchase-order rows, Pilot results, the Dashboard)
+- `pilot/Proposed_Rate_Changes.xlsx` (the calibration draft shown on Pilot results; never applied)
 
 **Check tags:** a change here runs every check
 
@@ -911,7 +926,6 @@ holds the same list).
 | `#group/<a Fab group>` | a Fab group's page | FE-Purchases |
 | `#fab-library` | Fab library | FE-FabLibrary |
 | `#users` | Users and roles | FE-Users |
-| `#lib/<a setup list>` | a setup list (Prices, shown by an admin) | FE-Shell |
 | `?new=cost` (popup) | New cost > Create cost | FE-CreateCost |
 | `?new=bulk` (popup) | New cost > Bulk upload | FE-Bulk |
 | `?new=compare` (popup) | New cost > Compare | FE-Compare |
@@ -950,7 +964,7 @@ holds the same list).
 - **`data_*.py` belong to their DB block** (they are only SQL for those tables), not to the BE block that calls them.
 - **From TOOLS into the app,** because the running app imports them: `pilot.py` (BE-Purchases: a purchase order's
   costing choices, printing included), `rate_card.py`, `yarn_seed.py` and `paths.py` (BE-Rates), `grouping.py`
-  (BE-FabGroups). `build_masters.py` stays in TOOLS: the app calls it only when no rate master exists.
+  (BE-FabGroups). `tools/build_masters.py` stays in TOOLS: the app calls it only when no rate master exists.
 - **FE-Shell owns `web/shell-base.js`** (the side panel's menus, sheets, menus and dialogs, toasts and colours, as the
   proposal gives FE-Shell); FE-Kit is what the pages share (`web/pages/common.js`). The proposal's "formats, buttons,
   sheets, toasts" are split so: number formats, tables, buttons and empty states in FE-Kit; sheets and toasts in FE-Shell.
