@@ -23,12 +23,13 @@ const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Bulk upload"
 
 async function loadMe() {
   let me = null;
-  try { const r = await fetch("/api/me"); if (r.ok) me = await r.json(); } catch (e) { /* asked again below */ }
+  try { const r = await fetch("/api/me"); if (r.ok) me = await r.json(); }
+  catch (e) { if (e.name === "SignedOut") { RPA.signedOut = true; RPA.retrying = false; render(); clearTimeout(loadMe.t); loadMe.t = setTimeout(loadMe, 5000); return; } /* asked again below */ }      // signed out: the bar says so, not "the database"
   // the database slow or unreachable (or no answer at all): say so and ask again; never take it for "not let in"
   if (!me || (me.permissions_on && !me.let_in && me.why_kind === "database")) {
     RPA.retrying = true; render(); clearTimeout(loadMe.t); loadMe.t = setTimeout(loadMe, 5000); return;
   }
-  RPA.retrying = false; RPA.me = me;
+  RPA.retrying = false; RPA.signedOut = false; RPA.me = me;
   applyMenus(); render(); meKnown();
 }
 function applyMenus() {
@@ -54,6 +55,7 @@ function noPage(main) {
   // who this is not known yet: the page's grey outline while asking; the shared error design while the server does not
   // answer (package E follow-up), still asking again by itself every few seconds
   if (!RPA.me) {
+    if (RPA.signedOut) return fill(main, h("div", { class: "ua-nopage" }, RP.kit.signedOutState()));          // PR 45: not the database, not offline
     if (!RPA.retrying) return fill(main, h("div", { class: "ua-nopage" }, waitShape()));
     const off = navigator.onLine === false;          // no connection at all (package C): not the database's fault
     return fill(main, h("div", { class: "ua-nopage" }, RP.kit.emptyState({ error: true, icon: off ? "offline" : "alert",

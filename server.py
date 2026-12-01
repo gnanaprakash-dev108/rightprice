@@ -286,7 +286,52 @@ class TimingLog:
                     f.write(line + "\n")
 
 
-app.add_middleware(TimingLog)       # outermost: the whole time a request takes (the checks only)
+app.add_middleware(TimingLog)       # the whole time a request takes (the checks only)
+
+
+class ApiInTheAddressBar:
+    """A person never lands on raw JSON: a browser opening an /api/ address as a page (typed, a bookmark, a tab Safari
+    kept, or Azure's sign-in sending them back to it afterwards: the owner's iPhone on 30 Nov 2026, from the deploy steps'
+    /api/store) is sent to the app, "/", with 303. Only a good JSON answer is replaced: a download (Excel, a template:
+    the links and buttons that open /api/... addresses) and an error keep their answer. The app's own requests (fetch:
+    Sec-Fetch-Mode cors or same-origin) and tools (curl, the checks: no Sec-Fetch-Mode, no text/html in Accept) are
+    untouched; ?raw=1 shows the answer anyway (docs/AZURE_DEPLOY.md)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    @staticmethod
+    def page_load(scope):
+        if scope["type"] != "http" or scope.get("method") != "GET" or not scope.get("path", "").startswith("/api/"):
+            return False
+        if b"raw=1" in scope.get("query_string", b"").split(b"&"):
+            return False
+        hd = {k.lower(): v for k, v in scope.get("headers", [])}
+        mode, accept = hd.get(b"sec-fetch-mode"), hd.get(b"accept", b"")
+        if mode is not None:
+            return mode == b"navigate" and hd.get(b"sec-fetch-dest", b"document") in (b"document", b"iframe")
+        return b"text/html" in accept and b"x-requested-with" not in hd
+
+    async def __call__(self, scope, receive, send):
+        if not self.page_load(scope):
+            return await self.inner(scope, receive, send)
+        swallow = {}
+
+        async def answer(message):
+            if message["type"] == "http.response.start":
+                kind = dict((k.lower(), v) for k, v in message.get("headers", [])).get(b"content-type", b"")
+                if message.get("status") == 200 and kind.startswith(b"application/json"):
+                    swallow["yes"] = True
+                    await send({"type": "http.response.start", "status": 303,
+                                "headers": [(b"location", b"/"), (b"cache-control", b"no-store"), (b"content-length", b"0")]})
+                    return await send({"type": "http.response.body", "body": b""})
+            elif message["type"] == "http.response.body" and swallow:
+                return
+            await send(message)
+        await self.inner(scope, receive, answer)
+
+
+app.add_middleware(ApiInTheAddressBar)
 
 
 @app.exception_handler(store.StoreUnavailable)
