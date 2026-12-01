@@ -81,6 +81,16 @@ the account's menu and a rail tooltip, light and dark, are pixel-identical excep
   recovery, outlines on first load and at boot, an offline error clearing itself); package A's frozen-code check asks for
   whole codes (at most 140 px).
 
+#### Package E, two phone fixes from the combined review of 1 Dec 2026 (branch claude/sleepy-dirac-dknzrp-uiE3)
+- A compact Right cost row the tool is unsure of says why on a line of its own ("Tool unsure: placeholder rates", as the
+  computer's list says it; a phone shows no tooltips); firm rows keep three lines. The verdict wraps rather than being cut
+  ("Ask break-up, above range").
+- The side panel's sheets on a phone keep each heading with its links (`phoneGroups`); on a phone on its side, where the
+  columns would run off the screen sideways (the Account sheet at 664 x 390), the sheet is one column that scrolls up and down
+  (`.onecol`). Prices keeps its columns where they fit (844 x 390, 750 x 342).
+- Checks: `package_e` 3d (the reason and a whole verdict on an iPhone SE and 13; the Account sheet at 664 x 390 and 844 x 390:
+  nothing sideways, headings with their links, Log out reached).
+
 ### UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
 
 From two cold UI reviews of the running app with GP's real data. No costing number or rate changed.
