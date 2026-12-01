@@ -90,6 +90,11 @@ window.RP = (function () {
        emptyState({ icon: "inbox" | "alert" | "search", title, line, button: [label, run], detail, error }) */
   const ES_ICON = { inbox: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
     search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>', offline: '<path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"/>' };
+  // a page whose data the lapsed sign-in stopped (web/offline.js names the error SignedOut and shows the bar with Sign in):
+  // the shared state says so, with Sign in, never "could not be loaded"
+  const signedOutState = () => emptyState({ error: true, icon: "alert", title: "Your sign-in has ended",
+    line: "Sign in again to see this page; RightPrice brings you back to it.",
+    button: ["Sign in", () => { if (window.RPOffline && RPOffline.signIn) RPOffline.signIn(); else location.reload(); }] });
   function emptyState(o = {}) {
     const icon = o.icon || (o.error ? "alert" : "inbox");
     return h("div", { class: "empty estate" + (o.error ? " err" : ""), role: o.error ? "alert" : null },
@@ -249,9 +254,11 @@ window.RP = (function () {
     hideTip();
     fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
     const offline = () => navigator.onLine === false;
-    // failed while offline: drawn again by itself once the connection is back (package E follow-up)
+    // failed while offline: drawn again by itself once the connection is back (package E follow-up); a lapsed sign-in is not
+    // "offline" nor a failure of the server: it says so, with Sign in (PR 45)
     const again = () => { if (offline()) addEventListener("online", () => { if (box.rpToken === token && box.isConnected) ctx.reload(); }, { once: true }); };
-    const failed = (title, e) => emptyState({ error: true, icon: offline() ? "offline" : "alert", title,
+    const failed = (title, e) => e && e.name === "SignedOut" ? signedOutState()
+      : emptyState({ error: true, icon: offline() ? "offline" : "alert", title,
       line: offline() ? "You're offline. Open the page again once there is a connection." : "Try again; if it keeps happening, the detail below says why.",
       button: ["Try again", () => ctx.reload()], detail: e && e.message ? e.message : String(e) });
     try {
@@ -267,6 +274,6 @@ window.RP = (function () {
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
-    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, skeleton,
+    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton,
       cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR } };
 })();
