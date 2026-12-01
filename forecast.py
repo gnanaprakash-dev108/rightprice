@@ -38,9 +38,9 @@ MIN_KNOWN = 6               # an origin counts where at least 6 of its 12 months
 MODELS = ["naive", "seasonal_naive", "ar", "gbm"]
 MODEL_LABEL = {"naive": "Price stays as today (naive)", "seasonal_naive": "Same month last year (seasonal naive)",
                "ar": "ARIMA(2,1,0) on the log price (statistical)", "gbm": "Gradient boosting with drivers (machine learning)"}
-RULE = ("A model is used for a yarn only where it is clearly better than the naive baseline ('price stays as today'): its "
-        "typical error over the 12 months ahead (MAPE, on months it never saw) at least 2 points smaller, with the 95% "
-        "interval of the gain above zero. Otherwise that yarn's forecast is 'price stays as today', and says so.")
+RULE = ("A forecasting method is used for a yarn only where it is clearly better than 'price stays as today': its typical "
+        "error over the 12 months ahead (on months it never saw) at least 2 points smaller, with the 95% interval of the "
+        "gain above zero. Otherwise that yarn's forecast is 'price stays as today', and says so.")
 DRIVERS = ["wb.cotton_a", "wb.brent"]
 SHANKAR = ["cai.s6", "rm.s6", "mkt.raw_cotton_cotton_29_3_8_76_spot_shankar_6_29mm/3_8mic", "txc.lint.s_6"]
 FIBRE_WPI = {"cotton": "wpi.cotton_yarn", "polyester": "wpi.synthetic_yarn", "viscose": "wpi.viscose_yarn",
@@ -307,7 +307,7 @@ def _run(series, meta, horizon=HORIZON, backtest_from=BACKTEST_FROM, stride=1, p
                    and models[m]["gain"] >= GAIN_POINTS and models[m]["ci"][0] > 0]
         chosen = max(passing, key=lambda m: models[m]["gain"]) if passing else "naive"
         if chosen != "naive":
-            why = (f"{MODEL_LABEL[chosen]} is clearly better than the price staying as today: MAPE {models[chosen]['mape']:.1f}% against "
+            why = (f"{MODEL_LABEL[chosen]} is clearly better than the price staying as today: a typical error of {models[chosen]['mape']:.1f}% against "
                    f"{models['naive']['mape']:.1f}%, a gain of {models[chosen]['gain']:.1f} points (95% interval {models[chosen]['ci'][0]:+.1f} "
                    f"to {models[chosen]['ci'][1]:+.1f}) over {len(common)} origins")
         elif len(common) < MIN_ORIGINS:

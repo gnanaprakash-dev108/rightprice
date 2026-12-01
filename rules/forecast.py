@@ -259,7 +259,7 @@ def _history(series_keys):
 
 
 # what the page and the budget say where there is no prediction to show (UI review, 30 Nov 2026)
-NO_FORECAST = "No forecast yet: no model has been trained"
+NO_FORECAST = "No forecast yet: the forecast has not been worked out"
 FLAT_LABEL = "No better than today's price: shown flat"
 
 
@@ -343,13 +343,13 @@ def page():
             "yarns": yarn_view(run) if run else yarn_view({}), "series": sorted(series, key=lambda s: s["label"]),
             "too_short": res.get("too_short") or [], "origins": res.get("origins"), "backtest_from": res.get("backtest_from"),
             "drivers": res.get("drivers"), "features": res.get("features"), "seconds": res.get("seconds"),
-            "caveats": ("Two limits of the backtest, said plainly: the wholesale price index's recent months are provisional and "
-                        "revised later, and the backtest uses the index as revised now, not as it was first published; and GP's rule "
-                        "picks a model from the same backtest that measures it (with four models the chance of one passing by luck "
-                        "is small)."),
+            "caveats": ("Two limits of the test on past prices, said plainly: the wholesale price index's recent months are provisional "
+                        "and revised later, and the test uses the index as revised now, not as it was first published; and the rule "
+                        "picks a forecasting method from the same test that measures it (with four methods the chance of one passing "
+                        "by luck is small)."),
             "note": ("A forecast never changes a rate or a verdict: it shows only on this page and the Budget view. Today's "
                      "should-cost follows each fibre's scope where the scope holds a price in rupees a kilo (our mills' prices, "
-                     "a price site's; GP, 29 Nov 2026), else the rate master's rate; the rate master itself is never changed.")}
+                     "a price site's), else the rate master's rate; the rate master itself is never changed.")}
 
 
 def series_detail(key):
@@ -567,7 +567,7 @@ def report():
             "disagree": disagree, "yarns": yarn_view(run), "origins": res.get("origins"), "backtest_from": res.get("backtest_from"),
             "summary": (f"{len(series)} series backtested on {res.get('origins')} monthly origins from "
                         f"{masters.month_label(res.get('backtest_from'))} (data through {masters.month_label(run['data_through'])}). "
-                        f"{len(passing)} pass GP's rule" + (": " + ", ".join(s['label'] for s in passing) if passing else
+                        f"{len(passing)} pass the rule for using a model" + (": " + ", ".join(s['label'] for s in passing) if passing else
                                                              "; every other series' forecast is 'price stays as today'") + ".")}
 
 

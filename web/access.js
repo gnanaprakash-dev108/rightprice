@@ -17,7 +17,8 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", pilot: "page:pilot", yarn: "pa
   group: "page:groups", groups: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/purchases.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/library.js
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
-  forecast: "page:forecast", budget: "page:forecast" };                                        // stage 6: web/pages/forecast.js
+  forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
+  "cost-checks": "do:edit_rates" };                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", bulk: "page:list", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Bulk upload": "bulk", "Negotiation pack": "pack" };
 
@@ -34,10 +35,14 @@ async function loadMe() {
 }
 function applyMenus() {
   // the menus offer only what this person may use: the Prices links, the tabs above a page, the popup's screens, the list's ⋮ actions
-  const mod = CONFIG.modules.costs, fly = CONFIG.flyouts.prices;
-  if (!RPA.orig) RPA.orig = { groups: fly.groups, popupTabs: CONFIG.popupTabs, sections: Object.assign({}, CONFIG.sections), moreActions: mod.moreActions };
+  const mod = CONFIG.modules.costs, flys = CONFIG.flyouts;
+  if (!RPA.orig) RPA.orig = { groups: Object.fromEntries(Object.entries(flys).map(([k, f]) => [k, f.groups])), popupTabs: CONFIG.popupTabs, sections: Object.assign({}, CONFIG.sections), moreActions: mod.moreActions };
   const o = RPA.orig, pageOkFor = id => !PAGE_NEEDS[id] || can(PAGE_NEEDS[id]);
-  fly.groups = o.groups.map(([g, links]) => [g, links.filter(([, href]) => !href.startsWith("#") || pageOkFor(href.slice(1)))]).filter(([, links]) => links.length);
+  for (const [k, f] of Object.entries(flys)) {
+    f.groups = o.groups[k].map(([g, links]) => [g, links.filter(([, href]) => !href.startsWith("#") || pageOkFor(href.slice(1)))]).filter(([, links]) => links.length);
+    // a rail item whose menu offers this person nothing is not shown (Purchases for a role without the purchase history)
+    const b = document.querySelector(`.rail .item[data-id="${k}"]`); if (b) b.hidden = !f.groups.length;
+  }
   CONFIG.popupTabs = o.popupTabs.filter(([id]) => can(TAB_NEEDS[id]));
   for (const sec of Object.keys(o.sections)) CONFIG.sections[sec] = o.sections[sec].filter(pageOkFor);
   mod.moreActions = o.moreActions.filter(a => !ACTION_TABS[a] || can(TAB_NEEDS[ACTION_TABS[a]]));
@@ -100,6 +105,8 @@ async function uaPost(path, body) {
 }
 async function loadUsers() {
   await RPA.ready; if (!can("page:users")) return;
+  // permissions off: the page says so in plain words without asking the server (which refuses the list then)
+  if (RPA.me && !RPA.me.permissions_on) { RPA.view = null; RPA.error = "off"; if (state.users) render(); return; }
   try {
     const r = await fetch("/api/users"), d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || r.statusText);
@@ -127,21 +134,30 @@ function renderUsers(main) {
   $("#selbar").hidden = true;
   const v = RPA.view, crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), " › ", "Settings and account", " › ", h("span", {}, "Users and roles"));
   const head = h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, "Users and roles"));
+  // the technical part (app settings, the deployment notes) is for an admin, folded under "Details"
+  const details = (...kids) => h("details", { class: "howfold" }, h("summary", {}, "Details for an admin"), kids.map(k => typeof k === "string" ? h("p", {}, k) : k));
+  if (!v && RPA.error === "off") return fill(main, crumbs, head, h("div", { class: "ua-card warn" },
+    h("p", {}, h("b", {}, "Users and roles is switched off. "), "Everyone who signs in may use every page, so nobody can be added or given a role here yet."),
+    h("p", {}, "To switch it on, an admin names the first admins in the web app's settings; from then on only the people added on this page get in."),
+    details(h("p", {}, "In Azure, open the web app's settings and add the app setting ", h("code", {}, "RIGHTPRICE_ADMINS"), " with the first admins' sign-in addresses, separated by commas; then restart the app. The deployment guide's section “Users and roles” has the steps."))));
   if (!v) return fill(main, crumbs, head, h("div", { class: "empty" }, RPA.error || "Loading…"));
   const editable = v.permissions_on, me = (RPA.me && RPA.me.email) || "";
   const status = h("div", { class: "ua-card" + (editable ? "" : " warn") },
     editable ? [h("p", {}, h("b", {}, "Permissions are on. "), "Nobody can use RightPrice until they are added here. The server checks every request against the person's role, whatever the screens show."),
-      h("p", {}, "Always Admin, from the app setting RIGHTPRICE_ADMINS: ", h("b", {}, v.setting_admins.join(", ") || "(no address)"), ". Add yourself below as Admin too, so you stay an admin if that setting is changed."),
+      h("p", {}, "Always Admin, named in the web app's settings: ", h("b", {}, v.setting_admins.join(", ") || "(no address)"), ". Add yourself below as Admin too, so you stay an admin if that setting is changed."),
       v.setting_ignored.length ? h("p", { class: "ua-bad" }, `Not read as an e-mail address in that setting, so ignored: ${v.setting_ignored.join(", ")}`) : null]
-      : [h("p", {}, h("b", {}, "Permissions are off: "), v.why_off.replace(/^Permissions are off: /, "")), h("p", {}, "Until then RightPrice cannot tell an admin from anyone else, so nothing can be changed on this page: what is shown is how it will start. The steps are in docs/AZURE_DEPLOY.md, “Users and roles”.")],
-    h("p", { class: "muted" }, v.marks_note));
+      : [h("p", {}, h("b", {}, "Users and roles is switched off. "), "Until it is on, RightPrice cannot tell an admin from anyone else, so nothing can be changed on this page: what is shown is how it will start.")],
+    h("p", { class: "muted" }, v.marks_note),
+    details(editable ? h("p", {}, "The always-admins are listed in the web app's settings in Azure, in the app setting ", h("code", {}, "RIGHTPRICE_ADMINS"), ".")
+      : h("p", {}, "In Azure, open the web app's settings and add the app setting ", h("code", {}, "RIGHTPRICE_ADMINS"), " with the first admins' sign-in addresses, separated by commas; then restart the app."),
+      "The deployment guide's section “Users and roles” has the steps."));
   // add a person
   const email = h("input", { type: "email", placeholder: "name@company.com", "aria-label": "E-mail address", autocomplete: "off", disabled: !editable || null });
   const name = h("input", { type: "text", placeholder: "Name", "aria-label": "Name", maxlength: "120", disabled: !editable || null });
   const role = h("select", { "aria-label": "Role", disabled: !editable || null }, v.roles.map(r => h("option", {}, r))); role.value = "Buyer";
   const add = h("button", { type: "button", class: "btn fill", disabled: !editable || null, onclick: () => { if (!email.value.trim()) { email.focus(); return; } uaChange("/api/users/add", { email: email.value, name: name.value, role: role.value }, "Added"); } }, "Add");
   [email, name].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") add.click(); }));
-  const addBox = h("div", { class: "ua-card" }, h("h2", {}, "Add a person"), h("p", { class: "muted" }, "The address they sign in to Microsoft with. They must also be able to sign in to the site (see docs/AZURE_DEPLOY.md)."),
+  const addBox = h("div", { class: "ua-card" }, h("h2", {}, "Add a person"), h("p", { class: "muted" }, "The address they sign in to Microsoft with. They must also be allowed to sign in to the site, which an admin sets up with Microsoft sign-in."),
     h("div", { class: "ua-form" }, email, name, role, add), RPA.msg ? h("p", { class: "ua-bad", role: "alert" }, RPA.msg) : null);
   // the people
   const lastAdmin = v.admins_in_list.length === 1 ? v.admins_in_list[0] : null;

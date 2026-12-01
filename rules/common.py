@@ -187,3 +187,9 @@ def _today_yarn():
 
 
 masters.TODAY_YARN = _today_yarn        # stage 6: today's yarn rate follows the Settings' scope (masters.resolve)
+
+
+
+def inr(v, decimals=0):
+    """A figure as the app writes it everywhere (package D): Indian grouping (1,14,350), a true minus, the decimals asked for."""
+    return _inr(v, decimals)

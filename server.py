@@ -192,7 +192,7 @@ def _refusal_page(status, words):
     # signing out helps only when the refusal is about who the person is (with sign-in off, /.auth/logout leads nowhere)
     link = ('<a href="/.auth/login/aad?post_login_redirect_uri=/">Sign in</a>' if status == 401
             else '<a href="/.auth/logout">Sign out, to sign in with another account</a>' if status == 403 else "")
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    return (f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>RightPrice</title><style>body{{margin:0;font:15px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;background:#F6F4EE;color:#1D2521}}'
             f'main{{max-width:34rem;margin:12vh auto;padding:0 16px}}h1{{font-size:22px;color:#1B4D3E;margin:0 0 12px}}'
             f'a{{color:#1B4D3E}}.mark{{display:inline-block;width:36px;height:36px;border-radius:10px;background:#1B4D3E;margin-bottom:16px}}'
@@ -394,6 +394,30 @@ def _plain(o):
 
 
 # ------------------------------------------------------------------ one fabric
+# ------------------------------------------------------------------ Create cost checks (UI package D): weave merges and limits
+from rules import choices  # noqa: E402
+
+
+@app.get("/api/cost-checks")
+def cost_checks():
+    return choices.view()
+
+
+@app.post("/api/cost-checks/weave")
+def cost_checks_weave(payload: dict = Body(...), request: Request = None):
+    return choices.decide_weave(payload, who=_who(request))
+
+
+@app.post("/api/cost-checks/limits")
+def cost_checks_limits(payload: dict = Body(...), request: Request = None):
+    return choices.set_limit(payload, who=_who(request))
+
+
+@app.post("/api/cost-checks/undo")
+def cost_checks_undo(payload: dict = Body(...), request: Request = None):
+    return choices.undo(payload, who=_who(request))
+
+
 @app.get("/api/meta")
 def meta():
     return costing.meta()
@@ -857,6 +881,12 @@ def purchase_history(code: str, frm: str = Query(None, alias="from"), to: str = 
 @app.get("/api/groups")
 def groups_list():
     return fab_groups.listing()
+
+
+@app.get("/api/groups/similar")
+def groups_similar(request: Request):
+    # Create cost's "Paid for similar cloth" (read only): the Fab groups of the construction being costed
+    return fab_groups.similar(dict(request.query_params))
 
 
 @app.get("/api/groups/{code}")

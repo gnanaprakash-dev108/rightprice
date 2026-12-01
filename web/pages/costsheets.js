@@ -27,7 +27,7 @@
         // a percentage moves in points; a rupee rate in per cent; from nothing it is new
         const move = x.pct ? `${x.proposed >= x.now ? "+" : "−"}${(Math.abs(x.proposed - x.now) * 100).toFixed(1)} points` : x.now ? pctSigned((x.proposed / x.now - 1) * 100) : "new";
         return h("tr", {}, h("td", {}, apply ? cb : null), h("td", { class: "wrap" }, x.label, h("div", { class: "sub", style: "margin:2px 0 0;font-size:12px" }, "Changes " + x.scope), x.mill_count === 1 ? h("div", { class: "sub", style: "margin:2px 0 0;font-size:12px;color:var(--amber)" }, "From one mill only") : null),
-          h("td", { class: "n" }, show(x.now)), h("td", { class: "n" }, h("b", {}, show(x.proposed))), h("td", { class: "n" }, move), h("td", { class: "wrap" }, x.basis),
+          h("td", { class: "n" }, show(x.now)), h("td", { class: "n" }, h("b", {}, show(x.proposed))), h("td", { class: "n" }, move), h("td", { class: "wrap" }, RP.kit.plainBasis(x.basis)),
           h("td", { class: "n" }, `${plural(x.mill_count, "mill")}, ${plural(x.sheets, "sheet")}`), h("td", { class: "wrap" }, x.values.map(show).join(", ") + " · " + x.rows.join(", ")));
       });
       const applyBtn = h("button", { class: "btn primary", type: "button", disabled: true, onclick: async e => {
@@ -44,7 +44,7 @@
           r.own_gap !== null && r.own_gap !== undefined && Math.abs(r.own_gap) >= 0.5 ? h("span", { class: "tag down", style: "margin-left:8px;white-space:normal" }, `its own figures come to ${rs(Math.abs(r.own_gap))} ${r.own_gap > 0 ? "less" : "more"} than its price`) : null),
         (r.notes || []).length ? h("ul", { class: "sub", style: "margin:0 0 8px;padding-left:18px" }, r.notes.map(n => h("li", {}, n))) : null,
         r.problems.length ? h("p", { class: "sub" }, "Not read: " + r.problems.join("; ") + ".") : h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Figure"), h("th", { class: "n" }, "The mill's"), h("th", { class: "n" }, "Rate master"), h("th", {}, "Basis of the rate master's"), h("th", {}, "Where it lives"))),
-          h("tbody", {}, r.figures.map(f => h("tr", {}, h("td", {}, f.column), h("td", { class: "n" }, fig(f.mill, f.unit)), h("td", { class: "n" }, f.ignored ? "not used" : fig(f.now, f.unit)), h("td", { class: "wrap" }, f.basis), h("td", { class: "wrap" }, f.target || "—")))))),
+          h("tbody", {}, r.figures.map(f => h("tr", {}, h("td", {}, f.column), h("td", { class: "n" }, fig(f.mill, f.unit)), h("td", { class: "n" }, f.ignored ? "not used" : fig(f.now, f.unit)), h("td", { class: "wrap" }, RP.kit.plainBasis(f.basis || "")), h("td", { class: "wrap" }, f.target || "—")))))),
         h("div", { style: "display:flex;gap:8px;margin-top:8px;flex-wrap:wrap" },
           !change ? null : sureButton("Remove this row", "Remove this row: sure?", async () => { await postJSON("/api/costsheet/remove", { ids: [r.id] }); status.replaceChildren(h("div", { class: "notice info" }, "Row removed.")); load(); }),
           r.upload && change ? sureButton(`Remove every row of ${r.upload}`, `Remove every row of ${r.upload}: sure?`, async () => { const x = await (await postJSON("/api/costsheet/remove", { upload: r.upload })).json(); status.replaceChildren(h("div", { class: "notice info" }, `${plural(x.removed, "row")} removed.`)); load(); }) : null)));

@@ -59,7 +59,7 @@ a { color: var(--link); }
 .crumb a:hover, .crumb button:hover { color: var(--link); }
 .headrow { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
 .title { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 0; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--text); }
-.title .caret { font-size: 14px; color: var(--text2); }
+.title .caret { font-size: 14px; color: var(--muted); }          /* 4.5:1 or more on the page in light and dark (package D) */
 .headsub { color: var(--text2); font-size: 13px; }
 /* tabs as a segmented pill, not underlined */
 .tabs { display: inline-flex; gap: 4px; margin-top: 14px; background: var(--tab-bg); padding: 4px; border-radius: 12px; }
@@ -593,6 +593,20 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .selbar .clear, .selbar .ib { width: 44px; height: 44px; }
   body.selbar-on .main.listpage { padding-bottom: 60px; }
 }
+.rail .item[hidden] { display: none; }          /* a rail item whose menu offers this person nothing (web/access.js) */
+
+/* ---------- package D: New cost stays at the right end of the tabs' row on every page (the tabs scroll sideways
+   when there are more than fit, as before; the button no longer drops under them on Prices pages) */
+.framehead .tabsrow { flex-wrap: nowrap; }
+.framehead .tabsrow > div { flex: 1 1 auto; }
+.tabsrow > .fab { flex: none; }
+/* the review of f733785: an inactive tab's words at 4.5:1 or more on the tab strip (were 4.19:1); the Prices strip wraps
+   onto a second line rather than hiding tabs past the edge (on a phone the drop-down stands in for it, as before) */
+.tab { color: var(--muted); }
+.tab.on { color: var(--text); }
+.framehead .tabs { flex-wrap: wrap; overflow-x: visible; }
+/* the account's entry lit on its own page, Users and roles (as package C does on a phone) */
+.rail .avatar.here { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* ---------- package E (30 Nov 2026): look and feel shared by every screen (phones and computers). The side panel on a
    computer is not touched: only its colours entry is now a three-way choice (System, Light, Dark). */

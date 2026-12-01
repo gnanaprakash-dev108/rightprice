@@ -37,6 +37,57 @@
     if (name === "Order size") return (sel["Rate card quantity"] || first("Rate card quantity")) === first("Rate card quantity");
     return true;
   }
+  /* What may be typed (package D): each typed figure's range comes with the rate master's lists (/api/meta cost_limits),
+     set on Prices > Calculation settings > Create cost checks; the defaults are the costing's own limits where it has them
+     (rules/costing.py sanity), else a range a woven fabric's figures sit in (rules/choices.py LIMITS). Outside them the
+     field says so in words and the cost waits: nothing out of range is costed here. */
+  const DEFAULT_LIMITS = { "EPI": [20, 400], "PPI": [20, 400], "Finished width (in)": [30, 130], "Reed space (in)": [30, 176], "Yarn count (Ne)": [4, 200],
+    "Quoted price (Rs/m)": [1, 5000], "Order quantity (m)": [1, 1000000], "Extra charge (Rs/m)": [-500, 500], "Weaving rate override (Rs/pick)": [0.05, 2] };
+  const limitOf = name => ((state.meta && state.meta.cost_limits) || DEFAULT_LIMITS)[name] || DEFAULT_LIMITS[name];
+  const sayN = v => fmt(v, Number.isInteger(v) ? 0 : 2);
+  const sayRs = v => (v < 0 ? "−Rs " : "Rs ") + sayN(Math.abs(v));
+  const LIMIT_WORDS = {
+    "EPI": (a, b) => `Ends per inch (EPI) is from ${sayN(a)} to ${sayN(b)}`,
+    "PPI": (a, b) => `Picks per inch (PPI) is from ${sayN(a)} to ${sayN(b)}`,
+    "Finished width (in)": (a, b) => `Finished width is from ${sayN(a)} to ${sayN(b)} inches (inches, not centimetres)`,
+    "Reed space (in)": (a, b) => `Reed space is from ${sayN(a)} to ${sayN(b)} inches; leave it blank to work it out from the width`,
+    "Quoted price (Rs/m)": (a, b) => `A quote is from ${sayRs(a)} to ${sayRs(b)} a metre`,
+    "Order quantity (m)": (a, b) => `An order is from ${sayN(a)} to ${sayN(b)} metres`,
+    "Extra charge (Rs/m)": (a, b) => `An extra charge is from ${sayRs(a)} to ${sayRs(b)} a metre`,
+    "Weaving rate override (Rs/pick)": (a, b) => `A weaving rate is from ${sayRs(a)} to ${sayRs(b)} a pick; leave it blank for the rate table's`,
+  };
+  const LIMITS = new Proxy({}, { get: (t, name) => LIMIT_WORDS[name] ? [...limitOf(name), LIMIT_WORDS[name](...limitOf(name))] : undefined,
+    has: (t, name) => name in LIMIT_WORDS, ownKeys: () => Object.keys(LIMIT_WORDS), getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+  const COUNT_FIELDS = ["Warp count", "Weft count"];
+  function fieldError(sel, name) {
+    const v = sel[name];
+    if (blank(v)) return null;
+    if (typeof v !== "number" || !isFinite(v)) return (LIMITS[name] || [0, 0, "Type a number"])[2];
+    if (COUNT_FIELDS.includes(name)) {
+      const [nlo, nhi] = limitOf("Yarn count (Ne)");
+      const sys = sel["Count system"] || "English count (Ne)", ne = v > 0 && COUNT_TO_NE[sys] ? COUNT_TO_NE[sys](v) : NaN;
+      if (!(ne >= nlo && ne <= nhi)) {
+        const lo = NE_TO_COUNT[sys](nlo), hi = NE_TO_COUNT[sys](nhi), [a, b] = [Math.min(lo, hi), Math.max(lo, hi)];
+        return `${name.split(" ")[0]} count: in ${sys.replace(/ \(.*\)/, "")} a yarn is from ${fmt(a, a < 10 ? 1 : 0)} to ${fmt(b, 0)} (Ne ${sayN(nlo)} to ${sayN(nhi)})`;
+      }
+      return null;
+    }
+    const lim = LIMITS[name]; if (!lim) return null;
+    if (v < lim[0] || v > lim[1]) return lim[2];
+    if (name === "Reed space (in)") {
+      const w = sel["Finished width (in)"];
+      if (w > 0 && v < w) return `Reed space cannot be narrower than the finished width (${fmt(w, w % 1 ? 2 : 0)} inches)`;
+      if (w > 0 && v > w * 1.35) return `Reed space is at most 35% wider than the finished width: up to ${fmt(w * 1.35, 1)} inches here`;
+    }
+    return null;
+  }
+  const errorsOf = (sel, names) => (names || [...Object.keys(LIMIT_WORDS), ...COUNT_FIELDS]).map(n => [n, fieldError(sel, n)]).filter(x => x[1]);
+  /* The weave drop-down (GP, 30 Nov 2026): the rate master's weave list, less a weave that is not woven (a knit) and less a
+     name merged into another on Create cost checks (Prices > Calculation settings). The rate master is never changed. */
+  function weaveOptions(sel) {
+    const M = state.meta, merged = M.weave_merged || {}, hidden = M.weave_hidden || [];
+    return M.lists.Weave.filter(w => sel.Weave === w || (!merged[w] && !hidden.includes(w))).map(w => ({ value: w, text: w }));
+  }
   // what /api/cost is sent: the choices, plus the remarks of the list row the fabric was opened from
   const costBody = sel => Object.assign(payload(sel), state.listId && state.rowNotes && state.rowNotes.length ? { _notes: state.rowNotes } : {});
   function payload(sel) {
@@ -47,11 +98,11 @@
   const STEPS = [
     { id: "fabric", title: "Fabric", need: "Choose the fabric", done: s => !!s.Content, sum: s => s.Content },
     { id: "route", title: "How it is coloured", need: "Choose yarn dyed, piece dyed, bleached or printed", done: s => !!s.Route, sum: s => s.Route },
-    { id: "yarn", title: "Yarn", need: "Choose the warp and weft yarn", done: s => !!s["Warp yarn"] && !!s["Weft yarn"], sum: s => `${yarnText(s, "Warp")} × ${yarnText(s, "Weft")}` },
+    { id: "yarn", title: "Yarn", need: "Choose the warp and weft yarn", done: s => !!s["Warp yarn"] && !!s["Weft yarn"] && !errorsOf(s, COUNT_FIELDS).length, sum: s => `${yarnText(s, "Warp")} × ${yarnText(s, "Weft")}` },
     { id: "dye", title: s => ({ "Yarn Dyed": "Yarn dyeing", "Piece Dyed": "Piece dyeing", Printed: "Printing", "RFD / Bleached": "Bleaching" }[s.Route] || "Dyeing"), done: () => true, sum: s => [["Warp yarn dyeing", "warp "], ["Weft (yarn dyed)", "weft "], ["Weft yarn dyeing", "weft shade "], ["Piece shade", ""], ["Print method", "print: "]].filter(([f]) => fieldOn(s, f) && s[f]).map(([f, p]) => p + s[f]).join(" · ") },
-    { id: "cons", title: "Weave and construction", need: "Choose the weave and type EPI, PPI and width", done: s => !!s.Weave && s.EPI > 0 && s.PPI > 0 && s["Finished width (in)"] > 0, sum: s => `${s.Weave} · ${s.EPI} × ${s.PPI} · ${s["Finished width (in)"]} in` },
+    { id: "cons", title: "Weave and construction", need: "Choose the weave and type EPI, PPI and width", done: s => !!s.Weave && s.EPI > 0 && s.PPI > 0 && s["Finished width (in)"] > 0 && !errorsOf(s, ["EPI", "PPI", "Finished width (in)", "Reed space (in)"]).length, sum: s => `${s.Weave} · ${s.EPI} × ${s.PPI} · ${s["Finished width (in)"]} in` },
     { id: "finish", title: "Finish, mill and order", done: () => true, sum: s => [s.Finish, fieldOn(s, "Order size") ? s["Order size"] : s["Rate card quantity"]].filter(Boolean).join(" · ") },
-    { id: "name", title: "Name and compare (optional)", done: () => true, sum: s => [s["Fabric code"], s["Quoted price (Rs/m)"] ? "quote Rs " + s["Quoted price (Rs/m)"] : ""].filter(Boolean).join(" · ") },
+    { id: "name", title: "Name and compare (optional)", done: s => !errorsOf(s, ["Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)"]).length, sum: s => [s["Fabric code"], s["Quoted price (Rs/m)"] ? "quote Rs " + s["Quoted price (Rs/m)"] : ""].filter(Boolean).join(" · ") },
   ];
   const ready = sel => STEPS.every(st => st.done(sel));
 
@@ -60,6 +111,9 @@
     const L = state.meta.lists, M = state.meta;
     if (!state.sel) state.sel = blankSel();
     const sel = state.sel;
+    // a fabric with a weave name merged into another (Create cost checks): costed as the name kept, and said so
+    const mergedFrom = sel.Weave && (M.weave_merged || {})[sel.Weave] ? sel.Weave : null;
+    if (mergedFrom) { sel.Weave = M.weave_merged[mergedFrom]; state.reopened = null; }
     const flow = h("div", { class: "flow" }), out = h("div", { class: "cost-out", "aria-live": "polite" });
     // on a phone the cost is below the steps: once there is one, a button says so and goes to it (web/phone.css shows it)
     const see = h("div", { class: "seecost", hidden: true }, h("button", { type: "button", onclick: () => out.scrollIntoView({ behavior: "smooth", block: "start" }) }, "See the cost ↓"));
@@ -89,12 +143,19 @@
         for (const f of ["Warp count", "Weft count"]) if (!blank(sel[f]) && sel[f] > 0 && from && to) sel[f] = Number(to(from(sel[f])).toPrecision(6));
       }
       sel[name] = value;
+      if (name === "Pattern") { state.patternChosen = true; state.patternAuto = false; }
       if (name === "Content") { let cleared = false; for (const y of ["Warp yarn", "Weft yarn"]) if (sel[y] && contentOfYarn(sel[y]) !== value) { sel[y] = ""; cleared = true; } if (cleared) toast(`Yarn cleared: choose a ${value.toLowerCase()} yarn in step 3`); }
       if (name === "Route") {                    // each route starts from its own defaults
         // choices made for another route are kept, out of sight, in case the buyer comes back to it
         const fill = (f, v) => { if (blank(sel[f])) sel[f] = v; };
         if (value === "Yarn Dyed") { fill("Warp yarn dyeing", "Medium"); fill("Weft yarn dyeing", "Medium"); fill("Weft (yarn dyed)", L["Weft (yarn dyed)"][0]); }
         if (value === "Piece Dyed") fill("Piece shade", "Medium");
+        // a printed fabric's pattern is its print: "Print" rather than "Solid", unless the buyer chose one themselves
+        const PRINT = L.Pattern.includes("Print") ? "Print" : null;
+        // a pattern woven in yarn-dyed cloth (checks, stripes, dual tone, solid) is not a printed fabric's: it becomes Print
+        const WOVEN_PATTERN = /check|stripe|striper|tartan|dual tone|solid/i;
+        if (PRINT && value === "Printed" && (blank(sel.Pattern) || WOVEN_PATTERN.test(sel.Pattern))) { sel.Pattern = PRINT; state.patternAuto = true; }
+        else if (PRINT && value !== "Printed" && sel.Pattern === PRINT && state.patternAuto) { sel.Pattern = L.Pattern[0]; state.patternAuto = false; }
         if (value !== "Yarn Dyed" && M.small_lot_bands.includes(sel["Rate card quantity"])) { sel["Rate card quantity"] = L["Rate card quantity"][0]; toast("Quantity band cleared: bands below 800 m are for yarn dyed fabrics only"); }
       }
       if (name === "Warp yarn" && !sel["Weft yarn"]) sel["Weft yarn"] = value;      // most fabrics use one yarn both ways
@@ -114,19 +175,29 @@
       input.addEventListener("change", () => set(name, input.value));
       return wrap(name, o.label, input, o.hint, o.wide);
     };
+    // every typed figure's message, under its box: said as soon as it is typed, gone once it is put right
+    const showErrors = () => flow.querySelectorAll("[data-err]").forEach(el => {
+      const n = el.dataset.err, e = fieldError(sel, n), inp = document.getElementById(idOf(n));
+      el.textContent = e || ""; el.hidden = !e; if (inp) inp.setAttribute("aria-invalid", e ? "true" : "false");
+    });
     const typed = (name, o = {}) => {
-      const input = h("input", { id: idOf(name), type: o.text ? "text" : "number", value: sel[name] ?? "", step: o.step || (o.text ? null : "any"), min: o.text ? null : "0", inputmode: o.text ? null : "decimal", placeholder: o.placeholder });
+      const checked = !o.text && (LIMITS[name] || COUNT_FIELDS.includes(name));
+      const input = h("input", { id: idOf(name), type: o.text ? "text" : "number", value: sel[name] ?? "", step: o.step || (o.text ? null : "any"), min: o.text || checked ? null : "0", inputmode: o.text ? null : "decimal", placeholder: o.placeholder,
+        "aria-describedby": checked ? idOf(name) + "-err" : null });
       let wasDone = doneNow();
-      input.addEventListener("input", () => { set(name, o.text ? input.value : (input.value === "" ? "" : Number(input.value)), false); });
+      // a box that holds what is not a number ("12a", "-") reads as empty: said as "Type a number", not taken as blank
+      input.addEventListener("input", () => { const bad = !o.text && input.value === "" && input.validity && input.validity.badInput; set(name, o.text ? input.value : bad ? NaN : (input.value === "" ? "" : Number(input.value)), false); showErrors(); });
       input.addEventListener("change", () => {      // typing finished (or unfinished) the step: unlock what follows, keep the buyer where they are
         const before = wasDone.join(); wasDone = doneNow();
         if (wasDone.join() !== before) setTimeout(() => { const id = document.activeElement && document.activeElement.id; paint(); const el = id && document.getElementById(id); if (el) el.focus({ preventScroll: true }); }, 0);
       });
-      return wrap(name, o.label, input, o.hint, o.wide);
+      const field = wrap(name, o.label, input, o.hint, o.wide);
+      if (checked) { const e = fieldError(sel, name); field.append(h("span", { class: "ferr", id: idOf(name) + "-err", "data-err": name, role: "alert", hidden: !e || null }, e || "")); if (e) input.setAttribute("aria-invalid", "true"); }
+      return field;
     };
     const chipset = (name, values, label) => h("div", { class: "field wide" }, h("span", { class: "lbl", id: idOf(name) + "-l" }, label),
       h("div", { class: "chips", role: "group", "aria-labelledby": idOf(name) + "-l" }, values.map(v => h("button", { type: "button", class: "chip", "aria-pressed": String(sel[name] === v), "data-v": v, onclick: () => set(name, v) }, v))));
-    const yarnOptions = () => M.yarns.filter(y => y.content === sel.Content).map(y => ({ value: y.key, text: `${y.key} · Rs ${fmt(y.rate, 0)}/kg${y.basis.startsWith("Placeholder") ? " · placeholder" : ""}` }));
+    const yarnOptions = () => M.yarns.filter(y => y.content === sel.Content).sort((a, b) => (a.ne || 0) - (b.ne || 0) || a.key.localeCompare(b.key)).map(y => ({ value: y.key, text: `${y.key} · Rs ${fmt(y.rate, 0)}/kg${y.basis.startsWith("Placeholder") ? " · rate not yet sourced" : ""}` }));
 
     const bodies = {
       fabric: () => [chipset("Content", M.contents, "Fabric content"),
@@ -146,12 +217,19 @@
         if (fieldOn(sel, "Print method")) f.push(pick("Print method", "Print method", sel.Route === "Printed" ? { hint: "Not selected = the calibrated printing rate per kg. Rotary or Digital uses the mill rate card instead", wide: true } : { label: "Print over the cloth", hint: "Leave at Not selected for no print" }));
         return f.length ? f : [h("p", { class: "sub wide", style: "margin:0" }, "Bleached only: nothing to choose here.")];
       },
-      cons: () => [pick("Weave", "Weave", { blank: "Choose..." }), pick("Pattern", "Pattern", { hint: "No price uplift is set for any pattern yet" }),
+      cons: () => [mergedFrom && sel.Weave === M.weave_merged[mergedFrom] ? h("div", { class: "notice wide", style: "margin:0" }, `${mergedFrom} is merged into ${sel.Weave} (Prices > Calculation settings > Create cost checks): this fabric is costed as ${sel.Weave}.`) : null,
+        pick("Weave", null, { blank: "Choose...", options: weaveOptions(sel) }), pick("Pattern", "Pattern", { hint: "No price uplift is set for any pattern yet" }),
         typed("EPI", { label: "Ends per inch (EPI)" }), typed("PPI", { label: "Picks per inch (PPI)" }), typed("Finished width (in)", { label: "Finished width (inch)" }), typed("Reed space (in)", { label: "Reed space (inch)", hint: "Blank = from width" }),
         fieldOn(sel, "Dobby shafts") ? pick("Dobby shafts", "Dobby shafts") : null, fieldOn(sel, "Top beam") ? pick("Top beam", "Top beam") : null],
       finish: () => [pick("Finish", "Finish", { wide: true }), pick("Loom type", "Loom type"), pick("Mill tier", "Mill tier"),
-        pick("Rate card quantity", null, { label: "Quantity band (mill rate card)", hint: "When set, used instead of Order size", options: L["Rate card quantity"].map(v => ({ value: v, text: v, disabled: sel.Route !== "Yarn Dyed" && M.small_lot_bands.includes(v) })) }),
-        fieldOn(sel, "Order size") ? pick("Order size", "Order size", { label: "Order size (pilot slabs)" }) : null],
+        // quantity is charged once: by the mill rate card's quantity band when one is chosen, else by the order size
+        h("p", { class: "sub wide qtyhow", style: "margin:4px 0 0;font-size:12.5px" }, h("b", {}, "Order quantity is charged once. "),
+          fieldOn(sel, "Order size") ? `This costing uses the order size (${RP.kit.sizeLabel(sel["Order size"] || L["Order size"][0])}). Choose a quantity band below to cost on the mill rate card's quantity terms instead.`
+            : `This costing uses the quantity band (${sel["Rate card quantity"]}): the order size is not used while a band is chosen.`),
+        // the slabs' own names meet at 3,000 m; an order of exactly 3,000 m is "3,000 m and above" (as the purchase orders are
+        // put in a slab), so the middle one is shown as ending at 2,999 m (the value kept is the rate master's name)
+        fieldOn(sel, "Order size") ? pick("Order size", null, { label: "Order size", hint: "Adds overhead for a smaller order", options: L["Order size"].map(v => ({ value: v, text: RP.kit.sizeLabel(v) })) }) : null,
+        pick("Rate card quantity", null, { label: "Quantity band (mill rate card)", hint: "Optional: takes the place of the order size", wide: true, options: L["Rate card quantity"].map(v => ({ value: v, text: v === L["Rate card quantity"][0] ? "Not chosen (use the order size)" : v, disabled: sel.Route !== "Yarn Dyed" && M.small_lot_bands.includes(v) })) })],
       name: () => [typed("Fabric code", { text: true }), typed("Supplier", { text: true }), typed("Description", { text: true, wide: true }),
         typed("Quoted price (Rs/m)", { label: "Supplier's quote (Rs/m)" }), typed("Order quantity (m)", { hint: "Shows the money at stake" }), typed("Extra charge (Rs/m)", { wide: true }), typed("Weaving rate override (Rs/pick)", { step: "0.01", wide: true, hint: "Blank = use the rate table" })],
     };
@@ -198,7 +276,7 @@
   /* The negotiation brief: what to say about one quote. Where the tool is unsure of this kind of fabric it
      gives no target and says to ask for the break-up instead. Every figure is compared as printed, so the
      sums can be checked on the page. */
-  const STANCE = { check: ["warn", "Check the quote first: it is more than 30% below should-cost"], push: ["down", "Push: the quote is above the usual range"], fair: ["flat", "Fair: in line with the usual range"], below: ["up", "Below should-cost: a saving, if the specification holds"], ask: ["warn", "Ask for the break-up before naming a price"] };
+  const STANCE = { check: ["warn", "Check the quote first: it is more than 30% below should-cost"], push: ["down", "Push: the quote is above the range against should-cost"], fair: ["flat", "Fair: inside the range against should-cost"], below: ["up", "Below should-cost: a saving, if the specification holds"], ask: ["warn", "Ask for the break-up before naming a price"] };
   // the stance of a row once its gap has moved (a yarn move on the list): the same range, the new gap
   const stanceFor = (b, gapPct) => b.stance === "ask" ? "ask" : gapPct > b.band.hi + 1e-9 ? "push" : gapPct < b.band.lo - 1e-9 ? "below" : "fair";
   function briefCard(b, sel, moved) {
@@ -210,10 +288,10 @@
       if (b.qty_only) lines.push(h("li", {}, h("b", {}, "Set the quantity first. "), b.weak[0].charAt(0).toUpperCase() + b.weak[0].slice(1) + ". Change it in step 6, and the brief will give a stance."));
       else lines.push(h("li", {}, h("b", {}, "Do not open with a number. "), "The should-cost is not firm here: " + b.weak.join("; ") + ". Ask for yarn count and rate, wastage, weaving per pick, dyeing per kilo, finish and margin, then cost it again."));
       if (b.qty_fix && state.setChoice) lines.push(h("li", {}, h("button", { type: "button", class: "btn small", onclick: () => state.setChoice(b.qty_fix.field, b.qty_fix.value) }, `Set ${b.qty_fix.field === "Order size" ? "the order size" : "the quantity band"} to ${b.qty_fix.value}`), " to cost it on the quantity typed."));
-    } else if (b.stance === "push") lines.push(h("li", {}, h("b", {}, `Open at ${rs(b.open_at)} a metre and aim to settle at ${rs(b.settle_up_to)}, the top of the usual range. `), `The usual range for this fabric is ${band}: ${b.band.why}. The quote is ${rs(b.above_band)} above its top; ask the mill to show where that comes from. ` + (b.open_at > b.should + 0.005 ? `The opening figure is as far below the top of the range as the quote is above it, so it moves with the quote; it never goes below the should-cost, ${rs(b.should)}, which is where it stops once the quote is ${rs(b.settle_up_to - b.should)} or more above the range.` : `The opening figure is the should-cost: the quote is so far above the range that the mill has to justify all of the gap.`)));
-    else if (b.stance === "fair") lines.push(h("li", {}, h("b", {}, "The quote is in line. "), `It is ${gapText}, inside the usual range of ${band}: ${b.band.why}. Use the time on quantity terms, finish and delivery instead.`));
+    } else if (b.stance === "push") lines.push(h("li", {}, h("b", {}, `Open at ${rs(b.open_at)} a metre and aim to settle at ${rs(b.settle_up_to)}, the top of the range against should-cost. `), `The range against should-cost for this fabric is ${band}: ${b.band.why}. The quote is ${rs(b.above_band)} above its top; ask the mill to show where that comes from. ` + (b.open_at > b.should + 0.005 ? `The opening figure is as far below the top of the range as the quote is above it, so it moves with the quote; it never goes below the should-cost, ${rs(b.should)}, which is where it stops once the quote is ${rs(b.settle_up_to - b.should)} or more above the range.` : `The opening figure is the should-cost: the quote is so far above the range that the mill has to justify all of the gap.`)));
+    else if (b.stance === "fair") lines.push(h("li", {}, h("b", {}, "The quote is in line. "), `It is ${gapText}, inside the range against should-cost of ${band}: ${b.band.why}. Use the time on quantity terms, finish and delivery instead.`));
     else if (b.implausible) lines.push(h("li", {}, h("b", {}, "Check the quote first. "), `It is ${gapText}. No saving is counted until the quote is confirmed for this cloth, per metre.`));
-    else lines.push(h("li", {}, h("b", {}, "The quote is below the usual range: a saving, if the specification holds. "), `It is ${gapText}; the usual range is ${band}. Before taking it, confirm the yarn, the construction and the finish are the ones costed here: a low price sometimes means a lighter cloth or a different yarn.`));
+    else lines.push(h("li", {}, h("b", {}, "The quote is below the range against should-cost: a saving, if the specification holds. "), `It is ${gapText}; the range against should-cost is ${band}. Before taking it, confirm the yarn, the construction and the finish are the ones costed here: a low price sometimes means a lighter cloth or a different yarn.`));
     if (above && (b.stance === "push" || b.stance === "ask")) {
       const parts = [], about = v => `about ${v}`;
       const phNote = " (the tool's own rate here is a placeholder, so ask for the mill's figure)";
@@ -294,7 +372,10 @@
   function waiting(sel) {
     const todo = STEPS.filter(st => st.need);
     let reached = true;
-    return h("div", { class: "card waiting" }, h("h2", {}, "The cost appears here"), h("p", { class: "sub" }, "Finish these steps. Everything after them has a default you can change."),
+    const errs = errorsOf(sel).filter(([n]) => fieldOn(sel, n));
+    return h("div", { class: "card waiting" }, h("h2", {}, "The cost appears here"),
+      errs.length ? h("div", { class: "notice err", role: "alert" }, h("b", {}, "Put these right first: "), h("ul", { style: "margin:4px 0 0;padding-left:18px" }, errs.map(([, e]) => h("li", {}, e)))) : null,
+      h("p", { class: "sub" }, "Finish these steps. Everything after them has a default you can change."),
       h("ol", { class: "todo" }, todo.map(st => { const ok = reached && st.done(sel); if (!ok) reached = false; return h("li", { class: ok ? "ok" : "" }, h("span", { "aria-hidden": "true" }, ok ? "✓" : "○"), " ", st.need, ok ? h("span", { class: "visually-hidden" }, " (done)") : null); })));
   }
 
@@ -343,12 +424,14 @@
           bigLabel,
           h("label", { for: "zero", class: "opt" }, zero, "Lines at zero"))),
       box,
-      h("div", { class: "legend", "aria-hidden": "true" }, res.buckets.map((b, i) => h("span", {}, h("i", { style: `background:var(${GROUP_COLOR[i % 8]})` }), b.name))));
+      h("div", { class: "legend", "aria-hidden": "true" }, res.buckets.map((b, i) => Math.abs(b.amount) < 0.005 && b.lines.every(l => Math.abs(l.amount) < 0.005) ? null : h("span", {}, h("i", { style: `background:var(${GROUP_COLOR[i % 8]})` }), b.name))));
 
     const lineRows = [];
     for (const b of res.buckets) {
+      // lines at zero (a cost that does not apply to this fabric) only with "Lines at zero" ticked
+      if (!state.showZero && Math.abs(b.amount) < 0.005 && b.lines.every(l => Math.abs(l.amount) < 0.005)) continue;
       lineRows.push(h("tr", { class: "grp" }, h("td", {}, b.name), h("td", { class: "n" }, fmt(b.amount)), h("td", { class: "n" }, pct(b.pct)), h("td", {})));
-      for (const l of b.lines) lineRows.push(h("tr", {}, h("td", {}, l.name), h("td", { class: "n" }, fmt(l.amount)), h("td", { class: "n" }, pct(res.total_per_m ? l.amount / res.total_per_m : 0)), h("td", { class: "wrap" }, l.basis)));
+      for (const l of b.lines.filter(l => state.showZero || Math.abs(l.amount) >= 0.005)) lineRows.push(h("tr", {}, h("td", {}, l.name), h("td", { class: "n" }, fmt(l.amount)), h("td", { class: "n" }, pct(res.total_per_m ? l.amount / res.total_per_m : 0)), h("td", { class: "wrap" }, RP.kit.plainBasis(l.basis || ""))));
     }
     lineRows.push(h("tr", { class: "grp" }, h("td", {}, "Should-cost"), h("td", { class: "n" }, fmt(res.total_per_m)), h("td", { class: "n" }, "100.0%"), h("td", {})));
     const tableView = h("details", { class: "card" }, h("summary", {}, "Table of every line"),
@@ -360,7 +443,39 @@
     const chosen = Object.entries(payload(sel)).filter(([k]) => !["Fabric code", "Description", "Supplier"].includes(k));
     const choices = h("details", { class: "card" }, h("summary", {}, "Choices behind this cost"), dataTable({ columns: ["Choice", "Value"], rows: chosen.map(([k, v]) => [k, String(v)]) }, { label: "Choices behind this cost" }));
     const warn = res.placeholders.length ? h("div", { class: "notice", role: "status" }, h("b", {}, "Provisional. "), "Placeholder rates were used for: " + res.placeholders.join(", ") + ". These are starting guesses with no data behind them.") : null;
-    return [hero, odd, res.brief ? briefCard(res.brief, sel) : null, yarnSim(res, sel), moved, warn, chart, tableView, choices, ratesView].filter(Boolean);
+    return [hero, odd, res.brief ? briefCard(res.brief, sel) : null, similarCard(sel, res), yarnSim(res, sel), moved, warn, chart, tableView, choices, ratesView].filter(Boolean);
+  }
+
+  /* "Paid for similar cloth" (read only): the Fab groups of this construction (the same content, route, weave, counts,
+     EPI and PPI, a width within an inch; any finish), with what was paid for them in the last 12 months. Nothing here
+     changes the cost or the brief. */
+  function similarCard(sel, res) {
+    if (!can("page:groups") && !can("page:cost")) return null;
+    const box = h("div", { class: "card similar", hidden: true });
+    const q = new URLSearchParams({ content: sel.Content || "", route: sel.Route || "", weave: sel.Weave || "", warp: sel["Warp yarn"] || "", weft: sel["Weft yarn"] || "",
+      epi: sel.EPI, ppi: sel.PPI, width: sel["Finished width (in)"], warp_count: blank(sel["Warp count"]) ? "" : sel["Warp count"], weft_count: blank(sel["Weft count"]) ? "" : sel["Weft count"], count_system: sel["Count system"] || "" });
+    (async () => {
+      let d; try { d = await (await RP.kit.api("/api/groups/similar?" + q)).json(); } catch (e) { return; }       // no purchase history on this server: no card
+      const groupLink = code => can("page:groups") ? h("a", { href: "#group/" + encodeURIComponent(code), onclick: e => { e.preventDefault(); RP.shell.go("group/" + encodeURIComponent(code)); } }, code) : h("b", {}, code);
+      const bought = d.matches.filter(m => m.n);
+      const head = h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Paid for similar cloth"),
+        h("div", { class: "sub", style: "margin:2px 0 0" }, `What was paid in ${d.period.label} for Fab groups of this construction (the same content, route, weave, counts, EPI and PPI, a width within an inch; any finish).`)));
+      if (!d.matches.length) { box.replaceChildren(head, h("p", { class: "sub", style: "margin:0" }, "No Fab group has this construction yet.")); box.hidden = false; return; }
+      // nothing bought in the period: the sentence only, with the groups named (no table of empty cells)
+      if (!bought.length) { RP.kit.fill(box, head, h("p", { class: "sub", style: "margin:0" }, `${d.matches.length === 1 ? "One Fab group has" : d.matches.length + " Fab groups have"} this construction (`,
+        d.matches.slice(0, 6).map((m, i) => [i ? ", " : "", groupLink(m.code)]), `), but none was bought in ${d.period.label}.`)); box.hidden = false; return; }
+      const row = m => h("tr", {}, h("td", {}, groupLink(m.code), h("div", { class: "sub", style: "margin:0;font-size:12px" }, m.finish || "")),
+        h("td", { class: "n" }, m.n ? fmt(m.n, 0) : "none"), h("td", { class: "n" }, m.median === null ? "" : fmt(m.median)),
+        h("td", { class: "n" }, m.n ? `${fmt(m.low)} to ${fmt(m.high)}` : ""), h("td", { class: "n" }, m.enough ? `${fmt(m.lower)} to ${fmt(m.upper)}` : m.n ? "too few orders" : ""),
+        h("td", { class: "n" }, m.median === null ? "" : pctSigned((m.median / res.total_per_m - 1) * 100)));
+      RP.kit.fill(box, head,
+        h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Fab group"), h("th", { class: "n" }, "Purchases"), h("th", { class: "n" }, "Median Rs/m"),
+          h("th", { class: "n" }, "Lowest to highest Rs/m"), h("th", { class: "n", title: `The median, ±5% to ±10%: the middle half of the group's prices round its median; it needs purchases on ${d.min_for_range} separate orders` }, "Fab group price range Rs/m"),
+          h("th", { class: "n", title: "The median paid against this should-cost" }, "Median against should-cost"))), h("tbody", {}, bought.slice(0, 6).map(row)))),
+        d.matches.length > Math.min(6, bought.length) ? h("p", { class: "sub", style: "margin:6px 0 0" }, `And ${d.matches.length - Math.min(6, bought.length)} more groups of this construction` + (d.matches.length > bought.length ? ", some not bought in the period." : ".")) : null);
+      box.hidden = false;
+    })();
+    return box;
   }
 
   // the margin the cost prints with: set only while the cost is what is printed, so no other page's print changes
@@ -394,7 +509,7 @@
     return items.filter(it => positiveOnly ? it.amount > 0.005 : (state.showZero || Math.abs(it.amount) >= 0.005));
   }
   const bySize = (list, get) => state.bySize ? [...list].sort((p, q) => Math.abs(get(q)) - Math.abs(get(p))) : list;
-  const itemTip = (it, total) => () => `<b>${it.name}</b>${it.group !== it.name ? it.group + "<br>" : ""}${rs(it.amount)} per metre · ${pct(total ? it.amount / total : 0)} of the price${it.basis && it.group !== it.name ? "<br>" + it.basis : ""}`;
+  const itemTip = (it, total) => () => (it = Object.assign({}, it, { basis: it.basis && RP.kit.plainBasis(it.basis) }), 0) || `<b>${it.name}</b>${it.group !== it.name ? it.group + "<br>" : ""}${rs(it.amount)} per metre · ${pct(total ? it.amount / total : 0)} of the price${it.basis && it.group !== it.name ? "<br>" + it.basis : ""}`;
 
   /* Bars: one bar per group from zero, with its name, share and rupees beside it. A group opens
      into its sub-costs on a click; 'All sub-costs' opens every group. */
@@ -412,6 +527,7 @@
     bySize(res.buckets.map((b, i) => ({ b, i })), g => g.b.amount).forEach(({ b, i }) => {      // colour stays with the group, whatever the order
       const color = GROUP_COLOR[i % 8], open = state.wfMode === "all" || state.wfOpen.has(b.name);
       const btn = h("button", { type: "button", class: "bar-name", "aria-expanded": String(open), onclick: () => { open ? state.wfOpen.delete(b.name) : state.wfOpen.add(b.name); box.replaceWith(barsChart(res)); } }, h("span", { class: "caret", html: svg('<path d="m9 6 6 6-6 6"/>', 10) }), b.name);
+      if (!state.showZero && Math.abs(b.amount) < 0.005 && b.lines.every(l => Math.abs(l.amount) < 0.005)) return;      // a cost that does not apply (yarn dyeing on a piece-dyed cloth)
       row(b.name, b.amount, color, "grp", () => `<b>${b.name}</b>${rs(b.amount)} per metre · ${pct(b.pct)} of the price`, btn);
       if (open) for (const l of bySize(b.lines.filter(l => state.showZero || Math.abs(l.amount) >= 0.005), l => l.amount))
         row(l.name, l.amount, color, "sub-row", itemTip({ name: l.name, group: b.name, amount: l.amount, basis: l.basis }, total));
@@ -541,7 +657,7 @@
       for (const l of lines) {
         const from = run;
         row({ name: l.name, labelCls: "step", bar: bar(from, l.amount, "", color), value: fmt(l.amount),
-          tip: () => `<b>${l.name}</b>${rs(l.amount)} per metre · ${pct(total ? l.amount / total : 0)} of the price<br>${l.basis}` });
+          tip: () => `<b>${l.name}</b>${rs(l.amount)} per metre · ${pct(total ? l.amount / total : 0)} of the price<br>${RP.kit.plainBasis(l.basis || "")}` });
         run += l.amount;
       }
       run = start + b.amount;
