@@ -1,9 +1,31 @@
 # RightPrice: progress and handover
 
-As of 1 December 2026 (PostgreSQL the only store, below; GitHub's checks side by side, below), 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 1 December 2026 (PostgreSQL the only store, below; GitHub's checks side by side, below; the front-end split: web/rightcost.js in seven files, nothing on screen changed, below), 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
+
+### Front-end split (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-split; GP approved)
+
+A pure move, so that parallel work stops colliding: **no wording, styling, number or behaviour changed.** `web/rightcost.js`
+(1,845 lines) is now seven plain scripts sharing one global scope (no build step, no new library), loaded in this order by
+`web/rightcost.html` after `library.js`: `web/shell-base.js` (CONFIG, icons, state, DOM helpers, toasts, tooltips, bottom
+sheets, menus, dialogs, colours), `web/pages/rightcost-filters.js`, `-table.js`, `-list.js`, `-suppliers.js`, `-item.js`,
+then `web/rightcost.js` (the shell: side panel / bottom bar, routing, page frame, quote alerts, New cost popup, setup lists,
+events and the start, which runs last so every function exists). The side panel's code moved unchanged. The page files hold
+only declarations and listeners at load time, so their order among themselves does not matter; each new file is stamped
+with its version by `server.py` (`shell-base.js` named there; `web/pages/` is read whole) and so precached by `web/sw.js`.
+`check_server.py` reads Right cost's addresses from all seven files, the Suppliers tab's counting from `rightcost-suppliers.js`.
+No other file in web/ is over 1,000 lines (purchases.js 780, pages/cost.js 685); `rightcost.css` (660) is left whole.
+Desktop (1440, light and dark) and iPhone 13 screenshots against main: pixel-identical. PR 49's printing changes to
+rightcost.js were merged into the files that now hold those lines (table: the route marker; list: routeMark/routeShort, the
+compact rows' and cards' reason line; item: Route and Pattern fields, the printing line in the costing tab).
+
+**Timing-sensitive checks to watch** (check_browser.py, not changed): on a loaded machine (other sessions' checks running) each
+of these failed once in four runs and passed on the others: (1) package B's phone card read 800 ms after a search's Enter
+(the first card was still the unfiltered one); (2) package B's "status and remark saved on the Item tab": it waits for "Last
+changed by buyer.b", which the moved-in record already shows, so the server is read before the save lands; (3) package B with
+C, offline "Edit status and remarks" / Calculation settings' Save: the toast text read before it said "Nothing was changed".
 
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.

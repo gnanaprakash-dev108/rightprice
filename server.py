@@ -1046,7 +1046,7 @@ def _web_version():
 def index():
     """The app: one shell (left rail, Right cost, the "+" popup) with every page in it; each page is a file in web/pages/."""
     pages = sorted("pages/" + f for f in os.listdir(os.path.join(WEB, "pages")) if f.endswith((".js", ".css")))
-    r = _page("rightcost.html", ("rightcost.css", "rightcost.js", "access.css", "access.js", "dated.css", "dated.js", "purchases.css", "purchases.js", "library.js",
+    r = _page("rightcost.html", ("rightcost.css", "rightcost.js", "shell-base.js", "access.css", "access.js", "dated.css", "dated.js", "purchases.css", "purchases.js", "library.js",
                                  "fonts.css", "phone.css", "offline.js", "phone.js", *pages))
     # the version the service worker is registered with (web/offline.js reads it from <html data-v>)
     r.body = r.body.replace(b'data-v=""', f'data-v="{_web_version()}"'.encode(), 1)
