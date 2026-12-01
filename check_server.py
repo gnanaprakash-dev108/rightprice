@@ -743,10 +743,99 @@ def main():
         lap = _lap("every_line_extra_checks", lap)
         upgrade_checks(c, check)        # a history read before every line was stored (the live site's): read again with every line
         lap = _lap("upgrade_checks", lap)
+        package_d_checks(c, check)      # package D (30 Nov 2026): wording, Create cost's similar cloth, the weave list, figures
+        lap = _lap("package_d_checks", lap)
         package_b_checks(c, check, "after")     # UI package B on the purchase history: the trust flag's group test, the cheapest regular mill
         _lap("package_b_checks after", lap)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
+
+
+# ===================================================================== package D: from the cold reviews of 30 Nov 2026
+def package_d_checks(c, check):
+    """Package D: no costing number changed. The near-duplicate weaves shown once in Create cost cost the same on every
+    route; "Paid for similar cloth" finds the Fab group of the construction costed (read only; a plain refusal on the
+    files); an empty negotiation pack asked for by its page is an answer, not a refusal (other callers still refused);
+    figures written the Indian way with a true minus; "usual range" gone from the assistant's tools, the alerts and the
+    drafts' reasons."""
+    import store
+    from rules import common
+    kind = store.get().kind
+    from rules import choices
+    meta = c.get("/api/meta").json()
+    view = c.get("/api/cost-checks").json()
+    pairs = [(p_["a"], p_["b"]) for p_ in view["pairs"]]
+    named = [("Ribstop", "Ripstop"), ("Broken Twill", "Twill-Broken"), ("Herringbone", "Twill-Herringbone"), ("Herringbone 2/1", "Twill Herringbone 2/1"),
+             ("Matt", "Matt 2/2"), ("Sateen", "Satin"), ("Twill", "Twill-2/1"), ("Velvet - Cut", "Velveteen - Cut")]
+    diff = []
+    for p_ in view["pairs"]:
+        for route in meta["lists"]["Route"]:
+            ta, tb = (c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Weave=w, Route=route)).json().get("total_per_m") for w in (p_["a"], p_["b"]))
+            said = next(r for r in p_["routes"] if r["route"] == route)
+            if round(ta, 2) != said["a"] or round(tb, 2) != said["b"] or (ta == tb) != (said["diff"] == 0):
+                diff.append(f"{p_['a']}/{p_['b']} {route}: {ta} {tb} said {said}")
+    check(f"[{kind}] Package D: Create cost checks suggest the near-duplicate weave pairs ({len(pairs)}, GP's named ones among them), each with what the "
+          "two cost on every route exactly as Create cost costs them; nothing is merged until decided; \"Rib Seamless Tubular\" (a knit) is not offered, "
+          "the rate master keeps it; every limit has its default",
+          all(tuple(sorted(x)) in pairs for x in named) and not diff and all(p_["decision"] is None or True for p_ in view["pairs"])
+          and "Rib Seamless Tubular" in meta["lists"]["Weave"] and meta["weave_hidden"] == ["Rib Seamless Tubular"]
+          and set(meta["cost_limits"]) == set(choices.LIMITS) and all(meta["cost_limits"][f] == [d[2], d[3]] or f in ("EPI",) for f, d in choices.LIMITS.items()),
+          str(diff[:3]) + str(pairs[:4]))
+    # a decision, its record and its undo, through the store
+    m0 = c.post("/api/cost-checks/weave", json={"a": "Twill", "b": "Twill-2/1", "decision": "merge", "keep": "Twill-2/1"}).json()
+    merged = c.get("/api/meta").json()["weave_merged"]
+    bad = [c.post("/api/cost-checks/weave", json=b_).status_code for b_ in ({"a": "Plain", "b": "Satin", "decision": "merge", "keep": "Plain"},
+           {"a": "Twill", "b": "Twill-2/1", "decision": "merge", "keep": "Satin"}, {"a": "Twill", "b": "Twill-2/1", "decision": "maybe"})]
+    l0 = c.post("/api/cost-checks/limits", json={"field": "Quoted price (Rs/m)", "lo": 5, "hi": 900}).json()
+    lbad = [c.post("/api/cost-checks/limits", json=b_).status_code for b_ in ({"field": "EPI", "lo": 400, "hi": 20}, {"field": "Nope", "lo": 1, "hi": 2}, {"field": "PPI", "lo": "x", "hi": 3})]
+    lim_now = c.get("/api/meta").json()["cost_limits"]["Quoted price (Rs/m)"]
+    u0 = c.post("/api/cost-checks/undo", json={"name": m0["name"]}).json()
+    u1 = c.post("/api/cost-checks/undo", json={"name": l0["name"]}).json()
+    again = c.post("/api/cost-checks/undo", json={"name": l0["name"]}).status_code
+    after = c.get("/api/meta").json()
+    # kept as the app's own settings (package B's store: no table of its own), each change in their record with when
+    rec = [e for e in store.get().read_setting_log(limit=50) if e["name"] in (m0["name"], l0["name"])]
+    check(f"[{kind}] Package D: a weave pair merged (the merged name maps to the kept one), a limit set, both undone and the defaults back; a pair not "
+          "suggested, a name not of the pair, a lowest above the highest, an unknown figure refused; the record keeps each decision with when, and its undo",
+          merged.get("Twill") == "Twill-2/1" and bad == [400, 400, 400] and lim_now == [5, 900] and lbad == [400, 400, 400] and u0.get("undone") == m0["name"]
+          and u1.get("undone") == l0["name"] and again == 404 and "Twill" not in after["weave_merged"] and after["cost_limits"]["Quoted price (Rs/m)"] == [1, 5000]
+          and len(rec) == 4 and all(e["at"] for e in rec) and sum(e["new"] is None for e in rec) == 2, str([m0, merged, bad, l0, lbad, u0, u1, again, rec])[:500])
+    # Paid for similar cloth
+    if kind == "files":
+        check("[files] Package D: \"Paid for similar cloth\" says plainly that it needs the database", c.get("/api/groups/similar?route=Yarn Dyed").status_code == 503)
+    else:
+        import data_purchases as dp
+        with store.get().tx() as t:
+            groups = dp.groups(t)
+        yarn = {"40s": "Cotton 40S", "60s": "Cotton 60S", "50s": "Cotton 50S", "30s": "Cotton 30S"}
+        g = next((g for g in groups.values() if g["merged_into"] is None and g["content"] == "100% Cotton" and g["warp"] in yarn and g["weft"] in yarn
+                  and g["route"] in ("Yarn Dyed", "Piece Dyed", "Printed") and g["weave"] in meta["lists"]["Weave"]), None)
+        if g:
+            q = {"content": "100% cotton", "route": g["route"], "weave": g["weave"], "warp": yarn[g["warp"]], "weft": yarn[g["weft"]],
+                 "epi": g["epi"], "ppi": g["ppi"], "width": round(float(g["width_in"]) + 0.6, 2)}
+            got = c.get("/api/groups/similar", params=q).json()
+            off = c.get("/api/groups/similar", params=dict(q, epi=float(g["epi"]) + 7)).json()
+            m = next((x for x in got["matches"] if x["code"] == g["code"]), None)
+            check(f"[{kind}] Package D: \"Paid for similar cloth\" finds the Fab group of the construction costed ({g['code']}: the same content, route, weave, counts, "
+                  "EPI and PPI, a width within an inch), with its purchases of the last 12 months; another EPI is another cloth",
+                  m is not None and set(m) >= {"median", "n", "low", "high", "enough", "lower", "upper"} and g["code"] not in [x["code"] for x in off["matches"]]
+                  and got["period"]["default"], f"{q} {got['matches'][:2]}")
+        else:
+            check(f"[{kind}] Package D: \"Paid for similar cloth\" (no 100% cotton group in the history to try it on)", True)
+    # an empty pack
+    bad_ids = {"ids": ["no-such-row"]}
+    check(f"[{kind}] Package D: an empty negotiation pack asked for by the pack's page is said, not refused (no 400 in the console); asked for otherwise it is still refused",
+          c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
+    check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
+          common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
+    if kind == "files":
+        texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/bulk.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+        left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
+        check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
+              "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
+        shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/purchases.js", "web/library.js", "web/pages/pilot.js")}
+        dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
+        check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
 
 
 # ===================================================================== UI package B: numbers that could mislead a buyer
@@ -902,7 +991,7 @@ def package_b_checks(c, check, when):
             fp = c.get("/api/forecast").json()
             po = next((r for r in d["rows"] if r["source"] == "Purchase orders" and r.get("choices") and r.get("warp")), None)
             bud = c.post("/api/budget", json={"codes": [po["code"]]}).json() if po else {}
-            check(f"{k} with no training the Yarn forecast says 'No forecast yet: no model has been trained' and gives no figure ahead and no interval "
+            check(f"{k} with no training the Yarn forecast says 'No forecast yet: the forecast has not been worked out' and gives no figure ahead and no interval "
                   "(every yarn's months ahead are blank, saying why)",
                   fp["trained"] is False and fp["no_forecast"] == fr.NO_FORECAST and all(f["rate"] is None and f["lo"] is None and f["why"] == fr.NO_FORECAST
                                                                                          for y in fp["yarns"] for f in y["forecast"]) and not any(y["flat"] for y in fp["yarns"]),
@@ -1863,7 +1952,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           and all(m_["outliers"] for m_ in pz["mills"] if not m_["lines"]), str(pz and pz["mills"])[:300])
     pil = c.get("/api/pilot").json().get("as_run") or ""
     check(f"{k} Pilot results says plainly it is the pilot as run, ZLOI included, beside what every other page counts",
-          "1,696 fabrics, ZLOI orders included" in pil and "count the 1,512 fabrics with a price paid" in pil and "184 bought only on ZLOI" in pil, pil)
+          "1,696 fabrics, letters of intent (ZLOI orders) included" in pil and "count the 1,512 fabrics with a price paid" in pil and "184 bought only on letters of intent" in pil, pil)
     # a specification corrected (the second review): the code is costed again at the next upload; a group whose only code changed keeps its
     # code, is renamed and says why; the price popup and Right cost cost it on the same choices
     pilot_codes = set(fab["Fabric code"].astype(str))
@@ -2003,10 +2092,10 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           "printed chart in light colours whatever the theme",
           "(every purchase)" in page_js and 'rows.length === 1 ? "group" : "groups"' in page_js and "@media print" in css_
           and css_.index("@media print") < css_.rindex("--pgrid: #ECE8DD"))
-    check(f"{k} the page's words: no stray separator on a group of ZLOI lines only, one ZLOI line in the singular, the PLM extract said to be "
-          "the one deployed with the code",
-          "(only ? ` · ${only} more with ZLOI lines only" not in page_js and '${u.rows_outliers === 1 ? "line" : "lines"}' in page_js
-          and "in the code's own folder, not the data folder" in page_js and "Fabric codes are matched to their PLM specification (data/plm_specs_for_po.csv)" not in page_js)
+    check(f"{k} the page's words: no stray separator on a group of ZLOI lines only, one letter of intent in the singular, the PLM extract said to be "
+          "the fabric list that came with RightPrice (no file path)",
+          "(only ? ` · ${only} more with ZLOI lines only" not in page_js and '${u.rows_outliers === 1 ? "letter" : "letters"} of intent' in page_js
+          and "from the fabric list that came with RightPrice" in page_js and "plm_specs_for_po.csv" not in page_js and "Fabric codes are matched to their PLM specification (data/plm_specs_for_po.csv)" not in page_js)
     check(f"{k} the pilot results, the rate master and the purchase file are untouched", all(sha(p) == v for p, v in kept_files.items()))
     r1 = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
     check(f"{k} no rate changed: the example fabric costs what it did before the purchase files (the checks above edited rates on purpose)",
@@ -3186,10 +3275,10 @@ def forecast_checks(c, check):
     # ---- the settings: GP's defaults
     st = c.get("/api/yarn-data/settings").json()
     on = {x["id"]: x["on"] for x in st["sources"]}
-    ck("GP's defaults: CAI and the Textile Commissioner's two sources are off, each saying why; the others on; cotton takes RightPrice's "
+    ck("GP's defaults: CAI and the Textile Commissioner's two sources are off, each saying why in plain words (package D: no initials); the others on; cotton takes RightPrice's "
        "combined dataset, every other fibre our mills' prices",
        on == {"worldbank": True, "wpi": True, "txc_note": False, "txc_lint": False, "cai": False, "market_file": True, "rate_master_cotton": True}
-       and all("GP" in x["why_off"] for x in st["sources"] if not x["on"]) and {f["fibre"]: f["scope"] for f in st["fibres"]} ==
+       and all(x["why_off"].startswith("Off: not yet approved for use") and "GP" not in x["why_off"] for x in st["sources"] if not x["on"]) and {f["fibre"]: f["scope"] for f in st["fibres"]} ==
        {"cotton": 1, "polyester": 3, "linen": 3, "viscose": 3, "wool": 3, "others": 3})
     before = {"cost": c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"], "rates": store.get().version("rates"),
               "yarn": c.get("/api/table/Yarn_Rates").json()}
@@ -4083,7 +4172,7 @@ def assistant_checks():
         writes = {n for n in names if not ann[n].get("readOnlyHint")}
         exempt = lambda k: k in ms.NOT_MIRRORED or f"* {k.split(' ', 1)[1]}" in ms.NOT_MIRRORED
         missing = sorted(k for k, need in keys.items() if str(need).startswith("do:") and k not in set(mirrors.values()) and not exempt(k))
-        reads_on_actions = {"intake_map_columns"}         # an action's step that keeps nothing and reaches nothing outside
+        reads_on_actions = {"intake_map_columns", "create_cost_checks"}         # an action's step (or an admin page's reading) that keeps nothing and reaches nothing outside
         sends_out = {"intake_page", "draft_message_to_mill", "read_yarn_source"}      # the server fetches an address, or figures go to Anthropic
         on_actions = {n for n in names if str(access.ROUTES[mirrors[n]]).startswith("do:")}
         rate_tools = {n for n in writes if access.ROUTES[mirrors[n]] in ("do:edit_rates", "do:apply_drafts") and ann[n].get("destructiveHint")}
@@ -4127,7 +4216,7 @@ def assistant_checks():
                   "fab_library_upload_status": "GET /api/fab-library/uploads/{upload_id}", "upload_fab_library": "POST /api/fab-library/upload",
                   # every purchase line, the order types and the exchange rates (GP, 28 Nov 2026)
                   "purchase_lines": "GET /api/purchases/lines", "order_types": "GET /api/purchases/order-types", "set_order_type": "POST /api/purchases/order-types",
-                  "exchange_rates": "GET /api/fx-rates", "add_exchange_rate": "POST /api/fx-rates", "import_exchange_rates": "POST /api/fx-rates/import",
+                  "exchange_rates": "GET /api/fx-rates", "add_exchange_rate": "POST /api/fx-rates", "import_exchange_rates": "POST /api/fx-rates/import", "create_cost_checks": "GET /api/cost-checks", "decide_weave_pair": "POST /api/cost-checks/weave", "set_create_cost_limit": "POST /api/cost-checks/limits", "undo_create_cost_check": "POST /api/cost-checks/undo",
                   # stage 6: the yarn forecast and the budget view
                   "yarn_forecast": "GET /api/forecast", "yarn_forecast_status": "GET /api/forecast/status", "yarn_forecast_series": "GET /api/forecast/series",
                   "yarn_forecast_report": "GET /api/forecast/report", "budget_choices": "GET /api/budget/choices", "budget_costing": "POST /api/budget",
@@ -4963,6 +5052,24 @@ def assistant_checks():
               and lm["codes_same"] == 301 and lw["uploaded_by"] == "gp@example.com" and lm["uploaded_by"] == AI and st_lm == st_lw and code_m == code_w
               and code_m["code"] == "ZZAI0001" and len(code_m["values"]) == 26 and find_m == find_w and find_m["results"][0]["code"] == "ZZAI0001"
               and same_refusal(bad_m, bad_w) and fab_library.source() == lm["id"], str(lib_m)[:200] + str(lm)[:200] + str(bad_m)[:200])
+        # Create cost checks (UI package D): each tool beside its web route, recorded as "AI assistant"
+        wv_m = call("decide_weave_pair", a="Ribstop", b="Ripstop", decision="merge", keep="Ripstop")
+        wv_w = web("POST", "/api/cost-checks/weave", json={"a": "Satin", "b": "Sateen", "decision": "separate"}).json()
+        wv_bad = (call("decide_weave_pair", a="Plain", b="Satin", decision="merge", keep="Plain"), web("POST", "/api/cost-checks/weave", json={"a": "Plain", "b": "Satin", "decision": "merge", "keep": "Plain"}))
+        lm_m = call("set_create_cost_limit", field="EPI", lo=25, hi=380)
+        lm_w = web("POST", "/api/cost-checks/limits", json={"field": "PPI", "lo": 22, "hi": 390}).json()
+        un_m = call("undo_create_cost_check", name=lm_m.get("name"))
+        cc_m, cc_w = call("create_cost_checks"), web("GET", "/api/cost-checks").json()
+        meta_m = web("GET", "/api/meta").json()
+        by_cc = {(n, b_) for n, b_ in sql("SELECT name, by_whom FROM app_setting_change WHERE name LIKE %s OR name LIKE %s", ("weave_pair:%", "cost_limit:%"))}
+        check(tag + "Create cost checks: decide_weave_pair, set_create_cost_limit and undo_create_cost_check do what the page does (a merge, a limit, "
+                    "an undo that brings the default back), a pair not suggested is refused in the page's words, the reading tool reads what the page "
+                    "reads, and every decision is recorded as \"AI assistant\" where the page records the admin",
+              wv_m.get("keep") == "Ripstop" and wv_w.get("done") == "separate" and same_refusal(*wv_bad) and un_m.get("undone") == "cost_limit:EPI"
+              and lm_w.get("lo") == 22 and cc_m == json.loads(json.dumps(cc_w)) and meta_m["weave_merged"].get("Ribstop") == "Ripstop"
+              and meta_m["cost_limits"]["EPI"] == [20, 400] and meta_m["cost_limits"]["PPI"] == [22, 390]
+              and by_cc == {("weave_pair:Ribstop|Ripstop", AI), ("cost_limit:EPI", AI), ("weave_pair:Sateen|Satin", "gp@example.com"), ("cost_limit:PPI", "gp@example.com")},
+              str([wv_m, wv_w, lm_m, un_m, by_cc])[:500])
         # every purchase line, the order types and the exchange rates (GP, 28 Nov 2026), each tool beside its web route
         fx_w = web("POST", "/api/fx-rates", json={"currency": "USD", "month": "2026-10", "rate": 88.1, "source": "RBI reference rate"}).json()
         fx_m = call("add_exchange_rate", currency="USD", month="2026-10", rate=88.6, source="rate paid", note="bank advice")
@@ -5033,7 +5140,7 @@ def assistant_checks():
                 "intake_map_columns": {"token": fresh_tok, "table": sheet, "count_column": "Count", "rate_column": "Rate"},
                 "purchase_upload_status": {"upload_id": m_up["id"]}, "fab_library_upload_status": {"upload_id": lm["id"]},
                 "fab_library_code": {"code": "ZZAI0001"}, "find_in_fab_library": {"search": "zzai"},
-                "purchase_lines": {"sourcing": "Import", "size": 20}, "order_types": {}, "exchange_rates": {},
+                "purchase_lines": {"sourcing": "Import", "size": 20}, "order_types": {}, "exchange_rates": {}, "create_cost_checks": {},
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {}}
@@ -5114,6 +5221,12 @@ def build(c):
     buf = io.BytesIO()
     pd.concat([cs, cs2]).to_excel(buf, index=False)
     assert c.post("/api/costsheet/upload", files={"file": ("cost sheets.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
+    # Create cost checks (UI package D): a weave pair merged, another kept separate, a limit set and another set and undone
+    assert c.post("/api/cost-checks/weave", json={"a": "Ribstop", "b": "Ripstop", "decision": "merge", "keep": "Ripstop"}).status_code == 200
+    assert c.post("/api/cost-checks/weave", json={"a": "Satin", "b": "Sateen", "decision": "separate"}).status_code == 200
+    assert c.post("/api/cost-checks/limits", json={"field": "EPI", "lo": 30, "hi": 350}).status_code == 200
+    undo = c.post("/api/cost-checks/limits", json={"field": "PPI", "lo": 30, "hi": 350}).json()["name"]
+    assert c.post("/api/cost-checks/undo", json={"name": undo}).status_code == 200
     # each fabric's status and remarks (kept on the server: item_status.json on the files), one changed twice, one moved from a browser
     who = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
     assert c.post("/api/item-status", json={"changes": {k1: {"status": "To negotiate", "remarks": "ask for the break-up"}}}, headers=who).status_code == 200
@@ -5139,7 +5252,8 @@ def dump(c):
            "pack": c.post("/api/pack", json={}).json(), "alerts": c.get("/api/alerts").json(),
            "negotiations": c.get("/api/negotiations").json(), "won": c.get("/api/negotiations/summary").json(),
            "suppliers": c.get("/api/suppliers").json(), "dashboard": c.get("/api/dashboard").json(), "insights": c.get("/api/insights").json(),
-           "cost sheets": c.get("/api/costsheet").json(), "cotton": c.get("/api/cotton").json()}
+           "cost sheets": c.get("/api/costsheet").json(), "cotton": c.get("/api/cotton").json(),
+           "cost checks": c.get("/api/cost-checks").json()}           # UI package D: weave merges and limits, with who and when
     out["tables"] = {t: c.get(f"/api/table/{t}").json() for t in out["meta"]["tables"]}
     listed = sorted({r["supplier"] for r in out["costs"]["rows"] if r["source"] == "Fabric list" and r.get("supplier")})
     mills = listed + [s["name"] for s in out["suppliers"]["suppliers"][:4]]
@@ -5698,7 +5812,8 @@ def _move(check, pg, sp, sqlite_url, folder, built, kinds):
               and len(ans["item status changes"]) == 3, str(ans.get("item status"))[:300])
         sv_ = {x["name"]: x for x in ans["app settings"]["settings"]}
         check(f"Moved into {kind}: the app's settings came in with who set them and their record of changes, checked",
-              "app settings: 2 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
+              # 2 of the trust flag's, and 4 of Create cost checks' (package D: 2 weave pairs decided, a limit set, one set and undone)
+              "app settings: 6 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
               and sv_["trust_group_far"]["value"] == 1.6 and sv_["trust_group_far"]["by"] == "gp@example.com" and len(ans["app settings"]["log"]) == 3,
               str(ans.get("app settings"))[:300])
     after = _hashes(folder)

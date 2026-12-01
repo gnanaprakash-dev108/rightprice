@@ -1898,7 +1898,7 @@ def order_types_page():
     return {"categories": list(CATEGORIES), "types": [{"sap_type": t, "category": cat, "basis": b, "changed_by": by, "changed_at": at, "lines": n.get(t, 0)}
                                                        for t, cat, b, by, at in rows],
             "not_in_table": [{"sap_type": t, "lines": k} for t, k in sorted(n.items(), key=lambda x: -x[1]) if t not in held],
-            "rule": "Only Bulk counts in prices, ranges and verdicts (domestic, per metre); ZLOI, a letter of intent, is kept apart; every "
+            "rule": "Only Bulk counts in prices, ranges and verdicts (domestic, per metre); a letter of intent is kept apart; every "
                     "other order type is stored and shown by its type, in no figure. A type not in the table is Other."}
 
 

@@ -50,9 +50,8 @@ SOURCES = {
         "url": "https://txcindia.gov.in/html/Economic%20and%20Statistic/Note%20on%20Textiles.pdf",
         "terms": "The Office's copyright policy: its material may be reproduced free of charge after taking permission, with "
                  "a credit to the Office.",
-        "on": False, "why_off": "Off until GP turns it on (GP, 29 Nov 2026): the Textile Commissioner asks for permission "
-                                "before its material is reproduced, and a credit. Turn it on once the Office has been asked, "
-                                "or GP has decided it may be used."},
+        "on": False, "why_off": "Off: not yet approved for use. The Textile Commissioner asks for permission before its material is "
+                                "reproduced, and a credit. Turn it on once the Office has been asked, or its use has been approved."},
     "txc_lint": {
         "name": "Office of the Textile Commissioner: Lint cotton prices",
         "what": "Monthly average prices of lint cotton (Shankar-6, J-34, H-4, Bunny/Brahma, DCH-32), rupees a quintal, "
@@ -60,25 +59,25 @@ SOURCES = {
         "url": "https://txcindia.gov.in/html/cottonstatistics.htm",
         "terms": "The Office's copyright policy: its material may be reproduced free of charge after taking permission, with "
                  "a credit to the Office.",
-        "on": False, "why_off": "Off until GP turns it on (GP, 29 Nov 2026): the Textile Commissioner asks for permission "
-                                "before its material is reproduced, and a credit."},
+        "on": False, "why_off": "Off: not yet approved for use. The Textile Commissioner asks for permission before its material is "
+                                "reproduced, and a credit."},
     "cai": {
         "name": "Cotton Association of India: daily spot rates",
         "what": "Shankar-6 (Gujarat ICS-105, 29 mm), rupees a candy, three days a month averaged, since October 2021",
         "url": "https://caionline.in/details/cai/spot-rates",
         "terms": "CAI's terms: content for personal and non-commercial use only; storing it for a commercial purpose needs "
                  "CAI's written consent.",
-        "on": False, "why_off": "Off until GP turns it on (GP, 29 Nov 2026): CAI's terms allow personal, non-commercial use "
-                                "only. Turn it on once CAI has given its consent for business budgeting."},
+        "on": False, "why_off": "Off: not yet approved for use. CAI's terms allow personal, non-commercial use only. Turn it on once "
+                                "CAI has given its consent for business budgeting."},
     "market_file": {
-        "name": "The market file in hand (Yarn_Inteliigence_Master.xlsx)",
-        "what": "The 5,275 prices of 2019 to June 2026 that stage 5 reads: polyester filament, cotton (semi-combed), "
+        "name": "The market file in hand",
+        "what": "The 5,275 prices of 2019 to June 2026 that the dated yarn rates read: polyester filament, cotton (semi-combed), "
                 "viscose and blended yarns and raw cotton, rupees a kilo, each series by its count, kind and spinner",
-        "url": "", "terms": "GP's own file.", "on": True, "why_off": ""},
+        "url": "", "terms": "The company's own file.", "on": True, "why_off": ""},
     "rate_master_cotton": {
         "name": "The rate master's cotton price history (Shankar-6)",
         "what": "Prices > Cotton prices: Shankar-6, rupees a candy, as entered",
-        "url": "", "terms": "GP's own data.", "on": True, "why_off": ""},
+        "url": "", "terms": "The company's own data.", "on": True, "why_off": ""},
 }
 LOCAL = {"market_file", "rate_master_cotton"}       # read on the server from what it holds: no fetch, no saved copy
 # the copies saved with the code: file, the day it was taken, where from

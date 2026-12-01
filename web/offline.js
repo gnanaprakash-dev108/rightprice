@@ -19,7 +19,8 @@ window.RPOffline = (function () {
   let oldest = null;          // the oldest kept answer on the screen now: what "showing data from" names
 
   let missing = false;          // a request of this page found nothing kept: the bar names no time
-  addEventListener("hashchange", () => { missing = false; oldest = null; });
+  // a new page: what the bar said was the last page's; until this one shows a kept answer it says only "You're offline"
+  addEventListener("hashchange", () => { missing = false; oldest = null; if (off && navigator.onLine === false) show("You're offline", "Retry"); });
   function show(words, button, action) {
     const b = bar(); if (!b) return;
     b.replaceChildren();

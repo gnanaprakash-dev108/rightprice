@@ -24,6 +24,7 @@ window.RPDated = (() => {
   const money = (v, d = 0) => v === null || v === undefined ? "" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: 2 });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const label = m => `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+  const dayW = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}` : String(iso || ""); };          // "23 Nov 2026" (package D)
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const SOURCE = { typed: "Typed here", "brought in": "Brought in", "market history": "Market history" };
   const say = (box, text, kind) => box.replaceChildren(text ? el("div", { class: "notice" + (kind ? " " + kind : ""), role: kind === "err" ? "alert" : "status" }, text) : "");
@@ -122,7 +123,7 @@ window.RPDated = (() => {
         try {
           const p = await getJSON("/api/dated-rates/market");
           market.replaceChildren(
-            el("p", {}, `${p.file}, sheet ${p.sheet}: ${money(p.rows)} prices. ${money(p.used_rows)} of them are of a yarn that surely is in the yarn master, giving ${p.rates.length} monthly ${p.rates.length === 1 ? "rate" : "rates"}:`),
+            el("p", {}, `The market file in hand: ${money(p.rows)} prices. ${money(p.used_rows)} of them are of a yarn that surely is in the yarn master, giving ${p.rates.length} monthly ${p.rates.length === 1 ? "rate" : "rates"}:`),
             table([{ t: "Yarn" }, { t: "Month" }, { t: "Rate", n: true }, { t: "From" }, { t: "On Load" }], p.rates.map(r => el("tr", {}, el("td", {}, r.yarn_key), el("td", {}, r.label), el("td", { class: "n" }, money(r.rate, 2)), el("td", { class: "w" }, r.basis), el("td", {}, r.status_text || "added"))), { label: "Rates the market history gives", empty: "None" }),
             el("p", { class: "dr-small" }, "Left out, and why:"),
             el("ul", { class: "dr-why" }, p.left_out.map(x => el("li", {}, el("b", { class: "num" }, money(x.rows)), " ", x.why))),
@@ -134,11 +135,11 @@ window.RPDated = (() => {
       };
       const entryRow = (r, removable) => el("tr", {}, el("td", {}, r.yarn_key), el("td", {}, r.label), el("td", { class: "n" }, money(r.rate, 2)),
         el("td", { class: "n" }, r.low !== null && r.high !== null && r.low !== r.high ? `${money(r.low)} to ${money(r.high)}` : ""), el("td", { class: "n" }, String(r.entries)),
-        el("td", {}, SOURCE[r.source] || r.source), el("td", { class: "w" }, r.placeholder ? [el("span", { class: "tag warn" }, "Placeholder"), " ", r.basis] : r.basis), el("td", {}, [r.entered_by || "", r.entered_at ? " " + r.entered_at.slice(0, 10) : ""].join("").trim()),
+        el("td", {}, SOURCE[r.source] || r.source), el("td", { class: "w" }, r.placeholder ? [el("span", { class: "tag warn" }, "Placeholder"), " ", RP.kit.plainBasis(r.basis)] : RP.kit.plainBasis(r.basis)), el("td", {}, [r.entered_by || "", r.entered_at ? " " + dayW(r.entered_at) : ""].join("").trim()),
         el("td", {}, removable ? el("button", { class: "btn small", type: "button", "aria-label": `Remove the rate for ${r.yarn_key}, ${r.label}`, onclick: async () => {
           if (!confirm(`Remove the dated rate for ${r.yarn_key}, ${r.label}? Purchase orders of that month go back to today's rate for it.`)) return;
           try { await postJSON("/api/dated-rates/remove", { id: r.id }); await load(); } catch (err) { say(msg, err.message, "err"); }
-        } }, "Remove") : !r.removed_at && !r.removed_why ? "" : `${r.removed_why || "removed"} ${String(r.removed_at || "").slice(0, 10)}${r.removed_by ? " by " + r.removed_by : ""}`));
+        } }, "Remove") : !r.removed_at && !r.removed_why ? "" : `${r.removed_why || "removed"} ${dayW(r.removed_at)}${r.removed_by ? " by " + r.removed_by : ""}`));
       const cols = [{ t: "Yarn" }, { t: "Month" }, { t: "Rs a kilo", n: true }, { t: "Range", n: true }, { t: "Prices", n: true }, { t: "Source" }, { t: "Where from" }, { t: "Entered" }, { t: "" }];
       host.replaceChildren(...[         // never a null into replaceChildren: it would show as the word "null"
         el("div", { class: "card-head" }, el("div", {}, el("h2", {}, "Dated yarn rates: the rates of a month"),

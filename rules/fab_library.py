@@ -126,7 +126,7 @@ def kind_of(filename):
     for ext, k in ((".csv", "csv"), (".zip", "zip"), (".xlsx", "xlsx"), (".xlsm", "xlsx")):
         if n.endswith(ext):
             return k
-    raise common.Refused(400, "Upload the PLM fabric code list as a .csv (as plm_extract.py writes it), a .zip holding that one .csv, "
+    raise common.Refused(400, "Upload the PLM fabric code list as a .csv (the 26 columns of the PLM fabric list), a .zip holding that one .csv, "
                               "or an .xlsx with the same columns.")
 
 
@@ -144,7 +144,7 @@ def _missing(header):
 def _refuse_columns(name, missing):
     raise common.Refused(400, f"{name} is not the PLM fabric code list in the shape RightPrice reads: the column{'s' if len(missing) > 1 else ''} "
                               f"{', '.join(missing[:6])}{' and ' + str(len(missing) - 6) + ' more' if len(missing) > 6 else ''} "
-                              f"{'are' if len(missing) > 1 else 'is'} missing. It needs the 26 columns plm_extract.py keeps, from "
+                              f"{'are' if len(missing) > 1 else 'is'} missing. It needs the 26 columns of the PLM fabric list, from "
                               f"{COLUMNS[0]} to {COLUMNS[-1]}.")
 
 
