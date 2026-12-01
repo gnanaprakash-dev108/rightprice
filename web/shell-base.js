@@ -1,0 +1,343 @@
+/* The shell's base (split from web/rightcost.js on 1 Dec 2026, moved as it was): CONFIG (Right cost's columns and the
+   side panel's menus), the icons, the state and what keeps it in this browser, the DOM helpers, toasts, tooltips, the
+   bottom sheets, menus and dialogs, and the colours (System / Light / Dark). Loaded after the pages and before
+   web/pages/rightcost-*.js and web/rightcost.js; all of them are plain scripts sharing one global scope. */
+"use strict";
+
+// ================================================================== CONFIG
+const BAND_COLOR = { "Fair": "#2E9E5B", "Below": "#3D8BFD", "Ask break-up": "#F5C542", "Ask break-up, above range": "#EF7D32", "Push": "#E5484D", "Not costed": "#B9BEC7", "No price": "#B9BEC7", "Check quote": "#B98900", "Working it out": "#DADADA" };
+const ROUTE_COLOR = { "Yarn Dyed": "#3F6E9E", "Piece Dyed": "#25744F", "Printed": "#A35A17", "RFD / Bleached": "#5F6B65" };          // white tag text on each at 4.5:1 or more
+const STATUS = ["Not started", "To negotiate", "In negotiation", "Agreed", "Dropped"];
+const n0 = v => v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 }).replace("-", "\u2212");
+const n2 = v => v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace("-", "\u2212");
+const pc = v => v === null || v === undefined || v === "" ? "" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + "%";
+
+const CONFIG = {
+  appName: "Right cost",
+  pageSize: 100,
+  modules: {
+    costs: {
+      crumbs: ["Costing", "Right cost"],
+      classes: [["Purchase orders", "Purchase-order costings"], ["Fabric list", "Fabric list (mill sheets)"], ["*", "All costings"]],
+      tabs: [["items", "Items"], ["suppliers", "Suppliers"]],
+      // id, header (head: a header that depends on the view), width, pinned, hidden (at first), type (num, link, band, edit-dd, edit-text,
+      // thumb, select, status), value. The order here is the default: money first (GP's UI review, 30 Nov 2026)
+      columns: [
+        { id: "select", header: "", width: 40, pinned: true, type: "select" },
+        { id: "code", header: "Fabric code", width: 130, pinned: true, type: "link" },
+        { id: "supplier", header: "Supplier", width: 170, pinned: true, type: "mill", help: "The mill: click for its supplier page" },
+        { id: "price", header: "Paid or quoted Rs/m", head: () => priceHead(), width: 104, type: "num", fmt: n2, help: "Purchase orders: the price paid, averaged over the purchases of the last 12 months ending today (as the ranges and the Dashboard; older purchases are on the price popup's chart). Fabric list: the mill's quote, not yet paid" },
+        { id: "should", header: "Should-cost Rs/m", width: 104, type: "num", fmt: n2 },
+        { id: "gap_pct", header: "Gap %", width: 90, type: "num", fmt: pc, help: "Gap to should-cost: the price above (+) or below (\u2212) should-cost, as a share of should-cost" },
+        { id: "excess", header: "Gap Rs (total)", width: 110, type: "num", fmt: n0, help: "Gap to should-cost in rupees: price minus should-cost, times the metres. Purchase orders: money paid above should-cost. Fabric list: on a quote, not yet paid" },
+        { id: "band", header: "Verdict (range against should-cost)", width: 200, type: "band", help: "The price on the row (the mill's quote, or the price paid) against the range against should-cost for this fabric type (a band of percentages around should-cost, not the Fab group's price range in rupees) (measured on today's rates; a quote is costed on today's rates, a purchase order on the yarn rates of its order month where a dated rate exists, see Rates of): in it, above it, below it, or unsure (a type the tool fits poorly, or placeholder rates). Where the talks have reached since is in the Negotiation column" },
+        { id: "trust", header: "Tool sure?", width: 290, type: "trust", help: "Is the tool sure of the verdict? Firm, or Tool unsure and why: placeholder rates, a fabric type it fits poorly or has too few purchases of, a placeholder that could change the advice, a quote far below should-cost, a Fab group whose every purchase was far above the should-cost, or a price far above should-cost with few purchases of its Fab group behind it (the two Fab group rules' thresholds are settings: Prices > Calculation settings). Unsure rows are ranked after the firm ones by default, and their rupees are kept apart on the supplier pages and the Suppliers tab" },
+        { id: "metres", header: "Metres", width: 80, type: "num", fmt: n0, help: "Purchase orders: the metres bought in the last 12 months ending today (ZLOI left out). Fabric list: as the list gives it" },
+        { id: "description", header: "Description", width: 230, wrap: true },
+        { id: "nego", header: "Negotiation", width: 270, help: "From the tracker on the fabric's Negotiation tab: the agreed price, or while it is open the mill's latest price (our counter if the mill has not quoted)" },
+        { id: "alert", header: "Quote alert", width: 290, help: "Why a newly quoted fabric needs a look before its price is accepted: above its range against should-cost, the mill's sums are off, it repeats an order, or the quote is far below should-cost. It goes when marked seen (the cell then says Seen), or when the price is agreed in the tracker" },
+        { id: "fab_group", header: "Fab group", width: 130, type: "fabgroup", help: "Purchase orders: the fabric's Fab group (the same construction in any colour, across mills), from the purchase history. Click it for the group's page; the chart button shows the price over time" },
+        { id: "rates_of", header: "Rates of", width: 200, wrap: true, hidden: true, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
+        { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "A label for the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
+        { id: "remarks", header: "Remarks", width: 170, type: "edit-text", help: "A note on the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
+        { id: "route", header: "Route", width: 90 },
+        { id: "weave", header: "Weave", width: 90 },
+        { id: "finish", header: "Finish", width: 140 },
+        { id: "pattern", header: "Pattern", width: 80 },
+        { id: "warp", header: "Warp", width: 100 },
+        { id: "weft", header: "Weft", width: 100 },
+        { id: "epippi", header: "EPI × PPI", width: 80, value: r => r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : "" },
+        { id: "width", header: "Width (in)", width: 70, type: "num", fmt: v => v ? Number(v).toFixed(1) : "" },
+        { id: "order_size", header: "Order size", width: 110, wrap: true, fmt: v => v === null || v === undefined ? "" : RP.kit.sizeLabel(v) },          // the slab ending at 3,000 m said as 2,999 (package D)
+        { id: "source", header: "Source", width: 110, wrap: true },
+        { id: "image", header: "Route tag", width: 60, type: "thumb", hidden: true, help: "The route, as a coloured tag (there is no picture of the cloth). Hidden at first; never on a phone" },
+        { id: "rowstatus", header: "", width: 50, type: "status" },
+      ],
+      savedSearches: [
+        { name: "Default", filters: {} },
+        { name: "Firm verdicts only", filters: { trust: ["Firm"] } },
+        { name: "Above the range against should-cost", filters: { band: ["Push", "Ask break-up, above range"] } },
+        { name: "Ask for the break-up", filters: { band: ["Ask break-up"] } },
+        { name: "More than 20% above should-cost (any verdict)", filters: { gap_pct: { min: "20", max: "" } } },
+        { name: "Third kept aside (fair test)", filters: { held_back: ["Yes"] } },
+        { name: "Orders of 3,000 m and above", filters: { order_size: ["3,000 m and above"] } },
+      ],
+      sortFields: [["code", "Fabric code"], ["description", "Description"], ["supplier", "Supplier"], ["should", "Should-cost"], ["price", "Paid Rs/m"], ["gap_pct", "Gap % (any verdict)"], ["push_first", "Push on firm verdicts first"], ["excess", "Gap Rs (total, firm first)"], ["excess_all", "Gap Rs (total, firm and unsure together)"], ["band", "Verdict (most to ask about first)"], ["nego", "Negotiation (agreed first, then open)"], ["metres", "Metres"], ["added", "Added on"]],
+      filterAttrs: [
+        { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Route" }, { id: "weave_group", label: "Weave group" }, { id: "weave", label: "Weave" },
+        { id: "finish", label: "Finish" }, { id: "pattern", label: "Pattern" }, { id: "warp", label: "Warp yarn" }, { id: "weft", label: "Weft yarn" },
+        { id: "order_size", label: "Order size" }, { id: "fab_group", label: "Fab group" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "trust", label: "Tool sure?" }, { id: "status", label: "Status" }, { id: "held_back", label: "Kept aside as a fair test" },
+        { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", get label() { return priceHead(); }, num: true },
+        { id: "gap_pct", label: "Gap %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
+      ],
+      moreActions: ["Download Excel", "Create cost", "Bulk upload", "Compare", "Negotiation pack"],
+    },
+  },
+  // the left rail: Home, Right cost and one Prices menu. Everything about costing a fabric is in the "+" popup.
+  rail: [
+    { id: "home", icon: "home", label: "Home", hash: "dashboard" },
+    { id: "costs", icon: "list", label: "Right cost", hash: "rightcost" },
+    { id: "prices", icon: "chart", label: "Prices", fly: "prices" },
+    { id: "purchases", icon: "box", label: "Purchases", fly: "purchases" },          // purchase history (GP, 30 Nov 2026: its own entry)
+  ],
+  flyouts: {
+    prices: { title: "Prices and rates", icon: "chart", groups: [
+      ["Market prices", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"], ["Bring in prices", "#intake"]]],
+      ["Forecast and budget", [["Yarn forecast", "#forecast"], ["Budget", "#budget"]]],
+      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Calculation settings", "#settings"]]],
+      ["Costing setup", ["Rating scale types", "Rating scales", "Cost sheet types", "Material cost configuration", "Seasonal exchange rates"].map(n => [n, "#lib/" + n])],
+      ["Sourcing setup", ["Payment terms", "Delivery terms", "Sample type"].map(n => [n, "#lib/" + n])]] },
+    purchases: { title: "Purchases", icon: "box", groups: [
+      ["Orders", [["Purchase files", "#purchase-files"], ["Purchase lines", "#purchase-lines"]]],
+      ["Fabrics", [["Fab library", "#fab-library"], ["Fab groups", "#groups"]]]] },
+  },
+  // setup lists kept in this browser that the costing does not read yet: hidden from the Prices menu until they are used
+  // (their pages and code stay; an admin can show them with "Show unused lists" at the foot of the menu)
+  unusedGroups: ["Costing setup", "Sourcing setup"],
+  // the pages of the shell under Home and Prices (their code is in web/pages/): section and title, and each section's tabs
+  frames: {
+    dashboard: ["Home", "Dashboard"], pilot: ["Home", "Pilot results"],
+    yarn: ["Prices", "Yarn prices"], cotton: ["Prices", "Cotton prices"], intake: ["Prices", "Bring in prices"],
+    rates: ["Prices", "Rate tables"], ratecard: ["Prices", "Mill rate card"], costsheets: ["Prices", "Mill cost sheets"], settings: ["Prices", "Calculation settings"],
+  },
+  sections: { Home: ["dashboard", "pilot"], Prices: ["yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings"] },
+  popupTabs: [["cost", "Create cost"], ["bulk", "Bulk upload"], ["compare", "Compare"], ["pack", "Negotiation pack"]],
+};
+const ICONS = {
+  logo: '<path d="M7 19V5h6.5a4.5 4.5 0 0 1 0 9H10m3.5 0 4.5 5"/>',
+  home: '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  fabric: '<path d="M4 6c3-2 5 2 8 0s5-2 8 0v12c-3 2-5-2-8 0s-5 2-8 0z"/>',
+  chart: '<path d="M4 17l5-5 4 4 7-8M15 8h5v5"/>',
+  table: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 4v16"/>',
+  box: '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
+  tools: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5 20 18M8 16.5 20 6"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
+  bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
+  download: '<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5"/><path d="M12 11v9m0 0-3-3m3 3 3-3"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  exact: '<circle cx="11" cy="11" r="6"/><circle cx="11" cy="11" r="2"/><path d="m20 20-4.5-4.5"/>',
+  arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  cards: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  rows: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  filter: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>',
+  dots: '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>',
+  sort: '<path d="M8 4v16m0 0-3-3m3 3 3-3M16 20V4m0 0-3 3m3-3 3 3"/>',
+  cols: '<path d="M4 5h16v14H4zM10 5v14M15 5v14"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  img: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 11 7.6-4M8.2 13l7.6 4"/>',
+  pin: '<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
+  pdf: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 13h6M9 17h4"/>',
+  comment: '<path d="M4 5h16v11H9l-5 4z"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+};
+const svg = (name, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[name] || ""}</svg>`;
+
+// ================================================================== STATE
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("rc-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("rc-" + k, JSON.stringify(v)); } catch (e) { /* private window: kept for this visit only */ } },
+};
+// a phone (under 700 px wide or 500 px high): the page scrolls as a whole, cards are the first view, only the fabric code stays put in the list
+const PHONE_Q = matchMedia("(max-width: 699.98px), (max-height: 499.98px)"), phone = () => PHONE_Q.matches;      // landscape phones too
+const priceHead = () => ({ "Purchase orders": "Paid Rs/m", "Fabric list": "Quoted Rs/m" })[state.cls] || "Paid or quoted Rs/m";
+const viewKey = () => phone() ? "viewPhone" : "view", viewFirst = () => store.get(viewKey(), phone() ? "card" : "list");
+const state = {
+  module: "costs", cls: store.get("cls", "Purchase orders"), tab: "items", view: viewFirst(), supSort: { field: "n", dir: "desc" },
+  search: { text: "", mode: store.get("searchMode", "like"), active: null }, filters: {}, costedOnly: false,
+  sort: { field: "push_first", dir: "desc" }, saved: "Default", selection: new Set(), shown: CONFIG.pageSize, cardSize: store.get("cardSize", 115),
+  colOrder: store.get("colOrder", null), colHidden: new Set(store.get("colHidden", [])), colShown: new Set(store.get("colShown", [])), colWidth: store.get("colWidth", {}),
+  negos: {}, negoKinds: [], alerts: { count: 0, ids: {}, kinds: {} }, edits: {}, pending: {}, userSearches: store.get("searches", []), recent: store.get("recent", []), bookmarks: store.get("bookmarks", []),
+  me: { initials: "RP", name: "Signed-in user", email: "" }, library: null, libs: store.get("libs", {}),
+  downloads: [], log: store.get("log", []), rows: [], counts: {}, detail: null, loading: false,
+};
+
+// ================================================================== UTILS
+const $ = (s, el = document) => el.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") el.className = v; else if (k === "html") el.innerHTML = v; else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v); else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
+  return el;
+}
+// replaceChildren turns an array or a null into text: flatten and drop the empties first
+const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return el; };
+const keyOf = r => `${r.source}|${r.id || r.code}`;
+const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
+const val = (r, id) => {
+  const col = CONFIG.modules.costs.columns.find(c => c.id === id);
+  if (id === "status") return (state.pending[keyOf(r)] || {}).status ?? ((state.edits[keyOf(r)] || {}).status || "Not started");
+  if (id === "remarks") return (state.pending[keyOf(r)] || {}).remarks ?? (state.edits[keyOf(r)] || {}).remarks ?? "";
+  if (id === "held_back") return r.held_back === null || r.held_back === undefined ? "" : r.held_back ? "Yes" : "No";
+  if (id === "placeholder") return r.placeholders ? "Yes" : "No";
+  if (id === "trust") return !r.trust ? "" : r.trust.level === "firm" ? "Firm" : "Tool unsure";
+  if (id === "excess_all") return r.excess;
+  if (id === "added") return r.id || r.added || "";            // list ids carry the time they were added
+  if (id === "nego" || id === "nego_status") { const n = negoOf(keyOf(r)); if (!n) return id === "nego" ? "" : "Not tracked"; const s_ = n.summary;
+    if (id === "nego_status") return s_.status;
+    const d = s_.won_per_m, chk = s_.warnings.length ? "Check a step \u00B7 " : "";
+    if (s_.status === "Agreed") return chk + `Agreed Rs ${n2(s_.agreed)}` + (s_.first === null ? " (no mill quote)" : d === 0 ? " (the first quote)" : ` (${n2(Math.abs(d))} ${d > 0 ? "below" : "above"} first quote)`);
+    return chk + (s_.reopened !== null ? "Open again, " : "Open, ") + (s_.latest !== null ? `mill at Rs ${n2(s_.latest)}` : `our counter Rs ${n2(s_.counter)}`); }
+  if (id === "alert" || id === "has_alert") { const a = r.source === "Fabric list" ? (state.alerts.all || {})[r.id] : null, live = a && a.state === "live";
+    if (id === "has_alert") return live ? "Yes" : a ? (a.state === "seen" ? "Seen" : "Agreed since") : "No";
+    return a ? (live ? "" : a.state === "seen" ? "Seen \u00B7 " : "Agreed since \u00B7 ") + [...new Set(a.flags.map(f => (state.alerts.kinds || {})[f.kind] || f.kind))].join("; ") : ""; }
+  if (id === "band_rank") return { "Push": 0, "Ask break-up, above range": 1, "Check quote": 2, "Ask break-up": 3, "Below": 4, "Fair": 5 }[r.band] ?? 6;
+  if (col && col.value) return col.value(r);
+  return r[id];
+};
+/* One toast at a time (package E, as Mailhub's): it stays about 10 seconds, waits while a finger or the pointer is on it
+   or it has the focus, has a close button, and an Undo where the change can be undone: toast(msg, ok, { undo, label }).
+   It is a polite status line (role="status"), never in the way of the page's own buttons. */
+const TOAST_MS = 10000;
+function toast(msg, ok = true, opts = {}) {
+  const t = $("#toast");
+  const shut = () => { clearTimeout(toast.t); toast.left = 0; t.hidden = true; };
+  fill(t, ok ? h("span", { class: "ok" }, "✓") : null, h("span", { class: "tmsg" }, msg),
+    opts.undo ? h("button", { type: "button", class: "tact", onclick: async () => { shut(); try { await opts.undo(); } catch (e) { toast(e.message || String(e), false); } } }, opts.label || "Undo") : null,
+    h("button", { type: "button", class: "tx", "aria-label": "Close the message", onclick: shut }, "\u2715"));
+  t.classList.toggle("withact", !!opts.undo);
+  t.hidden = false; toast.left = TOAST_MS; toastRun();
+  if (!toast.bound) {
+    toast.bound = true;
+    const hold = () => { if (toast.left > 0 && toast.t) { clearTimeout(toast.t); toast.t = null; toast.left = Math.max(1500, toast.left - (Date.now() - toast.from)); } };
+    const go = () => { if (!t.hidden && !toast.t && toast.left > 0 && !t.matches(":hover") && !t.contains(document.activeElement)) toastRun(); };
+    for (const ev of ["pointerenter", "pointerdown", "touchstart", "focusin"]) t.addEventListener(ev, hold, { passive: true });
+    for (const ev of ["pointerleave", "touchend", "touchcancel", "focusout"]) t.addEventListener(ev, () => setTimeout(go, 0), { passive: true });
+  }
+}
+function toastRun() { const t = $("#toast"); clearTimeout(toast.t); toast.from = Date.now(); toast.t = setTimeout(() => { toast.t = null; toast.left = 0; t.hidden = true; }, toast.left); }
+const tip = $("#tip");
+const NO_HOVER = matchMedia("(hover: none)");          // a touch screen: no tooltips (a tapped button's would stay over a sheet)
+function tipOn(el, text) {
+  el.setAttribute("aria-label", text);
+  el.addEventListener("mouseenter", () => { if (NO_HOVER.matches) return; tip.textContent = text; tip.hidden = false; const r = el.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (r.bottom + 6) + "px"; });
+  el.addEventListener("mouseleave", () => { tip.hidden = true; });
+  el.addEventListener("focus", () => { if (!NO_HOVER.matches) el.dispatchEvent(new Event("mouseenter")); });
+  el.addEventListener("blur", () => { tip.hidden = true; });
+  return el;
+}
+const ib = (icon, label, onclick, extra = {}) => ibIcon(icon, label, onclick, extra);
+const ibIcon = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon) }, extra)), label);      // tipOn names it (aria-label); on a touch screen a fabric's page adds its words (.lbl2)
+function closeLayers(going) { const sheet = (!$("#flyout").hidden || !!liveSheet) && sheetStep(); sheetGone(); document.querySelectorAll(".menu, .scrim, .side, .colpanel, .bsheet").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); if (sheet && !going) history.back(); }
+/* ------------------------------------------------------------------ bottom sheets (package E, phones only)
+   On a phone the side panel's menus (Prices, Settings and account), Right cost's Sort and filter and every ⋮ menu open as
+   one kind of sheet from the bottom edge (Mailhub's): a handle, a title, a 44 px ×, rows of 52 px or more, at most 90% of
+   the screen high with its own scroll, the page beneath dimmed and held still. A tap beside it is decided by where the
+   finger is (the pointerdown below); Back closes only the sheet (it is a step in the history, package C); a page picked in
+   it takes the sheet's step. On a computer none of this applies: the menus and the side panel are as they were. */
+let liveSheet = null;          // { el, shut, from }: the sheet open now (one at a time)
+function sheetOpened(el, shut) {
+  if (liveSheet && liveSheet.el !== el) { const old = liveSheet; liveSheet = null; old.shut(); }
+  const fresh = !liveSheet;
+  liveSheet = { el, shut, from: liveSheet ? liveSheet.from : document.activeElement };
+  document.documentElement.classList.add("sheet-open");
+  if (!el.getAttribute("role")) el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  if (!el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) { const t = el.querySelector(".ttl, .bshead h2, .hd"); if (t) el.setAttribute("aria-label", t.textContent.trim()); }
+  if (fresh || !el.contains(document.activeElement)) { const x = el.querySelector(".flyx, .bsx, .hd .ib, button"); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+  if (!sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
+}
+// the focus stays in the open sheet (Tab and Shift+Tab go round it)
+addEventListener("keydown", e => {
+  if (e.key !== "Tab" || !liveSheet) return;
+  const f = [...liveSheet.el.querySelectorAll("button, select, input, textarea, a[href], [tabindex]:not([tabindex='-1'])")].filter(x => !x.disabled && x.getClientRects().length);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (!liveSheet.el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}, true);
+// the sheet's state is let go (the element is left to the caller); the focus goes back to what opened it
+function sheetGone() {
+  const s = liveSheet; liveSheet = null; document.documentElement.classList.remove("sheet-open");
+  if (s && s.from && s.from.isConnected && s.from.focus && !s.from.closest(".bsheet, #flyout")) { try { s.from.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+  return s;
+}
+// close the sheet open now: × , a tap beside it, Escape, a choice made in it (back: give its history step back)
+// (a promise that is kept once Back has given the step back, so what the choice does next lands after it)
+function shutSheet(back = true) {
+  const s = sheetGone(); if (s) s.shut();
+  if (!(s && back && sheetStep())) return Promise.resolve();
+  return new Promise(done => { const f = () => { removeEventListener("popstate", f); clearTimeout(t); done(); }; const t = setTimeout(f, 500); addEventListener("popstate", f); history.back(); });
+}
+// a sheet of its own (Sort and filter, a ⋮ menu): handle, title and ×, a body that scrolls, an optional foot
+function bottomSheet(title, body, foot, cls) {
+  const el = h("div", { class: "bsheet" + (cls ? " " + cls : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
+    h("div", { class: "bshandle", "aria-hidden": "true" }),
+    h("div", { class: "bshead" }, h("h2", {}, title), h("button", { type: "button", class: "bsx", "aria-label": "Close", onclick: () => shutSheet(), html: svg("x") })),
+    h("div", { class: "bsbody" }, body), foot ? h("div", { class: "bsfoot" }, foot) : null);
+  document.body.append(el);
+  sheetOpened(el, () => el.remove());
+  return el;
+}
+function menu(anchor, items, opts = {}) {
+  document.querySelectorAll(".menu").forEach(e => e.remove());
+  if (phone()) {
+    // a phone: the menu is a bottom sheet, its title the button's name; a choice closes it (its step given back) first
+    const rows = items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, "aria-current": it.on ? "true" : null, onclick: () => { shutSheet().then(() => it.run()); } }, it.label, it.on ? h("span", { class: "mon", "aria-hidden": "true" }, "\u2713") : null));
+    return bottomSheet(opts.title || anchor.getAttribute("aria-label") || anchor.textContent.trim() || "Menu", h("div", { class: "menu msheet", role: "menu" }, rows));
+  }
+  const m = h("div", { class: "menu", role: "menu" }, items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, onclick: () => { m.remove(); it.run(); } }, it.label)));
+  document.body.append(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + "px";
+  m.style.left = Math.max(8, Math.min(opts.right ? r.right - m.offsetWidth : r.left, innerWidth - m.offsetWidth - 8)) + "px";
+  const first = m.querySelector("button"); if (first) first.focus();
+  setTimeout(() => addEventListener("mousedown", function off(e) { if (!m.contains(e.target)) { m.remove(); removeEventListener("mousedown", off); } }), 0);
+  return m;
+}
+function dialog(title, body, actions) {
+  const d = h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", {}, title), body, h("div", { class: "acts" }, actions));
+  const s = h("div", { class: "scrim", onmousedown: e => { if (e.target === s) s.remove(); } }, d);
+  $("#layer").append(s);
+  const f = d.querySelector("input, select, textarea, button"); if (f) f.focus();
+  return s;
+}
+function addLog(text, server) { state.log.unshift(Object.assign({ at: new Date().toISOString(), text }, server ? { server: true } : {})); state.log = state.log.slice(0, 300); store.set("log", state.log); }
+const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} minutes ago` : s < 86400 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };
+// is the tool sure of the verdict (rules/rightcost.py trust): a badge for the row, the card and the supplier page
+const trustBadge = (r, full, wrap) => !r.trust ? null : h("span", { class: "trust " + r.trust.level, title: [r.trust.label].concat(r.trust.reasons || []).join(". "),
+  style: `display:inline-block;max-width:100%;overflow:hidden;${wrap ? "white-space:normal;" : "text-overflow:ellipsis;white-space:nowrap;"}vertical-align:middle;padding:0 6px;border-radius:8px;font-size:12px;font-weight:700;line-height:18px;border:1px solid currentColor;color:${r.trust.level === "firm" ? "var(--link)" : "#B07A00"}` },
+  r.trust.level === "firm" ? "Firm" : full ? r.trust.label : "Tool unsure");
+const extras = rows => Object.fromEntries(rows.map(r => [keyOf(r), { status: val(r, "status"), remarks: val(r, "remarks") }]));
+async function download(path, body, name) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.statusText);
+  const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+  state.downloads.unshift({ name, at: new Date().toISOString() });
+}
+
+/* Colours (package E): System (the default: as the phone or computer is set, and following it when it changes), Light or
+   Dark. The choice is kept in this browser ("rp-theme": "light", "dark", or nothing for System); rightcost.html sets it
+   before the first paint. */
+const DARK_Q = matchMedia("(prefers-color-scheme: dark)");
+let themeHere = null;          // the choice for this visit when the browser keeps nothing (a private window)
+function themeChoice() { let t = themeHere; try { t = localStorage.getItem("rp-theme"); } catch (e) { /* kept for this visit */ } return t === "light" || t === "dark" ? t : "system"; }
+function applyTheme() { const c = themeChoice(), t = c === "system" ? (DARK_Q.matches ? "dark" : "light") : c; document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0C1A15" : "#1B4D3E"); }
+function setTheme(c) {
+  themeHere = c === "light" || c === "dark" ? c : null;
+  try { if (themeHere) localStorage.setItem("rp-theme", themeHere); else localStorage.removeItem("rp-theme"); } catch (e) { /* kept for this visit */ }
+  applyTheme();          // no message: the switch itself shows the choice (a toast would lie over the Account sheet)
+}
+DARK_Q.addEventListener("change", () => { if (themeChoice() === "system") applyTheme(); });
+function toggleTheme() { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); }
+// the three-way choice, where the two-way switch was (the account's menu)
+function themePicker(after) {
+  const now = themeChoice();
+  return h("div", { class: "themeseg", role: "radiogroup", "aria-label": "Colours" }, [["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) =>
+    h("button", { type: "button", role: "radio", "aria-checked": String(v === now), class: v === now ? "on" : null, title: v === "system" ? "As the device is set" : null, onclick: () => { setTheme(v); if (after) after(); } }, l)));
+}

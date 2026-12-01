@@ -805,7 +805,8 @@ def package_d_checks(c, check):
         left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
         check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
               "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
-        shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/purchases.js", "web/library.js", "web/pages/pilot.js")}
+        shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
+                                                                     "web/pages/rightcost-suppliers.js", "web/pages/rightcost-item.js", "web/purchases.js", "web/library.js", "web/pages/pilot.js")}
         dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
         check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
 
@@ -1884,7 +1885,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           not wrong and sp_z["bought"]["fabrics"] == priced.get(zmill, 0) and all(s["bought"] or s["quoted"] for s in sups.values()), str(wrong)[:300])
     if shutil.which("node"):
         # Right cost's Suppliers tab counts in the browser: its own counting function, run here on the rows the page gets
-        js = open(os.path.join(HERE, "web", "rightcost.js"), encoding="utf8").read()
+        js = open(os.path.join(HERE, "web", "pages", "rightcost-suppliers.js"), encoding="utf8").read()
         fn = js[js.index("// SUPPLIER COUNTS"):js.index("// END SUPPLIER COUNTS")]
         rows_at = os.path.join(tempfile.mkdtemp(prefix="rightprice-suppliers-tab-"), "rows.json")
         with open(rows_at, "w", encoding="utf8") as f:
@@ -3470,8 +3471,8 @@ def front_end_calls(routes):
     """Every address each page's own code calls, read from the front-end files: {permission of the page: {"METHOD /path"}}.
     web/pages/<page>.js: each page of the shell (stage 4), with what it uses of web/pages/common.js and the drop-down lists
     every page loads first (common.js show); the permission of each page is the one web/access.js PAGE_NEEDS (pages) or
-    TAB_NEEDS (the New cost popup's tabs) names for it, so a page file it does not name fails here. web/rightcost.js:
-    Right cost (the list, fabric and supplier pages, and the rail's alert count); web/access.js: Users and roles."""
+    TAB_NEEDS (the New cost popup's tabs) names for it, so a page file it does not name fails here. web/rightcost.js, web/shell-base.js and
+    web/pages/rightcost-*.js: Right cost (the list, fabric and supplier pages, and the rail's alert count); web/access.js: Users and roles."""
     templates = sorted({k.split(" ", 1)[1] for k in routes if " /api/" in k}, key=len, reverse=True)
 
     def address(literal):
@@ -3528,6 +3529,8 @@ def front_end_calls(routes):
             perm = needs.get(pid, f"(web/access.js names no permission for the page {pid})")
             per.setdefault(perm, set()).update(calls(src) | reach(src) | boot)
     per.setdefault("page:rightcost", set()).update(calls(read("rightcost.js")))
+    for f in ["shell-base.js"] + sorted("pages/" + f for f in os.listdir(os.path.join(HERE, "web", "pages")) if f.startswith("rightcost-") and f.endswith(".js")):
+        per["page:rightcost"].update(calls(read(f)))           # Right cost's screens, split from rightcost.js (1 Dec 2026)
     per.setdefault("page:users", set()).update(calls(access_js) - {"GET /api/me"})
     # stage 2, web/purchases.js: the price popup (opened from Right cost and from the Fab group pages), the Fab group pages,
     # and the purchase files page, each a section of the file
