@@ -26,12 +26,12 @@ LIMITS = {
     "EPI": ("Ends per inch (EPI)", "", 20, 400, "as the costing checks a fabric"),
     "PPI": ("Picks per inch (PPI)", "", 20, 400, "as the costing checks a fabric"),
     "Finished width (in)": ("Finished width", "inches", 30, 130, "as the costing checks a fabric"),
-    "Reed space (in)": ("Reed space", "inches", 30, 176, "a usual range for woven fabric (and never narrower than the finished width, at most 35% wider, as the costing checks it)"),
+    "Reed space (in)": ("Reed space", "inches", 30, 176, "a sensible span for woven fabric (and never narrower than the finished width, at most 35% wider, as the costing checks it)"),
     "Yarn count (Ne)": ("A typed warp or weft count", "Ne", 4, 200, "as the costing checks a fabric"),
-    "Quoted price (Rs/m)": ("Supplier's quote", "Rs a metre", 1, 5000, "a usual range for woven fabric"),
-    "Order quantity (m)": ("Order quantity", "metres", 1, 1000000, "a usual range for an order"),
-    "Extra charge (Rs/m)": ("Extra charge", "Rs a metre", -500, 500, "a usual range for woven fabric"),
-    "Weaving rate override (Rs/pick)": ("Weaving rate override", "Rs a pick", 0.05, 2, "a usual range for weaving rates"),
+    "Quoted price (Rs/m)": ("Supplier's quote", "Rs a metre", 1, 5000, "a sensible span for woven fabric"),
+    "Order quantity (m)": ("Order quantity", "metres", 1, 1000000, "a sensible span for an order"),
+    "Extra charge (Rs/m)": ("Extra charge", "Rs a metre", -500, 500, "a sensible span for woven fabric"),
+    "Weaving rate override (Rs/pick)": ("Weaving rate override", "Rs a pick", 0.05, 2, "a sensible span for weaving rates"),
 }
 
 # ------------------------------------------------------------------ weaves
