@@ -1612,8 +1612,12 @@ async function putItems(changes, fromBrowser, undoing) {
 }
 async function loadItemLog(k) {
   state.itemLog = state.itemLog || {}; state.itemLog[k] = null;          // asked for: not asked again while it comes
-  try { const d = await (await fetch("/api/item-status/log?key=" + encodeURIComponent(k))).json(); state.itemLog[k] = d.log || []; }
-  catch (e) { state.itemLog[k] = []; }
+  // only the latest request's answer counts: an older one (asked before a change was saved) may come back after it
+  const ask = loadItemLog.n = (loadItemLog.n || 0) + 1;
+  let log = [];
+  try { const d = await (await fetch("/api/item-status/log?key=" + encodeURIComponent(k))).json(); log = d.log || []; } catch (e) { /* none */ }
+  if (ask !== loadItemLog.n) return;
+  state.itemLog = state.itemLog || {}; state.itemLog[k] = log;
   if (state.detail && state.detail.key === k && state.detail.tab === "log") render();
 }
 async function loadItems() {
