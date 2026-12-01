@@ -946,12 +946,17 @@ def package_b_checks(c, check, when):
         d = _ready_costs(c)
         rows = [r for r in d["rows"] if r["band"] not in rightcost.NO_TRUST and r.get("price") is not None and r.get("should") is not None]
         sure = lambda r: r["band"] in ("Push", "Fair", "Below") and not r.get("why_unsure") and not r.get("ask_first")
+        # the trust flag's own reasons, beyond the brief's: each makes a verdict the brief is sure of "Tool unsure" (the pattern fields'
+        # disagreement: the cold review of 9aa559a, F327ALS810348)
+        TOOL_OWN = {"its Fab group always paid far more", "few purchases behind a large gap", "printed cloth costed without printing"}
+        TOOL_OWN |= {x for r in rows for x in (r.get("trust") or {}).get("short", []) if x.startswith("the fabric's pattern fields disagree (")}
         check(f"{k} every Right cost row with a verdict carries the trust flag: an unsure verdict (Ask break-up, Check quote) is never Firm, and each "
               "Firm row has no reason against it", rows and all(r.get("trust") for r in rows)
-              and all((r["trust"]["level"] == "firm") == (sure(r) and not set(r["trust"]["short"]) & {"its Fab group always paid far more", "few purchases behind a large gap", "printed cloth costed without printing"}) for r in rows)
+              and all((r["trust"]["level"] == "firm") == (sure(r) and not set(r["trust"]["short"]) & TOOL_OWN) for r in rows)
               and all(r["trust"]["level"] == "unsure" for r in rows if str(r["band"]).startswith("Ask break-up") or r["band"] == "Check quote")
               and all(r.get("trust") is None for r in d["rows"] if r["band"] in rightcost.NO_TRUST),
-              str([(r["code"], r["band"], r.get("trust")) for r in rows if not r.get("trust")][:3]))
+              str([(r["code"], r["band"], r.get("trust")) for r in rows if not r.get("trust")][:3])
+              + str([(r["code"], r["band"], r["trust"]["short"]) for r in rows if r.get("trust") and (r["trust"]["level"] == "firm") != (sure(r) and not set(r["trust"]["short"]) & TOOL_OWN)][:3]))
         prn = [r for r in rows if rightcost.printed_unpriced(r)]
         check(f"{k} every row of print costed without printing is marked so ({len(prn)} here), and no other row",
               all(("printed cloth costed without printing" in r["trust"]["short"]) == rightcost.printed_unpriced(r) for r in rows), str([r["code"] for r in prn][:5]))
