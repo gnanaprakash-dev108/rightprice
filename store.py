@@ -1,11 +1,11 @@
 """The data layer: where RightPrice keeps what people add and change.
 
-Chosen by the setting DATABASE_URL, once, when the app starts:
-- not set:           files in the data folder (RIGHTPRICE_DATA, or the project's data/), exactly as before.
-- postgresql://...   a PostgreSQL database (Azure Database for PostgreSQL on the live site).
-- sqlite:///<path>   a database file (the agreed fallback, should PostgreSQL cost too much).
+A PostgreSQL database, named by the setting DATABASE_URL (postgresql://...; Azure Database for PostgreSQL on the live
+site). It is the only store (GP, 1 Dec 2026: the files store and the SQLite store are gone). Without the setting, or with
+one that is not PostgreSQL, the app still starts but keeps nothing: every page says "RightPrice needs a PostgreSQL
+database: set DATABASE_URL (see README)", and /mcp/health says so as store_unavailable.
 
-The same five things, whichever way:
+The data files the app kept before the database, and what each became:
   what               the file                       the tables (db/001_files_moved_in.sql)
   rate master        Rate_Master.xlsx               rate_version: every saved version, the whole workbook
   fabric list        costing_log.csv                quote (each row's saved costing with its rate version)
@@ -15,19 +15,19 @@ The same five things, whichever way:
   status and remarks item_status.json               item_status, item_status_change (db/009_item_status.sql)
   app settings       app_settings.json              app_setting, app_setting_change (db/010_app_settings.sql)
 
-With a database set and empty, the app copies the files in at its first start (one transaction), checks that every
-file reads back from the database exactly as it reads from the file, and that every fabric on the list costs the same to
-the paisa; anything different and nothing is kept. The files are only read, never changed, so removing DATABASE_URL goes
-back to them as they were at the move. If they change after the move (the setting was taken off for a while), the app
-will not start on the database, so neither side's changes are lost; `python store.py export <new folder>` writes what the
-database holds in the files' own form.
+With the database empty (a fresh install), the app copies the data files in the data folder (RIGHTPRICE_DATA, or the
+project's data/) in at its first start (one transaction), checks that every file reads back from the database exactly as
+it reads from the file, and that every fabric on the list costs the same to the paisa; anything different and nothing is
+kept. With no files, it begins from the rate master that came with the code (data/Rate_Master.xlsx). The files are only
+read, never changed, and never used again after that: a note, moved_to_database.json, is left beside them, and an empty
+database named for files already copied in is refused (DATABASE_URL naming the wrong database). A database that already
+holds the data (the live site) copies nothing. `python store.py export <new folder>` writes what the database holds in
+the files' own form (a backup, readable without RightPrice).
 
 Nothing here decides anything about fabrics or prices: that is rules/. The costing is engine.py and masters.py.
 
-    python store.py status            which store this setting gives, and what it holds
+    python store.py status            the database this setting names, and what it holds
     python store.py export <folder>   the database's contents as files, in a new empty folder
-    python store.py keep-database     after the files were worked on while DATABASE_URL was off: keep the database
-                                      and set the files aside (they are not changed)
 """
 import contextlib
 import datetime as dt
@@ -36,9 +36,7 @@ import hashlib
 import io
 import json
 import os
-import shutil
 import re
-import sqlite3
 import sys
 import threading
 import time
@@ -72,6 +70,7 @@ KINDS += ("settings",)      # the app's own settings that are not rates, with wh
 LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purchase_alive": None, "library_alive": None,
               "yarn_progress": "yarndata", "forecast_progress": "forecast"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
+NEEDS_POSTGRES = "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)"
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
          "seen": "alerts_seen.json", "sheets": "cost_sheets.json", "items": "item_status.json",
          "settings": "app_settings.json"}
@@ -83,8 +82,8 @@ class StoreUnavailable(Exception):
 
 
 class Refusal(StoreUnavailable):
-    """The app will not use the database as things stand (the copying in did not check out, the files changed after the
-    move, an empty database where one was expected, a setting that cannot be read). The words say why and what to do."""
+    """The app will not use the database as things stand (no DATABASE_URL, one that is not PostgreSQL or cannot be read,
+    the copying in did not check out, an empty database where one was expected). The words say why and what to do."""
 
 
 class Busy(StoreUnavailable):
@@ -141,159 +140,43 @@ def _list_frame(header, texts):
     return pd.read_csv(io.StringIO(df.to_csv(index=False)), dtype={"Id": str})
 
 
-# ===================================================================== the files, as before
-class FileStore:
-    """Today's files in the data folder. Every read and write is the one the app made before the data layer."""
-    kind = "files"
+# ===================================================================== the data files: read once, written by export
+class DataFiles:
+    """The data files in a folder (FILES), in the form the app kept them in before the database. Never a live store: they
+    are read once, to copy them into an empty database at its first start (a fresh install begins from them, or from the
+    rate master that came with the code), and written by `python store.py export <folder>` as a backup."""
 
     def __init__(self, folder=None):
         self.folder = folder or data_dir()
         self.paths = {k: os.path.join(self.folder, f) for k, f in FILES.items()}
-        self._lock = threading.RLock()
 
-    def describe(self):
-        out = {"store": "files", "ok": True, "folder": self.folder, "files": {FILES[k]: os.path.exists(p) for k, p in self.paths.items()}}
+    def _json(self, what, empty):
         try:
-            with open(os.path.join(self.folder, MOVED_NOTE), encoding="utf8") as f:
-                moved = json.load(f)
-            out["note"] = (f"These files were copied into a database on {moved.get('when')} ({moved.get('where')}). "
-                           "Anything changed there since then is not in these files.")
+            with open(self.paths[what], encoding="utf8") as f:
+                return json.load(f)
         except (OSError, ValueError):
-            pass
-        return out
+            return empty
 
-    def version(self, what):
-        return _mtime(self.paths[what]) if what in self.paths else None     # the purchase history has no file
-
-    # ------------------------------------------------ rate master
-    def read_rates(self):
-        try:
-            with open(self.paths["rates"], "rb") as f:
-                return f.read()
-        except FileNotFoundError:
-            return None
-
-    def write_rates(self, data, reason="", who="", backup=None, backup_if_absent=False):
-        """Write the workbook. `backup` names the dated copy kept first (' backup 20261127'); with backup_if_absent the
-        copy is made only if that name is not there yet (the first change of the day). Returns the copy's file name."""
-        path, kept = self.paths["rates"], None
-        with self._lock:
-            if backup and os.path.exists(path):
-                copy = path.replace(".xlsx", f"{backup}.xlsx")
-                if not (backup_if_absent and os.path.exists(copy)):
-                    shutil.copyfile(path, copy)
-                    kept = os.path.basename(copy)
-            _write_atomic(path, data)
-        return kept
-
-    def keep_copy(self, backup, if_absent=False):
-        """A dated copy of the rate master as it is now, beside it (' backup 20261127'). Returns its file name."""
-        path = self.paths["rates"]
-        with self._lock:
-            copy = path.replace(".xlsx", f"{backup}.xlsx")
-            if os.path.exists(path) and not (if_absent and os.path.exists(copy)):
-                shutil.copyfile(path, copy)
-                return os.path.basename(copy)
-        return None
-
-    # ------------------------------------------------ fabric list
     def read_list(self):
         if os.path.exists(self.paths["list"]):
             return pd.read_csv(self.paths["list"], dtype={"Id": str})
         return pd.DataFrame(columns=LOG_COLS)
 
-    def _write_list(self, df):
-        os.makedirs(self.folder, exist_ok=True)
-        df.to_csv(self.paths["list"], index=False)
-
-    def append_list(self, rows, who=""):
-        with self._lock:
-            self._write_list(pd.concat([self.read_list(), pd.DataFrame(rows)], ignore_index=True))
-
-    def remove_list(self, ids, who=""):
-        with self._lock:
-            log = self.read_list()
-            keep = log[~log["Id"].astype(str).isin(ids)] if "Id" in log.columns else log
-            self._write_list(keep)
-            return len(log) - len(keep)
-
-    def replace_list_row(self, old_id, row, who=""):
-        with self._lock:
-            log = self.read_list()
-            if "Id" in log.columns:
-                log = log[log["Id"].astype(str) != old_id]
-            self._write_list(pd.concat([log, pd.DataFrame([row])], ignore_index=True))
-
-    # ------------------------------------------------ negotiation tracker
     def read_negotiations(self):
-        try:
-            with open(self.paths["negotiations"], encoding="utf8") as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return {}
+        return self._json("negotiations", {})
 
-    def _save_negos(self, d):
-        _write_atomic(self.paths["negotiations"], json.dumps(d, default=str).encode("utf8"))
-
-    def add_step(self, key, fields, event, seen=None):
-        """Record one step. `seen` is how many steps the page saw: if that is no longer so, Conflict and nothing changes."""
-        with self._lock:
-            d = self.read_negotiations()
-            if seen is not None and int(seen) != len(d.get(key, {}).get("events", [])):
-                raise Conflict()
-            rec = d.setdefault(key, {"key": key, "events": []})
-            rec.update(fields)
-            rec["events"].append(event)
-            self._save_negos(d)
-            return rec
-
-    def remove_step(self, key, step_id, removed_at, removed_by):
-        """Take a step out, kept marked removed (the last 100 per fabric). Returns how many were taken out."""
-        with self._lock:
-            d = self.read_negotiations()
-            gone = [e for e in d.get(key, {}).get("events", []) if e["id"] == step_id]
-            if not gone:
-                return 0
-            d[key]["events"] = [e for e in d[key]["events"] if e["id"] != step_id]
-            d[key].setdefault("removed", []).extend(dict(e, removed_at=removed_at, removed_by=removed_by) for e in gone)
-            d[key]["removed"] = d[key]["removed"][-100:]
-            self._save_negos(d)
-            return len(gone)
-
-    # ------------------------------------------------ alerts seen
     def read_seen(self):
-        try:
-            with open(self.paths["seen"], encoding="utf8") as f:
-                return set(json.load(f))
-        except (OSError, ValueError):
-            return set()
+        return set(self._json("seen", []))
 
-    def change_seen(self, ids=(), undo=False, restore=False, who=""):
-        """Mark ids seen; with undo bring them back; with restore bring every one back."""
-        with self._lock:
-            ids = {str(i) for i in ids}
-            seen = set() if restore else (self.read_seen() - ids if undo else self.read_seen() | ids)
-            _write_atomic(self.paths["seen"], json.dumps(sorted(seen)).encode("utf8"))
-
-    # ------------------------------------------------ mill cost sheets
     def read_sheets(self):
-        try:
-            with open(self.paths["sheets"], encoding="utf8") as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return []
+        return self._json("sheets", [])
 
-    # ------------------------------------------------ status and remarks of each fabric (Right cost)
     def _items_file(self):
-        try:
-            with open(self.paths["items"], encoding="utf8") as f:
-                d = json.load(f)
-            return {"items": dict(d.get("items") or {}), "log": list(d.get("log") or [])}
-        except (OSError, ValueError):
-            return {"items": {}, "log": []}
+        d = self._json("items", {})
+        return {"items": dict(d.get("items") or {}), "log": list(d.get("log") or [])} if isinstance(d, dict) else {"items": {}, "log": []}
 
     def read_items(self):
-        """{key: {"status", "remarks", "at", "by"}}: each fabric's status and remarks as they are now."""
+        """{key: {"status", "remarks", "at", "by"}}: each fabric's status and remarks."""
         return self._items_file()["items"]
 
     def read_item_log(self, key=None, limit=200):
@@ -301,78 +184,45 @@ class FileStore:
         log = [e for e in self._items_file()["log"] if key is None or e["key"] == key]
         return log[::-1][:limit]
 
-    def change_items(self, changes, who="", how="typed", only_new=False):
-        """Set each fabric's status and remarks ({key: {"status", "remarks"}}, both whole); with only_new, only fabrics
-        that hold none yet (a browser's own values moved in: the server's are never overwritten). (changed, skipped) keys."""
-        with self._lock:
-            d, at, done, skipped = self._items_file(), _now(), [], []
-            for key, v in changes.items():
-                if only_new and key in d["items"]:
-                    skipped.append(key)
-                    continue
-                d["items"][key] = {"status": v["status"], "remarks": v["remarks"], "at": at, "by": who or ""}
-                d["log"].append({"key": key, "status": v["status"], "remarks": v["remarks"], "at": at, "by": who or "", "how": how})
-                done.append(key)
-            if done:
-                _write_atomic(self.paths["items"], json.dumps(d, default=str).encode("utf8"))
-            return done, skipped
-
-    # ------------------------------------------------ the app's own settings (not rates: rules/app_settings.py)
     def _settings_file(self):
-        try:
-            with open(self.paths["settings"], encoding="utf8") as f:
-                d = json.load(f)
-            return {"settings": dict(d.get("settings") or {}), "log": list(d.get("log") or [])}
-        except (OSError, ValueError):
-            return {"settings": {}, "log": []}
+        d = self._json("settings", {})
+        return {"settings": dict(d.get("settings") or {}), "log": list(d.get("log") or [])} if isinstance(d, dict) else {"settings": {}, "log": []}
 
     def read_settings(self):
-        """{name: {"value", "at", "by"}}: each setting someone has set (one never set is not here: its default applies)."""
+        """{name: {"value", "at", "by"}}: each setting someone has set."""
         return self._settings_file()["settings"]
 
     def read_setting_log(self, limit=200):
         """Every change, newest first: {"name", "old", "new", "at", "by"}."""
         return self._settings_file()["log"][::-1][:limit]
 
-    def change_settings(self, values, who=""):
-        """Set settings ({name: value}); a value equal to what is held is no change. The names changed."""
-        with self._lock:
-            d, at, done = self._settings_file(), _now(), []
-            for name, v in values.items():
-                old = d["settings"].get(name)
-                if old is not None and old["value"] == v:
-                    continue
-                d["settings"][name] = {"value": v, "at": at, "by": who or ""}
-                d["log"].append({"name": name, "old": None if old is None else old["value"], "new": v, "at": at, "by": who or ""})
-                done.append(name)
-            if done:
-                os.makedirs(self.folder, exist_ok=True)
-                _write_atomic(self.paths["settings"], json.dumps(d, default=str).encode("utf8"))
-            return done
-
-    def write_sheets(self, rows):
-        with self._lock:
-            os.makedirs(self.folder, exist_ok=True)
-            with open(self.paths["sheets"], "w", encoding="utf8") as f:
-                json.dump(rows, f, default=str)
+    # ------------------------------------------------ written only by export(), into a new empty folder
+    def write(self, what, data):
+        """One file: bytes as they are, a frame as the list's CSV, anything else as JSON."""
+        os.makedirs(self.folder, exist_ok=True)
+        if isinstance(data, pd.DataFrame):
+            data.to_csv(self.paths[what], index=False)
+        else:
+            _write_atomic(self.paths[what], data if isinstance(data, bytes) else json.dumps(data, default=str).encode("utf8"))
 
 
-# ===================================================================== a database: PostgreSQL or SQLite
+# ===================================================================== the database: PostgreSQL
 class _Cursor:
-    """One SQL text for both: written with %s, turned into ? for SQLite."""
+    """A transaction's cursor: run, many, all, one."""
+    kind = "postgres"
 
-    def __init__(self, cur, kind):
-        self.cur, self.kind = cur, kind
+    def __init__(self, cur):
+        self.cur = cur
 
     def run(self, sql, params=()):
-        self.cur.execute(sql if self.kind == "postgres" else sql.replace("%s", "?"), tuple(params))
+        self.cur.execute(sql, tuple(params))
         return self
 
     def many(self, sql, rows):
         """One statement for many rows (stage 6: a source's figures kept in one go, not one round trip each)."""
         rows = [tuple(r) for r in rows]
         if rows:
-            self.cur.executemany(sql if self.kind == "postgres" else sql.replace("%s", "?"), rows)
+            self.cur.executemany(sql, rows)
         return self
 
     def all(self, sql, params=()):
@@ -391,7 +241,7 @@ def _in(n):
 
 
 class SqlStore:
-    """PostgreSQL or SQLite. One connection per process, used by one request at a time; a broken connection is made
+    """PostgreSQL. One connection per process, used by one request at a time; a broken connection is made
     again at the next use. If the database cannot be reached when the app starts, it is tried again every RETRY seconds,
     so an outage passes by itself."""
     LOCK_KEY = 727274190        # PostgreSQL advisory locks: this one for adding tables and copying in, +1 ... +5 for each kind
@@ -404,7 +254,7 @@ class SqlStore:
         self.url, self.folder = url, folder or data_dir()
         self._lock, self._conn, self.imported, self._secret = threading.RLock(), None, None, ""
         self.error, self.refused, self._tried, self._starter, self._unreadable = None, False, time.monotonic(), None, False
-        self.kind, self.path, self._pg = "postgres" if url.startswith(("postgresql://", "postgres://")) else "sqlite", None, {}
+        self.kind, self._pg = "postgres", {}
         self.started, self._wait = not start, None
         try:
             self._parse(url)
@@ -418,15 +268,11 @@ class SqlStore:
     def _parse(self, url):
         """Read the setting: postgresql://USER:PASSWORD@HOST:5432/DATABASE?sslmode=require, the password typed as it is
         (any characters, not percent-encoded). Everything after the password is read by PostgreSQL's own library."""
-        if self.kind == "sqlite":
-            if not url.startswith("sqlite:///"):
-                raise Refusal("DATABASE_URL is neither postgresql://... nor sqlite:///<full path to a file>")
-            self.path = url[len("sqlite:///"):]
-            if not os.path.isabs(self.path):
-                raise Refusal("DATABASE_URL names a SQLite file by a relative path; give the full path, with four slashes: "
-                              "sqlite:////home/rightprice-data/rightprice.db (a relative one would sit in the code folder, "
-                              "which a deploy replaces)")
-            return
+        if not url:
+            raise Refusal(NEEDS_POSTGRES)
+        if not url.startswith(("postgresql://", "postgres://")):
+            raise Refusal("DATABASE_URL does not name a PostgreSQL database (postgresql://...). RightPrice keeps its data in "
+                          "PostgreSQL only: files and SQLite are no longer used. " + NEEDS_POSTGRES)
         from urllib.parse import quote
         from psycopg.conninfo import conninfo_to_dict
         scheme, rest = url.split("://", 1)
@@ -443,13 +289,12 @@ class SqlStore:
                           "postgres.database.azure.com:5432/postgres?sslmode=require, with the password typed as it is") from None
 
     def _start(self):
-        """Add any new tables, copy the files in on the first start, and check the files are as they were then."""
+        """Add any new tables, and copy the data files in on the first start (a fresh install)."""
         self._tried, self._starter = time.monotonic(), threading.get_ident()
         error, refused = None, False
         try:
             self.migrate()
             self.imported = self.copy_files_in()
-            self._files_unchanged()
         except Refusal as e:
             error, refused = str(e), True
         except StoreUnavailable as e:
@@ -465,8 +310,6 @@ class SqlStore:
     # ------------------------------------------------ connection and transactions
     def where(self):
         """Where the database is (host and database), never the user or the password."""
-        if self.kind == "sqlite":
-            return self.path or "a SQLite file"
         return f"{self._pg.get('host', 'localhost')}:{self._pg.get('port', 5432)}/{self._pg.get('dbname', '')}" if self._pg else "PostgreSQL"
 
     def scrub(self, text):
@@ -481,23 +324,16 @@ class SqlStore:
         if self._conn is not None:
             return self._conn
         try:
-            if self.kind == "postgres":
-                import psycopg
-                # keepalives and a user timeout: a connection a network device has dropped without a word is noticed
-                # in about a minute, not the quarter of an hour the operating system would wait
-                params = dict(connect_timeout=15, keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=3,
-                              tcp_user_timeout=30000, application_name="rightprice")
-                params.update(self._pg)
-                # timeouts first; any options in the setting come after them (and win only where they name the same one)
-                # (no wait for a lock longer than a page waits for the store: tx() sets it lower still, to what is left)
-                params["options"] = (f"-c statement_timeout=120000 -c lock_timeout={self.WAIT * 1000} " + self._pg.get("options", "")).strip()
-                self._conn = psycopg.connect(**params)
-            else:
-                os.makedirs(os.path.dirname(self.path), exist_ok=True)
-                # (rollback journal, not WAL: WAL needs shared memory, which a network share such as Azure's /home does not
-                # give safely; tx() sets the busy wait to what is left of the request's WAIT)
-                self._conn = sqlite3.connect(self.path, timeout=self.WAIT, check_same_thread=False, isolation_level=None)
-                self._conn.execute("PRAGMA foreign_keys = ON")
+            import psycopg
+            # keepalives and a user timeout: a connection a network device has dropped without a word is noticed
+            # in about a minute, not the quarter of an hour the operating system would wait
+            params = dict(connect_timeout=15, keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=3,
+                          tcp_user_timeout=30000, application_name="rightprice")
+            params.update(self._pg)
+            # timeouts first; any options in the setting come after them (and win only where they name the same one)
+            # (no wait for a lock longer than a page waits for the store: tx() sets it lower still, to what is left)
+            params["options"] = (f"-c statement_timeout=120000 -c lock_timeout={self.WAIT * 1000} " + self._pg.get("options", "")).strip()
+            self._conn = psycopg.connect(**params)
         except Exception as e:
             self._conn = None
             first = str(e).splitlines()[0] if str(e) else ""
@@ -514,13 +350,11 @@ class SqlStore:
         self._conn = None
 
     def _broken(self, e):
-        if self.kind == "postgres":
-            import psycopg
-            from psycopg import errors
-            if isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled)):
-                return False            # waited too long for another writer: the connection is fine
-            return isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError))
-        return False
+        import psycopg
+        from psycopg import errors
+        if isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled)):
+            return False            # waited too long for another writer: the connection is fine
+        return isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError))
 
     def _ready(self):
         """Not started yet (unreachable, or refused): try to start again once its wait is over; else say why not."""
@@ -548,10 +382,8 @@ class SqlStore:
 
     def _waited(self, e):
         """Whether this error is a wait for another writer that ran out (the connection is fine)."""
-        if self.kind == "postgres":
-            from psycopg import errors
-            return isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled))
-        return isinstance(e, sqlite3.OperationalError) and any(w in str(e).lower() for w in ("locked", "busy"))
+        from psycopg import errors
+        return isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled))
 
     def _begin(self, conn, write, end):
         """Begin a transaction; for a writer, with its kind's lock. Waits in the database at most SLICE (and never past
@@ -560,17 +392,6 @@ class SqlStore:
         Every later wait for a lock in this transaction ends by `end` too."""
         left = lambda: max(1, int((end - time.monotonic()) * 1000))
         cur = conn.cursor()
-        if self.kind == "sqlite":
-            cur.execute(f"PRAGMA busy_timeout = {min(left(), int(self.SLICE * 1000)) if write else left()}")
-            try:
-                cur.execute("BEGIN IMMEDIATE" if write else "BEGIN")
-            except sqlite3.OperationalError as e:
-                if write and self._waited(e) and not conn.in_transaction:
-                    return None
-                raise
-            if write:
-                cur.execute(f"PRAGMA busy_timeout = {left()}")
-            return cur
         if not write:
             cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             return cur
@@ -628,9 +449,9 @@ class SqlStore:
                 raise Busy("The database is busy with another change; try again in a moment")
             time.sleep(0.005)
         try:
-            yield _Cursor(cur, self.kind)
+            yield _Cursor(cur)
             if write and write in KINDS:
-                cur.execute("UPDATE store_state SET version = version + 1 WHERE kind = " + ("%s" if self.kind == "postgres" else "?"), (write,))
+                cur.execute("UPDATE store_state SET version = version + 1 WHERE kind = %s", (write,))
             conn.commit()
         except BaseException as e:
             instead = self._failed(conn, e)
@@ -655,8 +476,8 @@ class SqlStore:
 
     # ------------------------------------------------ the tables
     def _sql_file(self, path):
-        words = {"postgres": {"@ID@": "bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "@BLOB@": "bytea", "@REAL@": "double precision"},
-                 "sqlite": {"@ID@": "INTEGER PRIMARY KEY AUTOINCREMENT", "@BLOB@": "BLOB", "@REAL@": "REAL"}}[self.kind]
+        # (the files in db/ name these types by a word of their own, from when they were written for SQLite too)
+        words = {"@ID@": "bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY", "@BLOB@": "bytea", "@REAL@": "double precision"}
         text = open(path, encoding="utf8").read()
         for k, v in words.items():
             text = text.replace(k, v)
@@ -717,16 +538,9 @@ class SqlStore:
 
     def _advice(self):
         if not self.refused:
-            if self._moved() is None:
-                return ("The app tries the database again by itself every few seconds. Nothing has been copied in yet and the "
-                        "files are unchanged. If this lasts, look at the database in the Azure portal (is it running?), or remove "
-                        "DATABASE_URL and restart to go on working on the files meanwhile.")
             return ("The app tries the database again by itself every few seconds; nothing is lost. If this lasts, look at the "
-                    "database in the Azure portal (is it running?). Do not remove DATABASE_URL for this: the files are as they "
-                    "were when they were copied in, and work done on them would later have to be brought together by hand.")
-        if self._moved() is None:
-            return ("Nothing was copied in and the files were not changed. To go on working meanwhile, remove the app setting "
-                    "DATABASE_URL and restart: the app returns to the files.")
+                    "database in the Azure portal (is it running?). Do not remove DATABASE_URL for this: RightPrice keeps its "
+                    "data in the database only.")
         return "See the error: it says what to do."
 
     def _moved(self):
@@ -1016,7 +830,7 @@ class SqlStore:
                               "Check that DATABASE_URL names the same database. Nothing was copied, so no work is lost. "
                               f"To copy these files into this empty database on purpose, delete {MOVED_NOTE} from that folder and restart.")
             src = self._source_files()
-            fs = FileStore(self.folder)
+            fs = DataFiles(self.folder)
             files = []
             # the rate master: the dated copies beside it first, oldest first, as earlier versions; then the one in use
             copies = sorted((p for p in glob.glob(os.path.join(self.folder, "Rate_Master*.xlsx"))
@@ -1098,8 +912,8 @@ class SqlStore:
         import yarn_seed
 
         def fail(what):
-            raise Refusal(f"Copying the files in was stopped and nothing was kept: {what}. The files were not changed. "
-                          "To go on working meanwhile, remove the app setting DATABASE_URL and restart: the app returns to the files.")
+            raise Refusal(f"Copying the files in was stopped and nothing was kept: {what}. The files were not changed and the "
+                          "database was left empty. Send this message to whoever looks after RightPrice.")
 
         def as_used(data):          # the tables as the app uses them: read, and brought up to date as masters.load() does
             m = pd.read_excel(io.BytesIO(data), sheet_name=None)
@@ -1153,57 +967,8 @@ class SqlStore:
         summary.append(f"app settings: {len(fs.read_settings())} set, the same")
         return {"summary": summary, "equal": True}
 
-    def _baseline(self, c):
-        """The files as the database last took them: at the copying in, or when keep_database() was run."""
-        kept = c.one("SELECT value FROM store_meta WHERE key = 'files_baseline'")
-        r = c.one("SELECT finished_at, files FROM import_run ORDER BY id DESC LIMIT 1")
-        if r is None:
-            return None, None
-        when, ok = r[0], {}
-        for f in json.loads(r[1]):
-            if f.get("as") != "an earlier rate version":
-                ok.setdefault(f["name"], set()).add(f["sha256"])
-        if kept:            # keep-database: these hashes too (the files as they were when it was run)
-            b = json.loads(kept[0])
-            when = b["when"]
-            for name, shas in b["files"].items():
-                ok.setdefault(name, set()).update(shas if isinstance(shas, list) else [shas])
-        return when, ok
 
-    def _files_unchanged(self):
-        """After the move the database is the one to work on. If the files have been worked on since (the setting was
-        taken off for a while), the app does not start on the database, so neither side's work is lost.
-        Not counted as work: a file deleted or moved away, and a rate master that is just the one shipped with the code."""
-        when, then = self._read(self._baseline)
-        if then is None:
-            return
-        shipped = {_sha(open(SHIPPED_MASTER, "rb").read())}
-        now = {name: sha for name, (_, sha) in self._source_files().items()}
-        shipped |= {sha for k, v in then.items() if "(with the code)" in k for sha in v}
-        changed = sorted(n for n, sha in now.items() if sha not in then.get(n, set()) and not (n == FILES["rates"] and sha in shipped))
-        if changed:
-            raise Refusal(
-                f"The data files in {self.folder} changed after the database took them on {when} ({', '.join(changed)}): "
-                "someone worked on the files while DATABASE_URL was off. So that neither side's work is lost, the app does not "
-                "start on the database. Either remove DATABASE_URL and keep working on the files, or keep the database and set "
-                "these files aside: run `python store.py keep-database` (Azure: web app > SSH) and restart.")
-
-    def keep_database(self):
-        """The database is the one to keep: the files as they are now are taken as seen, and no longer stop the start."""
-        now = {name: sha for name, (_, sha) in self._source_files().items()}
-        with self.tx(write="import") as c:
-            kept = c.one("SELECT value FROM store_meta WHERE key = 'files_baseline'")
-            files = {k: (v if isinstance(v, list) else [v]) for k, v in (json.loads(kept[0])["files"] if kept else {}).items()}
-            for name, sha in now.items():
-                files.setdefault(name, [])
-                if sha not in files[name]:
-                    files[name].append(sha)
-            c.run("DELETE FROM store_meta WHERE key = 'files_baseline'")
-            c.run("INSERT INTO store_meta (key, value) VALUES ('files_baseline', %s)", (json.dumps({"when": _now(), "files": files}),))
-        return now
-
-
-# ===================================================================== which one, chosen once by the setting
+# ===================================================================== the store, made once
 _store = None
 _store_lock = threading.Lock()
 
@@ -1213,8 +978,8 @@ _own, _own_lock = {}, threading.Lock()
 
 
 def get():
-    """The store this process uses: the database when DATABASE_URL is set, the files otherwise (in a background worker
-    within own_connection(), the same database through a connection of its own)."""
+    """The store this process uses: the database DATABASE_URL names (in a background worker within own_connection(), the
+    same database through a connection of its own). With no setting, a store that refuses every use with NEEDS_POSTGRES."""
     global _store
     own = getattr(_local, "store", None)
     if own is not None:
@@ -1223,14 +988,14 @@ def get():
         with _store_lock:
             if _store is None:
                 url = os.environ.get("DATABASE_URL", "").strip()
-                _store = SqlStore(url) if url else FileStore()
+                _store = SqlStore(url)
     return _store
 
 
 def reset():
     """Forget the store chosen (the checks use this after changing the setting)."""
     global _store
-    if isinstance(_store, SqlStore):
+    if _store is not None:
         _store._drop()
     _store = None
     with _own_lock:
@@ -1244,10 +1009,9 @@ def own_connection(role):
     """Meanwhile, the calling thread (a background worker: Right cost's rows pass or its verdicts, a file being read)
     reaches the database through a connection of its own for `role`, so no page's reading queues behind its
     transactions: the store serves one transaction at a time on each connection, and pages waited up to 17 s for the
-    background work after a change of rates (GitHub run 46244727472). On the files store, or before the database is in
-    use: the store as it is."""
+    background work after a change of rates (GitHub run 46244727472). Before the database is in use: the store as it is."""
     main = get()
-    if not isinstance(main, SqlStore) or not main.started or getattr(_local, "store", None) is not None:
+    if not main.started or getattr(_local, "store", None) is not None:
         yield main
         return
     with _own_lock:
@@ -1289,46 +1053,51 @@ def store_folder():
     return data_dir()
 
 
+def missing():
+    """No PostgreSQL named (no DATABASE_URL, or one that is not postgresql://...: an old sqlite:/// setting): the app has
+    nowhere to keep anything, and server.py shows NEEDS_POSTGRES on every page."""
+    return not os.environ.get("DATABASE_URL", "").strip().startswith(("postgresql://", "postgres://"))
+
+
 def _database():
-    """The database the setting names, opened only to read or to set the files aside: no tables added, nothing copied in,
-    and the files' guard not applied (these are the ways out when it has stopped the app)."""
+    """The database the setting names, opened only to read: no tables added, nothing copied in."""
     url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
-        raise SystemExit("DATABASE_URL is not set: there is no database to work on")
+        raise SystemExit("DATABASE_URL is not set: there is no database to work on. " + NEEDS_POSTGRES)
     return SqlStore(url, start=False)
 
 
 def export(folder, s=None):
-    """What the store holds, written as the files the app reads without a database, into a new empty folder."""
+    """What the database holds (the rate master in use, the fabric list, the tracker, alerts seen, mill cost sheets, status
+    and remarks, the app's settings), written as the data files, into a new empty folder: a backup readable without
+    RightPrice, and a folder a fresh install can be begun from (copied in at its first start)."""
     if s is None:
-        s = _database() if os.environ.get("DATABASE_URL", "").strip() else FileStore()
+        s = _database()
     if os.path.isdir(folder) and os.listdir(folder):
         raise SystemExit(f"{folder} is not empty: give a new folder, so nothing is overwritten")
     os.makedirs(folder, exist_ok=True)
-    fs = FileStore(folder)
+    fs = DataFiles(folder)
     rates = s.read_rates()
     if rates is not None:
-        _write_atomic(fs.paths["rates"], rates)
+        fs.write("rates", rates)
     frame = s.read_list()
     if len(frame) or len(frame.columns) != len(LOG_COLS) or list(frame.columns) != LOG_COLS:
-        fs._write_list(frame)
+        fs.write("list", frame)
     d = s.read_negotiations()
     if d:
-        fs._save_negos(d)
+        fs.write("negotiations", d)
     seen = s.read_seen()
     if seen:
-        fs.change_seen(seen)
+        fs.write("seen", sorted(str(i) for i in seen))
     sheets = s.read_sheets()
     if sheets:
-        fs.write_sheets(sheets)
+        fs.write("sheets", sheets)
     items = s.read_items()
     if items:
-        log = s.read_item_log(limit=None)[::-1]
-        _write_atomic(fs.paths["items"], json.dumps({"items": items, "log": log}, default=str).encode("utf8"))
+        fs.write("items", {"items": items, "log": s.read_item_log(limit=None)[::-1]})
     settings = s.read_settings()
     if settings:
-        log = s.read_setting_log(limit=10 ** 9)[::-1]
-        _write_atomic(fs.paths["settings"], json.dumps({"settings": settings, "log": log}, default=str).encode("utf8"))
+        fs.write("settings", {"settings": settings, "log": s.read_setting_log(limit=10 ** 9)[::-1]})
     return sorted(os.listdir(folder))
 
 
@@ -1337,9 +1106,7 @@ if __name__ == "__main__":
     if args[:1] == ["export"] and len(args) == 2:
         print("Written:", ", ".join(export(args[1])))
     elif args == ["keep-database"]:
-        kept = _database().keep_database()
-        print(f"The database is the one to keep. The files in {store_folder()} as they are now no longer stop the app "
-              "starting on it:", ", ".join(kept) or "(none)")
+        print("Nothing to do: RightPrice keeps its data in the database only, and the data files no longer stop it starting.")
     elif args[:1] in (["status"], []):
         print(json.dumps(get().describe(), indent=1, default=str))
     else:

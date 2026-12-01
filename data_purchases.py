@@ -1,7 +1,6 @@
 """The purchase history's tables (db/002_purchases_and_fab_groups.sql): mills and every way they are written, fabric
 codes, Fab groups, uploads and purchase-order lines. Only SQL: what is decided about them is in rules/purchases.py and
-rules/fab_groups.py. Every function takes the cursor of a transaction opened with store.get().tx(); none of this is
-reached on the files store (the purchase history needs a database).
+rules/fab_groups.py. Every function takes the cursor of a transaction opened with store.get().tx().
 
 ZLOI order lines are kept like any other, but every figure worked out here leaves them out (GP's decision, 27 Nov
 2026); `outliers` reads them apart."""
@@ -20,10 +19,10 @@ _OUTLIER = "l.doc_type IN (" + ", ".join(f"'{t}'" for t in OUTLIER_TYPES) + ")"
 
 
 def _many(c, sql, rows):
-    """One statement for many rows (psycopg sends them together; SQLite runs them in one go)."""
+    """One statement for many rows (psycopg sends them together)."""
     rows = [tuple(r) for r in rows]
     if rows:
-        c.cur.executemany(sql if c.kind == "postgres" else sql.replace("%s", "?"), rows)
+        c.cur.executemany(sql, rows)
 
 
 def _chunks(items, n=500):

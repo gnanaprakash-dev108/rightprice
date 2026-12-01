@@ -120,13 +120,15 @@ def apply(m):
 
 
 def main():
-    import os
-
     import masters
-    before = {f for f in os.listdir(masters.DATA_DIR) if "before rate card" in f}
-    masters.load()          # adds the tables if they are missing, after saving a dated backup
-    new = {f for f in os.listdir(masters.DATA_DIR) if "before rate card" in f} - before
-    print("Backup: " + ", ".join(new) if new else "The rate card is already in the rate master. Nothing changed.")
+    import store
+    # the database's rate master, or with no PostgreSQL named the one that comes with the code (masters.load())
+    now = (lambda: open(masters.SHIPPED_MASTER, "rb").read()) if store.missing() else (lambda: store.get().version("rates"))
+    before = now()
+    masters.load()          # adds the tables if they are missing, the rate master as it was kept first
+    print(("Added. The rate master as it was is kept: " + ("a dated copy beside data/Rate_Master.xlsx" if store.missing()
+                                                           else "its earlier version in the database"))
+          if now() != before else "The rate card is already in the rate master. Nothing changed.")
 
 
 if __name__ == "__main__":

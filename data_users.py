@@ -1,8 +1,7 @@
 """The people let in, what an admin changed in each role, and the record of changes: the SQL (stage 3 of the rebuild).
 
 The tables are in db/003_users_and_roles.sql. Nothing here decides anything: rules/access.py does, and calls these inside
-one transaction of the database store (store.get().tx), so a check and the change it allows happen together. On the
-files store there is no database to hold people; rules/access.py refuses before reaching this file.
+one transaction of the database store (store.get().tx), so a check and the change it allows happen together.
 """
 import json
 

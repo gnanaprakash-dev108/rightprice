@@ -12,13 +12,31 @@ on placeholder yarn rates and cotton's process rates, so their cost is provision
 
 ## Run it
 
+RightPrice keeps its data in PostgreSQL (16, the version of the Azure database), named by the setting `DATABASE_URL`.
+A PostgreSQL of your own on a laptop, either way:
+
+```
+# Docker
+docker run -d --name rightprice-pg -e POSTGRES_PASSWORD=local -p 5432:5432 postgres:16
+export DATABASE_URL=postgresql://postgres:local@127.0.0.1:5432/postgres
+
+# or apt (Debian, Ubuntu)
+sudo apt install postgresql
+sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'local'"
+export DATABASE_URL=postgresql://postgres:local@127.0.0.1:5432/postgres
+```
+
+Then:
+
 ```
 pip install -r requirements.txt
 python -m uvicorn server:app --port 8000
 ```
 
-Then open `http://localhost:8000`. The app needs only `data/Rate_Master.xlsx`. None of the source
-workbooks are needed to cost a fabric. On Windows, `Start RightPrice.bat` does the same on port 8502.
+and open `http://localhost:8000`. At its first start on an empty database the app adds its tables and begins from
+`data/Rate_Master.xlsx` (see "Where the data is kept"). None of the source workbooks are needed to cost a fabric.
+On Windows, `Start RightPrice.bat` does the same on port 8502 (set `DATABASE_URL` first). Without `DATABASE_URL` the
+app still starts, and every page says "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)".
 
 The front end is hand-built (`web/`, plain HTML, CSS and JavaScript, no build step) and reads its
 numbers from `server.py`. The back end has three layers (since 27 Nov 2026): the costing engine
@@ -29,43 +47,53 @@ and shapes the answer). The rules read and write only through the data layer, `s
 27 Nov 2026 there is one front end: the shell, with every page drawn in it (the earlier framed screens and the
 Streamlit screens at `/classic` are retired).
 
-Where the data is kept, chosen by one setting:
-- `DATABASE_URL` not set: files in the data folder, as before (`RIGHTPRICE_DATA`, or `data/`).
-- `DATABASE_URL=postgresql://user:password@host:5432/postgres?sslmode=require`: a PostgreSQL database.
-- `DATABASE_URL=sqlite:////full/path/rightprice.db`: a database file.
+Where the data is kept: in the PostgreSQL database `DATABASE_URL` names
+(`postgresql://user:password@host:5432/postgres?sslmode=require`), the only store since 1 Dec 2026 (GP's decision: the
+files store and the SQLite store are gone; the live site has run on Azure PostgreSQL since 27 Nov 2026). `/mcp/health`
+still answers without one, saying why in `store_unavailable`.
 
-With a database set and empty, the app copies the files in at its first start, checks them and
-never changes them. `/api/store` says which store is in use and what it holds. `python store.py
-export <new folder>` writes a database back out as files. The tables are in `db/` (numbered files,
-applied once at start); the full design for the later stages is `db/schema.sql`.
+A fresh install (an empty database) is begun from the data files in the data folder (`RIGHTPRICE_DATA`, or `data/`):
+at its first start the app copies `Rate_Master.xlsx` (and any dated copies beside it, as earlier versions),
+`costing_log.csv`, `negotiations.json`, `alerts_seen.json`, `cost_sheets.json`, `item_status.json` and
+`app_settings.json` in, in one transaction, checks that each reads back exactly as from its file and that every fabric
+on the list costs the same to the paisa, and keeps nothing if anything differs. With none of them, it begins from the
+rate master that came with the code. The files are only read, never changed and never used again; a note beside them,
+`moved_to_database.json`, makes an empty database named for files already copied in refuse to start (a `DATABASE_URL`
+naming the wrong database). A database that holds the data already copies nothing. `/api/store` says what the database
+holds. `python store.py export <new folder>` writes the database out in those files' own form: a backup readable without
+RightPrice, and a folder another install can be begun from. The tables are in `db/` (numbered files, applied once at
+start); the full design for the later stages is `db/schema.sql`. The offline scripts (`pilot.py`, `calibrate.py`,
+`apply_proposals.py`, `refresh_groups.py`, `check_engine.py`) run without a database, on `data/Rate_Master.xlsx`.
 
 To host it on Azure, follow [docs/AZURE_DEPLOY.md](docs/AZURE_DEPLOY.md). The environment variable
-`RIGHTPRICE_DATA` moves the rate master, saved costings and imported price files to a folder that
-survives redeploys.
+`RIGHTPRICE_DATA` moves the data folder (imported price files, and the data files a first start copies in) to a folder
+that survives redeploys.
 
 ## The checks
 
+The server and browser checks need a test PostgreSQL, named by `RIGHTPRICE_TEST_DATABASE_URL` (never
+`DATABASE_URL`, which they ignore; a setting naming an Azure server is refused). They make a throwaway database on it
+for each part and drop it after; without the setting they fail, saying so. A test PostgreSQL as under "Run it" will do
+(`postgresql://postgres:local@127.0.0.1:5432/postgres`).
+
 ```
-python check_engine.py      # the engine against the V1 workbook
-python check_server.py      # the server on the files, SQLite and PostgreSQL (if RIGHTPRICE_TEST_DATABASE_URL names a test server), the move proved
+export RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres
+python check_engine.py      # the engine against the V1 workbook (no database needed)
+python check_server.py      # the server on PostgreSQL; data files copied into an empty database proved; the guards
 python check_browser.py     # every page in a browser (needs: pip install playwright; python -m playwright install chromium)
 ```
 
 Each must print `ALL OK`. Run as above, each runs everything. One part at a time, as GitHub's checks do it:
 
 ```
-RIGHTPRICE_CHECK_STORES=files,sqlite python check_server.py     # the checks, users and roles, the AI assistant on the files and SQLite; the move into SQLite
-RIGHTPRICE_CHECK_STORES=postgres RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1 \
-  RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python check_server.py   # the same on PostgreSQL
 RIGHTPRICE_CHECK_PARTS=suite python check_server.py               # parts: suite, access, assistant, move, layer
 RIGHTPRICE_CHECK_SHARD=1/3 python check_browser.py                # the first of three shares of the browser checks (2/3, 3/3)
 ```
 
-On GitHub (`.github/workflows/checks.yml`) nine jobs run side by side: the server in six (the files and SQLite, then
-PostgreSQL, each split into `suite`, `assistant`, and `access,move,layer`; the engine and the front end's scripts run
-with the first `access,move,layer` job) and the browser checks in three shards. The job named `checks` waits for them and
-passes only if all nine passed; it is the check a merge waits for. A newer push to the same branch cancels the
-run it replaces.
+On GitHub (`.github/workflows/checks.yml`) six jobs run side by side, each with a throwaway PostgreSQL 16: the server in
+three (`suite`, `assistant`, and `access,move,layer`; the engine and the front end's scripts run with the last) and the
+browser checks in three shards. The job named `checks` waits for them and passes only if all six passed; it is the check
+a merge waits for. A newer push to the same branch cancels the run it replaces.
 
 ## Users and roles
 
@@ -142,8 +170,8 @@ are listed by count. The limits in the table are the defaults: an admin or a rat
 checks** (Prices › Calculation settings › Open Create cost checks, `#cost-checks`), which also lists the weave names of
 the rate master that look like one weave written two ways, each pair with what the two cost on every route, to keep
 separate or merge (choosing the name that stays: Create cost then offers that one only, and costs a fabric with the other
-name as it). Every decision is kept with who and when as one of the app's own settings (`app_setting`, `db/010_app_settings.sql`;
-`app_settings.json` on the files) and can be undone. A knit in the weave list ("Rib Seamless Tubular") is not offered. The rate master is never
+name as it). Every decision is kept with who and when as one of the app's own settings (`app_setting`, `db/010_app_settings.sql`)
+and can be undone. A knit in the weave list ("Rib Seamless Tubular") is not offered. The rate master is never
 changed by any of this. Dates are typed dd/mm/yyyy whatever the browser's language (`RP.kit.dateBox`). Under the cost, "Paid for similar
 cloth" (read only, `GET /api/groups/similar`) lists the Fab groups of the construction costed (the same content,
 route, weave, counts, EPI and PPI, a width within an inch; any finish) with their purchases of the last 12 months:
@@ -171,7 +199,7 @@ share.
 | Mill rate card | The rate card tables: print method, dobby, weft, quantity terms, finish upcharges |
 | Settings | Shrinkage, reed space factor, mill tiers, order size slabs |
 | Pilot results | Should-cost against purchase order prices, and the calibration draft |
-| Purchase history and Fab groups (stage 2, on a database only) | Purchase-order files uploaded and read in the background (Purchases > Purchase files, or user icon > Purchase history); every fabric code in a Fab group (the same construction in any colour, across mills: Fab-0001 onward); a Fab group column in Right cost; price over time per fabric code (a popup from the row or its detail page); a page per Fab group (`#group/Fab-0001`) with its median, Fab group price range, should-cost, price over time by mill and the purchases priced above the range, and beside the Fab group price range the cheapest regular mill (purchases on 3 or more orders) as a benchmark: each mill's median against it and what the other mills' metres would have cost less at its median (an upper bound: capacity, colour, timing and order size ignored), also on the price popup; the list of groups and an admin merge (user icon > Purchase history). The newest file's figures win, newer read first from what a file covers (its latest document date, or a report date it carries); where that cannot tell (a correction of the same orders, a file saved again), the file saved later wins (GP, 28 Nov 2026), and the upload's page says which won, with both saved times; a row dated after its file was saved is left out (check it in SAP) and a saved date after the upload is not used; a line simply not in a newer file is kept (GP, 28 Nov 2026); the first upload loads the purchase file that came with the code first; only where nothing can tell (the same saved moment, or a file without a saved date that can be used, which never wins by one) and a file disagrees, the history stands and the disagreement is listed for an admin to settle; ZLOI order lines are kept but left out of every figure, Right cost's purchase-order rows and their order months (stage 5) included, and listed apart as outliers (GP, 27 Nov 2026). The popup and the group pages cost a code as Right cost does, on its order month's yarn rates; once the history holds a file, Right cost's purchase-order rows read it alone, as the popup does (before, the pilot's purchases as the file that came with the code has them). Uploading and merging are admin actions. **Every row of a purchase file is stored (GP, 28 Nov 2026):** each line carries its SAP type and its order type (Bulk, Letter of intent, Sampling, Stock transfer, Return, Other: the table of order types, seeded from the data, corrected on Purchase lines by a rates editor or an admin, the lines counted again at once), its mode of sourcing (Domestic in rupees, Import in any other currency), its unit (a yard or a centimetre converted to metres exactly; per kg and other units kept apart) and its price in three columns (in the PO's currency per its unit; the order month's exchange rate, Prices > Exchange rates: the RBI reference rate, or the rate paid in its place; in rupees, blank with why where no rate is entered). Only domestic bulk orders per metre count in prices, ranges and verdicts; ZLOI stays apart; imports are shown converted, apart, on the price popup, the group page and the mill's page; lines per kg have their own per-kg figures (no should-cost per kg yet). **Purchase lines** (user icon > Purchase history) lists every stored line, filtered and paged on the server, with an Excel download of what is filtered. **What we usually pay over time (GP, 28 Nov 2026):** a Fab group's and a fabric type's usual range, median and "priced above its group / its range" rest by default on the purchases of the last 12 months, ending today; the Fab group page and the price popup have a time slider over the months the history holds to choose another period (a view only: Right cost, the brief, alerts, supplier pages and the Dashboard stay on the last 12 months); older purchases stay on the price-over-time chart (faded outside the period) |
+| Purchase history and Fab groups (stage 2) | Purchase-order files uploaded and read in the background (Purchases > Purchase files, or user icon > Purchase history); every fabric code in a Fab group (the same construction in any colour, across mills: Fab-0001 onward); a Fab group column in Right cost; price over time per fabric code (a popup from the row or its detail page); a page per Fab group (`#group/Fab-0001`) with its median, Fab group price range, should-cost, price over time by mill and the purchases priced above the range, and beside the Fab group price range the cheapest regular mill (purchases on 3 or more orders) as a benchmark: each mill's median against it and what the other mills' metres would have cost less at its median (an upper bound: capacity, colour, timing and order size ignored), also on the price popup; the list of groups and an admin merge (user icon > Purchase history). The newest file's figures win, newer read first from what a file covers (its latest document date, or a report date it carries); where that cannot tell (a correction of the same orders, a file saved again), the file saved later wins (GP, 28 Nov 2026), and the upload's page says which won, with both saved times; a row dated after its file was saved is left out (check it in SAP) and a saved date after the upload is not used; a line simply not in a newer file is kept (GP, 28 Nov 2026); the first upload loads the purchase file that came with the code first; only where nothing can tell (the same saved moment, or a file without a saved date that can be used, which never wins by one) and a file disagrees, the history stands and the disagreement is listed for an admin to settle; ZLOI order lines are kept but left out of every figure, Right cost's purchase-order rows and their order months (stage 5) included, and listed apart as outliers (GP, 27 Nov 2026). The popup and the group pages cost a code as Right cost does, on its order month's yarn rates; once the history holds a file, Right cost's purchase-order rows read it alone, as the popup does (before, the pilot's purchases as the file that came with the code has them). Uploading and merging are admin actions. **Every row of a purchase file is stored (GP, 28 Nov 2026):** each line carries its SAP type and its order type (Bulk, Letter of intent, Sampling, Stock transfer, Return, Other: the table of order types, seeded from the data, corrected on Purchase lines by a rates editor or an admin, the lines counted again at once), its mode of sourcing (Domestic in rupees, Import in any other currency), its unit (a yard or a centimetre converted to metres exactly; per kg and other units kept apart) and its price in three columns (in the PO's currency per its unit; the order month's exchange rate, Prices > Exchange rates: the RBI reference rate, or the rate paid in its place; in rupees, blank with why where no rate is entered). Only domestic bulk orders per metre count in prices, ranges and verdicts; ZLOI stays apart; imports are shown converted, apart, on the price popup, the group page and the mill's page; lines per kg have their own per-kg figures (no should-cost per kg yet). **Purchase lines** (user icon > Purchase history) lists every stored line, filtered and paged on the server, with an Excel download of what is filtered. **What we usually pay over time (GP, 28 Nov 2026):** a Fab group's and a fabric type's usual range, median and "priced above its group / its range" rest by default on the purchases of the last 12 months, ending today; the Fab group page and the price popup have a time slider over the months the history holds to choose another period (a view only: Right cost, the brief, alerts, supplier pages and the Dashboard stay on the last 12 months); older purchases stay on the price-over-time chart (faded outside the period) |
 | Exchange rates (Prices; GP, 28 Nov 2026; database only) | Rupees per unit of each currency, by month, so import purchase lines are shown in rupees: the RBI (FBIL) reference rate, the month's average, by default; the rate actually paid, entered for a month, takes its place (the RBI rate kept, marked replaced); a rate with no source is a Placeholder; nothing seeded (`rules/fx.py`, `web/pages/fx.js`) |
 | Fab library (GP, 28 Nov 2026; database only) | The PLM fabric code list (user icon > Purchase history > Fab library): every code with its construction, its Fab group (the one it is in, or for a code never bought the group its construction is) and its purchases; a code's page with its 26 values, which list gave them and what later lists corrected; the admin upload (Admin and Rates editor), read in the background. Once it holds a list it is where the purchase history takes each code's PLM specification from |
 
@@ -205,7 +233,7 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `masters.py` | Reads and saves the rate master, turns drop-down choices into rates, upload template, bulk costing |
 | `server.py` | The web requests: serves `web/` (the shell and its pages) and turns each request into one call to `rules/` |
 | `rules/` | The business rules, one module per area (`costing`, `fabric_list`, `pack`, `rightcost`, `tracker`, `supplier`, `alerts`, `drafts`, `dashboard`, `rates`, `costsheets`, `mills`, `common`) |
-| `store.py` | The data layer: files, or PostgreSQL / SQLite when `DATABASE_URL` is set; copies the files in once; `python store.py status`, `export <folder>`, `keep-database` |
+| `store.py` | The data layer: the PostgreSQL database `DATABASE_URL` names; copies the data files in at a fresh install's first start; `python store.py status`, `export <folder>` |
 | `db/` | The tables in use: `001_files_moved_in.sql` (stage 1), `002_purchases_and_fab_groups.sql` (stage 2: mills and their spellings, fabrics, Fab groups, uploads, purchase lines), `006_fab_library.sql` (the Fab library: the PLM fabric code list and its uploads); and `schema.sql` (the full design for stages 2 to 6) |
 | `rules/fab_library.py`, `data_fab_library.py` | The Fab library (GP, 28 Nov 2026): the PLM fabric code list uploaded by an admin (a .csv, a .zip holding one, or an .xlsx; up to 200 MB for the list itself), read in the background, kept with every upload (`db/006_fab_library.sql`); every code found with its construction, Fab group and purchases; once it holds a list, the purchase history takes every code's PLM specification from it (before, from `data/plm_specs_for_po.csv`), and a list that gives a code a specification or corrects one groups and costs it again at once; `web/library.js` draws its page |
 | `data_purchases.py` | The SQL of the purchase history; `rules/purchases.py` (purchase files read in the background, the price popup) and `rules/fab_groups.py` (Fab groups, their page, the merge) decide what is done with it; `web/purchases.js` and `purchases.css` draw its pages |
@@ -217,12 +245,12 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `check_browser.py` | Opens every page of the shell in a browser (Chromium, through Playwright) on a temporary data folder and database, in light and dark and at phone width, and walks the main paths: cost a fabric (Qlty-1 = Rs 181.40), upload a mill sheet, open a Right cost row, the popup's tabs, print, the dated yarn rates; stage 2's Fab group page (from Right cost's Fab group column), price popup, list of Fab groups and Purchase files, with the purchase file that came with the code loaded; Right cost's money-first columns at 1280 px and its compact rows, cards, list and Suppliers tab on an iPhone SE, an iPhone 13 and a Pixel 7; package E's bottom bar, sheets, colours, toasts with Undo, grey outlines, empty state, and the computer's side panel measured as it was; with users and roles on, walks every address as each role. Must print `ALL OK` |
 | `rules/access.py`, `data_users.py` | Users and roles: who is signed in (Azure's sign-in headers), the four roles and their default permissions, which permission each address needs, the admin page's changes and their record (the SQL is in `data_users.py`) |
 | `web/access.js`, `web/access.css` | The Users and roles page, and what the shell hides from a role that may not use it |
-| `check_server.py` | Checks the server gives the engine's numbers and refuses bad input, on the files, SQLite and PostgreSQL (`RIGHTPRICE_TEST_DATABASE_URL`, never `DATABASE_URL`), and proves the move from files to a database changes no answer. Must print `ALL OK` |
+| `check_server.py` | Checks the server gives the engine's numbers and refuses bad input, on PostgreSQL (`RIGHTPRICE_TEST_DATABASE_URL`, never `DATABASE_URL`), and proves that data files copied into an empty database change no answer. Must print `ALL OK` |
 | `grouping.py` | Folds blend spellings into 17 content groups and weave names into 7 weave groups |
 | `price_import.py` | Yarn price intake from Excel, PDF, image, link or API |
 | `paths.py` | Finds the source workbooks (`inputs/`, or the env variable `SHOULD_COST_INPUTS`) |
 | `check_engine.py` | Regression check against the V1 workbook |
-| `rate_card.py` | The mill rate card tables. `python rate_card.py` adds them to the rate master after saving a dated backup; safe to run twice |
+| `rate_card.py` | The mill rate card tables. `python rate_card.py` adds them to the rate master, the one before kept; safe to run twice |
 | `build_masters.py` | Creates a starting rate master. **`--force` overwrites `data/Rate_Master.xlsx` and loses the calibration; do not use it on a calibrated master.** |
 | `plm_extract.py` | Streams the PLM fabric list and writes specs for purchase-order codes |
 | `refresh_groups.py` | Adds content groups and PLM weave types to the rate master |
