@@ -183,6 +183,10 @@ ROUTES = {
     "POST /api/intake/api": "do:edit_rates",
     "POST /api/intake/map": "do:edit_rates",
     "POST /api/intake/add": "do:edit_rates",
+    "GET /api/cost-checks": "do:edit_rates",          # UI package D: Create cost checks (weave merges, limits): admin and rates editor
+    "POST /api/cost-checks/weave": "do:edit_rates",
+    "POST /api/cost-checks/limits": "do:edit_rates",
+    "POST /api/cost-checks/undo": "do:edit_rates",
     "GET /api/dated-rates": "page:prices",           # stage 5: dated yarn rates, on the Yarn prices page
     "GET /api/dated-rates/market": "page:prices",    # what the market history would give (only read)
     "POST /api/dated-rates": "do:edit_rates",
@@ -210,6 +214,7 @@ ROUTES = {
     "GET /api/purchases/status": "page:groups",
     "GET /api/purchases/history": ("page:groups", "page:rightcost"),     # the price popup: from a Fab group page, and from Right cost
     "GET /api/groups": "page:groups",
+    "GET /api/groups/similar": "page:cost",      # Create cost's "Paid for similar cloth" (read only)
     "GET /api/groups/{code}": "page:groups",
     "GET /api/purchases/uploads": "page:purchase_files",
     "GET /api/purchases/uploads/{upload_id}": "page:purchase_files",
@@ -268,7 +273,7 @@ PAGE_USES = {
     "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier",
                        "GET /api/item-status", "GET /api/item-status/log",
                        "POST /api/costs/download", "GET /api/purchases/history"],         # stage 2: the price popup (web/purchases.js)
-    "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list"],     # Create cost and Compare
+    "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
     "page:list": ["GET /api/meta", "POST /api/list", "POST /api/list/download", "GET /api/template"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
@@ -295,7 +300,7 @@ PAGE_USES = {
 # this role holds that address's permission (assistant_refusal). GP, 27 Nov 2026: "if I ask something through the MCP
 # connector it should execute everything including the admin role": the Admin role's permissions, kept here in code.
 ASSISTANT_ALLOWED = set(DEFAULTS[ADMIN])
-ASSISTANT_NOTE = ("The MCP token: one fixed role with the Admin role's permissions (GP's decision, 27 Nov 2026). Through it an "
+ASSISTANT_NOTE = ("The MCP token: one fixed role with the Admin role's permissions. Through it an "
                   "assistant can do what an Admin can: change rates, upload and remove rows, apply drafts, mark alerts seen, "
                   "record and remove negotiation steps, draft messages, and add people and change roles (switching off an admin, or "
                   "taking Admin away, stays with a person, so the admins cannot be locked out; so does bringing in prices from a "

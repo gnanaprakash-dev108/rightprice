@@ -192,7 +192,7 @@ def _refusal_page(status, words):
     # signing out helps only when the refusal is about who the person is (with sign-in off, /.auth/logout leads nowhere)
     link = ('<a href="/.auth/login/aad?post_login_redirect_uri=/">Sign in</a>' if status == 401
             else '<a href="/.auth/logout">Sign out, to sign in with another account</a>' if status == 403 else "")
-    return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    return (f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<title>RightPrice</title><style>body{{margin:0;font:15px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;background:#F6F4EE;color:#1D2521}}'
             f'main{{max-width:34rem;margin:12vh auto;padding:0 16px}}h1{{font-size:22px;color:#1B4D3E;margin:0 0 12px}}'
             f'a{{color:#1B4D3E}}.mark{{display:inline-block;width:36px;height:36px;border-radius:10px;background:#1B4D3E;margin-bottom:16px}}'
@@ -286,7 +286,52 @@ class TimingLog:
                     f.write(line + "\n")
 
 
-app.add_middleware(TimingLog)       # outermost: the whole time a request takes (the checks only)
+app.add_middleware(TimingLog)       # the whole time a request takes (the checks only)
+
+
+class ApiInTheAddressBar:
+    """A person never lands on raw JSON: a browser opening an /api/ address as a page (typed, a bookmark, a tab Safari
+    kept, or Azure's sign-in sending them back to it afterwards: the owner's iPhone on 30 Nov 2026, from the deploy steps'
+    /api/store) is sent to the app, "/", with 303. Only a good JSON answer is replaced: a download (Excel, a template:
+    the links and buttons that open /api/... addresses) and an error keep their answer. The app's own requests (fetch:
+    Sec-Fetch-Mode cors or same-origin) and tools (curl, the checks: no Sec-Fetch-Mode, no text/html in Accept) are
+    untouched; ?raw=1 shows the answer anyway (docs/AZURE_DEPLOY.md)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    @staticmethod
+    def page_load(scope):
+        if scope["type"] != "http" or scope.get("method") != "GET" or not scope.get("path", "").startswith("/api/"):
+            return False
+        if b"raw=1" in scope.get("query_string", b"").split(b"&"):
+            return False
+        hd = {k.lower(): v for k, v in scope.get("headers", [])}
+        mode, accept = hd.get(b"sec-fetch-mode"), hd.get(b"accept", b"")
+        if mode is not None:
+            return mode == b"navigate" and hd.get(b"sec-fetch-dest", b"document") in (b"document", b"iframe")
+        return b"text/html" in accept and b"x-requested-with" not in hd
+
+    async def __call__(self, scope, receive, send):
+        if not self.page_load(scope):
+            return await self.inner(scope, receive, send)
+        swallow = {}
+
+        async def answer(message):
+            if message["type"] == "http.response.start":
+                kind = dict((k.lower(), v) for k, v in message.get("headers", [])).get(b"content-type", b"")
+                if message.get("status") == 200 and kind.startswith(b"application/json"):
+                    swallow["yes"] = True
+                    await send({"type": "http.response.start", "status": 303,
+                                "headers": [(b"location", b"/"), (b"cache-control", b"no-store"), (b"content-length", b"0")]})
+                    return await send({"type": "http.response.body", "body": b""})
+            elif message["type"] == "http.response.body" and swallow:
+                return
+            await send(message)
+        await self.inner(scope, receive, answer)
+
+
+app.add_middleware(ApiInTheAddressBar)
 
 
 @app.exception_handler(store.StoreUnavailable)
@@ -349,6 +394,30 @@ def _plain(o):
 
 
 # ------------------------------------------------------------------ one fabric
+# ------------------------------------------------------------------ Create cost checks (UI package D): weave merges and limits
+from rules import choices  # noqa: E402
+
+
+@app.get("/api/cost-checks")
+def cost_checks():
+    return choices.view()
+
+
+@app.post("/api/cost-checks/weave")
+def cost_checks_weave(payload: dict = Body(...), request: Request = None):
+    return choices.decide_weave(payload, who=_who(request))
+
+
+@app.post("/api/cost-checks/limits")
+def cost_checks_limits(payload: dict = Body(...), request: Request = None):
+    return choices.set_limit(payload, who=_who(request))
+
+
+@app.post("/api/cost-checks/undo")
+def cost_checks_undo(payload: dict = Body(...), request: Request = None):
+    return choices.undo(payload, who=_who(request))
+
+
 @app.get("/api/meta")
 def meta():
     return costing.meta()
@@ -812,6 +881,12 @@ def purchase_history(code: str, frm: str = Query(None, alias="from"), to: str = 
 @app.get("/api/groups")
 def groups_list():
     return fab_groups.listing()
+
+
+@app.get("/api/groups/similar")
+def groups_similar(request: Request):
+    # Create cost's "Paid for similar cloth" (read only): the Fab groups of the construction being costed
+    return fab_groups.similar(dict(request.query_params))
 
 
 @app.get("/api/groups/{code}")

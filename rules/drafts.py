@@ -44,15 +44,15 @@ def _draft_facts(payload):
             if r.get("duplicate_of") or r.get("tracked") == "Agreed" or not pts:
                 if want is not None:
                     skipped.append({"code": r["code"], "why": f"it repeats the order of {r['duplicate_of']}" if r.get("duplicate_of") else "its price is already agreed"
-                                    if r.get("tracked") == "Agreed" else "it is inside or below its usual range" if band in ("Fair", "Below") else "it is not costed" if band in ("Not costed", "No price")
+                                    if r.get("tracked") == "Agreed" else "it is inside or below its range against should-cost" if band in ("Fair", "Below") else "it is not costed" if band in ("Not costed", "No price")
                                     else "there is no point to raise on it"})
                 continue
             upper = round(round(r["should"], 2) * (1 + r["range"][1] / 100), 2) if r.get("should") is not None and r.get("range") else None
             skip = None
             if band == "Fair" and r["code"] not in {x["code"] for x in sp["sums"]}:
-                skip = "it is inside its usual range: close it on its Negotiation tab"
+                skip = "it is inside its range against should-cost: close it on its Negotiation tab"
             elif band == "Push" and upper is not None and r["price"] - upper < alerts.ALERT_MIN_ABOVE * r["should"]:
-                skip = "it is only paise above its usual range: not worth a message"
+                skip = "it is only paise above its range against should-cost: not worth a message"
             if skip:
                 if want is not None:
                     skipped.append({"code": r["code"], "why": skip})
@@ -70,8 +70,8 @@ def _draft_facts(payload):
                 counter_named = name is not None and counter is not None and abs(name - counter) < 0.005
             said = {"breakup_only": "only the break-up is asked: the tool is unsure of this fabric, so no price is put to the mill",
                     "confirm_price": "the mill is asked to confirm the price, not to revise it: it is far below our costing",
-                    "correct_sheet": "only a corrected sheet is asked: the price is inside its usual range",
-                    "confirm_spec": "the mill is asked to confirm the specification, not the price: the price is below its usual range",
+                    "correct_sheet": "only a corrected sheet is asked: the price is inside its range against should-cost",
+                    "confirm_spec": "the mill is asked to confirm the specification, not the price: the price is below its range against should-cost",
                     "next_order": "already bought: raised for the next order"}.get(purpose)
             if said:
                 adjusted.append(f"{r['code']}: {said}")
@@ -83,7 +83,7 @@ def _draft_facts(payload):
     if not items:
         why = "; ".join(f"{x['code']}: {x['why']}" for x in skipped[:8])
         raise common.Refused(400, "There is nothing to ask this mill about " + (("this fabric" if len(want) == 1 else "these fabrics") if want else "right now") + (f" ({why})." if why else
-                            ": every fabric is inside its usual range, already agreed, or has no point to raise."))
+                            ": every fabric is inside its range against should-cost, already agreed, or has no point to raise."))
     ask = payload.get("ask") if payload.get("ask") in draft.ASKS else "both"
     clip = lambda v, d: (str(v or "").strip()[:60] or d)
     return {"writer": clip(payload.get("writer"), "[Your name]"), "contact": clip(payload.get("contact"), "[Name]"), "mill": sp["name"],

@@ -581,6 +581,17 @@ def prices_by_group_dated(c, since, until):
     return out
 
 
+def prices_of_groups_dated(c, ids, since, until):
+    """prices_by_group_dated() for the Fab groups `ids` only (Create cost's "Paid for similar cloth")."""
+    out = {}
+    for part in _chunks(sorted(set(ids))):
+        for g, p, po in c.all("SELECT f.fab_group_id, l.price, l.po_number FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id "
+                              f"WHERE l.removed_upload_id IS NULL AND {_NOT_OUTLIER} AND f.fab_group_id IN {store._in(len(part))} "
+                              "AND l.doc_date >= %s AND l.doc_date <= %s", (*part, since, until)):
+            out.setdefault(g, []).append((p, po))
+    return out
+
+
 # ------------------------------------------------------------------ prices held apart to check in SAP
 def counted_prices(c, fabric_ids):
     """{fabric id: [(line id, price, counted by an admin)]}: the lines that count (or would, but for the price check) of

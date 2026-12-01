@@ -32,6 +32,17 @@
 /* ---------- the About and Filters folds (web/pages/common.js, web/purchases.js): shown only on a phone */
 .about-btn, .fold-btn { display: none; }
 
+/* ---------- "How this is worked out" (package D): a page's or a panel's method, folded under its one-line lead, on
+   every screen (RP.kit.how, RPPhone.how) */
+.howfold { margin: 6px 0 0; color: var(--muted, var(--text2)); font-size: 13px; }
+.howfold > summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 600; color: var(--accent, var(--text)); list-style: none; }
+.howfold > summary::-webkit-details-marker { display: none; }
+.howfold > summary::before { content: "▸"; font-size: 11px; }
+.howfold[open] > summary::before { content: "▾"; }
+.howfold > p, .howfold > ul { margin: 6px 0 0; max-width: 95ch; }
+.leadbox > p.lead { margin: 0; }
+.pg .sub.leadbox { margin-bottom: 20px; }
+
 /* ---------- Create cost's "See the cost" (web/pages/cost.js): on a phone only, and not once the cost is in view */
 .pg .seecost, .pg .seecost.near { display: none; }
 
@@ -93,6 +104,11 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 .crow .cgrs { margin-left: auto; flex: none; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .crow .cgrs.up { color: var(--above); }
 .crow .cf.gap.soft b, .crow .cgrs.soft { color: var(--text2); }
+/* the verdict wraps rather than cut ("Ask break-up, above range"); an unsure row's reason on a line of its own */
+.crow .c3 { flex-wrap: wrap; row-gap: 2px; }
+.crow .c3 .pill, .crow .c3 .pill .pt { overflow: visible; white-space: normal; }
+.crow .c4 { font-size: 12.5px; min-width: 0; }
+.crow .ctrust.unsure { display: inline; border: 0; padding: 0; white-space: normal; color: var(--text2); font-weight: 600; line-height: 1.35; }
 .crow .cnego, .crow .cmuted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
 .crows .more { padding: 12px 16px; color: var(--text2); font-size: 12.5px; border-top: 1px solid var(--border); }
 .crow.skrow2 { cursor: default; }
@@ -223,6 +239,8 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .flyout .ttl, .flyout .flyx, .flyout .note, .flyout .themerow { column-span: all; }
   .flyout .lnk { break-inside: avoid; }
   .flyout .g { break-after: avoid; }
+  .flyout .fgrp { break-inside: avoid; }
+  .flyout.onecol { column-width: auto; columns: auto; overflow-x: hidden; overflow-y: auto; }
   /* the sheet's close button, 44 px, at its top right; Back closes the sheet too */
   .flyout .flyx { display: grid; place-items: center; position: absolute; top: 16px; right: max(8px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--fly-title); cursor: pointer; z-index: 1; }
   .flyout .flyx svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
@@ -236,6 +254,17 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .drawer { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: min(88vh, calc(100vh - 24px)); height: min(88dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 24px)); z-index: 61; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px); animation: sheetup .2s ease-out; }
   .drawer .hd { min-height: 52px; font-size: 17px; }
+  /* the Filters sheet's controls: 44 px (package E follow-up), the search boxes at 16 px so the phone does not zoom */
+  .drawer .hd .ib { width: 44px; height: 44px; }
+  .drawer .ft .btn { min-height: 44px; }
+  .drawer .fs input, .attr .vals input[type=text], .attr .vals input[type=number], .attr .vals input[type=date] { min-height: 44px; font-size: 16px; }
+  .drawer .switch { min-height: 44px; }
+  /* the list's chips: the ✕ of an applied filter and "Save this search" 44 px to tap, the chip the same to see */
+  .chips .chip > button { min-width: 44px; min-height: 44px; margin: -12px -10px -12px -8px; display: inline-grid; place-items: center; }
+  .chips .chiplink { min-height: 44px; }
+  /* the table on a phone: the code whole (package A's frozen column is just wide enough), the sort marks 12 px */
+  .grid td .code, .gridhead td .code { text-overflow: clip; }
+  .grid th .mark { font-size: 12px; }
 
   /* text: nothing to read under 12 px */
   .grid th, .pg th { font-size: 12px; }
@@ -291,3 +320,11 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 @keyframes sheetup { from { transform: translateY(40px); opacity: .4; } }
 @media (prefers-reduced-motion: reduce) { .flyout, .bsheet, .drawer { animation: none !important; } }
 @media print { .offbar, .about-btn, .fold-btn, .seecost, .tabpick { display: none !important; } .about-txt, .fold-body { display: block !important; } }
+
+/* package D: with the fourth rail item (Purchases) the folded rail of a phone on its side (under 500 px high) keeps every
+   item and the avatar inside the screen: its head and the gaps between items a little tighter, each item still 44 px */
+@media (max-height: 499.98px) {
+  .rail .rhead { gap: 4px; margin-bottom: 4px; }
+  .rail .grp { gap: 2px; }
+  .rail .grp.bottom { padding-top: 6px; }
+}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-v="">
+<html lang="en-IN" data-v="">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -23,7 +23,8 @@
   .boot .bootline { height: 3px; border-radius: 2px; overflow: hidden; background: rgba(31, 111, 74, .14); margin-bottom: 22px; }
   .boot .bootline::after { content: ""; display: block; width: 35%; height: 100%; background: #F2B23E; animation: bootline 1.1s ease-in-out infinite; }
   @keyframes bootline { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-  .boot p { margin: 0 0 18px; color: #66706A; font: 600 14px system-ui, sans-serif; }
+  /* the words are for a screen reader; the eye gets the moving line and the page's outline (package E follow-up) */
+  .boot p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
   .boot i { display: block; height: 14px; border-radius: 7px; background: rgba(120, 120, 100, .14); margin-bottom: 12px; }
   @media (prefers-reduced-motion: reduce) { .boot .bootline::after { animation: none; width: 100%; } }
 </style>
@@ -79,6 +80,7 @@
 <script src="pages/compare.js" defer></script>
 <script src="pages/pack.js" defer></script>
 <script src="pages/fx.js" defer></script>
+<script src="pages/costchecks.js" defer></script>
 <script src="access.js" defer></script>
 <script src="purchases.js" defer></script>
 <script src="library.js" defer></script>

@@ -331,12 +331,12 @@ def supplier(mill: str):
 
 
 def _imports(key):
-    """The mill's import lines (GP, 28 Nov 2026), converted on their month's exchange rate: in none of the figures above."""
+    """The mill's import lines, converted on their month's exchange rate: in none of the figures above."""
     from rules import purchases
     return purchases.imports_for_mill(key)
 
 
 def _outliers(key):
-    """Stage 2: the mill's ZLOI order lines, shown apart; they are in none of the figures above (GP, 27 Nov 2026)."""
+    """The mill's ZLOI order lines (letters of intent), shown apart; they are in none of the figures above."""
     from rules import purchases
     return purchases.outliers_for_mill(key)
