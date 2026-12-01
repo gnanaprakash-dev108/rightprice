@@ -60,9 +60,16 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    of the map's table the block label it gives, and none in the side panel; off, none; a Buyer never (block_labels).
 A crash fails the run like any check, and whenever something failed the data folder and the servers' logs are kept.
 
+0. the smoke test (named blocks, step 2): every page of the shell and every tab of the New cost popup opened once on a
+   computer (1440 x 900) and an iPhone 13: drawn, no error in the console, the page not scrolling sideways.
+Section 2 runs in parts (2-create, 2-bulk, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups,
+2-library, 2-pilot, 2-files), each setting up its own data, so that any of them can run without the others.
+
+Some blocks only: RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page runs the sections tagged with those blocks (CHECK_TAGS below) and
+the smoke test; section 1 then opens only those blocks' pages. Not set: every section.
 One shard only: RIGHTPRICE_CHECK_SHARD=2/3 python check_browser.py runs the second of three shares of the sections above
-(1, 1b, 1c, 2, package C's phones and offline, package D, package E, 3, blocks), shared out by the time each takes (SECTIONS below); the
-shards of one n together run every section once. Each shard starts the app and loads the purchase file and the Fab library
+(smoke, 1, 1b, 1c, 2's parts, package C's phones and offline, package D, package E, 3, blocks), shared out by the time each
+takes (SECTIONS below); the shards of one n together run every section once. Each shard starts the app and loads the purchase file and the Fab library
 first, and prints ALL OK or SOMETHING FAILED of its own. Not set: every section, as before. GitHub runs three shards.
 """
 import io
@@ -87,7 +94,7 @@ NEEDS_TEST_DB = ("check_browser.py runs the app on PostgreSQL (its only store): 
 class TestDatabase:
     """A throwaway database for this run on the test server RIGHTPRICE_TEST_DATABASE_URL names; drop() removes it."""
 
-    def __init__(self):
+    def __init__(self, name=None):
         self.admin = os.environ.get("RIGHTPRICE_TEST_DATABASE_URL", "").strip()
         if not self.admin:
             raise SystemExit(NEEDS_TEST_DB)
@@ -95,7 +102,7 @@ class TestDatabase:
             raise SystemExit("RIGHTPRICE_TEST_DATABASE_URL names the live database: the checks never run on it")
         import psycopg
         from urllib.parse import urlsplit, urlunsplit
-        self.name = f"rp_browser_{os.getpid()}"
+        self.name = name or f"rp_browser_{os.getpid()}"
         with psycopg.connect(self.admin, autocommit=True, connect_timeout=10) as conn:
             conn.execute(f'DROP DATABASE IF EXISTS "{self.name}" WITH (FORCE)')
             conn.execute(f'CREATE DATABASE "{self.name}"')
@@ -337,9 +344,10 @@ def rich_row(app):
 
 
 class App:
-    """The app on a free port, on the given data folder and the run's database, with extra settings; stopped by stop()."""
+    """The app on a free port, on the given data folder and the run's database, with extra settings; stopped by stop().
+    `code`: the folder of the code to run (this one; tools/screens_compare.py runs main's beside it)."""
 
-    def __init__(self, data, extra=None):
+    def __init__(self, data, extra=None, code=HERE):
         self.port = free_port()
         self.base = f"http://127.0.0.1:{self.port}"
         env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "RIGHTPRICE_DATA", "ANTHROPIC_API_KEY", "RIGHTPRICE_MCP_TOKEN",
@@ -352,7 +360,7 @@ class App:
                    RIGHTPRICE_CHECK_TIMINGS=self.timings, **(extra or {}))
         self.log = open(os.path.join(data, f"server-{self.port}.log"), "w")
         self.proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", str(self.port)],
-                                     cwd=HERE, env=env, stdout=self.log, stderr=subprocess.STDOUT)
+                                     cwd=code, env=env, stdout=self.log, stderr=subprocess.STDOUT)
         for _ in range(240):
             try:
                 if urllib.request.urlopen(self.base + "/api/me", timeout=5).status == 200:
@@ -404,6 +412,60 @@ class App:
         except subprocess.TimeoutExpired:
             self.proc.kill()
         self.log.close()
+
+
+# the smoke test (named blocks, step 2): every page of the shell and every tab of the New cost popup, opened once
+SMOKE_DEVICES = (("desktop", {"viewport": {"width": 1440, "height": 900}, "device_scale_factor": 1}), ("iPhone 13", "iPhone 13"))
+# a page has drawn: its own part of the screen holds more than a heading, with no grey outline or "Loading..." left
+READY = """sel => { const m = document.querySelector(sel); if (!m) return false;
+  return !m.querySelector('.skelpage') && !/Loading\\.\\.\\./.test(m.textContent) && m.textContent.trim().length > 20 }"""
+
+
+def smoke_pages(app, rich):
+    """(address, its block, the part of the screen it draws in) for every page of the shell (docs/BLOCKS.md's table, with a
+    real fabric, supplier, Fab group and code) and the popup's tabs."""
+    mill = urllib.parse.quote(app.api("/api/suppliers")["suppliers"][0]["key"], safe="")
+    pages = ["dashboard", "pilot", "rightcost", "item/Purchase orders|" + rich["code"], "supplier/" + mill, "yarn", "cotton", "fx", "intake",
+             "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
+             "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
+             "fab-library/" + rich["code"], "users"]
+    return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t, _ in POPUP_TABS]
+
+
+def open_ready(page, base, addr, where):
+    """A full load of the app at this address (as a bookmark), waiting until the page has drawn and its requests are done."""
+    page.goto(f"{base}/?at={time.time()}#{addr}")
+    try:
+        page.wait_for_function(READY, arg=where, timeout=60000)
+        page.wait_for_load_state("networkidle", timeout=30000)
+    except Exception as e:  # noqa: BLE001 - reported by the check that follows
+        page.errors.append(f"never drew: {str(e)[:200]}")
+    page.wait_for_timeout(300)
+
+
+def smoke(browser, p, app, rich, check):
+    """The smoke test every run runs, whichever blocks it checks: every page of the shell and every tab of the New cost popup,
+    opened once on a computer (1440 x 900) and once on an iPhone 13: it draws, the browser's console has no error, and the page
+    does not scroll sideways."""
+    for label, dev in SMOKE_DEVICES:
+        ctx = browser.new_context(**(p.devices[dev] if isinstance(dev, str) else dev))
+        ctx.add_init_script(INIT)
+        for addr, block, where in smoke_pages(app, rich):
+            page = ctx.new_page()
+            page.errors = []
+            page.on("console", lambda m, pg_=page: pg_.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+            page.on("pageerror", lambda e, pg_=page: pg_.errors.append(str(e)))
+            page.set_default_timeout(30000)
+            open_ready(page, app.base, addr, where)
+            txt = page.inner_text(where) if page.locator(where).count() else ""
+            if addr.endswith("new=pack") and "The list is empty" in txt:      # the pack of an empty list is refused (400), and the page says why
+                page.errors = [e for e in page.errors if "status of 400" not in e]
+            wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+            good = not page.errors and wide <= 1 and "could not be loaded" not in txt and bool(txt.strip())
+            check(f"Smoke: {addr.split('|')[0] if addr.startswith('item/') else addr} opens on {label} ({block}): drawn, no error, nothing sideways", good,
+                  "" if good else f"sideways {wide} px, console {page.errors[:3]}, text {txt[:120]!r}")
+            page.close()
+        ctx.close()
 
 
 def phones_and_offline(browser, p, app, rich, check):
@@ -1507,7 +1569,9 @@ def package_e(browser, p, app, check):
 # The sections of main(), in the order they run, with the seconds each took (measured in a build container, 1 Dec 2026, on
 # the three shards below; a run prints each section's time, so these can be measured again), so that a shard can be given
 # its share. Every run first starts the app and loads the purchase file and the Fab library (about 2 min), whatever its
-# sections. Three shards: 1b, 3 | 1c, 2, package_d | 1, phones, package_e: about 560, 565 and 570 s.
+# sections. Three shards: 1b, 2-packageb, 2-groups, 3 | 1, 1c, 2-create, 2-fabric, 2-prices, 2-library, 2-files, phones |
+# smoke, 2-bulk, 2-supplier, 2-forecast, 2-classic, 2-pilot, package_d, package_e, blocks: about 610, 609 and 605 s. (The
+# smoke test and section 2's parts measured on 1 Dec 2026 on a loaded machine, each part run without the others.)
 def block_labels(data, check):
     """Block names (docs/BLOCKS.md, step 1 of the named blocks, GP 1 Dec 2026), with users and roles on: an admin with "Show
     block names" on sees, on every page of the map's table "Pages and their blocks", the label that table gives (and on the
@@ -1648,7 +1712,62 @@ def block_labels(data, check):
         app.stop()
 
 
-SECTIONS = {"1": 106, "1b": 21, "1c": 34, "2": 335, "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "blocks": 60}
+SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-bulk": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
+            "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
+            "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "blocks": 60}
+# Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
+# section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
+# RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
+# section 1 then opens only the pages of the blocks chosen (all of them for FE-Shell and FE-Kit, which every page uses).
+# Not set: every section, as before. tools/blocks_check.py checks these tables against the map.
+CHECK_TAGS = {
+    "setup": ["SMOKE", "BE-Purchases", "BE-FabLibrary", "DB-Store"],
+    "smoke": ["SMOKE", "FE-Shell"],
+    "1": ["FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Bulk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
+    "1b": ["FE-RightCost-List", "FE-Suppliers"],
+    "1c": ["FE-RightCost-List", "FE-Suppliers"],
+    "2-create": ["FE-CreateCost", "BE-Engine", "BE-RightCost"],
+    "2-bulk": ["FE-Bulk", "FE-Compare", "FE-Pack", "BE-Pack", "BE-RightCost", "FE-Shell"],
+    "2-fabric": ["FE-Fabric-Page", "FE-RightCost-List", "FE-CreateCost", "FE-Shell"],
+    "2-supplier": ["FE-Dashboard", "FE-Suppliers", "FE-Prices", "BE-Suppliers"],
+    "2-prices": ["FE-Prices", "BE-Rates", "FE-CreateCost", "BE-RightCost", "BE-Purchases"],
+    "2-packageb": ["FE-RightCost-List", "FE-Fabric-Page", "FE-Suppliers", "FE-Purchases", "FE-Forecast", "FE-Prices", "BE-RightCost", "BE-Settings",
+                   "BE-Suppliers", "BE-FabGroups"],
+    "2-forecast": ["FE-Forecast", "BE-Forecast"],
+    "2-classic": ["FE-Shell", "BE-Server"],
+    "2-groups": ["FE-Purchases", "FE-Fabric-Page", "BE-Purchases", "BE-FabGroups"],
+    "2-library": ["FE-FabLibrary", "BE-FabLibrary"],
+    "2-pilot": ["FE-Dashboard"],
+    "2-files": ["FE-Purchases", "BE-Purchases"],
+    "phones": ["FE-Shell", "FE-Kit", "FE-Purchases"],
+    "package_d": ["FE-Kit", "FE-Shell", "FE-Dashboard", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Prices", "FE-Purchases", "BE-Settings"],
+    "package_e": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page"],
+    "3": ["FE-Users", "BE-Access", "FE-Shell"],
+    "blocks": ["FE-Shell"],
+}
+CHECK_NEEDS = {}
+# the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
+PAGE_BLOCK = {"dashboard": "FE-Dashboard", "pilot": "FE-Dashboard", "yarn": "FE-Prices", "cotton": "FE-Prices", "intake": "FE-Prices", "rates": "FE-Prices",
+              "ratecard": "FE-Prices", "settings": "FE-Prices", "costsheets": "FE-Prices", "fx": "FE-Prices", "cost-checks": "FE-Prices",
+              "forecast": "FE-Forecast", "budget": "FE-Forecast", "forecast/sources": "FE-Forecast", "forecast/mills": "FE-Forecast",
+              "forecast/report": "FE-Forecast", "forecast/settings": "FE-Forecast", "cost": "FE-CreateCost", "bulk": "FE-Bulk", "compare": "FE-Compare",
+              "pack": "FE-Pack", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "supplier": "FE-Suppliers",
+              "groups": "FE-Purchases", "group": "FE-Purchases", "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases",
+              "fab-library": "FE-FabLibrary", "users": "FE-Users"}
+sys.path.insert(0, os.path.join(HERE, "tools"))
+import blocks_check  # noqa: E402
+TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
+
+
+def page_wanted(addr):
+    """Whether this run opens this page: every page in a run of every block, or of FE-Shell or FE-Kit (which every page uses);
+    otherwise the pages of the blocks chosen."""
+    return TAGS.chosen is None or bool(TAGS.chosen & {"FE-Shell", "FE-Kit"}) or TAGS.block(page_block(addr))
+
+
+def page_block(addr):
+    """The block of the page at this address ("item/...", "group/...": the page's kind)."""
+    return PAGE_BLOCK.get(addr) or PAGE_BLOCK[addr.split("/")[0]]
 
 
 def shard_sections(spec=None):
@@ -1656,20 +1775,21 @@ def shard_sections(spec=None):
     of n its share: each section to the shard with the least time so far, the longest first, so the n shards take about
     the same time and together run every section exactly once. Not set: every section (a full run, as before)."""
     spec = (os.environ.get("RIGHTPRICE_CHECK_SHARD", "") if spec is None else spec).strip()
+    chosen = [x for x in SECTIONS if TAGS.wanted(x)]          # RIGHTPRICE_CHECK_BLOCKS: the sections tagged with a block chosen
     if not spec:
-        return list(SECTIONS)
+        return chosen
     m = re.fullmatch(r"(\d+)/(\d+)", spec)
     if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
         raise SystemExit(f"RIGHTPRICE_CHECK_SHARD must be i/n with 1 <= i <= n, not {spec!r}")
     i, n = int(m.group(1)), int(m.group(2))
     load = [0.0] * n
     mine = set()
-    for name in sorted(SECTIONS, key=lambda s: (-SECTIONS[s], list(SECTIONS).index(s))):
+    for name in sorted(chosen, key=lambda s: (-SECTIONS[s], list(SECTIONS).index(s))):
         to = min(range(n), key=lambda k: (load[k], k))
         load[to] += SECTIONS[name]
         if to == i - 1:
             mine.add(name)
-    return [s for s in SECTIONS if s in mine]        # in the order of a full run
+    return [s for s in chosen if s in mine]        # in the order of a full run
 
 
 def main():
@@ -1681,19 +1801,27 @@ def main():
 
     def check(name, good, detail=""):
         nonlocal ok
+        TAGS.seen(name)
         ok &= bool(good)
         print(f"{name}: {'OK' if good else 'MISMATCH'} {detail}")
 
     mine = shard_sections()
     shard = os.environ.get("RIGHTPRICE_CHECK_SHARD", "").strip()
-    print(f"Shard {shard}: sections {', '.join(mine) or '(none)'}" if shard else "All sections: " + ", ".join(mine))
+    print(TAGS.describe())
+    print(f"Shard {shard}: sections {', '.join(mine) or '(none)'}" if shard else "Sections: " + ", ".join(mine))
+    if not mine:            # a shard with nothing to run (a run of a few blocks): nothing to start
+        print("ALL OK")
+        return 0
     clock = {"name": "setup", "t": time.time()}
+    TAGS.unit("setup")
 
     def run_section(name):
-        """Whether this run runs the section; prints how long the one before took."""
+        """Whether this run runs the section; prints how long the one before took. Its checks are tagged with its blocks."""
         if clock["name"]:
             print(f"   ({clock['name']}: {time.time() - clock['t']:.0f} s)")
         clock.update(name=name if name in mine else None, t=time.time())
+        if name is not None:
+            TAGS.unit(name)
         return name in mine
 
     db = TestDatabase()
@@ -1793,10 +1921,16 @@ def main():
                 pg_.set_default_timeout(30000)
                 return pg_
 
+            # ---------------------------------------------------------------- the smoke test: every page once, on a computer and a phone
+            if run_section("smoke"):
+                smoke(browser, p, app, rich, check)
+
             # ---------------------------------------------------------------- 1. every page, in each look
             if run_section("1"):
                 for theme, size, look in (("light", DESK, "light"), ("dark", DESK, "dark"), ("light", PHONE, "phone")):
                     for addr, heading in PAGES:
+                        if not page_wanted(addr):       # a run of some blocks: only their pages
+                            continue
                         page = tab(theme, size)
                         open_at(page, addr)
                         txt = page.inner_text(".pgbox")
@@ -1807,6 +1941,8 @@ def main():
                         check(f"{heading} opens ({look})", good, "" if good else f"heading {title!r}, sideways {wide}, colours {got}, console {page.errors[:3]}, text {txt[:100]!r}")
                         page.context.close()
                     for tab_id, label in POPUP_TABS:
+                        if not page_wanted(tab_id):
+                            continue
                         page = tab(theme, size)
                         open_at(page, f"dashboard?new={tab_id}", ".popup .pgbox > .pg")
                         on = page.locator(".popup .ptab.on").inner_text() if page.locator(".popup .ptab.on").count() else ""
@@ -1819,89 +1955,94 @@ def main():
                         good = not page.errors and on == label and "could not be" not in txt and wide[0] <= 1 and hue
                         check(f"New cost > {label} opens ({look})", good, "" if good else f"tab {on!r}, sideways {wide}, colours {got}, console {page.errors[:3]}, text {txt[:100]!r}")
                         page.context.close()
-                    page = tab(theme, size)
-                    open_at(page, "rightcost", None)
-                    if size is PHONE:
-                        # a phone: compact rows first (package E), each with the price, the should-cost, the gap and the verdict, no figure broken
-                        page.wait_for_selector(".crows .crow .ccode")
-                        page.wait_for_timeout(500)
+                    if page_wanted("rightcost") or page_wanted("item"):
+                        page = tab(theme, size)
+                        open_at(page, "rightcost", None)
+                        if size is PHONE:
+                            # a phone: compact rows first (package E), each with the price, the should-cost, the gap and the verdict, no figure broken
+                            page.wait_for_selector(".crows .crow .ccode")
+                            page.wait_for_timeout(500)
+                            wide = page.evaluate(SIDEWAYS, ".main")
+                            rows_ = page.evaluate(CROWS)
+                            good = not page.errors and page.locator(".crows .crow").count() >= 50 and wide[0] <= 1 and rows_["ok"]
+                            check(f"Right cost lists the costings as compact rows on a phone, each with the price, the should-cost, the gap and its verdict ({look})", good,
+                                  "" if good else f"{wide} {rows_} {page.errors[:3]}")
+                            page.locator(".crows .crow .ctext").first.click()
+                        else:
+                            page.wait_for_selector(".grid tbody tr td .code")
+                            page.wait_for_timeout(500)
+                            wide = page.evaluate(SIDEWAYS, ".main")
+                            check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid tbody tr").count() >= 50 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
+                            page.locator(".grid tbody tr td .code").first.click()
+                        page.wait_for_selector(".dhead h1")
                         wide = page.evaluate(SIDEWAYS, ".main")
-                        rows_ = page.evaluate(CROWS)
-                        good = not page.errors and page.locator(".crows .crow").count() >= 50 and wide[0] <= 1 and rows_["ok"]
-                        check(f"Right cost lists the costings as compact rows on a phone, each with the price, the should-cost, the gap and its verdict ({look})", good,
-                              "" if good else f"{wide} {rows_} {page.errors[:3]}")
-                        page.locator(".crows .crow .ctext").first.click()
-                    else:
-                        page.wait_for_selector(".grid tbody tr td .code")
-                        page.wait_for_timeout(500)
-                        wide = page.evaluate(SIDEWAYS, ".main")
-                        check(f"Right cost lists the costings ({look})", not page.errors and page.locator(".grid tbody tr").count() >= 50 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
-                        page.locator(".grid tbody tr td .code").first.click()
-                    page.wait_for_selector(".dhead h1")
-                    wide = page.evaluate(SIDEWAYS, ".main")
-                    check(f"A fabric's page opens ({look})", not page.errors and page.locator(".main .tabs .tab").count() == 4 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
-                    page.context.close()
+                        check(f"A fabric's page opens ({look})", not page.errors and page.locator(".main .tabs .tab").count() == 4 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
+                        page.context.close()
 
-                    # stage 2 (web/purchases.js), in the shell with no frame: a Fab group opened from Right cost's Fab group column,
-                    # the price popup from the same row, the list of Fab groups, Purchase files
-                    page = tab(theme, size)
-                    row = right_cost_row(page, rich["code"])
-                    link = row.locator(".fgcell button.code")
-                    in_cell = link.inner_text()
-                    link.click()
-                    page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=in_cell)
-                    page.wait_for_selector(".main .pchart svg circle.dotm")
-                    page.wait_for_timeout(400)
-                    dots = page.locator(".main .pchart svg circle.dotm").count()
-                    wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
-                    hue, got = stage2_colours(page, theme, ".main", ".main .stile")
-                    good = (in_cell == rich["group"] and page.inner_text(".main .dhead h1") == rich["group"] and page.url.endswith("#group/" + rich["group"])
-                            and "the last 12 months" in page.inner_text(".main .pbar .pwords")
-                            and page.title() == rich["group"] + " - RightPrice" and active_rail(page) == (["account"] if size is PHONE else ["purchases"]) and dots >= 2          # a phone: the purchase history is in the Account sheet (package E)
-                            and rich["code"] in page.inner_text(".main") and not page.errors and wide[0] <= 1 and hue)
-                    check(f"Stage 2: a Fab group opens from Right cost's Fab group column, its chart drawn and its codes listed ({look})", good,
-                          "" if good else f"cell {in_cell!r}, {page.url}, {page.title()!r}, rail {active_rail(page)}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                    page.go_back()
-                    row = right_cost_row(page, rich["code"], fresh=False)
-                    row.locator(".fgcell .pib").click()
-                    page.wait_for_selector(".pdialog .pchart svg circle.dotm")
-                    page.wait_for_timeout(400)
-                    dots = page.locator(".pdialog .pchart svg circle.dotm").count()
-                    head = page.inner_text(".pdialog .phead h2")
-                    wide = page.evaluate(SIDEWAYS, ".pdialog") if size is PHONE else [0, ""]
-                    hue, got = stage2_colours(page, theme, ".pdialog", ".pdialog .stile")
-                    page.keyboard.press("Escape")
-                    page.wait_for_function("() => !document.querySelector('.pdialog')")
-                    good = head == "Price over time: " + rich["code"] and dots >= 2 and page.locator(".pdialog .stile").count() == 0 and not page.errors and wide[0] <= 1 and hue
-                    check(f"Stage 2: the price popup opens from the same row, its chart drawn with the group's other codes, and Escape closes it ({look})", good,
-                          "" if good else f"{head!r}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                    page.context.close()
-                    # the Fab library (web/library.js): its page, a search, a code's page
-                    page = tab(theme, size)
-                    open_at(page, "fab-library", None)
-                    page.wait_for_selector(".main .rp-lib .stiles")
-                    page.fill(".main .toolbar input.search", rich["code"])
-                    page.press(".main .toolbar input.search", "Enter")
-                    page.wait_for_selector(".main .libfound .grid tbody tr button.code")
-                    first_hit = page.locator(".main .libfound .grid tbody tr").first.inner_text()
-                    wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
-                    hue, got = stage2_colours(page, theme, ".main", ".main .stile")
-                    good = (page.inner_text(".main .ptitle") == "Fab library" and page.title() == "Fab library - RightPrice" and first_hit.startswith(rich["code"])
-                            and rich["group"] in first_hit and "19,669" in page.inner_text(".main .stiles") and not page.errors and wide[0] <= 1 and hue)
-                    check(f"The Fab library opens, and finds a code with its construction, Fab group and purchases ({look})", good,
-                          "" if good else f"{page.title()!r} {first_hit[:200]!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                    page.click(f".main .libfound .grid tbody tr button.code:has-text('{rich['code']}')")
-                    page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
-                    page.wait_for_timeout(300)
-                    wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
-                    hue, got = stage2_colours(page, theme, ".main", ".main .stile")
-                    good = (page.url.endswith("#fab-library/" + rich["code"]) and page.locator(".main .gfields dt").count() == 26 and rich["group"] in page.inner_text(".main .stiles")
-                            and page.title() == rich["code"] + " - RightPrice" and not page.errors and wide[0] <= 1 and hue)
-                    check(f"The Fab library: a code's page, its 26 values and its Fab group ({look})", good,
-                          "" if good else f"{page.url} {page.locator('.main .gfields dt').count()} values, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                    page.context.close()
+                    if page_wanted("group"):
+                        # stage 2 (web/purchases.js), in the shell with no frame: a Fab group opened from Right cost's Fab group column,
+                        # the price popup from the same row, the list of Fab groups, Purchase files
+                        page = tab(theme, size)
+                        row = right_cost_row(page, rich["code"])
+                        link = row.locator(".fgcell button.code")
+                        in_cell = link.inner_text()
+                        link.click()
+                        page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=in_cell)
+                        page.wait_for_selector(".main .pchart svg circle.dotm")
+                        page.wait_for_timeout(400)
+                        dots = page.locator(".main .pchart svg circle.dotm").count()
+                        wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
+                        hue, got = stage2_colours(page, theme, ".main", ".main .stile")
+                        good = (in_cell == rich["group"] and page.inner_text(".main .dhead h1") == rich["group"] and page.url.endswith("#group/" + rich["group"])
+                                and "the last 12 months" in page.inner_text(".main .pbar .pwords")
+                                and page.title() == rich["group"] + " - RightPrice" and active_rail(page) == (["account"] if size is PHONE else ["purchases"]) and dots >= 2          # a phone: the purchase history is in the Account sheet (package E)
+                                and rich["code"] in page.inner_text(".main") and not page.errors and wide[0] <= 1 and hue)
+                        check(f"Stage 2: a Fab group opens from Right cost's Fab group column, its chart drawn and its codes listed ({look})", good,
+                              "" if good else f"cell {in_cell!r}, {page.url}, {page.title()!r}, rail {active_rail(page)}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
+                        page.go_back()
+                        row = right_cost_row(page, rich["code"], fresh=False)
+                        row.locator(".fgcell .pib").click()
+                        page.wait_for_selector(".pdialog .pchart svg circle.dotm")
+                        page.wait_for_timeout(400)
+                        dots = page.locator(".pdialog .pchart svg circle.dotm").count()
+                        head = page.inner_text(".pdialog .phead h2")
+                        wide = page.evaluate(SIDEWAYS, ".pdialog") if size is PHONE else [0, ""]
+                        hue, got = stage2_colours(page, theme, ".pdialog", ".pdialog .stile")
+                        page.keyboard.press("Escape")
+                        page.wait_for_function("() => !document.querySelector('.pdialog')")
+                        good = head == "Price over time: " + rich["code"] and dots >= 2 and page.locator(".pdialog .stile").count() == 0 and not page.errors and wide[0] <= 1 and hue
+                        check(f"Stage 2: the price popup opens from the same row, its chart drawn with the group's other codes, and Escape closes it ({look})", good,
+                              "" if good else f"{head!r}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
+                        page.context.close()
+                    if page_wanted("fab-library"):
+                        # the Fab library (web/library.js): its page, a search, a code's page
+                        page = tab(theme, size)
+                        open_at(page, "fab-library", None)
+                        page.wait_for_selector(".main .rp-lib .stiles")
+                        page.fill(".main .toolbar input.search", rich["code"])
+                        page.press(".main .toolbar input.search", "Enter")
+                        page.wait_for_selector(".main .libfound .grid tbody tr button.code")
+                        first_hit = page.locator(".main .libfound .grid tbody tr").first.inner_text()
+                        wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
+                        hue, got = stage2_colours(page, theme, ".main", ".main .stile")
+                        good = (page.inner_text(".main .ptitle") == "Fab library" and page.title() == "Fab library - RightPrice" and first_hit.startswith(rich["code"])
+                                and rich["group"] in first_hit and "19,669" in page.inner_text(".main .stiles") and not page.errors and wide[0] <= 1 and hue)
+                        check(f"The Fab library opens, and finds a code with its construction, Fab group and purchases ({look})", good,
+                              "" if good else f"{page.title()!r} {first_hit[:200]!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
+                        page.click(f".main .libfound .grid tbody tr button.code:has-text('{rich['code']}')")
+                        page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
+                        page.wait_for_timeout(300)
+                        wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
+                        hue, got = stage2_colours(page, theme, ".main", ".main .stile")
+                        good = (page.url.endswith("#fab-library/" + rich["code"]) and page.locator(".main .gfields dt").count() == 26 and rich["group"] in page.inner_text(".main .stiles")
+                                and page.title() == rich["code"] + " - RightPrice" and not page.errors and wide[0] <= 1 and hue)
+                        check(f"The Fab library: a code's page, its 26 values and its Fab group ({look})", good,
+                              "" if good else f"{page.url} {page.locator('.main .gfields dt').count()} values, sideways {wide}, colours {got}, console {page.errors[:3]}")
+                        page.context.close()
                     for addr, title, sel in (("groups", "Fab groups", ".main .toolbar"), ("purchase-files", "Purchase files", ".main .stiles"),
                                              ("purchase-lines", "Purchase lines", ".main .plfilters")):
+                        if not page_wanted(addr):
+                            continue
                         page = tab(theme, size)
                         open_at(page, addr, None)
                         page.wait_for_selector(sel, state="attached")       # on a phone the filters are folded behind "Filters (n)"
@@ -2263,7 +2404,11 @@ def main():
                 page.context.close()
 
             # ---------------------------------------------------------------- 2. the main paths, each in a fresh tab
-            if run_section("2"):
+            # 2. the main paths, in parts that each set up their own data (so that a run of some blocks, or a shard, can run any of
+            # them alone); the colours a print of Create cost or of the pack leaves on the page, read the same way by both
+            look = """() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor,
+                getComputedStyle(document.querySelector('.popup .pgbox > .pg')).color]"""
+            if run_section("2-create"):
                 # Create cost: the example and the rates it is on; a chart's tooltip and Escape; Print (in dark: only the cost turns light)
                 page = tab("dark")
                 open_at(page, "dashboard")
@@ -2287,8 +2432,6 @@ def main():
                 page.mouse.move(5, 5)
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
-                look = """() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor,
-                    getComputedStyle(document.querySelector('.popup .pgbox > .pg')).color]"""
                 during = page.evaluate("""() => [document.body.classList.contains('printing'), !!document.querySelector('.cost-out .print-stamp'),
                     [...document.querySelectorAll('style')].some(s => /@page \\{ margin: 14mm/.test(s.textContent))]""") + page.evaluate(look)
                 count, _, text = pdf_text(page.pdf())
@@ -2315,6 +2458,7 @@ def main():
                       and any((r["inputs"] or {}).get("Fabric code") == "Qlty-1" for r in rows))
                 page.context.close()
 
+            if run_section("2-bulk"):
                 # Bulk upload: a mill sheet, its rows, its alert and the rail's count (in dark: the pack prints light, the shell stays dark)
                 page = tab("dark")
                 open_at(page, "dashboard?new=bulk", ".popup .pgbox > .pg")
@@ -2379,6 +2523,7 @@ def main():
                 check("No error in the console in Bulk upload, Compare and the pack", not page.errors, str(page.errors[:3]))
                 page.context.close()
 
+            if run_section("2-fabric"):
                 # Right cost, in a fresh tab at its old address: a row opened in Create cost, from its page and its Negotiation tab
                 page = tab()
                 page.goto(f"{app.base}/rightcost")
@@ -2437,6 +2582,7 @@ def main():
                     check(f"Ctrl+F on {addr}: the browser's own find", page.evaluate("window.__ctrlF") is False)
                     page.context.close()
 
+            if run_section("2-supplier"):
                 # the Dashboard's mill names, and the supplier page and a Prices page on paper
                 page = tab()
                 open_at(page, "dashboard")
@@ -2468,6 +2614,7 @@ def main():
                 check("A page of the shell printed in dark colours with background graphics ticked prints on white paper (the supplier page)", white(edges), str(edges))
                 page.context.close()
 
+            if run_section("2-prices"):
                 # a rate table saved (a note, so no rate changes), prices brought in, a cotton price added with Enter
                 page = tab()
                 open_at(page, "ratecard/Quantity_Terms")
@@ -2630,6 +2777,7 @@ def main():
                       and {("Cotton 40S", month2, 352), ("Cotton 60S", month2, 430)} <= entries and not page.errors, f"{added!r} {page.errors[:3]}")
                 page.context.close()
 
+            if run_section("2-packageb"):
                 # UI package B (the cold UI reviews of 30 Nov 2026): numbers that could mislead a buyer
                 # 1. each row says whether the tool is sure of its verdict, and the default ranking keeps the unsure ones apart
                 rows_b = app.costs()
@@ -2893,6 +3041,7 @@ def main():
                       and page.locator("#trust-settings button:has-text('Save')").count() == 1 and not page.errors, f"{vals} {page.errors[:3]}")
                 page.context.close()
 
+            if run_section("2-forecast"):
                 # stage 6: a source read from its saved copy into the review table and kept; the training that follows; a yarn's
                 # forecast with its chart, months ahead and backtest; the budget view of a purchase-order fabric; our mills' prices
                 page = tab()
@@ -2963,6 +3112,7 @@ def main():
                       any(r["mill"] == "Browser Mill" for r in app.api("/api/yarn-data/prices")["rows"]) and wide <= 390 and not page.errors, f"{wide} {page.errors[:3]}")
                 page.context.close()
 
+            if run_section("2-classic"):
                 # a bookmark of the retired earlier screens
                 page = tab()
                 page.goto(f"{app.base}/classic/")
@@ -2971,6 +3121,7 @@ def main():
                       and not page.errors, page.url)
                 page.context.close()
 
+            if run_section("2-groups"):
                 # stage 2's main paths: on a purchase order's page the price popup, and from it the Fab group; on the group's page a
                 # code's price popup; the list of Fab groups searched and a group opened; Purchase files: an upload's detail, and
                 # the purchase file that came with the code loaded again from the page (it changes nothing)
@@ -3059,6 +3210,7 @@ def main():
                       with_other and rows_o == len(hx["others"]) and (hollow >= 1) == (plotted >= 1) and "Stored: " in stored_words and "in no figure" in stored_words
                       and not page.errors, f"{with_other} {rows_o}/{len(hx['others'])} hollow {hollow} plotted {plotted} {page.errors[:3]}")
                 page.context.close()
+            if run_section("2-library"):
                 # the Fab library: a code found, its page, its Fab group; a list uploaded from the page and read in the background
                 page = tab()
                 open_at(page, "fab-library", None)
@@ -3095,6 +3247,7 @@ def main():
                       via.endswith("#group/" + rich["group"]) and "Uploaded" in page.inner_text("#toast") and "1 code ·" in newest and "0 new, 0 corrected, 1 the same" in newest
                       and not page.errors, f"{via} {newest[:200]!r} {page.errors[:3]}")
                 page.context.close()
+            if run_section("2-pilot"):
                 # with no frame, stage 2's own look stays on its pages: no box round a stat's note on Pilot results (the profile's
                 # notes: section 3); and Pilot results says it is the pilot as it was run (stage 2's line, carried from the frame)
                 page = tab()
@@ -3104,6 +3257,7 @@ def main():
                 check("Stage 2's own look stays on its pages (no box round a stat's note on Pilot results); Pilot results says it is the pilot as run",
                       page.locator(".pg .stat .note").count() >= 4 and on_pilot == 0 and as_run == 1 and not page.errors, f"{on_pilot} boxed, {as_run} {page.errors[:3]}")
                 page.context.close()
+            if run_section("2-files"):
                 page = tab()
                 open_at(page, "groups", None)
                 page.wait_for_selector(".main .toolbar")
@@ -3339,6 +3493,7 @@ def main():
         traceback.print_exc()
     finally:
         run_section(None)
+        TAGS.report(check)
         if app:
             app.stop()
         if ok:

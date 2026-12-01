@@ -95,10 +95,35 @@ RIGHTPRICE_CHECK_PARTS=suite python check_server.py               # parts: suite
 RIGHTPRICE_CHECK_SHARD=1/3 python check_browser.py                # the first of three shares of the browser checks (2/3, 3/3)
 ```
 
-On GitHub (`.github/workflows/checks.yml`) six jobs run side by side, each with a throwaway PostgreSQL 16: the server in
-three (`suite`, `assistant`, and `access,move,layer`; the engine and the front end's scripts run with the last) and the
-browser checks in three shards. The job named `checks` waits for them and passes only if all six passed; it is the check
-a merge waits for. A newer push to the same branch cancels the run it replaces.
+One block or the smoke test only (named blocks, step 2): every check of `check_server.py` and `check_browser.py` is
+tagged with the blocks of [docs/BLOCKS.md](docs/BLOCKS.md) it covers (their tables `CHECK_TAGS`), and
+
+```
+RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost python check_server.py   # only those blocks' checks, and the smoke test
+RIGHTPRICE_CHECK_BLOCKS=SMOKE python check_browser.py                        # the smoke test alone
+python tools/blocks_check.py --changed                                       # the blocks this branch touches (against origin/main)
+python tools/blocks_check.py --plan                                          # what GitHub would run for it
+```
+
+The smoke test always runs: every page and every tab of the New cost popup opened once on a computer (1440 x 900) and
+an iPhone 13 (drawn, no error in the console, nothing scrolling sideways), every GET address asked once (no server
+error), the example fabric costed (Rs 181.40). A check outside any tagged part fails the run.
+
+On GitHub (`.github/workflows/checks.yml`), each with a throwaway PostgreSQL 16:
+- **A pull request that touches only FE- and BE- blocks (at most six)** runs the smoke test and those blocks' checks
+  (the suite's parts and the browser's sections tagged with them, in up to three browser shards; users and roles and the
+  AI assistant only if tagged), and for an FE- block **the screens against main**: every page's screenshot on main and
+  on the change (same data, clock and seed), listing every page outside the blocks changed that differs by more than 0.2%
+  of its pixels, with pictures (the run's artifact "screens"); a report for now, it fails nothing (one page differed
+  between two runs of the same code). About 5 minutes for most FE- blocks, 8 for BE-RightCost.
+- **Everything else runs everything, as before** (about 16 minutes): a DB- block, CHECKS, DEPLOY (`requirements.txt`),
+  DATA, TOOLS, `docs/BLOCKS.md` itself, a file in no block, more than six blocks, the label `full-checks` on the pull
+  request, every push to main, the nightly run (02:11 in India) and a run by hand. A full run is six jobs: the server in
+  three (`suite` with the engine, the map and the scripts; `assistant`; `access,move,layer`) and the browser in three shards.
+
+The job named `checks` passes only if every job that ran passed; it is the check a merge waits for. A newer push to the
+same pull request cancels the run it replaces. A failed nightly run shows red under Actions > Checks (filter by the event
+"schedule") and GitHub e-mails it to whoever last changed the schedule.
 
 ## Blocks
 
@@ -106,7 +131,8 @@ Since 1 Dec 2026 the app is mapped into named blocks: [docs/BLOCKS.md](docs/BLOC
 rules, DB-... the tables, and TOOLS, CHECKS, DEPLOY, DOCS, DATA). Ask for a change by a block's name ("FE-Fabric-Page:
 ..."); the change then touches and is checked only in that block. Every file is in exactly one block
 (`python tools/blocks_check.py`, run in GitHub's checks). An admin can see the names on the screens: user icon > Show
-block names (off at first, kept in that browser). Each block's history (what changed and why, newest first) is its note
+block names (off at first, kept in that browser). Each block lists its checks ("Check tags"), and a pull request that touches only FE- and BE-
+blocks runs only theirs and the smoke test (above, "The checks"). Each block's history (what changed and why, newest first) is its note
 in `docs/blocks/`; the scripts run by hand (TOOLS) are in `tools/`.
 
 ## Users and roles
