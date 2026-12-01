@@ -593,3 +593,54 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .selbar .clear, .selbar .ib { width: 44px; height: 44px; }
   body.selbar-on .main.listpage { padding-bottom: 60px; }
 }
+
+/* ---------- package E (30 Nov 2026): look and feel shared by every screen (phones and computers). The side panel on a
+   computer is not touched: only its colours entry is now a three-way choice (System, Light, Dark). */
+/* the message at the foot: words, an Undo where it can be undone, a close button (web/rightcost.js toast) */
+.toast { max-width: min(560px, calc(100vw - 24px)); padding: 6px 6px 6px 16px; }
+.toast .tmsg { flex: 1 1 auto; min-width: 0; line-height: 1.4; padding: 4px 0; }
+.toast .tact { flex: none; min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--cta); font-weight: 800; cursor: pointer; }
+.toast .tact:hover, .toast .tx:hover { background: rgba(255, 255, 255, .1); }
+.toast .tx { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: rgba(255, 255, 255, .72); cursor: pointer; font-size: 13px; }
+@media (pointer: coarse) { .toast .tact { min-height: 44px; } .toast .tx { width: 44px; height: 44px; } }
+/* colours: System, Light or Dark (the account's menu) */
+.flyout .themerow { margin: 0 0 1px; }
+.flyout .themelbl { display: none; }          /* a computer: the switch alone, at the height of the link it replaced */          /* the height of the link it replaced: the rows under it do not move */
+.themeseg { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--tab-bg); }
+.themeseg button { flex: 1 1 0; min-width: 0; padding: 4px 4px; border: 0; border-radius: 8px; background: none; color: var(--text2); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.themeseg button:hover { color: var(--text); }
+.themeseg button.on { background: var(--tab-on); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+/* one empty or error state (RP.kit.emptyState): an icon in a tile, a title, a line, a button, the detail folded */
+.estate { display: grid; justify-items: center; gap: 8px; max-width: 540px; margin: 0 auto; padding: 36px 16px; text-align: center; color: var(--text2); }
+.estate .eicon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: var(--hover); color: var(--muted); }
+.estate.err .eicon { color: var(--above); background: rgba(200, 68, 44, .12); }
+.estate .etitle { margin: 4px 0 0; font-size: 16px; font-weight: 700; color: var(--text); text-transform: none; letter-spacing: 0; }
+.estate .eline { margin: 0; max-width: 48ch; font-size: 13.5px; line-height: 1.5; }
+.estate > .btn { margin-top: 6px; }
+.estate .edetail { margin-top: 2px; font-size: 12.5px; max-width: 100%; }
+.estate .edetail summary { cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; font-weight: 700; color: var(--link); }
+.estate .edetail pre { margin: 6px 0 0; padding: 8px 10px; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; font-size: 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); }
+@media (pointer: coarse) { .estate .edetail summary { min-height: 44px; } }
+/* while a page comes: its shape in grey (RP.kit.skeleton, Right cost's skeletonRows) */
+.sk { display: block; margin: 6px 0; border-radius: 6px; background: var(--hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .sk { background: linear-gradient(90deg, var(--hover) 30%, var(--panel2) 50%, var(--hover) 70%); background-size: 220% 100%; animation: skshine 1.5s ease-in-out infinite; }
+}
+@keyframes skshine { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+.skelpage { pointer-events: none; user-select: none; }
+.sktiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 12px; margin-bottom: 14px; }
+.skcard { margin-bottom: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); }
+.sktiles .skcard { margin: 0; }
+.skrow { display: flex; align-items: center; gap: 16px; padding: 6px 0; border-top: 1px solid var(--border); }
+.skrow .sk { margin: 4px 0; }
+.skchart { display: flex; align-items: flex-end; gap: 10px; height: 140px; margin-top: 12px; }
+.skchart .sk { flex: 1 1 0; margin: 0; border-radius: 6px 6px 0 0; }
+.skchips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.skchips .sk { margin: 0; }
+.sklist { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--panel); }
+.sklist .skline { display: flex; gap: 14px; padding: 12px; border-top: 1px solid var(--border); }
+.sklist .skline:first-child { border-top: 0; }
+.sklist .skline .sk { margin: 0; }
+.cards.skcards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.card.skc { cursor: default; }
+.card.skc .txt { padding: 14px 14px 12px; }

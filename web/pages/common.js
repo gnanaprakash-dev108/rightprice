@@ -65,8 +65,6 @@ window.RP = (function () {
   const plural = (n, w) => `${fmt(n, 0)} ${w}${n === 1 ? "" : "s"}`;
   const blank = v => v === null || v === undefined || v === "";
 
-  // a page whose data the lapsed sign-in stopped (web/offline.js names the error SignedOut and shows the bar with Sign in)
-  const SIGNED_OUT_PAGE = "Your sign-in has ended. Use Sign in at the foot of the page to open this page again.";
   async function api(path, opts) {
     const r = await fetch(path, opts);
     if (!r.ok) {
@@ -84,8 +82,40 @@ window.RP = (function () {
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
-  // the shell's own message at the foot of the page (ok: false for something that went wrong)
-  function toast(msg, ok = true) { if (RP.shell) RP.shell.toast(msg, ok); }
+  // the shell's own message at the foot of the page (ok: false for something that went wrong; opts.undo: an Undo button)
+  function toast(msg, ok = true, opts) { if (RP.shell) RP.shell.toast(msg, ok, opts); }
+
+  /* One empty or error state for every page (package E, as Mailhub's emptyState): an icon in a tile, a title, one line,
+     one button, and the technical detail behind "Details". It keeps the class "empty" the pages already style.
+       emptyState({ icon: "inbox" | "alert" | "search", title, line, button: [label, run], detail, error }) */
+  const ES_ICON = { inbox: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>', offline: '<path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"/>' };
+  // a page whose data the lapsed sign-in stopped (web/offline.js names the error SignedOut and shows the bar with Sign in):
+  // the shared state says so, with Sign in, never "could not be loaded"
+  const signedOutState = () => emptyState({ error: true, icon: "alert", title: "Your sign-in has ended",
+    line: "Sign in again to see this page; RightPrice brings you back to it.",
+    button: ["Sign in", () => { if (window.RPOffline && RPOffline.signIn) RPOffline.signIn(); else location.reload(); }] });
+  function emptyState(o = {}) {
+    const icon = o.icon || (o.error ? "alert" : "inbox");
+    return h("div", { class: "empty estate" + (o.error ? " err" : ""), role: o.error ? "alert" : null },
+      h("div", { class: "eicon", html: svg(ES_ICON[icon] || ES_ICON.inbox, 22) }),
+      o.title ? h("h3", { class: "etitle" }, o.title) : null,
+      o.line ? h("p", { class: "eline" }, o.line) : null,
+      o.button ? h("button", { type: "button", class: "btn fill", onclick: o.button[1] }, o.button[0]) : null,
+      o.detail ? h("details", { class: "edetail" }, h("summary", {}, "Details"), h("pre", {}, String(o.detail))) : null,
+      o.extra || null);
+  }
+  /* What a page shows while it comes: its shape in grey (package E), not "Loading...". The Dashboard: tiles and a chart;
+     the other pages: a heading, a row of chips and a table. It says "Loading" to a screen reader (aria-busy). */
+  function skeleton(kind) {
+    const bar = (w, ht = 12, more = "") => h("i", { class: "sk", style: `width:${w};height:${ht}px;${more}` });
+    const tiles = n => h("div", { class: "sktiles" }, Array.from({ length: n }, (_, i) => h("div", { class: "skcard" }, bar("45%", 10), bar(["70%", "55%", "62%", "48%"][i % 4], 22, "margin-top:10px"))));
+    const rows = n => h("div", { class: "skcard" }, bar("30%", 14), Array.from({ length: n }, (_, i) => h("div", { class: "skrow" }, bar("22%", 11), bar(["38%", "30%", "44%", "26%"][i % 4], 11), bar("14%", 11))));
+    const body = kind === "dashboard"
+      ? [bar("55%", 13, "margin-bottom:14px"), tiles(4), h("div", { class: "skcard" }, bar("35%", 14), h("div", { class: "skchart" }, Array.from({ length: 9 }, (_, i) => h("i", { class: "sk", style: `height:${[46, 70, 58, 88, 64, 40, 76, 52, 66][i]}%` })))), rows(4)]
+      : [bar("60%", 13, "margin-bottom:8px"), bar("40%", 13, "margin-bottom:16px"), h("div", { class: "skchips" }, [70, 90, 60, 110].map(w => bar(w + "px", 30, "border-radius:15px"))), rows(8)];
+    return h("div", { class: "skelpage", role: "status", "aria-busy": "true", "aria-label": "Loading" }, body);
+  }
   // what this person's role may do (stage 3, web/access.js); everything while permissions are off or not yet known
   const allowed = perm => { try { return typeof can !== "function" || can(perm); } catch (e) { return true; } };
   const known = () => { try { return typeof RPA === "object" && RPA.ready ? RPA.ready : null; } catch (e) { return null; } };
@@ -222,20 +252,25 @@ window.RP = (function () {
     box.dataset.page = id;
     ctx = Object.assign({ inPopup: false }, ctx, { root: box, freshMeta: false, reload: () => show(id, arg, box, ctx) });
     hideTip();
-    fill(box, fill(root, h("p", { class: "empty" }, "Loading...")));
+    fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
+    const offline = () => navigator.onLine === false;
+    const failed = (title, e) => e && e.name === "SignedOut" ? signedOutState()
+      : emptyState({ error: true, icon: offline() ? "offline" : "alert", title,
+      line: offline() ? "You're offline. Open the page again once there is a connection." : "Try again; if it keeps happening, the detail below says why.",
+      button: ["Try again", () => ctx.reload()], detail: e && e.message ? e.message : String(e) });
     try {
       if (known()) await known();               // what this person may do is known before the page offers anything
       if (!state.meta || fresh) await loadMeta();
-    } catch (e) { if (box.rpToken === token) fill(root, h("div", { class: "notice err" }, e.name === "SignedOut" ? SIGNED_OUT_PAGE : "The rate master could not be read: " + e.message)); return; }
+    } catch (e) { if (box.rpToken === token) fill(root, failed("Prices could not be loaded", e)); return; }          // the rate master's lists (/api/meta)
     try {
       const nodes = await p.render(arg || "", ctx);
       if (box.rpToken !== token) return;
       fill(root, nodes);
       box.scrollTop = 0;
-    } catch (e) { if (box.rpToken === token) fill(root, h("div", { class: "notice err" }, e.name === "SignedOut" ? SIGNED_OUT_PAGE : "This page could not be loaded: " + e.message)); }
+    } catch (e) { if (box.rpToken === token) fill(root, failed("This page could not be loaded", e)); }
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
-    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead,
+    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton,
       cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR } };
 })();
