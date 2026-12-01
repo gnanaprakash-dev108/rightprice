@@ -1005,8 +1005,6 @@ def package_e(browser, p, app, check):
               f"{why[:4]} firm lines {firm4} {page.errors[:3]}")
         page.context.close()
     for vp in ({"width": 664, "height": 390}, {"width": 844, "height": 390}):
-        page = ctx_page(None, vp)
-        page.context.close()
         conf = {"viewport": vp, "device_scale_factor": 2, "is_mobile": True, "has_touch": True}
         ctx = browser.new_context(**conf, service_workers="block"); page = ctx.new_page(); page.errors = []
         page.on("pageerror", lambda e: page.errors.append(str(e)))
