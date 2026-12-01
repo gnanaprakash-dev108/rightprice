@@ -722,6 +722,7 @@ function body(rows) {
 }
 // the costings could not be loaded and none are kept: the shared error state with Try again (not grey rows for ever)
 function loadFailed() {
+  if (state.signedOut) return RP.kit.signedOutState();          // Azure's sign-in lapsed: say so, with Sign in (web/offline.js)
   const off = navigator.onLine === false;
   return RP.kit.emptyState({ error: true, icon: off ? "offline" : "alert", title: "The costings could not be loaded",
     line: off ? "You're offline, and no copy of the costings was kept on this device." : "Try again; if it keeps happening, the detail below says why.",
@@ -1782,7 +1783,7 @@ async function load() {
     if (!state.counts[state.cls] && state.cls !== "*") state.cls = state.counts["Purchase orders"] ? "Purchase orders" : "Fabric list";
     if (!state.frame) render();
     if (state.supplier && !d.ready) loadSupplier();
-  } catch (err) { state.loadError = err.message || String(err); if (shutOut() || !state.frame) render(); }
+  } catch (err) { state.loadError = err.message || String(err); state.signedOut = err.name === "SignedOut"; if (shutOut() || !state.frame) render(); }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
 applyTheme(); renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();
