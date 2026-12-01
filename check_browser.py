@@ -1324,7 +1324,7 @@ def package_e(browser, p, app, check):
     # before the scripts run: the boot screen's words are for a screen reader only (the line and the outline for the eye)
     page = ctx_page("iPhone 13")
     page.route("**/*.js*", slow_all)
-    page.goto(f"{app.base}/#dashboard", wait_until="commit"); page.wait_for_selector(".boot", timeout=10000)
+    page.goto(f"{app.base}/#dashboard", wait_until="commit"); page.wait_for_selector(".boot p", state="attached", timeout=10000)      # (".boot" alone: its words not parsed yet on a busy machine)
     waits["boot"] = page.evaluate("[!!document.querySelector('.boot i'), document.querySelector('.boot p').getBoundingClientRect().width > 1]")          # the words: not seen
     page.context.close()
     page = ctx_page(None, {"width": 1280, "height": 800})
@@ -2576,8 +2576,14 @@ def main():
                 page.select_option("#f-status", "In negotiation")
                 page.fill("#f-remarks", "asked for the break-up")
                 page.click(".main button.btn.fill:has-text('Save')")
+                # (the moved values already say "Last changed by buyer.b@example.com": wait for the save itself to land on the server;
+                # on GitHub's run of ff0908c the check read the server before it had)
+                for _ in range(120):
+                    now_b = app.api("/api/item-status")["items"].get(key_b) or {}
+                    if now_b.get("status") == "In negotiation":
+                        break
+                    time.sleep(0.25)
                 page.wait_for_function("k => document.querySelector('.main').textContent.includes('Last changed by buyer.b@example.com')", arg=key_b, timeout=30000)
-                now_b = app.api("/api/item-status")["items"].get(key_b) or {}
                 log_b = app.api("/api/item-status/log?key=" + urllib.parse.quote(key_b))["log"]
                 page.context.close()
                 other = tab()
@@ -2920,9 +2926,19 @@ def main():
                 page = tab()
                 open_at(page, "fab-library", None)
                 page.wait_for_selector(".main .rp-lib .uprow input[type=file]")
-                page.fill(".main .toolbar input.search", rich["code"].lower())
-                page.click(".main .toolbar button:has-text('Search')")
-                page.wait_for_selector(".main .libfound .grid tbody tr button.code")
+                # a search typed while the page is still drawing itself again (its uploads' state, on a busy runner) can be lost
+                # with the redraw (GitHub's run of ff0908c): type it again until its results show, at most three times
+                for attempt in range(3):
+                    page.fill(".main .toolbar input.search", rich["code"].lower())
+                    page.click(".main .toolbar button:has-text('Search')")
+                    try:
+                        page.wait_for_selector(".main .libfound .grid tbody tr button.code", timeout=20000 if attempt < 2 else 30000)
+                        break
+                    except Exception:
+                        print(f"   (the Fab library's search for {rich['code']}, try {attempt + 1}: no result shown; the page says: "
+                              f"{page.inner_text('.main')[:400]!r})")
+                        if attempt == 2:
+                            raise
                 page.click(f".main .libfound .grid tbody tr button.code:has-text('{rich['code']}')")
                 page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
                 page.click(f".main .acts button:has-text('Open Fab group {rich['group']}')")

@@ -53,6 +53,16 @@ and it only ever refused, so the live app starts in every case it started before
 - **Local timings** (4 CPUs, shared with other sessions' checks): check_server.py all parts 31 min (suite 26, assistant
   28, access 1.5, side by side); check_browser.py's three shards side by side about 12 min each (294 check lines, 274 names, as
   before; one renamed: the app starts on a database of its own on the test PostgreSQL, not SQLite); check_engine.py 1 s.
+- **After merging PR 49 (print costing):** its new check ("the same construction asked on another dye method names the
+  group as filed on its route") runs on PostgreSQL; check_server.py 614 lines, ALL OK (29 min); the browser shards ALL OK.
+  GitHub's first run of this branch failed in browser 2 of 3 on two races of the check, not the app: the Item tab's save
+  was read from the server before it had landed (the moved values already said "Last changed by" the same person; now
+  the check waits for the saved status on the server), and a Fab library search typed while the page drew itself again
+  showed no rows (now typed again up to three times, saying what the page showed). Locally a third race showed once, in
+  package E's boot screen (its words not parsed yet): the check now waits for them.
+- **Offline scripts** say on start which rate master they use ("no DATABASE_URL: using the rate master in the code
+  folder ..., not a database; the live data is never touched"). The review skill keeps one seeded copy of GP's data
+  (`rp_seed`) and a database per review made from it, dropped once the review is merged (GP, 1 Dec 2026).
 
 ### Print patterns costed with printing (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-print; GP's decisions)
 
