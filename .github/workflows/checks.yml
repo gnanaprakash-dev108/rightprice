@@ -1,40 +1,74 @@
-# Runs on every pull request, so nothing is merged unless the engine still matches the V1 workbook, the server still
-# gives the engine's numbers on PostgreSQL (RightPrice's only store since 1 Dec 2026), data files copied into an empty
-# database give exactly the same answers, and every page of the front end opens in a browser. It deploys nothing, and
-# never touches the live database: every job uses a throwaway PostgreSQL 16 of its own.
+# Runs on every pull request, every push to main, every night and by hand, so nothing is merged unless the engine still
+# matches the V1 workbook, the server still gives the engine's numbers on PostgreSQL (RightPrice's only store since 1 Dec
+# 2026), data files copied into an empty database give exactly the same answers, and every page of the front end opens in
+# a browser. It deploys nothing, and never touches the live database: every job uses a throwaway PostgreSQL 16 of its own.
 #
-# The checks run in six jobs side by side: the server in three (the suite, the AI assistant, and users and roles with
-# the move and the data layer; the engine and the front end's scripts with the last), and the browser checks in three
-# shards. The last job, "checks", waits for all of them and passes only if every one passed: it is the check that gates a
-# merge. Every check runs in one job; none is left out (check_server.py: RIGHTPRICE_CHECK_PARTS; check_browser.py:
-# RIGHTPRICE_CHECK_SHARD).
+# Named blocks, step 2 (GP, 1 Dec 2026): the first job, "plan", works out from docs/BLOCKS.md which blocks a pull request
+# touches (python tools/blocks_check.py --plan). If it touches only FE- and BE- blocks (at most six), only those blocks'
+# checks run, with the smoke test (every page opened once on a computer and a phone, every GET address asked once, the
+# example fabric costed) and, for an FE- block, the screens compared with main's (a report, for now). Anything else runs everything, as
+# before: a DB- block, CHECKS, DEPLOY (requirements.txt is in it), DATA, TOOLS, the map itself, a file in no block, more
+# than six blocks, the label "full-checks" on the pull request, every push to main, the nightly run and a run by hand.
+# A full run: the server in three jobs side by side (the suite, the AI assistant, and users and roles with the move and
+# the data layer; the engine, the map and the front end's scripts with the suite) and the browser checks in three shards.
+# The last job, "checks", passes only if every job that ran passed: it is the check that gates a merge. A failed nightly
+# run fails like any other: it shows red under Actions > Checks (filter: event "schedule"), and GitHub e-mails it.
 name: Checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 20 * * *"            # every night, 02:11 in India: everything, on main as it is
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# a newer push to the same branch cancels the run it replaces
+# a newer push to the same pull request cancels the run it replaces; runs on main are never cancelled
 concurrency:
-  group: checks-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  group: checks-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  plan:
+    name: which checks run
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      blocks: ${{ steps.plan.outputs.blocks }}
+      server: ${{ steps.plan.outputs.server }}
+      shards: ${{ steps.plan.outputs.shards }}
+      screens: ${{ steps.plan.outputs.screens }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                # the diff against main needs main's history
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: The blocks this change touches, and the checks that follow
+        id: plan
+        env:
+          RIGHTPRICE_EVENT: ${{ github.event_name }}
+          RIGHTPRICE_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          RIGHTPRICE_BASE: origin/${{ github.base_ref || 'main' }}
+        run: |
+          python tools/blocks_check.py --changed
+          python tools/blocks_check.py --plan
+
   server:
     # one job for each part, so that no job carries both the long suite and the long assistant run; each part sets up
     # its own data (its own data folder and database), so they need nothing from each other
     name: server postgres ${{ matrix.parts }}
+    needs: plan
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {parts: "suite"}
-          - {parts: "assistant"}
-          - {parts: "access,move,layer", engine: true}
+        include: ${{ fromJSON(needs.plan.outputs.server) }}
     services:
       postgres:                         # a throwaway PostgreSQL 16, the version of the Azure database
         image: postgres:16
@@ -50,6 +84,7 @@ jobs:
     env:
       RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@localhost:5432/postgres     # without it check_server.py fails
       RIGHTPRICE_CHECK_PARTS: ${{ matrix.parts }}
+      RIGHTPRICE_CHECK_BLOCKS: ${{ needs.plan.outputs.blocks }}                              # empty: every check
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,7 +96,7 @@ jobs:
       - name: Engine matches the V1 workbook
         if: ${{ matrix.engine }}
         run: python check_engine.py
-      - name: Every file is in exactly one block of docs/BLOCKS.md
+      - name: Every file is in exactly one block of docs/BLOCKS.md, every check tagged with its blocks
         if: ${{ matrix.engine }}
         run: python tools/blocks_check.py
       - name: Front end script parses
@@ -71,7 +106,8 @@ jobs:
         run: python check_server.py
 
   browser:
-    name: browser ${{ matrix.shard }} of 3
+    name: browser ${{ matrix.shard }}
+    needs: plan
     runs-on: ubuntu-latest
     # Playwright's own image: Chromium and the fonts it needs come installed, so nothing is fetched from apt (the runner's
     # mirrors timed out on 1 Dec 2026 and failed every run). The image's version and the pip package below are the same,
@@ -81,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false                  # each shard reports all its own failures
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     services:
       postgres:                         # the app under test keeps its data in a throwaway PostgreSQL 16, as on Azure
         image: postgres:16
@@ -93,7 +129,8 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      RIGHTPRICE_CHECK_SHARD: ${{ matrix.shard }}/3
+      RIGHTPRICE_CHECK_SHARD: ${{ matrix.shard }}
+      RIGHTPRICE_CHECK_BLOCKS: ${{ needs.plan.outputs.blocks }}
       # inside a job's container a service is reached by its name, not localhost
       RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@postgres:5432/postgres
       PIP_BREAK_SYSTEM_PACKAGES: "1"    # the image's own Python (3.12); the container is thrown away after the job
@@ -104,16 +141,70 @@ jobs:
       - name: Every page opens in a browser, light and dark and at phone width, and the main paths work (this shard's share)
         run: python3 check_browser.py
 
-  checks:                               # the required check: passes only if every job above passed
-    needs: [server, browser]
+  screens:
+    # an FE- change: every page's screenshot on main and on the change, the same data on both; the pages outside the blocks
+    # changed that look different are listed, with pictures of the differences (the artifact "screens"). REPORT ONLY for
+    # now (it never fails): on 1 Dec 2026 main against itself gave one page (a supplier's page on a phone, 1.2%) that
+    # differed between two runs; once it has been the same run after run, drop --report-only to make it gate
+    name: screens against main
+    needs: plan
+    if: ${{ needs.plan.outputs.screens == 'true' }}
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.65.2-noble
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: checks
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@postgres:5432/postgres
+      PIP_BREAK_SYSTEM_PACKAGES: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install packages (Playwright pinned to the image's version)
+        run: python3 -m pip install -r requirements.txt playwright==1.65.2
+      - name: Main's code beside the change
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git worktree add "$RUNNER_TEMP/main" "origin/${{ github.base_ref }}"
+      - name: Every page's screenshot on main and on the change; only the blocks changed may differ
+        run: python3 tools/screens_compare.py --base "$RUNNER_TEMP/main" --blocks "${{ needs.plan.outputs.blocks }}" --out screens --report-only
+      - name: Keep the screenshots and their differences
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: screens/
+          retention-days: 14
+
+  checks:                               # the required check: passes only if every job that ran passed
+    needs: [plan, server, browser, screens]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
-      - name: Every job passed
+      - name: Every job that ran passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          PLAN: ${{ needs.plan.result }}
+          SERVER: ${{ needs.server.result }}
+          BROWSER: ${{ needs.browser.result }}
+          SCREENS: ${{ needs.screens.result }}
+          SCREENS_WANTED: ${{ needs.plan.outputs.screens }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          BLOCKS: ${{ needs.plan.outputs.blocks }}
         run: |
-          echo "server jobs: ${{ needs.server.result }}"
-          echo "browser shards: ${{ needs.browser.result }}"
-          for r in $RESULTS; do [ "$r" = success ] || { echo "SOMETHING FAILED"; exit 1; }; done
+          echo "plan: $PLAN ($MODE${BLOCKS:+: $BLOCKS})"
+          echo "server jobs: $SERVER"
+          echo "browser shards: $BROWSER"
+          echo "screens: $SCREENS"
+          for r in "$PLAN" "$SERVER" "$BROWSER"; do [ "$r" = success ] || { echo "SOMETHING FAILED"; exit 1; }; done
+          if [ "$SCREENS_WANTED" = true ]; then [ "$SCREENS" = success ] || { echo "SOMETHING FAILED"; exit 1; }
+          else [ "$SCREENS" = skipped ] || { echo "SOMETHING FAILED"; exit 1; }; fi
           echo "ALL OK"

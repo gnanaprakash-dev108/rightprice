@@ -27,7 +27,10 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   patterns costed with printing), 48 (checks side by side), 42 to 47 (UI packages D and E and their follow-ups).
 - **Blocks step 3** (this branch, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
-  lists no longer being offered to an admin. Step 2 (checks tagged by block, the CI workflow) runs in parallel.
+  lists no longer being offered to an admin.
+- **Blocks step 2** (pull request 54, `claude/sleepy-dirac-dknzrp-blocks2`, merged with step 3): every check tagged with
+  its blocks; a pull request touching only FE- and BE- blocks runs only their checks and a smoke test (about 6 min instead
+  of 16). Details: [CHECKS](docs/blocks/CHECKS.md).
 
 ## Open decisions for GP
 
@@ -86,7 +89,11 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   tables and checks each block has; its table "Pages and their blocks" says which block draws a page.
 - **Touch only that block's files.** If the change needs another block too (a new figure on a page usually needs the BE
   block that works it out), say so first.
-- **Check that block:** the checks named under it in docs/BLOCKS.md, then the full checks before the merge (rule 3).
+- **Check that block:** its "Check tags" in docs/BLOCKS.md; `RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page python
+  check_browser.py` (or check_server.py) runs only that block's checks and the smoke test, and `python tools/blocks_check.py
+  --changed` / `--plan` say which blocks a branch touches and what GitHub will run (FE-/BE- only: those blocks' checks;
+  anything else: everything). The full checks still run before the merge (rule 3) and on every push to main and nightly.
+  Every new check goes in a tagged part (`CHECK_TAGS`); an untagged check fails the run.
 - **Write it down in the block's note**, `docs/blocks/<BLOCK>.md`, newest first: the date, branch or pull request, GP's
   words or decision, what changed and why, what was checked. Something that is no one block's goes in docs/HISTORY.md.
   Keep this page short: change "What is live" and "Open decisions" only.
