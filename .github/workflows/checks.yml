@@ -2,6 +2,13 @@
 # gives the engine's numbers on the files, on SQLite and on PostgreSQL, and the move from files to a database gives
 # exactly the same answers, and every page of the front end opens in a browser. It deploys nothing, and never touches
 # the live database.
+#
+# The checks run in nine jobs side by side (GP, 1 Dec 2026: about 43 minutes one after another before): the server in six
+# (the files and SQLite, and PostgreSQL, each split into the suite, the AI assistant, and users and roles with the move and
+# the data layer; the engine and the front end's scripts with the first of those), and the browser checks in three shards.
+# The last job, "checks", waits for all of them and passes only if every one passed: it is the check that gates a merge, as
+# the one job of that name did before. Every check runs in one job or more; none is left out
+# (check_server.py: RIGHTPRICE_CHECK_STORES; check_browser.py: RIGHTPRICE_CHECK_SHARD).
 name: Checks
 
 on:
@@ -11,11 +18,29 @@ on:
 permissions:
   contents: read
 
+# a newer push to the same branch cancels the run it replaces
+concurrency:
+  group: checks-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
+  server:
+    # one job for each store group and part, so that no job carries both the long suite and the long assistant run; each
+    # part sets up its own data (its own data folder and database), so they need nothing from each other
+    name: server ${{ matrix.stores }} ${{ matrix.parts }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {stores: "files,sqlite", parts: "suite"}
+          - {stores: "files,sqlite", parts: "assistant"}
+          - {stores: "files,sqlite", parts: "access,move,layer", engine: true}
+          - {stores: "postgres", parts: "suite"}
+          - {stores: "postgres", parts: "assistant"}
+          - {stores: "postgres", parts: "access,move,layer"}
     services:
-      postgres:                         # a throwaway PostgreSQL 16, the version of the Azure database
+      postgres:                         # a throwaway PostgreSQL 16, the version of the Azure database (used by the postgres jobs)
         image: postgres:16
         env:
           POSTGRES_PASSWORD: checks
@@ -28,7 +53,9 @@ jobs:
           --health-retries 20
     env:
       RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@localhost:5432/postgres
-      RIGHTPRICE_CHECK_REQUIRE_POSTGRES: "1"
+      RIGHTPRICE_CHECK_REQUIRE_POSTGRES: "1"       # a postgres job without PostgreSQL fails rather than skip it
+      RIGHTPRICE_CHECK_STORES: ${{ matrix.stores }}
+      RIGHTPRICE_CHECK_PARTS: ${{ matrix.parts }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,12 +65,53 @@ jobs:
       - name: Install packages
         run: pip install -r requirements.txt
       - name: Engine matches the V1 workbook
+        if: ${{ matrix.engine }}
         run: python check_engine.py
-      - name: Server gives the engine's numbers on files, SQLite and PostgreSQL; the move to a database changes nothing
-        run: python check_server.py
       - name: Front end script parses
+        if: ${{ matrix.engine }}
         run: for f in web/rightcost.js web/access.js web/dated.js web/purchases.js web/library.js web/pages/*.js; do node --check "$f" || exit 1; done
+      - name: Server gives the engine's numbers on these stores; the move into each database changes nothing (this job's parts)
+        run: python check_server.py
+
+  browser:
+    name: browser ${{ matrix.shard }} of 3
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false                  # each shard reports all its own failures
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      RIGHTPRICE_CHECK_SHARD: ${{ matrix.shard }}/3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install packages
+        run: pip install -r requirements.txt playwright
+      - name: Playwright's version
+        id: pw
+        run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: A browser for the screen checks (not needed by the app itself)
-        run: pip install playwright && python -m playwright install --with-deps chromium
-      - name: Every page opens in a browser, light and dark and at phone width, and the main paths work
+        run: python -m playwright install --with-deps chromium
+      - name: Every page opens in a browser, light and dark and at phone width, and the main paths work (this shard's share)
         run: python check_browser.py
+
+  checks:                               # the required check: passes only if every job above passed
+    needs: [server, browser]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "server jobs: ${{ needs.server.result }}"
+          echo "browser shards: ${{ needs.browser.result }}"
+          for r in $RESULTS; do [ "$r" = success ] || { echo "SOMETHING FAILED"; exit 1; }; done
+          echo "ALL OK"
