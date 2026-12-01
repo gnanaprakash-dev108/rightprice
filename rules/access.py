@@ -262,7 +262,7 @@ ROUTES = {
 
 # what each page reads (the addresses with a page's permission or MEMBER's), from the screens' own code: web/pages/<page>.js
 # (each page of the shell, with what it uses of web/pages/common.js and the drop-down lists every page loads first),
-# web/rightcost.js (Right cost), web/access.js (this page).
+# web/rightcost.js, web/shell-base.js and web/pages/rightcost-*.js (Right cost), web/access.js (this page).
 # check_server.py compares this with the addresses each page's code calls, both ways, and checks that each page's
 # permission opens every address on its list, so unticking another page cannot break it.
 PAGE_USES = {
