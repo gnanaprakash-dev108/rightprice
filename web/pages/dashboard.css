@@ -4,7 +4,13 @@
 .pg .stack-name small { display: block; color: var(--muted); font-size: 12px; }
 .pg .stack { display: flex; gap: 2px; height: 30px; }
 .pg .stack-seg { min-width: 2px; border-radius: 3px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.pg .stack-seg span { color: #fff; font-size: 11px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+/* a share's label: black or white, whichever reads at 4.5:1 or more on its colour (package D) */
+.pg .stack-seg span { color: inherit; font-size: 12px; font-weight: 700; }
+.pg { --g1-ink: #000; --g2-ink: #000; --g3-ink: #000; --g4-ink: #000; --g5-ink: #000; --g6-ink: #fff; --g7-ink: #fff; --g8-ink: #000; }
+:root[data-theme="dark"] .pg:not(.paper) { --g6-ink: #000; --g7-ink: #000; }
+/* panel 1: its headers stay in view while the page scrolls */
+@container (min-width: 900px) { .pg .table-wrap.tall:has(table.sticky) { overflow: visible; } }
+.pg table.sticky thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); box-shadow: 0 1px 0 var(--border); }
 .pg .stack-note { color: var(--muted); font-size: 12px; text-align: right; }
 .pg .year { width: 44px; font-weight: 600; flex: none; }
 .pg .asks { display: grid; gap: 8px; }

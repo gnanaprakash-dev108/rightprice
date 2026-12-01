@@ -22,6 +22,13 @@ window.RPPhone = (function () {
   }
   // the page's explanation, behind "About this page" on a phone; the same paragraph as before on a computer
   function about(p) { p.classList.add("about-txt"); return [button("About this page", p), p]; }
+  // a method, folded under its lead on every screen ("How this is worked out"): for the pages drawn outside web/pages/
+  function how(...kids) {
+    const d = document.createElement("details"), s = document.createElement("summary");
+    d.className = "howfold"; s.textContent = "How this is worked out"; d.append(s);
+    for (const k of kids.flat(Infinity)) if (k) d.append(typeof k === "string" ? Object.assign(document.createElement("p"), { textContent: k }) : k);
+    return d;
+  }
   // a part of a page (the filters) behind a button on a phone
   function fold(label, body) { body.classList.add("fold-body"); return [button(label, body), body]; }
 
@@ -127,5 +134,5 @@ window.RPPhone = (function () {
     const box = cell.querySelector(":scope > input.cb[type=checkbox]"); if (box && !box.disabled) box.click();
   });
 
-  return { about, fold, phone, touch, short };
+  return { about, fold, how, phone, touch, short };
 })();

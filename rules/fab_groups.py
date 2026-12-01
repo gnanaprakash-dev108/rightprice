@@ -710,7 +710,7 @@ def apart(others, p):
         if o["price"] is not None:
             by_cur.setdefault((o["currency"], o["unit"]), []).append(o["price"])
     return {"per_kg": {"lines": len(kg), "kg": round(sum(o["qty"] or 0 for o in kg), 2), "orders": len({o["po"] for o in kg}), "range": rng,
-                       "should": "no should-cost per kg yet (GP will give the logic for fabrics bought by weight)"},
+                       "should": "no should-cost per kg yet"},
             "imports": {"lines": len(imp), "in_period": len(ip), "orders": len({o["po"] for o in ip}),
                         # in the period: metres (lines in metres, yards or centimetres), the median in rupees per metre (converted
                         # on each line's month) and in each currency as ordered
@@ -896,6 +896,72 @@ def listing():
     counts["groups"] = len(rows)
     return {"groups": rows, "merged": merged, "counts": counts, "not_grouped": sorted(why.items(), key=lambda x: -x[1]),
             "min_for_range": MIN_FOR_RANGE, "period": usual}
+
+
+# ------------------------------------------------------------------ paid for similar cloth (Create cost, package D)
+SIMILAR_WIDTH = 1.0                 # inches either side of a group's widths: a costing's width is typed, a PLM width is measured
+
+
+def _yarn_count(key, typed=None, system=None):
+    """The count of a yarn of the yarn master as a Fab group writes it ('Cotton Amsler 24S' -> '24s Amsler'); a count
+    typed in Create cost (English count) in its place. None when it cannot be told."""
+    words = ""
+    yr = common.get_masters()["Yarn_Rates"]
+    y = next((r for _, r in yr.iterrows() if str(r.get("Yarn key")) == str(key)), None) if key else None
+    if y is not None:
+        blend = str(y.get("Blend") or "")
+        words = " Amsler" if "amsler" in blend.lower() else " Slub" if "slub" in blend.lower() else ""
+    if typed not in (None, ""):
+        if system not in (None, "", "English count (Ne)"):
+            return None
+        try:
+            return f"{float(typed):g}s{words}"
+        except (TypeError, ValueError):
+            return None
+    if y is None:
+        return None
+    t = tidy_count(y.get("Count"))
+    return f"{t}{words}" if t else None
+
+
+def similar(q):
+    """The Fab groups whose construction is the one being costed (Create cost's "Paid for similar cloth", read only):
+    the same content, route, weave, warp and weft counts, EPI and PPI, and a finished width within SIMILAR_WIDTH inches
+    of the group's; any finish. Each with its purchases of the last 12 months: median, lowest and highest, and the Fab
+    group price range where there are enough orders."""
+    st = need_db()
+    num = lambda k: (lambda v: round(float(v), 1) if v not in (None, "") else None)(q.get(k))
+    try:
+        epi, ppi, width = num("epi"), num("ppi"), num("width")
+    except (TypeError, ValueError):
+        raise common.Refused(400, "EPI, PPI and width are numbers")
+    want = {"content": tidy_content(q.get("content")) if q.get("content") else None,
+            "route": tidy_route(q.get("route")), "weave": tidy_weave(q.get("weave")),
+            "warp": _yarn_count(q.get("warp"), q.get("warp_count"), q.get("count_system")),
+            "weft": _yarn_count(q.get("weft"), q.get("weft_count"), q.get("count_system"))}
+    usual = period()
+    out = {"matches": [], "period": usual, "min_for_range": MIN_FOR_RANGE, "looked_for": dict(want, epi=epi, ppi=ppi, width=width)}
+    if None in (want["route"], want["weave"], want["warp"], want["weft"], epi, ppi, width):
+        return out
+    low = lambda v: str(v or "").strip().lower()
+    with st.tx() as c:
+        groups = dp.groups(c)
+        hits = [gid for gid, g in groups.items() if g["merged_into"] is None
+                and low(g["route"]) == low(want["route"]) and low(g["weave"]) == low(want["weave"])
+                and low(g["warp"]) == low(want["warp"]) and low(g["weft"]) == low(want["weft"])
+                and (want["content"] is None or low(g["content"]) == low(want["content"]))
+                and g["epi"] is not None and abs(float(g["epi"]) - epi) < 0.05 and g["ppi"] is not None and abs(float(g["ppi"]) - ppi) < 0.05
+                and g["width_in"] is not None and float(g["width_in"]) - SIMILAR_WIDTH <= width <= float(g["width_to"] or g["width_in"]) + SIMILAR_WIDTH]
+        members = {gid: [x for x in groups if final(groups, x) == gid] for gid in hits}
+        prices = dp.prices_of_groups_dated(c, [x for m in members.values() for x in m], usual["from"], usual["to"])
+    for gid in hits:
+        lines = [p for x in members[gid] for p in prices.get(x, [])]
+        r = price_range(lines)
+        g = groups[gid]
+        out["matches"].append({"code": g["code"], "name": g["name"], "finish": g["finish"], **{k: r.get(k) for k in
+                               ("median", "n", "orders", "low", "high", "enough", "lower", "upper", "lo", "hi")}})
+    out["matches"].sort(key=lambda m: (-(m["n"] or 0), m["code"]))
+    return out
 
 
 def differences(a, b):

@@ -408,7 +408,7 @@ def costs_download(payload: dict = None):
             ("weave", "Weave"), ("finish", "Finish"), ("warp", "Warp yarn"), ("weft", "Weft yarn"), ("epi", "EPI"), ("ppi", "PPI"),
             ("width", "Finished width (in)"), ("should", "Should-cost Rs/m"), ("price", "Price paid (purchase orders) or quoted (fabric list) Rs/m"),
             ("gap", "Above should-cost Rs/m"), ("gap_pct", "Above should-cost %"), ("metres", "Metres"),
-            ("excess", "Above should-cost Rs (gap x metres; minus = below)"), ("band", "Against the usual range"),
+            ("excess", "Above should-cost Rs (gap x metres; minus = below)"), ("band", "Verdict: against the range against should-cost"),
             ("placeholders", "Placeholder rates used"), ("trust_label", "Is the tool sure"), ("rates_of", "Rates of"), ("status", "Status"), ("remarks", "Remarks")]
     df = pd.DataFrame([{h: r.get(k) for k, h in cols} for r in pick], columns=[h for _, h in cols])
     buf = io.BytesIO()

@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const { h, fill, getJSON, postJSON, toast, can } = RP.kit;
-  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Method: the corrected method of the V1 workbook; price basis ex-mill, so freight is left out.",
+  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Prices are ex-mill, so freight is left out; the arithmetic is that of the first costing workbook, corrected.",
     ["Settings", "Mill_Tier", "Order_Slab", "Supplier_Benchmarks"]);
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const when = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -37,5 +37,9 @@
     try { draw(await getJSON("/api/app-settings")); } catch (e) { fill(box, h("div", { class: "notice err" }, "The Right cost settings could not be read: " + e.message)); }
     return box;
   }
-  RP.page("settings", { title: "Calculation settings", section: "Prices" }, async want => [...await page(want), await trustCard()]);
+  // Create cost checks (weave merge suggestions, Create cost's limits): its own page, for an admin or a rates editor
+  const more = () => can("do:edit_rates") ? h("div", { class: "card cc-link" }, h("h2", {}, "Create cost checks"),
+    h("p", { class: "sub", style: "margin:4px 0 8px" }, "Weave names that look alike (merge or keep separate), and the range each figure typed in Create cost may take."),
+    h("a", { class: "btn", href: "#cost-checks" }, "Open Create cost checks")) : null;
+  RP.page("settings", { title: "Calculation settings", section: "Prices" }, async want => [...await page(want), await trustCard(), more()].filter(Boolean));
 })();
