@@ -92,7 +92,9 @@ function profileExtras() {
   // under the user icon: the role, and the admin page for those who may see it
   const me = RPA.me; if (!me) return [];
   return [me.permissions_on && me.role ? h("div", { class: "note" }, "Role: " + me.role + (me.from_setting ? " (from the app setting)" : "")) : null,
-    can("page:users") ? h("button", { type: "button", class: "lnk", onclick: () => go("#users") }, "Users and roles") : null];
+    can("page:users") ? h("button", { type: "button", class: "lnk", onclick: () => go("#users") }, "Users and roles") : null,
+    // admins: "Show block names" (web/pages/blocks.js, docs/BLOCKS.md)
+    window.RP_BLOCKS ? RP_BLOCKS.menuEntry(() => openFly("profile", null, false, true)) : null];
 }
 
 // ------------------------------------------------------------------ the admin page
