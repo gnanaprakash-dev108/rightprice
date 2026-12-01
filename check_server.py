@@ -88,6 +88,30 @@ def main():
         check("Page asks the browser for the current script, not a stored copy",
               "rightcost.js?v=" in home.text and "pages/common.js?v=" in home.text and home.headers["cache-control"] == "no-cache"
               and c.get("/rightcost.js").headers["cache-control"] == "no-cache" and c.get("/pages/cost.js").headers["cache-control"] == "no-cache")
+        # an /api/ address opened as a page (typed, a kept tab, Azure's sign-in sending the person back to it) goes to the
+        # app, never raw JSON; the app's own requests, tools, ?raw=1, downloads and errors keep their answer
+        nav = {"Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document", "Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+        to_app = c.get("/api/store", headers=nav, follow_redirects=False)
+        old_nav = c.get("/api/store", headers={"Accept": "text/html,*/*"}, follow_redirects=False)        # a browser with no Sec-Fetch headers
+        check("An /api/ address opened as a page goes to the app (303 to /), never raw JSON",
+              to_app.status_code == 303 and to_app.headers["location"] == "/" and to_app.content == b""
+              and old_nav.status_code == 303 and old_nav.headers["location"] == "/",
+              f"{to_app.status_code} {old_nav.status_code}")
+        own = [c.get("/api/store", headers={"Sec-Fetch-Mode": m, "Sec-Fetch-Dest": "empty", "Accept": "*/*"}, follow_redirects=False) for m in ("cors", "same-origin")]
+        xhr = c.get("/api/store", headers={"Accept": "text/html", "X-Requested-With": "XMLHttpRequest"}, follow_redirects=False)
+        raw = c.get("/api/store?raw=1", headers=nav, follow_redirects=False)
+        check("The app's own requests, XHR, tools and ?raw=1 still get the JSON answer",
+              all(r_.status_code == 200 and "store" in r_.json() for r_ in own + [xhr, raw, c.get("/api/store")]))
+        dl_nav = [c.get(p_, headers=nav, follow_redirects=False) for p_ in ("/api/template", "/api/costsheet/template")]
+        dl_link = c.get("/api/template", headers=dict(nav, **{"Sec-Fetch-Dest": "empty"}), follow_redirects=False)       # <a download>
+        check("Downloads opened as a page (the Excel links) are not redirected",
+              all(r_.status_code == 200 and r_.content[:2] == b"PK" for r_ in dl_nav + [dl_link]))
+        miss = c.get("/api/table/Nope", headers=nav, follow_redirects=False)
+        check("An error opened as a page keeps its answer (not hidden by a redirect)", miss.status_code == 404)
+        check("POST and /.auth are untouched by the page rule",
+              c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=nav, follow_redirects=False).status_code == 200
+              and c.get("/.auth/me", headers=nav, follow_redirects=False).status_code != 303
+              and c.get("/mcp/health", headers=nav, follow_redirects=False).status_code != 303)
         tpl = c.get("/api/template").content
         b = c.post("/api/bulk", files={"file": ("t.xlsx", io.BytesIO(tpl))}).json()
         cols = b["results"]["columns"]
