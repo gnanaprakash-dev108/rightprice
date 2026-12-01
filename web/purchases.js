@@ -109,25 +109,33 @@
         });
         s.append(g);
       }
+      fill(box, legend, s);          // drawn first, so the labels below are measured as they are set, not guessed
       // labels of the lines, on the right, inside the plot; kept apart if two are close
       let lastY = -99; const taken = [];
+      const wide = (t, words, per) => { let w = 0; try { w = t.getComputedTextLength(); } catch (e) { w = 0; } return w > 0 ? w : words.length * per; };
+      // how far a label reaches above and below its baseline, as drawn (or a 12 px font's, before it is drawn)
+      const tall = t => { try { const b = t.getBBox(), y = Number(t.getAttribute("y")); if (b.height > 0) return [y - b.y, b.y + b.height - y]; } catch (e) { /* not drawn yet */ } return [12, 4]; };
       for (const k of (o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
         let y = Y(k.y) - 5; if (y - lastY < 16) y = lastY + 16; lastY = y;          // 16 px apart: two lines close together never print over each other
-        const words = `${k.label} ${n2(k.y)}`;
-        s.append(el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, words));
-        taken.push({ x0: W - m.r - 8 - words.length * 6.6, x1: W - m.r, y0: y - 12, y1: y + 3 });
+        const words = `${k.label} ${n2(k.y)}`, t = el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, words);
+        s.append(t);
+        const [up, down] = tall(t);
+        taken.push({ x0: W - m.r - 4 - wide(t, words, 6.6) - 4, x1: W - m.r, y0: y - up - 1, y1: y + down + 1 });
       }
-      // how many purchases a pile holds: over the pile, inside the plot, never on a line's label (moved under the pile, or left of it)
-      const clash = b => taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0);
+      // how many purchases a pile holds: over the pile, inside the plot, never on a line's label nor on another count (moved
+      // under the pile, beside it, or further off; where every place is taken, the one that covers least)
+      const cover = b => taken.reduce((a, t) => a + Math.max(0, Math.min(b.x1, t.x1) - Math.max(b.x0, t.x0)) * Math.max(0, Math.min(b.y1, t.y1) - Math.max(b.y0, t.y0)), 0);
       for (const q of piles) if (q.n > 1) {
-        const words = "×" + q.n, w = words.length * 7 + 2;
-        const at = (cx, cy) => { const x = Math.max(m.l + w / 2 + 2, Math.min(W - m.r - w / 2 - 2, cx)); return { x, y: cy, x0: x - w / 2, x1: x + w / 2, y0: cy - 11, y1: cy + 2 }; };
-        const tries = [at(q.cx, q.cy - 9), at(q.cx, q.cy + 19), at(q.cx - w / 2 - 9, q.cy + 4)];
-        const b = tries.find(t => !clash(t) && t.y0 >= m.t - 4 && t.y1 <= H - m.b) || tries[0];
+        const words = "×" + q.n, t = el("text", { x: q.cx, y: q.cy - 9, class: "pcount", "text-anchor": "middle" }, words);
+        s.append(t);
+        const w = wide(t, words, 7) + 4, [up, down] = tall(t);
+        const at = (cx, cy) => { const x = Math.max(m.l + w / 2 + 2, Math.min(W - m.r - w / 2 - 2, cx)); return { x, y: cy, x0: x - w / 2, x1: x + w / 2, y0: cy - up - 1, y1: cy + down + 1 }; };
+        const tries = [at(q.cx, q.cy - 9), at(q.cx, q.cy + 19), at(q.cx - w / 2 - 9, q.cy + 4), at(q.cx + w / 2 + 9, q.cy + 4), at(q.cx, q.cy - 23), at(q.cx, q.cy + 33),
+          at(q.cx - w / 2 - 9, q.cy - 12), at(q.cx - w / 2 - 9, q.cy + 20)].filter(b => b.y0 >= m.t - 4 && b.y1 <= H - m.b);
+        const b = tries.find(b => !cover(b)) || tries.sort((a, c) => cover(a) - cover(c))[0] || at(q.cx, q.cy - 9);
         taken.push(b);
-        s.append(el("text", { x: b.x, y: b.y, class: "pcount", "text-anchor": "middle" }, words));
+        t.setAttribute("x", b.x); t.setAttribute("y", b.y);
       }
-      fill(box, legend, s);
     };
     box.redraw = draw;
     requestAnimationFrame(draw);

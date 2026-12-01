@@ -134,6 +134,9 @@ const ICONS = {
   pdf: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 13h6M9 17h4"/>',
   comment: '<path d="M4 5h16v11H9l-5 4z"/>',
   open: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
+  user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  alert: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+  inbox: '<path d="M4 13 6.5 5h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
 };
 const svg = (name, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[name] || ""}</svg>`;
 
@@ -193,24 +196,98 @@ const val = (r, id) => {
   if (col && col.value) return col.value(r);
   return r[id];
 };
-function toast(msg, ok = true) {
-  const t = $("#toast"); fill(t, ok ? h("span", { class: "ok" }, "✓") : null, msg); t.hidden = false;
-  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3000);
+/* One toast at a time (package E, as Mailhub's): it stays about 10 seconds, waits while a finger or the pointer is on it
+   or it has the focus, has a close button, and an Undo where the change can be undone: toast(msg, ok, { undo, label }).
+   It is a polite status line (role="status"), never in the way of the page's own buttons. */
+const TOAST_MS = 10000;
+function toast(msg, ok = true, opts = {}) {
+  const t = $("#toast");
+  const shut = () => { clearTimeout(toast.t); toast.left = 0; t.hidden = true; };
+  fill(t, ok ? h("span", { class: "ok" }, "✓") : null, h("span", { class: "tmsg" }, msg),
+    opts.undo ? h("button", { type: "button", class: "tact", onclick: async () => { shut(); try { await opts.undo(); } catch (e) { toast(e.message || String(e), false); } } }, opts.label || "Undo") : null,
+    h("button", { type: "button", class: "tx", "aria-label": "Close the message", onclick: shut }, "\u2715"));
+  t.classList.toggle("withact", !!opts.undo);
+  t.hidden = false; toast.left = TOAST_MS; toastRun();
+  if (!toast.bound) {
+    toast.bound = true;
+    const hold = () => { if (toast.left > 0 && toast.t) { clearTimeout(toast.t); toast.t = null; toast.left = Math.max(1500, toast.left - (Date.now() - toast.from)); } };
+    const go = () => { if (!t.hidden && !toast.t && toast.left > 0 && !t.matches(":hover") && !t.contains(document.activeElement)) toastRun(); };
+    for (const ev of ["pointerenter", "pointerdown", "touchstart", "focusin"]) t.addEventListener(ev, hold, { passive: true });
+    for (const ev of ["pointerleave", "touchend", "touchcancel", "focusout"]) t.addEventListener(ev, () => setTimeout(go, 0), { passive: true });
+  }
 }
+function toastRun() { const t = $("#toast"); clearTimeout(toast.t); toast.from = Date.now(); toast.t = setTimeout(() => { toast.t = null; toast.left = 0; t.hidden = true; }, toast.left); }
 const tip = $("#tip");
+const NO_HOVER = matchMedia("(hover: none)");          // a touch screen: no tooltips (a tapped button's would stay over a sheet)
 function tipOn(el, text) {
   el.setAttribute("aria-label", text);
-  el.addEventListener("mouseenter", () => { tip.textContent = text; tip.hidden = false; const r = el.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (r.bottom + 6) + "px"; });
+  el.addEventListener("mouseenter", () => { if (NO_HOVER.matches) return; tip.textContent = text; tip.hidden = false; const r = el.getBoundingClientRect(); tip.style.left = Math.min(r.left, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (r.bottom + 6) + "px"; });
   el.addEventListener("mouseleave", () => { tip.hidden = true; });
-  el.addEventListener("focus", () => el.dispatchEvent(new Event("mouseenter")));
+  el.addEventListener("focus", () => { if (!NO_HOVER.matches) el.dispatchEvent(new Event("mouseenter")); });
   el.addEventListener("blur", () => { tip.hidden = true; });
   return el;
 }
 const ib = (icon, label, onclick, extra = {}) => ibIcon(icon, label, onclick, extra);
 const ibIcon = (icon, label, onclick, extra = {}) => tipOn(h("button", Object.assign({ type: "button", class: "ib", onclick, html: svg(icon) }, extra)), label);      // tipOn names it (aria-label); on a touch screen a fabric's page adds its words (.lbl2)
-function closeLayers(going) { const sheet = !$("#flyout").hidden && sheetStep(); document.querySelectorAll(".menu, .scrim, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); if (sheet && !going) history.back(); }
+function closeLayers(going) { const sheet = (!$("#flyout").hidden || !!liveSheet) && sheetStep(); sheetGone(); document.querySelectorAll(".menu, .scrim, .side, .colpanel, .bsheet").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true; tip.hidden = true; railActive(); if (sheet && !going) history.back(); }
+/* ------------------------------------------------------------------ bottom sheets (package E, phones only)
+   On a phone the side panel's menus (Prices, Settings and account), Right cost's Sort and filter and every ⋮ menu open as
+   one kind of sheet from the bottom edge (Mailhub's): a handle, a title, a 44 px ×, rows of 52 px or more, at most 90% of
+   the screen high with its own scroll, the page beneath dimmed and held still. A tap beside it is decided by where the
+   finger is (the pointerdown below); Back closes only the sheet (it is a step in the history, package C); a page picked in
+   it takes the sheet's step. On a computer none of this applies: the menus and the side panel are as they were. */
+let liveSheet = null;          // { el, shut, from }: the sheet open now (one at a time)
+function sheetOpened(el, shut) {
+  if (liveSheet && liveSheet.el !== el) { const old = liveSheet; liveSheet = null; old.shut(); }
+  const fresh = !liveSheet;
+  liveSheet = { el, shut, from: liveSheet ? liveSheet.from : document.activeElement };
+  document.documentElement.classList.add("sheet-open");
+  if (!el.getAttribute("role")) el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  if (!el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby")) { const t = el.querySelector(".ttl, .bshead h2, .hd"); if (t) el.setAttribute("aria-label", t.textContent.trim()); }
+  if (fresh || !el.contains(document.activeElement)) { const x = el.querySelector(".flyx, .bsx, .hd .ib, button"); if (x) try { x.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+  if (!sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
+}
+// the focus stays in the open sheet (Tab and Shift+Tab go round it)
+addEventListener("keydown", e => {
+  if (e.key !== "Tab" || !liveSheet) return;
+  const f = [...liveSheet.el.querySelectorAll("button, select, input, textarea, a[href], [tabindex]:not([tabindex='-1'])")].filter(x => !x.disabled && x.getClientRects().length);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (!liveSheet.el.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}, true);
+// the sheet's state is let go (the element is left to the caller); the focus goes back to what opened it
+function sheetGone() {
+  const s = liveSheet; liveSheet = null; document.documentElement.classList.remove("sheet-open");
+  if (s && s.from && s.from.isConnected && s.from.focus && !s.from.closest(".bsheet, #flyout")) { try { s.from.focus({ preventScroll: true }); } catch (e) { /* not focusable */ } }
+  return s;
+}
+// close the sheet open now: × , a tap beside it, Escape, a choice made in it (back: give its history step back)
+// (a promise that is kept once Back has given the step back, so what the choice does next lands after it)
+function shutSheet(back = true) {
+  const s = sheetGone(); if (s) s.shut();
+  if (!(s && back && sheetStep())) return Promise.resolve();
+  return new Promise(done => { const f = () => { removeEventListener("popstate", f); clearTimeout(t); done(); }; const t = setTimeout(f, 500); addEventListener("popstate", f); history.back(); });
+}
+// a sheet of its own (Sort and filter, a ⋮ menu): handle, title and ×, a body that scrolls, an optional foot
+function bottomSheet(title, body, foot, cls) {
+  const el = h("div", { class: "bsheet" + (cls ? " " + cls : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
+    h("div", { class: "bshandle", "aria-hidden": "true" }),
+    h("div", { class: "bshead" }, h("h2", {}, title), h("button", { type: "button", class: "bsx", "aria-label": "Close", onclick: () => shutSheet(), html: svg("x") })),
+    h("div", { class: "bsbody" }, body), foot ? h("div", { class: "bsfoot" }, foot) : null);
+  document.body.append(el);
+  sheetOpened(el, () => el.remove());
+  return el;
+}
 function menu(anchor, items, opts = {}) {
   document.querySelectorAll(".menu").forEach(e => e.remove());
+  if (phone()) {
+    // a phone: the menu is a bottom sheet, its title the button's name; a choice closes it (its step given back) first
+    const rows = items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, "aria-current": it.on ? "true" : null, onclick: () => { shutSheet().then(() => it.run()); } }, it.label, it.on ? h("span", { class: "mon", "aria-hidden": "true" }, "\u2713") : null));
+    return bottomSheet(opts.title || anchor.getAttribute("aria-label") || anchor.textContent.trim() || "Menu", h("div", { class: "menu msheet", role: "menu" }, rows));
+  }
   const m = h("div", { class: "menu", role: "menu" }, items.map(it => it === "-" ? h("hr") : it.head ? h("div", { class: "mh" }, it.head) : h("button", { type: "button", role: "menuitem", class: it.on ? "on" : null, onclick: () => { m.remove(); it.run(); } }, it.label)));
   document.body.append(m);
   const r = anchor.getBoundingClientRect();
@@ -331,13 +408,24 @@ function railActive(id) {
   // a page says which item it is under (RP_PAGES' rail: Purchases for the purchase history); Users and roles lights none: it is the account's
   const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
   const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
-  document.querySelectorAll(".rail .item").forEach(b => b.classList.toggle("active", b.dataset.id === now));
+  // on a phone New cost's popup leaves the bar in view, its tab marked (package E)
+  const popupOpen = onPhone() && !!document.querySelector(".scrim[data-popup]");
+  document.querySelectorAll(".rail .item").forEach(b => { const on = popupOpen ? b.dataset.id === "new" : b.dataset.id === now; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
   // Users and roles (the account's page) lights the account's entry on a computer too (package D)
-  const av = $("#avatar"); if (av) av.classList.toggle("here", (onPhone() && (now === null || now === "profile")) || (!id && first === "users"));
+  const av = $("#avatar"); if (av) av.classList.toggle("here", (onPhone() && (now === null || now === "profile")) || (!id && first === "users" && !onPhone()));
+  // the phone's bottom bar (package E): the Account tab stands for the account's pages and its sheet, and for a page whose
+  // own item is not on the bar
+  const acct = $('.rail .item[data-id="account"]');
+  if (acct && !popupOpen) { const lit = $(".rail .item.active"), on = onPhone() && (now === null || now === "profile" || (!!lit && lit !== acct && !lit.offsetParent));
+    acct.classList.toggle("active", on); if (on) { acct.setAttribute("aria-current", "page"); if (lit && lit !== acct) { lit.classList.remove("active"); lit.removeAttribute("aria-current"); } } else acct.removeAttribute("aria-current"); }
 }
 function renderRail() {
-  const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, hidden: it.fly && !CONFIG.flyouts[it.fly].groups.length ? true : null, onclick: e => {
+  const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, hidden: it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length ? true : null, onclick: e => {
+    if (it.hash && onPhone() && (railStep() || sheetStep())) {
+      // the page picked takes the open panel's (or sheet's) step in the history, so Back returns to the page before it
+      closeLayers(true); railOpen(false); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
+    }
     if (it.hash) { closeLayers(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
     else openFly(it.fly, e.currentTarget);
   }, onmouseenter: it.fly ? e => openFly(it.fly, e.currentTarget, true) : null,
@@ -345,9 +433,17 @@ function renderRail() {
     h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.label),
     it.fly ? null : h("span", { class: "rtip", "aria-hidden": "true" }, it.label)));
   // the panel floats beside the page: folded it shows icons, the arrow opens it to icons with their names
-  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); railOpen(open); },
+  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); if (onPhone()) { if (open) { railOpen(true); if (!railStep()) history.pushState({ rpRail: 1 }, "", location.href); } else foldRail(); } else railOpen(open); },
     html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' });
-  fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, CONFIG.rail.map(item)),
+  /* on a phone the panel is a bar of tabs at the bottom (package E, GP's choice of 30 Nov 2026, as in Mailhub): Home, Right
+     cost, New cost, Prices and Account (its sheet also holds the purchase history). The two phone-only tabs are never shown
+     on a computer (web/phone.css), so the side panel there is as it was. */
+  const phoneTab = (id, icon, label, onclick, cls) => h("button", { type: "button", class: "item ponly" + (cls ? " " + cls : ""), "data-id": id, "aria-label": label, onclick },
+    h("span", { class: "ico", html: svg(icon) }), h("span", { class: "lbl" }, label === "Settings and account" ? "Account" : label));
+  const items = CONFIG.rail.map(item);
+  items.splice(Math.min(2, items.length), 0, phoneTab("new", "plus", "New cost", () => { closeLayers(true); openPopup("cost"); }, "pnew"));
+  items.push(phoneTab("account", "user", "Settings and account", e => openFly("profile", e.currentTarget)));
+  fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, items),
     h("div", { class: "grp bottom" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Settings and account", onclick: e => openFly("profile", e.currentTarget) }, state.me.initials),
       h("button", { type: "button", class: "lbl racct", tabindex: "-1", "aria-hidden": "true", onclick: () => $("#avatar").click() }, "Settings and account")));
   railOpen(store.get("railOpen", false) && !onPhone());        // on a phone it starts folded: open, it lies over the page
@@ -366,23 +462,34 @@ const under = (el, e) => { if (!el || el.hidden) return false; const b = el.getB
   return b.width > 0 && b.height > 0 && e.clientX >= b.left && e.clientX < b.right && e.clientY >= b.top && e.clientY < b.bottom; };
 document.addEventListener("pointerdown", e => {
   if (!onPhone()) return;
+  // a sheet of its own (Sort and filter, a ⋮ menu): a touch outside its box closes it, and only that
+  if (liveSheet && liveSheet.el !== $("#flyout")) { if (under(liveSheet.el, e)) return; swallowTap = Date.now() + 800; shutSheet(); return; }
   const fly = $("#flyout"), onFly = under(fly, e);
-  if (!onFly && under($("#rail"), e)) return;
+  if (!onFly && under($("#rail"), e)) { swallowTap = 0; return; }          // a new tap on the panel: its click is its own
   const flyOpen = !fly.hidden && !onFly, railIsOpen = document.body.classList.contains("rail-open") && !onFly;
   if (!flyOpen && !railIsOpen) return;
   swallowTap = Date.now() + 800;
-  if (railIsOpen) railOpen(false);
   if (flyOpen) closeSheet();
+  if (railIsOpen) foldRail();
 }, true);
 document.addEventListener("click", e => {
   if (!swallowTap) return;
   const late = Date.now() > swallowTap; swallowTap = 0;
-  if (!late && !$("#rail").contains(e.target)) { e.preventDefault(); e.stopPropagation(); }
+  // the click of a tap beside the sheet is swallowed even where Chromium moves it onto a nearby item of the panel
+  // (touch adjustment), which would open its sheet again; a tap on the panel itself cleared swallowTap above
+  if (!late) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 // a sheet (the side panel's menu on a phone) is a step in the history: Back closes it, and closing it gives the step back
 const sheetStep = () => !!(history.state && history.state.rpSheet);
-function closeSheet() { const fly = $("#flyout"); if (fly.hidden) return; fly.hidden = true; railActive(); if (sheetStep()) history.back(); }
-addEventListener("popstate", e => { if (!(e.state && e.state.rpSheet) && !$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); } });
+// on a phone the open side panel is a step in the history too (cold review of 9c19945): Back folds it and stays on the page
+const railStep = () => !!(history.state && history.state.rpRail);
+function foldRail() { railOpen(false); if (onPhone() && railStep() && !sheetStep()) history.back(); }
+function closeSheet() { const fly = $("#flyout"); if (fly.hidden) return; if (liveSheet && liveSheet.el === fly) return shutSheet(); fly.hidden = true; railActive(); if (sheetStep()) history.back(); }
+addEventListener("popstate", e => {
+  if (e.state && e.state.rpSheet) return;
+  if (liveSheet) return shutSheet(false);          // Back: the sheet closes, the page stays
+  if (!$("#flyout").hidden && onPhone()) { $("#flyout").hidden = true; railActive(); }
+});
 function go(href) {
   const sheet = !$("#flyout").hidden && sheetStep();
   closeLayers(true);
@@ -411,10 +518,10 @@ function openFly(name, anchor, hover, keep) {
       kids.push(h("button", { type: "button", class: "lnk", "aria-pressed": String(showUnused), onclick: () => { store.set("showUnused", !showUnused); openFly("prices", anchor, false, true); } }, showUnused ? "Hide unused setup lists" : "Show unused setup lists"));
   }
   else if (name === "profile") {
-    const dark = document.documentElement.dataset.theme === "dark";
-    kids.push(h("div", { class: "ttl" }, h("span", {}, state.me.name)), state.me.email ? h("div", { class: "note" }, state.me.email) : null,
+    const named = state.me.name && state.me.name !== "Signed-in user";
+    kids.push(h("div", { class: "ttl" }, h("span", {}, onPhone() ? "Account" : state.me.name)), onPhone() && named ? h("div", { class: "note" }, state.me.name) : null, state.me.email ? h("div", { class: "note" }, state.me.email) : null,
       h("div", { class: "g" }, "Settings"),
-      h("button", { type: "button", class: "lnk", onclick: () => { toggleTheme(); openFly("profile", null, false, true); } }, dark ? "Light colours" : "Dark colours"),
+      h("div", { class: "themerow" }, h("span", { class: "themelbl", id: "themelbl" }, "Colours"), themePicker(() => openFly("profile", null, false, true))),
       can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
       canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines") ? h("div", { class: "g" }, "Purchase history") : null,      // stage 2: web/purchases.js (also the rail's Purchases)
       // in the order of the rail's Purchases menu (package D)
@@ -425,10 +532,11 @@ function openFly(name, anchor, hover, keep) {
       h("button", { type: "button", class: "lnk", "data-logout": "", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
   }
   // on a phone the menu is a sheet with its own close button, and a step in the history (Back closes it)
-  if (onPhone()) kids.unshift(h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
+  if (onPhone()) kids.unshift(h("div", { class: "bshandle", "aria-hidden": "true" }), h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
   const wasOpen = !fly.hidden;
   fill(fly, ...kids); fly.hidden = false;
-  if (onPhone() && !wasOpen && !sheetStep()) history.pushState({ rpSheet: 1 }, "", location.href);
+  if (onPhone()) { fly.scrollTop = wasOpen ? fly.scrollTop : 0; fly.removeAttribute("aria-label"); sheetOpened(fly, () => { fly.hidden = true; railActive(); }); }
+  else { fly.removeAttribute("role"); fly.removeAttribute("aria-modal"); fly.removeAttribute("aria-label"); }
   if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
   openFly.hover = !!hover;
 }
@@ -445,7 +553,7 @@ function route() {
   if (want && !open) openPopup(want, undefined, true);
   else if (!want && open) { open.remove(); load(); }
   else if (want && open && open.dataset.tab !== want) open.switchTo(want, true);
-  if (route.page === hsh && (want || open)) return;            // only the popup changed
+  if (route.page === hsh && (want || open)) { railActive(); return; }            // only the popup changed
   route.page = hsh;
   if (onPhone()) railOpen(false);          // a page picked on a phone: the panel folds away from over it
   const [id, ...rest] = hsh.split("/");
@@ -461,6 +569,7 @@ function route() {
   else if (id !== "rightcost" && id !== "item" && !state.supplier && !state.users && !state.page) { state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard"); }
   $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.library && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");
   railActive(); render();
+  if (id !== "rightcost") scrollTo(0, 0);          // a page opened (a fabric, a supplier...) starts at its top, wherever the list was
   if (state.supplier) loadSupplier();
   if (state.users) loadUsers();
   if (state.page) RP_PAGES[state.page.id].enter(state.page);
@@ -538,7 +647,14 @@ function setSort(k) {
 function flipSort() { const st = sortState(); st.dir = st.dir === "asc" ? "desc" : "asc"; if (state.tab === "suppliers") render(); else rerunWithSkeleton(); }
 const filtersOn = () => Object.keys(state.filters).filter(k => k !== "_codes").length > 0 || state.costedOnly;
 const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })),
-  state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null].filter(Boolean), { right: true });
+  state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
+  // a phone's rows: compact (three lines, Mailhub-like) or detailed (the cards as they were); kept in this browser
+  // a phone's one control for how the rows look (package E): compact rows, the detailed cards, or the table
+  ...(phone() && state.tab === "items" ? ["-", { head: "Rows" }, { label: "Compact", on: state.view === "card" && density() === "compact", run: () => { store.set("density", "compact"); setView("card"); } },
+    { label: "Detailed", on: state.view === "card" && density() === "detailed", run: () => { store.set("density", "detailed"); setView("card"); } },
+    { label: "Table", on: state.view === "list", run: () => setView("list") }] : [])].filter(Boolean), { right: true, title: "More" });
+/* a phone's Right cost rows (package E): "compact" (default) or "detailed" (package A's cards), per browser */
+const density = () => { const d = store.get("density", "compact"); return d === "detailed" ? "detailed" : "compact"; };
 function toolbar(rows) {
   const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
   const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
@@ -564,7 +680,7 @@ function toolbar(rows) {
     ib("search", "Search: code, description or supplier contains", () => runSearch("like"), { class: "ib" + (s.mode === "like" ? " on" : "") }),
     ib("exact", "Exact search: the fabric code matches exactly", () => runSearch("exact"), { class: "ib" + (s.mode === "exact" ? " on" : "") }),
     h("span", { class: "vdiv" }), input, ib("arrow", "Search", () => runSearch(s.mode)),
-    !items ? null : h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, true)), sch,
+    !items || !state.rows.length ? null : h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, true)), sch,
     h("span", { class: "spacer" }), slider, ...views, saved, h("span", { style: "display:inline-flex;align-items:center" }, sortIcon, sortSel), filt, more);
 }
 // a phone's "Sort and filter": the view, how the search matches, the saved searches, the sort and the filters, in one sheet
@@ -576,15 +692,19 @@ function sortSheet() {
     opts.map(([v, l]) => h("button", { type: "button", class: "btn line" + (v === value ? " on" : ""), "aria-pressed": String(v === value), onclick: () => { onpick(v); paint(); } }, l))));
   const body = h("div", { class: "sfsheet" });
   const paint = () => fill(body,
-    items ? seg("View", [["card", "Cards"], ["list", "List"]], state.view, v => setView(v)) : null,
+    items && !phone() ? seg("View", [["card", "Cards"], ["list", "List"]], state.view, v => setView(v)) : null,          // a phone: ⋮ > Rows
     seg("Search", [["like", "Contains"], ["exact", "Exact code"]], state.search.mode, v => { state.search.mode = v; store.set("searchMode", v); if (state.search.active) runSearch(v); }),
     items ? pick("Saved search", [...mod.savedSearches, ...state.userSearches].map(x => [x.name, x.name]), state.saved, v => applySaved([...mod.savedSearches, ...state.userSearches].find(x => x.name === v))) : null,
     pick("Sort by", sortFields().some(f => f[0] === sortState().field) ? sortFields() : [...sortFields(), [sortState().field, sortName()]], sortState().field, v => { setSort(v); paint(); }),
     seg("Order", [["asc", "Ascending"], ["desc", "Descending"]], sortState().dir, v => { if (sortState().dir !== v) flipSort(); }),
-    h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => { s.remove(); openDrawer(); } }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
-      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => { s.remove(); saveSearchPrompt(); } }, "Save this search…") : null));
+    h("div", { class: "row sfrow" }, h("span", {}, "Filters"), h("button", { type: "button", class: "btn line", onclick: () => leave(openDrawer) }, filtersOn() ? "Change the filters…" : "Filter the rows…"),
+      canSave(filtered().length) ? h("button", { type: "button", class: "btn", onclick: () => leave(saveSearchPrompt) }, "Save this search…") : null));
   paint();
-  const s = dialog("Sort and filter", body, [h("button", { type: "button", class: "btn fill", onclick: () => s.remove() }, "Done")]);
+  // a phone: the shared bottom sheet (package E); anywhere else (a screen that stopped being a phone meanwhile) the dialog
+  let s = null;
+  const leave = then => { if (s) { s.remove(); then(); } else shutSheet().then(then); };
+  if (phone()) { bottomSheet("Sort and filter", body, h("button", { type: "button", class: "btn fill", onclick: () => shutSheet() }, "Done"), "sfbs"); return; }
+  s = dialog("Sort and filter", body, [h("button", { type: "button", class: "btn fill", onclick: () => s.remove() }, "Done")]);
   s.firstElementChild.classList.add("sheet");
 }
 // "Showing 100 of 1,696 records", "1 record"
@@ -594,7 +714,8 @@ const canSave = n => state.tab === "items" && state.saved === "Default" && n > 0
 function chipsRow(rows) {
   const chips = [], s = state.search;
   if (phone()) {
-    if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)));
+    if (!state.rows.length) { /* no count while the costings come, or when they could not be loaded */ }
+    else if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)));
     else chips.push(h("span", { class: "count" }, `Sorted by ${sortName()} ${state.supSort.dir === "asc" ? "\u25B2" : "\u25BC"}`));
     if (s.active) chips.push(h("span", { class: "chip" }, `${s.active.mode === "exact" ? "Exact" : "Search"}: ${s.active.text.length > 24 ? s.active.text.slice(0, 24) + "…" : s.active.text}`, tipOn(h("button", { type: "button", onclick: () => { s.active = null; s.text = ""; rerunWithSkeleton(); } }, "✕"), "Clear the search")));
   }
@@ -613,17 +734,35 @@ function chipsRow(rows) {
 
 function body(rows) {
   state.inView = rows.length;
-  if (!state.rows.length) return h("div", { class: "empty" }, "Loading…");
-  if (state.loading) return state.view === "list" ? gridView(rows, true) : h("div", { class: "empty" }, "Loading…");
+  if (!state.rows.length && state.loadError) return loadFailed();
+  if (!state.rows.length) return skeletonRows();
+  if (state.loading) return state.view === "list" ? gridView(rows, true) : skeletonRows();
   if (!rows.length) return emptyState();
   return state.view === "list" ? gridView(rows) : cardView(rows);
 }
+// the costings could not be loaded and none are kept: the shared error state with Try again (not grey rows for ever)
+function loadFailed() {
+  const off = navigator.onLine === false;
+  return RP.kit.emptyState({ error: true, icon: off ? "offline" : "alert", title: "The costings could not be loaded",
+    line: off ? "You're offline, and no copy of the costings was kept on this device." : "Try again; if it keeps happening, the detail below says why.",
+    button: ["Try again", () => { state.loadError = null; render(); load(); }], detail: state.loadError });
+}
+// while the costings come: grey rows in the shape of the cards or the compact rows (package E), not "Loading…"
+function skeletonRows() {
+  const compact = phone() && density() === "compact", bar = (w, ht = 11) => h("i", { class: "sk", style: `width:${w};height:${ht}px` });
+  if (state.view === "list") return h("div", { class: "sklist skelpage", role: "status", "aria-busy": "true", "aria-label": "Loading" },
+    Array.from({ length: 10 }, (_, i) => h("div", { class: "skline" }, ["9%", "16%", "8%", "8%", "6%", "7%", "12%", "20%"].map((w, j) => bar(j === 7 ? ["24%", "18%", "21%"][i % 3] : w)))));
+  return h("div", { class: (compact ? "crows" : "cards skcards") + " skelpage", role: "status", "aria-busy": "true", "aria-label": "Loading" },
+    Array.from({ length: compact ? 6 : 4 }, (_, i) => compact
+      ? h("div", { class: "crow skrow2" }, h("span", { class: "ck" }), h("div", { class: "ctext" }, bar(["58%", "64%", "52%"][i % 3], 13), bar("82%"), bar("36%")))
+      : h("div", { class: "card skc" }, h("div", { class: "txt" }, bar("60%", 13), bar("85%"), bar("70%", 18), bar("40%")))));
+}
 // nothing to show: say why, and offer what would find something (a filter whose values hold the words searched for;
-// the fabric list's own way in)
+// the fabric list's own way in). The look is the shared empty state (RP.kit.emptyState, package E).
 function emptyState() {
-  const s = state.search.active, kids = [h("p", {}, "No records to view.")];
-  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return h("div", { class: "empty" }, h("p", {}, "No fabric-list rows yet: the fabric list is made of mills' price sheets."),
-    h("button", { type: "button", class: "btn fill", onclick: () => openPopup("bulk") }, "New cost \u203A Bulk upload"));
+  const s = state.search.active, kids = [];
+  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No fabric-list rows yet", line: "The fabric list is made of mills' price sheets.",
+    button: ["New cost \u203A Bulk upload", () => openPopup("bulk")] });
   if (s && s.mode === "like") {
     const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));
     const offers = [];
@@ -634,7 +773,10 @@ function emptyState() {
     if (offers.length) kids.push(h("p", { class: "muted" }, `The search looks in the code, the description, the supplier and the Fab group. These filters match \u201C${s.text}\u201D:`),
       h("div", { class: "offers" }, offers.slice(0, 8).map(([a, v, n]) => h("button", { type: "button", class: "btn line", onclick: () => { state.filters[a.id] = [v]; state.search.active = null; state.search.text = ""; state.saved = "Default"; rerunWithSkeleton(); } }, `${a.label} = ${a.id === "order_size" ? RP.kit.sizeLabel(v) : v} (${n.toLocaleString("en-IN")})`))));
   }
-  return h("div", { class: "empty" }, kids);
+  const narrowed = !!s || filtersOn();
+  return RP.kit.emptyState({ icon: s ? "search" : "inbox", title: "No records to view", line: narrowed ? "Nothing here matches the search or the filters." : "There are no costings in this view.",
+    button: narrowed ? ["Clear the search and filters", () => { state.search.active = null; state.search.text = ""; const codes = state.filters._codes; state.filters = {}; if (codes) state.filters._codes = codes; state.costedOnly = false; state.saved = "Default"; rerunWithSkeleton(); }] : null,
+    extra: kids });
 }
 // the next rows, as the list or the cards near their end (a phone: as the page does); the sideways place is kept
 function more(rows) {
@@ -732,14 +874,48 @@ const belowRange = r => { const f = fairRs(r); return !!f && r.price !== null &&
 const shouldRangeWords = r => { const f = fairRs(r); if (!f) return "";
   return belowRange(r) ? `below range (fair from Rs ${n2(f[0])}): check the spec or the should-cost` : `fair up to Rs ${n2(f[1])} (range against should-cost ${pc(r.range[0])} to ${pc(r.range[1])})`; };
 const ABOVE = new Set(["Push", "Ask break-up, above range"]);
+/* A phone's compact rows (package E, GP's choice of 30 Nov 2026, as Mailhub's list): flush rows with dividers, about 100 px
+   each, so four or more show on an iPhone 13. Line 1 the code and the supplier; line 2 Paid, Should-cost and the gap (%
+   and Rs); line 3 the verdict and whether the tool is sure. A tap anywhere opens the fabric; the tick box is its own 44 px
+   target. The figures are the cards' (the same fields, the same formats); "Detailed" in ⋮ gives the cards back. */
+function compactView(rows) {
+  const shown = rows.slice(0, state.shown);
+  const list = h("div", { class: "crows", role: "list" }, shown.map(r => {
+    const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
+    ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
+    const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
+    // as the cards (PR 43): a row the tool is unsure of has its gap figures grey
+    const up = ABOVE.has(r.band) && isFirm(r) ? " up" : r.trust && !isFirm(r) ? " soft" : "", working = r.band === "Working it out";
+    const part = (label, v, cls) => h("span", { class: "cf" + (cls || "") }, h("small", {}, label), " ", h("b", {}, v));
+    // the gap in rupees on the verdict's line, said short as the tiles say it (Rs 4.9 lakh; package C's RPPhone.short), the full figure in its title
+    const gapFull = priced && costed && r.excess !== null && r.excess !== undefined ? "Rs " + n0(r.excess) : "";
+    const gapRs = gapFull && typeof RPPhone !== "undefined" ? RPPhone.short(gapFull) || gapFull : gapFull;
+    const row = h("div", { class: "crow" + (state.selection.has(k) ? " picked" : ""), role: "listitem", "data-key": k },
+      h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
+      h("div", { class: "ctext", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
+        h("div", { class: "c1" }, h("b", { class: "ccode" }, r.code), r.supplier ? h("span", { class: "csup2" }, r.supplier) : null),
+        h("div", { class: "c2" }, part(priceWord(r), priced ? n2(r.price) : "no price"), part("Should", costed ? n2(r.should) : "not costed"),
+          priced && costed ? h("span", { class: "cf gap" + up }, h("small", {}, "Gap"), " ", h("b", {}, pc(r.gap_pct))) : null),
+        h("div", { class: "c3" }, working ? h("span", { class: "cmuted" }, "Verdict being worked out") : r.duplicate_of ? h("span", { class: "cmuted" }, "Duplicate of " + r.duplicate_of) : bandPill(r.band),
+          r.trust && !working && !r.duplicate_of ? h("span", { class: "ctrust", title: [r.trust.label].concat(r.trust.reasons || []).join(". ") }, r.trust.level === "firm" ? "Firm" : "Tool unsure") : null,
+          val(r, "nego") ? h("span", { class: "cnego" }, val(r, "nego")) : null,
+          gapRs ? h("span", { class: "cgrs" + up, title: (r.source === "Purchase orders" ? "Gap Rs (total): " : "Gap Rs, total (quote): ") + gapFull }, gapRs) : null)));
+    row.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openDetail(r); });
+    return row;
+  }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
+  return list;
+}
 function cardView(rows) {
+  if (phone() && density() === "compact") return compactView(rows);
   const shown = rows.slice(0, state.shown);
   const grid = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))` } }, shown.map(r => {
     const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
     ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
     const tick = h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck);           // its own 44 px target
     const fair = shouldRangeWords(r), working = r.band === "Working it out";
-    const bar = tipOn(h("div", { class: "bar", tabindex: "0", style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), r.band + (fair ? `: ${fair}` : ""));
+    // a row the tool is unsure of: its band's colour muted, its gap figures grey (the cold review of 9c19945)
+    const soft = !!r.trust && !isFirm(r);
+    const bar = tipOn(h("div", { class: "bar" + (soft ? " soft" : ""), tabindex: "0", style: { background: BAND_COLOR[r.band] || "#B9BEC7" } }), r.band + (fair ? `: ${fair}` : "") + (soft ? " (tool unsure)" : ""));
     const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
     const month = r.source === "Purchase orders" && r.rates && r.rates.label ? r.rates.label : "";
     const fg = typeof RP_PURCH !== "undefined" ? RP_PURCH.cell(r) : "";
@@ -748,9 +924,9 @@ function cardView(rows) {
       h("div", { class: "txt" }, h("div", { class: "ctop" }, h("button", { type: "button", class: "code", onclick: e => { e.stopPropagation(); openDetail(r); } }, r.code), h("span", { class: "csup" }, millButton(r))),
         r.description ? h("div", { class: "desc2", title: r.description }, r.description) : null,
         h("div", { class: "figs" }, fig(priceWord(r) + " Rs/m", priced ? n2(r.price) : "no price"), fig("Should-cost", costed ? n2(r.should) : "not costed"),
-          fig("Gap %", priced && costed ? pc(r.gap_pct) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : null),
+          fig("Gap %", priced && costed ? pc(r.gap_pct) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : soft ? "soft" : null),
           // "Overpaid" (in red) only where the tool is sure of the verdict; an unsure row's gap is just a gap (second review of package B)
-          fig(r.source === "Purchase orders" ? (r.excess > 0 && isFirm(r) ? "Overpaid, Rs total" : "Gap Rs (total)") : "Gap Rs, total (quote)", priced && costed && r.excess !== null && r.excess !== undefined ? n0(r.excess) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : null)),
+          fig(r.source === "Purchase orders" ? (r.excess > 0 && isFirm(r) ? "Overpaid, Rs total" : "Gap Rs (total)") : "Gap Rs, total (quote)", priced && costed && r.excess !== null && r.excess !== undefined ? n0(r.excess) : "", ABOVE.has(r.band) && isFirm(r) ? "up" : soft ? "soft" : null)),
         h("div", { class: "fig meta" }, r.metres ? h("span", { class: "nw" }, `${n0(r.metres)} m`) : null, r.metres && month ? " · " : null, month ? h("span", { class: "nw" }, `order month ${month}`) : null),
         working ? null : h("div", { class: "fig range" }, r.duplicate_of ? "Duplicate of " + r.duplicate_of : [bandPill(r.band), fair ? h("div", { class: "fairw" }, fair) : null]),
         r.trust && !working && !r.duplicate_of ? h("div", { class: "fig trustl" }, trustBadge(r, true, true)) : null,
@@ -796,7 +972,7 @@ const SUP_COLS = [
   { id: "gap", label: () => "Average gap %", n: true, show: x => x.gap === null ? "" : pc(x.gap) },
   { id: "above_rs", label: () => "Rs " + paidWord().toLowerCase() + " above range (Push, firm)", n: true, show: x => n0(x.above_rs) },
   { id: "above", label: () => "Push, firm", sort: "Push, firm (fabrics)", n: true, show: x => n0(x.above) },
-  { id: "above_rs_unsure", label: () => "Push, tool unsure: fabrics, Rs above range (apart)", sort: "Push, tool unsure (Rs above range)", n: true, show: x => x.push_unsure ? h("span", { class: "nw" }, `${n0(x.push_unsure)} \u00B7 Rs ${n0(x.above_rs_unsure)}`) : "0" },
+  { id: "above_rs_unsure", label: () => "Push, tool unsure: fabrics, Rs above range (apart)", sort: "Push, tool unsure (Rs above range)", n: true, show: x => unsureOut() ? h("span", { class: "muted" }, "filtered out") : x.push_unsure ? h("span", { class: "nw" }, `${n0(x.push_unsure)} \u00B7 Rs ${n0(x.above_rs_unsure)}`) : "0" },
   { id: "high", label: () => "Ask break-up, above range", n: true, show: x => n0(x.high) },
   { id: "unsure", label: () => "Ask break-up", n: true, show: x => n0(x.unsure) },
   { id: null, label: () => "In the list" },
@@ -804,13 +980,28 @@ const SUP_COLS = [
 // rupees above the top of the range against should-cost on a Push row, as rules/supplier.py _above_range works it out
 // (price less the top, both to the paisa, times the metres); a repeated fabric-list row counts nothing. Only on a row
 // whose verdict is firm; with unsure, only on a Push row the tool is unsure of (kept apart, as the supplier page does)
-const paisa = v => Math.round(v * 100) / 100;
+// to the paisa exactly as Python's round(v, 2) does it on the server (the number's exact decimal value, a tie to even),
+// so the Suppliers tab, the supplier page and the Dashboard give the same rupee (174.35 x 1.1 is 191.78, not 191.79)
+function paisa(v) {
+  if (!isFinite(v)) return v;
+  const neg = v < 0, [ip, fp = ""] = Math.abs(v).toFixed(100).split("."), d3 = +fp[2], rest = /[1-9]/.test(fp.slice(3));
+  let n = BigInt(ip + fp.slice(0, 2));
+  if (d3 > 5 || (d3 === 5 && (rest || n % 2n === 1n))) n += 1n;
+  const out = Number(n) / 100;
+  return neg ? -out : out;
+}
 const isFirm = r => !!r.trust && r.trust.level === "firm";
 function aboveRange(r, unsure = false) {
   if (r.band !== "Push" || r.duplicate_of || !r.range || !r.metres || r.should === null || r.should === undefined || r.price === null || r.price === undefined) return 0;
   if (isFirm(r) === unsure) return 0;
   return Math.max(0, paisa(paisa(r.price) - paisa(paisa(r.should) * (1 + r.range[1] / 100)))) * r.metres;
 }
+// the list's "Tool sure?" filter leaves out the rows the tool is unsure of: the Suppliers tab says so, not "0" (cold review of 9c19945)
+const unsureOut = () => { const t = state.filters.trust; return !!t && t.length > 0 && !t.includes("Tool unsure"); };
+// a rupee figure said as phone.js says a tile's big figure (Rs 28.5 lakh on a phone, the full figure a tap away), so a
+// tile's line beside its big figure reads the same way (cold review of 9c19945)
+const rsShort = v => { const full = `Rs ${n0(v)}`, s = phone() && window.RPPhone ? RPPhone.short(full) : null;
+  return s ? h("span", { class: "figshort", "data-full": full, "data-abbr": s, title: full + " (tap for the full figure)" }, s) : full; };
 function suppliersTab(rows) {
   if (!rows.length) return h("div", { class: "empty" }, "No records to view");
   const by = supplierCounts(rows);
@@ -834,7 +1025,7 @@ function suppliersTab(rows) {
       h("div", { class: "fig" }, h("span", { class: "nw" }, `${n0(x.n)} ${x.n === 1 ? "fabric" : "fabrics"}`), " · ", h("span", { class: "nw" }, `${n0(x.met)} m`)),
       h("div", { class: "figs" }, fig(paidWord() + " Rs/m", n2(x.paid)), fig("Should-cost", n2(x.should)), fig("Average gap %", x.gap === null ? "" : pc(x.gap))),
       h("div", { class: "fig" }, h("span", { class: "nw" }, h("b", {}, `Push, firm ${n0(x.above)}`)), x.above_rs ? [" · ", h("span", { class: "nw" }, `Rs ${n0(x.above_rs)} above range`)] : null),
-      x.push_unsure ? h("div", { class: "fig" }, h("span", { class: "nw" }, `Push, tool unsure ${n0(x.push_unsure)}`), " · ", h("span", { class: "nw" }, `Rs ${n0(x.above_rs_unsure)} apart`)) : null,
+      unsureOut() ? h("div", { class: "fig muted" }, "Push, tool unsure: filtered out") : x.push_unsure ? h("div", { class: "fig" }, h("span", { class: "nw" }, `Push, tool unsure ${n0(x.push_unsure)}`), " · ", h("span", { class: "nw" }, `Rs ${n0(x.above_rs_unsure)} apart`)) : null,
       h("div", { class: "fig" }, h("span", { class: "nw" }, `Ask break-up, above range ${n0(x.high)}`), " · ", h("span", { class: "nw" }, `Ask break-up ${n0(x.unsure)}`))))));
   } else {
     shown = h("div", { class: "gridscroll supscroll" }, h("table", { class: "grid suptab" }, h("thead", {}, h("tr", {}, SUP_COLS.map(c => {
@@ -844,7 +1035,7 @@ function suppliersTab(rows) {
     }))),
       h("tbody", {}, list.map(x => h("tr", {}, SUP_COLS.map(c => c.id === "s" ? h("td", { class: "name" }, millLink(x), zNote(x)) : c.id ? h("td", { class: "n" }, c.show(x)) : h("td", {}, inList(x))))))));
   }
-  return h("div", { class: "suppage" }, shown,
+  return h("div", { class: "suppage" }, unsureOut() && list.length ? h("p", { class: "muted unsureout", role: "note", style: "margin:0 0 10px;font-size:13px;font-weight:600" }, "The filter \u201CTool sure?: Firm\u201D is on, so the rows the tool is unsure of are left out of these figures (the column \u201CPush, tool unsure\u201D says filtered out). Clear that filter to count them apart.") : null, shown,
     list.length ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "Push, firm: the Push rows whose verdict the tool is sure of; their rupees above the range are the figure to negotiate on, as on each supplier's page. Push rows the tool is unsure of (point at the badge in the Items tab for why) are counted apart and are in neither firm figure.") : null,
     anyZ ? h("p", { class: "muted", style: "margin-top:10px;font-size:12px" }, "A fabric bought from a mill only on ZLOI orders (letters of intent) is not counted for that mill: the figure under a mill's name is how many it sold only on ZLOI, named by the ZLOI lines' own mill; its page lists them apart." +
       (zOnly.length ? " Bought only on ZLOI orders, so not in the table: " : ""), zOnly.map((x, i) => [i ? ", " : "", millLink(x), ` (${n0(x.n)} ${x.n === 1 ? "fabric" : "fabrics"})`])) : null);
@@ -902,7 +1093,7 @@ function renderSupplier(main) {
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
     h("div", { class: "stiles" },
       tile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${n0(B.metres)} m · Rs ${n0(B.value)} paid` : "none on record"),
-      tile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : `Rs ${n0(B.above_range)}`, (firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"} the tool is sure of, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range") + (B.push_unsure ? ` \u00B7 apart: Rs ${n0(B.above_range_unsure)} on ${n0(B.push_unsure)} Push the tool is unsure of` : "") + (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : ""), B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : ""),
+      tile("Paid above the range against should-cost", !B.above_range && (B.unsure_high || B.push_unsure) ? "Not sure yet" : `Rs ${n0(B.above_range)}`, [(firmPush(B) ? `on ${n0(firmPush(B))} Push ${firmPush(B) === 1 ? "fabric" : "fabrics"} the tool is sure of, on ${B.rates && B.rates.dated ? "the order months' yarn rates where dated" : "today's rates"}` : B.unsure_high || B.push_unsure ? "none the tool is sure of" : "no fabric above its range"), B.push_unsure ? [" \u00B7 apart: ", rsShort(B.above_range_unsure), ` on ${n0(B.push_unsure)} Push the tool is unsure of`] : null, (B.unsure_high ? ` \u00B7 ${n0(B.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : "")], B.above_range ? "red" : B.unsure_high || B.push_unsure ? "amber" : ""),
       tile("Quoted now (fabric list)", `${n0(Q.fabrics)} ${Q.fabrics === 1 ? "fabric" : "fabrics"}`, Q.fabrics ? `Rs ${n0(Q.above_range)} above the range against should-cost, still to settle` + (Q.unsure_high ? ` \u00B7 ${n0(Q.unsure_high)} more "Ask break-up, above range" (high, the verdict itself unsure)` : "") + (Q.agreed ? ` \u00B7 ${Q.agreed} agreed` : "") + (Q.duplicates ? ` \u00B7 ${Q.duplicates} repeated ${Q.duplicates === 1 ? "row" : "rows"} left out` : "") : "no quote in the fabric list"),
       tile("Its sheets' sums", d.sums.length ? `${d.sums.length} off` : Q.sheets ? "none off" : "not checked", d.sums.length ? "see below" : Q.sheets ? "the mill's arithmetic agrees" : "no price sheet from this mill has been uploaded"),
       tile("Negotiation tracker", T.fabrics ? `${T.agreed} agreed, ${T.open} open` : "nothing tracked", T.agreed ? (T.won < 0 ? `Rs ${n0(Math.abs(T.won))} lost against first quotes` : `Rs ${n0(T.won)} won against first quotes` + (T.lost ? `, after Rs ${n0(T.lost)} lost` : "")) : "", T.won < 0 ? "red" : "")),
@@ -1015,8 +1206,8 @@ function renderDetail(main) {
   const headIcons = h("div", { class: "dicons" }, ib("pin", "Show in the list", () => { state.search.active = { text: r.code, mode: "exact" }; state.search.text = r.code; state.cls = r.source; location.hash = "#rightcost"; }),
     ib("pdf", "Print this page", () => print()), ib("comment", "Remarks", () => { d.tab = "item"; d.editing = true; render(); setTimeout(() => { const el = $("#f-remarks"); if (el) el.focus(); }, 0); }),
     ib("open", "Open in Create cost", () => openCostPopup(r)), r.source === "Purchase orders" && typeof RP_PURCH !== "undefined" ? ib("chart", "Price over time (purchase history)", () => RP_PURCH.openHistory(r.code)) : null);
-  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true)) : null), headIcons);
-  const tabs = h("div", { class: "tabs" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
+  const head = h("div", { class: "dhead" }, h("div", { class: "bigimg", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" } }, (r.route || "").split(/[ /]/)[0].toUpperCase()), h("div", {}, h("div", { class: "small" }, `${r.code} · ${r.source}`), h("h1", {}, r.description || r.code), r.trust ? h("div", { class: "dtrust", style: "margin-top:6px" }, bandPill(r.band), " ", trustBadge(r, true, true)) : null), headIcons);
+  const tabs = h("div", { class: "tabs dtabs" }, [["item", "Item"], ["costing", "Costing"], ["negotiation", "Negotiation"], ["log", "Log"]].map(([t, l]) => h("button", { type: "button", class: "tab" + (d.tab === t ? " on" : ""), onclick: () => { d.tab = t; tabMemo(k, t); render(); if (t === "negotiation" || t === "log") loadNegos(); } }, l)));
   let content;
   if (d.tab === "item") {
     const edit = state.edits[k] || {};
@@ -1024,7 +1215,7 @@ function renderDetail(main) {
     const remIn = h("input", { id: "f-remarks", type: "text", value: edit.remarks || "", disabled: !d.editing || null });
     content = [h("div", { style: "margin-top:12px;display:flex;gap:8px" }, d.editing ? [h("button", { type: "button", class: "btn fill", onclick: async () => { if (await putItems({ [k]: { status: statusIn.value, remarks: remIn.value } })) { d.editing = false; render(); } } }, "Save"), h("button", { type: "button", class: "btn", onclick: () => { d.editing = false; render(); } }, "Discard")] : can("do:record_steps") ? h("button", { type: "button", class: "btn line", onclick: () => { d.editing = true; render(); } }, "Edit status and remarks") : null),
       h("div", { class: "form2" }, h("div", { class: "f" }, h("span", {}, "Status"), statusIn), h("div", { class: "f" }, h("label", { for: "f-remarks" }, "Remarks"), remIn), fields(r).map(([k2, v]) => h("div", { class: "f" }, h("span", {}, k2), h("span", {}, v instanceof Node ? v : String(v))))),
-      h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
+      h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
     if (r.buckets) content = costingTab(r);
@@ -1289,7 +1480,7 @@ function openPopup(tab = "cost", r = null, fromAddress = false) {
     h("div", { class: "ph" }, h("h2", {}, "New cost"), h("div", { class: "ptabwrap" }, tabs), note, ib("x", "Close", close)), box);
   const s = h("div", { class: "scrim", onmousedown: e => { if (e.target === s) close(); } }, pop);
   s.dataset.popup = "1"; s.dataset.tab = tab; s.switchTo = switchTo; s.close = close;
-  $("#layer").append(s);
+  $("#layer").append(s); railActive();
   // first what this person may use (web/access.js) and the rate master's lists, read afresh: a fabric opened from Right
   // cost needs the lists to find its yarns, and a yarn added by someone else since shows without a reload
   (async () => {
@@ -1345,10 +1536,26 @@ function renderLibrary(main) {
     h("p", { style: "color:var(--text2);font-size:11px" }, "A setup list kept in this browser. RightPrice's costing does not read it yet."), tools, table, pager);
   $("#selbar").hidden = true;
 }
-function toggleTheme() {
-  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = t; try { localStorage.setItem("rp-theme", t); } catch (e) { /* kept for this visit */ }
-  toast(t === "dark" ? "Dark" : "Light");
+/* Colours (package E): System (the default: as the phone or computer is set, and following it when it changes), Light or
+   Dark. The choice is kept in this browser ("rp-theme": "light", "dark", or nothing for System); rightcost.html sets it
+   before the first paint. */
+const DARK_Q = matchMedia("(prefers-color-scheme: dark)");
+let themeHere = null;          // the choice for this visit when the browser keeps nothing (a private window)
+function themeChoice() { let t = themeHere; try { t = localStorage.getItem("rp-theme"); } catch (e) { /* kept for this visit */ } return t === "light" || t === "dark" ? t : "system"; }
+function applyTheme() { const c = themeChoice(), t = c === "system" ? (DARK_Q.matches ? "dark" : "light") : c; document.documentElement.dataset.theme = t;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0C1A15" : "#1B4D3E"); }
+function setTheme(c) {
+  themeHere = c === "light" || c === "dark" ? c : null;
+  try { if (themeHere) localStorage.setItem("rp-theme", themeHere); else localStorage.removeItem("rp-theme"); } catch (e) { /* kept for this visit */ }
+  applyTheme();          // no message: the switch itself shows the choice (a toast would lie over the Account sheet)
+}
+DARK_Q.addEventListener("change", () => { if (themeChoice() === "system") applyTheme(); });
+function toggleTheme() { setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); }
+// the three-way choice, where the two-way switch was (the account's menu)
+function themePicker(after) {
+  const now = themeChoice();
+  return h("div", { class: "themeseg", role: "radiogroup", "aria-label": "Colours" }, [["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) =>
+    h("button", { type: "button", role: "radio", "aria-checked": String(v === now), class: v === now ? "on" : null, title: v === "system" ? "As the device is set" : null, onclick: () => { setTheme(v); if (after) after(); } }, l)));
 }
 async function whoAmI() {
   // Azure's sign-in answers /.auth/me with the signed-in person's claims; off Azure there is none
@@ -1399,13 +1606,18 @@ function addToSaved(picked) {
 // Each fabric's status and remarks, everyone's the same, with who changed them and when. Until 30 Nov 2026 they were
 // kept in each browser (localStorage "rc-edits"): those are moved to the server once, the next time Right cost opens,
 // never over a value the server already holds; the browser keeps its copy as "rc-edits-moved" so nothing is lost.
-async function putItems(changes, fromBrowser) {
+async function putItems(changes, fromBrowser, undoing) {
   if (!Object.keys(changes).length) { toast("Nothing to save", false); return false; }
+  // what each fabric held before, for Undo (package E): the server's values, put back as they were
+  const before = {}; for (const k of Object.keys(changes)) { const e = state.edits[k] || {}; before[k] = { status: e.status || "", remarks: e.remarks || "" }; }
   try {
     const res = await fetch("/api/item-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ changes, from_browser: !!fromBrowser }) });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
     const d = await res.json(); state.edits = d.items || {}; state.itemLog = {};
-    if (!fromBrowser) { for (const k of d.changed) { const r = state.rows.find(x => keyOf(x) === k), e = state.edits[k] || {}; addLog(`${r ? r.code : k}: status ${e.status || "Not started"}${e.remarks ? `, remarks "${e.remarks}"` : ""}`, true); } toast(d.changed.length ? "Saved for everyone" : "Nothing changed"); render(); }
+    if (!fromBrowser) { for (const k of d.changed) { const r = state.rows.find(x => keyOf(x) === k), e = state.edits[k] || {}; addLog(`${r ? r.code : k}: status ${e.status || "Not started"}${e.remarks ? `, remarks "${e.remarks}"` : ""}`, true); } const n = d.changed.length;
+      toast(undoing ? (n ? "Undone: status and remarks as they were" : "Nothing changed") : n ? `Saved for everyone${n > 1 ? ` (${n.toLocaleString("en-IN")} fabrics)` : ""}` : "Nothing changed", true,
+        n && !undoing ? { undo: () => putItems(Object.fromEntries(d.changed.map(k => [k, before[k]])), false, true) } : undefined);
+      render(); }
     return d;
   } catch (e) { toast("Not saved: " + e.message, false); return false; }
 }
@@ -1494,13 +1706,27 @@ function columnChooser() {
       lab.addEventListener("drop", e => { e.preventDefault(); const o = colOrder().map(x => x.id); o.splice(o.indexOf(dragId), 1); o.splice(o.indexOf(c.id), 0, dragId); state.colOrder = o; store.set("colOrder", o); render(); columnChooser(); });
       return lab;
     })),
-    h("div", { class: "cpfoot" }, h("button", { type: "button", class: "btn", onclick: () => { resetColumns(); render(); columnChooser(); } }, "Reset to default")));
+    h("div", { class: "cpfoot" }, h("button", { type: "button", class: "btn", onclick: () => {
+      // Undo puts back the order, the ticks and the widths as they were (package E)
+      const was = { colOrder: state.colOrder, colHidden: [...state.colHidden], colShown: [...state.colShown], colWidth: Object.assign({}, state.colWidth) };
+      resetColumns(); render(); columnChooser();
+      toast("Columns set back to the default", true, { undo: () => {
+        state.colOrder = was.colOrder; state.colHidden = new Set(was.colHidden); state.colShown = new Set(was.colShown); state.colWidth = was.colWidth;
+        store.set("colOrder", was.colOrder); store.set("colHidden", was.colHidden); store.set("colShown", was.colShown); store.set("colWidth", was.colWidth);
+        const open = !!$(".colpanel"); render(); if (open) columnChooser(); toast("Columns as they were");
+      } });
+    } }, "Reset to default")));
   const wrap = $(".gridwrap"); if (wrap) wrap.append(p);
 }
 function openDrawer() {
   closeLayers();
-  const dr = $("#drawer"), attrs = CONFIG.modules.costs.filterAttrs, draft = JSON.parse(JSON.stringify(state.filters)); delete draft._codes;
-  let costed = state.costedOnly;
+  // a phone: the filters are the shared bottom sheet (package E, after its cold review): a step in the history, Back or a tap
+  // beside it closes it and keeps the picks not yet applied (they are there when it opens again, until Apply or Clear)
+  const sheet = phone(), kept = sheet && openDrawer.kept;
+  const dr = $("#drawer"), attrs = CONFIG.modules.costs.filterAttrs, draft = JSON.parse(JSON.stringify(kept ? kept.draft : state.filters)); delete draft._codes;
+  let costed = kept ? kept.costed : state.costedOnly;
+  let applied = false;
+  const shut = done => { applied = !!done; if (sheet && liveSheet && liveSheet.el === dr) shutSheet(); else { openDrawer.kept = null; dr.hidden = true; } };
   // each attribute counts the rows the other filters (as drafted) leave
   const poolFor = id => { const keep = state.filters; state.filters = Object.fromEntries(Object.entries(draft).filter(([k]) => k !== id)); const sAct = state.search.active; const rows = filtered(); state.filters = keep; state.search.active = sAct; return rows; };
   const open = new Set(Object.keys(draft));
@@ -1535,11 +1761,13 @@ function openDrawer() {
   const search = h("input", { type: "text", placeholder: "Search the filters", "aria-label": "Search the filter attributes" });
   search.addEventListener("input", () => paintList(search.value.toLowerCase()));
   const sw = h("input", { type: "checkbox", class: "cb" }); sw.checked = costed; sw.addEventListener("change", () => { costed = sw.checked; });
-  fill(dr, h("div", { class: "hd" }, "Filters", ib("x", "Close", () => { dr.hidden = true; })), h("div", { class: "fs", html: svg("search", 'width="14" height="14"') }, search), list,
+  fill(dr, sheet ? h("div", { class: "bshandle", "aria-hidden": "true" }) : null, h("div", { class: "hd" }, h("span", { id: "drawer-title" }, "Filters"), ib("x", "Close", () => shut(false))), h("div", { class: "fs", html: svg("search", 'width="14" height="14"') }, search), list,
     h("div", { class: "ft" }, h("label", { class: "switch" }, "Costed only (leave out rows not costed)", sw), h("div", { style: "display:flex;justify-content:space-between" },
       h("button", { type: "button", class: "btn", onclick: () => { for (const k of Object.keys(draft)) delete draft[k]; costed = false; sw.checked = false; open.clear(); paintList(""); } }, "Clear"),
-      h("button", { type: "button", class: "btn fill", onclick: () => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = costed; state.saved = "Default"; dr.hidden = true; rerunWithSkeleton(); } }, "Apply"))));
-  paintList(""); dr.hidden = false; search.focus();
+      h("button", { type: "button", class: "btn fill", onclick: () => { const codes = state.filters._codes; state.filters = draft; if (codes) state.filters._codes = codes; state.costedOnly = costed; state.saved = "Default"; shut(true); rerunWithSkeleton(); } }, "Apply"))));
+  paintList(""); dr.hidden = false;
+  if (sheet) { dr.setAttribute("role", "dialog"); dr.setAttribute("aria-modal", "true"); dr.setAttribute("aria-labelledby", "drawer-title"); sheetOpened(dr, () => { openDrawer.kept = applied ? null : { draft, costed }; dr.hidden = true; }); }
+  if (!matchMedia("(pointer: coarse)").matches) search.focus();
 }
 
 addEventListener("keydown", e => {
@@ -1564,14 +1792,18 @@ addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) {
 async function load() {
   await RPA.ready; if (!can("page:rightcost")) return;           // a role without Right cost has no costings to load
   try {
-    const [d, ng] = await Promise.all([(await fetch("/api/costs")).json(), fetch("/api/negotiations").then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
+    const res = await fetch("/api/costs");
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `the server answered ${res.status} ${res.statusText || ""}`.trim());
+    const [d, ng] = await Promise.all([res.json(), fetch("/api/negotiations").then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
+    if (!d || !Array.isArray(d.rows)) throw new Error("the costings came back incomplete");
+    state.loadError = null;
     state.negos = ng.items || {}; state.negoKinds = ng.kinds || [];
     state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating;      // the rows last worked out, while new ones are
     clearTimeout(load.t); if (!d.ready) load.t = setTimeout(load, 4000);       // the verdicts are worked out in the background
     if (!state.counts[state.cls] && state.cls !== "*") state.cls = state.counts["Purchase orders"] ? "Purchase orders" : "Fabric list";
     if (!state.frame) render();
     if (state.supplier && !d.ready) loadSupplier();
-  } catch (err) { if (shutOut()) return render(); fill($("#main"), h("div", { class: "empty" }, "The costings could not be loaded: " + err.message)); }
+  } catch (err) { state.loadError = err.message || String(err); if (shutOut() || !state.frame) render(); }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
-renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();
+applyTheme(); renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();

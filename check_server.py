@@ -5009,7 +5009,7 @@ def assistant_checks():
         un_m = call("undo_create_cost_check", name=lm_m.get("name"))
         cc_m, cc_w = call("create_cost_checks"), web("GET", "/api/cost-checks").json()
         meta_m = web("GET", "/api/meta").json()
-        by_cc = {(n, b_) for n, b_ in sql("SELECT name, by_whom FROM app_setting_change WHERE name LIKE 'weave_pair:%' OR name LIKE 'cost_limit:%'")}
+        by_cc = {(n, b_) for n, b_ in sql("SELECT name, by_whom FROM app_setting_change WHERE name LIKE %s OR name LIKE %s", ("weave_pair:%", "cost_limit:%"))}
         check(tag + "Create cost checks: decide_weave_pair, set_create_cost_limit and undo_create_cost_check do what the page does (a merge, a limit, "
                     "an undo that brings the default back), a pair not suggested is refused in the page's words, the reading tool reads what the page "
                     "reads, and every decision is recorded as \"AI assistant\" where the page records the admin",
@@ -5704,7 +5704,8 @@ def _parent(pg):
               and len(ans["item status changes"]) == 3, str(ans.get("item status"))[:300])
         sv_ = {x["name"]: x for x in ans["app settings"]["settings"]}
         check(f"Moved into {kind}: the app's settings came in with who set them and their record of changes, checked",
-              "app settings: 2 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
+              # 2 of the trust flag's, and 4 of Create cost checks' (package D: 2 weave pairs decided, a limit set, one set and undone)
+              "app settings: 6 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
               and sv_["trust_group_far"]["value"] == 1.6 and sv_["trust_group_far"]["by"] == "gp@example.com" and len(ans["app settings"]["log"]) == 3,
               str(ans.get("app settings"))[:300])
     after = _hashes(folder)
