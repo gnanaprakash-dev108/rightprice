@@ -1,0 +1,133 @@
+# FE-Kit: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-kit). What every page shares: how figures, rupees, dates and percentages are written, tables, buttons, the empty and error state, the grey outline while a page comes, the date box, the requests to the server, the font.
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## UI package D: plain words, one style, Create cost's checks (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiD)
+
+From the cold reviews of 30 Nov (desktop and phone) on GP's data. **No costing number, rate, route or range changed; the
+rate master's data is not edited.** Package B (pull request 41, not merged when this was built) touches some of the same
+pages: merge main again after it lands.
+- **Side panel, its menu entries only (GP, 30 Nov):** a rail item "Purchases" (box icon; a flyout like Prices: Purchase
+  files, Purchase lines, Fab library, Fab groups; hidden for a role with none of them; the account menu keeps them too);
+  under Prices "Exchange rates" (Market prices) and "Yarn forecast" and "Budget" (a group "Forecast and budget"); the
+  eight setup lists kept in a browser (Rating scale types, Rating scales, Cost sheet types, Material cost configuration,
+  Seasonal exchange rates, Payment terms, Delivery terms, Sample type) hidden from the Prices menu, their pages and code
+  kept, with "Show unused setup lists" at its foot for an admin (`page:users`; everyone while permissions are off). The
+  rail lights Purchases on Purchase files, Purchase lines, the Fab library, Fab groups and a Fab group (was Right cost or
+  nothing), Prices on Yarn forecast, Budget and Exchange rates; Users and roles lights none (on a phone the avatar, as C).
+  The look is untouched: one rule added (`.rail .item[hidden]`); on a phone on its side (under 500 px high) the folded
+  rail's head and gaps are a few px tighter (`web/phone.css`) so the fourth item and the avatar stay on screen. Desktop screenshots at 1440 x 900, folded, open, the
+  Prices flyout (folded and open panel) and the account menu, light and dark, before and after: the only pixels that
+  differ are the new Purchases item and the Prices flyout's entries.
+- **Wording:** process words gone from the screens (GP's decisions and dates, "pilot slab", "(not used: the quantity band
+  is)", "plm_extract.py", "Stage 2"); Users and roles says in plain words that it is switched off, with the app setting
+  and docs/AZURE_DEPLOY.md behind "Details for an admin" (and with permissions off it no longer asks the server, so no 403
+  in the console). Method prose folds under "How this is worked out" (`RP.kit.how`, `RPPhone.how`; `pageHead(title,
+  lead, ...method)`): the Dashboard (one line, then each panel its own one-line lead and fold), Fab groups, Purchase lines,
+  Purchase files (its long rules paragraph a fold of its own), Yarn forecast, Budget, Pilot results (the "as run" note
+  rewritten in plain words). On a phone the lead and the fold sit behind C's "About this page". The rate Basis "V1
+  workbook" is shown as "First costing workbook" (the value itself unchanged).
+- **"Usual range" gone outside Right cost:** "range against should-cost" (the verdict's band) in the assistant's tool
+  descriptions and answers (`mcp_server.py`; the JSON keys `usual_range_per_m` and `top_of_usual_range_per_m` are kept),
+  the e-mail drafts' reasons, the quote alerts, Create cost's brief, Bulk upload, the pack, the Dashboard, Right cost's
+  download header. Nothing worked out differently.
+- **Create cost:** a message under each typed figure out of range (README, "Create cost: what may be typed"), the box
+  marked, the list of what to put right where the cost would be; the cost waits. One quantity control said plainly
+  ("Order quantity is charged once. This costing uses the order size …" / "… the quantity band …"; the band's first
+  choice reads "Not chosen (use the order size)"); the costing is unchanged (the order size slab still adds its overhead
+  when no band is chosen, so it is not labelled "for comparison only"). A printed fabric's pattern starts as Print (all
+  pattern uplifts are 0 today, so no figure moves). Yarns listed by count (also the Dashboard's what-if). Zero groups and
+  lines that do not apply (Yarn dyeing on a piece-dyed cloth) are hidden unless "Lines at zero" is ticked. "Paid for
+  similar cloth" (read only): `GET /api/groups/similar` (`rules/fab_groups.similar`, permission page:cost)
+  matches the construction to Fab groups (content, route, weave, counts, EPI, PPI, width within an inch, any finish).
+- **Purchase lines** opens on the lines that count (`counts=counts`: domestic bulk per metre, priced), a line above the
+  list says so, "All lines" is `#purchase-lines/all`. The price popup closing with the address (C) was verified.
+- **One style:** `<html lang="en-IN">`; the pages' tables (`cellText`) write Rs a metre with 2 decimals, % with 1, metres
+  with none, Indian grouping, "−", and ISO dates as "23 Nov 2026" (the yarn master's dates, the cotton table); the Log tab
+  "23 Nov 2026, 14:05"; a purchase file's dates; `common.inr` on the server.
+- **Polish:** "Image" column is "Route tag"; New cost stays at the right of the tabs on every page; crumbs: Dashboard
+  "⌂ › Dashboard", purchase pages "⌂ › Purchases › …"; Dashboard panel 1's headers stay in view; the chart's line labels
+  16 px apart; the cotton trend flags a price older than 60 days; an empty negotiation pack and an empty Budget say so
+  without a 400 (`empty_ok` on `/api/pack`, asked by the pack's page only).
+- **Contrast:** panel 2's labels black or white by colour (all ≥ 4.5:1), route tags darker (white text ≥ 5.2:1), Right
+  cost's title caret `--muted`.
+- **For GP (superseded by his decisions below):** the near-duplicate weaves were first shown once automatically; GP chose
+  merge suggestions he decides instead (G1), the knit hidden (G2) and editable limits (G3).
+- **Checks:** `check_browser.py` section 5 (`package_d`): the menu entries and the lit item on every page, the crumbs,
+  Create cost's messages and the cost again after them, the quantity wording and the weave list, Print's pattern,
+  Purchase lines' default and All lines, figures and dates on eight pages, the Dashboard's folds, contrast and sticky
+  headers, Budget with nothing chosen, the phone's About fold. `check_server.py` `package_d_checks`: the weaves shown
+  once cost the same on every route, similar cloth, the empty pack, `inr`, "usual range" and process words gone.
+  Package C's phone checks now expect Purchases lit on the purchase history's pages. The offline line says only
+  "You're offline" on a new page until that page shows a kept answer (`web/offline.js`, found by C's offline check).
+- **After the cold review of f733785 ("not yet: wording left on four screens"), with GP's three decisions of 30 Nov:**
+  - **G1, weave merge suggestions** (`rules/choices.py`, `web/pages/costchecks.js`, `#cost-checks`, reached from Prices ›
+    Calculation settings, admin and rates editor only: `do:edit_rates`; Prices lit, not a tab). Each suspected pair (GP's
+    named ones and the ones the matching finds: spelling evened out, "twill" dropped beside herringbone or broken) with
+    what the two cost on every route (the example fabric, only the weave changed: all 17 pairs cost the same today, as
+    the costing reads only the weave group) and Keep separate / Merge (choose the name that stays). A merge only changes
+    Create cost's drop-down: the merged name is no longer offered and a fabric opened with it is costed as the kept name,
+    said on the step. The automatic "shown once" grouping is gone: nothing is merged until decided. The rate master is
+    never changed.
+  - **G2:** "Rib Seamless Tubular" is not offered in Create cost (`rules/choices.NOT_WOVEN`); the rate master keeps it.
+  - **G3, Create cost's limits** editable on the same page (EPI, PPI, finished width, reed space, yarn count in Ne, quote,
+    quantity, extra charge, weaving override), the earlier values as defaults; Create cost reads them with the lists
+    (`/api/meta` `cost_limits`, `weave_merged`, `weave_hidden`).
+  - **Storage (since the merge with package B, 30 Nov):** every decision is one of the app's own settings in B's store
+    (`app_setting` and its record `app_setting_change`, `db/010_app_settings.sql`; `app_settings.json` on the files):
+    `weave_pair:<a>|<b>` holds {decision, keep}, `cost_limit:<field>` holds [lowest, highest]; who and when are kept by
+    the store, and an undo sets it back to none (the pair not decided, the limit its default), the record keeping both.
+    Package D's own table (`db/011_ui_choices.sql`, `ui_choice`, `ui_choices.json`) was dropped before it reached main:
+    no duplicate table. The move to a database and the write-out are B's.
+  - **Assistant:** `create_cost_checks`, `decide_weave_pair`, `set_create_cost_limit`, `undo_create_cost_check`
+    (`mcp_server.py`), each mirroring its address, recorded as "AI assistant".
+  - **Wording:** Yarn forecast's sources ("Off: not yet approved for use", no initials, "the market file in hand", dates
+    "29 Nov 2026", plain words for MAPE and the baseline with the term in a tooltip, the rule reworded); Rate tables'
+    Basis in words (display only: "Set from past purchases (23 Nov 2026)", "Checked against past purchases (…)", "First
+    costing workbook"), also in Edit, where an ISO date is shown and typed as dd/mm/yyyy (the values saved are unchanged
+    unless edited); Calculation settings and the Mill rate card's notes without "V1"; the app's switch row ("Blend yarn
+    placeholders added") under "Details for an admin"; Purchase files: the bundled file offered only while the history is
+    empty, "letters of intent (ZLOI)" then "letters of intent"; Pilot results in plain words, crumb "Dashboard › Pilot
+    results"; "· rate not yet sourced" for a placeholder yarn; "rows marked not yet dyed (NYD)" on Bulk upload; the cotton
+    source without the file name.
+  - **Dates:** `RP.kit.dateBox`: dd/mm/yyyy typed whatever the browser's language, with a calendar button (Cotton prices
+    › Add, the Negotiation tab). Month boxes (`type=month`) are left as the browser draws them.
+  - **Purchase lines vs Purchase files:** the two counted different things: "counts" on Purchase lines took every line not
+    removed (23,778: ZLOI's 8,100 and one price held to check in SAP included), Purchase files the lines that count in
+    figures (15,677). Purchase lines' "counts" now leaves out ZLOI and held prices (`rules/purchase_lines.py`), each
+    line's "Counts" says why not; both are labelled "Purchase lines that count".
+  - **Smaller:** the Prices strip follows the side panel's order and wraps (no tab past the edge); inactive tabs at 4.5:1
+    or more (`--muted`); Users and roles lights the account's entry on a computer too (the same outline as C's phone);
+    "Paid for similar cloth" with nothing bought in the period is one sentence naming the groups; a yarn-dyed pattern
+    becomes Print when the route turns Printed; the order size slab "1,000 to 3,000 m" is shown as "1,000 to 2,999 m" in
+    Create cost and the Dashboard (an order of exactly 3,000 m is "3,000 m and above", as the purchase orders are put in a
+    slab; the costing and the rate master's names are unchanged).
+  - **Checks:** `check_server.py` `package_d_checks` (the pairs and their costs, a merge and a limit and their undo through
+    the store, refusals), `build()`/`dump()` carry decisions through the move to a database and the write-out; the
+    assistant's four tools beside their routes. `check_browser.py` section 5: the page, a merge and a limit reaching
+    Create cost and undone, both names of an undecided pair offered, the knit hidden, the review's wording on Rate tables,
+    Calculation settings, the Mill rate card, Purchase files, Pilot results and the forecast's tabs, the two counts
+    alike, the account lit, the tab contrast and strip, the date box.
+- **After the second cold review of bae3d61 ("merge after small text work"):** one display function for a rate's Basis
+  (`RP.kit.plainBasis`) in every table, its hover title and Edit (Pilot results' "Current basis" too); one for the
+  order size slabs (`RP.kit.sizeLabel`: "1,000 to 2,999 m") in Create cost, the Dashboard, Calculation settings, Pilot
+  results and Right cost (column, filters, chips, a fabric's page); "letters of intent (ZLOI)" at the first mention on a
+  page, then "letters of intent" (Pilot results, Yarn prices, Purchase files, Purchase lines, the Fab group pages; the
+  SAP type cell keeps ZLOI); the PLM extract is "the fabric list that came with RightPrice"; Users and roles' admin
+  details as steps, the setting's name in a code box, no file path; the weave record "(not signed in)" off Azure, and
+  "Decided" open; the 8,100 on Purchase files is the letters of intent in force (Purchase lines' order-type filter
+  counts all 12,288 stored, 4,188 of them deleted, blocked, imported or not per metre), said on the tile; the date and
+  month formats of uploads in plain words first; the forecast's sources as named links; the Purchases flyout titled
+  "Purchases" and the account menu's purchase history in its order. `check_browser.py` scans every page (its table
+  tabs, folds and hover titles) for the jargon list.
+- **Not yet seen by GP or a cold reviewer** (rule 7).
+
+## Also in other notes and the history
+
+Sections that mention this block's files (`common.css`, `fonts.css`, `fonts`):
+
+- [UI package C: phones and offline (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiC)](FE-Shell.md#ui-package-c-phones-and-offline-30-nov-2026-branch-claudesleepy-dirac-dknzrp-uic) (FE-Shell)
+- [Architecture since 26 Nov (read before touching the front end)](FE-Shell.md#architecture-since-26-nov-read-before-touching-the-front-end) (FE-Shell)
+- [GitHub's checks side by side (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-ci; GP approved)](CHECKS.md#githubs-checks-side-by-side-1-dec-2026-branch-claudesleepy-dirac-dknzrp-ci-gp-approved) (CHECKS)

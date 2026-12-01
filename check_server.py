@@ -2296,8 +2296,9 @@ def library_checks(c, check):
     specification, or corrects one, groups and costs it again at once; the real list (when present) holds exactly the
     deployed file's values. On the files store: a plain refusal."""
     import pandas as pd
-    import plm_extract
     import store
+    sys.path.insert(0, os.path.join(HERE, "tools"))       # plm_extract.py is a script in tools/
+    import plm_extract
     from rules import fab_library, purchases
     kind = store.get().kind
     k = f"[{kind}] Fab library:"
@@ -3275,11 +3276,11 @@ def forecast_checks(c, check):
        val(lint, "txc.lint.s_6", "2018-10") == 12990 and val(lint, "txc.lint.s_6", "2019-01") == 12048 and lintm["txc.lint.s_6"]["unit"] == "Rs/quintal")
     ck("CAI: Shankar-6 is Gujarat ICS-105, 29 mm, averaged over the days asked in the month: 62 months, Oct 2021 to Nov 2026",
        len(cai) == 62 and cai[0]["month"] == "2021-10" and cai[-1]["month"] == "2026-11" and all(p["detail"]["days"] for p in cai))
-    leaf = open(os.path.join(HERE, "inputs", "public_sources", "eaindustry_leaf_certificate.der"), "rb").read()
+    leaf = open(os.path.join(HERE, "checks", "fixtures", "eaindustry_leaf_certificate.der"), "rb").read()
     import certifi
     import warnings
     from cryptography import x509 as _x509
-    inter = _x509.load_der_x509_certificate(open(os.path.join(HERE, "inputs", "public_sources", "letsencrypt_yr1_intermediate.der"), "rb").read())
+    inter = _x509.load_der_x509_certificate(open(os.path.join(HERE, "checks", "fixtures", "letsencrypt_yr1_intermediate.der"), "rb").read())
     leaf_c = _x509.load_der_x509_certificate(leaf)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

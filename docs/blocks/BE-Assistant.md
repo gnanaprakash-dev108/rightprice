@@ -1,0 +1,42 @@
+# BE-Assistant: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#be-assistant). RightPrice for an AI assistant (Claude Desktop and others): the MCP tools, on the web app at `/mcp` or on a laptop.
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## MCP server (26 Nov, pull request 21)
+
+`mcp_server.py`: ten tools over the same functions the screens use (list_choices, cost_fabric, find_fabrics,
+fabric_brief, supplier_summary, negotiation_pack, tracker_steps, record_tracker_step, remove_my_tracker_step, quote_alerts). Two write:
+record_tracker_step (marked "AI assistant"; the tracker's refusals apply, plus: the first quote must be recorded first, no step twice, no counter on an agreed fabric) and remove_my_tracker_step (only a step the assistant itself recorded). Tools say whether a figure is on the sheet's price or the tracker's; cost_fabric refuses a field it does not know. Two ways in:
+
+- `/mcp` on the web app (`McpGate` in `server.py`): 404 unless the app setting `RIGHTPRICE_MCP_TOKEN` (24
+  characters or more) is set; then every request needs `Authorization: Bearer <token>` (401 otherwise).
+  `/mcp/health` tells a caller holding the token that the site is up and which code runs. One JSON answer per
+  request, no sessions. If the `mcp` package cannot be loaded the site still starts, with MCP off.
+- `python mcp_server.py` (stdio) on a laptop, on that machine's own data.
+- What the writing tool will not do, beyond the tracker's own refusals: a revised quote or an agreement before any
+  mill quote (it gives the sheet's price to record first), a step dated before the first quote, the same step
+  twice, a counter or a second agreement on an agreed fabric, an agreement above the mill's latest price; the
+  assistant cannot remove a person's step, nor the first quote while later steps rest on it. `/mcp` takes POST only.
+- Two reviews by fresh agents using only the tools and probing the gate from outside: no data without the exact
+  token in either. The second confirmed 7 of 10 fixes and found more on the writing tool; those were fixed after
+  it and checked by `check_server.py` and with the package's own client, not by a third reviewer.
+- Left as they are: tool errors come back as `{"error": ...}` text, not as protocol errors; every assistant step
+  is named "AI assistant" (one token, no person); `cost_fabric` does not warn about choices that make no sense
+  together (a print method on a yarn-dyed fabric); answers are large (a pack about 50 KB).
+- **GP still has to do the Azure part** (docs/AZURE_DEPLOY.md, "Letting an AI assistant in"): add the token and
+  let `/mcp` through Microsoft sign-in with `globalValidation.excludedPaths`. **The build session could not try
+  those Azure commands, nor Claude Desktop through `mcp-remote`.** Tried here: the endpoint with the `mcp` package's
+  own client over HTTP and over stdio, and a wrong token refused. `mcp` is 2.x (`MCPServer`, not `FastMCP`).
+- Until GP does the Azure part nothing new is reachable: `/mcp` sits behind Microsoft sign-in like every other
+  address, and answers 404 without the token setting anyway.
+
+## Also in other notes and the history
+
+Sections that mention this block's files (`mcp_server.py`):
+
+- [UI package D: plain words, one style, Create cost's checks (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiD)](FE-Kit.md#ui-package-d-plain-words-one-style-create-costs-checks-30-nov-2026-branch-claudesleepy-dirac-dknzrp-uid) (FE-Kit)
+- [UI package A: Right cost made readable (30 Nov, branch claude/sleepy-dirac-dknzrp-uiA)](FE-RightCost-List.md#ui-package-a-right-cost-made-readable-30-nov-branch-claudesleepy-dirac-dknzrp-uia) (FE-RightCost-List)
+- [PostgreSQL the only store (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-pgonly; GP approved)](DB-Store.md#postgresql-the-only-store-1-dec-2026-branch-claudesleepy-dirac-dknzrp-pgonly-gp-approved) (DB-Store)
+- [Stage 1 as built (27 Nov, pull request 24)](DB-Store.md#stage-1-as-built-27-nov-pull-request-24) (DB-Store)

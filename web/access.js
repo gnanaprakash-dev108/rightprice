@@ -48,7 +48,7 @@ function applyMenus() {
   mod.moreActions = o.moreActions.filter(a => !ACTION_TABS[a] || can(TAB_NEEDS[ACTION_TABS[a]]));
 }
 function pageNeed() {
-  const id = state.users ? "users" : state.page ? state.page.id : state.frame ? state.frame.split("/")[0] : state.library ? null : state.supplier ? "supplier" : state.detail ? "item" : "rightcost";
+  const id = state.users ? "users" : state.page ? state.page.id : state.frame ? state.frame.split("/")[0] : state.supplier ? "supplier" : state.detail ? "item" : "rightcost";
   return id ? PAGE_NEEDS[id] : null;
 }
 // not let in at all (the server serves the shell without asking the database, then refuses every call for data):
@@ -85,7 +85,7 @@ function noPage(main) {
 // the grey outline of the page being opened (RP.kit.skeleton; Right cost's own rows)
 function waitShape() {
   if (state.frame) return RP.kit.skeleton(state.frame.split("/")[0]);
-  if (!state.detail && !state.supplier && !state.page && !state.library && !state.users) return skeletonRows();
+  if (!state.detail && !state.supplier && !state.page && !state.users) return skeletonRows();
   return RP.kit.skeleton("page");
 }
 function profileExtras() {

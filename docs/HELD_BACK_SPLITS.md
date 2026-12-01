@@ -1,7 +1,8 @@
 # The calibration's held-back test, split fairly (stage 5, 27 Nov 2026; re-run after the cold review)
 
 **Nothing was applied and no rate changed.** `pilot/Proposed_Rate_Changes.xlsx` is untouched. The figures below come from
-`python calibrate_splits.py`, which writes `pilot/Held_Back_Splits.xlsx` (every table in full).
+`python tools/calibrate_splits.py`, which writes `pilot/Held_Back_Splits.xlsx` (every table in full; since 1 Dec 2026 the
+workbook is not kept in the repository: run the script again, or take the 27 Nov copy from git history).
 
 ## In one line
 

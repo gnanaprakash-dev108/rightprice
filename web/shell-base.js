@@ -84,16 +84,11 @@ const CONFIG = {
     prices: { title: "Prices and rates", icon: "chart", groups: [
       ["Market prices", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"], ["Bring in prices", "#intake"]]],
       ["Forecast and budget", [["Yarn forecast", "#forecast"], ["Budget", "#budget"]]],
-      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Calculation settings", "#settings"]]],
-      ["Costing setup", ["Rating scale types", "Rating scales", "Cost sheet types", "Material cost configuration", "Seasonal exchange rates"].map(n => [n, "#lib/" + n])],
-      ["Sourcing setup", ["Payment terms", "Delivery terms", "Sample type"].map(n => [n, "#lib/" + n])]] },
+      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Calculation settings", "#settings"]]]] },
     purchases: { title: "Purchases", icon: "box", groups: [
       ["Orders", [["Purchase files", "#purchase-files"], ["Purchase lines", "#purchase-lines"]]],
       ["Fabrics", [["Fab library", "#fab-library"], ["Fab groups", "#groups"]]]] },
   },
-  // setup lists kept in this browser that the costing does not read yet: hidden from the Prices menu until they are used
-  // (their pages and code stay; an admin can show them with "Show unused lists" at the foot of the menu)
-  unusedGroups: ["Costing setup", "Sourcing setup"],
   // the pages of the shell under Home and Prices (their code is in web/pages/): section and title, and each section's tabs
   frames: {
     dashboard: ["Home", "Dashboard"], pilot: ["Home", "Pilot results"],
@@ -156,7 +151,7 @@ const state = {
   sort: { field: "push_first", dir: "desc" }, saved: "Default", selection: new Set(), shown: CONFIG.pageSize, cardSize: store.get("cardSize", 115),
   colOrder: store.get("colOrder", null), colHidden: new Set(store.get("colHidden", [])), colShown: new Set(store.get("colShown", [])), colWidth: store.get("colWidth", {}),
   negos: {}, negoKinds: [], alerts: { count: 0, ids: {}, kinds: {} }, edits: {}, pending: {}, userSearches: store.get("searches", []), recent: store.get("recent", []), bookmarks: store.get("bookmarks", []),
-  me: { initials: "RP", name: "Signed-in user", email: "" }, library: null, libs: store.get("libs", {}),
+  me: { initials: "RP", name: "Signed-in user", email: "" },
   downloads: [], log: store.get("log", []), rows: [], counts: {}, detail: null, loading: false,
 };
 
