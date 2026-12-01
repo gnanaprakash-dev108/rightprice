@@ -25,6 +25,25 @@ says which block draws it. **To see the names on the screens:** the user icon (b
 every page and on the big panels over it (the New cost popup, the price popup, the quick view, the Filters drawer).
 The side panel and its menus are **FE-Shell**.
 
+## Checks by block (step 2)
+
+GP approved step 2 on 1 Dec 2026: a change to one block runs only that block's checks and a short smoke test. Every check
+of `check_server.py` and `check_browser.py` is in a tagged part (`CHECK_TAGS` in each file: a part of the suite, or a
+section of the browser checks, and the blocks it covers); each block below says which in its **Check tags** line
+(`tools/blocks_check.py` fails if the line and the tables disagree, if a check runs outside a tagged part, or if an FE-,
+BE- or DB- block has no check). `RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page` runs only the parts tagged FE-Fabric-Page,
+what they set their data up on (`CHECK_NEEDS`), and the smoke test (SMOKE: every page opened once on a computer and an
+iPhone 13, every GET address asked once, the example fabric costed). On GitHub a pull request runs:
+
+- **only its blocks' checks and the smoke test** when it touches only FE- and BE- blocks, at most six (DOCS files
+  alongside are fine), and for an FE- block the screens against main (`tools/screens_compare.py`: the pages outside the
+  blocks changed that look different, listed with pictures; a report for now, not a gate);
+- **every check** otherwise: a DB- block, CHECKS, DEPLOY, DATA or TOOLS, this file, a file in no block, more than six
+  blocks, or the label `full-checks`. Every push to main, the nightly run and a run by hand run every check too.
+
+`python tools/blocks_check.py --changed` names the blocks a branch touches, `--plan` what GitHub runs for it, `--tags`
+each block's Check tags line.
+
 ## Contents
 
 - Front end: [FE-Shell](#fe-shell), [FE-Kit](#fe-kit), [FE-Dashboard](#fe-dashboard), [FE-RightCost-List](#fe-rightcost-list),
@@ -45,7 +64,7 @@ How to read a block: **Files** it owns; **Requests** the `/api/...` addresses it
 in `server.py`) or calls (FE: from its scripts); **Tables** it owns; **Depends on** the blocks it uses; **Checks** the
 checks that cover it: `check_server.py` by part (`RIGHTPRICE_CHECK_PARTS`: suite, access, assistant, move, layer), function
 or the first words of a check's name; `check_browser.py` by section (`RIGHTPRICE_CHECK_SHARD` shares them out: 1, 1b,
-1c, 2, phones, package_d, package_e, 3, blocks) or the first words of a check's name.
+1c, 2, phones, package_d, package_e, 3, blocks) or the first words of a check's name; **Check tags** the tagged parts that run when the block is changed (above).
 
 ---
 
@@ -77,6 +96,8 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens", "A setup list opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-bulk, 2-fabric, 2-classic, phones, package_d, package_e, 3, blocks
+
 ### FE-Kit
 
 **Purpose:** what every page shares: how figures, rupees, dates and percentages are written, tables, buttons, the empty
@@ -96,6 +117,8 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
+**Check tags:** check_server: smoke, rightcost, package_d, access; check_browser: 1, phones, package_d, package_e
+
 ### FE-Dashboard
 
 **Purpose:** Home: the Dashboard (what to look at first: money above the range, mills, alerts, negotiations won) and
@@ -113,6 +136,8 @@ Pilot results.
 **Depends on:** FE-Kit, FE-Shell, BE-Dashboard, BE-Suppliers, BE-RightCost.
 
 **Checks:** check_browser 1 ("Dashboard opens", "Pilot results opens"), 2 ("Dashboard: a mill's name opens its supplier page", "Stage 2's own look stays on its pages ... Pilot results"), package_d, package_e.
+
+**Check tags:** check_server: rightcost, alerts, access; check_browser: 1, 2-supplier, 2-pilot, package_d
 
 ### FE-RightCost-List
 
@@ -132,6 +157,8 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
+**Check tags:** check_server: rightcost, package_b_before, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e
+
 ### FE-Suppliers
 
 **Purpose:** Right cost's Suppliers tab (one line a mill) and a supplier's page (one mill, for the meeting with it).
@@ -146,6 +173,8 @@ compact rows, ticked, downloaded; status and remarks.
 **Depends on:** FE-Shell, FE-Kit, BE-Suppliers, BE-RightCost.
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
+
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d
 
 ### FE-Fabric-Page
 
@@ -162,6 +191,8 @@ tracker and the draft to the mill.
 **Depends on:** FE-Shell, FE-Kit, FE-Purchases (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases.
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:").
+
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e
 
 ### FE-CreateCost
 
@@ -180,6 +211,8 @@ tracker and the draft to the mill.
 
 **Checks:** check_browser 1 ("New cost > Create cost opens"), 2 ("Create cost:", "No error in the console in Create cost"), package_d (what may be typed); check_server suite ("Qlty-1 through the server", "Brief:"), package_d_checks.
 
+**Check tags:** check_server: brief, rightcost, package_d, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
+
 ### FE-Bulk
 
 **Purpose:** New cost > Bulk upload: a mill sheet or the RightPrice template added to the fabric list, its rows, alerts
@@ -197,6 +230,8 @@ and removal.
 
 **Checks:** check_browser 1 ("New cost > Bulk upload opens"), 2 ("Bulk upload:"); check_server suite ("Mill sheet", "Quote alerts:", "List downloads").
 
+**Check tags:** check_server: list, rightcost, alerts, access; check_browser: 1, 2-bulk
+
 ### FE-Compare
 
 **Purpose:** New cost > Compare: two fabrics side by side.
@@ -211,6 +246,8 @@ and removal.
 **Depends on:** FE-Kit, FE-Shell, BE-Engine, BE-RightCost.
 
 **Checks:** check_browser 1 ("New cost > Compare opens"), 2 ("Compare:").
+
+**Check tags:** check_server: rightcost, access; check_browser: 1, 2-bulk
 
 ### FE-Pack
 
@@ -228,6 +265,8 @@ questions to ask.
 **Depends on:** FE-Kit, FE-Shell, BE-Pack.
 
 **Checks:** check_browser 1 ("New cost > Negotiation pack opens"), 2 ("Negotiation pack:"); check_server suite ("Pack:").
+
+**Check tags:** check_server: list, rightcost, access; check_browser: 1, 2-bulk
 
 ### FE-Prices
 
@@ -255,6 +294,8 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 
 **Checks:** check_browser 1 ("Yarn prices opens", "Cotton prices opens", ... "Exchange rates opens"), 2 ("Rate tables:", "Bring in prices:", "Cotton prices:", "Mill cost sheets:", "Yarn prices:", "The dated rate moves the purchase orders", "After a change of rates every page answers at once"), package_d (Create cost checks); check_server suite ("Yarn rate edit", "Cotton price added", "Cost sheet:", "Bring in prices:"), dated_checks, package_d_checks.
 
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d
+
 ### FE-Forecast
 
 **Purpose:** Prices > Yarn forecast (its sources, our mills' prices, the report, its settings) and Budget.
@@ -270,6 +311,8 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 **Depends on:** FE-Kit, FE-Shell, BE-Forecast.
 
 **Checks:** check_browser 1 ("Yarn forecast opens", "Budget opens"), 2 ("Yarn forecast:", "Budget:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast and Budget before any training").
+
+**Check tags:** check_server: rightcost, package_b_before, forecast, access; check_browser: 1, 2-packageb, 2-forecast
 
 ### FE-Purchases
 
@@ -288,6 +331,8 @@ price popup (price over time for a code) opened from anywhere.
 
 **Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
 
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d
+
 ### FE-FabLibrary
 
 **Purpose:** Purchases > Fab library: every PLM fabric code, found by its code, with its construction, Fab group and
@@ -304,6 +349,8 @@ purchases; a new list uploaded.
 
 **Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"); check_server library_checks.
 
+**Check tags:** check_server: rightcost, library, access; check_browser: 1, 2-library
+
 ### FE-Users
 
 **Purpose:** Users and roles: who may use RightPrice and what each role may do; the shell hides what a role may not use.
@@ -319,6 +366,8 @@ purchases; a new list uploaded.
 **Depends on:** FE-Shell, FE-Kit, BE-Access.
 
 **Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
+
+**Check tags:** check_server: rightcost, access; check_browser: 1, 3
 
 ---
 
@@ -342,6 +391,8 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
+**Check tags:** check_server: smoke, rightcost, tracker, smoke_gets, access; check_browser: 2-classic
+
 ### BE-Engine
 
 **Purpose:** the costing maths: what a woven fabric should cost ex-mill from its construction and the rates, and the
@@ -358,6 +409,8 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 **Depends on:** BE-Rates (`masters`, `rate_card`, `yarn_seed`), BE-Dashboard (`rules/dashboard.py`'s fabric-type statistics), BE-Settings (`choices`).
 
 **Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
+
+**Check tags:** check_server: smoke, saved, list, brief, package_b_before, assistant; check_browser: 2-create
 
 ### BE-Rates
 
@@ -385,6 +438,8 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, assistant; check_browser: 2-prices
+
 ### BE-RightCost
 
 **Purpose:** Right cost: every costing in one list with its verdict on today's rates and whether the tool is sure of it
@@ -407,6 +462,8 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, assistant; check_browser: 2-create, 2-bulk, 2-prices, 2-packageb
+
 ### BE-Pack
 
 **Purpose:** the negotiation pack's figures and questions.
@@ -421,6 +478,8 @@ tracker; each fabric's status and remarks.
 **Depends on:** BE-RightCost (`fabric_list`, `mill_sheet`), BE-Server (`common`).
 
 **Checks:** check_server suite ("Pack:"); check_browser 2 ("Negotiation pack:").
+
+**Check tags:** check_server: list, package_d, assistant; check_browser: 2-bulk
 
 ### BE-Dashboard
 
@@ -437,6 +496,8 @@ the fabric-type statistics (the range against should-cost) the verdicts rest on.
 **Depends on:** BE-Engine, BE-Rates, BE-Suppliers (`mills`), BE-Purchases, BE-FabGroups.
 
 **Checks:** check_server suite ("Dashboard insights from own data", "Tracker: the dashboard total", "Unknown table refused", "Read-only table refused"); check_browser 1 ("Dashboard opens").
+
+**Check tags:** check_server: smoke, saved, list, rates, stage2, period, assistant
 
 ### BE-Suppliers
 
@@ -457,6 +518,8 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, assistant; check_browser: 2-supplier, 2-packageb
+
 ### BE-Purchases
 
 **Purpose:** the purchase history: purchase-order files read in the background, every order line, every mill, each
@@ -476,6 +539,8 @@ order size), Purchase lines, order types.
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
+
 ### BE-FabGroups
 
 **Purpose:** Fab groups: the same construction in any colour across mills, their price range over a period, merges,
@@ -493,6 +558,8 @@ and "Paid for similar cloth".
 
 **Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
 
+**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, assistant; check_browser: 2-packageb, 2-groups
+
 ### BE-FabLibrary
 
 **Purpose:** the Fab library: the PLM fabric code list uploaded and read in the background, every code with its
@@ -508,6 +575,8 @@ construction.
 **Depends on:** BE-FabGroups, BE-Purchases, DB-Library, DB-Purchases.
 
 **Checks:** check_server library_checks; check_browser 2 ("The Fab library:").
+
+**Check tags:** check_server: library, assistant; check_browser: setup, 2-library
 
 ### BE-Forecast
 
@@ -529,6 +598,8 @@ ahead) and the Budget view.
 
 **Checks:** check_server forecast_checks ("Yarn forecast:"), package_b_checks (before any training); check_browser 2 ("Yarn forecast:", "Budget:").
 
+**Check tags:** check_server: package_b_before, forecast, assistant; check_browser: 2-forecast
+
 ### BE-Access
 
 **Purpose:** who may use RightPrice and what each role may do; the one gate every request passes.
@@ -543,6 +614,8 @@ ahead) and the Budget view.
 **Depends on:** DB-Users, DB-Store, BE-Assistant (the tools' permissions).
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
+
+**Check tags:** check_server: access, assistant; check_browser: 3
 
 ### BE-Settings
 
@@ -561,6 +634,8 @@ merges.
 
 **Checks:** check_server package_d_checks, package_b_checks ("the thresholds are settings"); check_browser package_d.
 
+**Check tags:** check_server: package_b_before, package_d, package_b_after, assistant; check_browser: 2-packageb, package_d
+
 ### BE-Assistant
 
 **Purpose:** RightPrice for an AI assistant (Claude Desktop and others): the MCP tools, on the web app at `/mcp` or on a
@@ -576,6 +651,8 @@ laptop.
 **Depends on:** BE-RightCost, BE-Engine, BE-Rates, BE-Suppliers, BE-Pack, BE-Dashboard, BE-Purchases, BE-FabGroups, BE-FabLibrary, BE-Forecast, BE-Settings, BE-Access, DB-Store.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
+
+**Check tags:** check_server: mcp, package_d, access, assistant
 
 ---
 
@@ -603,6 +680,8 @@ back to files, locks, and the store's own bookkeeping.
 
 **Checks:** check_server layer part (store_checks, background_lock_checks), move part ("Moved into {kind}:", "Written back out", "The files were only read").
 
+**Check tags:** check_server: move, layer; check_browser: setup; a change here runs every check
+
 ### DB-RightCost
 
 **Purpose:** the fabric list's quotes, negotiations and their steps, alerts marked seen, each fabric's status and
@@ -618,6 +697,8 @@ remarks.
 
 **Checks:** check_server layer and move parts; suite ("Tracker:", "Quote alerts:", "each fabric's status and remarks").
 
+**Check tags:** check_server: tracker, alerts, alerts_end, tracker_end, package_b_before, move, layer; a change here runs every check
+
 ### DB-Rates
 
 **Purpose:** the rate master's versions, mill cost sheet rows, dated yarn rates, exchange rates.
@@ -631,6 +712,8 @@ remarks.
 **Depends on:** DB-Store.
 
 **Checks:** check_server dated_checks, layer part.
+
+**Check tags:** check_server: dated, every_line_extra, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -647,6 +730,8 @@ remarks.
 
 **Checks:** check_server stage2_checks, every_line_checks, upgrade_checks, layer part.
 
+**Check tags:** check_server: stage2, period, every_line, every_line_extra, upgrade, move, layer; a change here runs every check
+
 ### DB-Library
 
 **Purpose:** the Fab library's uploads and codes.
@@ -660,6 +745,8 @@ remarks.
 **Depends on:** DB-Store, DB-Purchases.
 
 **Checks:** check_server library_checks.
+
+**Check tags:** check_server: library, move, layer; a change here runs every check
 
 ### DB-Forecast
 
@@ -675,6 +762,8 @@ remarks.
 
 **Checks:** check_server forecast_checks.
 
+**Check tags:** check_server: forecast, move, layer; a change here runs every check
+
 ### DB-Users
 
 **Purpose:** the people let in, what an admin changed in each role, and the record of changes.
@@ -689,6 +778,8 @@ remarks.
 
 **Checks:** check_server access part.
 
+**Check tags:** check_server: access, move, layer; a change here runs every check
+
 ### DB-Settings
 
 **Purpose:** the app's own settings (trust flag thresholds, Create cost checks) with who changed them and when.
@@ -701,6 +792,8 @@ remarks.
 **Depends on:** DB-Store.
 
 **Checks:** check_server package_d_checks, package_b_checks.
+
+**Check tags:** check_server: package_b_before, package_d, move, layer; a change here runs every check
 
 ---
 
@@ -724,6 +817,8 @@ except `build_masters.build` when no rate master exists at all.
 
 **Checks:** none of their own; check_server suite reads `plm_extract.py`'s KEEP list against the Fab library's columns.
 
+**Check tags:** check_server: library; a change here runs every check
+
 ### CHECKS
 
 **Purpose:** the checks that must print ALL OK before a merge, and the cold UI review.
@@ -732,9 +827,12 @@ except `build_masters.build` when no rate master exists at all.
 - `check_engine.py`
 - `check_server.py`
 - `check_browser.py`
-- `tools/blocks_check.py` (every file in exactly one block of this map)
+- `tools/blocks_check.py` (every file in exactly one block of this map; every check tagged with blocks of it; which blocks a change touches)
+- `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
 - `.claude/skills/elephant-goldfish/SKILL.md` (the cold review, rule 7)
+
+**Check tags:** check_server: suite; a change here runs every check
 
 ### DEPLOY
 
@@ -748,6 +846,8 @@ except `build_masters.build` when no rate master exists at all.
 - `docs/AZURE_DEPLOY.md`
 - `.gitattributes`
 - `.gitignore`
+
+**Check tags:** a change here runs every check
 
 ### DOCS
 
@@ -763,6 +863,8 @@ except `build_masters.build` when no rate master exists at all.
 - `docs/QUESTIONS_FOR_GP.md`
 - `docs/screens/`
 
+**Check tags:** none of its own (a change here runs the smoke test)
+
 ### DATA
 
 **Purpose:** the rate master, its dated copies, the source workbooks and the pilot's results (keep the repository
@@ -773,6 +875,8 @@ private).
 - `inputs/`
 - `pilot/`
 - `templates/`
+
+**Check tags:** a change here runs every check
 
 ---
 
