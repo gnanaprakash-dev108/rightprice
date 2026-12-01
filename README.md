@@ -43,6 +43,29 @@ To host it on Azure, follow [docs/AZURE_DEPLOY.md](docs/AZURE_DEPLOY.md). The en
 `RIGHTPRICE_DATA` moves the rate master, saved costings and imported price files to a folder that
 survives redeploys.
 
+## The checks
+
+```
+python check_engine.py      # the engine against the V1 workbook
+python check_server.py      # the server on the files, SQLite and PostgreSQL (if RIGHTPRICE_TEST_DATABASE_URL names a test server), the move proved
+python check_browser.py     # every page in a browser (needs: pip install playwright; python -m playwright install chromium)
+```
+
+Each must print `ALL OK`. Run as above, each runs everything. One part at a time, as GitHub's checks do it:
+
+```
+RIGHTPRICE_CHECK_STORES=files,sqlite python check_server.py     # the checks, users and roles, the AI assistant on the files and SQLite; the move into SQLite
+RIGHTPRICE_CHECK_STORES=postgres RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1 \
+  RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python check_server.py   # the same on PostgreSQL
+RIGHTPRICE_CHECK_PARTS=suite python check_server.py               # parts: suite, access, assistant, move, layer
+RIGHTPRICE_CHECK_SHARD=1/3 python check_browser.py                # the first of three shares of the browser checks (2/3, 3/3)
+```
+
+On GitHub (`.github/workflows/checks.yml`) five jobs run side by side: the engine, the front end's scripts and the server
+on the files and SQLite; the server on PostgreSQL; the browser checks in three shards. The job named `checks` waits for
+them and passes only if all five passed; it is the check a merge waits for. A newer push to the same branch cancels the
+run it replaces.
+
 ## Users and roles
 
 Off until the app setting `RIGHTPRICE_ADMINS` (the first admins' sign-in addresses) is added; until then everyone

@@ -2,6 +2,12 @@
 # gives the engine's numbers on the files, on SQLite and on PostgreSQL, and the move from files to a database gives
 # exactly the same answers, and every page of the front end opens in a browser. It deploys nothing, and never touches
 # the live database.
+#
+# The checks run in five jobs side by side (GP, 1 Dec 2026: about 43 minutes one after another before): the engine, the
+# front end's scripts and the server on the files and SQLite; the server on PostgreSQL; and the browser checks in three
+# shards. The last job, "checks", waits for all five and passes only if every one passed: it is the check that gates a
+# merge, as the one job of that name did before. Every check runs in one job or more; none is left out
+# (check_server.py: RIGHTPRICE_CHECK_STORES; check_browser.py: RIGHTPRICE_CHECK_SHARD).
 name: Checks
 
 on:
@@ -11,8 +17,34 @@ on:
 permissions:
   contents: read
 
+# a newer push to the same branch cancels the run it replaces
+concurrency:
+  group: checks-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
+  server-files-sqlite:
+    name: engine, scripts, server on files and SQLite
+    runs-on: ubuntu-latest
+    env:
+      RIGHTPRICE_CHECK_STORES: files,sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install packages
+        run: pip install -r requirements.txt
+      - name: Engine matches the V1 workbook
+        run: python check_engine.py
+      - name: Front end script parses
+        run: for f in web/rightcost.js web/access.js web/dated.js web/purchases.js web/library.js web/pages/*.js; do node --check "$f" || exit 1; done
+      - name: Server gives the engine's numbers on files and SQLite; the move into SQLite changes nothing
+        run: python check_server.py
+
+  server-postgres:
+    name: server on PostgreSQL
     runs-on: ubuntu-latest
     services:
       postgres:                         # a throwaway PostgreSQL 16, the version of the Azure database
@@ -29,6 +61,7 @@ jobs:
     env:
       RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@localhost:5432/postgres
       RIGHTPRICE_CHECK_REQUIRE_POSTGRES: "1"
+      RIGHTPRICE_CHECK_STORES: postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -37,13 +70,49 @@ jobs:
           cache: pip
       - name: Install packages
         run: pip install -r requirements.txt
-      - name: Engine matches the V1 workbook
-        run: python check_engine.py
-      - name: Server gives the engine's numbers on files, SQLite and PostgreSQL; the move to a database changes nothing
+      - name: Server gives the engine's numbers on PostgreSQL; the move into PostgreSQL changes nothing
         run: python check_server.py
-      - name: Front end script parses
-        run: for f in web/rightcost.js web/access.js web/dated.js web/purchases.js web/library.js web/pages/*.js; do node --check "$f" || exit 1; done
+
+  browser:
+    name: browser ${{ matrix.shard }} of 3
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false                  # each shard reports all its own failures
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      RIGHTPRICE_CHECK_SHARD: ${{ matrix.shard }}/3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install packages
+        run: pip install -r requirements.txt playwright
+      - name: Playwright's version
+        id: pw
+        run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - name: A browser for the screen checks (not needed by the app itself)
-        run: pip install playwright && python -m playwright install --with-deps chromium
-      - name: Every page opens in a browser, light and dark and at phone width, and the main paths work
+        run: python -m playwright install --with-deps chromium
+      - name: Every page opens in a browser, light and dark and at phone width, and the main paths work (this shard's share)
         run: python check_browser.py
+
+  checks:                               # the required check: passes only if every job above passed
+    needs: [server-files-sqlite, server-postgres, browser]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "server on files and SQLite: ${{ needs.server-files-sqlite.result }}"
+          echo "server on PostgreSQL: ${{ needs.server-postgres.result }}"
+          echo "browser shards: ${{ needs.browser.result }}"
+          for r in $RESULTS; do [ "$r" = success ] || { echo "SOMETHING FAILED"; exit 1; }; done
+          echo "ALL OK"
