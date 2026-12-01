@@ -222,7 +222,7 @@ window.RP = (function () {
       const chips = h("div", { class: "chips", role: "tablist", "aria-label": title });
       const open = async sheet => {
         [...chips.children].forEach(c => c.setAttribute("aria-selected", String(c.dataset.sheet === sheet)));
-        fill(box, h("p", { class: "empty" }, "Loading..."));
+        fill(box, skeleton("table"));
         current = sheet; editBtn.hidden = !state.meta.editable.includes(sheet) || !allowed("do:edit_rates");
         try { const t = await getJSON("/api/table/" + sheet); fill(box, dataTable(t, { filter: t.rows.length > 12, label: t.label })); }
         catch (e) { fill(box, h("div", { class: "notice err" }, e.message)); }
@@ -249,19 +249,21 @@ window.RP = (function () {
     hideTip();
     fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
     const offline = () => navigator.onLine === false;
+    // failed while offline: drawn again by itself once the connection is back (package E follow-up)
+    const again = () => { if (offline()) addEventListener("online", () => { if (box.rpToken === token && box.isConnected) ctx.reload(); }, { once: true }); };
     const failed = (title, e) => emptyState({ error: true, icon: offline() ? "offline" : "alert", title,
       line: offline() ? "You're offline. Open the page again once there is a connection." : "Try again; if it keeps happening, the detail below says why.",
       button: ["Try again", () => ctx.reload()], detail: e && e.message ? e.message : String(e) });
     try {
       if (known()) await known();               // what this person may do is known before the page offers anything
       if (!state.meta || fresh) await loadMeta();
-    } catch (e) { if (box.rpToken === token) fill(root, failed("Prices could not be loaded", e)); return; }          // the rate master's lists (/api/meta)
+    } catch (e) { if (box.rpToken === token) { fill(root, failed("Prices could not be loaded", e)); again(); } return; }          // the rate master's lists (/api/meta)
     try {
       const nodes = await p.render(arg || "", ctx);
       if (box.rpToken !== token) return;
       fill(root, nodes);
       box.scrollTop = 0;
-    } catch (e) { if (box.rpToken === token) fill(root, failed("This page could not be loaded", e)); }
+    } catch (e) { if (box.rpToken === token) { fill(root, failed("This page could not be loaded", e)); again(); } }
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
