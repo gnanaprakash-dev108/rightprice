@@ -46,11 +46,12 @@ window.RPOffline = (function () {
   let out = false;
   function signedOut() {
     if (out) return; out = true;
-    show(SIGNED_OUT, "Sign in", () => {
-      // Azure's sign-in comes back to "/": the page the person was on is kept for this tab, and opened again on return
-      try { sessionStorage.setItem("rp-return", JSON.stringify({ hash: location.hash, at: Date.now() })); } catch (e) { /* private window */ }
-      location.reload();
-    });
+    show(SIGNED_OUT, "Sign in", signIn);
+  }
+  function signIn() {
+    // Azure's sign-in comes back to "/": the page the person was on is kept for this tab, and opened again on return
+    try { sessionStorage.setItem("rp-return", JSON.stringify({ hash: location.hash, at: Date.now() })); } catch (e) { /* private window */ }
+    location.reload();
   }
   // back from signing in at "/": the page the person was on (within 15 minutes), before the shell reads the address
   try {
@@ -144,5 +145,5 @@ window.RPOffline = (function () {
       });
     });
   }
-  return { forget, saved, offline, online: hide };
+  return { forget, saved, offline, online: hide, signIn };
 })();
