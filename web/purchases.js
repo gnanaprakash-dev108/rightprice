@@ -243,7 +243,7 @@
     const heads = (withCode ? ["Date", "Order", "Fabric code", "Mill"] : ["Date", "Order", "Mill"]).concat(["Metres", "Price Rs/m", "Why", ""]);
     const cells = x => (withCode ? [day(x.date), `${x.po}/${x.item}`, codeLink(x.code), x.mill] : [day(x.date), `${x.po}/${x.item}`, x.mill])
       .concat([n0(x.metres), n2(x.price), wide(x.counted_by ? `counted by ${x.counted_by} (${x.why})` : x.why), act(x)]);
-    return h("div", { class: "outl" }, h("h3", {}, `Prices to check in SAP: ${list.length} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
+    return h("div", { class: "outl" }, h("h3", {}, `Prices to check in SAP: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
       h("p", { class: "muted" }, "A price more than ten times, or under a tenth of, the code's other purchases is held apart: it is in no figure (price paid, metres, ranges) until an admin, having checked it in SAP, counts it."),
       table(heads, list.map(cells), withCode ? [4, 5] : [3, 4]));
   }
@@ -251,7 +251,7 @@
     if (!list || !list.length) return null;
     const heads = withCode ? ["Date", "Order", "Fabric code", "Mill", "Metres", "Price Rs/m"] : ["Date", "Order", "Mill", "Metres", "Price Rs/m"];
     const cells = o => withCode ? [day(o.date), `${o.po}/${o.item}`, codeLink(o.code), o.mill, n0(o.metres), n2(o.price)] : [day(o.date), `${o.po}/${o.item}`, o.mill, n0(o.metres), n2(o.price)];
-    return h("div", { class: "outl" }, h("h3", {}, `Letters of intent (ZLOI), kept apart: ${list.length} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
+    return h("div", { class: "outl" }, h("h3", {}, `Letters of intent (ZLOI), kept apart: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
       h("p", { class: "muted" }, ZLOI_WORDS), table(heads, list.map(cells), withCode ? [4, 5] : [3, 4]));
   }
 

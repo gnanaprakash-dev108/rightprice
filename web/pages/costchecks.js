@@ -15,7 +15,7 @@
     : r.area === "weave" ? (r.value.decision === "merge" ? `merged, keeping ${r.value.keep}` : "kept separate") : `${num(r.value[0])} to ${num(r.value[1])}`;
   const num = v => v === null || v === undefined ? "" : fmt(v, Number.isInteger(v) ? 0 : 2);
 
-  RP.page("cost-checks", { title: "Create cost checks", section: "Prices", tab: false }, async (arg, ctx) => {
+  RP.page("cost-checks", { title: "Create cost checks", section: "Prices", tab: false, parent: "settings" }, async (arg, ctx) => {
     if (!can("do:edit_rates")) return [h("p", { class: "notice" }, "Create cost checks are for an admin or a rates editor.")];
     const d = await getJSON("/api/cost-checks");
     const send = async (path, body, said) => {
@@ -51,8 +51,8 @@
       const hi = h("input", { type: "number", step: "any", value: l.hi, "aria-label": l.label + ", highest", class: "cc-num" });
       return h("tr", { "data-field": l.field }, h("td", {}, h("b", {}, l.label), l.unit ? h("div", { class: "sub", style: "margin:0;font-size:12px" }, l.unit) : null),
         h("td", {}, lo), h("td", {}, hi),
-        h("td", { class: "sub", style: "font-size:12px" }, `Default ${num(l.default[0])} to ${num(l.default[1])}: ${l.why}`),
-        h("td", { class: "sub", style: "font-size:12px" }, l.changed ? [`${who(l.changed.by)}, ${when(l.changed.at)} `, h("button", { type: "button", class: "btn small", onclick: () => undo(l.changed.name, `${l.label}: back to the default`) }, "Undo")] : "the default"),
+        h("td", { class: "sub", style: "font-size:12px" }, `${num(l.default[0])} to ${num(l.default[1])}, ${l.why}`),
+        h("td", { class: "sub", style: "font-size:12px" }, l.changed ? [`${who(l.changed.by)}, ${when(l.changed.at)} `, h("button", { type: "button", class: "btn small", onclick: () => undo(l.changed.name, `${l.label}: back to the default`) }, "Undo")] : "not changed"),
         h("td", {}, h("button", { type: "button", class: "btn small primary", onclick: () => send("/api/cost-checks/limits", { field: l.field, lo: lo.value, hi: hi.value }, `${l.label}: ${lo.value} to ${hi.value}`) }, "Save")));
     };
     const log = d.log.length ? h("details", { class: "card" }, h("summary", {}, `Record of decisions (${d.log.length})`),
@@ -67,8 +67,8 @@
       open.length ? open.map(pairCard) : h("p", { class: "sub" }, "Every suggested pair is decided."),
       done.length ? h("details", { class: "card", open: true }, h("summary", {}, `Decided (${done.length})`), done.map(pairCard)) : null,
       h("h2", { class: "cc-h" }, "Create cost's limits"),
-      h("p", { class: "sub" }, "A figure typed outside its range is said in words under its box and the cost waits until it is put right. Reed space is also never narrower than the finished width and at most 35% wider (the costing's own check)."),
-      h("div", { class: "table-wrap" }, h("table", { class: "cc-limits" }, h("thead", {}, h("tr", {}, ["Figure", "Lowest", "Highest", "Default", "Changed", ""].map(t => h("th", {}, t)))), h("tbody", {}, d.limits.map(limitRow)))),
+      h("p", { class: "sub" }, "A figure typed outside its range is said in words under its box and the cost waits until it is put right. Reed space is also never narrower than the finished width and at most 35% wider, as the costing checks it."),
+      h("div", { class: "table-wrap" }, h("table", { class: "cc-limits" }, h("thead", {}, h("tr", {}, ["Figure", "Lowest", "Highest", "To begin with", "Changed", ""].map(t => h("th", {}, t)))), h("tbody", {}, d.limits.map(limitRow)))),
       log];
   });
 })();
