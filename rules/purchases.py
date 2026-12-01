@@ -1,7 +1,7 @@
 """The purchase history: purchase-order files (the SAP export, as `inputs/Fabric _ 3Months_4746.xlsx`) read in the
 background, one line per order line however often a file is uploaded, every mill once with every way it is written, one
 fabric per material code with its PLM specification and the costing choices pilot.py works out from it, and each fabric's
-Fab group (rules/fab_groups.py). Kept in the database only; on the files store these say they need one.
+Fab group (rules/fab_groups.py). Kept in the database.
 
 What is kept from a file, as the pilot keeps it: bulk orders (pilot.BULK_TYPES), priced, in rupees, per metre, not
 deleted in SAP. Every other row is left out and the upload says which and why.
@@ -103,8 +103,6 @@ TO_METRES = {"M": 1.0, "YD": 0.9144, "CM": 0.01}     # exact: a yard is 0.9144 m
 def order_types(c=None):
     """{SAP type: order type} from the table (a database), else the seed."""
     st = store.get()
-    if st.kind == "files":
-        return dict(SEED_TYPES)
 
     def read(cur):
         return dict(cur.all("SELECT sap_type, category FROM order_type"))
@@ -842,9 +840,6 @@ def refresh_choices(wait=False):
     """In the background (never holding a page): work out again every fabric's costing choices that are stale (stale()).
     Run at start, and whenever Right cost finds the rate master's lists changed since the choices were worked out.
     wait=True: here and now, after a refresh already running."""
-    st = store.get()
-    if st.kind == "files":
-        return
 
     def work():
         try:
@@ -1136,8 +1131,6 @@ def resume():
     """Uploads left half-read by a restart are read again from the start (safe: the newest file's figures win whatever
     the order), and uploads waiting are picked up. Run at start, and whenever the uploads are listed."""
     st = store.get()
-    if st.kind == "files":
-        return
     try:
         with st.tx() as c:
             waiting = dp.waiting_uploads(c)
@@ -1449,8 +1442,6 @@ def history(code, frm=None, to=None):
 def status():
     """Whether the purchase history is available here, and what it holds (for the pages to say so plainly)."""
     st = store.get()
-    if st.kind == "files":
-        return {"available": False, "why": fab_groups.NEEDS_DB}
     with st.tx() as c:
         return {"available": True, "counts": dp.counts(c)}
 
@@ -1505,7 +1496,7 @@ def pilot_records():
 def bought_lines():
     """(key, {code: [(po, item, date, type, supplier, qty, price)]} for the pilot's codes, [ZLOI lines of every code as
     (code, po, item, date, type, supplier, qty, price)]): the order lines counted as bought, ZLOI included and flagged
-    by their type. The key changes when they do. Before any file is in the purchase history (and on the files store),
+    by their type. The key changes when they do. Before any file is in the purchase history,
     they are the lines of the purchase file that came with the code, as the pilot was run on them; from the first file
     on, the purchase history's alone, as the price popup and the Fab group pages read them, so Right cost and the popup
     always read the same lines (the second review, 28 Nov 2026). lines_source() says which."""
@@ -1515,7 +1506,7 @@ def bought_lines():
 def _bought():
     """(bought_lines(), lines_source()) read together, from one reading."""
     st = store.get()
-    dbv = st.version(KIND) if st.kind != "files" else None
+    dbv = st.version(KIND)
     # Right cost's purchase-order rows rest on the purchases of the last 12 months, ending today, as the usual ranges and
     # the Dashboard do (GP's 12-month rule, 28 Nov 2026); older lines stay on the price popup's chart
     win = fab_groups.default_period()
@@ -1526,13 +1517,12 @@ def _bought():
     codes = {str(r["Fabric code"]) for r in pilot_records()}
     held, zl, loaded, any_lines = [], [], False, False
     sha = shipped_sha()
-    if st.kind != "files":
-        with st.tx() as c:
-            any_lines = c.one("SELECT count(*) FROM purchase_line")[0] > 0
-            if any_lines:
-                loaded = sha is not None and dp.shipped_loaded(c, sha)
-                held = dp.lines_for_codes(c, codes)
-                zl = dp.outlier_lines(c)
+    with st.tx() as c:
+        any_lines = c.one("SELECT count(*) FROM purchase_line")[0] > 0
+        if any_lines:
+            loaded = sha is not None and dp.shipped_loaded(c, sha)
+            held = dp.lines_for_codes(c, codes)
+            zl = dp.outlier_lines(c)
     lines, outl = {}, {}
     if not any_lines:                   # nothing in the purchase history yet: the file that came with the code
         for l in (_shipped()[1] if sha is not None else []):
@@ -1579,8 +1569,6 @@ def _held_fabrics(codes):
     The two are read together: a digest from another thread's newer read would let rows worked out on older choices pass
     for up to date."""
     st = store.get()
-    if st.kind == "files":
-        return {}, None
     key = st.version(KIND)
     hit = _held_memo["hit"]
     if hit is None or hit[0] != key:
@@ -1871,8 +1859,6 @@ def _held_view(r):
 def to_check_for_mill(key):
     """The lines of one mill held apart as prices to check in SAP (an admin's counted ones marked so)."""
     st = store.get()
-    if st.kind == "files":
-        return []
     with st.tx() as c:
         rows = dp.held_lines(c)
     return [_held_view(r) for r in rows if mills.mill_key(VENDOR_NO.sub("", r["supplier"] or "").strip()) == key or r["mill_key"] == key]
@@ -1986,7 +1972,7 @@ def recount(sap_type):
 def mill_in_history(key):
     """The name of the purchase history's mill with this key (mills.mill_key), or None."""
     st = store.get()
-    if st.kind == "files" or not key:
+    if not key:
         return None
     with st.tx() as c:
         for m_ in dp.mills(c).values():
@@ -1999,8 +1985,6 @@ def imports_for_mill(key, limit=300):
     """A mill's import lines (GP, 28 Nov 2026): bulk orders priced in another currency, kept apart from every rupee figure,
     shown converted on their order month's exchange rate (blank, with why, where none is entered); the newest first."""
     st = store.get()
-    if st.kind == "files":
-        return []
     from rules import fx
     with st.tx() as c:
         rows = dp._dicts(c, "SELECT l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_m, l.price, l.qty_po, l.price_po, l.currency, l.unit, l.deletion, "

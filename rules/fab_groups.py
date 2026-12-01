@@ -409,15 +409,9 @@ def _regroup_from(tx, held, specs, first_seen, new_codes, at, upload_id, ready, 
 
 
 # ------------------------------------------------------------------ reading the groups
-NEEDS_DB = ("The purchase history (Fab groups, price over time, purchase-file uploads) is kept in the database, and this server "
-            "keeps its data in files (the app setting DATABASE_URL is not set). Everything else works as before.")
-
-
 def need_db():
-    st = store.get()
-    if st.kind == "files":
-        raise common.Refused(503, NEEDS_DB)
-    return st
+    """The store (the database: the only one since 1 Dec 2026)."""
+    return store.get()
 
 
 def final(groups, gid):
@@ -440,17 +434,14 @@ def _kept(name, key, make):
 
 
 def version():
-    """Where the purchase history is at (it moves with every change); None on the files store."""
-    st = store.get()
-    return None if st.kind == "files" else st.version(dp.KIND)
+    """Where the purchase history is at (it moves with every change)."""
+    return store.get().version(dp.KIND)
 
 
 def by_code():
     """For Right cost's Fab group column: {fabric code: {"code", "name"}} (the group it counts in now), or
-    {"code": None, "why": ...} for a fabric not grouped. Empty on the files store (no purchase history there)."""
+    {"code": None, "why": ...} for a fabric not grouped."""
     st = store.get()
-    if st.kind == "files":
-        return {}
     key = st.version(dp.KIND)
 
     def make():
@@ -467,10 +458,8 @@ def by_code():
 def prices_in_period():
     """For Right cost's trust flag: {Fab group code: {"purchases", "orders", "low", "median", "high"}} over the purchases of
     "what we usually pay" (period(): the last 12 months, ending today), ZLOI left out, merged groups counted in the group
-    they went into. Empty on the files store."""
+    they went into."""
     st = store.get()
-    if st.kind == "files":
-        return {}
     usual = period()
 
     def make():

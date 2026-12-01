@@ -11,9 +11,16 @@ A reviewer that has read the code explains faults away, so the goldfish never re
 
 ## 1. Run the app to review
 - Use a clean worktree of the branch under review, e.g. `git worktree add --detach /home/user/wt-review <ref>`.
-- Use a database, not files, so purchase history, the Fab library and Right cost have data:
-  `DATABASE_URL=sqlite:////<folder>/rp.db RIGHTPRICE_DATA=<folder> RIGHTPRICE_MCP_TOKEN=<24+ chars> python3 -m uvicorn server:app --port 8000`.
-  Copy `data/` into `<folder>` first.
+- Run it on a PostgreSQL database of its own (RightPrice's only store), on the test server:
+  `psql postgresql://postgres@127.0.0.1:54329/postgres -c 'CREATE DATABASE rp_review_<name> TEMPLATE rp_seed'` (see the next point; start it first if it is down:
+  README, "The checks"), then
+  `DATABASE_URL=postgresql://postgres@127.0.0.1:54329/rp_review_<name> RIGHTPRICE_DATA=<folder> RIGHTPRICE_MCP_TOKEN=<24+ chars> python3 -m uvicorn server:app --port 8000`.
+  Copy `data/` into `<folder>` first. Never the live database.
+- Copies of GP's data (GP's standing instruction, 1 Dec 2026; do this by default, without asking each time): keep ONE
+  seeded copy, a database on the test server (`rp_seed`), loaded once from GP's files. Each review gets its own database
+  made from it, `CREATE DATABASE rp_review_<name> TEMPLATE rp_seed`, and DROPPED (`DROP DATABASE rp_review_<name> WITH
+  (FORCE)`) as soon as that review and its fixes are merged. Never leave per-review copies of GP's data behind, and never
+  commit or upload them.
 - Load real data through the local `/mcp` endpoint, using the bearer token:
   - `upload_fab_library`: the PLM list;
   - `import_exchange_rates`: the RBI rates;
@@ -44,7 +51,7 @@ A reviewer that has read the code explains faults away, so the goldfish never re
 - Merge the two reports into one ranked list, grouped into packages. Send GP the key screenshots.
 - Ask GP which packages to build and anything touching the side panel, as select-an-option questions.
 - Build each package on its own branch.
-  - Run the three checks: `check_engine.py`, `check_server.py` on files, SQLite and PostgreSQL, and `check_browser.py`. Add browser checks for each fix.
+  - Run the three checks: `check_engine.py`, `check_server.py` (on PostgreSQL, `RIGHTPRICE_TEST_DATABASE_URL`), and `check_browser.py`. Add browser checks for each fix.
   - Run a fresh goldfish on the fixes before merging.
   - Merge on a green "checks" job, then confirm the deploy (`/mcp/health`).
 - Report plainly what was checked, what was not, and what did not improve (rule 9).
