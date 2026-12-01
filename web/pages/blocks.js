@@ -1,0 +1,95 @@
+/* Block names (step 1 of rebuilding the app as named blocks, GP's approval of 1 Dec 2026): each part of the app has a
+   name (docs/BLOCKS.md), so a change can be asked for by it ("FE-Fabric-Page: ...") and touch only that block.
+   For an admin only, and only while "Show block names" is on (the account menu; off at first, kept in this browser), a
+   small label names the block of the page shown (top right) and of the big panels over it (the New cost popup's tab,
+   the price popup, the quick view, the Filters drawer). Nobody else sees anything, and nothing else changes: no label
+   is drawn in the side panel, and the labels are not part of any page's layout (they sit over it).
+   The names are docs/BLOCKS.md's; check_browser.py checks each page's label against its table "Pages and their blocks".
+   Loaded with the pages (before rightcost.js); it reads the shell's names (state, RPA, can) only when it draws. */
+"use strict";
+window.RP_BLOCKS = (() => {
+  const KEY = "rp-show-blocks";
+  // the first part of the address -> the block that draws the page (docs/BLOCKS.md, "Pages and their blocks")
+  const PAGES = {
+    dashboard: "FE-Dashboard", pilot: "FE-Dashboard",
+    rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", supplier: "FE-Suppliers",
+    yarn: "FE-Prices", cotton: "FE-Prices", fx: "FE-Prices", intake: "FE-Prices", rates: "FE-Prices", ratecard: "FE-Prices",
+    costsheets: "FE-Prices", settings: "FE-Prices", "cost-checks": "FE-Prices",
+    forecast: "FE-Forecast", budget: "FE-Forecast",
+    "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases", groups: "FE-Purchases", group: "FE-Purchases",
+    "fab-library": "FE-FabLibrary", users: "FE-Users", lib: "FE-Shell",
+  };
+  // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address
+  const SUPPLIERS_TAB = "FE-Suppliers";
+  // the tabs of the New cost popup
+  const POPUP = { cost: "FE-CreateCost", bulk: "FE-Bulk", compare: "FE-Compare", pack: "FE-Pack" };
+  // the big panels drawn over a page, and the block that draws each
+  const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"]];
+
+  const on = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
+  // an admin: this person may manage users (with permissions off everyone may, as everywhere in the app)
+  const admin = () => typeof RPA !== "undefined" && !!RPA.me && typeof can === "function" && can("do:manage_users");
+  const shown = () => on() && admin();
+
+  function pageBlock() {
+    const id = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
+    if (id === "rightcost" && typeof state !== "undefined" && state && state.tab === "suppliers") return SUPPLIERS_TAB;
+    return PAGES[id] || "FE-Dashboard";          // an address the shell does not know opens the Dashboard
+  }
+  const tag = (name, cls) => { const s = document.createElement("span"); s.className = "rp-block " + cls; s.dataset.block = name; s.textContent = name;
+    s.title = "Block " + name + ": ask for a change as “" + name + ": …”"; return s; };
+  function put(host, name) {
+    if (!host) return;
+    let t = host.querySelector(":scope > .rp-block");
+    if (!t) { if (getComputedStyle(host).position === "static") host.style.position = "relative"; t = host.appendChild(tag(name, "rp-block-panel")); }
+    else if (t.dataset.block !== name) { t.dataset.block = name; t.textContent = name; t.title = tag(name, "").title; }
+  }
+  let queued = false;
+  function draw() {
+    queued = false;
+    const want = shown();
+    let page = document.getElementById("rp-block-page");
+    if (!want) { document.querySelectorAll(".rp-block").forEach(e => e.remove()); return; }
+    const name = pageBlock();
+    if (!page) { page = tag(name, "rp-block-page"); page.id = "rp-block-page"; document.body.append(page); }
+    else if (page.dataset.block !== name) { page.dataset.block = name; page.textContent = name; page.title = tag(name, "").title; }
+    const pop = document.querySelector(".scrim[data-popup] .popup"), tab = pop && pop.parentElement.dataset.tab;
+    if (pop && POPUP[tab]) put(pop, POPUP[tab]);
+    for (const [sel, name_] of PANELS) put(document.querySelector(sel), name_);
+  }
+  const soon = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+  let watching = null;
+  function watch() {
+    if (on() && !watching) {
+      watching = new MutationObserver(soon);
+      watching.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "data-tab"] });
+      addEventListener("hashchange", soon);
+    }
+    else if (!on() && watching) { watching.disconnect(); watching = null; removeEventListener("hashchange", soon); }
+    soon();
+  }
+  function set(v) { try { if (v) localStorage.setItem(KEY, "1"); else localStorage.removeItem(KEY); } catch (e) { /* this browser keeps nothing: on for this visit only */ } watch(); }
+
+  // the look: small, quiet, over the page (never in its flow), and not in the way of a click
+  const css = document.createElement("style");
+  css.textContent = `.rp-block { position: absolute; top: 3px; right: 56px; z-index: 5; font: 600 10px/1.5 var(--font, sans-serif); letter-spacing: .02em;
+      padding: 0 6px; border-radius: 6px; background: var(--panel, #fff); color: var(--text2, #66706A); border: 1px dashed var(--border, #E5E1D6);
+      opacity: .92; pointer-events: none; white-space: nowrap; }
+    .rp-block-page { position: fixed; top: 4px; right: 10px; z-index: 25; }
+    #drawer > .rp-block, aside.side > .rp-block { right: 44px; }
+    @media print { .rp-block { display: none !important; } }`;
+  document.head.append(css);
+  if (document.readyState === "loading") addEventListener("DOMContentLoaded", watch); else watch();
+
+  // the account menu's entry (web/access.js profileExtras): admins only; the menu is drawn again with the new word
+  function menuEntry(redraw) {
+    if (!admin()) return null;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "lnk"; b.setAttribute("aria-pressed", String(on()));
+    b.textContent = on() ? "Hide block names" : "Show block names";
+    b.title = "Shows the name of each part of the app on the page, to ask for a change by its name; these menus and the side panel are FE-Shell. Admins only; kept in this browser";
+    b.addEventListener("click", () => { set(!on()); if (redraw) redraw(); });
+    return b;
+  }
+  return { pages: PAGES, popup: POPUP, panels: PANELS, suppliersTab: SUPPLIERS_TAB, on, set, shown, pageBlock, menuEntry, draw };
+})();

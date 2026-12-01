@@ -1,0 +1,863 @@
+# RightPrice in named blocks
+
+GP approved on 1 Dec 2026 rebuilding the app as **named blocks**, so a change can be asked for by a block's name and
+touches, and is checked in, only that block. This is step 1: the map. Every file of the repository belongs to exactly
+one block below (`tools/blocks_check.py` fails the checks if a file is in none or in two, or a file named here is
+missing), and an admin can see the block names on the screens (below). Nothing a buyer sees and no figure changed.
+
+The map is of the code after PostgreSQL only (pull request 50: the files store and SQLite gone, no file added or
+removed) and the front-end split (pull request 51: `web/rightcost.js` split into `web/shell-base.js` and
+`web/pages/rightcost-{filters,table,list,suppliers,item}.js`), both merged on 1 Dec 2026.
+
+## How to ask for a change
+
+Name the block, then say what you want, in your own words:
+
+> **FE-Fabric-Page:** on the Costing tab, show the weaving rate per pick beside the weaving cost.
+>
+> **BE-RightCost:** call a verdict "Push" only above 15%.
+
+The change is then made in that block's files and checked with that block's checks (each block lists them). If it
+needs another block too (a new figure on a page usually needs the BE block that works it out), the build says so first.
+Not sure which block? Name the page (Dashboard, a fabric's page, Yarn prices ...): the table "Pages and their blocks"
+says which block draws it. **To see the names on the screens:** the user icon (bottom of the side panel) >
+**Show block names** (admins only; off at first; kept in that browser only). A small label then shows at the top right of
+every page and on the big panels over it (the New cost popup, the price popup, the quick view, the Filters drawer).
+The side panel and its menus are **FE-Shell**.
+
+## Contents
+
+- Front end: [FE-Shell](#fe-shell), [FE-Kit](#fe-kit), [FE-Dashboard](#fe-dashboard), [FE-RightCost-List](#fe-rightcost-list),
+  [FE-Suppliers](#fe-suppliers), [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-Bulk](#fe-bulk),
+  [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Prices](#fe-prices), [FE-Forecast](#fe-forecast),
+  [FE-Purchases](#fe-purchases), [FE-FabLibrary](#fe-fablibrary), [FE-Users](#fe-users)
+- Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
+  [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
+  [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
+  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant)
+- Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
+  [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings)
+- Outside the app: [TOOLS](#tools), [CHECKS](#checks), [DEPLOY](#deploy), [DOCS](#docs), [DATA](#data)
+- [Pages and their blocks](#pages-and-their-blocks), [Tables and their blocks](#tables-and-their-blocks),
+  [Changes from the proposal](#changes-from-the-proposal), [Files not placed](#files-not-placed)
+
+How to read a block: **Files** it owns; **Requests** the `/api/...` addresses it serves (BE: the rule behind the address
+in `server.py`) or calls (FE: from its scripts); **Tables** it owns; **Depends on** the blocks it uses; **Checks** the
+checks that cover it: `check_server.py` by part (`RIGHTPRICE_CHECK_PARTS`: suite, access, assistant, move, layer), function
+or the first words of a check's name; `check_browser.py` by section (`RIGHTPRICE_CHECK_SHARD` shares them out: 1, 1b,
+1c, 2, phones, package_d, package_e, 3, blocks) or the first words of a check's name.
+
+---
+
+## Front end
+
+### FE-Shell
+
+**Purpose:** the frame round every page: the side panel (on a phone the bar of tabs at the foot), its menus and sheets,
+which page an address opens, the New cost popup's frame, the quote alerts' count, offline and the home-screen app.
+
+**Files:**
+- `web/rightcost.html` (the one page; loads every script)
+- `web/rightcost.js` (the side panel, routing, the page frame, quote alerts' count, the "+" popup, the setup lists, the start)
+- `web/shell-base.js` (CONFIG: the side panel's menus and Right cost's columns; state, menus, sheets, dialogs, toasts, colours)
+- `web/rightcost.css` (the shell's look, and Right cost's)
+- `web/phone.js`
+- `web/phone.css`
+- `web/offline.js`
+- `web/sw.js`
+- `web/manifest.webmanifest`
+- `web/icons/` (5 icons)
+- `web/pages/blocks.js` (the admins' block labels and "Show block names")
+
+**Requests:** calls `GET /api/costs`, `GET /api/negotiations`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/me` (offline.js); the service worker keeps `GET /api/...` answers.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Users (who may see what: `web/access.js`), every FE page block (it draws them), BE-RightCost, BE-Access.
+
+**Checks:** check_browser 1 ("{page} opens", "A setup list opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
+
+### FE-Kit
+
+**Purpose:** what every page shares: how figures, rupees, dates and percentages are written, tables, buttons, the empty
+and error state, the grey outline while a page comes, the date box, the requests to the server, the font.
+
+**Files:**
+- `web/pages/common.js` (RP.page, RP.kit)
+- `web/pages/common.css`
+- `web/fonts.css`
+- `web/fonts/` (Manrope and its licence: 3 files)
+
+**Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads).
+
+**Tables:** none.
+
+**Depends on:** BE-Engine (`/api/meta`), BE-Dashboard (`/api/table`).
+
+**Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
+
+### FE-Dashboard
+
+**Purpose:** Home: the Dashboard (what to look at first: money above the range, mills, alerts, negotiations won) and
+Pilot results.
+
+**Files:**
+- `web/pages/dashboard.js`
+- `web/pages/dashboard.css`
+- `web/pages/pilot.js`
+
+**Requests:** calls `GET /api/insights`, `GET /api/suppliers`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`, `GET /api/pilot`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Dashboard, BE-Suppliers, BE-RightCost.
+
+**Checks:** check_browser 1 ("Dashboard opens", "Pilot results opens"), 2 ("Dashboard: a mill's name opens its supplier page", "Stage 2's own look stays on its pages ... Pilot results"), package_d, package_e.
+
+### FE-RightCost-List
+
+**Purpose:** Right cost's list: every fabric costed with its verdict, searched, filtered, sorted, as a table, cards or
+compact rows, ticked, downloaded; status and remarks.
+
+**Files:**
+- `web/pages/rightcost-filters.js`
+- `web/pages/rightcost-table.js`
+- `web/pages/rightcost-list.js`
+
+**Requests:** calls `POST /api/costs/download`, `GET /api/item-status`, `POST /api/item-status`, `GET /api/item-status/log` (the rows themselves come through FE-Shell's `GET /api/costs`).
+
+**Tables:** none.
+
+**Depends on:** FE-Shell (CONFIG's columns, state), FE-Kit, FE-Fabric-Page (opens a row), FE-Purchases (the Fab group cell and the price popup), BE-RightCost.
+
+**Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
+
+### FE-Suppliers
+
+**Purpose:** Right cost's Suppliers tab (one line a mill) and a supplier's page (one mill, for the meeting with it).
+
+**Files:**
+- `web/pages/rightcost-suppliers.js`
+
+**Requests:** calls `GET /api/supplier` (the tab's counts come from the rows of `GET /api/costs`; check_server compares them with `GET /api/suppliers`).
+
+**Tables:** none.
+
+**Depends on:** FE-Shell, FE-Kit, BE-Suppliers, BE-RightCost.
+
+**Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
+
+### FE-Fabric-Page
+
+**Purpose:** a fabric's page: its tabs (Item, Costing, Negotiation), the quick view from the list, the negotiation
+tracker and the draft to the mill.
+
+**Files:**
+- `web/pages/rightcost-item.js`
+
+**Requests:** calls `POST /api/cost`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `POST /api/draft`, `GET /api/purchases/history`.
+
+**Tables:** none.
+
+**Depends on:** FE-Shell, FE-Kit, FE-Purchases (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases.
+
+**Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:").
+
+### FE-CreateCost
+
+**Purpose:** New cost > Create cost: one fabric costed step by step, with what may be typed, its rates, the waterfall,
+"Paid for similar cloth", Print and Add to list.
+
+**Files:**
+- `web/pages/cost.js`
+- `web/pages/cost.css`
+
+**Requests:** calls `POST /api/cost`, `POST /api/cost-sheet`, `POST /api/list/add`, `GET /api/groups/similar`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the popup), BE-Engine, BE-RightCost (the fabric list), BE-FabGroups, BE-Settings (Create cost checks' limits and weave merges, read through `/api/meta`).
+
+**Checks:** check_browser 1 ("New cost > Create cost opens"), 2 ("Create cost:", "No error in the console in Create cost"), package_d (what may be typed); check_server suite ("Qlty-1 through the server", "Brief:"), package_d_checks.
+
+### FE-Bulk
+
+**Purpose:** New cost > Bulk upload: a mill sheet or the RightPrice template added to the fabric list, its rows, alerts
+and removal.
+
+**Files:**
+- `web/pages/bulk.js`
+- `web/pages/bulk.css`
+
+**Requests:** calls `POST /api/list`, `POST /api/list/upload`, `POST /api/list/remove`, `POST /api/list/download`, `GET /api/template`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-RightCost, BE-Rates (the template).
+
+**Checks:** check_browser 1 ("New cost > Bulk upload opens"), 2 ("Bulk upload:"); check_server suite ("Mill sheet", "Quote alerts:", "List downloads").
+
+### FE-Compare
+
+**Purpose:** New cost > Compare: two fabrics side by side.
+
+**Files:**
+- `web/pages/compare.js`
+
+**Requests:** calls `POST /api/cost`, `POST /api/list`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Engine, BE-RightCost.
+
+**Checks:** check_browser 1 ("New cost > Compare opens"), 2 ("Compare:").
+
+### FE-Pack
+
+**Purpose:** New cost > Negotiation pack: one printable page for a mill sheet, an upload or the rows ticked, with the
+questions to ask.
+
+**Files:**
+- `web/pages/pack.js`
+- `web/pages/pack.css`
+
+**Requests:** calls `POST /api/pack`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Pack.
+
+**Checks:** check_browser 1 ("New cost > Negotiation pack opens"), 2 ("Negotiation pack:"); check_server suite ("Pack:").
+
+### FE-Prices
+
+**Purpose:** the Prices menu's pages: yarn and cotton prices, exchange rates, bringing prices in, dated yarn rates, the
+rate tables, the mill rate card, mill cost sheets, calculation settings and Create cost checks (limits, weave merges).
+
+**Files:**
+- `web/pages/yarn.js`
+- `web/pages/cotton.js`
+- `web/pages/fx.js`
+- `web/pages/intake.js`
+- `web/pages/rates.js`
+- `web/pages/ratecard.js`
+- `web/pages/costsheets.js`
+- `web/pages/settings.js`
+- `web/pages/costchecks.js`
+- `web/dated.js` (the dated yarn rates card and Bring in prices' dated step)
+- `web/dated.css`
+
+**Requests:** calls `GET /api/dashboard` (yarn prices), `GET /api/cotton`, `POST /api/cotton`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/costsheet`, `GET /api/costsheet/template`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/app-settings`, `POST /api/app-settings`, `GET /api/cost-checks`, `POST /api/cost-checks/weave`, `POST /api/cost-checks/limits`, `POST /api/cost-checks/undo`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates, BE-Dashboard (read-only tables, cotton), BE-Settings.
+
+**Checks:** check_browser 1 ("Yarn prices opens", "Cotton prices opens", ... "Exchange rates opens"), 2 ("Rate tables:", "Bring in prices:", "Cotton prices:", "Mill cost sheets:", "Yarn prices:", "The dated rate moves the purchase orders", "After a change of rates every page answers at once"), package_d (Create cost checks); check_server suite ("Yarn rate edit", "Cotton price added", "Cost sheet:", "Bring in prices:"), dated_checks, package_d_checks.
+
+### FE-Forecast
+
+**Purpose:** Prices > Yarn forecast (its sources, our mills' prices, the report, its settings) and Budget.
+
+**Files:**
+- `web/pages/forecast.js`
+- `web/pages/forecast.css`
+
+**Requests:** calls `GET /api/forecast`, `GET /api/forecast/status`, `GET /api/forecast/series`, `POST /api/forecast/train`, `GET /api/forecast/report`, `GET /api/forecast/report/download`, `GET /api/budget/choices`, `POST /api/budget`, `GET /api/yarn-data`, `GET /api/yarn-data/settings`, `POST /api/yarn-data/settings`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Forecast.
+
+**Checks:** check_browser 1 ("Yarn forecast opens", "Budget opens"), 2 ("Yarn forecast:", "Budget:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast and Budget before any training").
+
+### FE-Purchases
+
+**Purpose:** the purchase history: Purchase files, Purchase lines, the list of Fab groups and a Fab group's page, and the
+price popup (price over time for a code) opened from anywhere.
+
+**Files:**
+- `web/purchases.js`
+- `web/purchases.css`
+
+**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/load-shipped`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Purchases, BE-FabGroups.
+
+**Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
+
+### FE-FabLibrary
+
+**Purpose:** Purchases > Fab library: every PLM fabric code, found by its code, with its construction, Fab group and
+purchases; a new list uploaded.
+
+**Files:**
+- `web/library.js`
+
+**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases (the price popup, a group's page), BE-FabLibrary.
+
+**Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"); check_server library_checks.
+
+### FE-Users
+
+**Purpose:** Users and roles: who may use RightPrice and what each role may do; the shell hides what a role may not use.
+
+**Files:**
+- `web/access.js`
+- `web/access.css`
+
+**Requests:** calls `GET /api/me`, `GET /api/users`, `POST /api/users/add`, `POST /api/users/change`, `POST /api/users/permissions`.
+
+**Tables:** none.
+
+**Depends on:** FE-Shell, FE-Kit, BE-Access.
+
+**Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
+
+---
+
+## Back end
+
+### BE-Server
+
+**Purpose:** the web requests layer: reads a request, checks who may make it, calls one rule and shapes the answer;
+serves the front end; what every rule shares (the rate master in use, kept answers, small conversions).
+
+**Files:**
+- `server.py`
+- `rules/__init__.py`
+- `rules/common.py`
+
+**Requests:** serves `GET /` (the shell), `GET /rightcost` and `GET /classic` (old addresses), `GET /api/store` (from DB-Store), the static files of `web/`, and every `/api/...` below on behalf of its block (the gate before each: BE-Access).
+
+**Tables:** none.
+
+**Depends on:** every BE block, DB-Store, BE-Rates (`masters`).
+
+**Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
+
+### BE-Engine
+
+**Purpose:** the costing maths: what a woven fabric should cost ex-mill from its construction and the rates, and the
+brief that goes with one costing (the range, the verdict, the opening figure).
+
+**Files:**
+- `engine.py`
+- `rules/costing.py`
+
+**Requests:** serves `GET /api/meta`, `POST /api/cost`, `POST /api/cost-sheet`.
+
+**Tables:** none.
+
+**Depends on:** BE-Rates (`masters`, `rate_card`, `yarn_seed`), BE-Dashboard (`rules/dashboard.py`'s fabric-type statistics), BE-Settings (`choices`).
+
+**Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
+
+### BE-Rates
+
+**Purpose:** the rate master and everything that changes a rate: the rate tables, yarn and cotton prices, bringing
+prices in, dated yarn rates (a yarn's rate for a month), exchange rates, the mill rate card, mill cost sheets and their
+drafts, the bulk costing template.
+
+**Files:**
+- `masters.py`
+- `rate_card.py` (also run by hand to rebuild the rate card tables; its `apply`, `NO_QTY` and `QTY_SETTING` are used at run time)
+- `yarn_seed.py` (the placeholder yarns, put into the rate master as it loads)
+- `paths.py`
+- `costsheet.py`
+- `price_import.py`
+- `rules/rates.py`
+- `rules/dated.py`
+- `rules/costsheets.py`
+- `rules/fx.py`
+
+**Requests:** serves `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
+
+**Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate).
+
+**Depends on:** BE-Engine, DB-Store, DB-Rates, BE-Purchases (dated rates move the purchase orders of their month), TOOLS (`build_masters.build`, only when no rate master exists yet).
+
+**Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
+
+### BE-RightCost
+
+**Purpose:** Right cost: every costing in one list with its verdict on today's rates and whether the tool is sure of it
+(the trust flag); the fabric list (quotes from Create cost, Bulk upload and mill sheets); quote alerts; the negotiation
+tracker; each fabric's status and remarks.
+
+**Files:**
+- `rules/rightcost.py`
+- `rules/fabric_list.py`
+- `rules/alerts.py`
+- `rules/tracker.py`
+- `rules/items.py`
+- `mill_sheet.py`
+
+**Requests:** serves `GET /api/costs`, `POST /api/costs/download`, `POST /api/save`, `POST /api/list/add`, `POST /api/list/upload`, `POST /api/list`, `POST /api/list/remove`, `POST /api/list/download`, `DELETE /api/saved/{saved_id}`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `GET /api/negotiations/summary`, `GET /api/item-status`, `GET /api/item-status/log`, `POST /api/item-status`.
+
+**Tables:** DB-RightCost's (quote, negotiation, negotiation_step, alert_seen, item_status, item_status_change).
+
+**Depends on:** BE-Engine, BE-Rates, BE-Dashboard (fabric-type statistics), BE-Suppliers (`mills`), BE-Pack, BE-Purchases and BE-FabGroups (purchase-order rows), BE-Settings (the trust flag's thresholds), DB-Store, DB-RightCost.
+
+**Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
+
+### BE-Pack
+
+**Purpose:** the negotiation pack's figures and questions.
+
+**Files:**
+- `rules/pack.py`
+
+**Requests:** serves `POST /api/pack`.
+
+**Tables:** none.
+
+**Depends on:** BE-RightCost (`fabric_list`, `mill_sheet`), BE-Server (`common`).
+
+**Checks:** check_server suite ("Pack:"); check_browser 2 ("Negotiation pack:").
+
+### BE-Dashboard
+
+**Purpose:** the Dashboard's figures and insights, the rate tables shown read-only, cotton prices, the pilot results, and
+the fabric-type statistics (the range against should-cost) the verdicts rest on.
+
+**Files:**
+- `rules/dashboard.py`
+
+**Requests:** serves `GET /api/dashboard`, `GET /api/insights`, `GET /api/table/{sheet}`, `GET /api/cotton`, `GET /api/pilot`.
+
+**Tables:** none.
+
+**Depends on:** BE-Engine, BE-Rates, BE-Suppliers (`mills`), BE-Purchases, BE-FabGroups.
+
+**Checks:** check_server suite ("Dashboard insights from own data", "Tracker: the dashboard total", "Unknown table refused", "Read-only table refused"); check_browser 1 ("Dashboard opens").
+
+### BE-Suppliers
+
+**Purpose:** mills: one mill however it is written, the Suppliers list, a supplier's page for the meeting, and the
+e-mail and WhatsApp drafts to a mill.
+
+**Files:**
+- `rules/supplier.py`
+- `rules/mills.py`
+- `rules/drafts.py`
+- `draft.py`
+
+**Requests:** serves `GET /api/suppliers`, `GET /api/supplier`, `POST /api/draft`.
+
+**Tables:** none (mill and mill_alias are DB-Purchases').
+
+**Depends on:** BE-RightCost, BE-Engine, BE-Pack, BE-Purchases.
+
+**Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
+
+### BE-Purchases
+
+**Purpose:** the purchase history: purchase-order files read in the background, every order line, every mill, each
+fabric code with its PLM specification and the costing choices worked out from it (`pilot.py`: route, printing,
+order size), Purchase lines, order types.
+
+**Files:**
+- `rules/purchases.py`
+- `rules/purchase_lines.py`
+- `pilot.py` (also the command-line pilot; `fabric_inputs`, `print_costing`, `PRINT_RULE`, `plm_numbers`, `order_size` are used at run time)
+
+**Requests:** serves `GET /api/purchases/status`, `GET /api/purchases/uploads`, `POST /api/purchases/upload`, `POST /api/purchases/load-shipped`, `POST /api/purchases/read-again`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`.
+
+**Tables:** DB-Purchases' (mill, mill_alias, fabric, upload, purchase_line, line_disagreement, order_type).
+
+**Depends on:** BE-FabGroups, BE-FabLibrary (PLM specifications), BE-Rates (fx, masters, yarn_seed), BE-RightCost, BE-Suppliers (`mills`), DB-Purchases, DB-Store.
+
+**Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
+
+### BE-FabGroups
+
+**Purpose:** Fab groups: the same construction in any colour across mills, their price range over a period, merges,
+and "Paid for similar cloth".
+
+**Files:**
+- `rules/fab_groups.py`
+- `grouping.py` (blend and weave groups; also used by TOOLS' `refresh_groups.py`)
+
+**Requests:** serves `GET /api/groups`, `GET /api/groups/similar`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+
+**Tables:** DB-Purchases' fab_group, fabric_regroup, fab_group_change.
+
+**Depends on:** BE-Purchases, BE-Engine, BE-Rates (dated, fx), DB-Purchases.
+
+**Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
+
+### BE-FabLibrary
+
+**Purpose:** the Fab library: the PLM fabric code list uploaded and read in the background, every code with its
+construction.
+
+**Files:**
+- `rules/fab_library.py`
+
+**Requests:** serves `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`.
+
+**Tables:** DB-Library's.
+
+**Depends on:** BE-FabGroups, BE-Purchases, DB-Library, DB-Purchases.
+
+**Checks:** check_server library_checks; check_browser 2 ("The Fab library:").
+
+### BE-Forecast
+
+**Purpose:** the yarn forecast (public price sources read and reviewed, models trained in the background, twelve months
+ahead) and the Budget view.
+
+**Files:**
+- `rules/forecast.py`
+- `rules/yarn_data.py`
+- `forecast.py`
+- `forecast_job.py`
+- `yarn_sources.py`
+
+**Requests:** serves `GET /api/forecast`, `GET /api/forecast/status`, `GET /api/forecast/series`, `POST /api/forecast/train`, `GET /api/forecast/report`, `GET /api/forecast/report/download`, `GET /api/budget/choices`, `POST /api/budget`, `GET /api/yarn-data`, `GET /api/yarn-data/settings`, `POST /api/yarn-data/settings`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`.
+
+**Tables:** DB-Forecast's.
+
+**Depends on:** BE-Rates (price_import, costsheet, masters), BE-RightCost, DB-Forecast, DB-Rates.
+
+**Checks:** check_server forecast_checks ("Yarn forecast:"), package_b_checks (before any training); check_browser 2 ("Yarn forecast:", "Budget:").
+
+### BE-Access
+
+**Purpose:** who may use RightPrice and what each role may do; the one gate every request passes.
+
+**Files:**
+- `rules/access.py`
+
+**Requests:** serves `GET /api/me`, `GET /api/users`, `POST /api/users/add`, `POST /api/users/change`, `POST /api/users/permissions`; decides every address's permission (`ROUTES`), checked in `server.py`'s AccessGate.
+
+**Tables:** DB-Users'.
+
+**Depends on:** DB-Users, DB-Store, BE-Assistant (the tools' permissions).
+
+**Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
+
+### BE-Settings
+
+**Purpose:** the app's own settings that are not rates: the trust flag's thresholds, Create cost's limits and the weave
+merges.
+
+**Files:**
+- `rules/app_settings.py`
+- `rules/choices.py`
+
+**Requests:** serves `GET /api/app-settings`, `POST /api/app-settings`, `GET /api/cost-checks`, `POST /api/cost-checks/weave`, `POST /api/cost-checks/limits`, `POST /api/cost-checks/undo`.
+
+**Tables:** DB-Settings'.
+
+**Depends on:** BE-Rates (`masters`), DB-Settings, DB-Store.
+
+**Checks:** check_server package_d_checks, package_b_checks ("the thresholds are settings"); check_browser package_d.
+
+### BE-Assistant
+
+**Purpose:** RightPrice for an AI assistant (Claude Desktop and others): the MCP tools, on the web app at `/mcp` or on a
+laptop.
+
+**Files:**
+- `mcp_server.py`
+
+**Requests:** serves `/mcp` and `/mcp/health` (mounted by `server.py`, behind its token); calls the rules directly, not `/api`.
+
+**Tables:** none.
+
+**Depends on:** BE-RightCost, BE-Engine, BE-Rates, BE-Suppliers, BE-Pack, BE-Dashboard, BE-Purchases, BE-FabGroups, BE-FabLibrary, BE-Forecast, BE-Settings, BE-Access, DB-Store.
+
+**Checks:** check_server assistant part (assistant_checks, "MCP:").
+
+---
+
+## Database
+
+The SQL of the DB-RightCost, DB-Settings and DB-Store tables (and the parts of DB-Rates not in `data_dated.py`) is in
+`store.py`; a block's other tables have their SQL in their own `data_*.py`. A `db/00N_*.sql` file is applied once, at
+start, in its number's order.
+
+### DB-Store
+
+**Purpose:** where everything is kept: the PostgreSQL database (`SqlStore`, the only store), the tables applied at
+start, the data files copied into an empty database at its first start (`DataFiles`, which only reads them), `export`
+back to files, locks, and the store's own bookkeeping.
+
+**Files:**
+- `store.py`
+- `db/schema.sql` (the full design for later stages; not applied)
+
+**Requests:** `GET /api/store` (through BE-Server).
+
+**Tables:** store_state, store_meta, import_run.
+
+**Depends on:** BE-Rates (`masters`, `rate_card`, `yarn_seed`), BE-RightCost (`mill_sheet`).
+
+**Checks:** check_server layer part (store_checks, background_lock_checks), move part ("Moved into {kind}:", "Written back out", "The files were only read").
+
+### DB-RightCost
+
+**Purpose:** the fabric list's quotes, negotiations and their steps, alerts marked seen, each fabric's status and
+remarks.
+
+**Files:**
+- `db/001_files_moved_in.sql` (also creates DB-Rates' rate_version and cost_sheet_row and DB-Store's tables)
+- `db/009_item_status.sql`
+
+**Tables:** quote, negotiation, negotiation_step, alert_seen, item_status, item_status_change.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server layer and move parts; suite ("Tracker:", "Quote alerts:", "each fabric's status and remarks").
+
+### DB-Rates
+
+**Purpose:** the rate master's versions, mill cost sheet rows, dated yarn rates, exchange rates.
+
+**Files:**
+- `db/005_dated_rates.sql`
+- `data_dated.py`
+
+**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server dated_checks, layer part.
+
+### DB-Purchases
+
+**Purpose:** mills and their spellings, fabric codes, Fab groups, purchase files and every order line, order types.
+
+**Files:**
+- `db/002_purchases_and_fab_groups.sql`
+- `db/007_every_po_line.sql` (also creates DB-Rates' fx_rate)
+- `data_purchases.py`
+
+**Tables:** mill, mill_alias, fab_group, fabric, fabric_regroup, fab_group_change, upload, purchase_line, line_disagreement, order_type.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server stage2_checks, every_line_checks, upgrade_checks, layer part.
+
+### DB-Library
+
+**Purpose:** the Fab library's uploads and codes.
+
+**Files:**
+- `db/006_fab_library.sql`
+- `data_fab_library.py`
+
+**Tables:** fab_library_upload, fab_code, fab_code_change.
+
+**Depends on:** DB-Store, DB-Purchases.
+
+**Checks:** check_server library_checks.
+
+### DB-Forecast
+
+**Purpose:** the yarn forecast's prices, series, readings, trainings and settings.
+
+**Files:**
+- `db/008_yarn_forecast.sql`
+- `data_yarn.py`
+
+**Tables:** yarn_point, yarn_series, yarn_fetch, yarn_forecast_run, yarn_setting, yarn_setting_log.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server forecast_checks.
+
+### DB-Users
+
+**Purpose:** the people let in, what an admin changed in each role, and the record of changes.
+
+**Files:**
+- `db/003_users_and_roles.sql`
+- `data_users.py`
+
+**Tables:** app_user, role_permission, audit_log.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server access part.
+
+### DB-Settings
+
+**Purpose:** the app's own settings (trust flag thresholds, Create cost checks) with who changed them and when.
+
+**Files:**
+- `db/010_app_settings.sql`
+
+**Tables:** app_setting, app_setting_change.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server package_d_checks, package_b_checks.
+
+---
+
+## Outside the app
+
+### TOOLS
+
+**Purpose:** scripts run by hand on a laptop to build or study the rate master and the pilot; never run by the app,
+except `build_masters.build` when no rate master exists at all.
+
+**Files:**
+- `build_masters.py` (never with `--force`)
+- `calibrate.py`
+- `calibrate_splits.py`
+- `construction.py`
+- `apply_proposals.py` (calibration proposals stay drafts: not applied)
+- `plm_extract.py`
+- `refresh_groups.py`
+
+**Depends on:** BE-Rates, BE-Engine, BE-Purchases (`pilot`), BE-FabGroups (`grouping`).
+
+**Checks:** none of their own; check_server suite reads `plm_extract.py`'s KEEP list against the Fab library's columns.
+
+### CHECKS
+
+**Purpose:** the checks that must print ALL OK before a merge, and the cold UI review.
+
+**Files:**
+- `check_engine.py`
+- `check_server.py`
+- `check_browser.py`
+- `tools/blocks_check.py` (every file in exactly one block of this map)
+- `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
+- `.claude/skills/elephant-goldfish/SKILL.md` (the cold review, rule 7)
+
+### DEPLOY
+
+**Purpose:** putting the app on Azure and running it on a laptop.
+
+**Files:**
+- `.github/workflows/main_rightprice.yml`
+- `startup.sh`
+- `requirements.txt`
+- `Start RightPrice.bat`
+- `docs/AZURE_DEPLOY.md`
+- `.gitattributes`
+- `.gitignore`
+
+### DOCS
+
+**Purpose:** what the tool is, where it stands, and the questions for GP.
+
+**Files:**
+- `README.md`
+- `PROGRESS.md`
+- `docs/BLOCKS.md`
+- `docs/HELD_BACK_SPLITS.md`
+- `docs/INPUT_FILES.md`
+- `docs/Mill_Rate_Card.md`
+- `docs/QUESTIONS_FOR_GP.md`
+- `docs/screens/`
+
+### DATA
+
+**Purpose:** the rate master, its dated copies, the source workbooks and the pilot's results (keep the repository
+private).
+
+**Files:**
+- `data/`
+- `inputs/`
+- `pilot/`
+- `templates/`
+
+---
+
+## Pages and their blocks
+
+What the label at the top right of each page says, and the big panels over a page (check_browser's section "blocks"
+opens each address below as an admin with the names on and compares the label with this table; `web/pages/blocks.js`
+holds the same list).
+
+| Address | Page | Block |
+|---|---|---|
+| `#dashboard` | Dashboard | FE-Dashboard |
+| `#pilot` | Pilot results | FE-Dashboard |
+| `#rightcost` | Right cost (Items) | FE-RightCost-List |
+| `#rightcost` Suppliers tab | Right cost's Suppliers tab | FE-Suppliers |
+| `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
+| `#supplier/<a mill>` | a supplier's page | FE-Suppliers |
+| `#yarn` | Yarn prices | FE-Prices |
+| `#cotton` | Cotton prices | FE-Prices |
+| `#fx` | Exchange rates | FE-Prices |
+| `#intake` | Bring in prices | FE-Prices |
+| `#rates` | Rate tables | FE-Prices |
+| `#ratecard` | Mill rate card | FE-Prices |
+| `#costsheets` | Mill cost sheets | FE-Prices |
+| `#settings` | Calculation settings | FE-Prices |
+| `#cost-checks` | Create cost checks | FE-Prices |
+| `#forecast` | Yarn forecast | FE-Forecast |
+| `#budget` | Budget | FE-Forecast |
+| `#purchase-files` | Purchase files | FE-Purchases |
+| `#purchase-lines` | Purchase lines | FE-Purchases |
+| `#groups` | Fab groups | FE-Purchases |
+| `#group/<a Fab group>` | a Fab group's page | FE-Purchases |
+| `#fab-library` | Fab library | FE-FabLibrary |
+| `#users` | Users and roles | FE-Users |
+| `#lib/<a setup list>` | a setup list (Prices, shown by an admin) | FE-Shell |
+| `?new=cost` (popup) | New cost > Create cost | FE-CreateCost |
+| `?new=bulk` (popup) | New cost > Bulk upload | FE-Bulk |
+| `?new=compare` (popup) | New cost > Compare | FE-Compare |
+| `?new=pack` (popup) | New cost > Negotiation pack | FE-Pack |
+| (panel) | the price popup (price over time) | FE-Purchases |
+| (panel) | Right cost's quick view | FE-Fabric-Page |
+| (panel) | Right cost's Filters drawer | FE-RightCost-List |
+| (menu) | the side panel, its menus, the account menu | FE-Shell |
+
+## Tables and their blocks
+
+| File | Tables (block) |
+|---|---|
+| `db/001_files_moved_in.sql` | store_state, store_meta, import_run (DB-Store); rate_version, cost_sheet_row (DB-Rates); quote, negotiation, negotiation_step, alert_seen (DB-RightCost) |
+| `db/002_purchases_and_fab_groups.sql` | mill, mill_alias, fab_group, fabric, fabric_regroup, fab_group_change, upload, purchase_line, line_disagreement (DB-Purchases) |
+| `db/003_users_and_roles.sql` | app_user, role_permission, audit_log (DB-Users) |
+| `db/005_dated_rates.sql` | yarn_rate_dated (DB-Rates) |
+| `db/006_fab_library.sql` | fab_library_upload, fab_code, fab_code_change (DB-Library) |
+| `db/007_every_po_line.sql` | order_type (DB-Purchases); fx_rate (DB-Rates) |
+| `db/008_yarn_forecast.sql` | yarn_point, yarn_series, yarn_fetch, yarn_forecast_run, yarn_setting, yarn_setting_log (DB-Forecast) |
+| `db/009_item_status.sql` | item_status, item_status_change (DB-RightCost) |
+| `db/010_app_settings.sql` | app_setting, app_setting_change (DB-Settings) |
+
+## Changes from the proposal
+
+- **FE-FabGroups is in FE-Purchases, and FE-Budget in FE-Forecast:** one file draws each pair (`web/purchases.js`: Purchase
+  files, Purchase lines, Fab groups, a group's page and the price popup; `web/pages/forecast.js`: Yarn forecast and Budget).
+  A block owns whole files, so each pair is one block until a later step splits the file. Likewise **BE-Budget is in
+  BE-Forecast** (`rules/forecast.py` works out both).
+- **New FE blocks for the other New cost tabs:** FE-Bulk, FE-Compare, FE-Pack (each its own file; Create cost stays
+  FE-CreateCost). Pilot results is in FE-Dashboard (Home).
+- **New BE blocks:** BE-Server (`server.py` and what every rule shares: no other block fits the request layer),
+  BE-Dashboard (`rules/dashboard.py`: the Dashboard and the fabric-type statistics), BE-Pack (`rules/pack.py`).
+- **New DB blocks:** DB-Store (`store.py` itself, its bookkeeping tables and `db/schema.sql`) and DB-RightCost (quotes,
+  negotiations, alerts, status and remarks: none of the proposed DB blocks held them).
+- **`data_*.py` belong to their DB block** (they are only SQL for those tables), not to the BE block that calls them.
+- **From TOOLS into the app,** because the running app imports them: `pilot.py` (BE-Purchases: a purchase order's
+  costing choices, printing included), `rate_card.py`, `yarn_seed.py` and `paths.py` (BE-Rates), `grouping.py`
+  (BE-FabGroups). `build_masters.py` stays in TOOLS: the app calls it only when no rate master exists.
+- **FE-Shell owns `web/shell-base.js`** (the side panel's menus, sheets, menus and dialogs, toasts and colours, as the
+  proposal gives FE-Shell); FE-Kit is what the pages share (`web/pages/common.js`). The proposal's "formats, buttons,
+  sheets, toasts" are split so: number formats, tables, buttons and empty states in FE-Kit; sheets and toasts in FE-Shell.
+- **Smaller homes:** `mill_sheet.py` (a mill's price sheet read and costed) in BE-RightCost; `costsheet.py` and
+  `price_import.py` in BE-Rates; `draft.py` and `rules/mills.py` in BE-Suppliers; `rules/tracker.py`, `rules/alerts.py`
+  and `rules/items.py` in BE-RightCost; `rules/choices.py` in BE-Settings; `rules/costing.py` in BE-Engine.
+- **CHECKS holds `.github/workflows/checks.yml`;** DEPLOY the deploy workflow. Two more areas: DOCS and DATA.
+
+## Files not placed
+
+None: every file of the repository is in exactly one block above (`tools/blocks_check.py`). A file whose code serves two
+blocks is listed under the one that owns most of it, and the other block depends on it: `web/rightcost.css` (the shell
+and Right cost's look; FE-Shell), `web/purchases.js` (above), `rules/dashboard.py` (the Dashboard and the verdicts'
+fabric-type statistics; BE-Dashboard), `db/001_files_moved_in.sql` (tables of three blocks; DB-RightCost).
