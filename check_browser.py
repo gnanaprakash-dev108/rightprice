@@ -1219,6 +1219,87 @@ def package_e(browser, p, app, check):
     check("Package E after review: on an iPad Mini the table's headers are 12 px or more", th >= 12 and not page.errors, f"{th} {page.errors[:3]}")
     page.context.close()
 
+    # 3c. the follow-up to the final review of 4abcd6c: the Filters sheet's controls and the list's chips 44 px; unapplied picks
+    # counted in Sort and filter; the table's codes whole and its sort marks 12 px; a fabric's tabs say which is selected
+    page = ctx_page("iPhone 13")
+    page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
+    page.evaluate("state.filters = { route: [state.rows[0].route] }; state.search.active = { text: 'cotton', mode: 'like' }; render();"); page.wait_for_timeout(500)
+    chips = page.evaluate("""() => [...document.querySelectorAll('.chips .chip > button, .chips .chiplink')].map(b => { const r = b.getBoundingClientRect(); return [b.textContent.trim().slice(0, 20), Math.round(r.width), Math.round(r.height)]; })""")
+    page.evaluate("state.filters = {}; state.search.active = null; state.search.text = ''; render();"); page.wait_for_timeout(400)
+    page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(400)
+    page.tap(".bsheet button:has-text('Filter the rows')"); page.wait_for_selector("#drawer:not([hidden]) .attr"); page.wait_for_timeout(400)
+    page.tap("#drawer .attr > button:has-text('Supplier')"); page.wait_for_selector("#drawer .attr .vals label")
+    sizes = page.evaluate("""() => { const hgt = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => [Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]);
+        return { x: hgt('#drawer .hd .ib'), btns: hgt('#drawer .ft .btn'), search: hgt('#drawer .fs input'), mini: hgt('#drawer .attr .vals input[type=text]'), costed: hgt('#drawer .switch') } }""")
+    page.tap("#drawer .attr .vals label >> nth=0"); page.wait_for_timeout(300)
+    page.go_back(); page.wait_for_timeout(700)
+    page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(400)
+    said = page.inner_text(".bsheet .sfrow:has-text('Filters') .btn.line")
+    page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
+    page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
+    page.tap(".bsheet .menu button:has-text('Table')"); page.wait_for_selector(".grid tbody tr td .code"); page.wait_for_timeout(500)
+    table = page.evaluate("""() => [[...document.querySelectorAll('.grid tbody .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent),
+        Math.min(...[...document.querySelectorAll('.grid th .mark, .gridhead th .mark')].map(m => parseFloat(getComputedStyle(m).fontSize)).concat([99]))]""")
+    page.tap(".grid tbody tr td .code >> nth=0"); page.wait_for_selector(".dhead h1")
+    sel = page.evaluate("[document.querySelector('.tabs.dtabs').getAttribute('role'), [...document.querySelectorAll('.tabs.dtabs .tab')].map(t => [t.getAttribute('role'), t.getAttribute('aria-selected')])]")
+    page.evaluate("localStorage.removeItem('rc-viewPhone')")
+    check("Package E follow-up: on a phone the Filters sheet's ×, Clear, Apply, its search boxes and \"Costed only\" are 44 px; an applied filter's ✕ and \"Save this search\" 44 px; "
+          "Sort and filter counts picks not applied; the table's codes whole, its sort marks 12 px; a fabric's tabs are tabs with the selected one marked",
+          chips and all(w >= 44 and hh >= 44 for _, w, hh in chips) and any(c[0] == "Save this search" for c in chips)
+          and all(d >= 44 for d in [hh for l in sizes.values() for _, hh in l] + [w for w, _ in sizes["x"]]) and all(sizes.values())
+          and "(1 picked, not applied)" in said and not table[0] and table[1] >= 12
+          and sel[0] == "tablist" and [x[1] for x in sel[1]] == ["true", "false", "false", "false"] and all(x[0] == "tab" for x in sel[1]) and not page.errors,
+          f"chips {chips} sizes {sizes} said {said!r} table {table} tabs {sel} {page.errors[:3]}")
+    page.context.close()
+    # the whole app unanswered (every /api 500): the shared error design with Try again, still asking by itself; the first
+    # load of Home or of a fabric's link: grey outlines, not "Loading..."; offline, a page's error clears itself once back online
+    page = ctx_page(None, {"width": 1280, "height": 800})
+    page.route("**/api/**", lambda r: r.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "down"})))
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".main .ua-nopage .estate.err", timeout=20000)
+    down = page.evaluate("[document.querySelector('.main .estate .etitle').textContent, [...document.querySelectorAll('.main .estate > .btn')].map(b => b.textContent)]")
+    page.unroute("**/api/**")
+    page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=30000)          # asked again by itself
+    recovered = page.locator(".main .estate.err").count() == 0
+    page.context.close()
+    # the whole app answered by Azure's sign-in from the first request (PR 45): "Your sign-in has ended" with Sign in, never the
+    # database's words nor offline; the sign-in bar above the bottom bar
+    page = ctx_page("iPhone 13")
+    page.route("**/api/**", lambda r: r.fulfill(status=302, headers={"Location": "https://login.microsoftonline.invalid/authorize"}))
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_timeout(4000)
+    lapsed = page.evaluate("""() => [(document.querySelector('.main .estate .etitle') || {}).textContent || '', /database|offline/i.test(document.querySelector('.main').innerText),
+        [...document.querySelectorAll('.main .estate > .btn')].map(b => b.textContent), (b => b && !b.hidden ? b.innerText : '')(document.querySelector('#offline')),
+        document.querySelector('#offline').getBoundingClientRect().bottom <= document.querySelector('#rail').getBoundingClientRect().top + 1]""")
+    page.context.close()
+    check("Package E follow-up with PR 45: when Azure's sign-in answers every request from the first, the page says \"Your sign-in has ended\" with Sign in (not the database, not offline), "
+          "and the sign-in bar sits above the bottom bar", lapsed[0] == "Your sign-in has ended" and not lapsed[1] and lapsed[2] == ["Sign in"] and "sign-in has ended" in lapsed[3] and lapsed[4], str(lapsed))
+    def slow_all(route):
+        time.sleep(3); route.continue_()
+    waits = {}
+    for addr in ("dashboard", "item/" + urllib.parse.quote("Purchase orders|" + app.costs()[0]["code"])):
+        page = ctx_page("iPhone 13")
+        page.route("**/api/me", slow_all); page.route("**/api/costs", slow_all); page.route("**/api/meta", slow_all)
+        page.goto(f"{app.base}/#{addr}"); page.wait_for_timeout(1500)
+        waits[addr.split("/")[0]] = page.evaluate("[!!document.querySelector('.main .skelpage'), /Loading/.test(document.querySelector('.main').innerText)]")
+        page.context.close()
+    # before the scripts run: the boot screen's words are for a screen reader only (the line and the outline for the eye)
+    page = ctx_page("iPhone 13")
+    page.route("**/*.js*", slow_all)
+    page.goto(f"{app.base}/#dashboard", wait_until="commit"); page.wait_for_selector(".boot", timeout=10000)
+    waits["boot"] = page.evaluate("[!!document.querySelector('.boot i'), document.querySelector('.boot p').getBoundingClientRect().width > 1]")          # the words: not seen
+    page.context.close()
+    page = ctx_page(None, {"width": 1280, "height": 800})
+    page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
+    page.context.set_offline(True)
+    page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pgbox .estate.err", timeout=20000)
+    page.context.set_offline(False); page.evaluate("dispatchEvent(new Event('online'))")
+    page.wait_for_function("() => !document.querySelector('.pgbox .estate.err') && !document.querySelector('.pgbox .skelpage') && !!document.querySelector('.pgbox .pg table, .pgbox .pg .card')", timeout=30000)
+    cleared = True
+    check("Package E follow-up: with every request of the app failing it shows the shared error design with Try again and recovers by itself; the first load of Home and of a fabric's link "
+          "shows grey outlines, not \"Loading...\"; a page that failed offline draws itself once back online",
+          down == ["The database is slow or unreachable", ["Try again"]] and recovered and all(v == [True, False] for v in waits.values()) and len(waits) == 3 and cleared,
+          f"{down} recovered {recovered} waits {waits}")
+    page.context.close()
+
     # 4. colours: System (the device's, following it), Light, Dark, in the account's menu; on a phone and a computer
     for dev, viewport in (("iPhone 13", None), (None, {"width": 1440, "height": 900})):
         page = ctx_page(dev, viewport, scheme="dark")
@@ -1879,8 +1960,9 @@ def main():
                 to_list(page)
                 page.wait_for_selector(".grid tbody tr td .code")
                 cw = page.evaluate("Math.round(document.querySelector('.gridhead th[data-col=code]').getBoundingClientRect().width)")
+                cut_codes = page.evaluate("[...document.querySelectorAll('.grid tbody .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent)")          # package E follow-up: whole
                 check(f"Right cost on {dev}: a tap anywhere on a card opens its fabric; the list's frozen code column is narrow ({cw} px)",
-                      "#item/" in opened and cw <= 100 and not page.errors, f"{opened} {page.errors[:3]}")
+                      "#item/" in opened and cw <= 140 and not cut_codes and not page.errors, f"{opened} {cw} cut {cut_codes[:3]} {page.errors[:3]}")
                 page.context.close()
             page = device("iPhone SE")
             open_at(page, "rightcost", None)
