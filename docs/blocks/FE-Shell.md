@@ -1,0 +1,438 @@
+# FE-Shell: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-shell). The frame round every page: the side panel (on a phone the bar of tabs at the foot), its menus and sheets, which page an address opens, the New cost popup's frame, the quote alerts' count, offline and the home-screen app.
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## Blocks step 3: clean-ups (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks3; GP approved)
+
+GP: delete the eight setup lists the costing never read (Rating scale types, Rating scales, Cost sheet
+types, Material cost configuration, Seasonal exchange rates, Payment terms, Delivery terms, Sample type). They were kept
+in each browser only (`localStorage` "libs"), had no table, no `/api` address and no reader; hidden since package D
+behind an admin's "Show unused setup lists". Deleted: the two groups of the Prices menu (`web/shell-base.js`),
+`unusedGroups`, the link, the `#lib/<name>` page (`renderLibrary`, `libSeed`, `state.library`, `state.libs`) and every
+test of it in `web/rightcost.js`, `web/access.js`, `web/pages/rightcost-item.js`, `-list.js`, the block label
+(`web/pages/blocks.js`). An old `#lib/...` address opens the Dashboard. What a person typed into one stays unread in
+their own browser. check_browser: package D now checks none is offered and an old address opens the Dashboard; the
+"A setup list opens" check and the setup list addresses of the walks are gone; the phones' tap-size check measures the
+side panel on the Dashboard instead of on a setup list.
+
+## Front-end split (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-split; GP approved)
+
+A pure move, so that parallel work stops colliding: **no wording, styling, number or behaviour changed.** `web/rightcost.js`
+(1,845 lines) is now seven plain scripts sharing one global scope (no build step, no new library), loaded in this order by
+`web/rightcost.html` after `library.js`: `web/shell-base.js` (CONFIG, icons, state, DOM helpers, toasts, tooltips, bottom
+sheets, menus, dialogs, colours), `web/pages/rightcost-filters.js`, `-table.js`, `-list.js`, `-suppliers.js`, `-item.js`,
+then `web/rightcost.js` (the shell: side panel / bottom bar, routing, page frame, quote alerts, New cost popup, setup lists,
+events and the start, which runs last so every function exists). The side panel's code moved unchanged. The page files hold
+only declarations and listeners at load time, so their order among themselves does not matter; each new file is stamped
+with its version by `server.py` (`shell-base.js` named there; `web/pages/` is read whole) and so precached by `web/sw.js`.
+`check_server.py` reads Right cost's addresses from all seven files, the Suppliers tab's counting from `rightcost-suppliers.js`.
+No other file in web/ is over 1,000 lines (purchases.js 780, pages/cost.js 685); `rightcost.css` (660) is left whole.
+Desktop (1440, light and dark) and iPhone 13 screenshots against main: pixel-identical. PR 49's printing changes to
+rightcost.js were merged into the files that now hold those lines (table: the route marker; list: routeMark/routeShort, the
+compact rows' and cards' reason line; item: Route and Pattern fields, the printing line in the costing tab).
+
+**Timing-sensitive checks to watch** (check_browser.py, not changed): on a loaded machine (other sessions' checks running) each
+of these failed once in four runs and passed on the others: (1) package B's phone card read 800 ms after a search's Enter
+(the first card was still the unfiltered one); (2) package B's "status and remark saved on the Item tab": it waits for "Last
+changed by buyer.b", which the moved-in record already shows, so the server is read before the save lands; (3) package B with
+C, offline "Edit status and remarks" / Calculation settings' Save: the toast text read before it said "Nothing was changed".
+
+**The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
+helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
+
+## UI package E: the phone app follows Mailhub's (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiE)
+
+GP's choice of 30 Nov 2026 (all four groups approved), from the comparison of RightPrice's phone app with his Mailhub app.
+**No costing number, rate, verdict, trust rule or figure changed. The computer's side panel is as it was**: desktop
+screenshots before (main 6160c14) and after at 1440 x 900 and 1280 x 800, folded, open, the Prices menu (clicked and hovered),
+the account's menu and a rail tooltip, light and dark, are pixel-identical except the account menu's colours entry (rows
+85 to 117 px), now the three-way choice; it is the height of the link it replaced, so nothing under it moves.
+- **Bottom bar (phones: under 700 px wide or under 500 px high).** `#rail` is laid out as a bar of tabs at the foot (Home,
+  Right cost, New cost, Prices, Account; 56 px, a 12 px name under each icon, the current one marked by a saffron line and
+  words), padded for the iPhone's home bar (`viewport-fit=cover`, `env(safe-area-inset-*)`). New cost and Account are two
+  tabs that exist only on a phone (`.item.ponly`, never displayed on a computer); the logo, arrow and avatar are not shown.
+  The page takes the whole width with room under it for the bar; the selection bar, toasts and the offline line sit above
+  the bar. Account is lit on the account's pages and on a page whose own item is not on the bar (D's Purchases: in the Account
+  sheet on a phone, six tabs do not fit 320 px). The page heading's New cost button is hidden on a phone (it is a tab).
+- **One bottom sheet** (`web/rightcost.js` `bottomSheet`, `sheetOpened`, `shutSheet`; `web/phone.css` `.bsheet`): the Prices
+  and Account menus (`#flyout`), Right cost's Sort and filter and every ⋮ menu (`menu()` on a phone) open from the bottom edge,
+  full width: handle, title, 44 px ×, 52 px rows, at most 90% high with their own scroll, the page dimmed and held still
+  (`html.sheet-open`). A tap beside a sheet is decided by the finger's position (package C's `under()`), Back closes only the
+  sheet (package C's history step), a page picked in a sheet takes its step; a choice in a ⋮ sheet runs once the step is given
+  back. Right cost's Filters drawer also rises from the bottom on a phone.
+- **Compact Right cost rows** (`compactView`): flush rows with dividers, about 100 px: code · supplier; Paid · Should · Gap %
+  and Rs; the verdict and Firm / Tool unsure (grey). Four whole rows show on an iPhone 13 (two cards before). Tap anywhere opens the fabric, the tick is its
+  own 44 px. ⋮ > Compact rows / Detailed cards (and Sort and filter > Rows), kept per browser (`rc-density`); Detailed is
+  package A's cards.
+- **Everywhere:** page-shaped grey outlines while a page comes (`RP.kit.skeleton` for the Dashboard and every page of
+  web/pages; Right cost's `skeletonRows`), busy for a screen reader; one empty and error state (`RP.kit.emptyState`: icon,
+  title, line, one button, detail behind "Details"; page load errors, Right cost's "No records to view" and load failure);
+  toasts of 10 s that wait under a finger, the pointer or the focus, with × and Undo (status and remarks put back on the
+  server; the columns' Reset to default); colours System (default, follows the device as it changes) / Light / Dark where
+  the two-way switch was (`rp-theme` holds light or dark, nothing for System; `theme-color` follows).
+- **Checks:** `check_browser.py` `package_e` (the bar on iPhone SE, 13, Pixel 7 and a phone on its side, the iPad Mini as a
+  computer; compact rows, four or more in view; the sheet; colours on a phone and a computer; toasts and Undo; outlines; the
+  error and empty states; the computer's side panel measured against main's geometry). Package C's phone checks now drive
+  the bar and sheets (a tap above a sheet, ×, Back, Account lit; the offline line above the bar); package A's card checks
+  run with Detailed set; `DRAWN` waits past a page's grey outline.
+- **Not done / left:** Purchases' own tab on a phone (in the Account sheet instead); a weave-merge Undo waits for package D;
+  rule 7's cold review of these screens. In a phone on its side the 56 px bar leaves about 1.5 compact rows in view.
+
+### UI package E after its cold review of 3cdd01e ("fix the 2 highs, then merge"), fixed the same day
+- **High:** Filters on a phone is the shared bottom sheet (handle, a dialog, a history step: Back or a tap above it closes only it
+  and keeps a pick not yet applied for the next opening; Apply applies). A costs request that fails with nothing kept shows the
+  error state with Try again (`loadFailed`), never grey rows for ever, and no "0 of 0 records" count while loading or failed
+  (the Dashboard and Prices pages already showed the error state; its title is in sentence case: "Prices could not be loaded").
+- **Medium:** compact rows are three lines on an iPhone 13 and a Pixel 7 (Paid · Should · Gap % on one line; the gap in rupees
+  said short, "Rs 4.9 lakh" as the tiles say it, on the verdict's line, the full figure in its title): five rows in view on an
+  iPhone 13. An iPhone SE (320 px) still puts Gap % on a line of its own. 44 px on Right cost's title, a fabric's tabs, its
+  status and remarks, the crumb's links and the Filters rows; a page opened from the list starts at its top; choosing colours
+  shows no toast.
+- **Low:** `aria-current="page"` on the current tab; every sheet a dialog (`aria-modal`, labelled) that takes the focus, keeps
+  it (Tab goes round) and gives it back; no tooltips on a touch screen; one Rows control in ⋮ (Compact / Detailed / Table; Sort
+  and filter no longer has a View switch on a phone); the Account sheet titled "Account" (the name under it when signed in) with
+  "Colours" over its switch; New cost's popup leaves the bar in view with New cost marked; table headers 12 px on a touch
+  screen (iPad); a first status change undone says "Not set yet" again. Desktop click-opened flyouts staying open: as main, left.
+- Checks: `package_e` gains the Filters sheet, the failed load, the targets, the top of a fabric, focus, Account, New cost, the
+  iPad's headers and "Not set yet"; package A's walk to the table uses ⋮ > Table. The computer's side panel: still
+  pixel-identical to main apart from the colours entry (its "Colours" words are shown on a phone only).
+
+### UI package E follow-up (after the final review of 4abcd6c; branch claude/sleepy-dirac-dknzrp-uiE2)
+- Phones: the Filters sheet's ×, Clear, Apply, its search boxes and "Costed only" 44 px (search boxes 16 px, no zoom); an
+  applied filter's ✕ and "Save this search" 44 px; Sort and filter says "(n picked, not applied)" for picks kept in the
+  Filters sheet; the table's frozen code 132 px wide, so codes read whole; its sort marks 12 px; a fabric's tabs are a
+  tablist with `aria-selected`.
+- The whole app unanswered (/api/me failing): the shared error design ("The database is slow or unreachable", Try again),
+  still asking again every few seconds and at once when the connection comes back; before /api/me answers, the page's grey
+  outline (`waitShape` in web/access.js). A fabric's link opened first: its outline while the costings come. The boot
+  screen's "Loading RightPrice…" is for a screen reader only; Rate tables' chip switch shows an outline too.
+- A page that failed offline (RP.show) draws itself again on `online`; so do Right cost's costings.
+- Left: the iPhone SE (320 px) puts Gap % on a fourth line of a compact row (shortening the labels further would not read
+  cleanly).
+- Checks: `package_e` 3c (the sizes, the unapplied count, the table's codes and marks, the tabs, the whole-app failure and its
+  recovery, outlines on first load and at boot, an offline error clearing itself); package A's frozen-code check asks for
+  whole codes (at most 140 px).
+
+### Package E, two phone fixes from the combined review of 1 Dec 2026 (branch claude/sleepy-dirac-dknzrp-uiE3)
+- A compact Right cost row the tool is unsure of says why on a line of its own ("Tool unsure: placeholder rates", as the
+  computer's list says it; a phone shows no tooltips); firm rows keep three lines. The verdict wraps rather than being cut
+  ("Ask break-up, above range").
+- The side panel's sheets on a phone keep each heading with its links (`phoneGroups`); on a phone on its side, where the
+  columns would run off the screen sideways (the Account sheet at 664 x 390), the sheet is one column that scrolls up and down
+  (`.onecol`). Prices keeps its columns where they fit (844 x 390, 750 x 342).
+- Checks: `package_e` 3d (the reason and a whole verdict on an iPhone SE and 13; the Account sheet at 664 x 390 and 844 x 390:
+  nothing sideways, headings with their links, Log out reached).
+
+## UI package C: phones and offline (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiC)
+
+From the cold phone review (iPhone SE, iPhone 13, Pixel 7, iPad Mini). No costing number changed. Right cost's own list
+(package A) is not touched; the side panel's **phone behaviour only** was changed, as GP allowed on 30 Nov (its look,
+entries and desktop behaviour are as they were: desktop screenshots of it before and after, folded, open, the Prices
+menu and the account menu, light and dark, are pixel-identical).
+- **Offline:** `web/sw.js` (the service worker, scope `/`), registered by `web/offline.js` as `/sw.js?v=<version>`;
+  the version is written into `<html data-v>` by `server.py` `_web_version()` (the code version and the newest file time
+  in `web/`), so a deploy is a new worker whose caches start afresh (old ones are deleted on activate). The page and
+  the `?v=` scripts and styles (whose address changes with each file) are kept; the page itself is fetched network-first,
+  so nobody sees old code while online. GET `/api/...` answers are network-first, kept with the time, and shown offline with
+  "You're offline – showing data from <time>" and Retry. Never kept: anything but GET, `/mcp`, `/.auth`, `/classic`,
+  downloads, requests with an Authorization header, redirects, refusals. The kept answers are one person's: deleted when
+  another person signs in on that browser (from `/api/me`) and at Log out. A request that cannot reach the server says so
+  in words; a change "needs a connection. Nothing was changed". The Dashboard shows offline without its fabric-list part
+  (`/api/list` is a POST, never kept).
+- **Slow network:** the scripts are `defer`red and the page shows a loading line and outline at once; Manrope is served by
+  the app (`web/fonts/`, OFL 1.1, `web/fonts.css`, `font-display: swap`); Google Fonts is no longer used.
+- **Manifest and icons:** theme `#1B4D3E`, background `#F6F4EE`; icons (192, 512, maskable 192 and 512, the iPhone's 180)
+  drawn from the in-app mark (dark green, amber R); `apple-mobile-web-app-*` meta. `start_url` unchanged (`./#cost`).
+- **Phones** (`web/phone.css`, `web/phone.js`; under 700 px wide, or under 500 px tall since the merge with package A): the side panel starts folded,
+  folds after a page is picked and at a tap beside it, its menus are a sheet across the screen, 44 px to tap; the rail lights
+  no item on Purchase lines, Purchase files, the Fab library and Users and roles (was Home). The Dashboard's and Prices
+  pages' heading is one compact bar that scrolls away, the section's tabs a drop-down with whole names. Long explanations
+  (every `pageHead`, Fab groups, Purchase lines) fold behind "About this page"; Purchase lines' filters behind "Filters (n)"
+  (wording untouched: package D). Big figures in tiles say "Rs 52.1 lakh" / "Rs 28.6 cr" (full figure in the title and on a
+  tap); "Rs" never parts from its figure anywhere; tiles one column under 360 px. The price popup: heading and × pinned,
+  a point's value on a tap, piles of points marked "×n", tables scrolling in their own box, closed when the address changes
+  (Back too). Create cost: the four tabs one row; "See the cost ↓" once there is a cost; on touch no field takes the focus
+  by itself. Touch: 44 px areas for the small buttons, code links, mill links, chips, steps, popup ×; a fabric's page
+  icon buttons carry their words; a tick-box's whole cell ticks it. Text at least 12 px on phones.
+- **Checks:** `check_browser.py` section 4 (manifest, phone side panel, popup heading, no sideways scroll on SE and a phone
+  on its side, offline after one visit).
+- **Merged with package A (main at 17bb8f9, 30 Nov):** one meaning of "a phone" for the shell and Right cost, package A's
+  `PHONE_Q` (under 700 px wide or under 500 px high): the side panel's phone behaviour (`onPhone` in `web/rightcost.js`),
+  `web/phone.css` and `web/phone.js` all use it, so a landscape phone and a 600 to 700 px screen get Right cost's cards
+  and the phone side panel together (before, the panel's folding in JavaScript was under 600 px wide only). A fabric's
+  page icons carry their words once, package A's `.lbl2` (package C's `::after` label is gone; C keeps only the frame
+  round them); the price-over-time button on a card is A's 44 px (C's larger tap area for it is gone). `ib` is A's (its
+  name comes from `tipOn`). The worker's version changes with the merge (new code version and file times). The desktop
+  side panel: folded, open, the Prices menu and the account menu, light and dark, at 1440 x 900, pixel-identical to main.
+- **After the cold review of 4442ecf ("not yet"), fixed the same day** (each in `check_browser.py` section 4):
+  - A tap beside the open side panel or its sheet folds it and only that: the click it makes is swallowed, so no fabric
+    opens beneath; the sheets have a scrim like the open panel.
+  - The Prices and Settings sheets have a 44 px × and are a step in the history: Back closes the sheet and stays on the
+    page; a page picked in a sheet takes that step, so Back from it returns to the page before.
+  - The price popup is a step in the history: Back closes only the popup (Android's home-screen app no longer closes);
+    × and a tap beside it give the step back; a link out of it takes its place. No "Close" tip on a touch screen.
+  - Offline: Edit, Add, Save, Delete, Upload, Apply, Import ... anywhere say at once "this change needs a connection.
+    Nothing was changed" and open nothing (`web/offline.js`); the page leaves 112 px under it for the offline line; a
+    first visit that loses its connection before the worker keeps anything says "You're offline", not that the database
+    is slow (`web/access.js`).
+  - Tables wider than a phone (the Dashboard's, the popup's purchases, every `.table-wrap`): "Swipe sideways for the
+    figures →" above, the right edge fades while there is more, long names end in "…" with the whole name in their title.
+  - Create cost on a phone held upright: the four tabs two by two, none behind the ×; the form's card keeps its right
+    padding (`web/pages/cost.css`, any narrow width).
+  - 44 px to tap (hit areas, the look unchanged): the folded panel's items, buttons (setup lists' Save, Add, Delete and
+    pager, Fab groups' and the Fab library's Search), search boxes, New cost, a chart's points.
+  - Text: the Dashboard's bar percentages and the setup lists' note 12 px or more on phones.
+  - "About this page" on the Fab library and Purchase files; Pilot results' note on how it was run is inside the fold.
+  - On a phone the account's pages (Fab library, Purchase lines, Purchase files, Users and roles) and its open menu light
+    "Settings and account"; on a computer the highlighting is as it was (lighting it there would change the desktop panel).
+  - The popup chart's "×n" counts sit inside the chart and clear of the lines' labels.
+- **After the second cold review of 6a8c1a2 ("merge after one more small fix"), fixed the same day** (section 4 checks each):
+  Right cost's selection bar sits above the offline line (`--offbar-h`, set by `web/offline.js`); the purchase-history
+  grids (Fab groups, the Fab library, Purchase lines, Purchase files) get the swipe line and fade; what a first visit read
+  before the worker took charge is asked for again once it has, so the Dashboard opened first is kept too; a page with
+  nothing kept says only "You're offline" (no time); no rail tooltip on a phone; 44 px on the crumb's home icon, Right
+  cost's title, pickers, filter boxes and sliders; the chart's "×n" 12 px; on a phone Fab groups lights "Settings and
+  account"; on a phone on its side the Prices sheet's links are in columns (all 16 in view) and the dimmed edge closes it.
+  A desktop flyout opened by a click stays open when the pointer leaves or the page is clicked: main (17bb8f9) does the
+  same (the owner's design), so it is unchanged.
+- Not done: wording (package D); the From/To sliders' thumbs are the browser's own
+  (their tracks are now one width).
+
+## Architecture since 26 Nov (read before touching the front end)
+
+- **Since stage 1 (27 Nov), the functions the sections above and below place in `server.py` (`_questions`, `FAR`,
+  `_list_duplicates`, `mill_key`, `_state_key` ...) live in `rules/`; `grep -n "def <name>" rules/*.py` finds them.**
+  `server.py` is only the web requests.
+
+- `/` serves `web/rightcost.html` + `rightcost.js` + `rightcost.css`: the **shell** (rail, Right cost
+  list and detail pages, Library lists, the popup). Hash routes: `#dashboard`, `#pilot`, `#rightcost`,
+  `#item/<source|code>`, `#lib/<name>`, the Prices pages (`#yarn`, `#cotton`, `#intake`, `#rates`,
+  `#ratecard`, `#costsheets`, `#settings`); `?new=<tab>` after a route is the popup
+  (`cost`, `bulk`, `compare`, `pack`).
+- **Since stage 4 (27 Nov) there is one front end.** Every other page is its own file in `web/pages/`
+  (`dashboard.js`, `pilot.js`, `yarn.js`, `cotton.js`, `intake.js`, `rates.js`, `ratecard.js`, `settings.js`,
+  `costsheets.js`; the popup's `cost.js`, `bulk.js`, `compare.js`, `pack.js`), with a stylesheet where it has one.
+  A page registers itself with `RP.page("<address>", { title, section, popup, look }, render)` and is loaded by one
+  `<script>` line in `rightcost.html` (before `rightcost.js`); `web/pages/common.js` explains it and holds what the
+  pages share (`RP.kit` helpers and tables, `RP.state`: the fabric open in Create cost, the list's ticks).
+  The shell draws a page under its heading in a box that scrolls by itself (`renderPage`), or as a popup tab;
+  a page asks the shell for things through `RP.shell` (`go`, `toast`, `showAlerts`, `alertsChanged`,
+  `listChanged`, `popup`). The pages keep the look they had in the frame: `web/pages/common.css` is scoped
+  to a page's box (`.pg`), sets back the few shell rules that would reach in, and lays out by the box's own
+  width (container queries), as the frame did by its width. The iframe, `/?embed=1`, `web/index.html`,
+  `app.js`, `app.css`, `app.py` (Streamlit, `/classic`) and `RIGHTPRICE_UI=classic` are gone; a bookmark of `/classic`
+  leads to the app. With users and roles (stage 3) a page offers only what the role may do (`RP.kit.can`), and
+  `web/access.js` `PAGE_NEEDS` / `TAB_NEEDS` must name every page (check_server.py checks it, and reads each page's
+  calls from `web/pages/*.js` for `PAGE_USES`). The rate master's lists are read afresh for each page and each popup.
+  Stage 5's screen parts live in the pages too: the dated yarn rates card on Yarn prices (`RPDated.card`, without its
+  form for a role that may not edit rates), "Add as dated yarn rates…" on Bring in prices, and the "rates of" line
+  under Create cost's figure; the shell loads `web/dated.js` and `dated.css` (a few of its rules are restated in
+  `common.css` so they still win inside a page). Printing Create cost or the pack turns only the printed page light
+  (`.pg.paper`), not the shell.
+- `check_browser.py` opens every page in Chromium (Playwright) and walks the main paths, stage 5's dated rates, the
+  printed type size, and every address for each role (and for a Buyer with each page unticked); it runs in the
+  checks job. A crash fails it and keeps the data folder and the servers' logs.
+- Lessons that cost time: `replaceChildren` turns arrays and nulls into text (use `fill()` in
+  rightcost.js and `RP.kit.fill` in the pages); moving an iframe in the DOM reloads it; numpy numbers break
+  JSON responses (convert); edit scripts must match the file's real characters (· — −), not escapes;
+  a lost CSS brace silently swallows later rules (`check_server.py` now checks braces).
+- Test data for local runs is not in the repository: make a mill sheet with `mill_sheet.COLUMNS` and
+  upload it, as the checks do; run the server with a temporary `RIGHTPRICE_DATA` folder so `data/` is
+  never touched.
+
+## One shell for every screen (26 Nov, asked by GP)
+
+The app now opens in the shell first built for Right cost, restyled in its own look (forest-green
+rail with labelled icons, warm paper background, saffron for the one button to press, Manrope, pill
+tabs), deliberately unlike the PLM it was modelled on. Rail: Home (Dashboard | Pilot results), Right
+cost, Prices (market prices, rate master and settings, costing and sourcing setup lists). "New cost"
+opens a popup with Create cost, Bulk upload, Compare and Negotiation pack as tabs; the list's ⋮ menu
+has Download Excel and those four. Light or dark and settings sit under the user icon. The earlier
+screens are shown inside the shell in an embedded frame with the shell's palette; a page there that
+asks for a costing screen opens the popup instead. `/rightcost` now leads to `/#rightcost`.
+
+## New front end (started 24 Nov 2026)
+
+The "no new web stack" rule was lifted by decision on 24 Nov 2026. The costing engine, the rate
+master and every rate are untouched; only the screens changed.
+
+**Stage 1, built:**
+
+- `server.py` (FastAPI) serves a hand-built front end in `web/`, styled after the FarmTicker site:
+  dark navy with a green accent, plus a light version, switched in the header.
+- Left panel grouped under Costing, Prices, Rates, Analysis; each page has its own address
+  (`#cost`, `#rates/Weaving_Rates`, and so on).
+- Cost a fabric: live costing as choices change, and a waterfall from yarn to the final price with
+  a switch between cost groups and every sub-cost. A group opens into its sub-costs on a click.
+- Dashboard cards, header search, phone layout, bulk upload, read-only prices, rate tables, mill
+  rate card, settings and pilot results.
+- The earlier Streamlit screens run beside it at `/classic`, so rates can still be edited.
+- `check_server.py` confirms the server returns the engine's numbers (Qlty-1 = Rs 181.40).
+- Reviewed cold by a separate reviewer that saw only the running screens (the "elephant and
+  goldfish" method); its findings and what was done about each are in the pull request.
+
+**Stage 1 is live** (confirmed on the Azure site, 24 Nov 2026).
+
+**Stage 2, built and merged 24 Nov 2026:**
+
+- Every rate table, the mill rate card tables, the yarn master, the market reference and the
+  settings are edited in place. The server refuses text in a number column, a duplicate key, and
+  any change after which the example fabric can no longer be costed. The first change of each day
+  keeps `Rate_Master backup <date>.xlsx` beside the rate master.
+- Cotton prices can be added. "Bring in prices" rebuilds the yarn price intake: Excel, CSV, PDF,
+  picture, web page or price service, ending in a review table.
+- `/classic` is kept as a fallback only.
+
+**Cost a fabric, redesigned 24 Nov 2026:**
+
+- Numbered steps on the left: fabric content, how it is coloured, yarn, dyeing, weave and
+  construction, finish, name and compare. Each step shows only what the earlier choices call for:
+  yarn dyeing shades for yarn dyed, a piece shade for piece dyed, a print method for printed,
+  nothing for bleached. Finished steps fold to a one-line summary. The cost is on the right and
+  updates as choices change; on a desktop the page fits one screen.
+- Chart views: bars (the default, one bar per group from zero), waterfall, pie, treemap and line,
+  each by cost group or by every sub-cost.
+- Fabric content is 100% cotton, poly cotton or linen and filters the yarn list. It is not a cost
+  driver in the engine.
+
+**Poly cotton and linen are provisional.** Six yarn rates were added as placeholders
+(`yarn_seed.py`): poly cotton 65/35 30s, 40s, 45s at Rs 215, 235, 245 per kg; linen 25, 40, 60 lea at
+Rs 750, 900, 1,200. They are guesses, not market figures. Weaving, sizing, dyeing and finishing
+rates for those fabrics are the ones measured on 100% cotton. None of this has been checked against
+a purchase price.
+
+**Added 24 Nov 2026, evening:**
+
+- A saved costing keeps the choices behind it. From the dashboard it can be opened again in Cost a
+  fabric, where it is re-costed on the rates of the day, or deleted.
+- The cost view warns when what was typed looks like a slip: width outside 30 to 130 inches, EPI or
+  PPI outside 20 to 400, reed space narrower than the cloth or more than 35% wider, weight outside
+  40 to 600 g/m2. The cost is still shown.
+- `.github/workflows/checks.yml` runs `check_engine.py`, `check_server.py` and a parse of the front
+  end script on every pull request. It deploys nothing.
+
+**Room on the screen, and use from a phone (24 Nov 2026, night):**
+
+- The left panel folds to a strip of icons and opens when the pointer or the keyboard reaches it. A
+  pin keeps it open. The header and headings are compact. Both are switches under Settings >
+  Display and are remembered per device. Pages use the full width.
+- On Cost a fabric the heading row is gone; "New fabric" and "Load the example" sit at the top of
+  the steps. The example now fits one screen at 1440x900 with nothing scrolled.
+- Bars and pie list costs largest first, with a switch back to the order the price is built in.
+  Waterfall and line always keep the build order.
+- The site can be added to a phone's home screen (web app manifest and icons) and then opens full
+  screen from its own icon. It still needs the internet and the sign-in; nothing is kept offline.
+- After a deploy the browser now fetches the new screens by itself; no hard refresh.
+
+**Four additions asked for on 24 Nov 2026 (night):**
+
+- **Count systems.** In the yarn step a count can be typed in Ne, Nm, tex, denier, linen lea or
+  worsted count. It changes the weight of yarn in the cloth; the rate per kg stays the yarn's. The
+  bulk template has the same three columns. This is a typed input beyond EPI, PPI, width and reed
+  space, added on request.
+- **Compare**, a page of its own under Costing: two saved costings (or the fabric open on Cost a
+  fabric) side by side on today's rates, with every group and sub-cost, the difference, a sentence
+  naming the three largest differences, and the choices that differ.
+- **What has moved.** A saved costing keeps its cost and the rates it used. Opened again, it shows
+  what it cost then, what it costs now, and each rate that changed.
+- **Print.** A Print button lays the result out for paper or PDF: light colours, inputs and menus
+  left off, every table opened, dated.
+
+The four additions had their own cold review after they went live; seven problems were found and
+fixed the same night. The ones that could have misled a buyer: Compare kept showing the previous
+pair when the same costing was chosen on both sides; a typed count showed nowhere near the price;
+changing the count system re-read "40" as 40 tex; and Compare's number columns were off-screen on a
+phone. Compare now also warns when the two costings are different fabrics, and shows the two quotes
+on their own rows.
+
+**Dashboard, fabric list and yarn what-if (25 Nov 2026):**
+
+- **The mill rate card is MU Arc's, and the reading of it is confirmed.** The price sheet sent on
+  25 Nov ("MU Sheet A": MU Brand orders with an MU Arc reference) prices 40s yarn-dyed twill at a
+  base of Rs 164 for 122 x 76, plus Rs 0.60 for each extra end and Rs 0.90 for each extra pick. That
+  is the card's section 1, read as the price change for one end or pick. The sheet also shows no
+  volume discount on 40s quality at 2,255 to 3,244 m, as the card says.
+- **Bulk upload takes a mill's price sheet as it comes** (41 headings, `mill_sheet.py`), as well as
+  the RightPrice template. Each row is turned into the tool's choices and costed. On the six rows
+  sent, the mill's price is 4.8% to 7.0% above should-cost.
+- **One fabric list** replaces saved costings. It sits under Bulk upload, in the mill sheet's
+  headings, with should-cost, the mill's price, the gap, and a check that the mill's own sums add up
+  (base plus upcharges equals price; upcharge equals difference times the rate; quantity terms;
+  C2FO). Rows are ticked to open, compare (two) or remove; the header box selects every row shown.
+  "Add to list" on Cost a fabric adds one fabric; opening a row and pressing "Update in list" changes
+  it in place. Compare and "what has moved" now work from the list.
+- **NYD rows are not guessed.** They are listed with the reason and costed once opened and given a
+  route.
+- **Yarn what-if.** On Cost a fabric, two sliders move the warp and weft yarn rate and show the new
+  price. On the list, a yarn and a percentage re-cost every row. On the dashboard, the same for the
+  reference fabric and the list average. Nothing is saved and no rate changes. The cost view also
+  states the rupees per metre for each Rs 10 a kilo on warp and weft.
+- **Dashboard rebuilt from own data**: (1) price paid and should-cost by fabric type, (2) share of
+  each cost group by route, (3) cotton price by year 2022 to 2026, (4) nine questions to ask before a
+  negotiation, answered with the buyer's own figures, (5) supplier cost ratios and each supplier's
+  gap to should-cost. Saved-costing cards are gone.
+- **Not used:** the figures on the web page sent as a reference (a software vendor's article, in
+  dollars, unsourced: 100% cotton at $5.40 a metre, more than double the prices paid here). Its three
+  panel ideas and its question list were the pattern; the numbers are the buyer's own.
+- **Panel 3 is cotton only.** Yarn rates in the tool are of one date, so a fabric cost per metre for
+  earlier years cannot be drawn. Dating the yarn rates (next steps) would allow it.
+- **Left panel:** the name at the top no longer scrolls out of view in a short window.
+
+**The aim of the tool is a better negotiation with the vendor** (stated 25 Nov 2026). Added for that:
+
+- **A negotiation brief** on Cost a fabric whenever a quote is entered, and one word per row in the
+  list (Push, Fair, Below, Ask break-up). It gives the price to open at (the should-cost), the level
+  up to which the difference is within the tool's 5% margin of error, and what would have to be true
+  for the quote to be right: the yarn rate, the weaving rate per pick, or the mill's margin that
+  alone would close the gap. With an order quantity it gives the money at stake.
+- **No target where the tool is weak.** If placeholder rates are used, or the tool fits fewer than
+  half of past purchases of that fabric type within 10% (or its middle gap is over 6%), the brief
+  says to ask for the break-up first and gives the reason. The same rule decides colour everywhere:
+  a gap on such a group is marked "tool unsure", never red or green.
+- **Money at stake in the list**: gap per metre times order quantity for each row, a total for the
+  sheet, and "most at stake first".
+
+A fifth cold review covered the dashboard and the list; fourteen findings, all acted on. The ones
+that could have misled a buyer: a yarn move changed the should-cost but left the old gap on screen;
+panel 1 showed a gap that did not follow from the two prices beside it (now all three are averages
+over the metres bought); green and red sat on fabric types where the tool is known to be weak; a
+should-cost carried a small-lot upcharge the mill's sheet did not charge; and the same sheet could
+be uploaded twice.
+
+`PER_END`, `PER_PICK` and the C2FO factor in `mill_sheet.py` are the card's figures, used only to
+check a mill's sheet. They are not costing rates and are not in the rate master.
+
+**Read but not built: `inputs/Fabric Costing_Final.xlsx`** (the earlier prototype, sent again on
+24 Nov). Its rates are placeholders (most cells are 1 or 10), so only its logic is of use. What it
+has that RightPrice does not:
+
+| In the workbook | In RightPrice today | Worth building? |
+|---|---|---|
+| Yarn price from a fibre blend (% of each fibre x fibre price) plus spinning stages | Yarn rate looked up per yarn | Only if fibre prices are tracked; a bought-yarn rate is firmer |
+| Count systems: Ne, Nm, Tex, Denier, Worsted, Lea | Built 24 Nov: all six can be typed | Done |
+| Weaving cost from the loom: speed x weave speed factor x efficiency, against loom cost per hour | A rate per pick by weave and route, calibrated on purchase orders | As a cross-check beside the calibrated rate, once real loom costs per hour are known |
+| Shaft count as a multiplier on weaving | Rate card shaft charge in Rs per metre | Already covered |
+| Sizing as pick-up % x size cost per kg | A rate per kg of warp | Same result; no change needed |
+| Process loss % on dyeing and on finishing separately | One process wastage % | Not without data |
+| Overheads as named lines (electricity, rent, utilities, maintenance), packing, shipping, marketing | One overhead % and one margin % | Not for an ex-mill should-cost |
+| GSM = (EPI / warp count + PPI / weft count) x 25.64 | Weight worked out from the yarn in the cloth | Same idea; the tool's is the fuller version |
+| Minimum order quantity noted, not calculated | Order size slabs and rate card quantity bands | Already covered |
+
+The Scribd document linked from that workbook could not be opened from the build session.
+
+**Open on the front end:**
+
+1. Real yarn rates for poly cotton and linen, and process rates for those fabrics.
+2. The web page and price service routes of the intake were not tried against a real site.
+3. Several people editing rates at the same moment: the last save wins.
+
+## Also in other notes and the history
+
+Sections that mention this block's files (`rightcost.html`, `shell-base.js`, `phone.js`, `phone.css`, `offline.js`, `sw.js`, `manifest.webmanifest`, `icons`, `blocks.js`):
+
+- [UI package D: plain words, one style, Create cost's checks (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiD)](FE-Kit.md#ui-package-d-plain-words-one-style-create-costs-checks-30-nov-2026-branch-claudesleepy-dirac-dknzrp-uid) (FE-Kit)
+- [UI package A: Right cost made readable (30 Nov, branch claude/sleepy-dirac-dknzrp-uiA)](FE-RightCost-List.md#ui-package-a-right-cost-made-readable-30-nov-branch-claudesleepy-dirac-dknzrp-uia) (FE-RightCost-List)
+- [Named blocks, step 1: the map (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks1; GP approved)](DOCS.md#named-blocks-step-1-the-map-1-dec-2026-branch-claudesleepy-dirac-dknzrp-blocks1-gp-approved) (DOCS)
+- [Where things stand](../HISTORY.md#where-things-stand) (history)

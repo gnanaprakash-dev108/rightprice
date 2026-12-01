@@ -2,7 +2,7 @@
    Data: /api/costs (the 1,696 purchase-order costings and the fabric list). Nothing is costed here;
    the "+" opens Cost a fabric itself, in a popup. Sections: CONFIG, STATE, UTILS, RENDER, EVENTS.
    Since 1 Dec 2026 this file is the shell (the side panel / phone bottom bar, routing, the page frame, quote alerts, the
-   "+" popup, setup lists, the events and the start); CONFIG, STATE, UTILS, sheets and colours are in web/shell-base.js
+   "+" popup, the events and the start); CONFIG, STATE, UTILS, sheets and colours are in web/shell-base.js
    and Right cost's own screens in web/pages/rightcost-*.js (filters, table, list, suppliers, item), all loaded before it. */
 "use strict";
 
@@ -11,7 +11,7 @@ function railActive(id) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
   // a page says which item it is under (RP_PAGES' rail: Purchases for the purchase history); Users and roles lights none: it is the account's
   const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
-  const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" ? "costs" : first === "lib" || (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
+  const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" ? "costs" : (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
   // on a phone New cost's popup leaves the bar in view, its tab marked (package E)
   const popupOpen = onPhone() && !!document.querySelector(".scrim[data-popup]");
   document.querySelectorAll(".rail .item").forEach(b => { const on = popupOpen ? b.dataset.id === "new" : b.dataset.id === now; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
@@ -126,11 +126,7 @@ function openFly(name, anchor, hover, keep) {
   const link = (label, href) => h("button", { type: "button", class: "lnk" + (here === href || here === encodeURI(href) ? " on" : ""), onclick: () => go(href) }, label);
   if (cfg) {
     kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` }));
-    const unused = CONFIG.unusedGroups, showUnused = store.get("showUnused", false) && can("page:users");
-    for (const [g, links] of cfg.groups) if (showUnused || !unused.includes(g)) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href)));
-    // an admin may show the setup lists the costing does not read yet (kept in this browser only)
-    if (name === "prices" && can("page:users") && cfg.groups.some(([g]) => unused.includes(g)))
-      kids.push(h("button", { type: "button", class: "lnk", "aria-pressed": String(showUnused), onclick: () => { store.set("showUnused", !showUnused); openFly("prices", anchor, false, true); } }, showUnused ? "Hide unused setup lists" : "Show unused setup lists"));
+    for (const [g, links] of cfg.groups) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href)));
   }
   else if (name === "profile") {
     const named = state.me.name && state.me.name !== "Signed-in user";
@@ -160,7 +156,6 @@ function openFly(name, anchor, hover, keep) {
 }
 
 // ------------------------------------------------------------------ pages: the address decides
-const LIB_NAMES = () => CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1]).filter(x => x.startsWith("#lib/")).map(x => x.slice(5));
 function route() {
   let full = decodeURIComponent(location.hash.slice(1)) || "dashboard";
   // the earlier addresses of the costing screens open them in the popup, over the Dashboard
@@ -176,23 +171,22 @@ function route() {
   if (onPhone()) railOpen(false);          // a page picked on a phone: the panel folds away from over it
   const [id, ...rest] = hsh.split("/");
   document.querySelectorAll(".menu, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true;
-  state.frame = null; state.library = null; state.supplier = id === "supplier" && rest.join("/") ? { key: rest.join("/"), data: state.supplier && state.supplier.key === rest.join("/") ? state.supplier.data : null } : null;
+  state.frame = null; state.supplier = id === "supplier" && rest.join("/") ? { key: rest.join("/"), data: state.supplier && state.supplier.key === rest.join("/") ? state.supplier.data : null } : null;
   if (id === "item") { state.detail = { key: rest.join("/"), tab: (state.detail && state.detail.key === rest.join("/") && state.detail.tab) || tabMemo(rest.join("/")) || "item", editing: false }; }
   else state.detail = null;
   if (id === "rightcost" && CLS_OF[rest[0]]) { state.cls = CLS_OF[rest[0]]; store.set("cls", state.cls); }       // #rightcost/fabric-list, #rightcost/all
   state.users = id === "users";            // Users and roles (web/access.js)
   state.page = typeof RP_PAGES !== "undefined" && RP_PAGES[id] ? { id, arg: rest.join("/") } : null;      // stage 2: web/purchases.js; the Fab library: web/library.js
-  if (id === "lib" && LIB_NAMES().includes(rest.join("/"))) state.library = { name: rest.join("/"), page: 0, size: 20 };
-  else if (CONFIG.frames[id]) state.frame = hsh;
+  if (CONFIG.frames[id]) state.frame = hsh;
   else if (id !== "rightcost" && id !== "item" && !state.supplier && !state.users && !state.page) { state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard"); }
-  $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.library && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");
+  $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");
   railActive(); render();
   if (id !== "rightcost") scrollTo(0, 0);          // a page opened (a fabric, a supplier...) starts at its top, wherever the list was
   if (state.supplier) loadSupplier();
   if (state.users) loadUsers();
   if (state.page) RP_PAGES[state.page.id].enter(state.page);
   if ((id === "rightcost" || id === "item") && state.rows.length) loadNegos();
-  document.title = (state.users ? "Users and roles" : state.frame ? CONFIG.frames[state.frame.split("/")[0]][1] : state.library ? state.library.name : state.supplier ? (state.supplier.data ? state.supplier.data.name : "Supplier") : state.page ? RP_PAGES[state.page.id].title(state.page) : state.detail ? rest.join("/").split("|").pop() : CONFIG.appName) + " - RightPrice";
+  document.title = (state.users ? "Users and roles" : state.frame ? CONFIG.frames[state.frame.split("/")[0]][1] : state.supplier ? (state.supplier.data ? state.supplier.data.name : "Supplier") : state.page ? RP_PAGES[state.page.id].title(state.page) : state.detail ? rest.join("/").split("|").pop() : CONFIG.appName) + " - RightPrice";
 }
 const newCostButton = () => tipOn(h("button", { type: "button", class: "fab", onclick: () => openPopup("cost") }, h("span", { html: svg("plus") }), "New cost"), "Create cost, bulk upload, compare, negotiation pack");
 
@@ -241,7 +235,6 @@ function render() {
   if (!pageOk()) return noPage(main);          // a page this person's role may not see (the server refuses its data too)
   if (state.users) return renderUsers(main);
   if (state.frame) return renderPage(main);
-  if (state.library) return renderLibrary(main);
   if (state.supplier) return renderSupplier(main);
   if (state.page) return RP_PAGES[state.page.id].render(main);
   if (state.detail) return renderDetail(main);
@@ -269,7 +262,7 @@ async function loadAlerts() {
   try {
     const a = await (await fetch("/api/alerts")).json(), wasAll = JSON.stringify(state.alerts.all);
     state.alerts = a; paintBadge();
-    if (wasAll !== JSON.stringify(a.all) && !state.frame && !state.library && !state.supplier && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
+    if (wasAll !== JSON.stringify(a.all) && !state.frame && !state.supplier && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
   } catch (e) { /* the next look will try again */ }
 }
 async function markSeen(ids, undo) {
@@ -284,7 +277,7 @@ async function loadNegos(always) {
   try {
     const ng = await (await fetch("/api/negotiations")).json(), was = JSON.stringify(state.negos);
     state.negos = ng.items || {}; state.negoKinds = ng.kinds || state.negoKinds;
-    if ((always || was !== JSON.stringify(state.negos)) && !state.frame && !state.library && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
+    if ((always || was !== JSON.stringify(state.negos)) && !state.frame && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
   } catch (e) { /* the next look will try again */ }
 }
 
@@ -331,43 +324,6 @@ function openPopup(tab = "cost", r = null, fromAddress = false) {
 }
 const openCostPopup = r => can("page:cost") ? openPopup("cost", r || null) : toast(`Your role (${RPA.me.role}) may not use Create cost`, false);
 
-// ------------------------------------------------------------------ Library: setup lists (kept in this browser)
-function libSeed(name) {
-  if (name === "Suppliers") return [...new Set(state.rows.map(r => r.supplier).filter(Boolean))].sort().map(n => ({ name: n, active: true }));
-  if (name === "Material Contents") return ["100% cotton", "Poly cotton", "Linen"].map(n => ({ name: n, active: true }));
-  if (name === "Constructions") return [...new Set(state.rows.map(r => r.weave).filter(Boolean))].sort().map(n => ({ name: n, active: true }));
-  if (name === "Units of measurement") return ["Metre", "Kilogram", "Yard"].map(n => ({ name: n, active: true }));
-  return [];
-}
-function renderLibrary(main) {
-  const L = state.library, saved = state.libs[L.name], base = () => JSON.parse(JSON.stringify(saved || libSeed(L.name)));
-  const rows = L.draft || (L.draft = base());
-  const pages = Math.max(1, Math.ceil(rows.length / L.size)); L.page = Math.min(L.page, pages - 1);
-  const shown = rows.slice(L.page * L.size, (L.page + 1) * L.size);
-  const clean = x => x.map(r => ({ name: r.name, active: r.active }));
-  const changed = JSON.stringify(clean(rows)) !== JSON.stringify(clean(base()));
-  const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", "Prices", "\u00A0\u203A\u00A0", h("span", {}, L.name));
-  const tools = h("div", { class: "toolbar" },
-    h("button", { type: "button", class: "btn fill", disabled: !changed || null, onclick: () => { state.libs[L.name] = clean(rows).filter(r => r.name.trim()); store.set("libs", state.libs); L.draft = null; toast("Saved"); render(); } }, "Save"),
-    h("button", { type: "button", class: "btn line", onclick: () => { rows.push({ name: "", active: true }); L.page = Math.ceil(rows.length / L.size) - 1; render(); const ins = document.querySelectorAll(".libname"); if (ins.length) ins[ins.length - 1].focus(); } }, "Add"),
-    h("button", { type: "button", class: "btn line", disabled: !rows.some(r => r.picked) || null, onclick: () => { L.draft = rows.filter(r => !r.picked); render(); } }, "Delete"),
-    h("span", { class: "spacer" }), h("span", { class: "count" }, `${rows.length} ${rows.length === 1 ? "entry" : "entries"}${changed ? " · unsaved changes" : ""}`));
-  const table = h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, h("th", { style: { width: "40px" } }, ""), h("th", {}, "Name"), h("th", { style: { width: "90px" } }, "Active"))),
-    h("tbody", {}, shown.length ? shown.map(r => {
-      const pick = h("input", { type: "checkbox", class: "cb", "aria-label": "Select " + (r.name || "new entry") }); pick.checked = !!r.picked; pick.addEventListener("change", () => { r.picked = pick.checked; render(); });
-      const name = h("input", { type: "text", class: "libname", value: r.name, "aria-label": "Name" }); name.addEventListener("change", () => { r.name = name.value; render(); });
-      const act = h("input", { type: "checkbox", class: "cb", "aria-label": "Active" }); act.checked = r.active; act.addEventListener("change", () => { r.active = act.checked; render(); });
-      return h("tr", { class: r.picked ? "picked" : null }, h("td", {}, pick), h("td", {}, name), h("td", {}, act));
-    }) : h("tr", {}, h("td", { colspan: "3", class: "empty" }, "No records to view"))));
-  const pager = h("div", { class: "toolbar", style: "justify-content:flex-end" },
-    h("button", { type: "button", class: "btn", "aria-label": "Previous page", disabled: L.page === 0 || null, onclick: () => { L.page--; render(); } }, "‹"),
-    h("span", { class: "count" }, `Page ${L.page + 1} of ${pages}`),
-    h("button", { type: "button", class: "btn", "aria-label": "Next page", disabled: L.page >= pages - 1 || null, onclick: () => { L.page++; render(); } }, "\u00A0\u203A\u00A0"),
-    [20, 50, 100].map(n => h("button", { type: "button", class: "btn" + (L.size === n ? " fill" : ""), onclick: () => { L.size = n; L.page = 0; render(); } }, String(n))));
-  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, L.name)), newCostButton()),
-    h("p", { style: "color:var(--text2);font-size:11px" }, "A setup list kept in this browser. RightPrice's costing does not read it yet."), tools, table, pager);
-  $("#selbar").hidden = true;
-}
 async function whoAmI() {
   // Azure's sign-in answers /.auth/me with the signed-in person's claims; off Azure there is none
   if (/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname)) return;      // no sign-in when run on this computer
@@ -385,18 +341,18 @@ async function whoAmI() {
 addEventListener("keydown", e => {
   if (e.key === "Escape") { const pop = document.querySelector(".scrim"); if (pop) { if (pop.dataset.popup) pop.close(); else if (pop.classList.contains("pdlg") && history.state && history.state.rpPop) history.back(); else pop.remove(); return; } closeLayers(); }
   // Ctrl+F finds in the list when the list is what is in view; everywhere else it is the browser's own find
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !state.detail && !state.frame && !state.library && !state.supplier && !state.users && !document.querySelector(".scrim")) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !state.detail && !state.frame && !state.supplier && !state.users && !document.querySelector(".scrim")) {
     const s = $("#search"); if (s && s.offsetParent) { e.preventDefault(); s.focus(); } }
 });
 // the address follows the page: #item/<source|code> is a fabric's detail page; Back returns to the list
 addEventListener("hashchange", route);
-const catchUp = () => { if (!document.hidden && !state.frame && !state.library && !state.supplier && state.rows.length && !document.querySelector(".scrim")) { loadNegos(); if (!Object.keys(state.pending).length) loadItems(); } };
+const catchUp = () => { if (!document.hidden && !state.frame && !state.supplier && state.rows.length && !document.querySelector(".scrim")) { loadNegos(); if (!Object.keys(state.pending).length) loadItems(); } };
 const alertsUp = () => { if (!document.hidden) loadAlerts(); };
 addEventListener("focus", alertsUp); setInterval(alertsUp, 30000);
 addEventListener("focus", catchUp); document.addEventListener("visibilitychange", catchUp); setInterval(catchUp, 30000);
 // a phone: the page scrolls as a whole, and brings in the next rows near its end; turning the phone or resizing past 600 px
 // draws the page for its new width (cards first on a phone, unless a view was chosen there)
-const onList = () => !state.detail && !state.frame && !state.library && !state.supplier && !state.users && !state.page && state.tab === "items" && state.rows.length;
+const onList = () => !state.detail && !state.frame && !state.supplier && !state.users && !state.page && state.tab === "items" && state.rows.length;
 addEventListener("scroll", () => { if (phone() && onList() && innerHeight + scrollY > document.documentElement.scrollHeight - 300) more(state.inView || 0); }, { passive: true });
 PHONE_Q.addEventListener("change", () => { state.view = viewFirst(); document.querySelectorAll(".colpanel").forEach(e => e.remove()); if (!state.frame && !state.page) render(); });
 addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) { e.preventDefault(); e.returnValue = ""; } });

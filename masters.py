@@ -28,7 +28,7 @@ ROUTES = ["Yarn Dyed", "Piece Dyed", "RFD / Bleached", "Printed"]
 
 def load():
     """The rate master in use, as its tables: the database's latest version. With no PostgreSQL named (store.missing():
-    a laptop running the offline scripts, pilot.py, calibrate.py, apply_proposals.py, refresh_groups.py, check_engine.py),
+    a laptop running the offline scripts, pilot.py, tools/calibrate.py, tools/apply_proposals.py, tools/refresh_groups.py, check_engine.py),
     the rate master that comes with the code, data/Rate_Master.xlsx, which those scripts read and change."""
     if store.missing():
         if not _said["offline"]:
@@ -36,8 +36,7 @@ def load():
             print(f"RightPrice: no DATABASE_URL: using the rate master in the code folder ({SHIPPED_MASTER}), "
                   "not a database; the live data is never touched", file=sys.stderr)
         if not os.path.exists(SHIPPED_MASTER):
-            import build_masters
-            build_masters.build()
+            _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
             return _add_missing_tables(pd.read_excel(io.BytesIO(f.read()), sheet_name=None))
     s = store.get()
@@ -45,13 +44,20 @@ def load():
     if data is None:
         # first start: begin from the rate master that came with the code
         if not os.path.exists(SHIPPED_MASTER):
-            import build_masters
-            build_masters.build()
+            _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
             data = f.read()
         s.write_rates(data, reason="Begun from the rate master that came with the code")
     m = pd.read_excel(io.BytesIO(data), sheet_name=None)
     return _add_missing_tables(m)
+
+
+def _build_starting_master():
+    """No rate master at all (data/Rate_Master.xlsx missing): make the starting one, as `python tools/build_masters.py`
+    does (the script moved to tools/ on 1 Dec 2026; the app still calls it only in this case)."""
+    sys.path.insert(0, os.path.join(HERE, "tools"))
+    import build_masters
+    build_masters.build()
 
 
 def _add_missing_tables(m):

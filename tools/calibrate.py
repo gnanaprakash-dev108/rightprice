@@ -11,12 +11,15 @@ Order of work:
   3. one printing rate per kg, with weaving held at the piece-dyed rate for the same weave. No
      print method is set (PLM does not hold it), so prints are costed on that rate.
 The rate master on disk is only read. Output: pilot/Proposed_Rate_Changes.xlsx
-Run: python calibrate.py
+Run: python tools/calibrate.py
 """
 import os
+import sys
 import warnings
 
 import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # the app's modules are one folder up
 
 import engine
 import masters
@@ -24,7 +27,7 @@ import pilot
 import rate_card
 
 warnings.filterwarnings("ignore")
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
 OUT = os.path.join(HERE, "pilot", "Proposed_Rate_Changes.xlsx")
 
 SLABS = [("Below 1,000 m", 0, 1000), ("1,000 to 3,000 m", 1000, 3000), ("3,000 m and above", 3000, 1e12)]
@@ -263,4 +266,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
     main()

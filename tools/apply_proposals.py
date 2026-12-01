@@ -1,17 +1,20 @@
 """Applies pilot/Proposed_Rate_Changes.xlsx to data/Rate_Master.xlsx.
 
 A dated copy of the rate master is saved first, so the change can be undone by
-copying that file back.   Run: python apply_proposals.py
+copying that file back.   Run: python tools/apply_proposals.py
 """
 import datetime as dt
 import os
+import sys
 
 import pandas as pd
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # the app's modules are one folder up
 
 import masters
 import rate_card
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
 PROPOSALS = os.path.join(HERE, "pilot", "Proposed_Rate_Changes.xlsx")
 BASIS = f"Pilot calibration {dt.date.today():%d %b %Y}"
 CHECKED = f"Pilot-checked {dt.date.today():%d %b %Y} (unchanged)"
@@ -66,4 +69,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
     main()

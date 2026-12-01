@@ -13,7 +13,11 @@ inputs/Master Data- Pending to WFX New.xlsx
 data/price_sources/
 data/costing_log.csv
 
-# Uncomment the next three lines to keep purchase prices and supplier data out of the repository
-# inputs/
-# data/plm_specs_for_po.csv
-# pilot/
+# what the offline scripts in tools/ write (kept out of the repository since 1 Dec 2026; old copies are in git history):
+# the dated rate master copies saved before a script changes it, the PLM value counts, the held-back test's workbook
+data/Rate_Master *.xlsx
+data/plm_value_counts.xlsx
+pilot/Held_Back_Splits.xlsx
+
+# Still in the repository because the app or the checks read them (docs/INPUT_FILES.md says which and why):
+# inputs/Fabric _ 3Months_4746.xlsx, inputs/Yarn_Inteliigence_Master.xlsx, data/plm_specs_for_po.csv, pilot/*.xlsx
