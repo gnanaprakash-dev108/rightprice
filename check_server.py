@@ -4455,13 +4455,21 @@ def assistant_checks():
 
         # every write to the store moves its kind's counter (store_state): each call is watched, so which tools write is seen,
         # never inferred from what they say about themselves
-        state = lambda: [tuple(r) for r in sql("SELECT kind, version FROM store_state ORDER BY kind")]
-        wrote = {}
+        # The brain's own kind ("costings", rules/brain.py) is left out: it moves only at the end of a background run, in the
+        # brain's own thread, and a run is started by any page or tool that reads the costings (brain.ensure) after something
+        # it rests on changed, so it can land during whichever call comes next (the CI run of e827c85: budget_costing, which
+        # only reads). That a reading tool never writes it itself is checked apart below, with the brain idle.
+        BACKGROUND = {"costings"}
+        state = lambda: [tuple(r) for r in sql("SELECT kind, version FROM store_state ORDER BY kind") if r[0] not in BACKGROUND]
+        wrote, moved = {}, {}
 
         def call(tool_, **args):
             s0 = state()
             text = rpc("tools/call", {"name": tool_, "arguments": args}).json()["result"]["content"][0]["text"]
-            wrote[tool_] = wrote.get(tool_, False) or state() != s0
+            s1 = state()
+            if s1 != s0:
+                moved.setdefault(tool_, set()).update(k for (k, v), (k1, v1) in zip(s0, s1) if v != v1)
+            wrote[tool_] = wrote.get(tool_, False) or s1 != s0
             try:
                 return json.loads(text)
             except ValueError:
@@ -5490,9 +5498,23 @@ def assistant_checks():
                     "called for real without error; every tool marked as changing shared data was seen writing; every tool was called",
               set(READ) == read_only and not [n for n, e in errs.items() if e != "None"] and not [n for n in read_only if wrote.get(n)]
               and not [n for n in changing if not wrote.get(n)] and set(wrote) == set(names),
-              str({"read-only that wrote": [n for n in read_only if wrote.get(n)], "changing never seen writing": [n for n in changing if not wrote.get(n)],
+              str({"read-only that wrote": {n: sorted(moved.get(n, ())) for n in read_only if wrote.get(n)}, "changing never seen writing": [n for n in changing if not wrote.get(n)],
                    "not called": sorted(set(names) - set(wrote)), "errors": {n: e for n, e in errs.items() if e != "None"},
                    "READ differs": sorted(set(READ) ^ read_only)}))
+        # the brain's own kind, left out above: with the brain idle (no run going, nothing it rests on changed), the tools that read
+        # the costings move it no more than any other kind
+        from rules import brain as brain_
+        t_idle = time.time()
+        while time.time() - t_idle < 300 and brain_.busy():
+            time.sleep(0.5)
+        costings_v = lambda: sql("SELECT version FROM store_state WHERE kind = 'costings'")[0][0]
+        cv0 = costings_v()
+        for n in ("budget_costing", "find_fabrics", "dashboard", "list_suppliers", "purchase_costing_status", "samples_vs_bulk"):
+            call(n, **READ.get(n, {}))
+        time.sleep(brain_.DEBOUNCE + 1)
+        check(tag + "With the brain idle, the tools that read the costings (budget_costing, find_fabrics, the Dashboard, the suppliers, Samples vs bulk) "
+                    "start no run and write nothing of the brain's own either", not brain_.busy() and costings_v() == cv0,
+              f"idle after {time.time() - t_idle:.0f} s; costings {cv0} -> {costings_v()}")
     for k in ("RIGHTPRICE_MCP_TOKEN", "RIGHTPRICE_ADMINS"):
         os.environ.pop(k, None)
     TAGS.report(check)
