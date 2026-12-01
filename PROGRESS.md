@@ -1,6 +1,6 @@
 # RightPrice: progress and handover
 
-As of 1 December 2026 (the front-end split: web/rightcost.js in seven files, nothing on screen changed, below). As of 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 1 December 2026 (GitHub's checks side by side, below; the front-end split: web/rightcost.js in seven files, nothing on screen changed, below), 30 November 2026 (UI package D: plain words, one style, Create cost's checks, below; UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
@@ -21,6 +21,34 @@ Desktop and iPhone 13 screenshots against main: see the branch's report.
 
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
+
+### GitHub's checks side by side (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-ci; GP approved)
+
+The one "checks" job took about 43 min (check_server.py ~29, check_browser.py ~20, one after the other; 59 min with package D). Now nine jobs run
+side by side, and the job named `checks` waits for them and passes only if all nine passed (still the check a merge waits
+for); a newer push to a branch cancels the run it replaces. No check was removed and none changed what it checks.
+- **Server, six jobs** (one matrix): `RIGHTPRICE_CHECK_STORES` files,sqlite or postgres, times `RIGHTPRICE_CHECK_PARTS`
+  suite | assistant | access,move,layer (check_engine.py and `node --check` with the files,sqlite access job). The parts
+  are independent: each runs in its own process on its own data folder and its own database (the move builds its own
+  folder), so they need nothing from each other. The move is proved into SQLite in one job and into PostgreSQL in another
+  (each with its export and guards). The postgres jobs keep `RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1`. Neither setting given:
+  everything, as before. When the files and SQLite are dropped, the three postgres jobs are all that is left.
+- **Browser, three shards** (`RIGHTPRICE_CHECK_SHARD=i/3`): sections shared out by measured time (`SECTIONS` in
+  check_browser.py): 1b, 3 | 1c, 2, package_d | 1, phones, package_e (about 11.5 min each here, including ~2 min loading the
+  purchase file and the Fab library first). Section 3 without section 2 sends section 2's mill sheet and cost sheets through
+  the API first (their quote alert and drafts are what gives a role "mark seen" and "apply drafts") and takes a fabric's and
+  a supplier's address from the data. Each run prints each section's time, and each part of the server suite its time, so
+  the shares can be measured again.
+- **Coverage, measured 1 Dec:** browser: GitHub's full run of main's code (with package D) 287 check lines (273 names), the
+  three shards 294 (274); no name missing (the extra lines are each shard's setup checks and the one above). Server:
+  GitHub's full run (before package D) 1464 lines (948 names); the six jobs locally 1479 (951); missing only "Bring in
+  prices reads a real public page", which runs only where the machine reaches the internet directly (GitHub does; this
+  container does not).
+- **Timing:** the long pole is each store's `suite` job: its checks run one after another in one process and share data
+  in order (forecast ~8 min, stage 2 ~7, the Fab library ~4 on PostgreSQL), so they cannot simply be split across jobs.
+  Here, under other sessions' load, the suite took 34–36 min (26 min earlier with less load); `assistant` 12 min,
+  `access,move,layer` 13 min, browser shards 11.5 min. On GitHub's own runner the suite alone is expected at about 15–25 min,
+  so the run at about that. Lower than that means splitting the suite itself (its order dependencies first).
 
 ### UI package E: the phone app follows Mailhub's (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiE)
 
