@@ -31,8 +31,10 @@ Lessons from the first setup:
 
 - An Azure subscription (Azure for Students, a free trial, or pay-as-you-go).
 - The private GitHub repository `rightprice`.
-- Decide whether purchase data should go to the server. The app needs only `data/Rate_Master.xlsx`.
-  `inputs/`, `data/plm_specs_for_po.csv` and `pilot/` are not used by the running app.
+- The deploy copies the whole repository to the server. Besides `data/Rate_Master.xlsx` (a fresh database's first rate
+  master), the running app reads `pilot/` (Right cost's pilot fabrics, Pilot results), `inputs/` (the purchase file that
+  came with the code, the market yarn history, the public sources' saved copies) and `data/plm_specs_for_po.csv` (until
+  the Fab library holds a list): docs/INPUT_FILES.md says which file is read for what.
 
 ## 1. Create the web app
 

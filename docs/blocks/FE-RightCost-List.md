@@ -1,0 +1,111 @@
+# FE-RightCost-List: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-rightcost-list). Right cost's list: every fabric costed with its verdict, searched, filtered, sorted, as a table, cards or compact rows, ticked, downloaded; status and remarks.
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## UI package A: Right cost made readable (30 Nov, branch claude/sleepy-dirac-dknzrp-uiA)
+
+From two cold UI reviews of the running app on GP's real data (114k purchase lines). **No costing number changed; the side
+panel (GP's commit a5b9229) is untouched**: its rules in `web/rightcost.css` and its code in `web/rightcost.js` are as they
+were (the new CSS is appended at the end of the file and reaches only Right cost's list, cards, toolbar and Suppliers tab).
+- **Columns, money first.** CONFIG's column order is the default: Fabric code, Supplier, Paid (Quoted on the fabric list;
+  "Paid or quoted" on all costings) Rs/m, Should-cost Rs/m, Gap %, Gap Rs, Verdict: against range, Metres, Description,
+  then the rest. The select box, the code and the supplier are frozen (the Image column is no longer frozen, and is hidden
+  at first). A column empty for every row in view (all filtered rows, not just the 100 drawn) is hidden until ticked under
+  Columns, where it says "(empty here)"; the editable Status and Remarks never hide themselves. Headers wrap onto two lines.
+  A saved column order or a hidden column is kept (the frozen columns lead a saved order; the keys `rc-colOrder`,
+  `rc-colHidden`, `rc-colWidth` are as before, plus `rc-colShown` for a column ticked while empty); Columns > "Reset to
+  default". The column ids did not change. The sort and filter labels follow the headers ("Gap Rs (to should-cost)").
+- **Phones (under 600 px at first; since the cold reviews under 700 px wide or 500 px high).** Cards are the first view (kept apart from the desktop's choice,
+  `rc-viewPhone`): code, supplier and description, Paid, Should-cost, the gap (% and Rs) and the verdict with its usual
+  range. The toolbar is one row: the search and "Sort and filter" (a sheet with the view, how the search matches, the saved
+  search, the sort and its order, and Filters); the count goes below it; Columns is in the ⋮ menu (on the desktop too, in
+  the list). The whole page scrolls (the title and tabs go off the top); the list freezes only the code, never shows Image,
+  and its header row is a table of its own pinned at the top of the screen and moved sideways with the rows (sticky
+  needs `.main` and the grid to clip, not hide, what overflows). More rows come in as the page nears its end.
+- **Suppliers tab.** Its own columns, each with a header (the list button's is "In the list", the button "Its fabrics"),
+  wrapping on two lines; names have room (230 px at least, wrapping) and the ZLOI note sits under the name, whole. Its
+  sort control offers exactly its columns (no "Above should-cost, Rs"), and a header sorts too. On a phone a card per
+  supplier: name, fabrics and metres, average paid against should-cost with the gap, Push and the unsure counts.
+- **Figures never wrap mid-figure** in these tables and cards (`white-space: nowrap` on every figure).
+- **Checked:** `check_browser.py` gained section 1b (money-first columns, Paid and Should-cost in view at 1280 x 800, the
+  frozen columns after scrolling right, no header cut, no empty column shown, a ticked column and a saved order kept and
+  reset; the Suppliers tab's headers and sort; on an iPhone SE, iPhone 13 and Pixel 7: cards, the one-row toolbar, the
+  list's frozen code, Columns in the menu, the page scrolling with the header row pinned, supplier cards, nothing
+  sideways); at 390 px its Right cost check now expects cards, and the stage 2 walk picks the list through Sort and filter.
+  By eye with Playwright on a copy of GP's database at 1280, 1440 and 1920 and on the three phones. **Not yet seen by
+  GP or a cold reviewer** (rule 7).
+- **After the cold reviews of e064349 (desktop and phones, 30 Nov), fixed the same day:**
+  - The phone layout now applies up to 700 px wide **or** under 500 px high (landscape phones got the desktop table).
+  - **Two ranges, two names, nothing worked out differently.** The verdict's range is "range against should-cost" (a band of
+    percentages round should-cost for the fabric type); cards and the fabric's page give it in rupees ("fair up to Rs
+    176.69"). The Fab group's range of prices paid is "Fab group price range" (price popup, group page, and now the
+    fabric's page beside the verdict, read through the price popup's own address so no new permission is needed). The
+    Negotiation tab's brief says "range against should-cost" too.
+  - Cards: the whole card opens the fabric (its tick box a 44 px target of its own); the supplier (linked), a two-line
+    description, Paid, Should-cost, Gap % and "Overpaid, Rs total" (or "Gap Rs, total"), metres and the order month, the
+    verdict with its range in rupees, the Fab group link and its price-over-time button.
+  - Phones: New cost is in the ⋮ menu (Create cost), the crumb and subtitle are gone and the tabs sit beside the title, so
+    the first card starts at 199 of 568 on an SE; the one-row toolbar is pinned while scrolling (the list's header row
+    pins under it); the search is 16 px (no iOS zoom) with the placeholder "Search"; 44 px targets on the toolbar,
+    tabs, card ticks, "Its fabrics", filter values and the Columns tab on touch screens; the frozen code is 96 px.
+  - The selection bar: Clear is a tick in a 44 px target; on a phone Edit and Share fold into its ⋮ and it stays inside
+    the screen; on the desktop it shows the selection's total Gap Rs and metres, and the page leaves room under the list.
+  - Filters' Apply no longer asks to save the search; "Save this search" is a link beside the chips (and in Sort and filter).
+  - A search that finds nothing offers the filters whose values hold its words ("Route = Printed (219)").
+  - Suppliers tab: "Rs paid above range (Push)" (the supplier list's own rupee figure, sortable), "Average gap %", and
+    the verdicts named as in the Items tab (Push; Ask break-up, above range; Ask break-up); the ZLOI note says "letters of
+    intent"; a phone shows what it is sorted by; the supplier card's gap is no longer red.
+  - The supplier is a link to its page in the list, on cards and on the fabric's page (the Fab group too). Header sorts
+    name their column in the sort control and start largest first on figures. The desktop toolbar wraps instead of
+    spilling. "Gap Rs (total)"; one name for the price ("Paid Rs/m" in the column, sort and filter). The fabric's page
+    puts Paid and Should-cost first and labels its icons on touch screens. Description, Order size, Source and Rates of
+    wrap to two lines; Rates of is hidden at first. The Columns panel keeps its title and Reset in view. "1 record".
+    The class of costings is in the address (`#rightcost/fabric-list`, `#rightcost/all`) and an empty fabric list points
+    to New cost > Bulk upload. "Verdicts are being worked out" is said once above the list, not on every row.
+  - `check_browser.py` section 1c checks each of these (1280 x 720 and 1280 x 800; iPhone SE, iPhone 13, iPhone 13
+    landscape, Pixel 7 landscape).
+- **After the second cold review of a8af155 ("would merge, with follow-ups"), fixed the same day:**
+  - "Usual range" is gone from the supplier page, its questions (`rules/supplier.py`, `rules/pack.py`: also the negotiation
+    pack's questions) and the Fab group page and price popup (`web/purchases.js`, the imports note in
+    `rules/fab_groups.py`): "range against should-cost" for the verdict's range, "Fab group price range" for the group's.
+    Wording only. The assistant's tool descriptions (`mcp_server.py`), the e-mail drafts' reasons and other pages
+    (Dashboard, Create cost, Bulk upload, the pack page) still say "usual range": a later package.
+  - The Fab group price range is described as what it is: its median and the percentages either side (e.g. "the median,
+    Rs 251.00, −5.0% to +5.0%"), with "one mill only: no cross-mill check" where the group was bought from one mill.
+  - A price below the range says "below range (fair from Rs a): check the spec or the should-cost", whatever the verdict
+    (e.g. an "Ask break-up" paid 20.8% under should-cost); the verdict itself is unchanged.
+  - **The supplier page's rupees above the range are now summed unrounded and rounded once**, as the supplier list and
+    the Suppliers tab do (MU Arc: Rs 45,67,896 on both, was 45,67,891 on the page; a sum of per-row roundings). No row's
+    figure, verdict or range changed.
+  - The search also looks in the Fab group ("Fab-1784"). "Save this search" is not offered over no results. The
+    selection bar shows the Gap Rs total on a phone (and metres from 420 px). A card's supplier, Fab group and chart
+    button have 44 px targets; the supplier is coloured as a link in the list; a verdict's fair range sits on its own
+    line; the supplier cards wrap "Its fabrics" under a long name; the ZLOI note and the "Fab group" label are 12 px; the
+    Suppliers table fits at 1280 px. On a landscape phone the toolbar scrolls away (the list's header row alone stays)
+    and the selection bar is 48 px.
+- **Left for later packages:** the side panel on phones (it takes 64 px of an iPhone SE's 320); dragging columns to reorder
+  does not work by touch (as before); a card shows the order month (the month its costing's rates are of), not the date of
+  the last order, which Right cost's rows do not carry.
+
+## Right cost (25 Nov, night, pull request 12)
+
+`/rightcost`: every costing in one list page laid out after the company PLM list screens (design
+tokens measured at 1366x768), asked for by GP on 25 Nov. Lists the 1,696 purchase-order costings and
+the fabric list; "Against Range" is the brief's verdict on today's rates for every row (worked out in
+the background, about 20 s, kept until the rate master changes). The "+" opens Cost a fabric in a
+popup. Search, filters, saved searches, sort, list and card views, column chooser, selection bar,
+detail pages with their own address, Library setup lists, light and dark. Status, Remarks, saved
+searches and Library lists are kept in each browser (GP's choice). GP's answers to the questions are
+in `docs/QUESTIONS_FOR_GP.md`. Two cold reviews; the second's findings were fixed after it and checked
+in the browser by the build session, not by a third reviewer.
+
+Known and left: Cost a fabric calls a purchase-order price a "quote" when one is opened from Right
+cost; supplier names are cut short in the purchase-order data itself ("MU Ridgeway Mills Limite").
+
+## Also in other notes and the history
+
+Sections that mention this block's files (`rightcost-filters.js`, `rightcost-table.js`, `rightcost-list.js`):
+
+- [Front-end split (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-split; GP approved)](FE-Shell.md#front-end-split-1-dec-2026-branch-claudesleepy-dirac-dknzrp-split-gp-approved) (FE-Shell)

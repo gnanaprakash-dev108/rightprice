@@ -16,21 +16,24 @@ size, weaving per route and weave, printing) is worked out again on each of thes
 For each: the fabrics that come within 10% with the draft and those that drop out of it, and how sure the change is
 (a bootstrap that resamples whole constructions, so cloth bought under several codes counts once). Also: the fit of
 today's rates by order month (every fabric), since the yarn rates are of one date (Nov 2026).
-Run: python calibrate_splits.py      (about ten minutes; reads the same files as pilot.py)
+Run: python tools/calibrate_splits.py      (about ten minutes; reads the same files as pilot.py)
 """
 import os
+import sys
 import warnings
 import zlib
 
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # the app's modules are one folder up
+
 import calibrate
 import construction
 import pilot
 
 warnings.filterwarnings("ignore")
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
 OUT = os.path.join(HERE, "pilot", "Held_Back_Splits.xlsx")
 NEAR = 0.03                 # a tested construction "near" a fitted one: the same yarns, route and weave, EPI and PPI within 3%
 BOOT, SEED = 4000, 20261127
@@ -237,4 +240,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
     main()

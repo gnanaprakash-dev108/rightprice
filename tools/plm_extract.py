@@ -3,19 +3,22 @@
 Writes, into data/:
   plm_specs_for_po.csv   spec rows for material codes that appear in the purchase order file
   plm_value_counts.xlsx  how often each value occurs in the grouping columns (all rows)
-Both source files are only read.   Run: python plm_extract.py
+Both source files are only read.   Run: python tools/plm_extract.py
 """
 import collections
 import csv
 import os
+import sys
 import time
 
 import pandas as pd
 from openpyxl import load_workbook
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # the app's modules are one folder up
+
 import paths
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
 PLM = paths.find("PLM FABRIC CODE LIST20261123-150404-815777.xls")  # really an .xlsx
 PO_FILE = paths.find("Fabric _ 3Months_4746.xlsx")
 OUT_SPECS = os.path.join(HERE, "data", "plm_specs_for_po.csv")
@@ -81,4 +84,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
     main()
