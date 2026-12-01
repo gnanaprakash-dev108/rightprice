@@ -1,12 +1,37 @@
 # RightPrice: progress and handover
 
-As of 30 November 2026 (UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
+As of 1 December 2026 (GitHub's checks side by side, below), 30 November 2026 (UI package E: the phone app follows Mailhub's, below; UI package C: phones and offline). As of 27 November 2026 (evening). **Start with "Handover, 26 November 2026" below; its first section is the rebuild agreed on 27 November, and stage 1 is built.** The earlier handover
 (25 November) and the sections after it are the record of how the tool got here, oldest first.
 
 ## Handover, 26 November 2026
 
 **The aim of the tool is a better negotiation with the vendor.** Every screen is judged by whether it
 helps a fabric buyer walk into a meeting with a mill better prepared. The owner is GP.
+
+### GitHub's checks side by side (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-ci; GP approved)
+
+The one "checks" job took about 43 min (check_server.py ~29, check_browser.py ~20, one after the other). Now five jobs run
+side by side, and the job named `checks` waits for them and passes only if all five passed (still the check a merge waits
+for); a newer push to a branch cancels the run it replaces. No check was removed and none changed what it checks.
+- **Server on files and SQLite** (with check_engine.py and `node --check`): `RIGHTPRICE_CHECK_STORES=files,sqlite`.
+  **Server on PostgreSQL**: `RIGHTPRICE_CHECK_STORES=postgres`, `RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1`, the postgres service.
+  Each leg runs every part for its stores (`RIGHTPRICE_CHECK_PARTS`: suite, access, assistant, move, layer; default all):
+  the move is proved into SQLite in one and into PostgreSQL in the other (each with its export and guards). Neither set:
+  everything, as before. When the files and SQLite are dropped, the PostgreSQL leg is all that is left.
+- **Browser, three shards** (`RIGHTPRICE_CHECK_SHARD=i/3`): sections shared out by measured time (`SECTIONS` in
+  check_browser.py): 3 | 1, 1b, 1c, 2 | phones, package_e. Each shard loads the purchase file and the Fab library first
+  (~90 s). Section 3 without section 2 sends section 2's mill sheet and cost sheets through the API first (their quote alert
+  and drafts are what gives a role "mark seen" and "apply drafts") and takes a fabric's and a supplier's address from the
+  data. Each run prints each section's time, and each part of the server suite its time, so the shares can be measured again.
+- **Coverage, measured 1 Dec:** browser: full run 273 check lines (261 names), the three shards 280 (262 names); no name
+  missing (the extra lines are each shard's 3 setup checks and the new one above). Server: GitHub's last full run 1464 lines
+  (948 names); the two legs locally 1479 (951); missing only "Bring in prices reads a real public page", which runs only where
+  the machine reaches the internet directly (GitHub does; this container does not).
+- **Timing, not yet as hoped:** a browser shard takes ~10 min here. The server legs are bound by single processes that run
+  their checks one after another: locally the PostgreSQL suite took 26 min (forecast 8, stage 2 7, Fab library 4) and the
+  assistant run 29 min. So the run is expected at ~25 min (the server legs), not 12–15. Getting lower means splitting the
+  suite and the assistant run within a store; they share state in order, so that is a separate piece of work. Watch the
+  first run's job times.
 
 ### UI package E: the phone app follows Mailhub's (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiE)
 
