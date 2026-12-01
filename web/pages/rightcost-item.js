@@ -45,7 +45,7 @@ function tabMemo(key, tab) {
   try { const m = JSON.parse(sessionStorage.getItem("rc-tabs") || "{}"); if (tab === undefined) return m[key]; m[key] = tab; sessionStorage.setItem("rc-tabs", JSON.stringify(m)); } catch (e) { /* no memory */ }
 }
 function openDetail(r) {
-  closeLayers(); state.library = null; state.frame = null;
+  closeLayers(); state.frame = null;
   state.detail = { key: keyOf(r), tab: "item", editing: false }; tabMemo(keyOf(r), "item");
   if (decodeURIComponent(location.hash.slice(1)) !== "item/" + keyOf(r)) { location.hash = "#item/" + encodeURIComponent(keyOf(r)); return; }
   state.recent = [{ key: keyOf(r), code: r.code, at: new Date().toISOString() }, ...state.recent.filter(v => v.key !== keyOf(r))].slice(0, 12); store.set("recent", state.recent);

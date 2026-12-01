@@ -4,18 +4,21 @@ Reads 'Master Data- Pending to WFX New.xlsx' (BlendsMapping, FabricDropDown) and
 data/plm_value_counts.xlsx, then:
   * adds the sheet Content_Groups: every blend spelling folded into a short list of groups
   * adds any PLM weave type missing from the Weaves sheet, with its weave group
-Existing rows and all rates are left as they are.   Run: python refresh_groups.py
+Existing rows and all rates are left as they are.   Run: python tools/refresh_groups.py
 """
 import os
+import sys
 
 import pandas as pd
 from openpyxl import load_workbook
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # the app's modules are one folder up
 
 import grouping
 import masters
 import paths
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
 MASTER_DATA = paths.find("Master Data- Pending to WFX New.xlsx")
 PLM_COUNTS = os.path.join(HERE, "data", "plm_value_counts.xlsx")
 PO_SPECS = os.path.join(HERE, "data", "plm_specs_for_po.csv")
@@ -62,4 +65,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
     main()

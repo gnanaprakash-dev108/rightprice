@@ -1,0 +1,65 @@
+# BE-Suppliers: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#be-suppliers). Mills: one mill however it is written, the Suppliers list, a supplier's page for the meeting, and the e-mail and WhatsApp drafts to a mill.
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## E-mail drafting (26 Nov, pull request 20)
+
+"Draft a message to the mill" on a fabric's Negotiation tab, on a supplier page, and for the rows ticked in Right
+cost (one mill at a time): a subject, an e-mail and a WhatsApp-length message, edited and copied in the dialog.
+Nothing is sent by the tool. `draft.py` (the Claude call, the reply's layout, the fixed template) and
+`_draft_facts`, `/api/draft` in `server.py`.
+
+- Claude Opus 5.5 through the `anthropic` SDK (2.x), effort low, thinking left adaptive, the default server-side
+  fallback on (`betas=["server-side-fallback-2026-07-01"]`, `fallbacks="default"`): if the model declines, the API
+  re-runs the request on its fallback model. Only the fabrics asked about are sent, with their figures and points.
+- **No real draft from Claude has been seen.** The build session had no API key. The request is checked against
+  a stand-in for the SDK client; the first real call is on the live site once GP sets the app setting
+  `ANTHROPIC_API_KEY`. Without a key, on a refusal, a reply out of layout or any failure, a fixed template is
+  filled from the same figures and a note says why. **When a key exists, read several real drafts before trusting
+  them**: the rules below are enforced in the template and only *instructed* in the prompt.
+- What a message may tell the mill (`purpose` on each fabric): "revise" (too high: ask; name only a counter already
+  made, or the mill's own build-up when lower; with neither, name no price of ours), "breakup_only" (tool unsure:
+  only the break-up, no claim), "confirm_price" (far below should-cost), "correct_sheet" (in range, sums off),
+  "confirm_spec" (below range), "next_order" (already bought). Never the top of our range, never the should-cost,
+  never an opening figure.
+- The buyer's working ("Your notes, not for the mill") is shown beside the draft and is never copied. A ticked
+  fabric left out is named with the reason; a message carries at most 12 fabrics.
+- Two cold reviews (template drafts only). The second confirmed 8 of 11 fixes and found more, four on money; they
+  were fixed after it and checked by `check_server.py` and through the API by the build session, not by a third
+  reviewer.
+
+Left as they are: the Negotiation pack screen has no draft button (use the ticked rows in Right cost); two rows
+with one code share their notes; closing the dialog discards the draft; the dialog's title uses the row's spelling
+of the mill; agreed fabrics show no draft button and do not say why.
+
+## Supplier page (26 Nov, pull request 18)
+
+`#supplier/<mill>`, from Right cost's Suppliers tab and the mill names on the Dashboard; printable. One mill for
+the meeting with it: every fabric bought and quoted with its verdict; the money above the top of the usual range
+(Push rows only; "looks high but the tool is unsure", below-range and check-quote money each shown apart, never
+netted); the mill's sheets' sums that are off; where each tracked negotiation stands; and one question list
+(`/api/supplier`, `/api/suppliers` in `server.py`).
+
+- A quoted fabric with a mill price in the tracker is judged on that price: an agreed one is closed and counted
+  apart; an open one is asked about at the price the mill is at now, and with a counter recorded the question
+  is "hold our counter", never a higher figure.
+- Purchase questions: the five cloths (same price and should-cost, whatever the code) with the most money above
+  the range. They are paid; the page says so and that the rates are today's.
+- Mill identity (`mill_key`, `_learn_mill_names`): Ltd, Limited, Mills, Pvt and a final s are dropped; a
+  purchase-order name cut at 24 characters joins the one fuller name it is the start of.
+- Two cold reviews. The second confirmed 7 of 10 fixes and found more; the money ones were fixed after it and
+  checked by `check_server.py` and through the API by the build session, not by a third reviewer.
+
+Left as they are: a tracker kept on a purchase-order fabric shows as "won" while the Bought table still shows the
+price paid; misspelt or abbreviated mill names stay apart ("MU Cord Industires", "MU Reliant Inds"); the list's
+verdict for a fabric is on its row price, the supplier page's on the tracker's price; the first load of a
+supplier page waits about 20 seconds for the purchase-order verdicts after a server start.
+
+## Also in other notes and the history
+
+Sections that mention this block's files (`supplier.py`, `mills.py`, `drafts.py`, `draft.py`):
+
+- [UI package A: Right cost made readable (30 Nov, branch claude/sleepy-dirac-dknzrp-uiA)](FE-RightCost-List.md#ui-package-a-right-cost-made-readable-30-nov-branch-claudesleepy-dirac-dknzrp-uia) (FE-RightCost-List)
+- [Where things stand](../HISTORY.md#where-things-stand) (history)

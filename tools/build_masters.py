@@ -1,6 +1,6 @@
 """Creates data/Rate_Master.xlsx with starting values.
 
-Run once (python build_masters.py). It will NOT overwrite an existing rate
+Run once (python tools/build_masters.py). It will NOT overwrite an existing rate
 master unless run with --force, so rates edited in the app are safe.
 
 Basis column meaning:
@@ -14,7 +14,8 @@ import sys
 
 import pandas as pd
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
+sys.path.insert(0, HERE)      # the app's modules (paths, rate_card) are one folder up
 OUT = os.path.join(HERE, "data", "Rate_Master.xlsx")
 APP_YARN_FILE = os.path.join(HERE, "..", "GPCO SOURCING ZIP", "data", "Yarn_Inteliigence_Master.xlsx")
 if not os.path.exists(APP_YARN_FILE):          # repository layout: the file sits in inputs/
@@ -240,4 +241,6 @@ def build(force=False):
 
 
 if __name__ == "__main__":
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
     build(force="--force" in sys.argv)

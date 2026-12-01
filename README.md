@@ -4,11 +4,13 @@ Works out what a woven fabric should cost ex-mill, in Rs per metre and Rs per kg
 construction and a set of rate tables, and compares that with a quote or a purchase order price.
 
 Version 1 is calibrated for 100% cotton woven fabrics. Poly cotton and linen can be costed, but only
-on placeholder yarn rates and cotton's process rates, so their cost is provisional. Status, findings and open items are in
-[PROGRESS.md](PROGRESS.md).
+on placeholder yarn rates and cotton's process rates, so their cost is provisional. What is live, GP's open decisions and
+the rules for working on it are in [PROGRESS.md](PROGRESS.md) (a short status page); how each part got here is in its
+block's note, `docs/blocks/<BLOCK>.md`, and in [docs/HISTORY.md](docs/HISTORY.md).
 
 > **Keep this repository private.** `inputs/`, `data/plm_specs_for_po.csv` and `pilot/` contain
-> purchase prices, supplier names and fabric specifications.
+> purchase prices, supplier names and fabric specifications. Since 1 Dec 2026 only the data files the app or the checks
+> read are kept (docs/BLOCKS.md, DATA); the rest were deleted from the repository but stay in its git history.
 
 ## Run it
 
@@ -53,7 +55,8 @@ files store and the SQLite store are gone; the live site has run on Azure Postgr
 still answers without one, saying why in `store_unavailable`.
 
 A fresh install (an empty database) is begun from the data files in the data folder (`RIGHTPRICE_DATA`, or `data/`):
-at its first start the app copies `Rate_Master.xlsx` (and any dated copies beside it, as earlier versions),
+at its first start the app copies `Rate_Master.xlsx` (and any dated copies beside it, as earlier versions; the
+repository keeps none since 1 Dec 2026),
 `costing_log.csv`, `negotiations.json`, `alerts_seen.json`, `cost_sheets.json`, `item_status.json` and
 `app_settings.json` in, in one transaction, checks that each reads back exactly as from its file and that every fabric
 on the list costs the same to the paisa, and keeps nothing if anything differs. With none of them, it begins from the
@@ -62,8 +65,8 @@ rate master that came with the code. The files are only read, never changed and 
 naming the wrong database). A database that holds the data already copies nothing. `/api/store` says what the database
 holds. `python store.py export <new folder>` writes the database out in those files' own form: a backup readable without
 RightPrice, and a folder another install can be begun from. The tables are in `db/` (numbered files, applied once at
-start); the full design for the later stages is `db/schema.sql`. The offline scripts (`pilot.py`, `calibrate.py`,
-`calibrate_splits.py`, `rate_card.py`, `apply_proposals.py`, `refresh_groups.py`, `check_engine.py`), run without
+start); the full design for the later stages is `db/schema.sql`. The offline scripts (`pilot.py`, `tools/calibrate.py`,
+`tools/calibrate_splits.py`, `rate_card.py`, `tools/apply_proposals.py`, `tools/refresh_groups.py`, `check_engine.py`), run without
 `DATABASE_URL`, read and change only `data/Rate_Master.xlsx` in the code folder, and say so in one line when they start;
 they never touch the live data (which is in the live database alone).
 
@@ -103,7 +106,8 @@ Since 1 Dec 2026 the app is mapped into named blocks: [docs/BLOCKS.md](docs/BLOC
 rules, DB-... the tables, and TOOLS, CHECKS, DEPLOY, DOCS, DATA). Ask for a change by a block's name ("FE-Fabric-Page:
 ..."); the change then touches and is checked only in that block. Every file is in exactly one block
 (`python tools/blocks_check.py`, run in GitHub's checks). An admin can see the names on the screens: user icon > Show
-block names (off at first, kept in that browser).
+block names (off at first, kept in that browser). Each block's history (what changed and why, newest first) is its note
+in `docs/blocks/`; the scripts run by hand (TOOLS) are in `tools/`.
 
 ## Users and roles
 
@@ -123,9 +127,8 @@ Since 26 Nov 2026 the app opens in one shell: a left rail with Home (Dashboard a
 Right cost (every costing), Prices (market prices and exchange rates, the yarn forecast and the budget, the rate
 master tables and settings) and Purchases (the purchase history: Purchase files, Purchase lines, the Fab library and
 the Fab groups; also under the user icon, and on a phone in the Account sheet), and a "New cost" button that opens
-Create cost, Bulk upload, Compare and Negotiation pack as tabs in a popup. The costing and sourcing setup lists, kept in
-a browser and not yet read by any costing, are hidden from the Prices menu until they are used; an admin can show them
-with "Show unused setup lists" at its foot (their pages are unchanged). Colours (System, the default, follows the device;
+Create cost, Bulk upload, Compare and Negotiation pack as tabs in a popup. (The eight costing and sourcing setup lists
+that were kept in a browser and never read by any costing were deleted on 1 Dec 2026.) Colours (System, the default, follows the device;
 or Light, or Dark), and settings, are under the user icon. The left panel floats and folds to icons; its arrow opens it to icons with their names. On a
 phone, "Add to Home screen" in the browser gives it its own icon and a full-screen view.
 
@@ -248,7 +251,7 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `rules/fab_library.py`, `data_fab_library.py` | The Fab library (GP, 28 Nov 2026): the PLM fabric code list uploaded by an admin (a .csv, a .zip holding one, or an .xlsx; up to 200 MB for the list itself), read in the background, kept with every upload (`db/006_fab_library.sql`); every code found with its construction, Fab group and purchases; once it holds a list, the purchase history takes every code's PLM specification from it (before, from `data/plm_specs_for_po.csv`), and a list that gives a code a specification or corrects one groups and costs it again at once; `web/library.js` draws its page |
 | `data_purchases.py` | The SQL of the purchase history; `rules/purchases.py` (purchase files read in the background, the price popup) and `rules/fab_groups.py` (Fab groups, their page, the merge) decide what is done with it; `web/purchases.js` and `purchases.css` draw its pages |
 | `web/` | The front end: the shell (`rightcost.html`, `rightcost.js`, `rightcost.css`: the left panel, Right cost, the New cost popup) and its pages, one file each in `web/pages/` |
-| `web/rightcost.js`, `web/shell-base.js` | The shell, split on 1 Dec 2026 (moved as it was): `rightcost.js` the side panel and phone bottom bar, routing, the page frame, quote alerts, the New cost popup, setup lists and the start; `shell-base.js` CONFIG, icons, state, DOM helpers, toasts, tooltips, bottom sheets, menus, dialogs and colours |
+| `web/rightcost.js`, `web/shell-base.js` | The shell, split on 1 Dec 2026 (moved as it was): `rightcost.js` the side panel and phone bottom bar, routing, the page frame, quote alerts, the New cost popup and the start; `shell-base.js` CONFIG, icons, state, DOM helpers, toasts, tooltips, bottom sheets, menus, dialogs and colours |
 | `web/pages/rightcost-*.js` | Right cost's screens, split from `rightcost.js` on 1 Dec 2026: `-filters` (search, filters, sort, saved searches, the Filters drawer), `-table` (columns and the table), `-list` (toolbar, compact rows and cards, the selection bar, status and remarks), `-suppliers` (the Suppliers tab and a supplier's page), `-item` (a fabric's page, the negotiation tracker, drafts). Plain scripts sharing one global scope, loaded after `shell-base.js` and before `rightcost.js` |
 | `mill_sheet.py` | Reads a mill's price sheet (base price plus upcharges), turns each row into the tool's choices, and checks the mill's arithmetic |
 | `yarn_seed.py` | Placeholder yarn rates for poly cotton and linen, added once to the rate master |
@@ -263,31 +266,26 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `paths.py` | Finds the source workbooks (`inputs/`, or the env variable `SHOULD_COST_INPUTS`) |
 | `check_engine.py` | Regression check against the V1 workbook |
 | `rate_card.py` | The mill rate card tables. `python rate_card.py` adds them to the rate master, the one before kept; safe to run twice |
-| `build_masters.py` | Creates a starting rate master. **`--force` overwrites `data/Rate_Master.xlsx` and loses the calibration; do not use it on a calibrated master.** |
-| `plm_extract.py` | Streams the PLM fabric list and writes specs for purchase-order codes |
-| `refresh_groups.py` | Adds content groups and PLM weave types to the rate master |
-| `pilot.py` | Costs purchase-order fabrics and compares with the price paid |
-| `calibrate.py` | Drafts rate changes from the pilot with a held-back test; applies nothing |
-| `calibrate_splits.py` | The draft's held-back test again, split by construction and by order month (stage 5); writes `pilot/Held_Back_Splits.xlsx`, applies nothing |
-| `construction.py` | A fabric's construction as one text (the nine fields of a Fab group); stands in for stage 2's Fab groups |
+| `pilot.py` | Costs purchase-order fabrics and compares with the price paid (the app imports its costing choices) |
+| `tools/` | Scripts run by hand, never by the app (TOOLS in docs/BLOCKS.md); each says what it does with `--help`: `build_masters.py` creates a starting rate master (**`--force` overwrites `data/Rate_Master.xlsx` and loses the calibration; do not use it on a calibrated master**); `plm_extract.py` streams the PLM fabric list and writes specs for purchase-order codes; `refresh_groups.py` adds content groups and PLM weave types to the rate master; `calibrate.py` drafts rate changes from the pilot with a held-back test (applies nothing); `calibrate_splits.py` the draft's held-back test split by construction and by order month (writes `pilot/Held_Back_Splits.xlsx`, not kept in the repository); `construction.py` a fabric's construction as one text; `apply_proposals.py` applies the draft to the rate master after a dated backup (calibration proposals stay drafts: do not run it unless GP asks); `blocks_check.py` checks the block map |
 | `forecast.py`, `forecast_job.py`, `rules/forecast.py` | Stage 6: the models and their backtest (numbers in, numbers out), a training in its own process, each yarn's reference series and months ahead, the budget view, the backtest report |
 | `yarn_sources.py`, `rules/yarn_data.py`, `data_yarn.py` | Stage 6: the public sources' readers (copies saved in `inputs/public_sources/`), reading into review and keeping, the settings, our mills' prices; the tables (`db/008_yarn_forecast.sql`) |
 | `rules/dated.py`, `data_dated.py` | Dated yarn rates (stage 5): the rate of a month, the purchase orders' months, the market history in hand; the table `yarn_rate_dated` (`db/005_dated_rates.sql`) |
-| `apply_proposals.py` | Applies the draft to the rate master, after saving a dated backup |
 | `data/Rate_Master.xlsx` | **The source of truth for every rate.** Edited through the app or in Excel. |
-| `data/plm_specs_for_po.csv` | PLM specs for the 19,669 purchase-order codes (output of `plm_extract.py`); the source of the specifications until the Fab library holds a list. The full PLM list itself is never committed (it is uploaded to the Fab library) |
-| `pilot/` | Pilot results and the proposed rate changes |
-| `templates/` | Bulk upload template |
-| `docs/` | Input file list, the mill rate card, and the roadmap |
+| `data/plm_specs_for_po.csv` | PLM specs for the 19,669 purchase-order codes (output of `tools/plm_extract.py`); the source of the specifications until the Fab library holds a list. The full PLM list itself is never committed (it is uploaded to the Fab library) |
+| `pilot/` | Pilot results and the proposed rate changes (both read by the app) |
+| `inputs/` | The purchase file that came with the code, the market yarn history and the public sources' saved copies (read by the app and the checks; see [docs/INPUT_FILES.md](docs/INPUT_FILES.md)) |
+| `checks/fixtures/` | Small public files the checks read (two certificates) |
+| `docs/` | The block map, each block's note (`docs/blocks/`), the history, the input file list, the mill rate card, the questions for GP |
 
 ## Rerunning the analysis
 
 ```
-python plm_extract.py     # needs the two large workbooks; about 90 seconds
-python refresh_groups.py  # needs the master data workbook
-python pilot.py           # needs inputs/Fabric _ 3Months_4746.xlsx and data/plm_specs_for_po.csv
-python calibrate.py       # same inputs as pilot.py; writes a draft only
-python calibrate_splits.py  # the draft's held-back test by construction and by time; writes pilot/Held_Back_Splits.xlsx
+python tools/plm_extract.py      # needs the two large workbooks (not in the repository); about 90 seconds
+python tools/refresh_groups.py   # needs the master data workbook (not in the repository)
+python pilot.py                  # needs inputs/Fabric _ 3Months_4746.xlsx and data/plm_specs_for_po.csv
+python tools/calibrate.py        # same inputs as pilot.py; writes a draft only
+python tools/calibrate_splits.py # the draft's held-back test by construction and by time; writes pilot/Held_Back_Splits.xlsx
 ```
 
 See [docs/INPUT_FILES.md](docs/INPUT_FILES.md) for what each source file is and which script reads it.

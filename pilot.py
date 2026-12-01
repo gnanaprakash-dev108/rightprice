@@ -1,7 +1,7 @@
 """Pilot: should-cost against actual ex-mill purchase order prices.
 
 Reads the SAP purchase order export and the sourcing platform's PLM fabric code
-list extract (data/plm_specs_for_po.csv, made by plm_extract.py), keeps priced rupee-per-metre bulk orders whose material code
+list extract (data/plm_specs_for_po.csv, made by tools/plm_extract.py), keeps priced rupee-per-metre bulk orders whose material code
 has specs, costs the 100% cotton wovens with the current rate master and writes
 pilot/Pilot_Results.xlsx.   Run: python pilot.py
 
