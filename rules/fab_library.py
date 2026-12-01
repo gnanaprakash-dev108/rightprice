@@ -67,8 +67,6 @@ BEAT, STALE = 15, 90                # seconds between a job's signs of life; wit
 GIVE_WAY = 0.02                     # seconds the job leaves the store free after each of its transactions
 NA = {"", "#N/A", "#N/A N/A", "#NA", "-1.#IND", "-1.#QNAN", "-NaN", "-nan", "1.#IND", "1.#QNAN", "<NA>", "N/A", "NA", "NULL", "NaN", "None",
       "n/a", "nan", "null"}         # what pandas reads as empty (and pilot.py's fillna("") then blank): blank here too
-NEEDS_DB = ("The Fab library is kept in the database, and this server keeps its data in files (the app setting DATABASE_URL is not "
-            "set). Until it is, the PLM specifications come from the file deployed with the code (data/plm_specs_for_po.csv).")
 RUNNER = f"{socket.gethostname()}:{os.getpid()}"
 
 
@@ -77,10 +75,8 @@ def _now():
 
 
 def need_db():
-    st = store.get()
-    if st.kind == "files":
-        raise common.Refused(503, NEEDS_DB)
-    return st
+    """The store (the database: the only one since 1 Dec 2026)."""
+    return store.get()
 
 
 def short(k):
@@ -96,11 +92,9 @@ _src = {"v": None, "val": None}
 
 
 def source():
-    """The number of the latest library upload read in full, or None (the files store, or no upload yet): with one, the
+    """The number of the latest library upload read in full, or None (no upload yet): with one, the
     library is the source of every PLM specification."""
     st = store.get()
-    if st.kind == "files":
-        return None
     try:
         v = st.version(KIND)
     except store.StoreUnavailable:
@@ -572,8 +566,6 @@ def resume():
     """Uploads left half-read by a restart are read again from the start (safe: later uploads win whatever the order),
     and uploads waiting are picked up. Run at start, and whenever the page is opened."""
     st = store.get()
-    if st.kind == "files":
-        return
     try:
         with st.tx() as c:
             waiting = dl.waiting(c)
@@ -610,8 +602,6 @@ def _regroup_if_left():
     costed again on it, that is done now."""
     try:
         st = store.get()
-        if st.kind == "files":
-            return
         with st.tx() as c:
             latest = dl.latest_done(c)
             up = dl.upload(c, latest) if latest else None
@@ -700,8 +690,6 @@ def _card(row, bought, groups, by_rest):
 def status():
     """What the library holds, its uploads (newest first), where the specifications come from, and the limit."""
     st = store.get()
-    if st.kind == "files":
-        return {"available": False, "why": NEEDS_DB, "max_bytes": MAX_BYTES, "uploads": [], "codes": 0, "source": "the file deployed with the code"}
     resume()
     with st.tx() as c:
         ups, total, latest = dl.uploads(c), dl.total(c), dl.latest_done(c)

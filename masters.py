@@ -2,6 +2,7 @@
 import io
 import os
 import re
+import sys
 
 import pandas as pd
 from openpyxl import Workbook
@@ -16,18 +17,29 @@ import yarn_seed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHIPPED_MASTER = os.path.join(HERE, "data", "Rate_Master.xlsx")
-# On a server, set RIGHTPRICE_DATA to a folder that survives redeploys (Azure: /home/rightprice-data).
-# Unset, everything stays in the project's own data folder, as on a laptop. With DATABASE_URL set, what is
-# kept goes to the database instead (store.py); these paths are then only where the files were copied in from.
+# On a server, set RIGHTPRICE_DATA to a folder that survives redeploys (Azure: /home/rightprice-data). What people
+# add and change is kept in the PostgreSQL database (store.py); the folder holds imported price files, and the data files
+# a fresh install's first start copies in.
 DATA_DIR = store.data_dir()
-MASTER_PATH = os.path.join(DATA_DIR, "Rate_Master.xlsx")
-LOG_PATH = os.path.join(DATA_DIR, "costing_log.csv")
 
+_said = {"offline": False}     # the offline scripts' one line saying which rate master they use, said once
 ROUTES = ["Yarn Dyed", "Piece Dyed", "RFD / Bleached", "Printed"]
 
 
 def load():
-    """The rate master in use, as its tables, from the store (the file, or the database's latest version)."""
+    """The rate master in use, as its tables: the database's latest version. With no PostgreSQL named (store.missing():
+    a laptop running the offline scripts, pilot.py, calibrate.py, apply_proposals.py, refresh_groups.py, check_engine.py),
+    the rate master that comes with the code, data/Rate_Master.xlsx, which those scripts read and change."""
+    if store.missing():
+        if not _said["offline"]:
+            _said["offline"] = True
+            print(f"RightPrice: no DATABASE_URL: using the rate master in the code folder ({SHIPPED_MASTER}), "
+                  "not a database; the live data is never touched", file=sys.stderr)
+        if not os.path.exists(SHIPPED_MASTER):
+            import build_masters
+            build_masters.build()
+        with open(SHIPPED_MASTER, "rb") as f:
+            return _add_missing_tables(pd.read_excel(io.BytesIO(f.read()), sheet_name=None))
     s = store.get()
     data = s.read_rates()
     if data is None:
@@ -37,8 +49,7 @@ def load():
             build_masters.build()
         with open(SHIPPED_MASTER, "rb") as f:
             data = f.read()
-        if s.kind != "files" or MASTER_PATH != SHIPPED_MASTER:
-            s.write_rates(data, reason="Begun from the rate master that came with the code")
+        s.write_rates(data, reason="Begun from the rate master that came with the code")
     m = pd.read_excel(io.BytesIO(data), sheet_name=None)
     return _add_missing_tables(m)
 
@@ -74,8 +85,19 @@ def workbook(masters):
 
 
 def save(masters, reason="Rate master saved", who="", backup=None, backup_if_absent=False):
-    """Save the rate master through the store. `backup` keeps a dated copy of what was there first (see
-    store.FileStore.write_rates); in a database every version is kept anyway. Returns where the copy is."""
+    """Save the rate master through the store: a new version, the one before kept as it was (named in what comes back
+    when `backup` is asked for). With no PostgreSQL named (the offline scripts, see load()), data/Rate_Master.xlsx that
+    comes with the code is written, a dated copy beside it first when `backup` names one; returns the copy's name."""
+    if store.missing():
+        import shutil
+        kept = None
+        if backup and os.path.exists(SHIPPED_MASTER):
+            copy = SHIPPED_MASTER.replace(".xlsx", f"{backup}.xlsx")
+            if not (backup_if_absent and os.path.exists(copy)):
+                shutil.copyfile(SHIPPED_MASTER, copy)
+                kept = os.path.basename(copy)
+        store._write_atomic(SHIPPED_MASTER, workbook(masters))
+        return kept
     return store.get().write_rates(workbook(masters), reason=reason, who=who, backup=backup, backup_if_absent=backup_if_absent)
 
 

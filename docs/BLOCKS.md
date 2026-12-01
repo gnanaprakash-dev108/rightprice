@@ -5,9 +5,9 @@ touches, and is checked in, only that block. This is step 1: the map. Every file
 one block below (`tools/blocks_check.py` fails the checks if a file is in none or in two, or a file named here is
 missing), and an admin can see the block names on the screens (below). Nothing a buyer sees and no figure changed.
 
-The map is written as the code will be once PostgreSQL only (pull request 50) has merged: nothing moves with it (the files
-store and SQLite go from the same files). The front-end split (pull request 51: `web/rightcost.js` split into
-`web/shell-base.js` and `web/pages/rightcost-{filters,table,list,suppliers,item}.js`) is in.
+The map is of the code after PostgreSQL only (pull request 50: the files store and SQLite gone, no file added or
+removed) and the front-end split (pull request 51: `web/rightcost.js` split into `web/shell-base.js` and
+`web/pages/rightcost-{filters,table,list,suppliers,item}.js`), both merged on 1 Dec 2026.
 
 ## How to ask for a change
 
@@ -587,8 +587,9 @@ start, in its number's order.
 
 ### DB-Store
 
-**Purpose:** where everything is kept: the PostgreSQL connection, the tables applied at start, the copy of data files
-into an empty database, locks, and the store's own bookkeeping.
+**Purpose:** where everything is kept: the PostgreSQL database (`SqlStore`, the only store), the tables applied at
+start, the data files copied into an empty database at its first start (`DataFiles`, which only reads them), `export`
+back to files, locks, and the store's own bookkeeping.
 
 **Files:**
 - `store.py`

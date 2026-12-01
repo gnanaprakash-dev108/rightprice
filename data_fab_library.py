@@ -1,6 +1,6 @@
 """The Fab library's tables (db/006_fab_library.sql): the uploads of the PLM fabric code list and its codes. Only SQL:
 what is decided about them is in rules/fab_library.py. Every function takes the cursor of a transaction opened with
-store.get().tx(); none of this is reached on the files store (the library needs a database)."""
+store.get().tx()."""
 import json
 
 import data_purchases as dp
@@ -13,7 +13,7 @@ STATUS = "library_status"   # a job's progress and signs of life: written withou
 def _many(c, sql, rows):
     rows = [tuple(r) for r in rows]
     if rows:
-        c.cur.executemany(sql if c.kind == "postgres" else sql.replace("%s", "?"), rows)
+        c.cur.executemany(sql, rows)
 
 
 def _chunks(items, n=500):

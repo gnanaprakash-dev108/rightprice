@@ -1,28 +1,26 @@
 """Checks the web server against the engine: same numbers, every page's data, bad input refused; and the data layer.
 
-Run: python check_server.py     It must print ALL OK. The screens are checked in a browser by check_browser.py.
+Run: RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python check_server.py
+It must print ALL OK. The screens are checked in a browser by check_browser.py.
+
+PostgreSQL is RightPrice's only store (GP, 1 Dec 2026: the files store and SQLite are gone), so every check runs on it:
+RIGHTPRICE_TEST_DATABASE_URL must name a test server (a throwaway database is made on it for each part and dropped after);
+without it the run fails, saying so. It never touches the live database: DATABASE_URL is ignored, and a setting naming
+an Azure server is refused.
 
 What it runs:
-1. The checks below on the files (as before the data layer), on a SQLite database file, and on PostgreSQL.
-2. The move from files to a database, proved: a data folder is filled through the app on the files and every page's
-   answer is kept; the folder is then copied into PostgreSQL and into SQLite the way the live app will do it, and every
-   answer must be exactly the same (every costing equal to the paisa, and everything else). The files must not have
-   changed; the database written back out as files must give the same answers again.
-3. The data layer itself: tables added once, writers waiting for each other, a dropped connection made again, the app
-   refusing a database when the files changed after the move, and an unreachable database (503, no password shown).
+1. The checks below (suite), users and roles (access), the AI assistant and its MCP tools (assistant).
+2. A fresh install begun from data files, proved (move): a database is filled through the app and every page's answer
+   kept; it is written out as files (python store.py export), and that folder copied into an empty database at its first
+   start the way a fresh install does it: every answer must be exactly the same (every costing equal to the paisa, and
+   everything else). The files must not have changed; the new database written back out must give the same files.
+   Then the guards: an empty database for files already copied in, no PostgreSQL named (the plain page "RightPrice needs
+   a PostgreSQL database"), and an unreachable database (503, no password shown).
+3. The data layer itself (layer): tables added once, writers waiting for each other, a dropped connection made again.
 
-It never touches the live database: DATABASE_URL is ignored. PostgreSQL is used when RIGHTPRICE_TEST_DATABASE_URL names
-a test server: a throwaway database is made on it for each run and dropped after. GitHub's PostgreSQL job runs one,
-and sets RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1 so that a missing PostgreSQL fails instead of being skipped.
-
-One part only (GitHub's checks run the parts in jobs side by side; with neither set, everything runs, as before):
-    RIGHTPRICE_CHECK_STORES=files,sqlite python check_server.py     the stores the checks run on (files, sqlite, postgres);
-                                                                    the move is proved into each database named, the data
-                                                                    layer checked on each. PostgreSQL named and not
-                                                                    reachable fails the run.
-    RIGHTPRICE_CHECK_PARTS=suite,move python check_server.py        the parts: suite, access (users and roles), assistant
-                                                                    (the AI assistant and its MCP tools), move, layer
-GitHub: files,sqlite in one job, postgres in another, every part in both: together they run every check of a full run.
+One part only (GitHub's checks run the parts in jobs side by side; not set, everything runs):
+    RIGHTPRICE_CHECK_PARTS=suite,move python check_server.py        the parts: suite, access, assistant, move, layer
+GitHub: suite, assistant, and access,move,layer in three jobs: together they run every check of a full run.
 """
 import base64
 import datetime as _dt
@@ -48,7 +46,7 @@ if STORE:
     # data/Rate_Master.xlsx
     if not os.environ.get("RIGHTPRICE_DATA"):
         os.environ["RIGHTPRICE_DATA"] = tempfile.mkdtemp(prefix="rightprice-check-")
-    if STORE != "files":
+    if os.environ.get("RIGHTPRICE_CHECK_URL"):
         os.environ["DATABASE_URL"] = os.environ["RIGHTPRICE_CHECK_URL"]
     # what we usually pay rests on the last 12 months ending today (GP, 28 Nov 2026): the checks fix today, so their figures
     # (purchases of Aug to Nov 2026, made-up years) read the same whenever they run
@@ -242,18 +240,15 @@ def main():
         after = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"]
         check("Yarn rate edit saved and used", put.status_code == 200 and after > 181.41, f"{after:.2f}")
         st = c.get("/api/store").json()
-        if st["store"] == "files":
-            check("Dated copy kept on the first change of the day",
-                  any(f.startswith("Rate_Master backup") for f in os.listdir(os.environ["RIGHTPRICE_DATA"])))
-        else:       # a database keeps every version: the one before the edit is still there, and the files are not written
-            import store as _store
-            with _store.get().tx() as tx_:
-                kept_, now_ = [pd.read_excel(io.BytesIO(bytes(r[0])), sheet_name="Yarn_Rates") for r in
-                               tx_.all("SELECT workbook FROM rate_version ORDER BY id DESC LIMIT 2")][::-1]
-            rate_ = lambda df: float(df.set_index("Yarn key").loc["Cotton 40S", "Rate Rs/kg"])
-            check("Dated copy kept on the first change of the day (the earlier version, in the database, as it was)",
-                  st["rate_master_in_use"]["reason"].startswith("Table edited: Yarn_Rates") and rate_(kept_) != 355 and rate_(now_) == 355
-                  and not any(f.startswith("Rate_Master") for f in os.listdir(os.environ["RIGHTPRICE_DATA"])))
+        # the database keeps every version: the one before the edit is still there, and no file is written
+        import store as _store
+        with _store.get().tx() as tx_:
+            kept_, now_ = [pd.read_excel(io.BytesIO(bytes(r[0])), sheet_name="Yarn_Rates") for r in
+                           tx_.all("SELECT workbook FROM rate_version ORDER BY id DESC LIMIT 2")][::-1]
+        rate_ = lambda df: float(df.set_index("Yarn key").loc["Cotton 40S", "Rate Rs/kg"])
+        check("Dated copy kept on the first change of the day (the earlier version, in the database, as it was)",
+              st["rate_master_in_use"]["reason"].startswith("Table edited: Yarn_Rates") and rate_(kept_) != 355 and rate_(now_) == 355
+              and not any(f.startswith("Rate_Master") for f in os.listdir(os.environ["RIGHTPRICE_DATA"])))
         row40[ri] = "abc"
         bad = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows})
         check("Text in a number column refused", bad.status_code == 400 and "needs a number" in bad.json()["detail"])
@@ -361,8 +356,7 @@ def main():
         cd = c.get("/api/table/Class_Defaults").json()
         row = next(r for r in cd["rows"] if r[0] == "Dobby/Matt" and r[1] == "Yarn Dyed")
         check("Cost sheet: an applied draft changes that rate only, with its basis and a dated backup",
-              (ap.get("backup", "").startswith("Rate_Master before mill cost sheet") if c.get("/api/store").json()["store"] == "files"
-               else ap.get("backup", "").startswith("rate version ") and ap["backup"].endswith("kept in the database"))
+              ap.get("backup", "").startswith("rate version ") and ap["backup"].endswith("kept in the database")
               and abs(row[cd["columns"].index("Overhead")] - 0.07) < 1e-9
               and row[cd["columns"].index("Basis")].startswith("V1 workbook; Overhead from mill cost sheet"))
         mm = masters.load()
@@ -801,47 +795,43 @@ def package_d_checks(c, check):
           and u1.get("undone") == l0["name"] and again == 404 and "Twill" not in after["weave_merged"] and after["cost_limits"]["Quoted price (Rs/m)"] == [1, 5000]
           and len(rec) == 4 and all(e["at"] for e in rec) and sum(e["new"] is None for e in rec) == 2, str([m0, merged, bad, l0, lbad, u0, u1, again, rec])[:500])
     # Paid for similar cloth
-    if kind == "files":
-        check("[files] Package D: \"Paid for similar cloth\" says plainly that it needs the database", c.get("/api/groups/similar?route=Yarn Dyed").status_code == 503)
+    import data_purchases as dp
+    with store.get().tx() as t:
+        groups = dp.groups(t)
+    yarn = {"40s": "Cotton 40S", "60s": "Cotton 60S", "50s": "Cotton 50S", "30s": "Cotton 30S"}
+    g = next((g for g in groups.values() if g["merged_into"] is None and g["content"] == "100% Cotton" and g["warp"] in yarn and g["weft"] in yarn
+              and g["route"] in ("Yarn Dyed", "Piece Dyed", "Printed") and g["weave"] in meta["lists"]["Weave"]), None)
+    if g:
+        q = {"content": "100% cotton", "route": g["route"], "weave": g["weave"], "warp": yarn[g["warp"]], "weft": yarn[g["weft"]],
+             "epi": g["epi"], "ppi": g["ppi"], "width": round(float(g["width_in"]) + 0.6, 2)}
+        got = c.get("/api/groups/similar", params=q).json()
+        off = c.get("/api/groups/similar", params=dict(q, epi=float(g["epi"]) + 7)).json()
+        m = next((x for x in got["matches"] if x["code"] == g["code"]), None)
+        check(f"[{kind}] Package D: \"Paid for similar cloth\" finds the Fab group of the construction costed ({g['code']}: the same content, route, weave, counts, "
+              "EPI and PPI, a width within an inch), with its purchases of the last 12 months; another EPI is another cloth",
+              m is not None and set(m) >= {"median", "n", "low", "high", "enough", "lower", "upper"} and g["code"] not in [x["code"] for x in off["matches"]]
+              and got["period"]["default"], f"{q} {got['matches'][:2]}")
+        other_r = "Printed" if g["route"] != "Printed" else "Piece Dyed"
+        ot = c.get("/api/groups/similar", params=dict(q, route=other_r)).json()
+        check(f"[{kind}] Print costing review: the same construction asked on another dye method ({other_r}) names {g['code']} as filed on "
+              f"{g['route']}, so Create cost never says no group has this construction", g["code"] not in [x["code"] for x in ot["matches"]]
+              and {"code": g["code"], "name": g["name"], "route": g["route"]} in ot.get("other_routes", []), str(ot.get("other_routes"))[:300])
     else:
-        import data_purchases as dp
-        with store.get().tx() as t:
-            groups = dp.groups(t)
-        yarn = {"40s": "Cotton 40S", "60s": "Cotton 60S", "50s": "Cotton 50S", "30s": "Cotton 30S"}
-        g = next((g for g in groups.values() if g["merged_into"] is None and g["content"] == "100% Cotton" and g["warp"] in yarn and g["weft"] in yarn
-                  and g["route"] in ("Yarn Dyed", "Piece Dyed", "Printed") and g["weave"] in meta["lists"]["Weave"]), None)
-        if g:
-            q = {"content": "100% cotton", "route": g["route"], "weave": g["weave"], "warp": yarn[g["warp"]], "weft": yarn[g["weft"]],
-                 "epi": g["epi"], "ppi": g["ppi"], "width": round(float(g["width_in"]) + 0.6, 2)}
-            got = c.get("/api/groups/similar", params=q).json()
-            off = c.get("/api/groups/similar", params=dict(q, epi=float(g["epi"]) + 7)).json()
-            m = next((x for x in got["matches"] if x["code"] == g["code"]), None)
-            check(f"[{kind}] Package D: \"Paid for similar cloth\" finds the Fab group of the construction costed ({g['code']}: the same content, route, weave, counts, "
-                  "EPI and PPI, a width within an inch), with its purchases of the last 12 months; another EPI is another cloth",
-                  m is not None and set(m) >= {"median", "n", "low", "high", "enough", "lower", "upper"} and g["code"] not in [x["code"] for x in off["matches"]]
-                  and got["period"]["default"], f"{q} {got['matches'][:2]}")
-            other_r = "Printed" if g["route"] != "Printed" else "Piece Dyed"
-            ot = c.get("/api/groups/similar", params=dict(q, route=other_r)).json()
-            check(f"[{kind}] Print costing review: the same construction asked on another dye method ({other_r}) names {g['code']} as filed on "
-                  f"{g['route']}, so Create cost never says no group has this construction", g["code"] not in [x["code"] for x in ot["matches"]]
-                  and {"code": g["code"], "name": g["name"], "route": g["route"]} in ot.get("other_routes", []), str(ot.get("other_routes"))[:300])
-        else:
-            check(f"[{kind}] Package D: \"Paid for similar cloth\" (no 100% cotton group in the history to try it on)", True)
+        check(f"[{kind}] Package D: \"Paid for similar cloth\" (no 100% cotton group in the history to try it on)", True)
     # an empty pack
     bad_ids = {"ids": ["no-such-row"]}
     check(f"[{kind}] Package D: an empty negotiation pack asked for by the pack's page is said, not refused (no 400 in the console); asked for otherwise it is still refused",
           c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
     check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
           common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
-    if kind == "files":
-        texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/bulk.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
-        left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
-        check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
-              "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
-        shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
-                                                                     "web/pages/rightcost-suppliers.js", "web/pages/rightcost-item.js", "web/purchases.js", "web/library.js", "web/pages/pilot.js")}
-        dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
-        check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
+    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/bulk.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+    left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
+    check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
+          "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
+    shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
+                                                                 "web/pages/rightcost-suppliers.js", "web/pages/rightcost-item.js", "web/purchases.js", "web/library.js", "web/pages/pilot.js")}
+    dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
+    check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
 
 
 # ===================================================================== UI package B: numbers that could mislead a buyer
@@ -855,7 +845,6 @@ def package_b_checks(c, check, when):
     from rules import forecast as fr
     import store
     k = f"[{STORE}] Package B:"
-    db = STORE != "files"
     if when == "before":
         # ---- the trust flag: the rule on made-up rows
         row = {"band": "Push", "price": 300.0, "should": 150.0, "why_unsure": [], "fab_group": "Fab-9"}
@@ -1082,7 +1071,7 @@ def package_b_checks(c, check, when):
               and c.get("/api/item-status/log", params={"key": "x"}).status_code == 400, str(bad))
         c.post("/api/item-status", json={"changes": {a_: {"status": "", "remarks": ""}, b_: {"status": "", "remarks": ""}}})
         # ---- the forecast and Budget before any training: no figure ahead, said plainly
-        if db and c.get("/api/forecast/status").json()["runs"] == []:
+        if c.get("/api/forecast/status").json()["runs"] == []:
             fp = c.get("/api/forecast").json()
             po = next((r for r in d["rows"] if r["source"] == "Purchase orders" and r.get("choices") and r.get("warp")), None)
             bud = c.post("/api/budget", json={"codes": [po["code"]]}).json() if po else {}
@@ -1099,8 +1088,6 @@ def package_b_checks(c, check, when):
                   str(bud.get("total")) + str(bud.get("previous_note")))
         return
     # ---- after: the purchase history and a training
-    if not db:
-        return
     fp = c.get("/api/forecast").json()
     if fp["trained"]:
         flat = [y for y in fp["yarns"] if y["model"] == "naive" and y["today"] is not None]
@@ -1569,16 +1556,7 @@ def stage2_checks(c, check):
           "one way round only, since where a file starts is never after its saved date",
           not circle and all(rel[(i, j)] == -rel[(j, i)] for i, j in rel) and any(nw(files_[i], files_[j])[1] == "saved" for i, j in rel)
           and all(f_[0] <= f_[2] for f_ in files_ if f_[2]) and any(not f_[2] for f_ in files_), str(circle[:3]))
-    if kind == "files":
-        answers = [c.get("/api/purchases/uploads"), c.get("/api/groups"), c.get("/api/groups/Fab-0001"), c.get("/api/purchases/history", params={"code": "X"}),
-                   c.post("/api/purchases/load-shipped"), c.post("/api/groups/merge", json={"code": "Fab-0001", "into": "Fab-0002"})]
-        check("Stage 2 on the files store: the purchase history says plainly that it needs the database (503), nothing breaks",
-              all(r.status_code == 503 and "kept in the database" in r.json()["detail"] for r in answers)
-              and c.get("/api/purchases/status").json()["available"] is False)
-    _stage2_right_cost(c, check, kind, "before any purchase file is loaded" if kind != "files" else "on the files")
-    if kind == "files":
-        check("Stage 2: the pilot results, the rate master and the purchase file are untouched", all(sha(p) == v for p, v in kept_files.items()))
-        return
+    _stage2_right_cost(c, check, kind, "before any purchase file is loaded")
 
     def wait(uid, limit=300):
         for _ in range(limit * 4):
@@ -2339,14 +2317,6 @@ def library_checks(c, check):
     shell = c.get("/").text
     check(f"{k} the shell loads the page's script after the purchase-history one and before its own",
           shell.index('src="purchases.js') < shell.index('src="library.js') < shell.index('src="rightcost.js') and c.get("/library.js").status_code == 200)
-    if kind == "files":
-        answers = [c.get("/api/fab-library/search", params={"q": "x"}), c.get("/api/fab-library/code/X"), c.get("/api/fab-library/uploads/1"),
-                   c.post("/api/fab-library/upload", files={"file": ("list.csv", io.BytesIO(b"x"))})]
-        s0 = c.get("/api/fab-library").json()
-        check(f"{k} on the files store it says plainly it needs the database (503); the specifications come from the file deployed with the code",
-              all(r.status_code == 503 and "kept in the database" in r.json()["detail"] for r in answers) and s0["available"] is False
-              and purchases.plm_specs() is purchases.deployed_specs() and fab_library.source() is None, str([r.status_code for r in answers]))
-        return
     st = store.get()
 
     def wait(uid, limit=900):
@@ -2571,8 +2541,6 @@ def period_checks(c, check):
           "move with the date); 29 February looks back to 1 March", now == india and fab_groups.default_period(_dt.date(2026, 11, 28)) == ("2025-11-29", "2026-11-28")
           and fab_groups.default_period(_dt.date(2028, 2, 29)) == ("2027-03-01", "2028-02-29") and fab_groups.period("2026-03", "2026-08")["to"] == "2026-08-31"
           and c.get("/api/groups/Fab-0001", params={"from": "2026-09-01", "to": "2026-08-01"}).status_code in (400, 404, 503), str(now))
-    if kind == "files":
-        return
     st = store.get()
     listing = c.get("/api/groups").json()
     first, last = listing["counts"]["first"], listing["counts"]["last"]
@@ -2696,8 +2664,6 @@ def every_line_checks(c, check):
     what counts."""
     import pandas as pd
     import store
-    if store.get().kind == "files":
-        return
     k = f"[{store.get().kind}] Every purchase-order line stored:"
     a1, a2, a3, b1, inc = _stage2_codes()
     hist = lambda code, **kw: c.get("/api/purchases/history", params=dict(code=code, **kw)).json()
@@ -2776,8 +2742,6 @@ def upgrade_checks(c, check):
     fresh reading (the yard line counted, converted), and is refused once every upload has been read so."""
     import pandas as pd
     import store
-    if store.get().kind == "files":
-        return
     st = store.get()
     k = f"[{st.kind}] The upgrade (files read before every line was stored):"
     a1, a2, a3, b1, inc = _stage2_codes()
@@ -2871,12 +2835,6 @@ def every_line_extra_checks(c, check):
     from rules import fab_groups, fx, purchases
     kind = store.get().kind
     k = f"[{kind}] Every purchase-order line stored:"
-    if kind == "files":
-        r = [c.get("/api/purchases/lines"), c.get("/api/fx-rates"), c.post("/api/fx-rates", json={"currency": "USD", "month": "2026-09", "rate": 88}),
-             c.get("/api/purchases/order-types")]
-        check(f"{k} on the files store the lines, the order types and the exchange rates say plainly they need the database (503)",
-              all(x.status_code == 503 for x in r), str([x.status_code for x in r]))
-        return
     a1, a2, a3, b1, inc = _stage2_codes()
 
     def wait(uid, limit=300):
@@ -3003,7 +2961,7 @@ def _ready_costs(c, until=lambda d: True):
 
 def dated_checks(c, check):
     """A yarn's rate for a month (GP's decision, 27 Nov 2026: purchase orders on the rates of their order month; quotes and
-    Create cost on today's). In the database only; on the files every endpoint says so and every costing falls back.
+    Create cost on today's). Kept in the database.
     The rates typed here are made up for the checks; the market history and the purchase orders are the real files."""
     import data_dated
     import pandas as pd
@@ -3077,27 +3035,18 @@ def dated_checks(c, check):
           and [r[0] for r in sx["rows"]] == ["2026-09-15", None], str(st)[:300] + str(sx)[:200])
     check("Dated rates: a purchase order whose code is not in the purchase file says so, not that the file is missing",
           "is not in the purchase file" in dated_rules.po_rates("NOT-A-CODE", months, {"rates_of": {}})["note"])
-    if STORE == "files":
-        # the proof that nothing moved: every purchase-order costing on its order month equal to the costing without a date,
-        # on the rate master in use (the checks above edited this copy's rates on purpose: a row's should-cost follows the
-        # costing its verdict rests on, so a rate changed since the pilot moves it, as stage 2's checks show)
-        m = rules_common.get_masters()
-        t0, same = time.time(), 0
-        for r in po:
-            a = masters.cost(r["choices"], m)
-            b = masters.cost(r["choices"], m, on=r["rates"]["month"])
-            same += {k: v for k, v in b.items() if k != "rates_of"} == a and round(a["total_per_m"], 2) == r["should"]
-        check(f"Dated rates: all {len(po)} purchase-order costings on their order month equal, line by line, the costing without a date and the "
-              f"should-cost shown, on the rate master in use ({time.time() - t0:.0f} s)", same == len(po), f"{same} of {len(po)}")
-        for path, body in (("/api/dated-rates", None), ("/api/dated-rates/market", None), ("/api/dated-rates", {"yarn_key": "Cotton 40S", "month": "2026-09", "rate": 360}),
-                           ("/api/dated-rates/remove", {"id": 1}), ("/api/dated-rates/market", {}), ("/api/intake/add-dated", {"rows": []})):
-            rr = c.get(path) if body is None else c.post(path, json=body)
-            if rr.status_code != 503 or "database" not in rr.json()["detail"]:
-                check(f"Dated rates on the files: {path} says it needs a database", False, f"{rr.status_code} {rr.text[:200]}")
-                return False
-        check("Dated rates on the files: every page and endpoint says plainly it needs a database (503), and the Yarn prices page still opens",
-              c.get("/?embed=1").status_code == 200 and c.get("/dated.js").status_code == 200 and c.get("/api/table/Yarn_Rates").status_code == 200)
-        return True
+    # the proof that nothing moved: before any dated rate is entered, every purchase-order costing on its order month equal
+    # to the costing without a date, on the rate master in use (the checks above edited this copy's rates on purpose: a
+    # row's should-cost follows the costing its verdict rests on, so a rate changed since the pilot moves it, as stage 2's
+    # checks show). Run on the files before 1 Dec 2026; the database is the only store now.
+    m = rules_common.get_masters()
+    t0, same = time.time(), 0
+    for r in po:
+        a = masters.cost(r["choices"], m)
+        b = masters.cost(r["choices"], m, on=r["rates"]["month"])
+        same += {k: v for k, v in b.items() if k != "rates_of"} == a and round(a["total_per_m"], 2) == r["should"]
+    check(f"Dated rates: all {len(po)} purchase-order costings on their order month equal, line by line, the costing without a date and the "
+          f"should-cost shown, on the rate master in use ({time.time() - t0:.0f} s)", same == len(po), f"{same} of {len(po)}")
     good = True
 
     def chk(name, g, detail=""):
@@ -3364,14 +3313,6 @@ def forecast_checks(c, check):
        sz["chosen"] != "naive" and w["chosen"] == "naive" and w["why"].startswith("Price stays as today") and rule_ok and "t.short" in rr["too_short"]
        and all(f["lo"] is not None and f["lo"] <= f["value"] <= f["hi"] for f in sz["forecast"]),
        f"{sz['chosen']} {sz['models'][sz['chosen']]} | {w['why'][:120]}")
-    if STORE == "files":
-        bad = [(p, r.status_code) for p, r in ((p, c.get(p)) for p in ("/api/forecast", "/api/yarn-data", "/api/yarn-data/settings", "/api/budget/choices", "/api/forecast/report"))
-               if r.status_code != 503 or "DATABASE_URL" not in r.json()["detail"]]
-        bad += [(p, r.status_code) for p, r in ((p, c.post(p, json=b)) for p, b in (("/api/yarn-data/fetch", {"source": "worldbank"}), ("/api/forecast/train", {}),
-                                                                                     ("/api/budget", {"codes": ["x"]})))
-                if r.status_code != 503]
-        ck("on the files every address of the forecast says plainly it needs a database (503); today's costing is as it was", not bad, str(bad))
-        return good
     # ---- the settings: GP's defaults
     st = c.get("/api/yarn-data/settings").json()
     on = {x["id"]: x["on"] for x in st["sources"]}
@@ -3682,7 +3623,7 @@ def access_checks():
     permission, and every address is tried with and without them; the switch (the app setting RIGHTPRICE_ADMINS) and how
     it is read; who the sign-in says is asking; every role against a sample of addresses, with the exact answer of each;
     one page unticked never breaking another; the AI assistant's tools going through the same permissions; the admin
-    page's changes and their record; the last-admin rule; the shell served without the database; the files store."""
+    page's changes and their record; the last-admin rule; the shell served without the database."""
     import asyncio
     import base64
     import contextlib
@@ -3809,7 +3750,7 @@ def access_checks():
               no_admin.status_code in (403, 503) and "names no valid e-mail address" in no_admin.json()["detail"]
               and "names no valid e-mail address" in me_text and "gp at example" not in me_text + no_admin.text
               and "names no valid e-mail address" in log.getvalue() and "gp at example" not in log.getvalue()
-              and page.status_code == (503 if STORE == "files" else 200), log.getvalue()[:200])
+              and page.status_code == 200, log.getvalue()[:200])
 
         os.environ["RIGHTPRICE_ADMINS"] = " GP@Example.com ; not-an-address"
         nobody = sweep({})
@@ -3870,22 +3811,6 @@ def access_checks():
         check(tag + "Setting on: the AI assistant still comes in by its token alone, and a sign-in does not open /mcp",
               c.get("/mcp/health", headers={"Authorization": "Bearer " + tok}).status_code == 200 and c.get("/mcp/health", headers=gp).status_code == 401)
         os.environ.pop("RIGHTPRICE_MCP_TOKEN", None)
-
-        if STORE == "files":
-            no = c.get("/api/meta", headers=H("asha@example.com"))
-            page = c.get("/", headers=H("asha@example.com"))
-            check("[files] Setting on, no database: anyone not named in the setting is refused, saying a database is needed (the home page too); "
-                  "the admins named get in",
-                  no.status_code == 503 and "DATABASE_URL" in no.json()["detail"] and page.status_code == 503 and "DATABASE_URL" in page.text
-                  and "/.auth/logout" not in page.text and c.get("/api/me", headers=H("asha@example.com")).json()["why_kind"] == "setup"
-                  and c.get("/api/meta", headers=gp).status_code == 200 and c.post("/api/cost", json=masters.EXAMPLE_ROW, headers=gp).status_code == 200)
-            u = c.get("/api/users", headers=gp)
-            check("[files] The admin page says users need the database", u.status_code == 503 and "database" in u.json()["detail"]
-                  and c.post("/api/users/add", json={"email": "a@example.com", "role": "Buyer"}, headers=gp).status_code == 503)
-            os.environ.pop("RIGHTPRICE_ADMINS", None)
-            check("[files] Setting taken off again: open as before", c.get("/api/meta", headers=H("asha@example.com")).status_code == 200)
-            print("ALL OK" if ok else "SOMETHING FAILED")
-            return 0 if ok else 1
 
         strangers = sweep(H("stranger@example.com"))
         shell = c.get("/", headers=H("stranger@example.com"))
@@ -4106,98 +4031,11 @@ def access_checks():
 
 
 # ===================================================================== GP's decision of 27 Nov 2026: the AI assistant does what an Admin can
-def assistant_files_checks():
-    """The AI assistant on the files store (no DATABASE_URL): its tools work as the screens do there; each answer says
-    plainly when the files cannot record who made the change (rates, the list), and says "AI assistant" where they do
-    (tracker steps, mill cost sheet rows); users and dated rates, which need the database, are refused in the screen's words."""
-    import base64
-    import pandas as pd
-    ok = True
-
-    def check(name, good, detail=""):
-        nonlocal ok
-        ok &= bool(good)
-        print(f"{name}: {'OK' if good else 'MISMATCH'} {detail}")
-
-    tag, tok, AI = "[files, AI assistant] ", "m" * 40, "AI assistant"
-    gp = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
-    accept = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
-    os.environ["RIGHTPRICE_MCP_TOKEN"] = tok
-    os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
-    if server.mcp_server is None:
-        check(tag + "The MCP package loads", False)
-        return 1
-    with TestClient(server.app) as c:
-        rpc = lambda method, params, headers=dict(accept, Authorization="Bearer " + tok): c.post(
-            "/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-        call = lambda tool_, **args: json.loads(rpc("tools/call", {"name": tool_, "arguments": args}).json()["result"]["content"][0]["text"])
-        web = lambda method, path, **kw: c.request(method, path, headers=gp, **kw)
-        detail = lambda r: r.json().get("detail") if r.status_code != 200 else None
-        same_refusal = lambda m, w: bool(m.get("error")) and m.get("error") == detail(w)
-        check(tag + "Without the token nothing is reachable", rpc("tools/call", {"name": "rate_table", "arguments": {}}, headers=accept).status_code == 401)
-        yr = web("GET", "/api/table/Yarn_Rates").json()
-        ki, ri = yr["columns"].index("Yarn key"), yr["columns"].index("Rate Rs/kg")
-        n = next(i for i, r in enumerate(yr["rows"]) if r[ki] == "Cotton 40S") + 1
-        r0 = yr["rows"][n - 1][ri]
-        e = call("edit_rate_table", sheet="Yarn_Rates", changes=[{"row": n, "column": "Rate Rs/kg", "old": r0, "new": r0 + 1}])
-        t = web("GET", "/api/table/Yarn_Rates").json()["rows"][n - 1][ri]
-        back = call("edit_rate_table", sheet="Yarn_Rates", changes=[{"row": n, "column": "Rate Rs/kg", "old": r0 + 1, "new": r0}])
-        cot = call("add_cotton_price", date=(_dt.date.today() - _dt.timedelta(days=1)).isoformat(), price_per_candy=55555, source="check")
-        added = call("add_fabric_to_list", choices=dict(masters.EXAMPLE_ROW, **{"Fabric code": "F-1", "Supplier": "File Mills", "Quoted price (Rs/m)": 200}))
-        check(tag + "A rate edit, a cotton price and a fabric added work on the files, and each answer says the files do not record who made it",
-              e.get("saved") is True and t == r0 + 1 and back.get("saved") is True and web("GET", "/api/table/Yarn_Rates").json()["rows"] == yr["rows"]
-              and all(x.get("recorded_as", "").startswith("nobody: this server keeps its data in files") for x in (e, cot, added)), f"{e} {cot} {added}"[:400])
-        step = call("record_tracker_step", key=added["key"], kind="Mill's quote", price_per_m=200, date=_dt.date.today().isoformat())
-        cs = pd.read_excel(io.BytesIO(web("GET", "/api/costsheet/template").content), sheet_name="Cost sheet")
-        cs.loc[0, "Mill"], cs.loc[0, "Overhead %"] = "Mill A", 6
-        buf = io.BytesIO()
-        cs.to_excel(buf, index=False, sheet_name="Cost sheet")
-        up = call("upload_mill_cost_sheet", file_base64=base64.b64encode(buf.getvalue()).decode(), file_name="sheet.xlsx")
-        check(tag + "Where the files do record who made a change (a tracker step, a mill cost sheet row), it is \"AI assistant\", and the answer says so",
-              step.get("recorded") is True and web("GET", "/api/negotiations").json()["items"][added["key"]]["events"][0]["by"] == AI
-              and up.get("recorded_as") == AI and all(r["by"] == AI for r in web("GET", "/api/costsheet").json()["rows"]), f"{step} {up}"[:300])
-        need_db = [(call("users_and_roles"), web("GET", "/api/users")), (call("add_person", email="a@example.com", role="Buyer"),
-                                                                          web("POST", "/api/users/add", json={"email": "a@example.com", "role": "Buyer"})),
-                   (call("dated_rates"), web("GET", "/api/dated-rates")),
-                   (call("add_dated_rate", yarn_key="Cotton 40S", month="2026-09", rests_on="quote", rate=350),
-                    web("POST", "/api/dated-rates", json={"yarn_key": "Cotton 40S", "month": "2026-09", "rests_on": "quote", "rate": 350}))]
-        xl_ = _stage2_file([{"Purchasing Document": 1.0, "Item": 10.0, "Material": "X", "Document Date": "2026-11-01"}])
-        need_db += [(call("purchase_upload_status", upload_id=1), web("GET", "/api/purchases/uploads/1")),
-                    (call("upload_purchase_file", file_base64=base64.b64encode(xl_).decode(), file_name="orders.xlsx"),
-                     c.post("/api/purchases/upload", headers=gp, files={"file": ("orders.xlsx", io.BytesIO(xl_))})),
-                    (call("load_shipped_purchase_file"), web("POST", "/api/purchases/load-shipped")),
-                    (call("read_purchase_files_again"), web("POST", "/api/purchases/read-again", json={})),
-                    (call("settle_purchase_disagreements", upload_id=1, take="file"), web("POST", "/api/purchases/disagreements", json={"upload_id": 1, "take": "file"})),
-                    (call("count_price_to_check", line_id=1), web("POST", "/api/purchases/price-check", json={"line_id": 1, "count": True})),
-                    (call("merge_fab_groups", code="Fab-0001", into="Fab-0002"), web("POST", "/api/groups/merge", json={"code": "Fab-0001", "into": "Fab-0002"})),
-                    (call("unmerge_fab_group", code="Fab-0001"), web("POST", "/api/groups/unmerge", json={"code": "Fab-0001"})),
-                    # the Fab library (GP, 28 Nov 2026)
-                    (call("fab_library_code", code="X"), web("GET", "/api/fab-library/code/X")),
-                    (call("find_in_fab_library", search="x"), web("GET", "/api/fab-library/search", params={"q": "x", "limit": 20})),
-                    (call("fab_library_upload_status", upload_id=1), web("GET", "/api/fab-library/uploads/1")),
-                    (call("upload_fab_library", file_base64=base64.b64encode(b"x").decode(), file_name="list.csv"),
-                     c.post("/api/fab-library/upload", headers=gp, files={"file": ("list.csv", io.BytesIO(b"x"))})),
-                    # every purchase line, the order types, the exchange rates (GP, 28 Nov 2026)
-                    (call("purchase_lines"), web("GET", "/api/purchases/lines", params={"page": 1, "size": 100})),
-                    (call("order_types"), web("GET", "/api/purchases/order-types")),
-                    (call("set_order_type", sap_type="BA", category="Bulk"), web("POST", "/api/purchases/order-types", json={"sap_type": "BA", "category": "Bulk"})),
-                    (call("exchange_rates"), web("GET", "/api/fx-rates")),
-                    (call("add_exchange_rate", currency="USD", month="2026-10", rate=88), web("POST", "/api/fx-rates", json={"currency": "USD", "month": "2026-10", "rate": 88})),
-                    (call("import_exchange_rates", file_base64=base64.b64encode(b"month,currency,rate\n2026-10,USD,88\n").decode(), file_name="r.csv"),
-                     c.post("/api/fx-rates/import", headers=gp, files={"file": ("r.csv", io.BytesIO(b"month,currency,rate\n2026-10,USD,88\n"))}))]
-        check(tag + "Users and roles, dated rates, the purchase history (stage 2) and the Fab library need the database: refused on the files in the screen's own words",
-              all(same_refusal(m, w) and "DATABASE_URL" in m["error"] for m, w in need_db), str([m.get("error", "")[:80] for m, _ in need_db]))
-    for k in ("RIGHTPRICE_MCP_TOKEN", "RIGHTPRICE_ADMINS"):
-        os.environ.pop(k, None)
-    print("ALL OK" if ok else "SOMETHING FAILED")
-    return 0 if ok else 1
-
-
 def assistant_checks():
     """The MCP token is an admin key: every change an Admin can make in the app has a tool (mcp_server.py), called here
     through /mcp with the token, as an assistant calls it. Each is set beside its web route on the same store, made by a
     signed-in admin: the same stored result, the same refusal in the same words, and the change recorded as "AI
-    assistant" where the route records the admin. Without the token nothing is reachable. Runs on SQLite and PostgreSQL."""
+    assistant" where the route records the admin. Without the token nothing is reachable."""
     import base64
     import pandas as pd
     import mill_sheet
@@ -5377,8 +5215,7 @@ def child():
     task, out = os.environ.get("RIGHTPRICE_CHECK_TASK", "suite"), os.environ.get("RIGHTPRICE_CHECK_OUT")
     if task in ("suite", "access", "assistant"):
         t0 = time.time()
-        run = {"suite": main, "access": access_checks,
-               "assistant": assistant_files_checks if STORE == "files" else assistant_checks}[task]
+        run = {"suite": main, "access": access_checks, "assistant": assistant_checks}[task]
         code = run()
         print(f"   ({task} on {STORE}: {time.time() - t0:.0f} s)")
         return code
@@ -5389,6 +5226,15 @@ def child():
         if task == "refused":
             result = {"store": c.get("/api/store").json(), "list": [c.post("/api/list", json={}).status_code, c.post("/api/list", json={}).json()],
                       "cost": c.post("/api/cost", json=masters.EXAMPLE_ROW).status_code, "home": c.get("/").status_code}
+        if task == "nodb":          # no PostgreSQL named: the plain page everywhere, /mcp/health still answering
+            tok = "n" * 40
+            os.environ["RIGHTPRICE_MCP_TOKEN"] = tok
+            home, page = c.get("/"), c.get("/rightcost", follow_redirects=False)
+            api = [c.get("/api/costs"), c.get("/api/me"), c.get("/api/store"), c.post("/api/cost", json=masters.EXAMPLE_ROW),
+                   c.post("/api/list/add", json=masters.EXAMPLE_ROW)]
+            health = c.get("/mcp/health", headers={"Authorization": "Bearer " + tok})
+            result = {"home": [home.status_code, home.text], "page": [page.status_code, page.text], "api": [[r.status_code, r.json()] for r in api],
+                      "health": [health.status_code, health.json()]}
     if task == "export":
         import store
         result = store.export(os.environ["RIGHTPRICE_CHECK_EXPORT"])        # as `python store.py export <folder>` does
@@ -5466,12 +5312,14 @@ class _Postgres:
                 conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
-def _run(store_kind, task, data=None, url=None, out=None, extra=None):
-    env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "RIGHTPRICE_DATA", "ANTHROPIC_API_KEY")}
+def _run(task, data=None, url=None, out=None, extra=None):
+    """One run of this file in a process of its own, on the database `url` (none: no DATABASE_URL at all)."""
+    env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "RIGHTPRICE_DATA", "ANTHROPIC_API_KEY", "RIGHTPRICE_CHECK_URL")}
     # one hash seed for every run, so that two runs compare like with like (anything that walks a set of names in
     # Python's own order then walks it the same way in both)
-    env.update(RIGHTPRICE_CHECK_STORE=store_kind, RIGHTPRICE_CHECK_TASK=task, PYTHONUNBUFFERED="1", PYTHONHASHSEED="20261127")
+    env.update(RIGHTPRICE_CHECK_STORE="postgres", RIGHTPRICE_CHECK_TASK=task, PYTHONUNBUFFERED="1", PYTHONHASHSEED="20261127")
     if data:
+        os.makedirs(data, exist_ok=True)
         env["RIGHTPRICE_DATA"] = data
     if url:
         env["RIGHTPRICE_CHECK_URL"] = url
@@ -5500,12 +5348,8 @@ def background_lock_checks(check, kind, s):
     import store
     from rules import purchases, fab_library
     import data_purchases, data_fab_library
-    if kind == "postgres":
-        waits = s._read(lambda c: c.one("SHOW lock_timeout")[0])
-        bounded = waits.endswith("s") and float(re.sub(r"[a-z]+$", "", waits)) * (0.001 if waits.endswith("ms") else 1) <= store.SqlStore.WAIT
-    else:
-        waits = s._read(lambda c: c.one("PRAGMA busy_timeout")[0])
-        bounded = int(waits) <= store.SqlStore.WAIT * 1000
+    waits = s._read(lambda c: c.one("SHOW lock_timeout")[0])
+    bounded = waits.endswith("s") and float(re.sub(r"[a-z]+$", "", waits)) * (0.001 if waits.endswith("ms") else 1) <= store.SqlStore.WAIT
     check(f"[{kind}] A page's connection waits for no database lock longer than a page waits for the store ({store.SqlStore.WAIT} s)",
           bounded, f"{waits}")
     job = store.SqlStore(s.url, folder=s.folder, start=False)
@@ -5595,9 +5439,9 @@ def background_lock_checks(check, kind, s):
             on = {id(b[1]) for b in beats}
             during = [b for b in beats if b[2] < box.get("end", 0)]
             check(f"[{kind}] The {what} job's heartbeat runs on a connection of its own (not the pages', not the job's), "
-                  f"and a page reads at once meanwhile" + (", its sign of life landing while the job holds the lock" if kind == "postgres" else ""),
+                  f"and a page reads at once meanwhile, its sign of life landing while the job holds the lock",
                   beats and id(s_main) not in on and id(box.get("job")) not in on and isinstance(box.get("read_s"), float) and box["read_s"] < 1
-                  and (kind != "postgres" or len(during) >= 2),
+                  and len(during) >= 2,
                   f"{len(beats)} beats, {len(during)} during the hold, page read {box.get('read_s')}")
     finally:
         store._store = was
@@ -5608,11 +5452,11 @@ def background_lock_checks(check, kind, s):
         job._drop()
 
 
-def store_checks(check, kinds, fresh, pg_url=None):
-    """The data layer on its own, on each database: tables added once, writers waiting for each other across
-    connections, steps removed in order, the list's columns kept, a dropped connection made again."""
+def store_checks(check, url, fresh, pg_url):
+    """The data layer on its own, on PostgreSQL: tables added once, writers waiting for each other across connections,
+    steps removed in order, the list's columns kept, a dropped connection made again."""
     import store
-    for kind, url in kinds:
+    for kind in ("postgres",):
         empty = tempfile.mkdtemp(prefix="rightprice-store-")
         s = store.SqlStore(url, folder=empty)
         check(f"[{kind}] Tables added and the (empty) files copied in", s.error is None and s.imported is not None, str(s.error))
@@ -5656,7 +5500,7 @@ def store_checks(check, kinds, fresh, pg_url=None):
         check(f"[{kind}] Alerts seen, one brought back, all brought back", b == {"b"} and s.read_seen() == set())
         # an upgraded database (UI package B): one made before db/009_item_status.sql, with work in it, gets the new tables at
         # its next start and keeps what it held; status and remarks then work on it
-        up_url, up_folder = fresh(kind), tempfile.mkdtemp(prefix="rightprice-up-")
+        up_url, up_folder = fresh(), tempfile.mkdtemp(prefix="rightprice-up-")
         u = store.SqlStore(up_url, folder=up_folder)
         u.add_step("Fabric list|7", {"code": "Q-7"}, {"id": "u1", "at": "2026-11-29T10:00:00", "date": "2026-11-29", "kind": "Mill's quote",
                                                      "price": 210.0, "note": "", "by": "GP"})
@@ -5684,14 +5528,13 @@ def store_checks(check, kinds, fresh, pg_url=None):
               and u2.read_items()["Fabric list|7"]["by"] == "gp@example.com" and u2.read_item_log("Fabric list|7")[0]["how"] == "typed",
               f"{u.error} {u2.error} {names} {had[0]}")
         u2._drop()
-        if kind == "postgres":
-            import psycopg
-            pid = s._read(lambda c: c.one("SELECT pg_backend_pid()")[0])
-            with psycopg.connect(url, autocommit=True) as conn:
-                conn.execute("SELECT pg_terminate_backend(%s)", (pid,))
-            time.sleep(0.5)
-            check("[postgres] A connection the server dropped is made again at the next read", s.read_seen() == set()
-                  and s._read(lambda c: c.one("SELECT pg_backend_pid()")[0]) != pid)
+        import psycopg
+        pid = s._read(lambda c: c.one("SELECT pg_backend_pid()")[0])
+        with psycopg.connect(url, autocommit=True) as conn:
+            conn.execute("SELECT pg_terminate_backend(%s)", (pid,))
+        time.sleep(0.5)
+        check("[postgres] A connection the server dropped is made again at the next read", s.read_seen() == set()
+              and s._read(lambda c: c.one("SELECT pg_backend_pid()")[0]) != pid)
         for x in others + [s]:
             x._drop()
         # a step saved by an earlier version, without "by": copied in, and read back without it
@@ -5701,24 +5544,21 @@ def store_checks(check, kinds, fresh, pg_url=None):
                                                                             "kind": "Mill's quote", "price": 180, "note": ""}]}}, f)
         with open(os.path.join(old, "alerts_seen.json"), "w", encoding="utf8") as f:
             json.dump([1, "2"], f)
-        o = store.SqlStore(fresh(kind), folder=old)
+        o = store.SqlStore(fresh(), folder=old)
         check(f"[{kind}] A tracker step saved before steps had a 'by' copies in and reads back as it was",
-              o.error is None and o.read_negotiations() == store.FileStore(old).read_negotiations(), str(o.error))
+              o.error is None and o.read_negotiations() == store.DataFiles(old).read_negotiations(), str(o.error))
         # the files' note: an empty database where these files were already moved is refused, nothing copied
-        e = store.SqlStore(fresh(kind), folder=old)
+        e = store.SqlStore(fresh(), folder=old)
         check(f"[{kind}] An empty database for files already moved is refused, and nothing is copied",
               e.started is False and "already copied into a database" in (e.error or ""))
-        # files worked on after the move; then keep-database sets them aside (they are not changed)
+        # the data files changed by hand after the move no longer matter: the database is the only store
         with open(os.path.join(old, "alerts_seen.json"), "w", encoding="utf8") as f:
             json.dump(["1", "2", "3"], f)
-        o2 = store.SqlStore(o.url, folder=old)
-        stopped = o2.started is False and "alerts_seen.json" in (o2.error or "")
         before_files = _hashes(old)
-        store.SqlStore(o.url, folder=old, start=False).keep_database()
-        o3 = store.SqlStore(o.url, folder=old)
-        check(f"[{kind}] Files worked on after the move stop the start; keep-database lets it start, the files untouched",
-              stopped and o3.started and o3.read_seen() == {"1", "2"} and _hashes(old) == before_files, str(o3.error))
-        for x in (o, e, o2, o3):
+        o2 = store.SqlStore(o.url, folder=old)
+        check(f"[{kind}] Data files changed after the move: the app starts on the database as it is, and the files are not read or changed",
+              o2.started and o2.error is None and o2.read_seen() == {"1", "2"} and _hashes(old) == before_files, str(o2.error))
+        for x in (o, e, o2):
             x._drop()
     # an outage at start passes by itself: the store tries again
     if pg_url:
@@ -5749,7 +5589,7 @@ def store_checks(check, kinds, fresh, pg_url=None):
         check("[postgres] A database that was down when the app started is used once it answers, with no restart",
               down and d.read_seen() == set() and d.started, str(d.error))
         d._drop()
-    # passwords as people type them; a relative SQLite path
+    # passwords as people type them
     p = store.SqlStore("postgresql://rpadmin:Pa@ss:w/rd#1%x?y@db.example.com:5432/postgres?sslmode=require", start=False)
     q = store.SqlStore("postgresql://rpadmin:Summer%2026@db.example.com/postgres?sslmode=require&application_name=me@laptop"
                        "&options=-c%20search_path%3Dpublic", start=False)
@@ -5759,21 +5599,26 @@ def store_checks(check, kinds, fresh, pg_url=None):
           and "ss:w" not in p.where() + p.scrub("x Pa@ss:w/rd#1%x?y x") and q._pg["password"] == "Summer%2026"
           and q._pg["application_name"] == "me@laptop" and q.where() == "db.example.com:5432/postgres"
           and v._pg.get("user") == "gp" and v.where() == "db.example.com:6432/postgres")
-    rel = os.path.join(HERE, "rightprice-data-check-relative")
-    r = store.SqlStore("sqlite:///rightprice-data-check-relative/rp.db", folder=tempfile.mkdtemp(prefix="rightprice-rel-"))
-    try:
-        r.read_seen()
-        used = True
-    except store.StoreUnavailable:
-        used = False
-    check("A SQLite file named by a relative path is refused (a deploy would replace it), and stays refused at the next request",
-          r.started is False and "full path" in (r.error or "") and not used and not os.path.exists(rel))
-    m = store.SqlStore("mysql://x@y/z")
-    check("A setting that is neither PostgreSQL nor SQLite is refused, and says so", m.started is False and "neither postgresql" in (m.error or ""))
+    # anything but PostgreSQL: refused, saying so, and stays refused (nothing made: no file, no folder)
+    folder_ = tempfile.mkdtemp(prefix="rightprice-notpg-")
+    refused = {}
+    for setting in ("", "sqlite:////tmp/rightprice-check-old/rp.db", "sqlite:///relative/rp.db", "mysql://x@y/z"):
+        r = store.SqlStore(setting, folder=folder_)
+        try:
+            r.read_seen()
+            refused[setting] = "used"
+        except store.Refusal as e_:
+            refused[setting] = str(e_)
+    check("No setting, or one that is not PostgreSQL (an old sqlite:/// one, mysql://), is refused with the words \"RightPrice needs a PostgreSQL "
+          "database: set DATABASE_URL (see README)\", and stays refused at the next request; nothing is made on disk",
+          all(store.NEEDS_POSTGRES in v for v in refused.values()) and "no longer used" in refused["sqlite:///relative/rp.db"]
+          and not os.path.exists("/tmp/rightprice-check-old") and not os.listdir(folder_), str(refused)[:400])
 
 
-STORES = ("files", "sqlite", "postgres")
+
 PARTS = ("suite", "access", "assistant", "move", "layer")
+NEEDS_TEST_DB = ("check_server.py runs on PostgreSQL only: set RIGHTPRICE_TEST_DATABASE_URL to a test server (never the live "
+                 "one), e.g. RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres (README, \"The checks\")")
 
 
 def _chosen(var, allowed):
@@ -5789,19 +5634,23 @@ def _chosen(var, allowed):
 
 
 def parent():
-    # a part of the run, so that GitHub's checks can run the parts side by side (each in a job of its own); neither set
-    # (as when run by hand), everything, as before:
-    # RIGHTPRICE_CHECK_STORES  which stores the checks run on: files, sqlite, postgres (the move goes into the databases named)
+    # a part of the run, so that GitHub's checks can run the parts side by side (each in a job of its own); not set (as
+    # when run by hand), everything:
     # RIGHTPRICE_CHECK_PARTS   which parts: suite (the checks), access (users and roles), assistant (the AI assistant and its
-    #                          MCP tools), move (the move from files into each database named, proved, and its guards), layer
-    #                          (the data layer on its own, on each database named)
-    stores = _chosen("RIGHTPRICE_CHECK_STORES", STORES)
-    pg = _Postgres(wanted=stores is None or "postgres" in stores)
+    #                          MCP tools), move (data files copied into an empty database at a first start, proved, with
+    #                          the export and the guards), layer (the data layer on its own)
+    # (RIGHTPRICE_CHECK_STORES, from when the files and SQLite were stores too: only "postgres" is taken now)
+    if _chosen("RIGHTPRICE_CHECK_STORES", ("files", "sqlite", "postgres")) not in (None, ["postgres"]):
+        raise SystemExit("RIGHTPRICE_CHECK_STORES: the files and SQLite are no longer stores (GP, 1 Dec 2026); the checks run on PostgreSQL only")
+    pg = _Postgres()
+    if pg.why:
+        print(f"PostgreSQL: MISMATCH: {pg.why}. {NEEDS_TEST_DB}")
+        print("SOMETHING FAILED")
+        return 1
     try:
         return _parent(pg)
     finally:            # the throwaway databases go, whatever happened
-        if not pg.why:
-            pg.drop()
+        pg.drop()
 
 
 def _parent(pg):
@@ -5812,178 +5661,156 @@ def _parent(pg):
         ok &= bool(good)
         print(f"{name}: {'OK' if good else 'MISMATCH'} {detail}")
 
-    stores = _chosen("RIGHTPRICE_CHECK_STORES", STORES) or list(STORES)
     parts = _chosen("RIGHTPRICE_CHECK_PARTS", PARTS) or list(PARTS)
-    if pg.why and "postgres" in stores:
-        # PostgreSQL named in RIGHTPRICE_CHECK_STORES must be there; left to the default, only when GitHub's job says so
-        need = os.environ.get("RIGHTPRICE_CHECK_REQUIRE_POSTGRES") == "1" or os.environ.get("RIGHTPRICE_CHECK_STORES", "").strip() != ""
-        print(f"PostgreSQL: {'MISMATCH' if need else 'not tried'}: {pg.why}")
-        ok &= not need
-    kinds = [k for k in STORES if k in stores and (k != "postgres" or not pg.why)]
-    print(f"Stores: {', '.join(kinds) or '(none)'}; parts: {', '.join(p for p in PARTS if p in parts)}")
+    print(f"Store: postgres; parts: {', '.join(p for p in PARTS if p in parts)}")
     sp = tempfile.mkdtemp(prefix="rightprice-checks-")
-    sqlite_url = lambda name: "sqlite:///" + os.path.join(sp, name)
-    url_for = lambda kind, name: None if kind == "files" else sqlite_url(name + ".db") if kind == "sqlite" else pg.new()
     t0 = time.time()
 
-    # 1. the checks on each store, side by side
-    runs = [(kind, url_for(kind, "suite")) for kind in kinds] if "suite" in parts else []
-    procs = [(kind, _run(kind, "suite", url=url)) for kind, url in runs]
-    # stage 3: users, roles and permissions, on each store, each on a database of its own
-    if "access" in parts:
-        procs += [(f"{kind}, users and roles", _run(kind, "access", url=url_for(kind, "access"))) for kind in kinds]
-    # GP's decision of 27 Nov 2026: the AI assistant does what an Admin can, each tool set beside its web route, on each database
-    if "assistant" in parts:
-        procs += [(f"{kind}, the AI assistant as an admin", _run(kind, "assistant", url=url_for(kind, "assistant"))) for kind in kinds]
-    # 2a. meanwhile, a data folder filled on the files, and every answer kept (for the move into each database named)
-    targets = [kind for kind in kinds if kind != "files"] if "move" in parts else []
-    folder = os.path.join(sp, "data")
-    os.makedirs(folder)
-    built = _run("files", "build", data=folder, out=os.path.join(sp, "files.json")) if targets else None
-    results = {}
-    for kind, p in procs:
-        good, text = _finish(p, f"the checks on {kind}", show=True)
-        results[kind] = good and "ALL OK" in text
-        check(f"The checks on {kind}", results[kind])
-    if targets:
-        ok &= _move(check, pg, sp, sqlite_url, folder, built, targets)
-    elif "move" in parts:
-        print("The move from files into a database: not run (no database among the stores)")
-    # the data layer on its own
-    n_db = [0]
-
-    def fresh(kind):
-        n_db[0] += 1
-        return pg.new() if kind == "postgres" else sqlite_url(f"store{n_db[0]}.db")
-    if "layer" in parts:
-        store_checks(check, [(kind, url_for(kind, "store")) for kind in kinds if kind != "files"], fresh,
-                     pg.new() if "postgres" in kinds else None)
+    # 1. the checks, users and roles, and the AI assistant, side by side, each on a database of its own
+    procs = [("postgres", _run("suite", url=pg.new()))] if "suite" in parts else []
+    if "access" in parts:       # stage 3: users, roles and permissions
+        procs.append(("postgres, users and roles", _run("access", url=pg.new())))
+    if "assistant" in parts:    # GP's decision of 27 Nov 2026: the AI assistant does what an Admin can, each tool set beside its web route
+        procs.append(("postgres, the AI assistant as an admin", _run("assistant", url=pg.new())))
+    # 2a. meanwhile, a database filled through the app, and every answer kept (for the move)
+    if "move" in parts:
+        source = pg.new()
+        built = _run("build", data=os.path.join(sp, "built-folder"), url=source, out=os.path.join(sp, "built.json"))
+    for label, p in procs:
+        good, text = _finish(p, f"the checks on {label}", show=True)
+        check(f"The checks on {label}", good and "ALL OK" in text)
+    if "move" in parts:
+        ok &= _move(check, pg, sp, source, built)
+    if "layer" in parts:        # the data layer on its own
+        store_checks(check, pg.new(), pg.new, pg.new())
     if os.environ.get("RIGHTPRICE_CHECK_KEEP") == "1":
         print("Kept:", sp)
     else:
         shutil.rmtree(sp, ignore_errors=True)
-    print(f"\n({time.time() - t0:.0f} s; stores: {', '.join(kinds)}; parts: {', '.join(p for p in PARTS if p in parts)})")
+    print(f"\n({time.time() - t0:.0f} s; store: postgres; parts: {', '.join(p for p in PARTS if p in parts)})")
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 
 
-def _move(check, pg, sp, sqlite_url, folder, built, kinds):
-    """The move from files into each database named (2), and its guards (3). False if the files could not be filled."""
-    good, _ = _finish(built, "a data folder filled on the files")
-    check("A data folder filled through the app on the files", good)
+def _answers(sp, name):
+    with open(os.path.join(sp, name), encoding="utf8") as f:
+        ans = json.load(f)
+    return ans.pop("store"), ans
+
+
+def _move(check, pg, sp, source, built):
+    """A fresh install begun from data files, proved (2), with the export and the guards (3). Since 1 Dec 2026 the files
+    are never a live store, so the folder copied in is one written out of a database the app filled (`python store.py
+    export`, as a backup is made): the database begun from it must give every answer exactly as the one it came from.
+    False if the first database could not be filled."""
+    good, _ = _finish(built, "a database filled through the app")
+    check("A database filled through the app", good)
     if not good:
         return False
+    _, built_answers = _answers(sp, "built.json")
+    # 2b. the database written out as files (python store.py export), with a dated copy of the rate master beside the one in
+    # use, as the live site's folder had them from its days on the files
+    folder = os.path.join(sp, "data")
+    good, _ = _finish(_run("export", url=source, data=os.path.join(sp, "built-folder"), out=os.path.join(sp, "export.json"),
+                           extra={"RIGHTPRICE_CHECK_EXPORT": folder}), "export")
+    check("The database written out as files (python store.py export)", good and os.path.exists(os.path.join(folder, "Rate_Master.xlsx"))
+          and os.path.exists(os.path.join(folder, "negotiations.json")), str(os.listdir(folder)) if os.path.isdir(folder) else "no folder")
+    if not good:
+        return False
+    dated = os.path.join(folder, "Rate_Master backup 20261101.xlsx")
+    shutil.copyfile(os.path.join(folder, "Rate_Master.xlsx"), dated)
+    os.utime(dated, (time.time() - 30 * 86400,) * 2)
     before = _hashes(folder)
-    with open(os.path.join(sp, "files.json"), encoding="utf8") as f:
-        files_answers = json.load(f)
-    # 2b. the same folder copied into each database at its first start, as the live app will do it
-    targets = [(kind, sqlite_url("moved.db") if kind == "sqlite" else pg.new()) for kind in kinds]
-    # each database takes its own copy of the folder: the app leaves a note of the move in the folder and, by design, refuses
-    # to copy the same folder into a second, empty database (the guard checked in store_checks). Run side by side on one
-    # folder, the two moves passed only while both read the folder before either wrote its note; on GitHub's run of 5a4fdf6
-    # the SQLite move wrote it first and PostgreSQL was refused. The last target (the one the checks below go on with) moves
-    # the folder itself; the others an exact copy of it, taken before any move
-    own = {kind: (folder if i == len(targets) - 1 else shutil.copytree(folder, os.path.join(sp, f"data-{kind}"))) for i, (kind, _) in enumerate(targets)}
-    moves = [(kind, url, _run(kind, "dump", data=own[kind], url=url, out=os.path.join(sp, f"{kind}.json"))) for kind, url in targets]
-    n_costings = len(files_answers["costs"]["rows"])       # every purchase-order costing and every row of the list
-    for kind, url, p in moves:
-        good, _ = _finish(p, f"the folder copied into {kind}")
-        if not good:
-            check(f"The folder copied into {kind}", False)
-            continue
-        with open(os.path.join(sp, f"{kind}.json"), encoding="utf8") as f:
-            ans = json.load(f)
-        moved = ans.pop("store")
-        a = dict(files_answers)
-        a.pop("store")
-        diff = _first_difference(a, ans)
-        check(f"Moved into {kind}: every page's answer exactly as on the files: all {n_costings} costings of Right cost to the paisa, "
-              "the list with and without a yarn move, the pack, alerts, tracker, supplier pages, drafts, dashboard, tables, downloads",
-              diff is None, diff or "")
-        copied = moved.get("copied_in") or {}
-        check(f"Moved into {kind}: the app copied the files in at its start and checked them",
-              moved.get("store") == kind and moved.get("ok") and copied.get("checked", {}).get("equal") is True
-              and any(int(re.search(r"(\d+) costed on both, equal to the paisa", x).group(1)) >= 6 for x in copied["checked"]["summary"]
-                      if "costed on both" in x)
-              and moved["counts"]["fabric list rows"] == len(files_answers["list"]["rows"])
-              and moved["counts"]["rate versions"] >= 2,          # the dated copy of the rate edit came in as an earlier version
-              "; ".join(copied.get("checked", {}).get("summary", [])))
-        print("   " + "; ".join(copied.get("checked", {}).get("summary", [])))
-        check(f"Moved into {kind}: each fabric's status and remarks came in with their record of changes, checked",
-              "status and remarks: 3 fabrics, the same" in copied.get("checked", {}).get("summary", []) and len(ans["item status"]["items"]) == 3
-              and len(ans["item status changes"]) == 3, str(ans.get("item status"))[:300])
-        sv_ = {x["name"]: x for x in ans["app settings"]["settings"]}
-        check(f"Moved into {kind}: the app's settings came in with who set them and their record of changes, checked",
-              # 2 of the trust flag's, and 4 of Create cost checks' (package D: 2 weave pairs decided, a limit set, one set and undone)
-              "app settings: 6 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
-              and sv_["trust_group_far"]["value"] == 1.6 and sv_["trust_group_far"]["by"] == "gp@example.com" and len(ans["app settings"]["log"]) == 3,
-              str(ans.get("app settings"))[:300])
+    # 2c. that folder copied into an empty database at its first start, as a fresh install does it
+    url = pg.new()
+    p = _run("dump", data=folder, url=url, out=os.path.join(sp, "moved.json"))
+    kind = "postgres"
+    n_costings = len(built_answers["costs"]["rows"])       # every purchase-order costing and every row of the list
+    good, _ = _finish(p, "the folder copied into a new database")
+    if not good:
+        check("The folder copied into a new database", False)
+        return True
+    moved, ans = _answers(sp, "moved.json")
+    diff = _first_difference(built_answers, ans)
+    check(f"Moved into {kind}: every page's answer exactly as on the database the files were written out of: all {n_costings} costings of Right "
+          "cost to the paisa, the list with and without a yarn move, the pack, alerts, tracker, supplier pages, drafts, dashboard, tables, downloads",
+          diff is None, diff or "")
+    copied = moved.get("copied_in") or {}
+    check(f"Moved into {kind}: the app copied the files in at its start and checked them",
+          moved.get("store") == kind and moved.get("ok") and copied.get("checked", {}).get("equal") is True
+          and any(int(re.search(r"(\d+) costed on both, equal to the paisa", x).group(1)) >= 6 for x in copied["checked"]["summary"]
+                  if "costed on both" in x)
+          and moved["counts"]["fabric list rows"] == len(built_answers["list"]["rows"])
+          and moved["counts"]["rate versions"] >= 2,          # the dated copy beside the rate master came in as an earlier version
+          "; ".join(copied.get("checked", {}).get("summary", [])))
+    print("   " + "; ".join(copied.get("checked", {}).get("summary", [])))
+    check(f"Moved into {kind}: each fabric's status and remarks came in with their record of changes, checked",
+          "status and remarks: 3 fabrics, the same" in copied.get("checked", {}).get("summary", []) and len(ans["item status"]["items"]) == 3
+          and len(ans["item status changes"]) == 3, str(ans.get("item status"))[:300])
+    sv_ = {x["name"]: x for x in ans["app settings"]["settings"]}
+    check(f"Moved into {kind}: the app's settings came in with who set them and their record of changes, checked",
+          # 2 of the trust flag's, and 4 of Create cost checks' (package D: 2 weave pairs decided, a limit set, one set and undone)
+          "app settings: 6 set, the same" in copied.get("checked", {}).get("summary", []) and sv_["trust_gap_pct"]["value"] == 35.0
+          and sv_["trust_group_far"]["value"] == 1.6 and sv_["trust_group_far"]["by"] == "gp@example.com" and len(ans["app settings"]["log"]) == 3,
+          str(ans.get("app settings"))[:300])
     after = _hashes(folder)
     note = after.pop("moved_to_database.json", None)
     check("The files were only read: every file in the folder is byte for byte as before; the one added is the note of the move",
           before == after and note is not None)
-    # 2c. back from the database to files: the same answers again
-    if moves:
-        kind, url, _ = moves[-1]
-        back = os.path.join(sp, "exported")
-        good, _ = _finish(_run(kind, "export", data=folder, url=url, out=os.path.join(sp, "export.json"), extra={"RIGHTPRICE_CHECK_EXPORT": back}), "export")
-        good2, _ = _finish(_run("files", "dump", data=back, out=os.path.join(sp, "back.json")), "the exported files")
-        if good and good2:
-            with open(os.path.join(sp, "back.json"), encoding="utf8") as f:
-                ans = json.load(f)
-            ans.pop("store")
-            a = dict(files_answers)
-            a.pop("store")
-            diff = _first_difference(a, ans)
-            check(f"Written back out of {kind} as files, the app on those files gives the same answers", diff is None, diff or "")
-            with open(os.path.join(folder, "Rate_Master.xlsx"), "rb") as f1, open(os.path.join(back, "Rate_Master.xlsx"), "rb") as f2:
-                check("Written back out: the rate master is the same file, byte for byte", f1.read() == f2.read())
-        else:
-            check("Written back out of the database as files", False)
-        # 3. the guards: files changed after the move, and a database that cannot be reached
-        changed = os.path.join(sp, "changed")
-        shutil.copytree(folder, changed)
-        with open(os.path.join(changed, "negotiations.json"), "a", encoding="utf8") as f:
-            f.write(" ")
-        _finish(_run(kind, "refused", data=changed, url=url, out=os.path.join(sp, "changed.json")), "files changed after the move")
-        with open(os.path.join(sp, "changed.json"), encoding="utf8") as f:
+    # 2d. back out of the new database as files: the same files again
+    back = os.path.join(sp, "exported")
+    good, _ = _finish(_run("export", data=folder, url=url, out=os.path.join(sp, "export2.json"), extra={"RIGHTPRICE_CHECK_EXPORT": back}), "export again")
+    if good:
+        mine = {n: h[0] for n, h in _hashes(back).items()}
+        then = {n: h[0] for n, h in before.items() if n != os.path.basename(dated)}
+        check(f"Written back out of {kind} as files, the same files as were copied in, byte for byte (the rate master, the list, the tracker, "
+              "alerts seen, mill cost sheets, status and remarks, the app's settings)", mine == then,
+              str(sorted(n for n in set(mine) | set(then) if mine.get(n) != then.get(n))))
+        with open(os.path.join(folder, "Rate_Master.xlsx"), "rb") as f1, open(os.path.join(back, "Rate_Master.xlsx"), "rb") as f2:
+            check("Written back out: the rate master is the same file, byte for byte", f1.read() == f2.read())
+    else:
+        check("Written back out of the database as files", False)
+    # 3. the guards: data files moved away after the move, an empty database for files already moved, no PostgreSQL named,
+    # and a database that cannot be reached
+    gone = os.path.join(sp, "gone")
+    shutil.copytree(folder, gone)
+    for name in ("negotiations.json", "alerts_seen.json", "cost_sheets.json"):
+        os.remove(os.path.join(gone, name))
+    _finish(_run("refused", data=gone, url=url, out=os.path.join(sp, "gone.json")), "files moved away after the move")
+    with open(os.path.join(sp, "gone.json"), encoding="utf8") as f:
+        r = json.load(f)
+    check("Files moved away or deleted after the move: the app works on the database as before", r["store"].get("ok") is True and r["list"][0] == 200)
+    _finish(_run("refused", data=folder, url=pg.new(), out=os.path.join(sp, "again.json")), "an empty database for files already copied in")
+    with open(os.path.join(sp, "again.json"), encoding="utf8") as f:
+        r = json.load(f)
+    check("An empty database named for files already copied into another (DATABASE_URL naming the wrong database): nothing is copied, "
+          "every page says why (503), the home page opens", r["store"].get("ok") is False and r["list"][0] == 503
+          and "already copied into a database" in r["list"][1]["detail"] and r["home"] == 200 and _hashes(folder) == dict(before, **{
+              "moved_to_database.json": _hashes(folder)["moved_to_database.json"]}))
+    for setting in (None, "sqlite:////home/rightprice-data/rightprice.db"):
+        what = "No DATABASE_URL" if setting is None else "An old sqlite:/// DATABASE_URL"
+        empty = tempfile.mkdtemp(prefix="rightprice-nodb-")
+        _finish(_run("nodb", data=empty, url=setting, out=os.path.join(sp, "nodb.json")), what)
+        with open(os.path.join(sp, "nodb.json"), encoding="utf8") as f:
             r = json.load(f)
-        check("Files changed after the move: the app does not start on the database, says which file, and loses nothing",
-              r["store"].get("ok") is False and "negotiations.json" in r["store"].get("error", "") and r["list"][0] == 503
-              and "changed after the database took them" in r["list"][1]["detail"] and "keep-database" in r["list"][1]["detail"] and r["home"] == 200)
-        gone = os.path.join(sp, "gone")
-        shutil.copytree(folder, gone)
-        for name in ("negotiations.json", "alerts_seen.json", "cost_sheets.json"):
-            os.remove(os.path.join(gone, name))
-        _finish(_run(kind, "refused", data=gone, url=url, out=os.path.join(sp, "gone.json")), "files moved away after the move")
-        with open(os.path.join(sp, "gone.json"), encoding="utf8") as f:
-            r = json.load(f)
-        check("Files moved away or deleted after the move: the app works on the database as before", r["store"].get("ok") is True and r["list"][0] == 200)
-        p = _run(kind, "export", data=changed, url=url, out=os.path.join(sp, "export2.json"), extra={"RIGHTPRICE_CHECK_EXPORT": os.path.join(sp, "exported2")})
-        good, _ = _finish(p, "export while the guard has stopped the app")
-        check("While the files' guard has stopped the app, the database can still be written out as files",
-              good and os.path.exists(os.path.join(sp, "exported2", "negotiations.json")))
+        words = "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)"
+        check(f"{what}: the app starts, and every page says plainly \"{words}\" (503: the home page, a fabric's page, every /api address); "
+              "/mcp/health still answers, its store_unavailable saying the same; nothing is written to the data folder",
+              r["home"][0] == 503 and words in r["home"][1] and r["page"][0] == 503 and all(x[0] == 503 and x[1]["detail"] == words for x in r["api"])
+              and r["health"][0] == 200 and r["health"][1]["store_unavailable"].endswith(words) and r["health"][1]["rate_master_version"] is None
+              and not os.listdir(empty), str(r)[:400])
     secret = "S3cret-Pa55word-x"
     down_url = f"postgresql://rpadmin:{secret}@127.0.0.1:9/postgres?sslmode=disable&connect_timeout=3"
-    p = _run("postgres", "refused", data=tempfile.mkdtemp(prefix="rightprice-none-"), out=os.path.join(sp, "down.json"), url=down_url)
-    _, text = _finish(p, "a database that cannot be reached, before any move")
+    none = tempfile.mkdtemp(prefix="rightprice-none-")
+    p = _run("refused", data=none, out=os.path.join(sp, "down.json"), url=down_url)
+    _, text = _finish(p, "a database that cannot be reached")
     with open(os.path.join(sp, "down.json"), encoding="utf8") as f:
         r = json.load(f)
-    check("A database that cannot be reached at a first start: 503 saying so, the home page opens, the files untouched and usable meanwhile",
+    check("A database that cannot be reached at a first start: 503 saying so, the home page opens, nothing copied in or written; the advice "
+          "is to wait or look at the database, never to remove DATABASE_URL",
           r["list"][0] == 503 and "could not be reached" in r["list"][1]["detail"] and r["cost"] == 503 and r["home"] == 200
           and r["store"]["ok"] is False and "tries the database again by itself" in r["store"]["advice"]
-          and "Nothing has been copied in yet" in r["store"]["advice"])
-    if moves:
-        after = os.path.join(sp, "after")
-        shutil.copytree(folder, after)          # holds the note of the move
-        p2 = _run("postgres", "refused", data=after, out=os.path.join(sp, "down2.json"), url=down_url)
-        _, text2 = _finish(p2, "a database that cannot be reached, after the move")
-        with open(os.path.join(sp, "down2.json"), encoding="utf8") as f:
-            r2 = json.load(f)
-        text += text2
-        check("A database that cannot be reached after the move: no advice to go back to the files (they are as at the move)",
-              r2["list"][0] == 503 and "Do not remove DATABASE_URL" in r2["store"]["advice"])
-        r = [r, r2]
+          and "Do not remove DATABASE_URL" in r["store"]["advice"] and not os.listdir(none))
     check("A database that cannot be reached: the password is in no answer and no log line", secret not in json.dumps(r) and secret not in text)
     return True
 

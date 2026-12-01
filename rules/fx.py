@@ -23,15 +23,9 @@ RULE = ("One rate per currency and month: the RBI (FBIL) reference rate, the mon
         "paid, where it is entered, takes its place for that month (the RBI rate kept, marked replaced). A later rate of the same "
         "source replaces the earlier. A rate entered with no source counts as a Placeholder. A month with no rate leaves the "
         "rupee price blank, and says why: nothing is made up.")
-NEEDS_DB = ("Exchange rates are kept in the database, and this server keeps its data in files (the app setting DATABASE_URL is "
-            "not set). Import lines are shown in their own currency until it is.")
-
-
 def need_db():
-    st = store.get()
-    if st.kind == "files":
-        raise common.Refused(503, NEEDS_DB)
-    return st
+    """The store (the database: the only one since 1 Dec 2026)."""
+    return store.get()
 
 
 def _rows(c, every=False):
@@ -59,8 +53,6 @@ _memo = {"v": None, "val": None}
 def table():
     """{(currency, 'YYYY-MM'): {rate, source, id}}: the rate in force for each month (cached until a rate changes)."""
     st = store.get()
-    if st.kind == "files":
-        return {}
     v = st.version(KIND)
     if _memo["v"] != v:
         with st.tx() as c:

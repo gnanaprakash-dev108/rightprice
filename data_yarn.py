@@ -1,5 +1,4 @@
-"""Stage 6: the tables of the yarn forecast (db/008_yarn_forecast.sql), read and written through the data layer. Only in
-a database: on the files store there are none, and the forecast pages say so.
+"""Stage 6: the tables of the yarn forecast (db/008_yarn_forecast.sql), read and written through the data layer.
 
 What is kept, read, trained and shown is decided in rules/yarn_data.py and rules/forecast.py; this module only keeps the
 rows. Writers of the data take the 'yarndata' kind's lock, writers of a training the 'forecast' kind's; a reading's or a
@@ -18,17 +17,12 @@ RUN_COLS = ["id", "status", "why", "asked_by", "started_at", "beat_at", "progres
             "data_key", "settings", "result", "error"]
 
 
-def available():
-    return store.get().kind != "files"
-
-
 def now():
     return dt.datetime.now().isoformat(timespec="seconds")
 
 
 def version(kind="yarndata"):
-    s = store.get()
-    return None if s.kind == "files" else s.version(kind)
+    return store.get().version(kind)
 
 
 def _j(text, default):

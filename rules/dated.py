@@ -47,8 +47,6 @@ RULE = [
 ]
 RATE_LIMITS = (50.0, 5000.0)        # rupees per kilo: outside this a figure is a slip, or not a yarn rate per kilo
 FIRST_MONTH = "2019-01"             # the market history in hand starts in 2019
-NEED_DB = ("Dated yarn rates are kept in the database, and this server keeps its data in files (the app setting "
-           "DATABASE_URL is not set). Every costing uses today's yarn rates, and says so.")
 SOURCES = {"typed": "Typed in the tool", "brought in": "Brought in", "market history": "Market history"}
 # what a typed rate rests on; "none" makes it a Placeholder (rule 4)
 RESTS_ON = {"circular": "Market circular", "price list": "Price list (mill or spinner)", "quote": "Yarn quote",
@@ -86,10 +84,6 @@ def _gst_keep(old, e):
     """RULE: a rate with GST never takes the place of one without GST for that month."""
     return _has_gst(e) and not _has_gst(old)
 
-
-def _need_db():
-    if not data_dated.available():
-        raise common.Refused(503, NEED_DB)
 
 
 def _this_month():
@@ -305,7 +299,7 @@ def pilot_rates_note():
     orders on a dated yarn rate is worked out here from the dated rates and the order months, not read from Right cost."""
     base = ("Panels 1, 2 and 4 are your purchase orders on the rates in use (no dated yarn rate), worked out again at every rate "
             "edit or applied cost-sheet draft, and every range against should-cost comes from them.")
-    n = sum(o["both"] + o["one"] for o in _orders_by_month(data_dated.rows())) if data_dated.available() else 0
+    n = sum(o["both"] + o["one"] for o in _orders_by_month(data_dated.rows()))
     return base + (f" Right cost costs {n} of these orders on a dated yarn rate of their order month, so for those its should-cost "
                    "and verdict can differ from these panels." if n else
                    " Right cost costs each order on the yarn rates of its order month where a dated rate exists; none does yet, so they agree.")
@@ -315,7 +309,6 @@ def pilot_rates_note():
 def page():
     """The dated rates for the Yarn prices page: each yarn's rates by month (gaps left as gaps), every entry with its
     source, what was replaced or removed, and how many purchase orders each month would use them for."""
-    _need_db()
     yarns = _yarns()
     active = data_dated.rows()
     every = data_dated.rows(include_removed=True)
@@ -375,7 +368,6 @@ def add(payload: dict, who: str = ""):
     """A dated rate typed on the Yarn prices page: a yarn, a month, what it rests on (no source: a placeholder), whether
     it includes GST, and the rate (or a low and a high: their midpoint). It takes the place of any earlier rate for that
     yarn and month."""
-    _need_db()
     payload = payload or {}
     key = str(payload.get("yarn_key") or "").strip()
     if key not in _yarns():
@@ -405,7 +397,6 @@ def add(payload: dict, who: str = ""):
 
 
 def remove(payload: dict, who: str = ""):
-    _need_db()
     try:
         rid = int((payload or {}).get("id"))
     except (TypeError, ValueError):
@@ -472,7 +463,6 @@ def intake_add(payload: dict, who: str = ""):
     added as dated rates: by RULE, one rate per yarn and month (a range as its midpoint, several prices as their average,
     those without GST before those with). The month of each row is decided by intake_plan, never from today. preview:
     only say which month each row would take, and which rows need a month. Rows given no yarn are left out."""
-    _need_db()
     payload = payload or {}
     source = str(payload.get("source") or "").strip()[:120]
     plan, need, groups, skipped = intake_plan(payload)
@@ -646,7 +636,6 @@ STATUS = {"new": "", "changed": "the market history changed: will be replaced", 
 
 def market_preview():
     """What loading the market history would add, and everything it leaves out, with why."""
-    _need_db()
     plan, use, out = _market_plan()
     return {"file": os.path.basename(MARKET_FILE), "sheet": MARKET_SHEET,
             "rows": sum(len(v) for v in use.values()) + sum(out.values()), "used_rows": sum(len(v) for v in use.values()),
@@ -660,7 +649,6 @@ def market_preview():
 def market_load(who: str = ""):
     """Load the market history's monthly rates (only the yarns surely matched). A rate a person entered stays, a rate a
     person removed is not brought back, and a load that changes nothing writes nothing (so nothing is worked out again)."""
-    _need_db()
     plan, _, _ = _market_plan()
     write = [e for e, s in plan if s in ("new", "changed")]
     count = lambda st: sum(1 for _, s in plan if s == st)
