@@ -203,7 +203,7 @@ def trust(r, group=None, cfg=None):
         why_not = (" Its route was chosen when it was costed (Cost a fabric or a mill sheet): choose Printed, or a print method, to "
                    "cost the printing." if r.get("source") == "Fabric list" else
                    " A purchase order is costed with printing only where its PLM pattern says print and its PLM route is Piece Dyed or "
-                   "Yarn Dyed (GP, 30 Nov 2026); this one is not, or its costing has not been worked out again yet.")
+                   "Yarn Dyed (decided on 30 Nov 2026); this one is not, or its costing has not been worked out again yet.")
         long_.append(f"Its pattern or description says print ({r.get('pattern') or 'see the description'}), but it is costed on the "
                      f"{r.get('route') or 'its'} route with no printing step (no Printed route, no print method): the should-cost leaves "
                      "the printing out, so the gap is no case for a lower price until the printing is costed." + why_not)
