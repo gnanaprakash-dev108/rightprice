@@ -658,3 +658,6 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .cards.skcards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .card.skc { cursor: default; }
 .card.skc .txt { padding: 14px 14px 12px; }
+/* a purchase order costed with printing because its pattern says print (30 Nov 2026): the route marked, the reason on hover or a tap */
+.grid td .routemark { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+.croute { color: var(--text2); font-size: 12px; }
