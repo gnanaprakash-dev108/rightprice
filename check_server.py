@@ -12,8 +12,17 @@ What it runs:
    refusing a database when the files changed after the move, and an unreachable database (503, no password shown).
 
 It never touches the live database: DATABASE_URL is ignored. PostgreSQL is used when RIGHTPRICE_TEST_DATABASE_URL names
-a test server: a throwaway database is made on it for each run and dropped after. The "checks" job on GitHub runs one,
+a test server: a throwaway database is made on it for each run and dropped after. GitHub's PostgreSQL job runs one,
 and sets RIGHTPRICE_CHECK_REQUIRE_POSTGRES=1 so that a missing PostgreSQL fails instead of being skipped.
+
+One part only (GitHub's checks run the parts in jobs side by side; with neither set, everything runs, as before):
+    RIGHTPRICE_CHECK_STORES=files,sqlite python check_server.py     the stores the checks run on (files, sqlite, postgres);
+                                                                    the move is proved into each database named, the data
+                                                                    layer checked on each. PostgreSQL named and not
+                                                                    reachable fails the run.
+    RIGHTPRICE_CHECK_PARTS=suite,move python check_server.py        the parts: suite, access (users and roles), assistant
+                                                                    (the AI assistant and its MCP tools), move, layer
+GitHub: files,sqlite in one job, postgres in another, every part in both: together they run every check of a full run.
 """
 import base64
 import datetime as _dt
@@ -52,7 +61,14 @@ if STORE:
     from rules import common as rules_common, drafts as rules_drafts, mills as rules_mills  # noqa: E402
 
 
+def _lap(label, since):
+    """Prints how long a part of the checks took (so the parts can be shared out between GitHub's jobs); the time now."""
+    print(f"   ({label}: {time.time() - since:.0f} s)")
+    return time.time()
+
+
 def main():
+    t0 = time.time()
     ok = True
 
     def check(name, good, detail=""):
@@ -706,19 +722,31 @@ def main():
               added.get("added") == 2 and len(c.get("/api/table/Market_Yarn").json()["rows"]) == m0 + 2)
         check("Empty review refused", c.post("/api/intake/add", json={"rows": [[None] * 6]}).status_code == 400)
         check("Unknown file type refused", c.post("/api/intake/file", files={"file": ("x.exe", io.BytesIO(b"x"))}).status_code == 400)
+        lap = _lap("the first checks", t0)
         package_b_checks(c, check, "before")    # UI package B: the trust flag, status and remarks on the server, the forecast untrained
+        lap = _lap("package_b_checks", lap)
         stage5 = dated_checks(c, check)         # (called first: `ok &= f()` would read ok before f could clear it)
+        lap = _lap("dated_checks", lap)
         ok &= stage5
         stage6 = forecast_checks(c, check)      # stage 6: the yarn forecast and the budget view
+        lap = _lap("forecast_checks", lap)
         ok &= stage6
         stage2_checks(c, check)         # stage 2: purchase history and Fab groups (last: it loads purchase files)
+        lap = _lap("stage2_checks", lap)
         period_checks(c, check)         # the usual range over time (GP, 28 Nov 2026): first on the history as it is, then over years
+        lap = _lap("period_checks", lap)
         library_checks(c, check)        # the Fab library (GP, 28 Nov 2026): after stage 2's, which change the deployed extract in memory
+        lap = _lap("library_checks", lap)
         every_line_checks(c, check)     # every row of a purchase file stored (GP, 28 Nov 2026)
+        lap = _lap("every_line_checks", lap)
         every_line_extra_checks(c, check)   # GP's decisions on the stored lines: order types, units, imports and exchange rates, the list
+        lap = _lap("every_line_extra_checks", lap)
         upgrade_checks(c, check)        # a history read before every line was stored (the live site's): read again with every line
+        lap = _lap("upgrade_checks", lap)
         package_d_checks(c, check)      # package D (30 Nov 2026): wording, Create cost's similar cloth, the weave list, figures
+        lap = _lap("package_d_checks", lap)
         package_b_checks(c, check, "after")     # UI package B on the purchase history: the trust flag's group test, the cheapest regular mill
+        _lap("package_b_checks after", lap)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 
@@ -5344,12 +5372,13 @@ def dump(c):
 def child():
     """One run on one store: the checks, or one step of the proof. Answers go to RIGHTPRICE_CHECK_OUT."""
     task, out = os.environ.get("RIGHTPRICE_CHECK_TASK", "suite"), os.environ.get("RIGHTPRICE_CHECK_OUT")
-    if task == "suite":
-        return main()
-    if task == "access":
-        return access_checks()
-    if task == "assistant":
-        return assistant_files_checks() if STORE == "files" else assistant_checks()
+    if task in ("suite", "access", "assistant"):
+        t0 = time.time()
+        run = {"suite": main, "access": access_checks,
+               "assistant": assistant_files_checks if STORE == "files" else assistant_checks}[task]
+        code = run()
+        print(f"   ({task} on {STORE}: {time.time() - t0:.0f} s)")
+        return code
     with TestClient(server.app) as c:
         if task == "build":
             build(c)
@@ -5400,10 +5429,12 @@ def _hashes(folder):
 class _Postgres:
     """Throwaway databases on the test server named by RIGHTPRICE_TEST_DATABASE_URL, dropped at the end."""
 
-    def __init__(self):
+    def __init__(self, wanted=True):
         self.admin = os.environ.get("RIGHTPRICE_TEST_DATABASE_URL", "").strip()
         self.made, self.why = [], None
-        if not self.admin:
+        if not wanted:
+            self.why = "not among RIGHTPRICE_CHECK_STORES"
+        elif not self.admin:
             self.why = "RIGHTPRICE_TEST_DATABASE_URL is not set"
         elif "azure.com" in self.admin.split("@")[-1] or self.admin == os.environ.get("DATABASE_URL", "").strip():
             raise SystemExit("RIGHTPRICE_TEST_DATABASE_URL names the live database: the checks never run on it")
@@ -5738,8 +5769,31 @@ def store_checks(check, kinds, fresh, pg_url=None):
     check("A setting that is neither PostgreSQL nor SQLite is refused, and says so", m.started is False and "neither postgresql" in (m.error or ""))
 
 
+STORES = ("files", "sqlite", "postgres")
+PARTS = ("suite", "access", "assistant", "move", "layer")
+
+
+def _chosen(var, allowed):
+    """A comma-separated choice from an environment setting, or None (not set: all of them)."""
+    raw = os.environ.get(var, "").strip()
+    if not raw:
+        return None
+    got = [x.strip().lower() for x in raw.split(",") if x.strip()]
+    bad = [x for x in got if x not in allowed]
+    if bad or not got:
+        raise SystemExit(f"{var}: {', '.join(bad) or raw!r} is not one of {', '.join(allowed)}")
+    return got
+
+
 def parent():
-    pg = _Postgres()
+    # a part of the run, so that GitHub's checks can run the parts side by side (each in a job of its own); neither set
+    # (as when run by hand), everything, as before:
+    # RIGHTPRICE_CHECK_STORES  which stores the checks run on: files, sqlite, postgres (the move goes into the databases named)
+    # RIGHTPRICE_CHECK_PARTS   which parts: suite (the checks), access (users and roles), assistant (the AI assistant and its
+    #                          MCP tools), move (the move from files into each database named, proved, and its guards), layer
+    #                          (the data layer on its own, on each database named)
+    stores = _chosen("RIGHTPRICE_CHECK_STORES", STORES)
+    pg = _Postgres(wanted=stores is None or "postgres" in stores)
     try:
         return _parent(pg)
     finally:            # the throwaway databases go, whatever happened
@@ -5755,42 +5809,72 @@ def _parent(pg):
         ok &= bool(good)
         print(f"{name}: {'OK' if good else 'MISMATCH'} {detail}")
 
-    if pg.why:
-        need = os.environ.get("RIGHTPRICE_CHECK_REQUIRE_POSTGRES") == "1"
+    stores = _chosen("RIGHTPRICE_CHECK_STORES", STORES) or list(STORES)
+    parts = _chosen("RIGHTPRICE_CHECK_PARTS", PARTS) or list(PARTS)
+    if pg.why and "postgres" in stores:
+        # PostgreSQL named in RIGHTPRICE_CHECK_STORES must be there; left to the default, only when GitHub's job says so
+        need = os.environ.get("RIGHTPRICE_CHECK_REQUIRE_POSTGRES") == "1" or os.environ.get("RIGHTPRICE_CHECK_STORES", "").strip() != ""
         print(f"PostgreSQL: {'MISMATCH' if need else 'not tried'}: {pg.why}")
         ok &= not need
+    kinds = [k for k in STORES if k in stores and (k != "postgres" or not pg.why)]
+    print(f"Stores: {', '.join(kinds) or '(none)'}; parts: {', '.join(p for p in PARTS if p in parts)}")
     sp = tempfile.mkdtemp(prefix="rightprice-checks-")
     sqlite_url = lambda name: "sqlite:///" + os.path.join(sp, name)
+    url_for = lambda kind, name: None if kind == "files" else sqlite_url(name + ".db") if kind == "sqlite" else pg.new()
     t0 = time.time()
 
     # 1. the checks on each store, side by side
-    runs = [("files", None), ("sqlite", sqlite_url("suite.db"))] + ([("postgres", pg.new())] if not pg.why else [])
+    runs = [(kind, url_for(kind, "suite")) for kind in kinds] if "suite" in parts else []
     procs = [(kind, _run(kind, "suite", url=url)) for kind, url in runs]
     # stage 3: users, roles and permissions, on each store, each on a database of its own
-    access_runs = [("files", None), ("sqlite", sqlite_url("access.db"))] + ([("postgres", pg.new())] if not pg.why else [])
-    procs += [(f"{kind}, users and roles", _run(kind, "access", url=url)) for kind, url in access_runs]
+    if "access" in parts:
+        procs += [(f"{kind}, users and roles", _run(kind, "access", url=url_for(kind, "access"))) for kind in kinds]
     # GP's decision of 27 Nov 2026: the AI assistant does what an Admin can, each tool set beside its web route, on each database
-    assistant_runs = [("files", None), ("sqlite", sqlite_url("assistant.db"))] + ([("postgres", pg.new())] if not pg.why else [])
-    procs += [(f"{kind}, the AI assistant as an admin", _run(kind, "assistant", url=url)) for kind, url in assistant_runs]
-    # 2a. meanwhile, a data folder filled on the files, and every answer kept
+    if "assistant" in parts:
+        procs += [(f"{kind}, the AI assistant as an admin", _run(kind, "assistant", url=url_for(kind, "assistant"))) for kind in kinds]
+    # 2a. meanwhile, a data folder filled on the files, and every answer kept (for the move into each database named)
+    targets = [kind for kind in kinds if kind != "files"] if "move" in parts else []
     folder = os.path.join(sp, "data")
     os.makedirs(folder)
-    built = _run("files", "build", data=folder, out=os.path.join(sp, "files.json"))
+    built = _run("files", "build", data=folder, out=os.path.join(sp, "files.json")) if targets else None
     results = {}
     for kind, p in procs:
         good, text = _finish(p, f"the checks on {kind}", show=True)
         results[kind] = good and "ALL OK" in text
         check(f"The checks on {kind}", results[kind])
+    if targets:
+        ok &= _move(check, pg, sp, sqlite_url, folder, built, targets)
+    elif "move" in parts:
+        print("The move from files into a database: not run (no database among the stores)")
+    # the data layer on its own
+    n_db = [0]
+
+    def fresh(kind):
+        n_db[0] += 1
+        return pg.new() if kind == "postgres" else sqlite_url(f"store{n_db[0]}.db")
+    if "layer" in parts:
+        store_checks(check, [(kind, url_for(kind, "store")) for kind in kinds if kind != "files"], fresh,
+                     pg.new() if "postgres" in kinds else None)
+    if os.environ.get("RIGHTPRICE_CHECK_KEEP") == "1":
+        print("Kept:", sp)
+    else:
+        shutil.rmtree(sp, ignore_errors=True)
+    print(f"\n({time.time() - t0:.0f} s; stores: {', '.join(kinds)}; parts: {', '.join(p for p in PARTS if p in parts)})")
+    print("ALL OK" if ok else "SOMETHING FAILED")
+    return 0 if ok else 1
+
+
+def _move(check, pg, sp, sqlite_url, folder, built, kinds):
+    """The move from files into each database named (2), and its guards (3). False if the files could not be filled."""
     good, _ = _finish(built, "a data folder filled on the files")
     check("A data folder filled through the app on the files", good)
     if not good:
-        print("ALL OK" if False else "SOMETHING FAILED")
-        return 1
+        return False
     before = _hashes(folder)
     with open(os.path.join(sp, "files.json"), encoding="utf8") as f:
         files_answers = json.load(f)
     # 2b. the same folder copied into each database at its first start, as the live app will do it
-    targets = [("sqlite", sqlite_url("moved.db"))] + ([("postgres", pg.new())] if not pg.why else [])
+    targets = [(kind, sqlite_url("moved.db") if kind == "sqlite" else pg.new()) for kind in kinds]
     # each database takes its own copy of the folder: the app leaves a note of the move in the folder and, by design, refuses
     # to copy the same folder into a second, empty database (the guard checked in store_checks). Run side by side on one
     # folder, the two moves passed only while both read the folder before either wrote its note; on GitHub's run of 5a4fdf6
@@ -5898,21 +5982,7 @@ def _parent(pg):
               r2["list"][0] == 503 and "Do not remove DATABASE_URL" in r2["store"]["advice"])
         r = [r, r2]
     check("A database that cannot be reached: the password is in no answer and no log line", secret not in json.dumps(r) and secret not in text)
-    # the data layer on its own
-    n_db = [0]
-
-    def fresh(kind):
-        n_db[0] += 1
-        return pg.new() if kind == "postgres" else sqlite_url(f"store{n_db[0]}.db")
-    store_checks(check, [("sqlite", sqlite_url("store.db"))] + ([("postgres", pg.new())] if not pg.why else []), fresh,
-                 None if pg.why else pg.new())
-    if os.environ.get("RIGHTPRICE_CHECK_KEEP") == "1":
-        print("Kept:", sp)
-    else:
-        shutil.rmtree(sp, ignore_errors=True)
-    print(f"\n({time.time() - t0:.0f} s; stores: {', '.join(k for k, _ in runs)})")
-    print("ALL OK" if ok else "SOMETHING FAILED")
-    return 0 if ok else 1
+    return True
 
 
 if __name__ == "__main__":
