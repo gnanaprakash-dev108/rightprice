@@ -481,7 +481,7 @@ def lines(c, fabric_ids, outliers=False):
         out += _dicts(c, "SELECT l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_m, l.price, l.supplier, l.fabric_id, "
                          "f.code AS fabric_code, l.mill_id, m.name AS mill, m.key AS mill_key "
                          "FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id JOIN mill m ON m.id = l.mill_id "
-                         f"WHERE l.removed_upload_id IS NULL AND {(_OUTLIER + " AND " + _BULK) if outliers else _NOT_OUTLIER} AND l.fabric_id IN {store._in(len(part))}", part)
+                         f"WHERE l.removed_upload_id IS NULL AND {(_OUTLIER + ' AND ' + _BULK) if outliers else _NOT_OUTLIER} AND l.fabric_id IN {store._in(len(part))}", part)
     out.sort(key=lambda r: (r["doc_date"], r["po_number"], r["item"]))
     return out
 
