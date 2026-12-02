@@ -4,6 +4,19 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026): freight rates by lane
+
+GP: prices paid (invoice prices) include freight and exclude GST; freight is a table by lane, not one number, in Rs a kg.
+`rules/freight.py`: a lane is the mill's factory (the purchase line's SAP supplier code; a factory location where one code
+serves several: `supplier_location` gives a code its default location) to the receiving plant (the line's SAP Plant, now
+kept on each line). Lookup for a line, the rate in force on its order date (latest valid_from on or before it): supplier code
+and location, plant → supplier code, plant → mill group, plant → none ("Freight not set: the difference includes freight").
+Rates are never overwritten. A fabric's freight a metre = rate x kg a metre (GSM x finished width in m / 1000, from its
+costing); a code's rate over its lines is metre-weighted, not set if any line has none. Lines bought per kg compare per kg.
+Page Prices > Freight rates (edit per row and the suppliers' locations: Admin and Rates editor, `do:edit_rates`; Excel
+template of every lane seen in the bulk purchases, filled and uploaded, each row checked: a number 0 or more, a lane of the
+purchases, a date; rejects listed). MCP: `freight_rates`, `set_freight_rate`, `set_supplier_location`.
+
 ## Stage 5 as built (27 Nov, branch claude/sleepy-dirac-dknzrp-stage5, pull request 27)
 
 GP's decision: purchase orders on the rates of their order month; quotes and Cost a fabric on today's rates; each costing

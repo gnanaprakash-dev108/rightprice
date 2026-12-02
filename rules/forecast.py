@@ -365,7 +365,8 @@ def _fabrics(payload):
     from rules import rightcost
     rows = rightcost.costs()["rows"]
     codes = {str(c).strip() for c in (payload.get("codes") or []) if str(c).strip()}
-    group = str(payload.get("group") or "").strip()
+    from rules import fab_groups
+    group = fab_groups.norm(payload.get("group")) if str(payload.get("group") or "").strip() else ""
     ids = {str(i) for i in payload.get("list_ids") or []}
     pick = [r for r in rows if (codes and str(r["code"]) in codes) or (group and r.get("fab_group") == group)
             or (ids and r["source"] == "Fabric list" and str(r.get("id")) in ids)]

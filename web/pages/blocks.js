@@ -11,12 +11,12 @@ window.RP_BLOCKS = (() => {
   const KEY = "rp-show-blocks";
   // the first part of the address -> the block that draws the page (docs/BLOCKS.md, "Pages and their blocks")
   const PAGES = {
-    dashboard: "FE-Dashboard", pilot: "FE-Dashboard",
-    rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", supplier: "FE-Suppliers",
+    dashboard: "FE-Dashboard",
+    rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", supplier: "FE-Suppliers", suppliers: "FE-Suppliers",
     yarn: "FE-Prices", cotton: "FE-Prices", fx: "FE-Prices", intake: "FE-Prices", rates: "FE-Prices", ratecard: "FE-Prices",
-    costsheets: "FE-Prices", settings: "FE-Prices", "cost-checks": "FE-Prices",
+    costsheets: "FE-Prices", settings: "FE-Prices", "cost-checks": "FE-Prices", freight: "FE-Prices",
     forecast: "FE-Forecast", budget: "FE-Forecast",
-    "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases", groups: "FE-Purchases", group: "FE-Purchases",
+    "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases", groups: "FE-Purchases", group: "FE-Purchases", samples: "FE-Purchases",
     "fab-library": "FE-FabLibrary", users: "FE-Users",
   };
   // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address

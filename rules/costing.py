@@ -142,7 +142,7 @@ def _placeholder_share(res):
     return amount / total
 
 
-def brief(res, m, quantity=None, notes=(), sel=None):
+def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     """What a buyer takes into the meeting for one fabric with a quote on it.
 
     The tool does not know the mill's break-up, so it cannot say where the quote differs. It can say
@@ -180,7 +180,10 @@ def brief(res, m, quantity=None, notes=(), sel=None):
 
     # the fit of this fabric type, in the dashboard's own figures (panel 1)
     cat, typ = None, None
-    ins = common._cache.get(common.PILOT + "#insights")
+    # the fit by fabric type (part F1, 1 Dec 2026: from every purchase costed, rules/brain.py); fit: the one to use (the
+    # brain's job passes the one it has just worked out), else the last run's
+    fit = dashboard.fit() if fit is False else fit
+    ins = (None, fit)
     if ins and ins[1]:
         weave = next((u["Choice"].split(" (")[0] for u in res["rates_used"] if u["Item"] == "Weaving"), None)
         cat = next((c for c in ins[1]["categories"] if c["route"] == route and c["weave"] == grp.get(weave)), None)
@@ -203,14 +206,14 @@ def brief(res, m, quantity=None, notes=(), sel=None):
         band_why = "5% either side of should-cost" + ("" if ins and ins[1] else " (there is no purchase history on this server to set it from)")
     else:
         when = (ins[1].get("period") or {}).get("label")         # what we usually pay: the last 12 months (GP, 28 Nov 2026)
-        fit = (f"half of the {cat['fabrics']} {typ} fabrics you bought{' in ' + when if when else ''} were priced between {cat['p25']:+.1f}% and "
+        fit_text = (f"half of the {cat['fabrics']} {typ} fabrics you bought{' in ' + when if when else ''} were priced between {cat['p25']:+.1f}% and "
                f"{cat['p75']:+.1f}% against should-cost (dashboard panel 1, middle half)").replace("-", "\u2212").replace("should\u2212cost", "should-cost")
         adjusted = (lo, hi) != (cat["p25"], cat["p75"])
-        band_why = fit + (f"; kept at least {BAND_MIN:.0f}% and at most {BAND_MAX:.0f}% either way, so here {lo:+.1f}% to {hi:+.1f}%".replace("-", "\u2212") if adjusted else "")
+        band_why = fit_text + (f"; kept at least {BAND_MIN:.0f}% and at most {BAND_MAX:.0f}% either way, so here {lo:+.1f}% to {hi:+.1f}%".replace("-", "\u2212") if adjusted else "")
 
     ro = res.get("rates_of") or {}
-    if ro.get("dated"):     # stage 5: the range is measured on today's rates; say so when this should-cost is not
-        band_why += (f". The range is measured on today's rates (the purchase orders on the rates in use); this should-cost "
+    if ro.get("dated") and cat is not None:     # stage 5; part F1: the range rests on every purchase, each on its order month's yarn rates
+        band_why += (f". The range is measured on every purchase costed on the yarn rates of its order month; this should-cost "
                      f"has its yarn on the dated rates of {ro['label']}")
     why_qty, qty_fix = quantity_check(res, sel, m, quantity, notes)
     qty_only = False
@@ -222,7 +225,7 @@ def brief(res, m, quantity=None, notes=(), sel=None):
                 if qty_fix["field"] == "Order size":
                     alt["Rate card quantity"] = rate_card.NO_QTY
                 # on the same month's rates as the costing itself (stage 5); none named: today's, as before
-                same = abs(masters.cost(alt, m, on=(res.get("rates_of") or {}).get("month"))["total_per_m"] - res["total_per_m"]) < 0.005
+                same = abs((cost or masters.cost)(alt, m, on=(res.get("rates_of") or {}).get("month"))["total_per_m"] - res["total_per_m"]) < 0.005
             except Exception:
                 same = False
         if not same:
@@ -333,7 +336,6 @@ def cost(sel: dict):
     '_rates_on' (optional, stage 5): a purchase order's month, sent by a purchase-order page, to cost the yarn on the
     dated rates of that month. Without it, today's rates (Cost a fabric and quotes, GP's decision of 27 Nov 2026).
     Either way the answer says which rates it is on ('rates_of')."""
-    dashboard._warm_pilot()
     sel = dict(sel)
     notes = sel.pop("_notes", None) or []
     on = sel.pop("_rates_on", None) or None

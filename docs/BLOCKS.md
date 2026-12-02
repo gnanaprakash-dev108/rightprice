@@ -128,23 +128,22 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 ### FE-Dashboard
 
-**Purpose:** Home: the Dashboard (what to look at first: money above the range, mills, alerts, negotiations won) and
-Pilot results.
+**Purpose:** Home: the Dashboard (general knowledge, part F1: what to look at first: money above the range, mills, alerts,
+negotiations won; the fit by fabric type on every purchase costed). Pilot results was retired on 1 Dec 2026 (part F1).
 
 **Files:**
 - `web/pages/dashboard.js`
 - `web/pages/dashboard.css`
-- `web/pages/pilot.js`
 
-**Requests:** calls `GET /api/insights`, `GET /api/suppliers`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`, `GET /api/pilot`.
+**Requests:** calls `GET /api/insights`, `GET /api/suppliers`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`.
 
 **Tables:** none.
 
 **Depends on:** FE-Kit, FE-Shell, BE-Dashboard, BE-Suppliers, BE-RightCost.
 
-**Checks:** check_browser 1 ("Dashboard opens", "Pilot results opens"), 2 ("Dashboard: a mill's name opens its supplier page", "Stage 2's own look stays on its pages ... Pilot results"), package_d, package_e.
+**Checks:** check_browser 1 ("Dashboard opens"), 2 ("Dashboard: a mill's name opens its supplier page"), package_d, package_e; check_server brain ("Part F1, the brain: the fit by fabric type").
 
-**Check tags:** check_server: rightcost, alerts, access; check_browser: 1, 2-supplier, 2-pilot, package_d
+**Check tags:** check_server: rightcost, alerts, brain, access; check_browser: 1, 2-supplier, 2-pilot, package_d
 
 ### FE-RightCost-List
 
@@ -168,12 +167,14 @@ compact rows, ticked, downloaded; status and remarks.
 
 ### FE-Suppliers
 
-**Purpose:** Right cost's Suppliers tab (one line a mill) and a supplier's page (one mill, for the meeting with it).
+**Purpose:** Purchases > Supplier (part F1, 1 Dec 2026: moved from Right cost's Suppliers tab): the supplier list (one line
+a mill, the server's figures) and a supplier's page (one mill, for the meeting with it: firm and unsure evidence, returns to
+the supplier, questions for the next meeting).
 
 **Files:**
 - `web/pages/rightcost-suppliers.js`
 
-**Requests:** calls `GET /api/supplier` (the tab's counts come from the rows of `GET /api/costs`; check_server compares them with `GET /api/suppliers`).
+**Requests:** calls `GET /api/suppliers` (the list), `GET /api/supplier` (a supplier's page).
 
 **Tables:** none.
 
@@ -181,7 +182,7 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d
 
 ### FE-Fabric-Page
 
@@ -284,6 +285,7 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 - `web/pages/yarn.js`
 - `web/pages/cotton.js`
 - `web/pages/fx.js`
+- `web/pages/freight.js` (Freight rates, part F1)
 - `web/pages/intake.js`
 - `web/pages/rates.js`
 - `web/pages/ratecard.js`
@@ -323,14 +325,15 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 
 ### FE-Purchases
 
-**Purpose:** the purchase history: Purchase files, Purchase lines, the list of Fab groups and a Fab group's page, and the
-price popup (price over time for a code) opened from anywhere.
+**Purpose:** the purchase history (the brain, part F1): Purchases' tabs Order (Purchase lines, Purchase files), Fabric (Fab
+library, Fab groups) and Supplier; the list of Fab groups (F0001 ...) and a Fab group's page, and the price popup (price over
+time for a code) opened from anywhere.
 
 **Files:**
 - `web/purchases.js`
 - `web/purchases.css`
 
-**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/load-shipped`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
 
 **Tables:** none.
 
@@ -338,7 +341,7 @@ price popup (price over time for a code) opened from anywhere.
 
 **Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d
 
 ### FE-FabLibrary
 
@@ -348,7 +351,7 @@ purchases; a new list uploaded.
 **Files:**
 - `web/library.js`
 
-**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`.
+**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
 
 **Tables:** none.
 
@@ -356,7 +359,7 @@ purchases; a new list uploaded.
 
 **Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"); check_server library_checks.
 
-**Check tags:** check_server: rightcost, library, access; check_browser: 1, 2-library
+**Check tags:** check_server: rightcost, library, brain, access; check_browser: 1, 2-library
 
 ### FE-Users
 
@@ -436,8 +439,9 @@ drafts, the bulk costing template.
 - `rules/dated.py`
 - `rules/costsheets.py`
 - `rules/fx.py`
+- `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 
-**Requests:** serves `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
+**Requests:** serves `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
 
 **Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate).
 
@@ -449,8 +453,8 @@ drafts, the bulk costing template.
 
 ### BE-RightCost
 
-**Purpose:** Right cost: every costing in one list with its verdict on today's rates and whether the tool is sure of it
-(the trust flag); the fabric list (quotes from Create cost, Bulk upload and mill sheets); quote alerts; the negotiation
+**Purpose:** Right cost: every costing in one list with its verdict and whether the tool is sure of it (the trust flag): the
+purchases as the brain costs them (part F1; Right cost's own page shows the fabric list until part F2), the fabric list (quotes from Create cost, Bulk upload and mill sheets); quote alerts; the negotiation
 tracker; each fabric's status and remarks.
 
 **Files:**
@@ -469,7 +473,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, assistant; check_browser: 2-create, 2-bulk, 2-prices, 2-packageb
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, assistant; check_browser: 2-create, 2-bulk, 2-prices, 2-packageb
 
 ### BE-Pack
 
@@ -490,13 +494,13 @@ tracker; each fabric's status and remarks.
 
 ### BE-Dashboard
 
-**Purpose:** the Dashboard's figures and insights, the rate tables shown read-only, cotton prices, the pilot results, and
-the fabric-type statistics (the range against should-cost) the verdicts rest on.
+**Purpose:** the Dashboard's figures and insights, the rate tables shown read-only, cotton prices, and the fabric-type
+statistics (the range against should-cost) the verdicts rest on, worked out from every purchase costed (part F1).
 
 **Files:**
 - `rules/dashboard.py`
 
-**Requests:** serves `GET /api/dashboard`, `GET /api/insights`, `GET /api/table/{sheet}`, `GET /api/cotton`, `GET /api/pilot`.
+**Requests:** serves `GET /api/dashboard`, `GET /api/insights`, `GET /api/table/{sheet}`, `GET /api/cotton`.
 
 **Tables:** none.
 
@@ -504,7 +508,7 @@ the fabric-type statistics (the range against should-cost) the verdicts rest on.
 
 **Checks:** check_server suite ("Dashboard insights from own data", "Tracker: the dashboard total", "Unknown table refused", "Read-only table refused"); check_browser 1 ("Dashboard opens").
 
-**Check tags:** check_server: smoke, saved, list, rates, stage2, period, assistant
+**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, assistant
 
 ### BE-Suppliers
 
@@ -525,28 +529,31 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, assistant; check_browser: 2-supplier, 2-packageb
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, assistant; check_browser: 2-supplier, 2-packageb
 
 ### BE-Purchases
 
-**Purpose:** the purchase history: purchase-order files read in the background, every order line, every mill, each
-fabric code with its PLM specification and the costing choices worked out from it (`pilot.py`: route, printing,
-order size), Purchase lines, order types.
+**Purpose:** the purchase history and the brain (part F1, GP 1 Dec 2026): purchase-order files read in the background (only
+the series 331/M33 bulk, 321/M70 sample, 930 return to supplier kept), every order line, every mill, each fabric code with
+its PLM specification and the costing choices worked out from it (`pilot.py`: route, printing, order size), every purchase
+costed once in the background and kept (`rules/brain.py`), Purchase lines, order types, the deletion of the series not kept
+(an admin's, after a dry run and an Excel backup), the purchase codes the Fab library lacks.
 
 **Files:**
 - `rules/purchases.py`
 - `rules/purchase_lines.py`
-- `pilot.py` (also the command-line pilot; `fabric_inputs`, `print_costing`, `PRINT_RULE`, `plm_numbers`, `order_size` are used at run time)
+- `rules/brain.py` (every purchase costed: the background job, its runs, what the pages read)
+- `pilot.py` (its command-line run retired with its files in part F1; `fabric_inputs`, `print_costing`, `PRINT_RULE`, `plm_numbers`, `order_size` are used at run time)
 
-**Requests:** serves `GET /api/purchases/status`, `GET /api/purchases/uploads`, `POST /api/purchases/upload`, `POST /api/purchases/load-shipped`, `POST /api/purchases/read-again`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`.
+**Requests:** serves `GET /api/purchases/status`, `GET /api/purchases/uploads`, `POST /api/purchases/upload`, `GET /api/purchases/costing`, `GET /api/purchases/purge`, `POST /api/purchases/purge`, `GET /api/purchases/purge/backup/{backup_id}`, `GET /api/purchases/plm-missing`, `POST /api/purchases/read-again`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`.
 
-**Tables:** DB-Purchases' (mill, mill_alias, fabric, upload, purchase_line, line_disagreement, order_type).
+**Tables:** DB-Purchases' (mill, mill_alias, fabric, upload, purchase_line, line_disagreement, order_type, purge_backup); DB-RightCost's po_cost, po_costing, po_costing_run (the brain's).
 
 **Depends on:** BE-FabGroups, BE-FabLibrary (PLM specifications), BE-Rates (fx, masters, yarn_seed), BE-RightCost, BE-Suppliers (`mills`), DB-Purchases, DB-Store.
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
 
 ### BE-FabGroups
 
@@ -565,7 +572,7 @@ and "Paid for similar cloth".
 
 **Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
 
-**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, assistant; check_browser: 2-packageb, 2-groups
+**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, assistant; check_browser: 2-packageb, 2-groups
 
 ### BE-FabLibrary
 
@@ -583,7 +590,7 @@ construction.
 
 **Checks:** check_server library_checks; check_browser 2 ("The Fab library:").
 
-**Check tags:** check_server: library, assistant; check_browser: setup, 2-library
+**Check tags:** check_server: library, brain, assistant; check_browser: setup, 2-library
 
 ### BE-Forecast
 
@@ -641,7 +648,7 @@ merges.
 
 **Checks:** check_server package_d_checks, package_b_checks ("the thresholds are settings"); check_browser package_d.
 
-**Check tags:** check_server: package_b_before, package_d, package_b_after, assistant; check_browser: 2-packageb, package_d
+**Check tags:** check_server: package_b_before, package_d, package_b_after, brain, assistant; check_browser: 2-packageb, package_d
 
 ### BE-Assistant
 
@@ -692,19 +699,21 @@ back to files, locks, and the store's own bookkeeping.
 ### DB-RightCost
 
 **Purpose:** the fabric list's quotes, negotiations and their steps, alerts marked seen, each fabric's status and
-remarks.
+remarks; the brain's costings (part F1: every purchase costed, kept).
 
 **Files:**
 - `db/001_files_moved_in.sql` (also creates DB-Rates' rate_version and cost_sheet_row and DB-Store's tables)
 - `db/009_item_status.sql`
+- `db/011_po_costing.sql` (the brain's costings: po_cost, po_costing, po_costing_run)
+- `data_po_costing.py` (their SQL)
 
-**Tables:** quote, negotiation, negotiation_step, alert_seen, item_status, item_status_change.
+**Tables:** quote, negotiation, negotiation_step, alert_seen, item_status, item_status_change, po_cost, po_costing, po_costing_run.
 
 **Depends on:** DB-Store.
 
 **Checks:** check_server layer and move parts; suite ("Tracker:", "Quote alerts:", "each fabric's status and remarks").
 
-**Check tags:** check_server: tracker, alerts, alerts_end, tracker_end, package_b_before, move, layer; a change here runs every check
+**Check tags:** check_server: tracker, alerts, alerts_end, tracker_end, package_b_before, brain, move, layer; a change here runs every check
 
 ### DB-Rates
 
@@ -712,9 +721,11 @@ remarks.
 
 **Files:**
 - `db/005_dated_rates.sql`
+- `db/013_freight_rates.sql` (freight rates by lane, the suppliers' factory locations; each purchase line's receiving plant, part F1)
 - `data_dated.py`
+- `data_freight.py`
 
-**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate.
+**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, freight_rate, supplier_location.
 
 **Depends on:** DB-Store.
 
@@ -729,15 +740,17 @@ remarks.
 **Files:**
 - `db/002_purchases_and_fab_groups.sql`
 - `db/007_every_po_line.sql` (also creates DB-Rates' fx_rate)
+- `db/012_purge_backup.sql` (the backup of the rows deleted for good, a .zip of CSV files, part F1)
+- `db/014_plants_read.sql` (when each upload was read for its lines' receiving plants, part F1 review)
 - `data_purchases.py`
 
-**Tables:** mill, mill_alias, fab_group, fabric, fabric_regroup, fab_group_change, upload, purchase_line, line_disagreement, order_type.
+**Tables:** mill, mill_alias, fab_group, fabric, fabric_regroup, fab_group_change, upload, purchase_line, line_disagreement, order_type, purge_backup.
 
 **Depends on:** DB-Store.
 
 **Checks:** check_server stage2_checks, every_line_checks, upgrade_checks, layer part.
 
-**Check tags:** check_server: stage2, period, every_line, every_line_extra, upgrade, move, layer; a change here runs every check
+**Check tags:** check_server: stage2, period, every_line, every_line_extra, upgrade, brain, move, layer; a change here runs every check
 
 ### DB-Library
 
@@ -800,7 +813,7 @@ remarks.
 
 **Checks:** check_server package_d_checks, package_b_checks.
 
-**Check tags:** check_server: package_b_before, package_d, move, layer; a change here runs every check
+**Check tags:** check_server: package_b_before, package_d, brain, move, layer; a change here runs every check
 
 ---
 
@@ -815,16 +828,13 @@ and with no `DATABASE_URL` reads and writes only `data/Rate_Master.xlsx`). The a
 
 **Files:**
 - `tools/build_masters.py` (never with `--force`)
-- `tools/calibrate.py` (writes the draft `pilot/Proposed_Rate_Changes.xlsx`)
-- `tools/calibrate_splits.py` (writes `pilot/Held_Back_Splits.xlsx`, not kept in the repository)
-- `tools/construction.py` (a construction's signature, for `calibrate_splits.py`)
-- `tools/apply_proposals.py` (calibration proposals stay drafts: not applied)
-- `tools/plm_extract.py` (needs GP's PLM fabric code list, not in the repository; writes `data/plm_specs_for_po.csv`)
 - `tools/refresh_groups.py` (needs GP's PLM master data, not in the repository)
 
 **Depends on:** BE-Rates, BE-Engine, BE-Purchases (`pilot`), BE-FabGroups (`grouping`).
 
-**Checks:** none of their own; check_server suite reads `tools/plm_extract.py`'s KEEP list against the Fab library's columns.
+**Checks:** none of their own. (The pilot's calibration scripts, `calibrate.py`, `calibrate_splits.py`, `construction.py`,
+`apply_proposals.py` and `plm_extract.py`, read the files retired in part F1 and were deleted with them on 2 Dec 2026; they are in
+git history.)
 
 **Check tags:** check_server: library; a change here runs every check
 
@@ -838,7 +848,7 @@ and with no `DATABASE_URL` reads and writes only `data/Rate_Master.xlsx`). The a
 - `check_browser.py`
 - `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
-- `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1)
+- `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
 - `.claude/skills/elephant-goldfish/SKILL.md` (the cold review, rule 7)
 
@@ -884,12 +894,8 @@ copies and the upload template were deleted (they stay in git history). `docs/IN
 
 **Files:**
 - `data/Rate_Master.xlsx` (the seed rate master: a database's first rate version, and the offline scripts' rate master)
-- `data/plm_specs_for_po.csv` (PLM specifications of the purchase-order codes: the Fab library before any list is uploaded; the pilot; check_browser)
-- `inputs/Fabric _ 3Months_4746.xlsx` (the purchase file that came with the code: the pilot's orders, "Load the shipped file", dated rates; check_server)
 - `inputs/Yarn_Inteliigence_Master.xlsx` (the market yarn history offered as dated yarn rates; `tools/build_masters.py`)
 - `inputs/public_sources/` (saved copies of the public price sources, read when a server cannot reach them: World Bank, WPI, Textile Commissioner, CAI)
-- `pilot/Pilot_Results.xlsx` (the pilot's 1,696 costed fabrics: Right cost's purchase-order rows, Pilot results, the Dashboard)
-- `pilot/Proposed_Rate_Changes.xlsx` (the calibration draft shown on Pilot results; never applied)
 
 **Check tags:** a change here runs every check
 
@@ -904,14 +910,14 @@ holds the same list).
 | Address | Page | Block |
 |---|---|---|
 | `#dashboard` | Dashboard | FE-Dashboard |
-| `#pilot` | Pilot results | FE-Dashboard |
 | `#rightcost` | Right cost (Items) | FE-RightCost-List |
-| `#rightcost` Suppliers tab | Right cost's Suppliers tab | FE-Suppliers |
+| `#suppliers` | Purchases > Supplier: the supplier list | FE-Suppliers |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
 | `#supplier/<a mill>` | a supplier's page | FE-Suppliers |
 | `#yarn` | Yarn prices | FE-Prices |
 | `#cotton` | Cotton prices | FE-Prices |
 | `#fx` | Exchange rates | FE-Prices |
+| `#freight` | Freight rates | FE-Prices |
 | `#intake` | Bring in prices | FE-Prices |
 | `#rates` | Rate tables | FE-Prices |
 | `#ratecard` | Mill rate card | FE-Prices |
@@ -923,6 +929,7 @@ holds the same list).
 | `#purchase-files` | Purchase files | FE-Purchases |
 | `#purchase-lines` | Purchase lines | FE-Purchases |
 | `#groups` | Fab groups | FE-Purchases |
+| `#samples` | Samples vs bulk | FE-Purchases |
 | `#group/<a Fab group>` | a Fab group's page | FE-Purchases |
 | `#fab-library` | Fab library | FE-FabLibrary |
 | `#users` | Users and roles | FE-Users |
@@ -948,6 +955,10 @@ holds the same list).
 | `db/008_yarn_forecast.sql` | yarn_point, yarn_series, yarn_fetch, yarn_forecast_run, yarn_setting, yarn_setting_log (DB-Forecast) |
 | `db/009_item_status.sql` | item_status, item_status_change (DB-RightCost) |
 | `db/010_app_settings.sql` | app_setting, app_setting_change (DB-Settings) |
+| `db/011_po_costing.sql` | po_cost, po_costing, po_costing_run (DB-RightCost) |
+| `db/012_purge_backup.sql` | purge_backup (DB-Purchases) |
+| `db/013_freight_rates.sql` | freight_rate, supplier_location (DB-Rates); purchase_line.plant (DB-Purchases) |
+| `db/014_plants_read.sql` | upload.plants_read (DB-Purchases) |
 
 ## Changes from the proposal
 

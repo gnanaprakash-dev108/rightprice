@@ -286,6 +286,28 @@ def tracked():
     return sorted(p for p in raw.split("\0") if p and os.path.exists(os.path.join(HERE, p)))
 
 
+def compile_problems(paths):
+    """Every Python file of the repository compiles on the Python the app runs on (3.11: CI and Azure; a newer one reads
+    f-strings 3.11 cannot, the CI run of e9c9ba9). Compiled here on this interpreter, and also on a 3.11 found as
+    RIGHTPRICE_PY311 or python3.11 on the PATH when this one is newer."""
+    import shutil
+    import subprocess
+    out = []
+    for p in paths:
+        try:
+            with open(os.path.join(HERE, p), encoding="utf8") as f:
+                compile(f.read(), p, "exec")
+        except SyntaxError as e:
+            out.append(f"{p} does not compile on Python {sys.version_info.major}.{sys.version_info.minor}: {e.msg} (line {e.lineno})")
+    py311 = os.environ.get("RIGHTPRICE_PY311") or shutil.which("python3.11")
+    if sys.version_info[:2] != (3, 11) and py311:
+        code = ("import sys\nbad = []\nfor p in sys.argv[1:]:\n    try:\n        compile(open(p, encoding='utf8').read(), p, 'exec')\n"
+                "    except SyntaxError as e:\n        bad.append(f'{p} does not compile on Python 3.11: {e.msg} (line {e.lineno})')\nprint('\\n'.join(bad))")
+        r = subprocess.run([py311, "-c", code, *[os.path.join(HERE, p) for p in paths]], capture_output=True, text=True)
+        out += [x.replace(HERE + os.sep, "") for x in r.stdout.splitlines() if x.strip()]
+    return out
+
+
 def main():
     with open(MAP, encoding="utf8") as f:
         mapped = blocks(f.read())
@@ -323,6 +345,7 @@ def main():
     if not table:
         problems.append("docs/BLOCKS.md has no table of pages and their blocks")
     problems += tag_problems(mapped)
+    problems += compile_problems(sorted(p for p in files if p.endswith(".py")))
     # each block's history is its note, docs/blocks/<NAME>.md (since 1 Dec 2026, blocks step 3)
     notes_dir = os.path.join(HERE, "docs", "blocks")
     note_files = {f[:-3] for f in os.listdir(notes_dir) if f.endswith(".md")} if os.path.isdir(notes_dir) else set()

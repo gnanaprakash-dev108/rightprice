@@ -1,5 +1,7 @@
-"""Right cost: every costing in one list, the purchase-order costings of the pilot and the fabric list, each with
-its verdict on today's rates."""
+"""Right cost: every costing in one list, each with its verdict: every purchase of the last 12 months (part F1, GP's
+decision of 1 Dec 2026: costed by the brain, rules/brain.py; before, the 1,696 fabrics of the first test) and the fabric
+list (quotes, on today's rates). Right cost's own page shows the fabric list (part F2 rebuilds it); the purchases' rows
+are read by the supplier pages, Purchases > Supplier, the Dashboard and a purchase's own page."""
 import io
 import hashlib
 import json
@@ -37,95 +39,6 @@ def _pilot_choices(r, patterns, contents):
     return {k: v for k, v in sel.items() if v not in (None, "")}
 
 
-_briefs = {"done": (None, None), "want": None, "running": False}     # done: (key, verdicts), replaced whole
-_briefs_lock = threading.Lock()
-RETRY_BRIEFS = (2, 120)         # seconds before a failed working-out is tried again: the first wait, doubled up to the second
-
-
-def _pilot_briefs(rows, key, start=True):
-    """The negotiation brief's verdict for every purchase-order costing, on the yarn rates of its order month (stage 5,
-    GP's decision of 27 Nov 2026: a dated rate where there is one, today's rate otherwise, said per yarn) and today's
-    other rates. About 12 ms a fabric, so it runs in the background and is kept until what it rests on changes (key).
-    None until worked out. start=False: only what is worked out already (rows being replaced are not worked out: on a
-    slow machine that delayed the verdicts of the new rows by a whole working-out, the CI run of 4e1f6f0)."""
-    done_key, data = _briefs["done"]
-    if done_key == key:
-        return data
-    if start:
-        with _briefs_lock:
-            _briefs["want"] = (rows, key)
-            if _briefs["running"]:
-                return None             # the one running takes this up when it ends
-            _briefs["running"] = True
-        try:
-            threading.Thread(target=store.in_own("verdicts", _work_briefs), daemon=True, name="rightprice-purchase-order-verdicts").start()
-        except Exception:
-            with _briefs_lock:
-                _briefs["running"] = False
-            raise
-    return None
-
-
-def _work_briefs():
-    """The verdicts worked out for the newest rows asked for, until they are; one that fails (the store busy or
-    unreachable) is logged and tried again after a wait."""
-    wait = RETRY_BRIEFS[0]
-    while True:
-        with _briefs_lock:
-            rows, key = _briefs["want"]
-            if _briefs["done"][0] == key:
-                _briefs["running"] = False
-                return
-        try:
-            _briefs["done"] = (key, _verdicts(rows))
-            wait = RETRY_BRIEFS[0]
-        except Exception:
-            print(f"RightPrice: the verdicts of Right cost's purchase orders could not be worked out; tried again in {wait} s:\n"
-                  + traceback.format_exc(limit=8), file=sys.stderr, flush=True)
-            time.sleep(wait)
-            wait = min(wait * 2, RETRY_BRIEFS[1])
-
-
-_costed = {"hit": (None, None, {})}     # (the rate master, the dated rates, {(choices, order month): costing}) of the last one
-
-
-def _verdicts(rows):
-    """Every row's verdict. A row costed on the same choices in the same order month, on the same rates and dated rates,
-    as at the last working-out keeps that costing (the costing is nearly all of the time: 1,696 of them took minutes on a
-    slow machine, the stage 4 run of 28 Nov); its verdict is worked out again, as the usual ranges may have moved."""
-    m, out = common.get_masters(), {}
-    rk = common.rates_key()          # stage 6: today's yarn rates follow the Settings' scope too, not only the rate master
-    months, table = dated.order_months(), data_dated.table()
-    last_m, last_table, last = _costed["hit"]
-    last = last if isinstance(last_m, tuple) and last_m[0] is m and last_m[1] == rk and last_table == table else {}
-    now, give_way = {}, common.GiveWay()
-    for r in rows:
-        give_way()
-        om = months.get(str(r["code"]))
-        try:
-            on = (json.dumps(r["choices"], sort_keys=True, default=str), om["month"] if om else None)
-            res = now.get(on) or last.get(on) or masters.cost(r["choices"], m, on=on[1], dated=table)
-            now[on] = res
-            b = costing.brief(res, m, r["metres"], (), r["choices"])
-            # the figures the row shows follow this costing, worked out as the pilot works them (masters.cost_many,
-            # pilot.py): on the yarn rates of the order month (stage 5) and today's other rates, so a row, its verdict
-            # and the price popup always agree (stage 2)
-            v = {"should": round(res["total_per_m"], 2), "per_kg": round(res["per_kg"], 1), "gsm": round(res["gsm"], 1),
-                 "buckets": {x["name"]: round(x["amount"], 2) for x in res["buckets"]},
-                 "placeholders": ", ".join(res["placeholders"]) or None,
-                 "gap": None if res["gap"] is None else round(res["gap"], 2),
-                 "gap_pct": None if res["gap_pct"] is None else round(res["gap_pct"] * 100, 1),
-                 "dated": bool((res.get("rates_of") or {}).get("dated")), "rates": dated.po_rates(r["code"], months, res)}
-            if b is not None:
-                v.update(stance=b["stance"], implausible=b["implausible"], lo=b["band"]["lo"] * 100, hi=b["band"]["hi"] * 100,
-                         weak=b["weak"], ask_first=b["ask_first"])
-            out[r["code"]] = v
-        except Exception as e:      # a costing that no longer works on today's rates
-            out[r["code"]] = {"stance": "error", "weak": [str(e)]}
-    _costed["hit"] = ((m, rk), table, now)
-    return out
-
-
 # the words of the negotiation brief, so a row reads the same in Right cost, the list and the pack
 STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask break-up", "error": "Not costed"}
 
@@ -141,13 +54,14 @@ STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask bre
 # - few purchases behind a large gap (GP's choice "Over 30%, under 3 buys"): the price more than trust_gap_pct (30%) above
 #   should-cost, and its Fab group with fewer than trust_gap_purchases (3) purchases in the last 12 months, so nothing but
 #   the costing says the price is wrong (Rajapalayam's 2/80s and 2/100s, +107% to +150%, on one or two purchases each).
-NO_TRUST = ("No price", "Not costed", "Working it out")
+NOT_RELIABLE = "Not reliable (data conflict)"
+NO_TRUST = ("No price", "Not costed", "Working it out", NOT_RELIABLE)
 
 
 def _why_short(w):
     w = str(w)
     if "placeholder rates" in w:
-        return "placeholder rates"
+        return "rates not confirmed yet"          # a placeholder rate, in a buyer's words (recheck 2)
     if "too few purchases" in w:
         return "too few purchases of this fabric type"
     if "within 10%" in w:
@@ -207,7 +121,7 @@ def trust(r, group=None, cfg=None):
         long_.append("The price is more than 30% below should-cost: almost always a different cloth, a typing slip or a price per "
                      "something other than a metre")
     if r.get("ask_first"):
-        short.append("a placeholder could change the advice")
+        short.append("an unconfirmed rate could change the advice")
         long_.append("A placeholder rate is used and the price is close to the edge of the range against should-cost: if the "
                      "placeholder were off by half the advice could change, so ask the mill for its charge first")
     if printed_unpriced(r):
@@ -219,13 +133,18 @@ def trust(r, group=None, cfg=None):
         long_.append(f"Its pattern or description says print ({r.get('pattern') or 'see the description'}), but it is costed on the "
                      f"{r.get('route') or 'its'} route with no printing step (no Printed route, no print method): the should-cost leaves "
                      "the printing out, so the gap is no case for a lower price until the printing is costed." + why_not)
+    note = str(r.get("route_note") or "")
+    if note:            # costed on another route than its dye method says (its pattern says print): the data conflicts (recheck 2)
+        short.append("the data conflicts: its dye route and its pattern disagree")
+        long_.append(f"{note} The Fab library's dye method and pattern disagree, so its should-cost is not to be relied on: it stays out "
+                     "of every firm figure until the Fab library is corrected")
     clash = pattern_clash(r)
     if clash:
         short.append(f"the fabric's pattern fields disagree ({clash[0]} vs {clash[1]})")
         long_.append(f"Its PLM pattern is {clash[1]}, which is not on the tool's list of patterns, so it is costed as {clash[0]} (the "
                      f"weaving rate's allowance for a {clash[0].lower()} pattern): the costing may miss what the pattern costs, so check it "
                      "before pushing")
-    should = r["should"]
+    should = r["should"] + (r.get("freight") or 0.0)         # a price paid is set against should-cost + freight (GP, 1 Dec 2026)
     far, orders = cfg["trust_group_far"], cfg["trust_group_orders"]
     if group and group.get("orders", 0) >= orders and should and group["low"] >= far * should:
         short.append("its Fab group always paid far more")
@@ -253,14 +172,6 @@ def firm(r):
     return (r.get("trust") or {}).get("level") == "firm"
 
 
-def _rows_fresh(pkey):
-    """purchases.rows_up_to_date on what is held now, not on the versions kept at the answer's start (store.same_versions):
-    on those, rows on rates changed meanwhile passed for up to date, and a verdict pass was started on the old rates."""
-    from rules import purchases
-    with store.same_versions(False):
-        return purchases.rows_up_to_date(pkey)
-
-
 def costs():
     """Right cost (_costs), each kind's version read once for the whole answer (store.same_versions)."""
     with store.same_versions():
@@ -268,96 +179,19 @@ def costs():
 
 
 def _costs():
-    """Right cost: every purchase-order fabric of the pilot (1,696), costed on the rates in use (the order month's dated yarn
-    rate where there is one) and worked out again at every rate edit or applied cost-sheet draft (GP, 28 Nov 2026), plus the rows of the fabric list,
-    each with what the list page shows and the choices to open it in Cost a fabric. Read-only."""
+    """Right cost: every fabric code bought in the last 12 months, as the brain costed it (rules/brain.py: on the yarn rates
+    of its order month, worked out again in the background after every change of purchases, rates or settings), plus the
+    rows of the fabric list, each with what the list page shows and the choices to open it in Create cost. Read-only."""
     m = common.get_masters()
     L = masters.lists(m)
-    dashboard._warm_pilot()
-    ins = common._cache.get(common.PILOT + "#insights")
-    cats = {(c["route"], c["weave"]): c for c in (ins[1]["categories"] if ins and ins[1] else [])}
-    from rules import fab_groups, purchases     # stage 2: Fab groups; the purchase-order rows worked out again, ZLOI left out
-    gkey = fab_groups.version()
-    pkey, pilot_rows = purchases.pilot_rows()
-    dv = data_dated.version()           # stage 5: the purchase orders' verdicts follow the dated yarn rates too
-    from rules import app_settings      # the trust flag's thresholds (settings, GP 30 Nov 2026)
+    from rules import app_settings, brain, fab_groups      # the trust flag's thresholds (settings, GP 30 Nov 2026)
     cfg = app_settings.values()
-    memo = (common._state_key(), dv, _briefs["done"][0], _briefs["running"], gkey, pkey, purchases.rows_failing(), tuple(sorted(cfg.items())))
-    hit = _costs_memo["val"]
-    # kept while nothing it rests on changes; one not ready yet too, while its rows are as up to date as they were (a page
-    # asking every half second while the verdicts are worked out otherwise works it all out each time, and on a slow
-    # machine leaves the background work little time: the CI run of 4e1f6f0)
-    if _costs_memo["key"] == memo and (hit["ready"] or hit["updating"] == (not _rows_fresh(pkey))):
-        # rows up to date and no verdicts yet: their working-out is asked for again, so one is always going (an answer kept
-        # "not ready, not updating" with none asked for stayed so: the stage 4 run of fed6d2f); done meanwhile: worked out
-        if hit["ready"] or hit["updating"] or not _costs_memo["ask"] or _pilot_briefs(*_costs_memo["ask"]) is None:
-            return hit
-    out = []
-    pm_rate = m["Print_Methods"].set_index("Print method")["Rs per metre"]
-    def print_line(ch):
-        """A print method's charge per metre, for the Costing tab's own "Printing (Rotary)" line (the cold review of 9aa559a)."""
-        meth = (ch or {}).get("Print method")
-        if not meth or meth == L["Print method"][0] or meth not in pm_rate.index:
-            return None
-        return {"label": f"Printing ({meth})", "amount": float(pm_rate[meth])}
-    if os.path.exists(common.PILOT):
-        for r in pilot_rows:
-            gap = r["PO above should-cost %"]
-            cat = cats.get((r["Route"], r["Weave group"]))
-            hi = costing.BAND_MIN if cat is None else min(costing.BAND_MAX, max(costing.BAND_MIN, cat["p75"]))
-            lo = -costing.BAND_MIN if cat is None else max(-costing.BAND_MAX, min(-costing.BAND_MIN, cat["p25"]))
-            band = None             # set below from the brief, once it has been worked out
-            out.append({
-                "source": "Purchase orders", "code": r["Fabric code"], "description": r["Description"],
-                "supplier": re.sub(r"^\d+\s+", "", str(r["Supplier"] or "")).title(), "route": r["Route"], "weave": r["Weave"],
-                "weave_group": r["Weave group"], "finish": r["Finish"], "pattern": r["PLM pattern"], "warp": r["Warp yarn"], "weft": r["Weft yarn"],
-                "epi": r["EPI"], "ppi": r["PPI"], "width": r["Finished width (in)"], "gsm": r["GSM"],
-                "should": r["Should-cost Rs/m"], "per_kg": r["Should-cost Rs/kg"], "price": r["PO price Rs/m"],
-                "gap": r["PO minus should-cost Rs/m"], "gap_pct": gap, "metres": r["PO metres"], "po_lines": r["PO lines"],
-                "excess": r["Excess Rs"], "order_size": r["Order size"], "qty_band": r["Rate card quantity"],
-                "placeholders": r["Placeholder rates used"], "held_back": bool(r["Held back"]), "band": band,
-                "range": [lo, hi], "buckets": {b: r.get(f"{b} Rs/m") for b in dashboard.BUCKETS},
-                # the choices the price popup costs too (stage 2): the purchase history's, from the code's PLM specification
-                "choices": r["Costing choices"] if "Costing choices" in r else _pilot_choices(r, L["Pattern"], list(yarn_seed.CONTENTS)),
-                "outliers": r["Outliers (ZLOI)"], "worked_out_again": r["Worked out again"],
-                # GP, 30 Nov 2026: a print pattern on a Piece Dyed or Yarn Dyed fabric is costed with printing; why, on the row
-                "route_note": r.get("Route note"), "pattern_costed": r.get("Pattern costed"),
-                "print_line": print_line(r["Costing choices"] if "Costing choices" in r else None)})
-    version = common.rates_key()
-    po_rows = [r for r in out if r["source"] == "Purchase orders"]
-    # the verdicts rest on each row's choices and metres (and the rates): rows served while new ones are worked out
-    # (purchases.pilot_rows) with the same choices need no second round
-    basis = hashlib.sha256(json.dumps([(r["code"], r["choices"], r["metres"]) for r in po_rows], sort_keys=True, default=str).encode()).hexdigest()
-    # rows being replaced (worked out again in the background) get no verdicts worked out of their own, unless their pass
-    # keeps failing: those of the new rows follow at once
-    start = _rows_fresh(pkey) or purchases.rows_failing()
-    bkey = (version, dv, len(out), bool(cats), basis, ins[0] if ins else None)
-    verdicts = _pilot_briefs(po_rows, bkey, start) if out else {}
-    for r in out:
-        v = (verdicts or {}).get(r["code"])
-        r["rates"] = None           # the rates the costing is on: the order month's (worked out with the verdict)
-        r["why_unsure"] = None      # set with the verdict (none on a row with no price: there is nothing to judge)
-        if v and "should" in v:
-            r["rates"] = v["rates"]
-            if r["should"] is not None and (v["dated"] or abs(v["should"] - r["should"]) >= 0.005):
-                # the figures follow the costing the verdict rests on: a dated yarn rate of the order month (stage 5), or a
-                # rate changed since the pilot (stage 2); the placeholder column too (a dated rate with no source is one)
-                r.update(should=v["should"], per_kg=v["per_kg"], gsm=v["gsm"], buckets={b: v["buckets"].get(b) for b in dashboard.BUCKETS},
-                         placeholders=v["placeholders"])
-                if r["price"] is not None:
-                    gap = v["gap"] if v["gap"] is not None else round(r["price"] - v["should"], 2)
-                    r.update(gap=gap, gap_pct=v["gap_pct"] if v["gap_pct"] is not None else round((r["price"] / v["should"] - 1) * 100, 1),
-                             excess=None if not r["metres"] else gap * r["metres"])
-        if r["price"] is None:
-            r["band"] = "No price"          # stage 2: bought only on ZLOI lines, left out of every figure
-        elif v and "stance" in v:
-            r["band"] = "Check quote" if v.get("implausible") else STANCE_BAND[v["stance"]]
-            r["why_unsure"] = v["weak"]
-            r["ask_first"] = bool(v.get("ask_first"))
-            if "lo" in v:
-                r["range"] = [v["lo"], v["hi"]]
-        elif verdicts is None:
-            r["band"] = "Working it out"
+    bkey, codes, costs_ = brain.held()
+    busy = brain.busy()
+    memo = (common._state_key(), bkey, fab_groups.version(), fab_groups.default_period(), tuple(sorted(cfg.items())), busy)
+    if _costs_memo["key"] == memo:
+        return _costs_memo["val"]
+    out = po_rows(codes, costs_, m, L)
     listed = fabric_list.list_view({})["rows"]
     for i in listed:
         b, inp = i["brief"], i["inputs"] or {}
@@ -411,14 +245,108 @@ def _costs():
     paid = fab_groups.prices_in_period()
     for r in out:           # is the tool sure of the verdict? (the row's badge; unsure rows are ranked apart)
         r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None, cfg)
-    fresh = _rows_fresh(pkey)       # the purchase-order rows are worked out again in the background after a change
-    val = {"rows": out, "ready": verdicts is not None and fresh, "updating": not fresh, "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
-                                    "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}
-    if verdicts is None and fresh and _pilot_briefs(po_rows, bkey) is not None:
-        _costs_memo.update(key=None, val=None, ask=None)     # the rows were found up to date only now, and the verdicts done
-        return val
-    _costs_memo.update(key=memo, val=val, ask=(po_rows, bkey) if out else None)    # the key as it was before: anything that moved meanwhile is worked out again
+    val = {"rows": out, "ready": not busy, "updating": busy,
+           "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
+                      "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}
+    _costs_memo.update(key=memo, val=val)
     return val
+
+
+def key_of(r):
+    """A row's key, as the pages write it (web/shell-base.js keyOf): its source and its id or code."""
+    return f"{r['source']}|{r.get('id') or r['code']}"
+
+
+def costs_view(source=None, key=None):
+    """/api/costs. Right cost's own page reads the fabric list (part F1: the purchases are read on Purchases and the
+    supplier pages; part F2 rebuilds this page); source "*": every row; "Purchase orders": the purchases; key: one row
+    (a purchase's own page, #item/Purchase orders|<code>)."""
+    d = costs()
+    if key:
+        rows = [r for r in d["rows"] if key_of(r) == key]
+    elif source in ("*", "all"):
+        rows = d["rows"]
+    else:
+        rows = [r for r in d["rows"] if r["source"] == (source or "Fabric list")]
+    return dict(d, rows=rows)
+
+
+def po_rows(codes, costs_, m, L):
+    """The purchases' rows, from the brain's costings (rules/brain.py): each fabric code bought in the last 12 months with
+    its price paid (the value of its lines that count over their metres), its should-cost on the yarn rates of its order
+    month, and the verdict worked out with them."""
+    from rules import brain
+    group_of = dict(zip(m["Weaves"]["Weave"], m["Weaves"]["Weave group"]))
+    pm_rate = m["Print_Methods"].set_index("Print method")["Rs per metre"]
+
+    def print_line(ch):
+        """A print method's charge per metre, for the Costing tab's own "Printing (Rotary)" line (the cold review of 9aa559a)."""
+        meth = (ch or {}).get("Print method")
+        if not meth or meth == L["Print method"][0] or meth not in pm_rate.index:
+            return None
+        return {"label": f"Printing ({meth})", "amount": float(pm_rate[meth])}
+    zl = brain.zloi()
+    from rules import app_settings      # GP, 1 Dec 2026: a price paid includes freight: set against should-cost + its lanes' freight
+    out = []
+    for code, x in codes.items():
+        cs = costs_.get(x["basis"]) if x["basis"] else None
+        sh, ch, ext = (cs or {}).get("shown"), (cs or {}).get("choices") or {}, x["extra"] or {}
+        sup = brain.mill_name(x["supplier"])
+        price, metres = x["price"], x["metres"]
+        sel = None
+        if ch:
+            sel = dict(ch, **{"Fabric code": code, "Description": x["description"], "Supplier": x["supplier"] or sup})
+            if metres:
+                sel["Order quantity (m)"] = metres
+            if price is not None:
+                sel["Quoted price (Rs/m)"] = price
+        spec = ext.get("spec_columns") or {}
+        pick = lambda k, sk=None: ch.get(k) if ch else spec.get(sk or k)
+        om = ext.get("om")
+        r = {"source": "Purchase orders", "code": code, "description": x["description"], "supplier": sup,
+             "route": pick("Route"), "weave": pick("Weave"), "weave_group": group_of.get(ch.get("Weave")) if ch else spec.get("Weave group"),
+             "finish": pick("Finish"), "pattern": ext.get("plm_pattern") or ch.get("Pattern"),
+             "warp": pick("Warp yarn"), "weft": pick("Weft yarn"), "epi": pick("EPI"), "ppi": pick("PPI"),
+             "width": pick("Finished width (in)"), "gsm": sh["gsm"] if sh else None, "should": sh["should"] if sh else None,
+             "per_kg": sh["per_kg"] if sh else None, "price": price, "gap": None, "gap_pct": None, "metres": metres or None,
+             "po_lines": x["po_lines"], "excess": None, "order_size": ch.get("Order size"), "qty_band": ch.get("Rate card quantity"),
+             "placeholders": (", ".join(sh["placeholders"]) or None) if sh else None, "held_back": None, "band": None,
+             "range": None, "buckets": {b: (sh["buckets"].get(b) if sh else None) for b in dashboard.BUCKETS},
+             "choices": sel, "outliers": zl.get(code, []), "worked_out_again": None,
+             # GP, 30 Nov 2026: a print pattern on a Piece Dyed or Yarn Dyed fabric is costed with printing; why, on the row
+             "route_note": ext.get("route_note"), "pattern_costed": ch.get("Pattern"), "print_line": print_line(ch),
+             "rates": dated.po_rates(code, {code: om} if om else {}, {"rates_of": sh.get("rates_of")} if sh and om else {}),
+             "why_unsure": None, "ask_first": False}
+        fk = ext.get("freight_kg")          # a rate of 0 is a rate (that lane's freight is nothing), not "not set"
+        fl = app_settings.freight_line((sh.get("kg_per_m") or 0.0) if sh else None, fk, ext.get("freight_from"))
+        r["freight"], r["freight_line"], r["freight_set"] = (fl["amount"] if fl else 0.0), fl, fk is not None
+        if sh is not None and price is not None:
+            delivered = round(sh["should"] + r["freight"], 2)
+            gap = round(price - delivered, 2)
+            r.update(gap=gap, gap_pct=round((price / delivered - 1) * 100, 1) if delivered else None,
+                     excess=None if not metres else gap * metres)
+        v = x["verdict"]
+        if price is None:
+            r["band"] = "No price"
+        elif sh is None:
+            why = x["problems"] or ([f"not costed on today's rates: {cs['error']}"] if cs and cs.get("error") else ["not costed"])
+            r["band"], r["worked_out_again"] = "Not costed", "not costed now: " + "; ".join(why)
+        elif v and "stance" in v:
+            r["band"] = "Check quote" if v.get("implausible") else STANCE_BAND[v["stance"]]
+            r["why_unsure"] = v.get("weak")
+            r["ask_first"] = bool(v.get("ask_first"))
+            if "lo" in v:
+                r["range"] = [v["lo"], v["hi"]]
+        else:
+            r["band"] = "Working it out"
+        if r["route_note"] and sh is not None:
+            # costed on another route than its dye method (its pattern says print): no should-cost or gap leaves the server for
+            # it, to any page, download or tool (recheck 4); what it is and why, said instead
+            r.update(should=None, per_kg=None, gap=None, gap_pct=None, excess=None, range=None, freight=0.0, freight_line=None,
+                     buckets={b: None for b in r["buckets"]}, band=NOT_RELIABLE, why_unsure=None, ask_first=False,
+                     worked_out_again=NOT_RELIABLE + ": " + r["route_note"])
+        out.append(r)
+    return out
 
 
 def costs_download(payload: dict = None):
@@ -427,7 +355,7 @@ def costs_download(payload: dict = None):
     rows = [dict(r) for r in costs()["rows"]]
     src, order, extra = payload.get("source"), payload.get("keys") or [], payload.get("extra") or {}
     key = lambda r: f"{r['source']}|{r.get('id') or r['code']}"
-    if order:           # the rows asked for, in the order the page shows them
+    if "keys" in payload:           # the rows asked for, in the order the page shows them (none asked: none, not every purchase)
         at = {key(r): r for r in rows}
         pick = [at[k] for k in order if k in at]
     else:

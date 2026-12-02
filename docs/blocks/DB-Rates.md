@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+`db/013_freight_rates.sql` (`data_freight.py`): `freight_rate` (mill group, supplier code, location, plant, Rs a kg,
+valid_from, note, who, when; never overwritten), `supplier_location`, the store kind `freight`, and `purchase_line.plant`
+(each line's receiving plant, read from the upload's file: at each upload, and once at start for lines read before).
+
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
 ## Also in other notes and the history

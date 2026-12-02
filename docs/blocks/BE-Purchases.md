@@ -4,6 +4,47 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+GP: Purchases, Prices and Rates are the brain (real data and what is learned from it); Right cost becomes a calculator (part
+F2); the Home dashboard is general knowledge. Then, the same evening: only the purchase-order series 331/M33 (bulk) and 321/M70
+(sample) are kept, then also 930 (return to supplier); the others are deleted for good by an admin after a dry run and an Excel
+backup; prices paid include freight and exclude GST (freight by lane in Rs a kg: BE-Rates); samples against bulk shown apart
+(Purchases > Samples vs bulk); the purchase codes the Fab library lacks as an Excel.
+- **Every purchase costed** (`rules/brain.py`, tables in DB-RightCost `db/011_po_costing.sql`): every fabric code with a line
+  that counts (bulk series, domestic, per metre, priced, live; ZLOI, samples, returns, imports and per-kg apart) is costed
+  once on the yarn rates of its order month, from its choices (Fab library spec, `pilot.py` rules incl. printing). Codes of one
+  construction on one month share one costing (`po_cost`, keyed by a SHA-256 of choices, month, the rate master's costing
+  sheets and today's yarn prices, and that month's dated yarn rates). A background job on its own connection
+  (`store.in_own("brain", ...)`) costs what is not held, writes a few hundred per transaction with its progress
+  (`po_costing_run`), works out the fit by fabric type (`dashboard.fit_stats`) and the verdicts (`costing.brief`, given the
+  new fit and a memo for its other-quantity costing), then moves the version once. It starts at start-up (carrying on where a
+  restart left it) and DEBOUNCE (5 s) after any change of the purchases, rates, dated rates, lists, settings (freight) or the
+  12 months; a watch looks every 20 s. Price paid and verdicts rest on the last 12 months; a code bought only before has a row
+  with no price. Purchase files shows the job's progress; `GET /api/purchases/costing`, MCP `purchase_costing_status`.
+- **Series** (`purchases.series_of`): 331/M33 Bulk, 321/M70 Sample, 930 Return to supplier; the order type comes from the series,
+  not the SAP type; rows of other series are skipped and counted on the upload's report (`series_skipped`). Only bulk lines
+  count in prices (`data_purchases._NOT_OUTLIER`). The mill is the "Name of Supplier" column's name part (one mill however
+  many vendor numbers: RSWM's two are one mill, as before; the "F011 ..." plants came from stock transfers).
+- **Deleting the other series** (`purchases.purge_plan` / `purge_other_series`, `GET|POST /api/purchases/purge`, MCP
+  `purge_other_series_dry_run` / `purge_other_series`): the dry run counts lines per series and per table (lines,
+  disagreements, mills and their spellings no kept line names, fabric codes bought only on them); with `confirm: "DELETE"` the
+  lines go into an Excel backup kept in `purge_backup` (`db/012`, download `/api/purchases/purge/backup/<id>`) and are deleted
+  in the same transaction. Never at start. On GP's data: 62,797 lines (530: 32,672; 570: 12,634; 371: 12,288; 590: 5,101;
+  441: 42; 311: 39; 501, 800, 511, 604, 486: 21), 19 mills (the plants), 9,089 fabric codes bought only on them; 18 s.
+- **Codes to complete** (`purchases.plm_missing`, `GET /api/purchases/plm-missing`, on Fab library): codes bought or sampled
+  not in the Fab library, incomplete (which fields), not woven, or not costed and why.
+- **Retired:** the 1,696 pilot rows as a data source (`pilot_rows`, `bought_lines`, the shipped file and "Load the shipped
+  file", `data/plm_specs_for_po.csv` as a fallback: the Fab library is the only source of specifications). `pilot.py`'s
+  command line and tools/calibrate*.py need the retired files from git history.
+- **On GP's data** (a copy of his files loaded with main's upload tools): 10,828 codes, 1,923 constructions, 4,696 codes costed
+  (the rest not 100% cotton (4,600+), no width (216), EPI/PPI missing, knits, counts not in the yarn master); the full run
+  51 s here (4 CPUs; one used), a change of purchases 1 s; on the same 1,513 codes the pilot had priced, the should-costs and
+  prices are equal to main's to the paisa. The fit's median gap moves from −1.4% (1,513 fabrics) to −10.4% (4,577): the year's
+  other purchases were paid 15.6% below should-cost at the median.
+- Checks: check_server `brain` part (new), stage 2 and the purchase parts on `checks/fixtures/made_up.py`; check_browser on
+  the same data.
+
 ## Print patterns costed with printing (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-print; GP's decisions)
 
 GP, 30 Nov 2026, on package B's "printed cloth costed without printing": **"Cost them as Printed"**; then, on the Yarn Dyed

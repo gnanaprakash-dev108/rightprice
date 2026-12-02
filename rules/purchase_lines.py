@@ -63,7 +63,8 @@ def _where(f, types):
     if g:
         sql.append("l.fabric_id IN (SELECT f.id FROM fabric f JOIN fab_group fg ON fg.id = f.fab_group_id WHERE lower(fg.code) = %s OR fg.merged_into IN "
                    "(SELECT id FROM fab_group WHERE lower(code) = %s))")
-        args += [g.lower(), g.lower()]
+        g = (dp.stored_code(g) or g).lower()           # F0001 as shown, or the old Fab-0001: the stored code
+        args += [g, g]
     code = str(f.get("code") or "").strip()
     if code:
         sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE code = %s OR code = %s)")
