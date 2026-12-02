@@ -533,7 +533,7 @@ def benchmark(mills_, by_mill):
             continue
         x["saving"] = round(sum(max(0.0, round(float(r["price"]), 2) - b["median"]) * float(r["qty_m"]) for r in by_mill.get(x["key"], [])), 0)
         total += x["saving"]
-    return {"mill": b["name"], "key": b["key"], "median": b["median"], "orders": b["orders"], "metres": b["metres"],
+    return {"mill": b["name"], "key": b["key"], "median": b["median"], "should": b.get("should"), "orders": b["orders"], "metres": b["metres"],
             "min_orders": BENCH_ORDERS, "saving": round(total, 0), "others": len(bought) - 1, "caveat": BENCH_CAVEAT,
             "why": None if len(bought) > 1 else "only one mill was bought from in the period: there is no other mill to set against it"}
 
@@ -761,12 +761,17 @@ def history(got, p=None):
     rng = price_range([(r["price"], r["po_number"]) for r in lines])
     sh = shoulds(fabs, every)
     costed = sorted(v for v, _, _ in sh.values() if v is not None)
-    weighted = weighted_should(sh, lines or every)
+    # round 7: every figure set against a mill or the group rests on the reliable codes only (a code costed on another route
+    # than its own dye method sends no should-cost anywhere); the conflict rule still counts every costed code
+    ok = {code: v for code, v in sh.items() if v[0] is not None and not (fabs.get(code) and route_note(fabs[code]))}
+    costed_ok = sorted(v for v, _, _ in ok.values())
+    weighted = weighted_should(ok, lines or every)
     # the group's dye route and how most of its codes were costed disagree (a pattern that says print on a Piece Dyed or Yarn
     # Dyed group): its should-cost is not to be relied on, anywhere (the recheck of 2 Dec 2026, one rule for every route)
     clash = sum(1 for code, f in fabs.items() if sh[code][0] is not None and route_note(f))
     unreliable = clash > 0 and clash * 2 >= len(costed)
     bucket_of, bars = classify(lines, rng, sh, fabs)          # one classifier for every sentence and table (recheck 3)
+    top_only = {id(r) for r in lines if r["fabric_code"] not in ok}       # judged against the range's top alone (round 7)
     by_mill, out_by_mill = {}, {}
     for r in lines:
         by_mill.setdefault(r["mill_key"], []).append(r)
@@ -787,6 +792,9 @@ def history(got, p=None):
                        "last": max(r["doc_date"] for r in rs) if rs else None,
                        "share": sum(float(r["qty_m"]) for r in rs) / total_m if total_m and rs else None,
                        "vs_group": None if not rng["median"] or med is None else (med / rng["median"] - 1) * 100,
+                       # the mill's own should-cost: its reliable codes' should-costs weighted by its metres (round 7); None when
+                       # none of the codes it was bought on has a reliable should-cost
+                       "should": (lambda own: weighted_should(own, rs) if own else None)({c: ok[c] for c in {r["fabric_code"] for r in rs} if c in ok}),
                        "outliers": [_line(r) for r in zs]})
     mills_.sort(key=lambda x: (-x["metres"], x["name"]))
     bench = benchmark(mills_, by_mill)
@@ -798,10 +806,10 @@ def history(got, p=None):
         b, bar = bucket_of.get(id(r)), bars.get(id(r))
         if b == "well":
             gap = round(float(r["price"]) - bar, 2)
-            above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2),
+            above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2), top_only=id(r) in top_only,
                               pct=(float(r["price"]) / rng["median"] - 1) * 100))
         elif b == "slight":
-            slight.append(dict(_line(r), against=round(bar, 2), over=round(float(r["price"]) - bar, 2)))
+            slight.append(dict(_line(r), against=round(bar, 2), over=round(float(r["price"]) - bar, 2), top_only=id(r) in top_only))
         elif b == "under_own":
             range_only.append(dict(_line(r), own=round(bar, 2), over_top=round(float(r["price"]) - rng["upper"], 2)))
     above.sort(key=lambda x: -x["above_rs"])
@@ -838,7 +846,7 @@ def history(got, p=None):
             "above_rs": round(sum(a["above_rs"] for a in above), 0), "fabrics": fab_rows,
             "above_rule": {"pct": cfg["above_min_pct"], "rs": cfg["above_min_rs"]}, "above_range_only": range_only, "above_slight": slight,
             "basis": _basis(),
-            "buckets": bucket_counts(lines, bucket_of), "above_words": above_words(bucket_counts(lines, bucket_of), rng, cfg),
+            "buckets": bucket_counts(lines, bucket_of), "above_words": above_words(bucket_counts(lines, bucket_of), rng, cfg, sum(1 for r in lines if bucket_of.get(id(r)) == "well" and id(r) in top_only)),
             "implausible": [dict(_line(r), far=far) for r in odd],
             "outliers": [_line(r) for r in got["outliers"]],
             # every other row of the purchase files stored for these codes (GP, 28 Nov 2026), in no figure: by why, and the
@@ -862,8 +870,8 @@ def history(got, p=None):
             "mills_bought": sum(1 for x in mills_ if x["lines"]),          # mills with purchases beside ZLOI (a mill of ZLOI lines only is listed, not counted)
             # the group's should-cost: its codes' should-costs weighted by the metres bought (one definition: group_should)
             "unreliable": {"codes": clash, "of": len(costed)} if unreliable else None,
-            "should": {"median": None if unreliable else weighted, "unreliable_figure": weighted if unreliable else None, "weighted": True, "simple_median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
-                       "high": costed[-1] if costed else None, "costed": len(costed), "fabrics": len(fabs), "why_not": whys[:3],
+            "should": {"median": None if unreliable else weighted, "unreliable_figure": weighted_should(sh, lines or every) if unreliable else None, "weighted": True, "simple_median": round(statistics.median(costed_ok), 2) if costed_ok else None, "low": costed_ok[0] if costed_ok else None,
+                       "high": costed_ok[-1] if costed_ok else None, "costed": len(costed), "costed_reliable": len(costed_ok), "fabrics": len(fabs), "why_not": whys[:3],
                        "dated": dated_}}          # which codes' order months have a dated yarn rate (stage 5), as Right cost costs them
 
 
@@ -949,15 +957,18 @@ def bucket_counts(rows, bucket_of):
     return c
 
 
-def above_words(c, rng, cfg):
-    """The panel's sentences, from the bucket counts alone (so they can never contradict its table)."""
+def above_words(c, rng, cfg, top_only=0):
+    """The panel's sentences, from the bucket counts alone (so they can never contradict its table); `top_only` of the
+    "well" ones have no reliable should-cost of their own, so are judged against the range's top alone (round 7)."""
     if not rng.get("enough"):
         return []
     n = lambda k, one, many: f"{c[k]:,} {one if c[k] == 1 else many}"
     out = []
     if c["well"]:
         out.append(f"{n('well', 'purchase is', 'purchases are')} well above: over the higher of the range's top (Rs {rng['upper']:,.2f}) and "
-                   f"{'its' if c['well'] == 1 else 'their'} own should-cost, by at least {cfg['above_min_pct']:g}% and Rs {cfg['above_min_rs']:,.2f} a metre.")
+                   f"{'its' if c['well'] == 1 else 'their'} own should-cost, by at least {cfg['above_min_pct']:g}% and Rs {cfg['above_min_rs']:,.2f} a metre"
+                   + ("." if not top_only else f" ({'it has' if c['well'] == 1 else 'all have'} no reliable should-cost: against the range's top alone)."
+                      if top_only == c["well"] else f"; {top_only:,} of them, with no reliable should-cost, against the range's top alone."))
     else:
         out.append("None well above the range and their own should-cost.")
     if c["slight"]:
