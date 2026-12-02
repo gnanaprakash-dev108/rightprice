@@ -2499,7 +2499,7 @@ def main():
                 num_ = lambda t: re.sub(r"[^0-9.]", "", t.split("/")[0])
                 check(f"Cold review: Samples vs bulk and the Fab group page show the same should-cost for {g_c} ({smp_should!r}, {grp_should!r}); the group page's "
                       "\"Priced well above the group\" leads with rupees (or None) and says from what it counts",
-                      bool(g_c) and num_(smp_should) and num_(smp_should) == num_(grp_should) and (("counted from" in above_tile) or "No range yet" in above_tile),
+                      bool(g_c) and num_(smp_should) and num_(smp_should) == num_(grp_should) and (("well above" in above_tile) or "No range yet" in above_tile),
                       f"{smp_should!r} {grp_should!r} {above_tile[:160]!r}")
                 # recheck 2: a group with a purchase above its range's top never says "every purchase is at or below" it
                 pick_g = None

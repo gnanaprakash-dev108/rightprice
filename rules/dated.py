@@ -255,13 +255,24 @@ def today_rates():
 TODAY_ONLY = "Costed on today's yarn rates (dated rates not entered yet)."        # one plain line, said the same everywhere (recheck 2)
 
 
+ORDER_MONTH = "Costed on the yarn rates of each order month where a dated rate is entered (today's otherwise) and today's other rates."
+
+
+def costing_basis():
+    """The one sentence every page says of the rates its purchases are costed on (recheck 3): today's while no dated yarn rate
+    is entered, the order months' once one is."""
+    try:
+        return ORDER_MONTH if data_dated.rows() else TODAY_ONLY
+    except Exception:
+        return TODAY_ONLY
+
+
 def fit_rates_note():
     """Which rates the Dashboard's purchase panels are on (part F1: every purchase of the last 12 months costed on the yarn
     rates of its order month, as Right cost and the supplier pages cost it)."""
     n = sum(o["both"] + o["one"] for o in _orders_by_month(data_dated.rows()))
-    return ("Panels 1, 2 and 4 are your purchases of the last 12 months, each costed on the yarn rates of its order month where a "
-            "dated rate exists (today's otherwise) and today's other rates, worked out again after every change of rates or purchases; "
-            "every range against should-cost comes from them." + (f" {n} of them use a dated yarn rate." if n else " " + TODAY_ONLY))
+    return ("Panels 1, 2 and 4 are your purchases of the last 12 months, worked out again after every change of rates or purchases; "
+            "every range against should-cost comes from them. " + costing_basis() + (f" {n} of them use a dated yarn rate." if n else ""))
 
 
 # ------------------------------------------------------------------ the Yarn prices page

@@ -135,7 +135,7 @@ def insights():
     """The dashboard's own-data panels: what was paid and what it should cost by fabric type, where the
     rupee goes by route, the cotton price by year, and how far a yarn price move carries into a fabric."""
     m = common.get_masters()
-    p = fit()
+    p = _same_mill_figures(fit())
     cot = m["Cotton_Prices"].copy()
     cot["Date"] = pd.to_datetime(cot["Date"], errors="coerce")
     cot = cot.dropna(subset=["Date"]).sort_values("Date")
@@ -153,6 +153,26 @@ def insights():
             "reference": {"name": masters.EXAMPLE_ROW["Description"], "total": ref["total_per_m"], **ys},
             "order_slab": {k: common.clean(v) for k, v in slab.items()}, "card": card,
             "placeholders": costing.placeholder_count(m), "benchmarks": common.records(m["Supplier_Benchmarks"])}
+
+
+def _same_mill_figures(p):
+    """Home's mills carry the supplier list's own gap and its "tool unsure" mark (the recheck of 2 Dec 2026: one figure and one
+    rule for a mill on Home, the list and its page): paid against should-cost over the costed metres, unsure when the tool is
+    unsure of most of them."""
+    if not p or not p.get("suppliers"):
+        return p
+    from rules import supplier as supplier_rules
+    try:
+        listed = {x["key"]: x for x in supplier_rules.suppliers()["suppliers"]}
+    except Exception:
+        return p
+    sup = []
+    for x in p["suppliers"]:
+        y = listed.get(x["key"])
+        if y and y.get("gap") is not None:
+            x = dict(x, gap=y["gap"], trust="weak" if y.get("gap_unsure") else "firm", paid=y.get("paid"), should=y.get("should"))
+        sup.append(x)
+    return dict(p, suppliers=sup)
 
 
 def _costing_now():

@@ -766,6 +766,7 @@ def history(got, p=None):
     # Dyed group): its should-cost is not to be relied on, anywhere (the recheck of 2 Dec 2026, one rule for every route)
     clash = sum(1 for code, f in fabs.items() if sh[code][0] is not None and route_note(f))
     unreliable = clash > 0 and clash * 2 >= len(costed)
+    bucket_of, bars = classify(lines, rng, sh, fabs)          # one classifier for every sentence and table (recheck 3)
     by_mill, out_by_mill = {}, {}
     for r in lines:
         by_mill.setdefault(r["mill_key"], []).append(r)
@@ -780,7 +781,7 @@ def history(got, p=None):
         rs, zs = by_mill.get(key, []), out_by_mill.get(key, [])
         ps = [float(r["price"]) for r in rs]
         med = statistics.median(ps) if ps else None
-        mills_.append({"key": key, "name": (rs or zs)[0]["mill"], "lines": len(rs), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
+        mills_.append({"key": key, "name": (rs or zs)[0]["mill"], "lines": len(rs), "buckets": bucket_counts(rs, bucket_of), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
                        "orders": len({r["po_number"] for r in rs}), "median": None if med is None else round(med, 2),
                        "low": round(min(ps), 2) if ps else None, "high": round(max(ps), 2) if ps else None,
                        "last": max(r["doc_date"] for r in rs) if rs else None,
@@ -792,28 +793,18 @@ def history(got, p=None):
     above = []
     from rules import app_settings
     cfg = app_settings.values()
-    from rules import brain
-    try:
-        _, held_codes, costs_ = brain.held()
-    except Exception:
-        held_codes, costs_ = {}, {}
-    range_only = []
-    if rng["enough"]:
-        for r in lines:
-            # judged against the higher of the top of the group's price range and the code's own should-cost plus its freight (the
-            # recheck of 2 Dec 2026: a purchase below its own should-cost is never "well above"); a trivial overage neither
-            own = sh.get(r["fabric_code"], (None,))[0]
-            own = None if own is None else own + (brain.freight_m(held_codes[r["fabric_code"]], costs_) if r["fabric_code"] in held_codes else 0.0)
-            bar = max(rng["upper"], own) if own is not None else rng["upper"]
-            gap_ = round(float(r["price"]), 2) - bar
-            if round(float(r["price"]), 2) > rng["upper"] and not (gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= bar * cfg["above_min_pct"] / 100):
-                # above the range's top, but at or under its own should-cost (or a trivial overage): said, never hidden (recheck 2)
-                range_only.append(dict(_line(r), own=None if own is None else round(own, 2), over_top=round(float(r["price"]) - rng["upper"], 2)))
-            elif gap_ > 0 and gap_ >= cfg["above_min_rs"] and gap_ >= bar * cfg["above_min_pct"] / 100:
-                gap = round(float(r["price"]) - bar, 2)
-                above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2),
-                                  pct=(float(r["price"]) / rng["median"] - 1) * 100))
-        above.sort(key=lambda x: -x["above_rs"])
+    range_only, slight = [], []
+    for r in lines:
+        b, bar = bucket_of.get(id(r)), bars.get(id(r))
+        if b == "well":
+            gap = round(float(r["price"]) - bar, 2)
+            above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2),
+                              pct=(float(r["price"]) / rng["median"] - 1) * 100))
+        elif b == "slight":
+            slight.append(dict(_line(r), against=round(bar, 2), over=round(float(r["price"]) - bar, 2)))
+        elif b == "under_own":
+            range_only.append(dict(_line(r), own=round(bar, 2), over_top=round(float(r["price"]) - rng["upper"], 2)))
+    above.sort(key=lambda x: -x["above_rs"])
     codes = {}
     for r in every:
         codes.setdefault(r["fabric_code"], []).append(r)
@@ -826,7 +817,9 @@ def history(got, p=None):
         s, why, _ = sh[code]
         fab_rows.append({"code": code, "description": f["description"], "lines": len(rs), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
                          "mills": sorted({r["mill"] for r in rs}), "last_price": round(float(rs[-1]["price"]), 2) if rs else None,
-                         "last_date": rs[-1]["doc_date"] if rs else None, "should": s, "should_why": why, "route_note": route_note(f) if s is not None else None,
+                         "last_date": rs[-1]["doc_date"] if rs else None, "should": None if s is not None and route_note(f) else s,
+                         "should_reliable": s is not None and not route_note(f), "should_why": "not reliable: its dye route and its pattern disagree" if s is not None and route_note(f) else why,
+                         "route_note": route_note(f) if s is not None else None,
                          "outliers": zcodes.get(code, 0),
                          "in_group": groups[f["fab_group_id"]]["code"]})
     fab_rows.sort(key=lambda x: (-x["lines"], x["code"]))
@@ -843,7 +836,9 @@ def history(got, p=None):
             "mills_all": sorted(({"key": e["key"], "name": e["name"], "metres": round(e["metres"], 2)} for e in everyone.values()), key=lambda x: (-x["metres"], x["name"])),
             "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "benchmark": bench, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p), implausible=any(r is o for o in odd)) for r in every], "above": above,
             "above_rs": round(sum(a["above_rs"] for a in above), 0), "fabrics": fab_rows,
-            "above_rule": {"pct": cfg["above_min_pct"], "rs": cfg["above_min_rs"]}, "above_range_only": range_only,
+            "above_rule": {"pct": cfg["above_min_pct"], "rs": cfg["above_min_rs"]}, "above_range_only": range_only, "above_slight": slight,
+            "basis": _basis(),
+            "buckets": bucket_counts(lines, bucket_of), "above_words": above_words(bucket_counts(lines, bucket_of), rng, cfg),
             "implausible": [dict(_line(r), far=far) for r in odd],
             "outliers": [_line(r) for r in got["outliers"]],
             # every other row of the purchase files stored for these codes (GP, 28 Nov 2026), in no figure: by why, and the
@@ -897,6 +892,81 @@ def group_should_detail(code, got=None):
             got = gather(c, final(groups, hit), groups)
     h_ = history(got)
     return {"median": h_["should"]["median"], "unreliable": h_["unreliable"]}
+
+
+BUCKETS = ("well", "slight", "under_own", "within")
+
+
+def _basis():
+    from rules import dated
+    return dated.costing_basis()
+
+
+def classify(lines, rng, sh, fabs):
+    """Each bulk purchase of the period in exactly one bucket (the recheck of 2 Dec 2026, one classifier for every sentence,
+    tile, table and total): "well" (above the bar by the settings' minimum % and rupees), "slight" (above the bar, under that
+    minimum), "under_own" (above the range's top, at or under its own should-cost), "within" (at or below the range's top).
+    The bar is the higher of the range's top and the code's own should-cost (plus its freight) when that should-cost is
+    reliable; else the range's top alone (an unreliable should-cost never clears a purchase). No range: no bucket.
+    Returns ({id(line): bucket}, {id(line): bar})."""
+    from rules import app_settings, brain
+    if not rng.get("enough"):
+        return {}, {}
+    cfg = app_settings.values()
+    try:
+        _, held_codes, costs_ = brain.held()
+    except Exception:
+        held_codes, costs_ = {}, {}
+    out, bars = {}, {}
+    for r in lines:
+        code = r["fabric_code"]
+        own = sh.get(code, (None,))[0]
+        reliable = own is not None and not (fabs.get(code) and route_note(fabs[code]))
+        if reliable:
+            own = own + (brain.freight_m(held_codes[code], costs_) if code in held_codes else 0.0)
+        top = rng["upper"]
+        bar = max(top, own) if reliable else top
+        price = round(float(r["price"]), 2)
+        gap = round(price - bar, 2)
+        if gap > 0 and gap >= cfg["above_min_rs"] and gap >= bar * cfg["above_min_pct"] / 100:
+            b = "well"
+        elif gap > 0:
+            b = "slight"
+        elif price > top:
+            b = "under_own"
+        else:
+            b = "within"
+        out[id(r)], bars[id(r)] = b, bar
+    return out, bars
+
+
+def bucket_counts(rows, bucket_of):
+    c = {b: 0 for b in BUCKETS}
+    for r in rows:
+        b = bucket_of.get(id(r))
+        if b:
+            c[b] += 1
+    return c
+
+
+def above_words(c, rng, cfg):
+    """The panel's sentences, from the bucket counts alone (so they can never contradict its table)."""
+    if not rng.get("enough"):
+        return []
+    n = lambda k, one, many: f"{c[k]:,} {one if c[k] == 1 else many}"
+    out = []
+    if c["well"]:
+        out.append(f"{n('well', 'purchase is', 'purchases are')} well above: over the higher of the range's top (Rs {rng['upper']:,.2f}) and "
+                   f"{'its' if c['well'] == 1 else 'their'} own should-cost, by at least {cfg['above_min_pct']:g}% and Rs {cfg['above_min_rs']:,.2f} a metre.")
+    else:
+        out.append("None well above the range and their own should-cost.")
+    if c["slight"]:
+        out.append(f"{n('slight', 'purchase is', 'purchases are')} slightly above (within Rs {cfg['above_min_rs']:,.2f} or {cfg['above_min_pct']:g}%): not counted as high.")
+    if c["under_own"]:
+        out.append(f"{n('under_own', 'purchase is', 'purchases are')} above the range's top but at or under {'its' if c['under_own'] == 1 else 'their'} own should-cost.")
+    if c["within"]:
+        out.append(f"{n('within', 'purchase is', 'purchases are')} at or below the range's top.")
+    return out
 
 
 def weighted_should(sh, lines):

@@ -149,13 +149,14 @@ def _bought_rates(po):
     if not po:
         text = ""
     elif not known:
-        text = "Purchases are costed on today's rates: their order months are not known on this server."
+        from rules import dated
+        text = dated.costing_basis()
     elif dated_n == 0:
         from rules import dated
         text = dated.TODAY_ONLY
     else:
-        text = (f"Purchases are costed on the yarn rates of their order month where a dated rate exists: {dated_n} of {len(known)} "
-                f"use at least one dated yarn rate (by order month, {months}); the rest are on today's rates. Every other rate is today's.")
+        from rules import dated
+        text = dated.costing_basis() + f" {dated_n} of {len(known)} use at least one dated yarn rate (by order month, {months})."
     return {"of": len(po), "known": len(known), "dated": dated_n, "by_month": by, "text": text}
 
 
@@ -396,6 +397,8 @@ def supplier(mill: str):
                                               "rates", "trust", "above_range_unsure", "weave", "warp", "weft", "epi", "ppi", "width", "route_note")}
     names = _mill_names(rows) if rows else [(zl or to_check or imports)[0]["mill"] if (zl or to_check or imports) else held_name]
     return {"key": key, "name": names[0], "names": names, "ready": d["ready"],
+            # the mill's line as the supplier list gives it, the same function (recheck 3: one figure on the list, the page and Home)
+            "line": _bought_line([r for r in po if r.get("price") is not None]),
             "bought": dict(b_side, rows=[slim(r) for r in sorted(po, key=lambda r: (-r["above_range"], -(r["excess"] or 0)))],
                            rates=_bought_rates(po) if d["ready"] else {"of": len(po), "known": 0, "dated": 0, "by_month": {}, "text": ""}),
             "quoted": dict(q_side, rows=[slim(r) for r in sorted(fl, key=lambda r: (r.get("tracked") == "Agreed", -r["above_range"]))], not_costed=not_costed, sheets=sheets),

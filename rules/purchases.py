@@ -1938,4 +1938,5 @@ def samples_vs_bulk(group="", mill=""):
             "points": [{"date": r["doc_date"], "price": round(r["price"], 2), "kind": r["kind"], "mill": r["mill"], "code": r["code"], "outlier": r["outlier"],
                         "metres": round(float(r["qty_m"] or 0), 2), "po": r["po_number"]} for r in sorted(mine, key=lambda r: (r["doc_date"], r["po_number"]))],
             "should": group_should, "unreliable": gs_["unreliable"], "sample_median": al["sample_median"], "bulk_median": al["bulk_median"], "sample_vs_bulk": al["sample_vs_bulk"],
-            "outliers": al["outliers"], "mills": sorted(mills_, key=lambda x: (-x["samples"], x["name"] or "")), "note": SAMPLE_NOTE}
+            "outliers": al["outliers"], "sample_lines": all_samples.get(code, 0) if not mill else None,
+            "not_compared": (all_samples.get(code, 0) - al["samples"] - al["outliers"]) if not mill else None, "mills": sorted(mills_, key=lambda x: (-x["samples"], x["name"] or "")), "note": SAMPLE_NOTE}

@@ -1348,7 +1348,7 @@ def brain_checks(c, check):
     check(f"{k} the fit by fabric type rests on every purchase costed ({fit and fit['fabrics']} fabrics, {fit and len(fit['categories'])} fabric types of 20 "
           "or more): the ranges every verdict uses come from it; the Dashboard says so",
           fit and fit["fabrics"] == len(priced) and len(fit["categories"]) >= 5 and abs(sum(s_["share"] for s_ in fit["split"][0]["shares"]) - 1) < 0.01
-          and "pilot" not in ins and "costed on the yarn rates of its order month" in (ins.get("fit_rates") or ""), str(fit and fit.get("period")))
+          and "pilot" not in ins and dated.costing_basis() in (ins.get("fit_rates") or ""), str(fit and fit.get("period")))
     cat = {(c_["route"], c_["weave"]): c_ for c_ in fit["categories"]}
     firm_row = next((r for r in priced if r["band"] in ("Push", "Fair", "Below") and (r["route"], r["weave_group"]) in cat), None)
     check(f"{k} a row's range against should-cost is its fabric type's middle half from the fit ({firm_row and firm_row['code']})",
@@ -1403,6 +1403,7 @@ def brain_checks(c, check):
           g_s and sv1["should"] == (gpage.get("should") or {}).get("median") and sv1.get("unit") == "Rs/m"
           and all(p_["price"] >= purchases.SAMPLE_TOKEN for p_ in sv1["points"] if p_["kind"] == "sample") and "outliers" in sv1
           and mv.get("mill") and isinstance(mv.get("groups"), list) and mv.get("unit") == "Rs/m", str((sv1.get("should"), gpage.get("should"), mv))[:300])
+    property_checks(lambda path, params: c.get(path, params=params).json(), check, k)
     sl_all = c.get("/api/suppliers").json()["suppliers"]
     off_ = [(x["key"], x["paid"], x["should"], x["gap"]) for x in sl_all if x["gap"] is not None and abs(round((x["paid"] / x["should"] - 1) * 100, 1) - x["gap"]) > 0.051]
     check(f"{k} (recheck) on every row of the supplier list the gap is paid against should-cost on the same costed metres; what is not costed is apart",
@@ -1641,6 +1642,61 @@ def brain_checks(c, check):
     gone_files = ["pilot/Pilot_Results.xlsx", "pilot/Proposed_Rate_Changes.xlsx", "inputs/Fabric _ 3Months_4746.xlsx", "data/plm_specs_for_po.csv"]
     check(f"{k} the first test is retired: its rows, its page and GP's files are gone ({', '.join(gone_files)}); /api/pilot answers no page",
           not any(os.path.exists(os.path.join(HERE, x)) for x in gone_files) and c.get("/api/pilot").status_code != 200)
+
+def property_checks(get, check, k, groups=None, samples_limit=None):
+    """The recheck of 2 Dec 2026, as properties over every group and every mill (run on the fixtures here; run once on a copy
+    of GP's data by hand, scratchpad): get(path, params) answers as the app does. Returns the counts covered."""
+    listing = get("/api/groups", {})["groups"]
+    codes = [g["code"] for g in listing] if groups is None else groups
+    bad_counts, bad_words, bad_should, bad_samples, covered = [], [], [], [], 0
+    pages = {}
+    for code in codes:
+        g = get(f"/api/groups/{code}", {})
+        if not g.get("code"):
+            continue
+        covered += 1
+        pages[code] = g
+        if g["range"].get("enough"):
+            by_mill = {b: sum((m.get("buckets") or {}).get(b, 0) for m in g["mills"]) for b in ("well", "slight", "under_own", "within")}
+            if by_mill != g["buckets"] or len(g["above"]) != g["buckets"]["well"] or len(g["above_slight"]) != g["buckets"]["slight"] \
+                    or len(g["above_range_only"]) != g["buckets"]["under_own"]:
+                bad_counts.append((code, g["buckets"], by_mill))
+            words = " ".join(g.get("above_words") or [])
+            if (g["buckets"]["well"] and words.startswith("None")) or (not g["buckets"]["well"] and not words.startswith("None")) \
+                    or ("every purchase is at or below" in words and (g["buckets"]["slight"] or g["buckets"]["under_own"] or g["buckets"]["well"])):
+                bad_words.append((code, words[:120]))
+        if g.get("unreliable") and g["should"]["median"] is not None:
+            bad_should.append((code, "group", g["should"]["median"]))
+        bad_should += [(code, f["code"], f["should"]) for f in g["fabrics"] if f.get("route_note") and f.get("should") is not None]
+    sm = get("/api/purchases/samples", {})
+    for x in sm.get("groups", [])[:samples_limit]:
+        g = pages.get(x["code"]) or get(f"/api/groups/{x['code']}", {})
+        d = get("/api/purchases/samples", {"group": x["code"]})
+        if d.get("should") != g["should"]["median"] or bool(d.get("unreliable")) != bool(g.get("unreliable")):
+            bad_samples.append((x["code"], d.get("should"), g["should"]["median"]))
+    sl = get("/api/suppliers", {})["suppliers"]
+    home = {x["key"]: x for x in ((get("/api/insights", {}).get("fit") or {}).get("suppliers") or [])}
+    bad_mill, mills_ = [], 0
+    for x in sl:
+        if x.get("gap") is None:
+            continue
+        mills_ += 1
+        sp = get("/api/supplier", {"mill": x["key"]})
+        ln = sp.get("line") or {}
+        own = round((x["paid"] / x["should"] - 1) * 100, 1)
+        h_ = home.get(x["key"])
+        if abs(own - x["gap"]) > 0.051 or ln.get("gap") != x["gap"] or ln.get("gap_unsure") != x.get("gap_unsure") \
+                or (h_ is not None and (h_["gap"] != x["gap"] or (h_["trust"] == "weak") != bool(x.get("gap_unsure")))):
+            bad_mill.append((x["key"], x["gap"], ln.get("gap"), h_ and h_["gap"], own))
+    check(f"{k} (recheck 3, properties) over {covered} Fab groups: each panel's counts are its By-mill rows' per bucket (well above, slightly "
+          "above, above the range under its own should-cost, within); no \"None\" while one is well above; no should-cost shown for a group or "
+          f"code that is not reliable; Samples vs bulk gives the group page's should-cost or its \"Not reliable\" ({len(sm.get('groups', [])[:samples_limit])} groups); "
+          f"for every mill costed ({mills_}) Home, the list and its page give one gap, paid/should-cost - 1, and one \"tool unsure\"",
+          covered > 0 and not bad_counts and not bad_words and not bad_should and not bad_samples and not bad_mill,
+          str({"counts": bad_counts[:3], "words": bad_words[:3], "should": bad_should[:3], "samples": bad_samples[:3], "mills": bad_mill[:3]})[:900])
+    return {"groups": covered, "samples": len(sm.get("groups", [])[:samples_limit]), "mills": mills_,
+            "bad": {"counts": len(bad_counts), "words": len(bad_words), "should": len(bad_should), "samples": len(bad_samples), "mills": len(bad_mill)}}
+
 
 # ===================================================================== stage 2: purchase history and Fab groups
 def _stage2_codes():
@@ -3388,7 +3444,7 @@ def dated_checks(c, check):
           all(r["rates_of"] == (f"{r['rates']['label']}: today's yarn rates (no dated rate)" if r["code"] not in zloi_only else "Today's rates") for r in po)
           and all(r["rates_of"] == "Today's rates" for r in d["rows"] if r["source"] == "Fabric list")
           and list(dl["Rates of"]) == [po[0]["rates_of"], "Today's rates"]
-          and "costed on the yarn rates of its order month" in ins["fit_rates"] and "worked out again" in ins["fit_rates"] and "Costed on today's yarn rates (dated rates not entered yet)." in ins["fit_rates"],
+          and "worked out again" in ins["fit_rates"] and "Costed on today's yarn rates (dated rates not entered yet)." in ins["fit_rates"],
           str(ins.get("fit_rates")))
     # Bring in prices: the document's own date where it can be read, and where from; never today's for a dated rate
     csv = b"Count,Yarn,Rate\n40s,Combed compact,351\n"
