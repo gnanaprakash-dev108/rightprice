@@ -253,7 +253,7 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
     elif not 30 <= width <= 75:
         why = "Width missing or not plausible"
     elif warp is None or weft_yarn is None:
-        why = f"Count not in yarn master: {s['warpcount'] or 'blank'} x {s['weftcount'] or 'blank'}"
+        why = f"Yarn count missing from the rate list: {s['warpcount'] or 'blank'} x {s['weftcount'] or 'blank'}"
     if why:
         return None, why
     fin_by_norm = ctx["fin_by_norm"]

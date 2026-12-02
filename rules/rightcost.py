@@ -54,7 +54,8 @@ STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask bre
 # - few purchases behind a large gap (GP's choice "Over 30%, under 3 buys"): the price more than trust_gap_pct (30%) above
 #   should-cost, and its Fab group with fewer than trust_gap_purchases (3) purchases in the last 12 months, so nothing but
 #   the costing says the price is wrong (Rajapalayam's 2/80s and 2/100s, +107% to +150%, on one or two purchases each).
-NO_TRUST = ("No price", "Not costed", "Working it out")
+NOT_RELIABLE = "Not reliable (data conflict)"
+NO_TRUST = ("No price", "Not costed", "Working it out", NOT_RELIABLE)
 
 
 def _why_short(w):
@@ -338,6 +339,12 @@ def po_rows(codes, costs_, m, L):
                 r["range"] = [v["lo"], v["hi"]]
         else:
             r["band"] = "Working it out"
+        if r["route_note"] and sh is not None:
+            # costed on another route than its dye method (its pattern says print): no should-cost or gap leaves the server for
+            # it, to any page, download or tool (recheck 4); what it is and why, said instead
+            r.update(should=None, per_kg=None, gap=None, gap_pct=None, excess=None, range=None, freight=0.0, freight_line=None,
+                     buckets={b: None for b in r["buckets"]}, band=NOT_RELIABLE, why_unsure=None, ask_first=False,
+                     worked_out_again=NOT_RELIABLE + ": " + r["route_note"])
         out.append(r)
     return out
 

@@ -85,7 +85,8 @@ function renderDetail(main) {
       h("p", { style: "color:var(--text2);font-size:12px;margin-top:10px" }, "Status and remarks are kept on the server: everyone who opens this fabric sees the same, with who changed them and when" + (edit.at && (edit.status || edit.remarks) ? `. Last changed ${edit.by ? "by " + edit.by : "(not signed in)"} on ${whenOf(edit.at)}.` : ". Not set yet.") + (can("do:record_steps") ? "" : " Your role may not change them.")),
       typeof RP_PURCH !== "undefined" ? RP_PURCH.outliers(r.outliers, "this fabric") : null];       // stage 2: ZLOI lines, shown apart
   } else if (d.tab === "costing") {
-    if (r.buckets) content = costingTab(r);
+    if (r.band === "Not reliable (data conflict)") content = h("div", { class: "empty" }, (r.worked_out_again || "Not reliable (data conflict)") + ". No should-cost is shown for it until the Fab library is corrected.");
+    else if (r.buckets) content = costingTab(r);
     else if (r.problems && r.problems.length) content = h("div", { class: "empty" }, "Not costed yet: " + r.problems.join("; ") + ".", h("div", { style: "margin-top:10px" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost")));
     else { content = h("div", { class: "buckets" }, "Working it out…"); liveCosting(r, content); }
   } else if (d.tab === "negotiation") {
@@ -138,6 +139,7 @@ async function liveCosting(r, box) {
   } catch (e) { box.textContent = "Could not cost it: " + e.message; }
 }
 async function negotiationTab(r, box) {
+  if (r.band === "Not reliable (data conflict)") { box.textContent = (r.worked_out_again || "Not reliable (data conflict)") + ". No should-cost or brief until the Fab library is corrected."; return; }
   if (r.problems && r.problems.length) { box.textContent = "Not costed yet: " + r.problems.join("; ") + ". Open it in Create cost to finish it."; return; }
   // the price the brief judges: the agreed price or the mill's latest in the tracker, else the price on the row
   const ng = negoOf(keyOf(r)), s_ = ng && ng.summary, tracked = s_ ? (s_.status === "Agreed" ? s_.agreed : s_.latest) : null, price = tracked ?? r.price;

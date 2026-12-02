@@ -1173,7 +1173,7 @@ def package_b_checks(c, check, when):
         should_p = {code for code, sp in specs_.items() if pilot.route_note(fab_groups.short_spec(sp))}
         want_p = {code: pilot.print_costing(pilot.PLM_ROUTE.get(fab_groups.short_spec(specs_[code]).get("dyemethod_name", "").lower()),
                                             fab_groups.short_spec(specs_[code]).get("pattern_name")) for code in should_p}
-        costed_p = {code for code in should_p if po_all[code].get("should") is not None}
+        costed_p = {code for code in should_p if po_all[code].get("should") is not None or po_all[code].get("band") == rightcost.NOT_RELIABLE}      # (recheck 4: no figure for them)
         f945 = po_all.get(made_up.PRINT_PD) or {}
         check(f"{k} on the data, the {len(costed_p)} costed purchase orders whose PLM pattern says print on a Piece Dyed or Yarn Dyed PLM route are costed "
               "with printing (Piece Dyed as Printed, Yarn Dyed with a Rotary print), each saying why; the made-up one among them; no purchase-order row is printed cloth costed without printing; no other row carries "
@@ -1301,7 +1301,7 @@ def brain_checks(c, check):
         held, counts = dpc.codes(cur), dpc.counts(cur)
         bases = {b for b, in cur.all("SELECT basis FROM po_cost")}
     _, by = brain.lines()
-    costed = {x for x, r in po.items() if r["should"] is not None}
+    costed = {x for x, r in po.items() if r["should"] is not None or r["band"] == "Not reliable (data conflict)"}      # (recheck 4: a data conflict sends no figure)
     used = {r["basis"] for r in held.values() if r["basis"]}
     check(f"{k} every fabric code bought ({len(po)}) has its costing kept (db/011): codes of one construction on one month share one costing "
           f"({counts['costings']} costings for {len(costed)} codes costed); a code with no construction says why",
@@ -1403,7 +1403,7 @@ def brain_checks(c, check):
           g_s and sv1["should"] == (gpage.get("should") or {}).get("median") and sv1.get("unit") == "Rs/m"
           and all(p_["price"] >= purchases.SAMPLE_TOKEN for p_ in sv1["points"] if p_["kind"] == "sample") and "outliers" in sv1
           and mv.get("mill") and isinstance(mv.get("groups"), list) and mv.get("unit") == "Rs/m", str((sv1.get("should"), gpage.get("should"), mv))[:300])
-    property_checks(lambda path, params: c.get(path, params=params).json(), check, k)
+    property_checks(lambda path, params: c.get(path, params=params).json(), check, k, post=lambda path, body: c.post(path, json=body).content)
     sl_all = c.get("/api/suppliers").json()["suppliers"]
     off_ = [(x["key"], x["paid"], x["should"], x["gap"]) for x in sl_all if x["gap"] is not None and abs(round((x["paid"] / x["should"] - 1) * 100, 1) - x["gap"]) > 0.051]
     check(f"{k} (recheck) on every row of the supplier list the gap is paid against should-cost on the same costed metres; what is not costed is apart",
@@ -1643,7 +1643,7 @@ def brain_checks(c, check):
     check(f"{k} the first test is retired: its rows, its page and GP's files are gone ({', '.join(gone_files)}); /api/pilot answers no page",
           not any(os.path.exists(os.path.join(HERE, x)) for x in gone_files) and c.get("/api/pilot").status_code != 200)
 
-def property_checks(get, check, k, groups=None, samples_limit=None):
+def property_checks(get, check, k, groups=None, samples_limit=None, post=None, tool=None, history_limit=None):
     """The recheck of 2 Dec 2026, as properties over every group and every mill (run on the fixtures here; run once on a copy
     of GP's data by hand, scratchpad): get(path, params) answers as the app does. Returns the counts covered."""
     listing = get("/api/groups", {})["groups"]
@@ -1694,7 +1694,45 @@ def property_checks(get, check, k, groups=None, samples_limit=None):
           f"for every mill costed ({mills_}) Home, the list and its page give one gap, paid/should-cost - 1, and one \"tool unsure\"",
           covered > 0 and not bad_counts and not bad_words and not bad_should and not bad_samples and not bad_mill,
           str({"counts": bad_counts[:3], "words": bad_words[:3], "should": bad_should[:3], "samples": bad_samples[:3], "mills": bad_mill[:3]})[:900])
-    return {"groups": covered, "samples": len(sm.get("groups", [])[:samples_limit]), "mills": mills_,
+    # recheck 4: a code that is not reliable (costed on another route than its own) carries no should-cost or gap in any answer
+    # that lists it: Right cost's rows (every source), every supplier page, its price history, the Excel download, the tools
+    unrel_codes = sorted({f["code"] for g in pages.values() for f in g["fabrics"] if f.get("route_note")})
+    leaks = []
+    rows_all = get("/api/costs", {"source": "*"})["rows"]
+    for r in rows_all:
+        if r["source"] == "Purchase orders" and r["code"] in unrel_codes and any(r.get(x) is not None for x in ("should", "gap", "gap_pct", "excess", "per_kg")):
+            leaks.append(("costs", r["code"]))
+    mills_seen = 0
+    for x in sl:
+        sp = get("/api/supplier", {"mill": x["key"]})
+        mills_seen += 1
+        for side in ("bought", "quoted"):
+            for r in (sp.get(side) or {}).get("rows") or []:
+                if r.get("code") in unrel_codes and r.get("source") == "Purchase orders" and (r.get("should") is not None or r.get("gap") is not None):
+                    leaks.append(("supplier " + x["key"], r["code"]))
+    for code in unrel_codes[:history_limit]:
+        hh = get("/api/purchases/history", {"code": code})
+        if hh.get("should") is not None:
+            leaks.append(("history", code))
+    if post is not None and unrel_codes:
+        import pandas as pd
+        xl = pd.read_excel(io.BytesIO(post("/api/costs/download", {"source": "Purchase orders"})), dtype=str)
+        hit = xl[xl["Fabric code"].isin(unrel_codes)]
+        if len(hit) and hit["Should-cost Rs/m"].notna().any():
+            leaks.append(("excel", list(hit[hit["Should-cost Rs/m"].notna()]["Fabric code"])[:3]))
+    if tool is not None:
+        for code in unrel_codes[:20]:
+            ff = tool("find_fabrics", search=code)
+            for f_ in ff.get("fabrics") or []:
+                if f_.get("code") == code and f_.get("should_cost_per_m") is not None:
+                    leaks.append(("find_fabrics", code))
+                if f_.get("code") == code and (tool("fabric_brief", key=f_["key"]).get("brief") or {}).get("should_cost_per_m") is not None:
+                    leaks.append(("fabric_brief", code))
+    check(f"{k} (recheck 4, properties) no should-cost or gap leaves the server for a code that is not reliable ({len(unrel_codes)} codes): not in Right "
+          f"cost's rows, not on any of {mills_seen} supplier pages, not in its price history ({len(unrel_codes[:history_limit])}), not in the Excel "
+          "download, not in the assistant's tools", not leaks, str(leaks[:6]))
+    return {"groups": covered, "samples": len(sm.get("groups", [])[:samples_limit]), "mills": mills_, "unreliable_codes": len(unrel_codes),
+            "supplier_pages": mills_seen, "histories": len(unrel_codes[:history_limit]), "leaks": len(leaks),
             "bad": {"counts": len(bad_counts), "words": len(bad_words), "should": len(bad_should), "samples": len(bad_samples), "mills": len(bad_mill)}}
 
 
@@ -3407,7 +3445,7 @@ def dated_checks(c, check):
     The rates typed here are made up for the checks; the market history and the purchase orders are the real files."""
     import data_dated
     import pandas as pd
-    from rules import dated as dated_rules
+    from rules import dated as dated_rules, rightcost
     ex = masters.EXAMPLE_ROW
     today = c.post("/api/cost", json=ex).json()
     oct_ = c.post("/api/cost", json=dict(ex, _rates_on="2026-10-05")).json()
@@ -3423,8 +3461,9 @@ def dated_checks(c, check):
         by[(r["rates"] or {}).get("month")] = by.get((r["rates"] or {}).get("month"), 0) + 1
     # stage 2 (GP, 27 Nov 2026): ZLOI orders count in no figure, the order month included; a code bought only on them has none
     # part F1: every purchase costed by the brain (the made-up purchase history); a code not costed (no construction) has no order month's rates
-    zloi_only = {r["code"] for r in po if r["should"] is None or r["price"] is None}
-    po = [r for r in po if r["code"] not in zloi_only]
+    zloi_only = {r["code"] for r in po if (r["should"] is None and r["band"] != rightcost.NOT_RELIABLE) or r["price"] is None}
+    unrel_po = [r for r in po if r["band"] == rightcost.NOT_RELIABLE and r["price"] is not None]      # recheck 4: costed, no figure sent
+    po = [r for r in po if r["code"] not in zloi_only and r["band"] != rightcost.NOT_RELIABLE]
     check("Dated rates: every purchase-order costing names its order month, and with no dated rate for it says today's rates are used",
           len(po) > 150 and all(r["rates"] and r["rates"]["month"] and not r["rates"]["dated"] and "No dated rate for" in r["rates"]["note"] for r in po)
           and all(r["rates"]["dated"] is False and r["rates"]["note"].startswith("On today's rates") for r in d["rows"] if r["source"] == "Fabric list"),
@@ -3498,7 +3537,7 @@ def dated_checks(c, check):
         pg0["rule"] == dated_rules.RULE and pg0["entries"] == [] and pg0["series"] == [] and any(y["key"] == "Cotton 40S" for y in pg0["yarns"])
         and {o["value"] for o in pg0["rests_on"]} == set(dated_rules.RESTS_ON)
         # every costed purchase by its order month (part F1: the brain's), none on a dated rate yet
-        and sum(o["fabrics"] for o in pg0["orders"]) == len(po) and all(o["none"] == o["fabrics"] for o in pg0["orders"]), str(pg0["orders"]))
+        and sum(o["fabrics"] for o in pg0["orders"]) == len(po) + len(unrel_po) and all(o["none"] == o["fabrics"] for o in pg0["orders"]), str(pg0["orders"]))
     add = lambda **b: c.post("/api/dated-rates", json=dict({"rests_on": "circular"}, **b))
     bad = [add(yarn_key="Cotton 40S", month="2099-01", rate=360), add(yarn_key="Not a yarn", month="2026-09", rate=360),
            add(yarn_key="Cotton 40S", month="2026-09", rate=3), add(yarn_key="Cotton 40S", month="Sept", rate=360),
@@ -3524,11 +3563,11 @@ def dated_checks(c, check):
         and nov["total_per_m"] == today["total_per_m"] and c.post("/api/cost", json=ex).json()["total_per_m"] == today["total_per_m"]
         and "dated rates of Sep 2026" in quoted["brief"]["band"]["why"] and "measured on every purchase costed" in quoted["brief"]["band"]["why"])
     # Right cost follows: the Sep 2026 purchase orders on Cotton 40S are costed on it, and say so; the others do not move
-    hit = {r["code"] for r in po if r["rates"]["month"] == "2026-09" and "Cotton 40S" in (r["choices"]["Warp yarn"], r["choices"]["Weft yarn"])}
+    hit = {r["code"] for r in po + unrel_po if r["rates"]["month"] == "2026-09" and "Cotton 40S" in (r["choices"]["Warp yarn"], r["choices"]["Weft yarn"])}
     d2 = _ready_costs(c, until=lambda x: any((r.get("rates") or {}).get("dated") for r in x["rows"]))
     po2 = {r["code"]: r for r in d2["rows"] if r["source"] == "Purchase orders"}
     moved = {k for k, r in po2.items() if r["rates"]["dated"]}
-    one = po2[sorted(hit)[0]] if hit else None
+    one = po2[sorted(hit - {r["code"] for r in unrel_po})[0]] if hit - {r["code"] for r in unrel_po} else None
     m = rules_common.get_masters()
     want = None if one is None else masters.cost(one["choices"], m, on="2026-09")
     chk(f"Dated rates: Right cost costs the {len(hit)} Sep 2026 purchase orders on Cotton 40S on its dated rate, and no other, their figures following it",

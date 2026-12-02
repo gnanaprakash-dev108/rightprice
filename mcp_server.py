@@ -341,6 +341,10 @@ def fabric_brief(key: str) -> dict:
     if r is None:
         return {"error": "No fabric with that key. Use find_fabrics to get the key."}
     out = {"fabric": _row(r)}
+    if r.get("band") == "Not reliable (data conflict)":           # no should-cost for it, here as on every page (recheck 4)
+        out["brief"] = None
+        out["why_no_brief"] = r.get("worked_out_again") or "Not reliable (data conflict)"
+        return out
     rec = s.tracker._negos().get(key)
     summ = s.tracker.nego_summary(rec) if rec and rec.get("events") else None
     price = (summ["agreed"] if summ and summ["status"] == "Agreed" else summ["latest"] if summ else None) or r.get("price")

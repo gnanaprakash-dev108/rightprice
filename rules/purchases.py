@@ -1414,6 +1414,8 @@ def history(code, frm=None, to=None):
         moves = dp.regroups_of(c, fab["id"])
     grp = fab_groups.history(got, p) if got is not None else None
     should, why, on = fab_groups.shoulds({code: fab}, own)[code]          # on its order month's yarn rates, as in Right cost
+    if should is not None and fab_groups.route_note(fab):                 # not reliable: no figure leaves the server (recheck 4)
+        should, why = None, "Not reliable (data conflict): " + fab_groups.route_note(fab)
     s = fab_groups.short_spec(fab["spec"]) if fab["spec"] else {}
     from rules import fx
     rates_ = fx.table()
@@ -1421,7 +1423,7 @@ def history(code, frm=None, to=None):
     out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "to_check": to_check, "others": others[-300:][::-1], "others_count": len(others),
            **fab_groups.apart(others, p),
            "should": should, "should_why": why, "should_on": on,
-           "route_note": fab_groups.route_note(fab) if should is not None else None,      # GP, 30 Nov 2026: a print pattern costed with printing
+           "route_note": fab_groups.route_note(fab) if fab.get("choices") else None,      # GP, 30 Nov 2026: a print pattern costed with printing
            # metres and orders as Right cost has them: the last 12 months, ending today (GP's 12-month rule); the period
            # chosen on the slider has its own figures (in_period)
            **(lambda ls: {"metres": round(sum(x["metres"] for x in ls), 2), "orders": len({x["po"] for x in ls}), "lines_12_months": len(ls)})(

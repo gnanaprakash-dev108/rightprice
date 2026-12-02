@@ -2307,11 +2307,12 @@ def main():
                     open_at(page, "item/" + urllib.parse.quote("Purchase orders|" + ycode), None)
                     page.wait_for_selector(".form2 .f")
                     ypat = next((x for x in page.locator(".form2 .f").all_inner_texts() if x.startswith("Pattern")), "")
-                    page.locator(".main .tab", has_text="Costing").first.click(); page.wait_for_selector(".buckets .bk")
-                    ytext = page.inner_text(".buckets")
+                    page.locator(".main .tab", has_text="Costing").first.click(); page.wait_for_selector(".main .empty, .buckets .bk")
+                    ytext = page.inner_text(".main")          # recheck 4: a code costed on another route than its own shows no should-cost
                 check("A purchase order costed with printing is marked in the list's Route cell (\"Printed*\", \"Yarn Dyed + print\") with the reason on hover; a "
-                      "Yarn Dyed print's Costing tab shows \"Printing (Rotary)\" as its own line",
-                      marks[0] == "Printed*" and marks[1] is True and (marks[2] in (None, "Yarn Dyed + print")) and bool(ycode) and "Printing (Rotary)" in ytext and not page.errors,
+                      "Yarn Dyed print's Costing tab says it is not reliable (the data conflict) and shows no should-cost (recheck 4)",
+                      marks[0] == "Printed*" and marks[1] is True and (marks[2] in (None, "Yarn Dyed + print")) and bool(ycode) and "Not reliable (data conflict)" in ytext
+                      and "Printing (Rotary)" not in ytext and not page.errors,
                       f"{marks} {ycode} {ytext[:200]!r} {ypat!r} {page.errors[:3]}")
                 page.context.close()
                 # the supplier list's Rs paid above range (Push) adds up to what rules/supplier.py counts (Purchases > Supplier, part F1)

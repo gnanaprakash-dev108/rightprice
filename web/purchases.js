@@ -350,7 +350,7 @@
   const takeFreight = d => { if (d && d.freight) Object.assign(FR, d.freight); };
   const basisNote = () => FR.words ? h("p", { class: "muted basis" }, FR.words + " ", !FR.set && may("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null) : null;
   const benchFar = (median, should) => { const s = should ? should + (FR.per_m || 0) : should; return s && median && (median / s - 1) * 100 <= -BENCH_FAR ? (median / s - 1) * 100 : null; };
-  const benchWarn = (median, should) => { const v = benchFar(median, should); return v === null ? null : h("div", { class: "note warn bench-far" }, `Its median, Rs ${n2(median)}, is ${pc(v)} against the tool's should-cost of Rs ${n2(should)}: it may be a different quality or a one-off, so check it before quoting it to a mill.`); };
+  const benchWarn = (median, should, millNameOf) => { const v = benchFar(median, should); return v === null ? null : h("div", { class: "note warn bench-far" }, `${millNameOf || "Its"} median, Rs ${n2(median)}, is ${pc(v)} against the tool's should-cost of Rs ${n2(should)}: it may be a different quality or a one-off, so check it before quoting it to a mill.`); };
   // a price far below the tool's should-cost, said before any figure rests on it: the group's median paid (whatever the
   // number of mills), and the cheapest regular mill's median (the second review of package B, 30 Nov 2026)
   function groupWarn(d) {
@@ -361,10 +361,10 @@
     const b = d.benchmark;
     if (!b) return groupWarn(d);
     if (!b.mill) return [groupWarn(d), h("p", { class: "muted" }, `Cheapest regular mill: none, as ${b.why}.`)];
-    if (b.why) return [groupWarn(d), h("p", { class: "muted" }, `Cheapest regular mill: ${b.mill}, median Rs ${n2(b.median)} on ${n0(b.orders)} orders; ${b.why}.`)];
-    return [groupWarn(d), benchWarn(b.median, d.should && d.should.median),
+    if (b.why) return [groupWarn(d), h("p", { class: "muted" }, `Cheapest regular mill: ${millName(b.mill)}, median Rs ${n2(b.median)} on ${n0(b.orders)} orders; ${b.why}.`)];
+    return [groupWarn(d), benchWarn(b.median, d.should && d.should.median, millName(b.mill) + "'s"),
       h("div", { class: "note bench" }, h("b", {}, b.saving > 0 ? `Up to Rs ${n0(b.saving)} (an upper bound) had the other ${b.others === 1 ? "mill's" : `${n0(b.others)} mills'`} metres in the period been bought at the cheapest regular mill's median. ` : "No other mill paid above the cheapest regular mill's median in the period. "),
-        `Cheapest regular mill: ${b.mill}, median Rs ${n2(b.median)} a metre on ${n0(b.orders)} orders (${n0(b.metres)} m). Each mill's median is set against it in the table (beside its median against the group, the Fab group price range's centre). A regular mill has purchases on at least ${b.min_orders} separate orders. ${b.caveat}`)];
+        `Cheapest regular mill: ${millName(b.mill)}, median Rs ${n2(b.median)} a metre on ${n0(b.orders)} orders (${n0(b.metres)} m). Each mill's median is set against it in the table (beside its median against the group, the Fab group price range's centre). A regular mill has purchases on at least ${b.min_orders} separate orders. ${b.caveat}`)];
   }
   function renderGroup(main) {
     tip.hidden = true;
@@ -422,7 +422,7 @@
       h("section", { class: "sec" }, h("h2", {}, "By mill"),
         !d.mills.length ? h("p", { class: "muted" }, "No domestic purchase" + (d.imports && d.imports.lines ? ": the import lines are kept apart (above, and listed below)." : ".")) :
         benchWords(d),
-        h("div", { class: "millt" }, table(["Mill", "Purchases", "Orders", "Metres", "Share of metres", "Median Rs/m", "Lowest", "Highest", "Median against the group", "Median against the cheapest regular mill", "Up to, at its median, Rs", "Above the range: well · slightly · under own should-cost", "Last bought", "Letters of intent"],
+        h("div", { class: "millt" }, table(["Mill", "Purchases", "Orders", "Metres", "Share of metres", "Median Rs/m", "Lowest", "Highest", "Median against the group", "Median against the cheapest regular mill", "Paid above the cheapest regular mill's median, Rs (sum of each purchase)", "Above the range: well · slightly · under own should-cost", "Last bought", "Letters of intent"],
           d.mills.map(m => [millLink(m.name, m.key), n0(m.lines), n0(m.orders), n0(m.metres), m.share === null ? "" : Math.round(m.share * 100) + "%", m.median === null ? "" : n2(m.median), m.low === null ? "" : n2(m.low), m.high === null ? "" : n2(m.high),
             m.vs_group === null ? "" : pc(m.vs_group), benchCell(d, m), m.saving === null || m.saving === undefined ? "" : d.benchmark && d.benchmark.key === m.key ? "the benchmark" : n0(m.saving),
             m.buckets && r.enough ? `${n0(m.buckets.well)} · ${n0(m.buckets.slight)} · ${n0(m.buckets.under_own)}` : "", day(m.last), m.outliers.length ? h("span", { class: "nw" }, `${n0(m.outliers.length)} `, h("button", { type: "button", class: "code", title: `${m.name}'s letters of intent, in the list below`, onclick: () => { const el = document.getElementById("group-zloi"); if (el) { el.open = true; el.scrollIntoView({ behavior: "smooth", block: "start" }); } } }, "show")) : ""]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])),
@@ -885,7 +885,7 @@
       h("div", { class: "stiles" }, tile("Samples, median", d.sample_median ? `Rs ${n2(d.sample_median)}${per}` : "None", d.sample_lines !== null && d.sample_lines !== undefined ? `${n0(d.sample_lines)} samples: ${n0(shown.filter(x => x.kind === "sample").length)} compared, ${n0(far.length)} far off, ${n0(d.not_compared)} not in rupees a metre or free` : `${n0(shown.filter(x => x.kind === "sample").length)} compared, ${n0(far.length)} far off`),
         tile("Bulk, median", d.bulk_median ? `Rs ${n2(d.bulk_median)}${per}` : "None", `${n0(shown.filter(x => x.kind === "bulk").length)} bulk lines`),
         tile("Samples against bulk", d.sample_vs_bulk === null ? "Not comparable" : pc(d.sample_vs_bulk), "the medians, in rupees a metre"),
-        tile("Should-cost", d.should ? `Rs ${n2(d.should)}${per}` : d.unreliable ? "Not reliable" : "Not costed", d.unreliable ? "the data conflict, as its page says" : "the group's, as its page shows it", d.unreliable ? "amber" : "")),
+        tile("Should-cost", d.should ? `Rs ${n2(d.should)}${per}` : d.unreliable ? "Not reliable" : "Not costed", d.unreliable ? "the data conflicts, as its page says" : "the group's, as its page shows it", d.unreliable ? "amber" : "")),
       pts.length ? priceChart({ points: pts, series, marks, label: `Samples and bulk purchases of ${d.group} by date`, height: 300, unit: per, legendMarks: true, countsFrom: 480 }) : h("p", { class: "muted" }, "No line to show."),
       h("p", { class: "muted chartcap" }, (matchMedia("(hover: none)").matches ? "Tap a dot" : "Point at a dot") + " for its purchases."),
       far.length ? h("section", { class: "sec" }, h("h2", {}, "Samples far off the bulk (left out of the medians and the chart)"),
