@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026): Samples vs bulk
+
+GP: samples (321, M70) never in prices, but shown to learn from. Purchases > Fabric > **Samples vs bulk** (`#samples`, in
+`web/purchases.js`): a Fab group (the most sampled first) and a mill: sample and bulk lines over time on the price popup's own
+chart, the should-cost and the bulk median as lines; tiles (medians, samples against bulk); a table by mill
+(`GET /api/purchases/samples`, `purchases.samples_vs_bulk`; MCP `samples_vs_bulk`).
+
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+Purchases has tabs **Order** (Purchase lines, Purchase files) · **Fabric** (Fab library, Fab groups) · **Supplier** (the
+supplier list), drawn under every Purchases page's crumb (`purchTabs`, FE-Shell). Group numbers F0001; the search reads
+Fab-0001 too; merge boxes say F0012. Purchase files shows the brain's progress and the series kept; an upload's page says how
+many rows of other series were not kept. "Load the purchase orders that came with RightPrice" is gone. A mill's name links to
+its page whenever the role may see it. The group page and the price popup state the freight basis and compare medians with
+should-cost plus freight; the group page shows returns to the supplier.
+
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
 ## Also in other notes and the history

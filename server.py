@@ -55,6 +55,8 @@ async def lifespan(_app):
         threading.Thread(target=_purchases.resume_at_start, daemon=True).start()
         from rules import fab_library as _library        # the Fab library: a list left half-read by a restart is read again
         threading.Thread(target=_library.resume_at_start, daemon=True).start()
+        from rules import brain as _brain               # the brain (part F1): every purchase costed, carried on where a restart left it
+        _brain.watch()
     if _mcp_app is not None:
         async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
             yield
@@ -262,8 +264,8 @@ class TimingLog:
     @staticmethod
     def _busy():
         try:
-            from rules import purchases, rightcost
-            return {"pass": bool(purchases._rows_memo.get("running")), "verdicts": bool(rightcost._briefs.get("running"))}
+            from rules import brain
+            return {"brain": brain._job.get("run") is not None}         # the brain's job (part F1) running
         except Exception:
             return {}
 
@@ -504,15 +506,19 @@ _costs_body = [(None, None)]           # (the last answer, its JSON), replaced w
 
 
 @app.get("/api/costs")
-def costs():
-    # the answer is kept while nothing it rests on changes (rightcost.costs): its JSON is kept with it, so a page asking
-    # every half second while the verdicts are worked out does not turn 3 MB into JSON each time (on a slow machine that
-    # took the background work's time: the CI run of 4e1f6f0)
-    val = rightcost.costs()
+def costs(source: str = "", key: str = ""):
+    # Right cost's own page reads the fabric list; source="*": every row (the purchases too: rules/brain.py costs them);
+    # key: one row (a purchase's page). The answer is kept while nothing it rests on changes (rightcost.costs): its JSON is
+    # kept with it, so a page asking every few seconds while the costings are worked out does not turn it into JSON each
+    # time (on a slow machine that took the background work's time: the CI run of 4e1f6f0)
+    full = rightcost.costs()
+    if key:
+        return rightcost.costs_view(key=key)
     kept, body = _costs_body[0]
-    if kept is not val:
-        body = JSONResponse(jsonable_encoder(val)).body
-        _costs_body[0] = (val, body)
+    # the answer it was made from is held (not its id: a new answer could take a freed one's id and serve the old JSON)
+    if kept is None or kept[0] is not full or kept[1] != source:
+        body = JSONResponse(jsonable_encoder(rightcost.costs_view(source or None))).body
+        _costs_body[0] = ((full, source), body)
     return Response(body, media_type="application/json")
 
 
@@ -622,7 +628,7 @@ def draft_message(payload: dict = Body(...)):
     return drafts.draft_message(payload)
 
 
-# ------------------------------------------------------------------ dashboard, tables, pilot
+# ------------------------------------------------------------------ dashboard, tables
 @app.get("/api/dashboard")
 def dashboard_view():
     return dashboard.dashboard()
@@ -641,11 +647,6 @@ def table(sheet: str):
 @app.get("/api/cotton")
 def cotton():
     return dashboard.cotton()
-
-
-@app.get("/api/pilot")
-def pilot():
-    return dashboard.pilot()
 
 
 # ------------------------------------------------------------------ bulk costing, editing the rate master, yarn price intake
@@ -870,9 +871,47 @@ async def purchase_upload(request: Request, file: UploadFile = File(...)):
     return await asyncio.to_thread(purchases.upload, file.filename, data, _who(request))
 
 
-@app.post("/api/purchases/load-shipped")
-def purchase_load_shipped(request: Request = None):
-    return purchases.upload_shipped(who=_who(request))
+@app.get("/api/purchases/purge")
+def purchase_purge_plan():
+    # GP, 1 Dec 2026: the lines of series not kept (only bulk 331/M33 and sample 321/M70): the dry run, changes nothing
+    return purchases.purge_plan()
+
+
+PURGE_ROLES_OFF = ("Turn on user roles to use this; until then the owner asks Claude to run it (the assistant's tool "
+                   "purge_other_series, after its dry run). Nothing was deleted.")
+
+
+@app.post("/api/purchases/purge")
+def purchase_purge(payload: dict = Body(None), request: Request = None):
+    # deleted for good, after a backup kept in the database; only with the dry run's plan and {"confirm": "DELETE"} (else the
+    # dry run). An admin's alone (do:purge_purchases), and refused while user roles are off: then anyone could (2 Dec 2026)
+    if not access.enforced():
+        raise common.Refused(403, PURGE_ROLES_OFF)
+    return purchases.purge_other_series(payload, who=_who(request))
+
+
+@app.get("/api/purchases/purge/backup/{backup_id}")
+def purchase_purge_backup(backup_id: int):
+    return _file(purchases.purge_backup_file(backup_id))
+
+
+@app.get("/api/purchases/plm-missing")
+def purchase_plm_missing():
+    # GP, 1 Dec 2026: the purchase codes the Fab library lacks, or holds without their construction (Excel for GP)
+    return _file(purchases.plm_missing_download())
+
+
+@app.get("/api/purchases/samples")
+def purchase_samples(group: str = "", mill: str = ""):
+    # samples (321, M70) against bulk and should-cost over time, by Fab group and mill (GP, 1 Dec 2026): never in prices
+    return purchases.samples_vs_bulk(group, mill)
+
+
+@app.get("/api/purchases/costing")
+def purchase_costing():
+    # the brain (part F1): how far the background costing of every purchase is
+    from rules import brain
+    return brain.status()
 
 
 @app.post("/api/purchases/read-again")
@@ -970,6 +1009,38 @@ def fx_rates():
 @app.post("/api/fx-rates")
 def fx_rate_add(payload: dict = Body(...), request: Request = None):
     return fx_rules.add(payload, who=_who(request))
+
+
+# ------------------------------------------------------------------ freight rates by lane (GP, 1 Dec 2026)
+from rules import freight as freight_rules  # noqa: E402
+
+
+@app.get("/api/freight-rates")
+def freight_rates():
+    return freight_rules.page()
+
+
+@app.post("/api/freight-rates")
+def freight_rate_add(payload: dict = Body(...), request: Request = None):
+    return freight_rules.add(payload, who=_who(request))
+
+
+@app.post("/api/freight-rates/location")
+def freight_location(payload: dict = Body(...), request: Request = None):
+    return freight_rules.set_location(payload, who=_who(request))
+
+
+@app.get("/api/freight-rates/template")
+def freight_template():
+    return _file(freight_rules.template())
+
+
+@app.post("/api/freight-rates/upload")
+async def freight_upload(request: Request, file: UploadFile = File(...)):
+    data = await file.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        return JSONResponse({"detail": "The freight rates template is a small file: this one is over 5 MB."}, status_code=413)
+    return await asyncio.to_thread(freight_rules.upload, file.filename, data, _who(request))
 
 
 @app.post("/api/fx-rates/import")

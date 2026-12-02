@@ -323,3 +323,17 @@ B. **The 265 purchase-order fabrics not costed (item 5)**, mostly two yarns in o
 13. **Opening figure for a Push**: as far below the top of the range as the quote is above it, never
     below the should-cost. *OK as a rule?*
 14. **A placeholder blocks the target** only when more than 10% of the price rests on it. *OK?*
+
+## Every purchase costed (part F1), 1 Dec 2026
+
+15. **Delete the other series on the live site?** The admin action (Purchases > Purchase files, `/api/purchases/purge`) shows
+    a dry run per series and per table and writes the lines to an Excel backup first; it never runs by itself. *Run it?*
+16. **Freight rates**: none entered yet, so every comparison of a price paid says "Freight not set: the difference includes
+    freight". *Fill the template on Prices > Freight rates (one row per supplier code and receiving plant; add rows for
+    factory locations).*
+17. **Purchase codes to complete in PLM**: the codes bought (bulk and samples) missing from the Fab library or missing a
+    construction field are listed in Excel on Purchases > Fabric (Fab library); they stay uncosted, each saying why.
+18. **Non-cotton purchases are not costed** (the engine costs cotton constructions): several of the top mills by spend show
+    no verdict at all. *Which blends next?*
+19. **The fit by fabric type moves** from the pilot's 1,513 fabrics (median −1.4%) to every bulk purchase costed (median
+    about −10%): should-cost now sits further above what is paid on most types. *Review the placeholder rates behind it?*

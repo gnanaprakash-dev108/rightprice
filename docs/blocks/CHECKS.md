@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+The checks no longer read GP's files: `checks/fixtures/made_up.py` makes a PLM list (180 codes) and a purchase file (bulk,
+sample, return and other series; 7 fabric types of 24) every purchase check runs on, loaded through the app. New
+check_server part `brain`; `dated` and `brief` run after stage 2 (they need purchases costed); stage 2 loads the made-up
+purchase file where it loaded the shipped one; specifications of codes not in a list are laid over the library by
+`purchases.CHECK_SPECS` (checks only). `RIGHTPRICE_CHECK_PLM_LIST` (GP's real list) is read only when set.
+
 ## Blocks step 2: a change checked by its blocks (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks2, pull request 54; GP approved)
 
 A pull request that touches only FE- and BE- blocks now runs only those blocks' checks and a smoke test: about 5 minutes

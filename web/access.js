@@ -12,9 +12,9 @@ RPA.ready = new Promise(resolve => { meKnown = resolve; });       // the shell's
 const can = perm => !RPA.me || (RPA.me.allowed || []).includes(perm);
 const canAny = (...perms) => perms.some(can);
 // which permission each page of the shell, and each costing screen of the "New cost" popup, needs
-const PAGE_NEEDS = { dashboard: "page:dashboard", pilot: "page:pilot", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
-  settings: "page:prices", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", users: "page:users",
-  group: "page:groups", groups: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/purchases.js
+const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
+  settings: "page:prices", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices",
+  group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/purchases.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/library.js
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js

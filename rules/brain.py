@@ -1,0 +1,563 @@
+"""The brain (part F1, GP's decision of 1 Dec 2026): every purchase costed.
+
+Purchases, Prices and Rates are the brain: real data, and what is learned from it. Every fabric code bought on a line that
+counts in prices (a domestic bulk order in rupees per metre, priced and live; letters of intent (ZLOI), stock transfers,
+imports and per-kg lines stay apart, as everywhere) in the last 12 months ending today is costed once, on the yarn rates
+of its order month (stage 5: a dated rate where there is one, today's otherwise) and today's other rates, from its costing
+choices (worked out from its PLM specification in the Fab library by pilot.py's rules, printing included: rules/purchases.py
+recost). Codes of one construction costed on the same month share one costing. The results are kept in the database
+(db/011_po_costing.sql, data_po_costing.py): Right cost's verdicts, the supplier pages, Purchases > Supplier, the
+Dashboard and the fit by fabric type (the ranges every verdict rests on) are read from them. Before 1 Dec 2026 all of
+these rested on the 1,696 fabrics of the first test (pilot/Pilot_Results.xlsx, now retired).
+
+The work is done by a background job on a connection of its own (store.in_own), never by a page:
+  1. what the costings rest on is read (the purchases of the period, each code's choices, the rates, the dated yarn rates);
+  2. each distinct costing not held yet is costed and written, a few hundred to a transaction, with its progress, so a
+     restart carries on where it stopped (a costing held is never costed twice: the job is resumable and incremental);
+  3. the fit by fabric type is worked out from every costing with a price paid (dashboard.fit_stats);
+  4. the verdict on each code's price paid (the negotiation brief's, costing.brief) is worked out where what it rests on
+     moved, and the run ends: the pages then read the new figures, all at once (the version of 'costings' moves once).
+A run starts after any change of what it rests on (a purchase file read, a Fab library upload, a rate or setting changed, a
+dated yarn rate, the 12 months moving on), DEBOUNCE seconds after the last change, so a burst of edits is one run."""
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import socket
+import sys
+import threading
+import time
+import traceback
+
+import data_dated
+import data_po_costing as dpc
+import data_purchases as dp
+import masters
+import store
+from rules import common
+
+RUNNER = f"{socket.gethostname()}:{os.getpid()}"
+DEBOUNCE = 5.0          # seconds of quiet after a change before a run starts
+WATCH = 20.0            # seconds between looks at whether what the costings rest on has moved (a change made elsewhere)
+CHUNK = 250             # costings (or codes) written per transaction
+BEAT = 10.0             # seconds between a run's notes of its progress
+RETRY = (2, 120)        # seconds before a failed run is tried again: the first wait, doubled up to the second
+# the choices that do not change a costing (a code, its words, its mill, its price and metres): left out of its basis, so
+# codes of one construction share one costing
+NOT_COSTED_ON = ("Fabric code", "Description", "Supplier", "Quoted price (Rs/m)", "Order quantity (m)")
+# the rate master's sheets no costing reads: a change to them (a cotton price added) costs nothing again
+NOT_RATES = ("Cotton_Prices", "Market_Yarn", "Supplier_Benchmarks", "Change_Log", "README")
+VENDOR_NO = re.compile(r"^\d+\s+")
+
+
+def _now():
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def _sha(v):
+    return hashlib.sha256(json.dumps(v, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def costed_on(sel):
+    """The choices a costing rests on (no code, words, mill, price or metres)."""
+    return {k: v for k, v in (sel or {}).items() if k not in NOT_COSTED_ON and v not in (None, "")}
+
+
+def mill_name(supplier):
+    """A supplier as written in SAP ('1290201 MU ARC LTD'), as the rows show it ('MU Arc Ltd')."""
+    return VENDOR_NO.sub("", str(supplier or "")).strip().title()
+
+
+# ------------------------------------------------------------------ what the costings rest on
+_fp = {"m": None, "val": None}
+
+
+def rates_fp(m=None):
+    """A fingerprint of today's rates as a costing reads them: every sheet of the rate master but the ones no costing reads,
+    and today's yarn prices from the Settings' scope (stage 6). Kept for the rate master object it was worked out on."""
+    m = m if m is not None else common.get_masters()
+    if _fp["m"] is not m:
+        h = hashlib.sha256()
+        for name in sorted(m):
+            if name in NOT_RATES:
+                continue
+            h.update(name.encode())
+            h.update(m[name].to_csv(index=False).encode())
+        _fp.update(m=m, val=h.hexdigest())
+    from rules import yarn_data
+    return _sha([_fp["val"], yarn_data.today_digest()])
+
+
+def dated_fp(table):
+    """{month: a fingerprint of that month's dated yarn rates} (a costing on a month reads only that month's)."""
+    by = {}
+    for yarn, months in table.items():
+        for month, r in months.items():
+            by.setdefault(month, []).append((yarn, r.get("rate"), r.get("basis"), r.get("id")))
+    return {month: _sha(sorted(v)) for month, v in by.items()}
+
+
+def inputs():
+    """What the costings rest on now, cheaply (versions and fingerprints only): the purchase history (lines, choices,
+    groups), today's rates, the dated yarn rates, the rate master's lists and the period (the last 12 months)."""
+    from rules import fab_groups, purchases
+    st = store.get()
+    from rules import freight
+    return json.dumps([st.version(dp.KIND), common.rates_key(), data_dated.version(), purchases.lists_fingerprint(),
+                       fab_groups.default_period(), freight.version()], default=str)
+
+
+# ------------------------------------------------------------------ the purchases of the period, by code
+_lines_memo = {"key": None, "val": None}
+
+
+def lines():
+    """(key, {code: [(po, item, date, supplier, qty, price, plant)]}): every line that counts in prices the history holds, by fabric
+    code (each code bought is costed; its price paid and verdict rest on the last 12 months: window()). Kept while the
+    purchase history is unchanged."""
+    from rules import fab_groups
+    st = store.get()
+    win = fab_groups.default_period()
+    key = (st.version(dp.KIND), win)
+    if _lines_memo["key"] != key:
+        with st.tx() as c:
+            got = dp.counted_lines(c, "0001-01-01", "9999-12-31")
+        by = {}
+        for code, po, item, day, sup, qty, price, plant in got:
+            by.setdefault(str(code), []).append((po, item, day, sup, float(qty), float(price), plant))
+        _lines_memo.update(key=key, val=(_sha([win, len(got), key[0]]), by))
+    return _lines_memo["val"]
+
+
+def window(ls, win):
+    """A code's lines dated in the period (GP's 12-month rule, 28 Nov 2026: what was paid rests on the last 12 months)."""
+    return [x for x in ls if x[2] is not None and win[0] <= x[2] <= win[1]]
+
+
+def bought(ls):
+    """One code's purchases of the period: (metres, price paid a metre (their value over their metres), lines, the mill
+    most of its metres came from as written)."""
+    metres = sum(x[4] for x in ls)
+    value = sum(x[4] * x[5] for x in ls)
+    top = {}
+    for x in ls:
+        top[x[3]] = top.get(x[3], 0.0) + x[4]
+    sup = max(top, key=lambda s: (top[s], s or "")) if top else None
+    return metres, (round(value / metres, 2) if metres else None), len(ls), sup
+
+
+# ------------------------------------------------------------------ a costing, as kept
+def shown(res):
+    """What a row shows of a costing."""
+    from rules import app_settings
+    return {"should": round(res["total_per_m"], 2), "per_kg": round(res["per_kg"], 1), "gsm": round(res["gsm"], 1),
+            # its weight a metre (GSM x finished width): its freight in a price paid is this times the freight a kg (GP, 1 Dec 2026)
+            "kg_per_m": app_settings.kg_per_m(res["gsm"], (res.get("inputs") or {}).get("width_in")),
+            "buckets": {b["name"]: round(b["amount"], 2) for b in res["buckets"]}, "placeholders": list(res["placeholders"]),
+            "rates_of": res.get("rates_of")}
+
+
+def compact(res):
+    """What the negotiation brief reads of a costing (costing.brief, quantity_check, _placeholder_share)."""
+    return {"total_per_m": res["total_per_m"], "per_kg": res["per_kg"], "gsm": res["gsm"], "warp_kg": res["warp_kg"],
+            "weft_kg": res["weft_kg"], "inputs": {k: v for k, v in res["inputs"].items() if isinstance(v, (int, float, str, bool)) or v is None},
+            "rates_used": [{"Item": u.get("Item"), "Choice": u.get("Choice"), "Basis": u.get("Basis")} for u in res["rates_used"]],
+            "buckets": [{"name": b["name"], "amount": b["amount"], "lines": [{"name": l["name"], "amount": l["amount"]} for l in b["lines"]]}
+                        for b in res["buckets"]],
+            "placeholders": list(res["placeholders"]), "rates_of": res.get("rates_of")}
+
+
+def verdict_of(b):
+    """What a row keeps of the brief: the stance, the range against should-cost, why the tool is unsure."""
+    if b is None:
+        return None
+    return {"stance": b["stance"], "implausible": b["implausible"], "lo": b["band"]["lo"] * 100, "hi": b["band"]["hi"] * 100,
+            "weak": b["weak"], "ask_first": b["ask_first"]}
+
+
+# ------------------------------------------------------------------ the job
+_job = {"thread": None, "seen": None, "since": 0.0, "done": None, "error": None, "run": None, "watch": None, "reason": None}
+_lock = threading.Lock()
+
+
+def ensure(reason=None):
+    """Make sure a run is coming when what the costings rest on has moved since the last run of this process (cheap: a few
+    versions). Called by the pages that read the costings, by the watch, and after a change (an upload read, a rate saved)."""
+    try:
+        key = inputs()
+    except store.StoreUnavailable:
+        return
+    with _lock:
+        if reason:
+            _job["reason"] = reason
+        if key == _job["done"] and not reason:
+            return
+        t = _job["thread"]
+        if t is None or not t.is_alive():
+            t = threading.Thread(target=store.in_own("brain", _worker), daemon=True, name="rightprice-brain")
+            _job["thread"] = t
+            t.start()
+
+
+def stop_stale_runs():
+    """At start: runs a restart cut short (no sign of life for a minute) say so, 'stopped', not 'working' for ever; the next
+    run carries on from their work. How many."""
+    try:
+        with store.get().tx(write=dpc.STATUS) as c:
+            return dpc.stop_stale(c, (dt.datetime.now() - dt.timedelta(seconds=max(4 * BEAT, 60))).isoformat(timespec="seconds"), _now())
+    except Exception:
+        return 0
+
+
+def watch():
+    """At start: a run now (it carries on where a restart left it), and a look every WATCH seconds for a change made
+    elsewhere (another process, the 12 months moving on at midnight)."""
+    def loop():
+        while True:
+            try:
+                ensure()
+            except Exception:
+                pass
+            time.sleep(WATCH)
+    with _lock:
+        if _job["watch"] is not None:
+            return
+        stop_stale_runs()
+        _job["watch"] = threading.Thread(target=loop, daemon=True, name="rightprice-brain-watch")
+        _job["watch"].start()
+
+
+def _worker():
+    wait = RETRY[0]
+    while True:
+        try:
+            key = inputs()
+        except Exception:
+            time.sleep(wait)
+            continue
+        with _lock:
+            if key == _job["done"]:
+                _job["thread"] = None
+                return
+            if key != _job["seen"]:
+                _job["seen"], _job["since"] = key, time.monotonic()
+            quiet = time.monotonic() - _job["since"]
+            first = _job["done"] is None
+        if not first and quiet < DEBOUNCE:      # a change just made: wait for the burst to end (the first run at start goes at once)
+            time.sleep(min(DEBOUNCE - quiet, 1.0) + 0.05)
+            continue
+        try:
+            done = _run(_job["reason"] or ("start" if first else "a change"))
+            with _lock:
+                _job["done"], _job["error"], _job["reason"] = done, None, None
+            wait = RETRY[0]
+        except Exception as e:
+            print(f"RightPrice: the brain's costings could not be worked out; tried again in {wait} s:\n" + traceback.format_exc(limit=8),
+                  file=sys.stderr, flush=True)
+            with _lock:
+                _job["error"] = f"{type(e).__name__}: {e}"
+            time.sleep(wait)
+            wait = min(wait * 2, RETRY[1])
+
+
+class _Progress:
+    """A run's notes of how far it got (no lock, no version: written whatever else holds the store)."""
+
+    def __init__(self, st, run_id):
+        self.st, self.id, self.last = st, run_id, 0.0
+
+    def __call__(self, force=False, **fields):
+        now = time.monotonic()
+        if not force and now - self.last < BEAT:
+            return
+        self.last = now
+        with self.st.tx(write=dpc.STATUS) as c:
+            dpc.set_run(c, self.id, alive_at=_now(), **fields)
+
+
+def _run(reason):
+    """One run (the module's note says what it does). Returns the inputs it ran on."""
+    from rules import costing, dashboard, dated, fab_groups, purchases
+    import pilot
+    st = store.get()
+    t0 = time.time()
+    purchases.refresh_choices(wait=True)            # costing choices left stale (a restart, the 12 months moving on) first
+    key = inputs()
+    m = common.get_masters()
+    table = data_dated.table()
+    rfp, dfp = rates_fp(m), dated_fp(table)
+    _, by = lines()
+    codes = sorted(by)
+    with st.tx() as c:
+        fabs = dp.costing_inputs(c, codes)
+        held, have = dpc.index(c), dpc.cost_bases(c)
+    with st.tx(write=dpc.STATUS) as c:
+        run_id = dpc.start_run(c, reason, _now(), RUNNER, key)
+    note = _Progress(st, run_id)
+    _job["run"] = run_id
+    try:
+        return _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot)
+    except Exception as e:
+        with st.tx(write=dpc.STATUS) as c:
+            dpc.set_run(c, run_id, status="failed", error=f"{type(e).__name__}: {e}", finished_at=_now(), seconds=round(time.time() - t0, 1))
+        raise
+    finally:
+        _job["run"] = None
+
+
+def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot):
+    # 1. what each code is costed on
+    from rules import freight
+    want, todo = {}, {}
+    win = fab_groups.default_period()
+    fh = freight.held()
+    for code in codes:
+        f = fabs.get(code) or {}
+        sel = json.loads(f["choices"]) if f.get("choices") else None
+        problems = json.loads(f["problems"]) if f.get("problems") else ([] if f else ["not among the purchase history's fabrics"])
+        inside = window(by[code], win)
+        metres, price, n, sup = bought(inside)
+        if sup is None:             # bought only before the last 12 months: named by the mill of its older purchases
+            sup = bought(by[code])[3]
+        om = dated.month_of([(x[2], x[4]) for x in inside])
+        month = om["month"] if om else None
+        on = costed_on(sel) if sel else None
+        basis = _sha([on, month, rfp, dfp.get(month)]) if on else None
+        if basis and basis not in have:
+            todo[basis] = (on, month)
+        row = {"code": code, "description": f.get("description") or "", "supplier": sup, "price": price, "metres": metres, "po_lines": n,
+               "basis": basis, "problems": [] if on else (problems or ["no costing choices"]), "sel": sel, "om": om}
+        row["older"] = len(by[code]) - len(inside)
+        # its freight a kilo (GP, 1 Dec 2026): each line's lane (supplier code and location, or mill group, to its plant) on its date
+        # (a line before its lane's first rate takes that first rate: freight_from says from when, GP 2 Dec 2026)
+        row["freight_kg"], row["freight_from"] = freight.per_kg_detail([(x[4], x[3], x[6], x[2]) for x in inside], fh) if inside else (None, None)
+        row["code_basis"] = _sha([basis, f.get("spec_sha"), price, metres, n, sup, row["description"], row["problems"], om, row["older"], win,
+                                  row["freight_kg"], row["freight_from"]])
+        want[code] = row
+    note(force=True, codes=len(codes), costs_total=len({r["basis"] for r in want.values() if r["basis"]}), costs_new=len(todo), costs_done=0,
+         step=f"Costing {common.inr(len(todo))} constructions (of {common.inr(len(codes))} fabric codes bought)")
+    # 2. each costing not held yet, costed once; written a few hundred to a transaction (a restart carries on from there)
+    done, part, give_way = 0, [], common.GiveWay()
+    for b, (on, month) in todo.items():
+        give_way()
+        try:
+            res = masters.cost(on, m, on=month, dated=table)
+            part.append({"basis": b, "month": month, "choices": on, "shown": shown(res), "res": compact(res), "error": None})
+        except Exception as e:          # a choice no longer on today's lists
+            part.append({"basis": b, "month": month, "choices": on, "shown": None, "res": None, "error": str(e)})
+        if len(part) >= CHUNK:
+            with st.tx(write=dpc.WORK) as c:
+                dpc.add_costs(c, part, _now())
+            done += len(part)
+            part = []
+            note(costs_done=done, step=f"Costing: {common.inr(done)} of {common.inr(len(todo))} constructions")
+    if part:
+        with st.tx(write=dpc.WORK) as c:
+            dpc.add_costs(c, part, _now())
+        done += len(part)
+    note(force=True, costs_done=done, step="Writing each fabric code's costing")
+    # 3. each code whose costing, specification or purchases moved: written again (its verdict too)
+    moved = [code for code in codes if (held.get(code) or (None, None, None))[1] != want[code]["code_basis"]]
+    for chunk in [moved[i:i + CHUNK] for i in range(0, len(moved), CHUNK)]:
+        with st.tx() as c:
+            specs = dp.specs_of_codes(c, chunk)
+        rows = []
+        for code in chunk:
+            r = want[code]
+            spec = json.loads(specs[code]) if specs.get(code) else None
+            s = fab_groups.short_spec(spec) if spec else {}
+            extra = {"om": r["om"], "older": r["older"], "period": fab_groups.period()["label"], "freight_kg": r["freight_kg"], "freight_from": r["freight_from"], "plm_pattern": (s.get("pattern_name") or "").strip() or None,
+                     "route_note": pilot.route_note(s, r["sel"]) if spec and r["sel"] else None,
+                     "spec_columns": purchases._spec_columns(spec) if r["basis"] is None else None}
+            rows.append(dict(r, extra=extra))
+        with st.tx(write=dpc.WORK) as c:
+            dpc.set_codes(c, rows, _now())
+    gone = sorted(set(held) - set(codes))
+    with st.tx(write=dpc.WORK) as c:
+        if gone:
+            dpc.drop_codes(c, gone)
+        dpc.drop_unused_costs(c)
+    # 4. the fit by fabric type, from every costing with a price paid
+    note(force=True, step="Working out the fit by fabric type")
+    with st.tx() as c:
+        now_codes, costs = dpc.codes(c), dpc.costs_shown(c)
+    # GP, 1 Dec 2026: a price paid includes freight and excludes GST, so it is set against should-cost plus its lanes' freight
+    lite = stats_rows(now_codes, costs, m)
+    fit = dashboard.fit_stats(lite, fab_groups.period())
+    digest = _sha(fit)
+    # 5. the verdicts whose costing, price, metres or fit moved
+    todo_v = []
+    for code, r in now_codes.items():
+        cs = costs.get(r["basis"]) if r["basis"] else None
+        if cs is None or cs["shown"] is None or r["price"] is None:
+            vb = None
+        else:
+            vb = _sha([r["basis"], r["price"], r["metres"], digest, (r["extra"] or {}).get("freight_kg")])
+        if vb != r["verdict_basis"] or (vb is not None and r["verdict"] is None):
+            todo_v.append((code, vb))
+    note(force=True, step=f"Working out {common.inr(len(todo_v))} verdicts")
+    memo = {}
+
+    def alt_cost(sel, mm, on=None, dated=None):         # the brief's other quantity band, costed once a run
+        k = (json.dumps(sel, sort_keys=True, default=str), on)
+        if k not in memo:
+            memo[k] = masters.cost(sel, mm, on=on, dated=table)
+        return memo[k]
+    nv = 0
+    for chunk in [todo_v[i:i + CHUNK] for i in range(0, len(todo_v), CHUNK)]:
+        need = {now_codes[code]["basis"] for code, vb in chunk if vb is not None}
+        with st.tx() as c:
+            got = dpc.costs_res(c, need)
+        out = []
+        for code, vb in chunk:
+            give_way()
+            r = now_codes[code]
+            if vb is None:
+                out.append((None, None, code))
+                continue
+            month, on, res = got[r["basis"]]
+            res = dict(res, quote=r["price"] if r["price"] and r["price"] > 0 else None, total_per_m=res["total_per_m"] + freight_m(r, costs))
+            try:
+                b = costing.brief(res, m, r["metres"] or None, (), dict(on), fit=fit, cost=alt_cost)
+                out.append((verdict_of(b), vb, code))
+            except Exception as e:
+                out.append(({"stance": "error", "weak": [str(e)]}, vb, code))
+        with st.tx(write=dpc.WORK) as c:
+            dpc.set_verdicts(c, out)
+        nv += len(out)
+        note(verdicts_new=nv, step=f"Verdicts: {common.inr(nv)} of {common.inr(len(todo_v))}")
+    # the run ends: the version moves once, and every page reads the new figures
+    with st.tx(write=dpc.KIND) as c:
+        dpc.set_run(c, run_id, status="done", step="", finished_at=_now(), alive_at=_now(), seconds=round(time.time() - t0, 1),
+                    costs_done=done, verdicts_new=nv, fit=json.dumps(fit, default=str))
+    return key
+
+
+def freight_m(code_row, costs):
+    """A code's freight a metre in its price paid: its kilos a metre times its lanes' freight a kilo (0 while not set)."""
+    kg_m = ((costs.get(code_row["basis"]) or {}).get("shown") or {}).get("kg_per_m") or 0.0
+    fk = (code_row.get("extra") or {}).get("freight_kg")
+    return round(kg_m * fk, 2) if fk is not None else 0.0
+
+
+def stats_rows(now_codes, costs, m):
+    """The rows the fit by fabric type is worked out from: each code with a costing and a price paid (route, weave group,
+    mill, metres, price, should-cost plus freight: what a price paid is set against, cost groups)."""
+    group_of = dict(zip(m["Weaves"]["Weave"], m["Weaves"]["Weave group"]))
+    out = []
+    for code, r in now_codes.items():
+        cs = costs.get(r["basis"]) if r["basis"] else None
+        if cs is None or cs["shown"] is None or r["price"] is None or not r["metres"]:
+            continue
+        if (r.get("extra") or {}).get("route_note"):        # costed on another route than its PLM's: unreliable, in no fit (recheck 2)
+            continue
+        sh, ch = cs["shown"], cs["choices"]
+        should = round(sh["should"] + freight_m(r, costs), 2)
+        out.append({"code": code, "route": ch.get("Route"), "weave_group": group_of.get(ch.get("Weave"), ch.get("Weave")),
+                    "supplier": r["supplier"], "metres": r["metres"], "price": r["price"], "should": should,
+                    "gap_pct": round((r["price"] / should - 1) * 100, 1) if should else None, "buckets": sh["buckets"]})
+    return out
+
+
+# ------------------------------------------------------------------ what the pages read
+def version():
+    """Where the costings are at: moves once at the end of each run."""
+    return store.get().version(dpc.KIND)
+
+
+def status():
+    """How far the job is: {working, pending, error, run (the one going or the last), last_done, counts}."""
+    st = store.get()
+    with st.tx() as c:
+        runs, counts = dpc.runs(c, 5), dpc.counts(c)
+    last = next((r for r in runs if r["status"] == "done"), None)
+    going = next((r for r in runs if r["status"] == "working"), None)
+    try:
+        pending = inputs() != _job["done"]
+    except store.StoreUnavailable:
+        pending = False
+    working = _job["run"] is not None
+    for r in runs:
+        r.pop("inputs", None)
+    return {"working": working, "pending": pending and not working, "error": _job["error"], "run": going if working else None,
+            "last_done": last, "runs": runs, "counts": counts}
+
+
+def busy():
+    """Whether the costings are being brought up to date (a run going, or one coming after a change)."""
+    try:
+        return _job["run"] is not None or inputs() != _job["done"]
+    except store.StoreUnavailable:
+        return False
+
+
+_rows_memo = {"key": None, "val": None}
+_rows_lock = threading.Lock()
+
+
+def held():
+    """(key, {code: as po_costing holds it}, {basis: as po_cost shows it}): the costings of the last run, read once each
+    run (the version moves once a run). Asks for a run when what they rest on moved."""
+    ensure()
+    st = store.get()
+    key = st.version(dpc.KIND)
+    with _rows_lock:
+        if _rows_memo["key"] == key:
+            return _rows_memo["val"]
+    with st.tx() as c:
+        codes, costs = dpc.codes(c), dpc.costs_shown(c)
+    val = (key, codes, costs)
+    with _rows_lock:
+        _rows_memo.update(key=key, val=val)
+    return val
+
+
+def fit():
+    """The fit by fabric type of the last run (dashboard.fit_stats on every costing with a price paid), or None before any."""
+    st = store.get()
+    key = st.version(dpc.KIND)
+    hit = _fit_memo.get("hit")
+    if hit and hit[0] == key:
+        return hit[1]
+    with st.tx() as c:
+        val = dpc.last_fit(c)
+    _fit_memo["hit"] = (key, val)
+    return val
+
+
+_fit_memo = {}
+
+
+_zloi_memo = {"key": None, "val": None}
+
+
+def zloi():
+    """{code: [its ZLOI lines of the last 12 months]}: letters of intent count in no figure (GP, 27 Nov 2026); a row lists
+    them apart, and the supplier pages count the mills that sold on them."""
+    from rules import fab_groups
+    st = store.get()
+    win = fab_groups.default_period()
+    key = (st.version(dp.KIND), win)
+    if _zloi_memo["key"] != key:
+        with st.tx() as c:
+            got = dp.outlier_lines(c)
+        by = {}
+        for code, po, item, day, typ, sup, qty, price in got:
+            if day is not None and win[0] <= day <= win[1]:
+                by.setdefault(str(code), []).append({"code": code, "date": day, "po": po, "item": item, "mill": mill_name(sup),
+                                                     "metres": round(float(qty), 2), "price": round(float(price), 2)})
+        _zloi_memo.update(key=key, val=by)
+    return _zloi_memo["val"]
+
+
+def freight_for(codes):
+    """The freight a metre in a price paid for these fabric codes (GP, 1 Dec 2026: each code's kilos a metre times its lanes'
+    freight a kilo): the median over those whose freight is set, or 0.0 where none is."""
+    import statistics
+    try:
+        _, held_codes, costs = held()
+    except Exception:
+        return 0.0
+    got = [freight_m(held_codes[x], costs) for x in codes if x in held_codes and (held_codes[x]["extra"] or {}).get("freight_kg") is not None]
+    return round(statistics.median(got), 2) if got else 0.0

@@ -17,8 +17,8 @@
   const day = iso => iso ? dayOf(String(iso).slice(0, 10)) : "";
   const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch rp-lib" }, ...kids));
   // the crumb: home › Purchases (the rail's entry these pages are under) › the page
-  const crumbs = (...parts) => h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
-    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])]));
+  const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
+    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const table = (heads, rows, numeric) => h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } },
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
@@ -96,7 +96,11 @@
 
       h("div", { class: "stiles" }, tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : (d.uploads || []).some(u => u.status === "working") ? "written so far: the first list is being read" : "no list uploaded yet"),
         tile("Latest list", latest ? `#${latest.id}` : "None", latest ? `${day(latest.uploaded_at)}${latest.uploaded_by ? " by " + latest.uploaded_by : ""}` : ""),
-        tile("Specifications come from", d.latest ? "The Fab library" : "The deployed file", d.source)),
+        tile("Specifications come from", d.latest ? "The Fab library" : "No list yet", d.source)),
+      // GP, 1 Dec 2026: the purchase codes the library lacks, or holds without their construction, for GP to complete
+      h("section", { class: "sec plmmissing" }, h("h2", {}, "Purchase codes to complete"),
+        h("p", { class: "muted" }, "Every fabric code bought (bulk) or sampled that the Fab library does not have, or has without a construction field the costing needs (which ones are said), and the other codes not costed with why. Such a code is left un-costed until the library gives its construction."),
+        h("a", { class: "btn line", href: "/api/purchases/plm-missing", download: "" }, "Download the list (Excel)")),
       h("section", { class: "sec" }, h("h2", {}, "Find a code"),
         h("div", { class: "toolbar" }, search, h("button", { type: "button", class: "btn line", onclick: () => find(search.value.trim()) }, lib.searching ? "Searching…" : "Search"),
           f && f.results && f.results.length ? h("span", { class: "count" }, `${f.results.length}${f.more ? "+" : ""} ${f.results.length === 1 ? "code" : "codes"}`) : null),
@@ -138,7 +142,7 @@
         : h("td", { class: "w" }, h("span", { class: "upst " + u.status }, STATUS_WORDS[u.status] || u.status), u.step ? h("div", { class: "muted" }, u.step) : null, u.error ? h("div", { class: "err" }, u.error) : null),
       h("td", { class: "w" }, kept(u), rg ? h("div", { class: "muted" }, regroupWords(rg)) : null));
   }
-  const regroupWords = rg => !rg.fabrics ? "No purchase history yet to group again." :
+  const regroupWords = rg => !rg.fabrics ? "When this list was read no purchase was held yet: the purchase files read since were grouped on it as they came." :
     `Purchase history grouped again on it: ${n0(rg.fabrics)} fabric codes (${n0(rg.with_spec)} with a specification in the library); ${n0(rg.grouped_now)} put in a Fab group, ${n0(rg.moved)} moved, ${n0(rg.respecified)} with a corrected specification, ${n0(rg.groups_new)} new groups; ${n0(rg.costed_again)} costed again.`;
   function uploadDetail(u) {
     const s = u.summary || {}, rg = s.regroup;

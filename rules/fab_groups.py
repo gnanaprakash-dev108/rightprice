@@ -6,7 +6,8 @@ Nov 2026: widths within half an inch are one group): codes alike in the other ei
 an inch of each other, directly or through other codes, are one group (57 in and 145 cm; 57.4 and 57.5 in); the group's
 name gives the widths it runs from and to. It depends only on the widths held, never on the order the files came in.
 A code whose specification is missing or incomplete is "not grouped":
-nothing is guessed. Codes run Fab-0001 onward in order of first appearance; a code is never changed and never handed out
+nothing is guessed. Codes run F0001 onward in order of first appearance (stored as Fab-0001 ...: shown F0001 since 1 Dec
+2026, data_purchases.shown_code; the old form is still read); a code is never changed and never handed out
 again, even after an admin merges its group into another (the merged group keeps its code and its page says where it
 went). When a code's specification is corrected or completed, or the way the fields are tidied changes, the code moves
 at the next upload and both group pages say so; a group whose codes all changed together keeps its code under its new
@@ -49,7 +50,7 @@ WIDTH_TOLERANCE = 0.5               # inches: widths this close (directly or thr
 
 # ------------------------------------------------------------------ the nine fields, tidied
 def short_spec(spec):
-    """A PLM row (data/plm_specs_for_po.csv) with the short field names pilot.py uses, every value text."""
+    """A PLM row (as the Fab library holds it) with the short field names pilot.py uses, every value text."""
     return {k.replace("article_", "").replace("cust_", ""): ("" if v is None else str(v)) for k, v in spec.items()}
 
 
@@ -414,6 +415,12 @@ def need_db():
     return store.get()
 
 
+def norm(code):
+    """A group code as typed or linked (F0001, Fab-0001, f1) in the form shown (F0001); other text as it is."""
+    stored = dp.stored_code(code)
+    return dp.shown_code(stored) if stored else str(code or "").strip()
+
+
 def final(groups, gid):
     """The group a group now counts as: itself, or the one it was merged into (and so on)."""
     seen = set()
@@ -743,10 +750,23 @@ def history(got, p=None):
     types_, rates_ = purchases.order_types(), fx.table()
     others_ = [other_line(r, types_, rates_) for r in got.get("others", [])]
     lines = [r for r in every if in_period(r["doc_date"], p)]
+    # a price far off the group's (outlier_far times its median, or under it divided by that: a typing slip, 88 m at Rs 3,448)
+    # is held apart: listed, never in a median, a range or "priced well above" (the cold review of 2 Dec 2026)
+    from rules import app_settings
+    far = app_settings.values()["outlier_far"]
+    med0 = statistics.median([float(r["price"]) for r in lines]) if lines else None
+    odd = [r for r in lines if med0 and not (med0 / far <= float(r["price"]) <= med0 * far)]
+    lines = [r for r in lines if r not in odd]
     g = groups[gid]
     rng = price_range([(r["price"], r["po_number"]) for r in lines])
     sh = shoulds(fabs, every)
     costed = sorted(v for v, _, _ in sh.values() if v is not None)
+    weighted = weighted_should(sh, lines or every)
+    # the group's dye route and how most of its codes were costed disagree (a pattern that says print on a Piece Dyed or Yarn
+    # Dyed group): its should-cost is not to be relied on, anywhere (the recheck of 2 Dec 2026, one rule for every route)
+    clash = sum(1 for code, f in fabs.items() if sh[code][0] is not None and route_note(f))
+    unreliable = clash > 0 and clash * 2 >= len(costed)
+    bucket_of, bars = classify(lines, rng, sh, fabs)          # one classifier for every sentence and table (recheck 3)
     by_mill, out_by_mill = {}, {}
     for r in lines:
         by_mill.setdefault(r["mill_key"], []).append(r)
@@ -761,7 +781,7 @@ def history(got, p=None):
         rs, zs = by_mill.get(key, []), out_by_mill.get(key, [])
         ps = [float(r["price"]) for r in rs]
         med = statistics.median(ps) if ps else None
-        mills_.append({"key": key, "name": (rs or zs)[0]["mill"], "lines": len(rs), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
+        mills_.append({"key": key, "name": (rs or zs)[0]["mill"], "lines": len(rs), "buckets": bucket_counts(rs, bucket_of), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
                        "orders": len({r["po_number"] for r in rs}), "median": None if med is None else round(med, 2),
                        "low": round(min(ps), 2) if ps else None, "high": round(max(ps), 2) if ps else None,
                        "last": max(r["doc_date"] for r in rs) if rs else None,
@@ -771,13 +791,20 @@ def history(got, p=None):
     mills_.sort(key=lambda x: (-x["metres"], x["name"]))
     bench = benchmark(mills_, by_mill)
     above = []
-    if rng["enough"]:
-        for r in lines:
-            if round(float(r["price"]), 2) > rng["upper"]:
-                gap = round(float(r["price"]) - rng["upper"], 2)
-                above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0),
-                                  pct=(float(r["price"]) / rng["median"] - 1) * 100))
-        above.sort(key=lambda x: -x["above_rs"])
+    from rules import app_settings
+    cfg = app_settings.values()
+    range_only, slight = [], []
+    for r in lines:
+        b, bar = bucket_of.get(id(r)), bars.get(id(r))
+        if b == "well":
+            gap = round(float(r["price"]) - bar, 2)
+            above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2),
+                              pct=(float(r["price"]) / rng["median"] - 1) * 100))
+        elif b == "slight":
+            slight.append(dict(_line(r), against=round(bar, 2), over=round(float(r["price"]) - bar, 2)))
+        elif b == "under_own":
+            range_only.append(dict(_line(r), own=round(bar, 2), over_top=round(float(r["price"]) - rng["upper"], 2)))
+    above.sort(key=lambda x: -x["above_rs"])
     codes = {}
     for r in every:
         codes.setdefault(r["fabric_code"], []).append(r)
@@ -790,7 +817,9 @@ def history(got, p=None):
         s, why, _ = sh[code]
         fab_rows.append({"code": code, "description": f["description"], "lines": len(rs), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
                          "mills": sorted({r["mill"] for r in rs}), "last_price": round(float(rs[-1]["price"]), 2) if rs else None,
-                         "last_date": rs[-1]["doc_date"] if rs else None, "should": s, "should_why": why, "route_note": route_note(f) if s is not None else None,
+                         "last_date": rs[-1]["doc_date"] if rs else None, "should": None if s is not None and route_note(f) else s,
+                         "should_reliable": s is not None and not route_note(f), "should_why": "not reliable: its dye route and its pattern disagree" if s is not None and route_note(f) else why,
+                         "route_note": route_note(f) if s is not None else None,
                          "outliers": zcodes.get(code, 0),
                          "in_group": groups[f["fab_group_id"]]["code"]})
     fab_rows.sort(key=lambda x: (-x["lines"], x["code"]))
@@ -803,10 +832,14 @@ def history(got, p=None):
                           for i in member_ids if i != gid],
             "purchases": len(lines), "metres": round(total_m, 2), "orders": len({r["po_number"] for r in lines}),
             "first": every[0]["doc_date"] if every else None, "last": every[-1]["doc_date"] if every else None,
-            "period": p, "purchases_all": len(every), "outside_period": len(every) - len(lines),
+            "period": p, "purchases_all": len(every), "outside_period": len(every) - len(lines) - len(odd),
             "mills_all": sorted(({"key": e["key"], "name": e["name"], "metres": round(e["metres"], 2)} for e in everyone.values()), key=lambda x: (-x["metres"], x["name"])),
-            "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "benchmark": bench, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p)) for r in every], "above": above,
+            "range": rng, "min_for_range": MIN_FOR_RANGE, "mills": mills_, "benchmark": bench, "lines": [dict(_line(r), inside=in_period(r["doc_date"], p), implausible=any(r is o for o in odd)) for r in every], "above": above,
             "above_rs": round(sum(a["above_rs"] for a in above), 0), "fabrics": fab_rows,
+            "above_rule": {"pct": cfg["above_min_pct"], "rs": cfg["above_min_rs"]}, "above_range_only": range_only, "above_slight": slight,
+            "basis": _basis(),
+            "buckets": bucket_counts(lines, bucket_of), "above_words": above_words(bucket_counts(lines, bucket_of), rng, cfg),
+            "implausible": [dict(_line(r), far=far) for r in odd],
             "outliers": [_line(r) for r in got["outliers"]],
             # every other row of the purchase files stored for these codes (GP, 28 Nov 2026), in no figure: by why, and the
             # newest few hundred
@@ -827,16 +860,135 @@ def history(got, p=None):
             "merges": [{"code": name(r["group_id"]), "kind": r["kind"], "why": r["why"], "at": r["at"], "by": r["by_whom"]}
                        for r in got.get("renames", []) if r["kind"] != "renamed"],
             "mills_bought": sum(1 for x in mills_ if x["lines"]),          # mills with purchases beside ZLOI (a mill of ZLOI lines only is listed, not counted)
-            "should": {"median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
+            # the group's should-cost: its codes' should-costs weighted by the metres bought (one definition: group_should)
+            "unreliable": {"codes": clash, "of": len(costed)} if unreliable else None,
+            "should": {"median": None if unreliable else weighted, "unreliable_figure": weighted if unreliable else None, "weighted": True, "simple_median": round(statistics.median(costed), 2) if costed else None, "low": costed[0] if costed else None,
                        "high": costed[-1] if costed else None, "costed": len(costed), "fabrics": len(fabs), "why_not": whys[:3],
                        "dated": dated_}}          # which codes' order months have a dated yarn rate (stage 5), as Right cost costs them
+
+
+def group_should(code):
+    """The group's should-cost as its page shows it (the median of its codes' should-costs, each on its order month): the one
+    source for every page that names a group's should-cost (the cold review of 2 Dec 2026). None when none is costed."""
+    st = need_db()
+    with st.tx() as c:
+        groups = dp.groups(c)
+        hit = next((i for i, g in groups.items() if g["code"].lower() == norm(code).lower()), None)
+        if hit is None:
+            return None
+        got = gather(c, final(groups, hit), groups)
+    return group_should_detail(code, got)["median"]
+
+
+def group_should_detail(code, got=None):
+    """{median, unreliable}: the group page's own should-cost figure, and whether its data conflict (then median is None)."""
+    if got is None:
+        st = need_db()
+        with st.tx() as c:
+            groups = dp.groups(c)
+            hit = next((i for i, g in groups.items() if g["code"].lower() == norm(code).lower()), None)
+            if hit is None:
+                return {"median": None, "unreliable": None}
+            got = gather(c, final(groups, hit), groups)
+    h_ = history(got)
+    return {"median": h_["should"]["median"], "unreliable": h_["unreliable"]}
+
+
+BUCKETS = ("well", "slight", "under_own", "within")
+
+
+def _basis():
+    from rules import dated
+    return dated.costing_basis()
+
+
+def classify(lines, rng, sh, fabs):
+    """Each bulk purchase of the period in exactly one bucket (the recheck of 2 Dec 2026, one classifier for every sentence,
+    tile, table and total): "well" (above the bar by the settings' minimum % and rupees), "slight" (above the bar, under that
+    minimum), "under_own" (above the range's top, at or under its own should-cost), "within" (at or below the range's top).
+    The bar is the higher of the range's top and the code's own should-cost (plus its freight) when that should-cost is
+    reliable; else the range's top alone (an unreliable should-cost never clears a purchase). No range: no bucket.
+    Returns ({id(line): bucket}, {id(line): bar})."""
+    from rules import app_settings, brain
+    if not rng.get("enough"):
+        return {}, {}
+    cfg = app_settings.values()
+    try:
+        _, held_codes, costs_ = brain.held()
+    except Exception:
+        held_codes, costs_ = {}, {}
+    out, bars = {}, {}
+    for r in lines:
+        code = r["fabric_code"]
+        own = sh.get(code, (None,))[0]
+        reliable = own is not None and not (fabs.get(code) and route_note(fabs[code]))
+        if reliable:
+            own = own + (brain.freight_m(held_codes[code], costs_) if code in held_codes else 0.0)
+        top = rng["upper"]
+        bar = max(top, own) if reliable else top
+        price = round(float(r["price"]), 2)
+        gap = round(price - bar, 2)
+        if gap > 0 and gap >= cfg["above_min_rs"] and gap >= bar * cfg["above_min_pct"] / 100:
+            b = "well"
+        elif gap > 0:
+            b = "slight"
+        elif price > top:
+            b = "under_own"
+        else:
+            b = "within"
+        out[id(r)], bars[id(r)] = b, bar
+    return out, bars
+
+
+def bucket_counts(rows, bucket_of):
+    c = {b: 0 for b in BUCKETS}
+    for r in rows:
+        b = bucket_of.get(id(r))
+        if b:
+            c[b] += 1
+    return c
+
+
+def above_words(c, rng, cfg):
+    """The panel's sentences, from the bucket counts alone (so they can never contradict its table)."""
+    if not rng.get("enough"):
+        return []
+    n = lambda k, one, many: f"{c[k]:,} {one if c[k] == 1 else many}"
+    out = []
+    if c["well"]:
+        out.append(f"{n('well', 'purchase is', 'purchases are')} well above: over the higher of the range's top (Rs {rng['upper']:,.2f}) and "
+                   f"{'its' if c['well'] == 1 else 'their'} own should-cost, by at least {cfg['above_min_pct']:g}% and Rs {cfg['above_min_rs']:,.2f} a metre.")
+    else:
+        out.append("None well above the range and their own should-cost.")
+    if c["slight"]:
+        out.append(f"{n('slight', 'purchase is', 'purchases are')} slightly above (within Rs {cfg['above_min_rs']:,.2f} or {cfg['above_min_pct']:g}%): not counted as high.")
+    if c["under_own"]:
+        out.append(f"{n('under_own', 'purchase is', 'purchases are')} above the range's top but at or under {'its' if c['under_own'] == 1 else 'their'} own should-cost.")
+    if c["within"]:
+        out.append(f"{n('within', 'purchase is', 'purchases are')} at or below the range's top.")
+    return out
+
+
+def weighted_should(sh, lines):
+    """A group's should-cost (the recheck of 2 Dec 2026, one definition for every page): its codes' should-costs weighted by
+    the metres bought of each (the lines given: the period's); a code with no metres there weighs nothing; with no metres
+    at all, the plain median of the codes costed. None when none is costed."""
+    met = {}
+    for r in lines:
+        met[r["fabric_code"]] = met.get(r["fabric_code"], 0.0) + float(r["qty_m"] or 0)
+    pairs = [(v, met.get(code, 0.0)) for code, (v, _, _) in sh.items() if v is not None]
+    tot = sum(w for _, w in pairs)
+    if tot > 0:
+        return round(sum(v * w for v, w in pairs) / tot, 2)
+    vals = sorted(v for v, _ in pairs)
+    return round(statistics.median(vals), 2) if vals else None
 
 
 def page(code, frm=None, to=None):
     """The Fab group page (#group/<code>), its figures on the period asked for (by default the last 12 months, ending
     today); with the months the history holds, for the page's time slider."""
     st = need_db()
-    code = str(code or "").strip()
+    code = norm(code)               # F0001 (an old address with Fab-0001 still opens it)
     p = period(frm, to)
     with st.tx() as c:
         first, last = dp.span(c)
@@ -846,7 +998,12 @@ def page(code, frm=None, to=None):
             raise common.Refused(404, f"There is no Fab group {code}.")
         now = final(groups, hit)
         got = gather(c, now, groups)
+        rts = returns_for_group(now, groups, c)
     out = history(got, p)
+    out["returned"] = rts           # returned to the supplier: learning, never in prices (GP, 1 Dec 2026)
+    from rules import app_settings, brain
+    # prices paid include freight, exclude GST: compared with should-cost + freight (its codes' freight a metre, the median)
+    out["freight"] = dict(app_settings.freight(), per_m=brain.freight_for([f["code"] for f in out.get("fabrics") or []]))     # by lane: rules/freight.py
     out["months"] = months_held(first, last)
     if now != hit:
         out["asked"] = {"code": groups[hit]["code"], "name": groups[hit]["name"], "merged_at": groups[hit]["merged_at"],
@@ -978,7 +1135,7 @@ def merge(payload, who=""):
     says where it went) and is never handed out again. When the two differ in more than width or finish, nothing is
     merged until the person confirms (payload "confirm": true). An admin action: do:merge_groups (rules/access.py)."""
     st = need_db()
-    a, b = str(payload.get("code") or "").strip(), str(payload.get("into") or "").strip()
+    a, b = norm(payload.get("code")), norm(payload.get("into"))
     if not a or not b:
         raise common.Refused(400, "Give the Fab group to merge and the one to merge it into.")
     with st.tx(write=dp.KIND) as c:
@@ -1005,7 +1162,7 @@ def merge(payload, who=""):
 def unmerge(payload, who=""):
     """Undo a merge: the group counts on its own again."""
     st = need_db()
-    a = str(payload.get("code") or "").strip()
+    a = norm(payload.get("code"))
     with st.tx(write=dp.KIND) as c:
         groups = dp.groups(c)
         hit = next((i for i, g in groups.items() if g["code"].lower() == a.lower()), None)
@@ -1017,3 +1174,42 @@ def unmerge(payload, who=""):
         dp.set_merged(c, hit, None, None, None)
         dp.add_group_changes(c, [(hit, groups[hit]["name"], groups[hit]["name"], f"its merge into {into} undone")], store._now(), kind="unmerged", who=who)
     return {"unmerged": groups[hit]["code"], "was_in": into, "by": who or ""}
+
+
+# ------------------------------------------------------------------ returned to the supplier (GP, 1 Dec 2026): learning, never prices
+def returns_summary(rows, groups):
+    """Lines returned to the supplier (series 930: the mill could not make the construction to standard), told as GP asked:
+    "Returned to supplier: n lines, these constructions", each construction (its Fab group, or the code where none) with
+    the mills that failed on it. Never in prices, ranges or verdicts."""
+    by = {}
+    for r in rows:
+        gid = final(groups, r["fab_group_id"]) if r["fab_group_id"] is not None else None
+        g = groups.get(gid) if gid is not None else None
+        k = g["code"] if g else r["fabric_code"]
+        x = by.setdefault(k, {"group": g["code"] if g else None, "name": g["name"] if g else None, "codes": set(), "mills": set(), "lines": 0, "last": None})
+        x["codes"].add(r["fabric_code"])
+        if r["mill"]:
+            x["mills"].add(r["mill"])
+        x["lines"] += 1
+        x["last"] = max(x["last"] or "", r["doc_date"] or "") or None
+    cons = [dict(v, codes=sorted(v["codes"]), mills=sorted(v["mills"])) for v in by.values()]
+    cons.sort(key=lambda v: (-v["lines"], v["group"] or "", v["codes"][0]))
+    n = len(rows)
+    return {"lines": n, "constructions": cons,
+            "text": (f"Returned to supplier: {common.inr(n)} {'line' if n == 1 else 'lines'}, {common.inr(len(cons))} "
+                     f"{'construction' if len(cons) == 1 else 'constructions'}: the mill could not make "
+                     f"{'it' if len(cons) == 1 else 'them'} to standard (a quality flag; never in prices)") if n else None}
+
+
+def returns_for_mill(key):
+    """The lines a mill (mills.mill_key) took back, as returns_summary tells them."""
+    st = need_db()
+    with st.tx() as c:
+        groups = dp.groups(c)
+        rows = [r for r in dp.returns(c) if r["mill_key"] == key]
+    return returns_summary(rows, groups)
+
+
+def returns_for_group(gid, groups, c):
+    """The lines of a Fab group's fabrics (and of the groups merged into it) returned to the supplier."""
+    return returns_summary(dp.returns(c, group_ids=[g for g in groups if final(groups, g) == gid]), groups)

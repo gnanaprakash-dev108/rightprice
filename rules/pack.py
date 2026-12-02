@@ -31,7 +31,7 @@ def _questions(r, b, m):
         if w["yarn"] and not w["yarn"]["placeholder"]:
             alts.append(f"yarn at about Rs {w['yarn']['warp']:,.0f} a kilo (we work on Rs {w['yarn']['warp_now']:,.0f})")
         if not w["weaving"]["placeholder"]:
-            alts.append(f"weaving at about Rs {w['weaving']['rate']:.3f} a pick (we work on Rs {w['weaving']['now']:.3f})")
+            alts.append(f"weaving at about Rs {w['weaving']['rate']:.3f} a pick a metre (we work on Rs {w['weaving']['now']:.3f})")
         if not w["margin"]["placeholder"]:
             alts.append(f"a margin of about {w['margin']['rate']:.1%} (we work on {w['margin']['now']:.1%})")
         if r["above_band"] < 0.02 * r["should"]:

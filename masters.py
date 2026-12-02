@@ -28,7 +28,7 @@ ROUTES = ["Yarn Dyed", "Piece Dyed", "RFD / Bleached", "Printed"]
 
 def load():
     """The rate master in use, as its tables: the database's latest version. With no PostgreSQL named (store.missing():
-    a laptop running the offline scripts, pilot.py, tools/calibrate.py, tools/apply_proposals.py, tools/refresh_groups.py, check_engine.py),
+    a laptop running the offline scripts, tools/refresh_groups.py, check_engine.py),
     the rate master that comes with the code, data/Rate_Master.xlsx, which those scripts read and change."""
     if store.missing():
         if not _said["offline"]:

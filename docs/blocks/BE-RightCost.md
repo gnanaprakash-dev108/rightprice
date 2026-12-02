@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+The purchases' rows come from the brain (`rightcost.po_rows`, from `brain.held()`): no verdict thread of its own any more
+(`_pilot_briefs`, `_verdicts` gone). `/api/costs` serves the fabric list to Right cost's own page (part F2 rebuilds it);
+`?source=*` every row, `?key=Purchase orders|<code>` one purchase's row (its page). Each purchase row carries its freight
+(`freight`, `freight_line`: kg a metre x Rs a kg) and its gap is against should-cost plus freight. The trust flag's group
+test uses should-cost plus freight. Status, remarks and tracker entries of the old pilot rows are untouched (same keys).
+
 ## UI package B: numbers that could mislead a buyer (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiB)
 
 From two cold UI reviews of the running app with GP's real data. No costing number or rate changed.

@@ -12,11 +12,11 @@ its note). The map of blocks is [docs/BLOCKS.md](docs/BLOCKS.md); the questions 
 
 The Azure web app `rightprice`, deployed from `main` by `.github/workflows/main_rightprice.yml` on every merge, behind
 Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Store](docs/blocks/DB-Store.md)).
-- **Screens** (one shell; [FE-Shell](docs/blocks/FE-Shell.md)): Home (Dashboard, Pilot results), Right cost (every costing:
-  the purchase-order fabrics and the fabric list, a fabric's page with its brief and negotiation tracker, the Suppliers tab
-  and supplier pages), Prices (yarn, cotton and exchange rates, Bring in prices, the yarn forecast and Budget, rate tables,
-  mill rate card, mill cost sheets, Calculation settings), Purchases (Purchase files, Purchase lines, Fab library, Fab
-  groups, the price popup), the New cost popup (Create cost, Bulk upload, Compare, Negotiation pack). Phones: a bottom bar,
+- **Screens** (one shell; [FE-Shell](docs/blocks/FE-Shell.md)): Home (Dashboard), Right cost (the fabric list until part F2;
+  a fabric's page with its brief and negotiation tracker), Prices (yarn, cotton and exchange rates, Bring in prices, the yarn
+  forecast and Budget, rate tables, mill rate card, mill cost sheets, Freight rates, Calculation settings), Purchases, the
+  brain (Order: Purchase lines, Purchase files; Fabric: Fab library, Fab groups F0001..., Samples vs bulk; Supplier: the
+  supplier list and supplier pages; the price popup), the New cost popup (Create cost, Bulk upload, Compare, Negotiation pack). Phones: a bottom bar,
   sheets, offline reading, "Add to Home screen". Admins can show the block names on the screens (user icon).
 - **Data in the live database:** the rate master (every saved version), GP's year of purchase orders (7 uploads, 114,350
   lines held; ZLOI left out of every figure), the PLM fabric list in the Fab library (418,877 codes), the RBI reference
@@ -25,7 +25,12 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   `/mcp/health` answers without sign-in and says the code's time, the store and the tools.
 - **Last merged:** pull request 52 (blocks step 1, the map), after 51 (front-end split), 50 (PostgreSQL only), 49 (print
   patterns costed with printing), 48 (checks side by side), 42 to 47 (UI packages D and E and their follow-ups).
-- **Blocks step 3** (this branch, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
+- **Part F1, the brain** (branch `claude/sleepy-dirac-dknzrp-f1`, not merged): every purchase costed once in the background
+  and kept (`rules/brain.py`, db/011); verdicts, supplier pages, the Dashboard and the fit by fabric type on every purchase
+  (the 1,696 pilot rows and GP's files retired from the repository); group numbers F0001; Purchases' Supplier tab; only the
+  series 331/M33 bulk, 321/M70 sample, 930 return to supplier kept (the others deleted by an admin after a dry run and an
+  Excel backup); freight rates by lane; Samples vs bulk. Details: [BE-Purchases](docs/blocks/BE-Purchases.md).
+- **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.
 - **Blocks step 2** (pull request 54, `claude/sleepy-dirac-dknzrp-blocks2`, merged with step 3): every check tagged with
@@ -34,16 +39,11 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
 
 ## Open decisions for GP
 
-1. **GP's data files still in GitHub.** Deleted on 1 Dec 2026: everything nothing read (docs/INPUT_FILES.md lists it).
-   Still in the repository because the running app or the checks read them: the purchase file
-   (`inputs/Fabric _ 3Months_4746.xlsx`), `data/plm_specs_for_po.csv`, `pilot/Pilot_Results.xlsx` and
-   `pilot/Proposed_Rate_Changes.xlsx`, `inputs/Yarn_Inteliigence_Master.xlsx`, `data/Rate_Master.xlsx`. The live app could
-   read them from its database (a one-off load, then a later deploy without them), but the checks use them as their test
-   data (the 1,696 pilot fabrics costed to the paisa, the real purchase file loaded through the app). Choose one:
-   (a) keep them in the private repository as now; (b) rebuild the checks on made-up or reduced test data in
-   `checks/fixtures/` (a sizeable build, best after step 2), then move the app's reads into the database; (c) keep the real
-   files in a private Azure Storage container that GitHub's checks download with a secret (GP sets up the container and
-   the secret; nothing is uploaded until he does).
+1. **GP's data files still in GitHub.** Part F1 deletes the purchase file, the PLM extract and the pilot's two workbooks
+   (the checks run on made-up data, `checks/fixtures/made_up.py`). Still in the repository: `inputs/Yarn_Inteliigence_Master.xlsx`
+   and `data/Rate_Master.xlsx` (read by the app). After F1's merge: run the deletion of the series not kept on the live site
+   (Purchases, dry run first: `GET /api/purchases/purge`; the Excel backup is kept), fill the freight template (Prices >
+   Freight rates), and complete the codes the Fab library lacks (Purchases > Fabric, the Excel).
 2. **Git history.** Deleted files stay in the repository's history (every old commit keeps them). Removing them from the
    history too means rewriting it and force-pushing `main`: every clone and open branch must then be redone. Only on GP's
    explicit approval, as a separate step.

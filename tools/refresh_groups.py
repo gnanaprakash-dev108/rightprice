@@ -21,7 +21,6 @@ import paths
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the project folder (this script is in tools/)
 MASTER_DATA = paths.find("Master Data- Pending to WFX New.xlsx")
 PLM_COUNTS = os.path.join(HERE, "data", "plm_value_counts.xlsx")
-PO_SPECS = os.path.join(HERE, "data", "plm_specs_for_po.csv")
 COSTED_NOW = {"100% cotton"}
 
 
@@ -35,15 +34,18 @@ def main():
 
     plm_blend = pd.read_excel(PLM_COUNTS, sheet_name="blend_name").dropna(subset=["Value"])
     plm_blend["Group"] = plm_blend["Value"].map(grouping.blend_group)
-    po = pd.read_csv(PO_SPECS, dtype=str, usecols=["article_cust_blend_name"]).fillna("")
-    po["Group"] = po["article_cust_blend_name"].map(grouping.blend_group)
+    # the purchase orders' codes by content group: as the rate master last recorded them (the PLM extract for the purchase
+    # orders, data/plm_specs_for_po.csv, was retired on 1 Dec 2026; the Fab library holds the PLM list now)
+    prev = m.get("Content_Groups")
+    po_counts = (prev.set_index("Content group")["Fabric codes in purchase orders"] if prev is not None
+                 and "Fabric codes in purchase orders" in prev.columns else pd.Series(dtype=int))
 
     md = pd.Series([grouping.blend_group(b) for b in blends]).value_counts()
     stretch = pd.Series([grouping.blend_group(b) for b in blends if grouping.has_stretch(b)]).value_counts()
     cg = pd.DataFrame({"Blend spellings in master data": md,
                        "...of which with stretch": stretch,
                        "PLM fabric codes": plm_blend.groupby("Group")["Rows"].sum(),
-                       "Fabric codes in purchase orders": po["Group"].value_counts()}).fillna(0).astype(int)
+                       "Fabric codes in purchase orders": po_counts}).fillna(0).astype(int)
     cg = cg.sort_values("Fabric codes in purchase orders", ascending=False).rename_axis("Content group").reset_index()
     cg["Costed in this version"] = cg["Content group"].map(lambda g: "Yes" if g in COSTED_NOW else "Not yet")
     m["Content_Groups"] = cg

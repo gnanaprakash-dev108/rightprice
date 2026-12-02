@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
+
+`/api/suppliers` gives Purchases > Supplier's list from the server (metres, paid and should-cost over the same metres,
+average gap, firm and unsure Push, Ask break-up, not costed, returned to supplier, ZLOI-only mills): the list and each
+supplier page count the same rows. A supplier page shows "Returned to supplier" (series 930) with the constructions and asks
+about them among the questions for the next meeting; the money above the range is against should-cost plus freight; the
+basis is said once ("Prices paid include freight and exclude GST"; "Freight not set: the difference includes freight").
+
 ## E-mail drafting (26 Nov, pull request 20)
 
 "Draft a message to the mill" on a fabric's Negotiation tab, on a supplier page, and for the rows ticked in Right

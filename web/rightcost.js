@@ -1,5 +1,5 @@
 /* Right cost: every fabric costed, in one list page laid out after the PLM list screens.
-   Data: /api/costs (the 1,696 purchase-order costings and the fabric list). Nothing is costed here;
+   Data: /api/costs (the fabric list; part F1, 1 Dec 2026: the purchases are on Purchases and the supplier pages). Nothing is costed here;
    the "+" opens Cost a fabric itself, in a popup. Sections: CONFIG, STATE, UTILS, RENDER, EVENTS.
    Since 1 Dec 2026 this file is the shell (the side panel / phone bottom bar, routing, the page frame, quote alerts, the
    "+" popup, the events and the start); CONFIG, STATE, UTILS, sheets and colours are in web/shell-base.js
@@ -11,7 +11,7 @@ function railActive(id) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
   // a page says which item it is under (RP_PAGES' rail: Purchases for the purchase history); Users and roles lights none: it is the account's
   const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
-  const now = id || (own !== undefined ? own : first === "users" ? null : first === "rightcost" || first === "item" || first === "supplier" ? "costs" : (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
+  const now = id || (own !== undefined ? own : first === "users" ? null : first === "item" && /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : first === "supplier" || first === "suppliers" ? "purchases" : first === "rightcost" || first === "item" ? "costs" : (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
   // on a phone New cost's popup leaves the bar in view, its tab marked (package E)
   const popupOpen = onPhone() && !!document.querySelector(".scrim[data-popup]");
   document.querySelectorAll(".rail .item").forEach(b => { const on = popupOpen ? b.dataset.id === "new" : b.dataset.id === now; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
@@ -22,7 +22,8 @@ function railActive(id) {
   // own item is not on the bar
   const acct = $('.rail .item[data-id="account"]');
   if (acct && !popupOpen) { const lit = $(".rail .item.active"), on = onPhone() && (now === null || now === "profile" || (!!lit && lit !== acct && !lit.offsetParent));
-    acct.classList.toggle("active", on); if (on) { acct.setAttribute("aria-current", "page"); if (lit && lit !== acct) { lit.classList.remove("active"); lit.removeAttribute("aria-current"); } } else acct.removeAttribute("aria-current"); }
+    acct.classList.toggle("active", on); if (av && onPhone()) av.classList.toggle("here", on);      // the avatar stands for the account on a phone
+    if (on) { acct.setAttribute("aria-current", "page"); if (lit && lit !== acct) { lit.classList.remove("active"); lit.removeAttribute("aria-current"); } } else acct.removeAttribute("aria-current"); }
 }
 function renderRail() {
   const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, hidden: it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length ? true : null, onclick: e => {
@@ -134,11 +135,12 @@ function openFly(name, anchor, hover, keep) {
       h("div", { class: "g" }, "Settings"),
       h("div", { class: "themerow" }, h("span", { class: "themelbl", id: "themelbl" }, "Colours"), themePicker(() => openFly("profile", null, false, true))),
       can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
-      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines") ? h("div", { class: "g" }, "Purchase history") : null,      // stage 2: web/purchases.js (also the rail's Purchases)
-      // in the order of the rail's Purchases menu (package D)
-      can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
+      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines", "page:rightcost") ? h("div", { class: "g" }, "Purchases") : null,      // stage 2: web/purchases.js (also the rail's Purchases)
+      // in the order of the rail's Purchases menu: Order, Fabric, Supplier (part F1, 1 Dec 2026)
       can("page:purchase_lines") ? link("Purchase lines", "#purchase-lines") : null,         // every purchase line (GP, 28 Nov 2026)
-      can("page:fab_library") ? link("Fab library", "#fab-library") : null, can("page:groups") ? link("Fab groups", "#groups") : null,   // web/library.js
+      can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
+      can("page:fab_library") ? link("Fab library", "#fab-library") : null, can("page:groups") ? link("Fab groups", "#groups") : null, can("page:groups") ? link("Samples vs bulk", "#samples") : null,   // web/library.js
+      can("page:rightcost") ? link("Supplier list", "#suppliers") : null,         // moved from Right cost's Suppliers tab
       h("div", { class: "g" }, "Account"), profileExtras(),
       h("button", { type: "button", class: "lnk", "data-logout": "", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
   }
@@ -225,7 +227,7 @@ function renderPage(main) {
 RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r) };
 
 // the class of costings shown is in the address: #rightcost (purchase orders), #rightcost/fabric-list, #rightcost/all
-const CLS_SLUG = { "Purchase orders": "", "Fabric list": "fabric-list", "*": "all" }, CLS_OF = { "fabric-list": "Fabric list", "all": "*", "purchase-orders": "Purchase orders" };
+const CLS_SLUG = { "Fabric list": "" }, CLS_OF = { "fabric-list": "Fabric list", "all": "Fabric list", "purchase-orders": "Fabric list" };
 function clsAddress() {
   const [base, q] = location.hash.slice(1).split("?"), want = "rightcost" + (CLS_SLUG[state.cls] ? "/" + CLS_SLUG[state.cls] : "");
   if (base.split("/")[0] === "rightcost" && decodeURIComponent(base) !== want) { history.replaceState(null, "", "#" + want + (q ? "?" + q : "")); route.page = want; }
@@ -244,7 +246,7 @@ function render() {
   const title = h("button", { type: "button", class: "title", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, mod.classes.map(([k, label]) => ({ label: `${label} (${k === "*" ? state.rows.length : state.counts[k] || 0})`, on: k === state.cls, run: () => { state.cls = k; store.set("cls", k); state.selection.clear(); rerunWithSkeleton(); } }))) },
     CONFIG.appName, h("span", { class: "caret" }, "▾"));
   const tabs = h("div", { class: "tabs", role: "tablist" }, mod.tabs.map(([k, label]) => h("button", { type: "button", role: "tab", class: "tab" + (state.tab === k ? " on" : ""), "aria-selected": String(state.tab === k), onclick: () => { state.tab = k; render(); } }, label)));
-  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()), toolbar(rows), chipsRow(rows), state.tab === "items" ? body(rows) : state.tab === "suppliers" ? suppliersTab(rows) : h("div", { class: "empty" }, "No records to view"));
+  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()), toolbar(rows), chipsRow(rows), state.tab === "items" ? body(rows) : h("div", { class: "empty" }, "No records to view"));
   renderSelbar();
 }
 
@@ -357,18 +359,24 @@ addEventListener("scroll", () => { if (phone() && onList() && innerHeight + scro
 PHONE_Q.addEventListener("change", () => { state.view = viewFirst(); document.querySelectorAll(".colpanel").forEach(e => e.remove()); if (!state.frame && !state.page) render(); });
 addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) { e.preventDefault(); e.returnValue = ""; } });
 
+const LOAD_LIMIT = 20000;          // ms: Right cost's list answers in well under a second; past this, say so
 async function load() {
   await RPA.ready; if (!can("page:rightcost")) return;           // a role without Right cost has no costings to load
   try {
-    const res = await fetch("/api/costs");
+    // a page never waits for ever: after LOAD_LIMIT the error state with Try again (the cold review of 2 Dec 2026)
+    const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), LOAD_LIMIT);
+    let res;
+    try { res = await fetch("/api/costs", { signal: ctl.signal }); }
+    catch (e) { throw new Error(e.name === "AbortError" ? `the server took more than ${LOAD_LIMIT / 1000} seconds to answer` : e.message); }
+    finally { clearTimeout(cut); }
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `the server answered ${res.status} ${res.statusText || ""}`.trim());
     const [d, ng] = await Promise.all([res.json(), fetch("/api/negotiations").then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
     if (!d || !Array.isArray(d.rows)) throw new Error("the costings came back incomplete");
     state.loadError = null;
     state.negos = ng.items || {}; state.negoKinds = ng.kinds || [];
-    state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating;      // the rows last worked out, while new ones are
-    clearTimeout(load.t); if (!d.ready) load.t = setTimeout(load, 4000);       // the verdicts are worked out in the background
-    if (!state.counts[state.cls] && state.cls !== "*") state.cls = state.counts["Purchase orders"] ? "Purchase orders" : "Fabric list";
+    state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating; state.loaded = true;      // the rows last worked out, while new ones are
+    clearTimeout(load.t); if (!d.ready) load.t = setTimeout(load, 8000);       // the purchases are costed in the background (rules/brain.py)
+    state.cls = "Fabric list";          // part F1: Right cost's own page lists the fabric list
     if (!state.frame) render();
     if (state.supplier && !d.ready) loadSupplier();
   } catch (err) { state.loadError = err.message || String(err); state.signedOut = err.name === "SignedOut"; if (shutOut() || !state.frame) render(); }

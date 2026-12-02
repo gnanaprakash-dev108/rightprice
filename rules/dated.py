@@ -42,8 +42,8 @@ RULE = [
     "the month that holds most of its metres (the earlier month when two hold the same, and the costing says so). Letters "
     "of intent (ZLOI orders) count in no month, as in no figure: a code bought only on letters of intent is costed on today's rates. Quotes "
     "and Cost a fabric are on today's rates. Only yarn rates are dated: every other rate (weaving, dyeing, finishing, "
-    "wastage, overhead, margin) is today's, and so are the ranges against should-cost, which come from the purchase orders as costed "
-    "in the pilot.",
+    "wastage, overhead, margin) is today's. The ranges against should-cost come from every purchase of the last 12 months, each "
+    "costed on its order month's yarn rates.",
 ]
 RATE_LIMITS = (50.0, 5000.0)        # rupees per kilo: outside this a figure is a slip, or not a yarn rate per kilo
 FIRST_MONTH = "2019-01"             # the market history in hand starts in 2019
@@ -72,7 +72,6 @@ LEFT_OUT = {
     "blended yarn": "Cotton/viscose 52/48: no such yarn in the yarn master",
     "linen yarn": "Linen not matching a yarn of the master in fibre, blend, count, kind and spinner (44 lea, or another kind)",
 }
-PO_FILE = paths.find("Fabric _ 3Months_4746.xlsx")
 
 
 def _has_gst(row):
@@ -160,27 +159,6 @@ def month_figure(prices):
 
 
 # ------------------------------------------------------------------ the purchase orders' months
-def po_lines():
-    """The purchase-order lines the pilot was costed from, by fabric code and month: metres and value. Read from the
-    purchase file (the same lines pilot.build_inputs keeps, ZLOI included as the pilot had them): tools/calibrate_splits.py's
-    test of the pilot splits on these. Right cost's order months come from ordered_lines() instead."""
-    if not os.path.exists(PO_FILE):
-        return None
-
-    def load():
-        po = pd.read_excel(PO_FILE, usecols=["Purchasing Document", "Document Date", "Material", "Purchasing Doc. Type",
-                                             "Order Quantity", "Order Unit", "Net Price", "Currency", "Deletion Indicator"])
-        po = po[po["Purchasing Document"].notna()]
-        b = po[po["Purchasing Doc. Type"].isin(["BO", "ZLOI", "BF"]) & (po["Net Price"] > 0) & po["Deletion Indicator"].isna()
-               & (po["Currency"] == "INR") & (po["Order Unit"] == "M")].copy()
-        b["Material"] = b["Material"].astype(str).str.strip()
-        b["month"] = pd.to_datetime(b["Document Date"], errors="coerce").dt.strftime("%Y-%m")
-        b["value"] = b["Net Price"] * b["Order Quantity"]
-        b = b.dropna(subset=["month"])
-        return b.groupby(["Material", "month"]).agg(qty=("Order Quantity", "sum"), value=("value", "sum")).reset_index()
-    return common.cached(PO_FILE + "#lines", load)
-
-
 def month_of(lines):
     """One fabric code's order month from its order lines ((date 'YYYY-MM-DD', metres), ZLOI already left out): the
     month holding most of its metres (the earlier on a tie, said so), with every month it was ordered in; None when no
@@ -202,60 +180,40 @@ _ordered_memo = {"key": None, "val": None}
 
 
 def _ordered():
-    """(lines by code and month, order months, codes bought only on ZLOI orders), kept while the lines are unchanged."""
-    from rules import purchases
-    key, by_code, _ = purchases.bought_lines()
-    if _ordered_memo["key"] != key:
-        rows, months, zloi_only = [], {}, set()
-        for code, lines in by_code.items():
-            kept = [(day, qty, price) for (po, item, day, typ, sup, qty, price) in lines if typ not in purchases.OUTLIER_TYPES]
-            if not kept:
-                zloi_only.add(str(code))
-                continue
-            om = month_of([(day, qty) for day, qty, _ in kept])
+    """(lines by code and month, order months, codes bought only on ZLOI orders), kept while the lines are unchanged: every
+    fabric code bought in the last 12 months on a line that counts (part F1: the brain's lines, rules/brain.py)."""
+    from rules import brain, fab_groups
+    key, by_code = brain.lines()
+    win = fab_groups.default_period()
+    if _ordered_memo["key"] != (key, win):
+        rows, months = [], {}
+        for code, ls in by_code.items():
+            ls = brain.window(ls, win)          # the last 12 months, as the price popup and the brain cost a code
+            om = month_of([(day, qty) for (po, item, day, sup, qty, price, *_) in ls])
             if om is None:
                 continue
             months[str(code)] = om
             by = {}
-            for day, qty, price in kept:
+            for (po, item, day, sup, qty, price, *_) in ls:
                 if day:
                     by.setdefault(str(day)[:7], []).append((float(qty), float(qty) * float(price)))
             rows += [(str(code), mo, math.fsum(q for q, _ in v), math.fsum(x for _, x in v)) for mo, v in sorted(by.items())]
         frame = pd.DataFrame(rows, columns=["Material", "month", "qty", "value"])
-        _ordered_memo.update(key=key, val=(frame, months, zloi_only))
+        _ordered_memo.update(key=(key, win), val=(frame, months, set()))
     return _ordered_memo["val"]
 
 
 def ordered_lines():
-    """The purchase-order lines Right cost costs from, by fabric code and month (metres and value): stage 2's purchase
-    history (the database's lines; until the purchase file that came with the code is loaded into it, that file as well),
-    ZLOI orders left out as from every figure (GP's decision, 27 Nov 2026). None when there are none."""
+    """The purchase-order lines the brain costs from, by fabric code and month (metres and value): the purchase history's
+    lines that count of the last 12 months, ZLOI orders left out as from every figure (GP's decision, 27 Nov 2026). None
+    when there are none."""
     frame = _ordered()[0]
     return frame if len(frame) else None
 
 
 def order_months():
-    """Each purchase-order fabric code's order month (month_of), from ordered_lines(): ZLOI orders count in no month."""
+    """Each fabric code's order month (month_of), from ordered_lines(): ZLOI orders count in no month."""
     return _ordered()[1]
-
-
-def pilot_order_months():
-    """The order months tools/calibrate_splits.py splits the pilot on, from po_lines() (ZLOI included, as the pilot had them),
-    worked out as stage 5 first did, so its test reads the same."""
-    g = po_lines()
-    if g is None:
-        return {}
-
-    def load():
-        out = {}
-        for code, d in g.groupby("Material"):
-            d = d.sort_values(["qty", "month"], ascending=[False, True])
-            total = float(d["qty"].sum())
-            out[str(code)] = {"month": d["month"].iloc[0], "months": sorted(d["month"].tolist()),
-                              "share": float(d["qty"].iloc[0]) / total if total else 1.0,
-                              "tie": len(d) > 1 and float(d["qty"].iloc[0]) == float(d["qty"].iloc[1])}
-        return out
-    return common.cached(PO_FILE + "#months", load)
 
 
 def rates_label(rates):
@@ -274,8 +232,8 @@ def po_rates(code, months, res):
     if om is None or "rates_of" not in res:
         zloi_only = (_ordered_memo["val"] or (None, None, set()))[2]        # as order_months() found them
         why = (f"{code} was bought only on ZLOI orders, which count in no figure, so it has no order month" if str(code) in zloi_only else
-               f"{code} is not in the purchase file, so its order month is not known" if months else
-               "The order month is not known (the purchase file is not on this server)")
+               f"{code} has no purchase in the last 12 months, so its order month is not known" if months else
+               "The order month is not known (no purchase file has been read)")
         return {"month": None, "label": "today", "dated": False, "note": why + ": costed on today's rates."}
     ro = res["rates_of"]
     more = ""
@@ -294,15 +252,27 @@ def today_rates():
     return {"month": None, "label": "today", "dated": False, "note": "On today's rates (the rate master in use): a quote is costed on today's rates."}
 
 
-def pilot_rates_note():
-    """Which rates the dashboard's purchase-order panels are on, beside Right cost's (for the dashboard). The count of
-    orders on a dated yarn rate is worked out here from the dated rates and the order months, not read from Right cost."""
-    base = ("Panels 1, 2 and 4 are your purchase orders on the rates in use (no dated yarn rate), worked out again at every rate "
-            "edit or applied cost-sheet draft, and every range against should-cost comes from them.")
+TODAY_ONLY = "Costed on today's yarn rates (dated rates not entered yet)."        # one plain line, said the same everywhere (recheck 2)
+
+
+ORDER_MONTH = "Costed on the yarn rates of each order month where a dated rate is entered (today's otherwise) and today's other rates."
+
+
+def costing_basis():
+    """The one sentence every page says of the rates its purchases are costed on (recheck 3): today's while no dated yarn rate
+    is entered, the order months' once one is."""
+    try:
+        return ORDER_MONTH if data_dated.rows() else TODAY_ONLY
+    except Exception:
+        return TODAY_ONLY
+
+
+def fit_rates_note():
+    """Which rates the Dashboard's purchase panels are on (part F1: every purchase of the last 12 months costed on the yarn
+    rates of its order month, as Right cost and the supplier pages cost it)."""
     n = sum(o["both"] + o["one"] for o in _orders_by_month(data_dated.rows()))
-    return base + (f" Right cost costs {n} of these orders on a dated yarn rate of their order month, so for those its should-cost "
-                   "and verdict can differ from these panels." if n else
-                   " Right cost costs each order on the yarn rates of its order month where a dated rate exists; none does yet, so they agree.")
+    return ("Panels 1, 2 and 4 are your purchases of the last 12 months, worked out again after every change of rates or purchases; "
+            "every range against should-cost comes from them. " + costing_basis() + (f" {n} of them use a dated yarn rate." if n else ""))
 
 
 # ------------------------------------------------------------------ the Yarn prices page
@@ -343,18 +313,22 @@ def _shown(r):
 
 
 def _orders_by_month(active):
-    """Purchase-order fabrics by order month, and how many of them have a dated rate for both, one or none of their yarns."""
-    if not os.path.exists(common.PILOT):
+    """Purchase-order fabrics by order month, and how many of them have a dated rate for both, one or none of their yarns
+    (part F1: every fabric code the brain costs, its yarns from its costing choices)."""
+    from rules import brain
+    try:
+        _, codes, costs = brain.held()
+    except Exception:           # no database: no purchases
         return []
     months = order_months()
-
-    def load():
-        f = pd.read_excel(common.PILOT, sheet_name="Fabrics")
-        return f[["Fabric code", "Warp yarn", "Weft yarn"]].astype(str).to_dict("records")
     have = {(r["yarn_key"], r["month"]) for r in active}
     by = {}
-    for r in common.cached(common.PILOT + "#yarns", load):
-        om = months.get(str(r["Fabric code"]))
+    for code, x in codes.items():
+        ch = (costs.get(x["basis"]) or {}).get("choices") if x["basis"] else None
+        if not ch:
+            continue
+        r = {"Warp yarn": str(ch.get("Warp yarn")), "Weft yarn": str(ch.get("Weft yarn"))}
+        om = months.get(str(code))
         if om is None:
             continue
         n = sum((r[s], om["month"]) in have for s in ("Warp yarn", "Weft yarn"))

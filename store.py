@@ -63,12 +63,17 @@ KINDS += ("fx",)            # exchange rates by month (db/007_every_po_line.sql)
 KINDS += ("yarndata", "forecast")   # stage 6: the yarn price data and settings, the forecast's trainings (db/008_yarn_forecast.sql)
 KINDS += ("items",)         # each fabric's Status and Remarks in Right cost, with who and when (db/009_item_status.sql)
 KINDS += ("settings",)      # the app's own settings that are not rates, with who and when (db/010_app_settings.sql)
+KINDS += ("costings",)      # the brain (part F1): every purchase costed, kept (db/011_po_costing.sql, rules/brain.py)
+KINDS += ("freight",)       # freight rates by lane and the suppliers' factory locations (db/013_freight_rates.sql, rules/freight.py)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
 # a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself
 # holds that kind's lock in a long write (else another process takes the job for stopped, and the beat waited on it)
 LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purchase_alive": None, "library_alive": None,
-              "yarn_progress": "yarndata", "forecast_progress": "forecast"}
+              "yarn_progress": "yarndata", "forecast_progress": "forecast",
+              # the brain's job writes its costings under the kind's lock without moving its version (the pages work their figures
+              # out again once, when a run ends); its progress takes no lock at all
+              "costing_work": "costings", "costing_status": None}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 NEEDS_POSTGRES = "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)"
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",
