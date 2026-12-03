@@ -645,11 +645,19 @@ def _width_in(v, uom):
     return f"{x:g} in"
 
 
+def _blend_words(raw):
+    """A blend as every page writes it ("98% Polyester 2% Elastane": the shared tidy_content), or, when unreadable, the
+    PLM's text spaced at each percentage (round 7)."""
+    from rules import fab_groups
+    t = fab_groups.tidy_content(str(raw or "")) if raw else None
+    return t or re.sub(r"(?<=[^\s%])(?=\d+(?:\.\d+)?%)", " ", re.sub(r"(\d+%)(?=\S)", r"\1 ", str(raw or ""))).strip()
+
+
 def _construction(s):
     """A code's construction in one line, as the PLM writes it (the width in inches; "100% Cotton" spaced)."""
     num = lambda v: (f"{float(v):g}" if re.fullmatch(r"\s*\d+(\.\d+)?\s*", str(v or "")) else str(v or "").strip())
     has = lambda k: not _zero_blank(k, s.get(k))          # a 0 the PLM keeps for a blank EPI, PPI or width is shown blank
-    parts = [re.sub(r"(\d+%)(?=\S)", r"\1 ", str(s.get("blend_name") or "")), s.get("dyemethod_name"), s.get("weavetype_name"),
+    parts = [_blend_words(s.get("blend_name")), s.get("dyemethod_name"), s.get("weavetype_name"),
              f"{s.get('warpcount', '').strip()} x {s.get('weftcount', '').strip()}" if (s.get("warpcount", "").strip() or s.get("weftcount", "").strip()) else "",
              f"{num(s.get('epi')) if has('epi') else 'blank'} x {num(s.get('ppi')) if has('ppi') else 'blank'}" if (has("epi") or has("ppi")) else "",
              _width_in(s.get("finishedwidth"), s.get("finishedwidth_uom")) if has("finishedwidth") else "",

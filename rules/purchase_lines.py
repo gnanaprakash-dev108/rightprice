@@ -126,7 +126,7 @@ def _shape(rows, fabs, mills, types, rates, groups):
                     "price_rs": rs, "value_rs": None if rs is None or qty_po is None else round(rs * float(qty_po), 2),
                     "counts": r["removed_upload_id"] is None and not r["zloi"] and not r["held"],
                     "why": (r["not_counted"] or (r["removed_why"] or "").split(": ", 1)[-1]) if r["removed_upload_id"] is not None
-                    else "letter of intent (ZLOI): kept apart" if r["zloi"] else "price held to check in SAP" if r["held"] else None,
+                    else "letter of intent (ZLOI): kept apart" if r["zloi"] else "price held apart to check (far from the code's other prices)" if r["held"] else None,
                     "deletion": r["deletion"] or "", "group": g["code"] if g else None,
                     "construction": purchases_construction(spec)})
     return out
