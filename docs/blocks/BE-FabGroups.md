@@ -14,6 +14,13 @@ and out of a mill's should-cost and gap (`supplier._bought_line`, with `rightcos
 Home agree). A blend joins all of them once all its fibres and factors are confirmed. Cotton is unchanged. Checked:
 checks/check_blends.py reliability_checks.
 
+## Part Home money (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-home)
+
+`history()`'s judging of a group's purchases moved, unchanged, into `judged(got, p)` (the period's lines, the implausible
+ones held apart, the range, the should-costs, the reliable codes, `classify`'s buckets and bars) and `well_above(j)` (the
+"Priced well above the group" rows), so Home's money row (rules/home_money.py) takes its rupees from the same code as the
+group page. No figure of the group page changed (check_server's group checks).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 Group numbers are shown **F0001** onward (`data_purchases.shown_code`); the stored `Fab-0001` never changes (the same
