@@ -14,9 +14,16 @@
   const when = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(iso || "")); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}${m[4] ? `, ${m[4]}:${m[5]}` : ""}` : String(iso || ""); };
   const short = v => v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v).replace(/[{}"]/g, "").replace(/,/g, ", ").replace(/:/g, ": ").slice(0, 200);
   const failed = (title, lead, e) => [...pageHead(title, lead), h("div", { class: "notice err", role: "alert" }, e.message)];
+  // permissions off: the server refuses these pages (anyone could read them), so the page says why without asking it
+  const shut = async (title, lead) => {
+    if (typeof RPA !== "undefined" && RPA.ready) await RPA.ready;
+    if (typeof RPA === "undefined" || !RPA.me || RPA.me.permissions_on) return null;
+    return [...pageHead(title, lead), h("div", { class: "notice info" }, "Permissions are off, so this page is not shown: anyone signed in could read it. It opens to the admins once the app setting RIGHTPRICE_ADMINS is added in Azure (docs/AZURE_DEPLOY.md, \"Users and roles\").")];
+  };
 
   RP.page("audit", { title: "Change record" }, async () => {
     const lead = "Every change an admin, a rates editor or the AI assistant made to settings, freight rates, order types, users and roles, feature switches and the purchase lines deleted: who, when, what it was and what it became. Only added to.";
+    const off = await shut("Change record", lead); if (off) return off;
     let d;
     try { d = await getJSON("/api/admin/audit?limit=500"); } catch (e) { return failed("Change record", lead, e); }
     return [...pageHead("Change record", lead, "Rate tables need no row here: every save of the rate master is a version of its own (Prices > Rate tables). Dated yarn rates, exchange rates and Fab group merges keep who and when in their own lists."),
@@ -29,6 +36,7 @@
 
   RP.page("errors", { title: "Error log" }, async () => {
     const lead = "Server errors and background jobs that failed, newest first, so a fault is seen without the Azure portal. Kept 90 days; no request body or figures are kept.";
+    const off = await shut("Error log", lead); if (off) return off;
     let d;
     try { d = await getJSON("/api/admin/errors?limit=300"); } catch (e) { return failed("Error log", lead, e); }
     const rows = d.rows.map(r => [when(r.at), r.source, `${r.method || ""} ${r.path || ""}`.trim(), r.status ?? "", r.error_type, r.message, r.request_id, r.who]);
@@ -41,6 +49,7 @@
 
   RP.page("switches", { title: "Feature switches" }, async (arg, ctx) => {
     const lead = "A new part of RightPrice can reach the live site switched off, and be switched on (or off again) here, at once, without a new version. Every change is in the change record.";
+    const off = await shut("Feature switches", lead); if (off) return off;
     let d;
     try { d = await getJSON("/api/admin/flags"); } catch (e) { return failed("Feature switches", lead, e); }
     const edit = can("do:manage_users");
@@ -60,6 +69,7 @@
 
   RP.page("health", { title: "Database health" }, async () => {
     const lead = "Whether everything behind the site is well: the database, its tables and rules, the brain's costings and the errors. Nothing here changes anything.";
+    const off = await shut("Database health", lead); if (off) return off;
     let d;
     try { d = await getJSON("/api/health/deep"); } catch (e) { return failed("Database health", lead, e); }
     const line = (what, ok, words) => [what, ok ? "Well" : "Look at this", words];
