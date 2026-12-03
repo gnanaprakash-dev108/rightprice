@@ -29,7 +29,7 @@ TILE_LINE = {
     "above": "(paid − bar) × metres, on firm Push purchases; bar = the higher of the group's usual top and should-cost + freight",
     "codes": "codes counted on the left, of every code bought with a reliable should-cost",
     "paid": "Σ paid × metres ÷ Σ (should-cost + freight) × metres − 1, reliable codes only",
-    "lever": "1% of Σ price × metres bought: bulk 331/M33 in Rs a metre; samples and ZLOI out",
+    "lever": "1% of Σ price × metres bought: bulk 331/M33 in Rs a metre; samples and letters of intent (ZLOI) out",
 }
 TILE_HOW = {
     "above": ("Each purchase of the last 12 months of a fabric whose verdict is Push and the tool is sure of, less its bar, times "
