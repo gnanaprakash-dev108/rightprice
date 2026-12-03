@@ -1043,31 +1043,7 @@ async def freight_upload(request: Request, file: UploadFile = File(...)):
     return await asyncio.to_thread(freight_rules.upload, file.filename, data, _who(request))
 
 
-# ------------------------------------------------------------------ blend yarn prices (3 Dec 2026, blends.py, rules/blend_rates.py)
-from rules import blend_rates as blend_rules  # noqa: E402
-
-
-@app.get("/api/blend-yarns")
-def blend_yarns():
-    return blend_rules.page()
-
-
-@app.post("/api/blend-yarns")
-def blend_yarn_set(payload: dict = Body(...), request: Request = None):
-    return blend_rules.set_rate(payload, who=_who(request))
-
-
-@app.get("/api/blend-yarns/template")
-def blend_yarns_template():
-    return _file(blend_rules.template())
-
-
-@app.post("/api/blend-yarns/upload")
-async def blend_yarns_upload(request: Request, file: UploadFile = File(...), large_change_confirmed: bool = False):
-    data = await file.read(5 * 1024 * 1024 + 1)
-    if len(data) > 5 * 1024 * 1024:
-        return JSONResponse({"detail": "The blend yarn prices template is a small file: this one is over 5 MB."}, status_code=413)
-    return await asyncio.to_thread(blend_rules.upload, file.filename, data, _who(request), large_change_confirmed)
+app.include_router(__import__("rules.blend_routes", fromlist=["router"]).router)   # Prices > Blend yarns (3 Dec 2026)
 
 
 @app.post("/api/fx-rates/import")

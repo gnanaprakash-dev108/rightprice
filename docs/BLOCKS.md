@@ -304,7 +304,7 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 
 **Checks:** check_browser 1 ("Yarn prices opens", "Cotton prices opens", ... "Exchange rates opens"), 2 ("Rate tables:", "Bring in prices:", "Cotton prices:", "Mill cost sheets:", "Yarn prices:", "The dated rate moves the purchase orders", "After a change of rates every page answers at once"), package_d (Create cost checks); check_server suite ("Yarn rate edit", "Cotton price added", "Cost sheet:", "Bring in prices:"), dated_checks, package_d_checks.
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d
 
 ### FE-Forecast
 
@@ -422,7 +422,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 
 **Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
 
-**Check tags:** check_server: smoke, saved, list, brief, package_b_before, assistant; check_browser: 2-create
+**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, assistant; check_browser: 2-create
 
 ### BE-Rates
 
@@ -443,6 +443,7 @@ drafts, the bulk costing template.
 - `rules/fx.py`
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Prices > Blend yarns, its template and upload, the stamp and large-change guards)
+- `rules/blend_routes.py` (Prices > Blend yarns' addresses, its own router, included by `server.py` with one line)
 
 **Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
 
@@ -452,7 +453,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, assistant; check_browser: 2-prices
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, assistant; check_browser: 2-prices
 
 ### BE-RightCost
 
@@ -476,7 +477,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, assistant; check_browser: 2-create, 2-bulk, 2-prices, 2-packageb
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, blends, assistant; check_browser: 2-create, 2-bulk, 2-prices, 2-packageb
 
 ### BE-Pack
 
@@ -556,7 +557,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, blends, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
 
 ### BE-FabGroups
 
@@ -660,6 +661,7 @@ laptop.
 
 **Files:**
 - `mcp_server.py`
+- `mcp_blends.py` (the blend yarn price tools, 3 Dec 2026: registered from `mcp_server.py` with one line)
 
 **Requests:** serves `/mcp` and `/mcp/health` (mounted by `server.py`, behind its token); calls the rules directly, not `/api`.
 
@@ -669,7 +671,7 @@ laptop.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
 
-**Check tags:** check_server: mcp, package_d, access, assistant
+**Check tags:** check_server: mcp, package_d, blends, access, assistant
 
 ---
 
@@ -735,7 +737,7 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -850,6 +852,7 @@ git history.)
 - `check_engine.py`
 - `check_server.py`
 - `check_browser.py`
+- `checks/check_blends.py` (blends' checks, 3 Dec 2026: called from check_server's "blends" and assistant parts, one line each)
 - `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)

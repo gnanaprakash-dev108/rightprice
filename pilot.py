@@ -208,41 +208,7 @@ def inputs_context(m):
     """What turning a PLM specification into the tool's choices needs from the rate master."""
     fin_by_norm = {norm(f).lstrip("f"): f for f in m["Finishing_Rates"]["Finish"]}
     fin_by_norm.update(FINISH_ALIASES)
-    return {"ybc": yarn_lookup(m), "tool_weaves": set(m["Weaves"]["Weave"]), "fin_by_norm": fin_by_norm, "blend_rule": BLEND_RULE}
-
-
-# Blends (3 Dec 2026): a fabric that is not 100% cotton is costed from its composition (blends.py) when the composition reads
-# (its shares add to 100, every fibre named) and both its counts read (blends.read_count). Its choices then carry the blend,
-# each side's count in its own count system (lea, Nm, denier or Ne), the yarn kind (a count in denier is filament), the
-# stretch side (the side whose count shows the stretch yarn; the weft when neither does) and, for the cotton in it, the cotton
-# yarn the PLM count names. Changing BLEND_RULE works every stored purchase's costing choices out again (inputs_context).
-BLEND_RULE = "blends from composition and counts, 3 Dec 2026"
-BLEND_KEYS = ("Blend", "Warp count", "Warp count system", "Warp yarn kind", "Warp yarn ply", "Weft count", "Weft count system",
-              "Weft yarn kind", "Weft yarn ply", "Stretch side")
-
-
-def blend_choices(s, ybc):
-    """(the blend's own choices, None) for a blend whose composition and counts read, or (None, why not)."""
-    import blends
-    b = blends.parse(s["blend_name"])
-    if b is None:
-        return None, f"Not 100% cotton: {s['Content group']} (the composition does not read: {s['blend_name'] or 'blank'})"
-    if "Other" in b:
-        return None, f"Not 100% cotton: {s['Content group']} (a fibre the tool does not know: {s['blend_name']})"
-    out = {"Blend": blends.label(b)}
-    stretch = []
-    for side, text in (("Warp", s["warpcount"]), ("Weft", s["weftcount"])):
-        c = blends.read_count(text)
-        if c is None:
-            return None, f"Blend count not read: {s['warpcount'] or 'blank'} x {s['weftcount'] or 'blank'}"
-        out.update({f"{side} count": c["value"], f"{side} count system": c["system"], f"{side} yarn kind": c["kind"]})
-        if c["ply"]:
-            out[f"{side} yarn ply"] = "Yes"
-        if c["stretch"]:
-            stretch.append(side)
-    if b.get("Elastane"):
-        out["Stretch side"] = "Both" if len(stretch) == 2 else (stretch[0] if stretch else "Weft")
-    return out, None
+    return {"ybc": yarn_lookup(m), "tool_weaves": set(m["Weaves"]["Weave"]), "fin_by_norm": fin_by_norm, "blend_rule": __import__("blends").BLEND_RULE}
 
 
 def plm_numbers(s):
@@ -278,7 +244,7 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
     epi, ppi, width = plm_numbers(s)
     blend = None
     if s["Content group"] != "100% cotton":
-        blend, why = blend_choices(s, ctx["ybc"])
+        blend, why = __import__("blends").choices(s)    # a blend: its composition and counts (blends.py)
     if why:
         pass
     elif route is None:

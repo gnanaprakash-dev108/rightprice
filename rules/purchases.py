@@ -529,7 +529,7 @@ def costing_choices(code, spec, metres, m, ctx, patterns, supplier=None):
     sel = rightcost._pilot_choices(row, patterns, list(yarn_seed.CONTENTS))
     if row.get("Blend"):            # a blend (blends.py, 3 Dec 2026): its composition and counts; Content is for cotton yarns
         sel.pop("Content", None)
-        sel.update({k: row[k] for k in pilot.BLEND_KEYS if row.get(k) not in (None, "")})
+        sel.update({k: row[k] for k in __import__("blends").BLEND_KEYS if row.get(k) not in (None, "")})
     return sel, []
 
 

@@ -384,6 +384,96 @@ def process_adds(m, blend):
             d, words(db, lambda x: f"{x[1]:.4g}% {x[0]} x Rs {x[2]:g} ({x[4] or 'dyeing'})") if db else "")
 
 
+def add_process(m, blend, fibres, inp, note, piece_dyed):
+    """masters.resolve's hook for a blend's process factors: the weighted wastage add on warp and weft wastage, and the
+    weighted dyeing add on the yarn dyeing of a dyed yarn and on piece dyeing or printing by the kilo (piece_dyed: Piece Dyed,
+    or Printed without a card print method; never bleaching or a print's preparation)."""
+    w_add, w_basis, d_add, d_basis = process_adds(m, blend)
+    if w_add:
+        inp["warp_wastage"] += w_add
+        inp["weft_wastage"] += w_add
+        note("Fibre wastage add", fibres["blend"], f"+{w_add:.2%} on warp and weft wastage", "share", w_basis)
+    dyed = [k for k in ("warp_dye", "weft_dye") if inp.get(k)] + (["piece_dye_rate"] if inp.get("piece_dye_rate") and piece_dyed else [])
+    if d_add and dyed:
+        for k in dyed:
+            inp[k] += d_add
+        note("Fibre dyeing add", fibres["blend"], d_add, "Rs/kg", d_basis)
+
+
+def resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, m):
+    """masters.resolve's hook for a blend's yarn: both sides costed here, each on its count and its fibre-weighted rate
+    (side_rate), noted with what each fibre rests on. Returns the costing's 'fibres' ({'blend', 'sides'})."""
+    import masters
+    fibres = {"blend": label(blend), "sides": {}}
+
+    def yarn_rate(key, side):
+        # a yarn of the master as masters.resolve reads a cotton yarn: the master's rate, the scope's today (stage 6) where
+        # the master is as it is, or its month's dated rate (rule 4: one with no data behind it stays a Placeholder)
+        row = yr.loc[key]
+        rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
+        hit = scoped.get(key)
+        if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
+            if hit.get("rate") is not None:
+                rate, basis = float(hit["rate"]), hit["basis"]
+            else:
+                basis = f"{basis}; {hit['note']}"
+        today_rate = rate
+        if month is not None:
+            hit = (dated.get(key) or {}).get(month)
+            if hit is not None:
+                rate = float(hit["rate"])
+                basis = (f"Placeholder: dated rate for {masters.month_label(month)} with no source ({hit['basis']})"
+                         if str(hit["basis"]).startswith("Placeholder") else f"Dated rate for {masters.month_label(month)}: {hit['basis']}")
+            dated_yarns.append({"side": side, "yarn": key, "dated": hit is not None, "rate": rate, "today": today_rate,
+                                "placeholder": basis.startswith("Placeholder")})
+        return rate, basis
+
+    blank, num = masters._blank, masters._num
+    for side in ("Warp", "Weft"):
+        key = sel.get(f"{side} yarn")
+        key = None if blank(key) else str(key).strip()
+        if key is not None and key not in L["Yarn"]:
+            raise ValueError(f"'{side} yarn' value '{key}' is not on the list")
+        sys_ = sel.get(f"{side} count system")
+        sys_ = system if blank(sys_) else str(sys_).strip()
+        if sys_ not in L["Count system"]:
+            raise ValueError(f"'{side} count system' value '{sys_}' is not on the list")
+        typed = num(sel.get(f"{side} count"))
+        if typed is not None:
+            if typed <= 0:
+                raise ValueError(f"'{side} count' must be a number above zero")
+            count = engine.to_ne(typed, sys_)
+            where = f"count {typed:g} {sys_} = Ne {count:.2f}"
+        elif key is not None:
+            count = float(yr.loc[key]["Count Ne (resultant)"])
+            where = f"{key} (Ne {count:g})"
+        else:
+            raise ValueError(f"'{side} count' is required for a blend (or a '{side} yarn' to take its count from)")
+        kind = sel.get(f"{side} yarn kind")
+        kind = ("Filament" if sys_ == "Denier" else "Spun") if blank(kind) else str(kind).strip().capitalize()
+        if kind not in ("Spun", "Filament"):
+            raise ValueError(f"'{side} yarn kind' must be Spun or Filament")
+        st = str(sel.get("Stretch side") or "Weft").strip().capitalize()
+        if st not in ("Warp", "Weft", "Both", "None"):
+            raise ValueError("'Stretch side' must be Warp, Weft, Both or None")
+        stretch = st in (side, "Both")
+        cotton_key = key if key is not None and str(yr.loc[key]["Blend"]) == "Cotton" else None
+        # a two-ply count (2/40) is priced on a ply yarn of the family where it has one ('Warp yarn ply': Yes, or a ply yarn chosen)
+        ply = ("/" in str(yr.loc[key]["Count"])) if key is not None else str(sel.get(f"{side} yarn ply") or "").strip().lower() in ("yes", "true", "1")
+        rate = num(sel.get(f"{side} yarn price override"))
+        if rate is None:
+            rate, basis, parts = side_rate(m, blend, count, kind, ply, stretch, cotton_key, lambda k, s=side: yarn_rate(k, s))
+        else:
+            basis, parts = "Typed override", []
+            if month is not None:
+                dated_yarns.append({"side": side, "yarn": f"{side} blend yarn", "dated": False, "typed": True, "rate": rate})
+        fibres["sides"][side] = parts
+        inp[f"{side.lower()}_rate"], inp[f"{side.lower()}_ne"] = rate, count
+        note(f"{side} yarn", f"{fibres['blend']}, {kind.lower()}, {where}" + (", stretch" if stretch and blend.get("Elastane") else ""),
+             rate, "Rs/kg", basis)
+    return fibres
+
+
 def fibres_summary(fibres):
     """What a buyer page says of a blend's costing: which fibres were costed on confirmed rates and which on rates not
     confirmed yet. fibres: the costing's 'fibres' ({'blend', 'sides': {side: parts}}). None for a cotton costing."""
@@ -400,3 +490,37 @@ def fibres_summary(fibres):
         x for x in ((("confirmed rates: " + ", ".join(conf)) if conf else ""),
                     (("rates not confirmed yet: " + ", ".join(not_yet)) if not_yet else "")) if x)
     return {"blend": fibres.get("blend"), "confirmed": conf, "not_confirmed": not_yet, "text": text}
+
+
+# ------------------------------------------------------------------ the PLM side (pilot.fabric_inputs' hook)
+# Blends (3 Dec 2026): a fabric that is not 100% cotton is costed from its composition (this module) when the composition reads
+# (its shares add to 100, every fibre named) and both its counts read (read_count). Its choices then carry the blend,
+# each side's count in its own count system (lea, Nm, denier or Ne), the yarn kind (a count in denier is filament), the
+# stretch side (the side whose count shows the stretch yarn; the weft when neither does) and, for the cotton in it, the cotton
+# yarn the PLM count names. Changing BLEND_RULE works every stored purchase's costing choices out again (pilot.inputs_context).
+BLEND_RULE = "blends from composition and counts, 3 Dec 2026"
+BLEND_KEYS = ("Blend", "Warp count", "Warp count system", "Warp yarn kind", "Warp yarn ply", "Weft count", "Weft count system",
+              "Weft yarn kind", "Weft yarn ply", "Stretch side")
+
+
+def choices(s):
+    """(the blend's own choices, None) for a blend whose composition and counts read, or (None, why not)."""
+    b = parse(s["blend_name"])
+    if b is None:
+        return None, f"Not 100% cotton: {s['Content group']} (the composition does not read: {s['blend_name'] or 'blank'})"
+    if "Other" in b:
+        return None, f"Not 100% cotton: {s['Content group']} (a fibre the tool does not know: {s['blend_name']})"
+    out = {"Blend": label(b)}
+    stretch = []
+    for side, text in (("Warp", s["warpcount"]), ("Weft", s["weftcount"])):
+        c = read_count(text)
+        if c is None:
+            return None, f"Blend count not read: {s['warpcount'] or 'blank'} x {s['weftcount'] or 'blank'}"
+        out.update({f"{side} count": c["value"], f"{side} count system": c["system"], f"{side} yarn kind": c["kind"]})
+        if c["ply"]:
+            out[f"{side} yarn ply"] = "Yes"
+        if c["stretch"]:
+            stretch.append(side)
+    if b.get("Elastane"):
+        out["Stretch side"] = "Both" if len(stretch) == 2 else (stretch[0] if stretch else "Weft")
+    return out, None
