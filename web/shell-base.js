@@ -90,7 +90,7 @@ const CONFIG = {
     prices: { title: "Prices and rates", icon: "chart", groups: [
       ["Market prices", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"], ["Bring in prices", "#intake"]]],
       ["Forecast and budget", [["Yarn forecast", "#forecast"], ["Budget", "#budget"]]],
-      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Freight rates", "#freight"], ["Calculation settings", "#settings"]]]] },
+      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Freight rates", "#freight"], ["Blend yarns", "#blendyarns"], ["Calculation settings", "#settings"]]]] },
     // Purchases: the brain (part F1, GP 1 Dec 2026): Order, Fabric and Supplier, as its pages' tabs (purchTabs)
     purchases: { title: "Purchases", icon: "box", groups: [
       ["Order", [["Purchase lines", "#purchase-lines"], ["Purchase files", "#purchase-files"]]],

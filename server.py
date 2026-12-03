@@ -1049,6 +1049,9 @@ async def freight_upload(request: Request, file: UploadFile = File(...)):
     return await asyncio.to_thread(freight_rules.upload, file.filename, data, _who(request))
 
 
+__import__("foundation.parts", fromlist=["include"]).include(app, "rules.blend_routes")      # Prices > Blend yarns (3 Dec 2026)
+
+
 @app.post("/api/fx-rates/import")
 async def fx_rates_import(request: Request, file: UploadFile = File(...)):
     data = await file.read(5 * 1024 * 1024 + 1)

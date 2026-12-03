@@ -165,6 +165,7 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Prices > Exchange rates
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
+NEEDS["blendyarns"] = "page:prices"          # Prices > Blend yarns (3 Dec 2026)
 # what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
 OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)),
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
@@ -443,6 +444,7 @@ def smoke_pages(app, rich):
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
              "fab-library/" + rich["code"], "users", "audit", "errors", "switches", "health"]
+    pages.append("blendyarns")                 # Prices > Blend yarns (3 Dec 2026)
     return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t, _ in POPUP_TABS]
 
 
@@ -1783,6 +1785,7 @@ PAGE_BLOCK = {"dashboard": "FE-Dashboard", "suppliers": "FE-Suppliers", "yarn": 
               "groups": "FE-Purchases", "group": "FE-Purchases", "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases",
               "fab-library": "FE-FabLibrary", "users": "FE-Users",
               "audit": "FE-Admin", "errors": "FE-Admin", "switches": "FE-Admin", "health": "FE-Admin"}       # part F0: web/pages/admin.js
+PAGE_BLOCK["blendyarns"] = "FE-Prices"         # Prices > Blend yarns (3 Dec 2026)
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
@@ -3581,6 +3584,7 @@ def main():
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
                             want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "forecast", "budget", "cost", "bulk", "compare", "pack"] if may(a)}
+                            want |= {a for a in ["blendyarns"] if may(a)}      # Prices > Blend yarns (3 Dec 2026)
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                     page.context.close()

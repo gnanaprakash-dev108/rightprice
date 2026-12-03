@@ -30,6 +30,7 @@ import threading
 import time
 import traceback
 
+import blends
 import data_dated
 import data_po_costing as dpc
 import data_purchases as dp
@@ -155,7 +156,7 @@ def shown(res):
             # its weight a metre (GSM x finished width): its freight in a price paid is this times the freight a kg (GP, 1 Dec 2026)
             "kg_per_m": app_settings.kg_per_m(res["gsm"], (res.get("inputs") or {}).get("width_in")),
             "buckets": {b["name"]: round(b["amount"], 2) for b in res["buckets"]}, "placeholders": list(res["placeholders"]),
-            "rates_of": res.get("rates_of")}
+            "rates_of": res.get("rates_of"), "fibres": (res.get("fibres") or {}).get("summary")}
 
 
 def compact(res):
@@ -165,7 +166,7 @@ def compact(res):
             "rates_used": [{"Item": u.get("Item"), "Choice": u.get("Choice"), "Basis": u.get("Basis")} for u in res["rates_used"]],
             "buckets": [{"name": b["name"], "amount": b["amount"], "lines": [{"name": l["name"], "amount": l["amount"]} for l in b["lines"]]}
                         for b in res["buckets"]],
-            "placeholders": list(res["placeholders"]), "rates_of": res.get("rates_of")}
+            "placeholders": list(res["placeholders"]), "rates_of": res.get("rates_of"), "fibres": (res.get("fibres") or {}).get("summary")}
 
 
 def verdict_of(b):
@@ -458,6 +459,8 @@ def stats_rows(now_codes, costs, m):
         if (r.get("extra") or {}).get("route_note"):        # costed on another route than its PLM's: unreliable, in no fit (recheck 2)
             continue
         sh, ch = cs["shown"], cs["choices"]
+        if blends.unconfirmed(ch, sh):                       # a blend on rates not confirmed yet: in no fit (blends.py)
+            continue
         should = round(sh["should"] + freight_m(r, costs), 2)
         out.append({"code": code, "route": ch.get("Route"), "weave_group": group_of.get(ch.get("Weave"), ch.get("Weave")),
                     "supplier": r["supplier"], "metres": r["metres"], "price": r["price"], "should": should,
