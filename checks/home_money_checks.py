@@ -133,12 +133,15 @@ def run(c, check, server):
     ins = c.get("/api/insights").json()
     check(f"{k} \"n of m codes\": m is the accuracy tile's fabrics costed and bought (one row each in Right cost)",
           ins["accuracy"] and t["codes"]["m"] == ins["accuracy"]["costed"], f"{t['codes']['m']} {ins['accuracy']}")
-    costed = [r for r in po.values() if r.get("should") is not None and r.get("price") is not None and r.get("metres")]
+    from rules import rightcost
+    # a blend on rates not confirmed yet is in no sum of should-costs (rightcost.blend_unsure; the Supplier list leaves it out too)
+    costed = [r for r in po.values() if r.get("should") is not None and r.get("price") is not None and r.get("metres")
+              and not rightcost.blend_unsure(r)]
     paid_v = sum(r["price"] * r["metres"] for r in costed)
     should_v = sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in costed)
     met = sum(r["metres"] for r in costed)
     check(f"{k} \"Paid against should-cost\" is the metres-weighted paid over should-cost plus freight, less one, over the codes with a reliable "
-          "should-cost (a code whose data conflict has no should-cost and is not in it)",
+          "should-cost (a code whose data conflict has no should-cost, or a blend on rates not confirmed yet, is not in it)",
           t["paid"]["gap"] == round((round(paid_v / met, 2) / round(should_v / met, 2) - 1) * 100, 1) and t["paid"]["metres"] == round(met)
           and not any(r["band"] == "Not reliable (data conflict)" for r in costed), f"{t['paid']} {paid_v / should_v - 1:.4f}")
     allpo = [r for r in po.values() if r.get("price") is not None and r.get("metres")]
