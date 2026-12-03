@@ -47,3 +47,4 @@ def register(tool, assistant):
         return dict(flags.change({"name": name, "enabled": enabled, "note": note}, who=assistant), recorded_as=assistant)
 
     return [recent_errors, change_record, deep_health, feature_switches, set_feature_switch]
+tools = register      # the name foundation.parts.tools() calls (docs/adr/0017)

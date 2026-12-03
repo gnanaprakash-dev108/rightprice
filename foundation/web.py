@@ -265,26 +265,10 @@ class BodyLimit:
 
 
 # ------------------------------------------------------------------ the addresses
-class _Routes:
-    """The addresses, kept until install() puts each on the app as a route of its own (as server.py's own routes are:
-    the permission check and its list of addresses read app.router.routes one by one)."""
-    def __init__(self):
-        self.items = []
+from foundation.parts import Router   # noqa: E402  (the pattern every later part uses: docs/adr/0017)
 
-    def _add(self, method, path):
-        def put(fn):
-            self.items.append((method, path, fn))
-            return fn
-        return put
-
-    def get(self, path):
-        return self._add("GET", path)
-
-    def post(self, path):
-        return self._add("POST", path)
-
-
-router = _Routes()
+# permissions: "member" and "public" stand for access.MEMBER and access.PUBLIC, read when the app is put together
+router = Router("F0")
 
 
 def _who(request):
@@ -292,32 +276,32 @@ def _who(request):
     return access.identity(request.headers)["email"][:120] if request is not None else ""
 
 
-@router.get("/api/admin/audit")
+@router.get("/api/admin/audit", "page:users")
 def admin_audit(limit: int = Query(200), entity: str = Query(""), entity_id: str = Query(""), before_id: int | None = Query(None), since: str = Query("")):
     return audit.rows(limit, entity, entity_id, before_id, since)
 
 
-@router.get("/api/admin/errors")
+@router.get("/api/admin/errors", "page:users")
 def admin_errors(limit: int = Query(100), since: str = Query("")):
     return errors.recent(limit, since)
 
 
-@router.get("/api/admin/flags")
+@router.get("/api/admin/flags", "page:users")
 def admin_flags():
     return flags.view()
 
 
-@router.post("/api/admin/flags")
+@router.post("/api/admin/flags", "do:manage_users")
 def admin_flags_change(payload: dict, request: Request):
     return flags.change(payload, who=_who(request))
 
 
-@router.get("/api/flags")
+@router.get("/api/flags", "member")
 def feature_flags():
     return flags.values()
 
 
-@router.get("/api/health/deep")
+@router.get("/api/health/deep", "public")  # the route checks the token or the admin itself
 def health_deep(request: Request):
     from rules import access
     try:
@@ -333,31 +317,19 @@ def health_deep(request: Request):
     return health.deep()
 
 
-ROUTES = {
-    "GET /api/admin/audit": "page:users",
-    "GET /api/admin/errors": "page:users",
-    "GET /api/admin/flags": "page:users",
-    "POST /api/admin/flags": "do:manage_users",
-    "GET /api/flags": None,             # set in install(): access.MEMBER
-    "GET /api/health/deep": None,       # set in install(): access.PUBLIC (the route checks the token or the admin itself)
-}
-
-
 def install(app):
     """Part F0 on the app: the layers, the addresses and their permissions, the background checks. Called once, by
     server.py, before its own routes and the static files."""
     from rules import access
     from foundation import integrity, telemetry
     _logging()
-    routes = dict(ROUTES, **{"GET /api/flags": access.MEMBER, "GET /api/health/deep": access.PUBLIC})
-    for k, v in routes.items():
-        access.ROUTES.setdefault(k, v)
+    words = {"member": access.MEMBER, "public": access.PUBLIC}
+    router.items = [(m, p, fn, words.get(perm, perm)) for m, p, fn, perm in router.items]
     # what the admin's foundation pages read (web/pages/admin.js, shown with Users and roles; the drop-down lists every page
     # loads first included), so the check that PAGE_USES is what each page's code calls holds
     uses = access.PAGE_USES.setdefault("page:users", [])
     uses += [a for a in ("GET /api/meta", "GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags") if a not in uses]
-    for method, path, fn in router.items:
-        app.add_api_route(path, fn, methods=[method])
+    router.install(app)
     app.add_middleware(BodyLimit)
     app.add_middleware(RateLimit)
     app.add_middleware(SecurityHeaders)

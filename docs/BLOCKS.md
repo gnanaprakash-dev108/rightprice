@@ -694,7 +694,7 @@ database's own rules checked in the background, the deep health check, optional 
 assistant's tools for them. Kept apart from the business rules; `server.py` calls `foundation.install(app)` once.
 
 **Files:**
-- `foundation/` (`__init__.py`, `web.py`, `audit.py`, `flags.py`, `errors.py`, `integrity.py`, `health.py`, `telemetry.py`, `context.py`, `mcp_tools.py`)
+- `foundation/` (`__init__.py`, `web.py`, `audit.py`, `flags.py`, `errors.py`, `integrity.py`, `health.py`, `telemetry.py`, `context.py`, `mcp_tools.py`, `parts.py`: how a later part plugs in with one line in server.py, mcp_server.py and each check file, docs/adr/0017)
 
 **Requests:** serves `GET /api/admin/audit`, `GET /api/admin/errors`, `GET /api/admin/flags`, `POST /api/admin/flags`, `GET /api/flags`, `GET /api/health/deep`; the MCP tools `recent_errors`, `change_record`, `deep_health`, `feature_switches`, `set_feature_switch` (registered by `mcp_server.py`). Its addresses' permissions are added to rules/access.py ROUTES by `foundation.web.install`.
 
@@ -907,6 +907,7 @@ git history.)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
+- `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

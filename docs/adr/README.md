@@ -22,3 +22,4 @@ changes gets a new page that says which one it replaces (the old page stays, mar
 | [0014](0014-lint-gate.md) | A lint gate at pyflakes level, never style | Accepted (3 Dec 2026, F0) |
 | [0015](0015-security-headers-and-limits.md) | Security headers, body limits and rate limits in the app | Accepted (3 Dec 2026, F0) |
 | [0016](0016-golden-costing-set.md) | A golden costing set guards every costing | Accepted (3 Dec 2026, F0) |
+| [0017](0017-parts-plug-in.md) | A new part plugs in with one line per shared file | Accepted (3 Dec 2026, F0) |

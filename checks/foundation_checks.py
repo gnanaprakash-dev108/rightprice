@@ -176,6 +176,27 @@ def run(c, check, server):
           and back.get("recorded_as") == "AI assistant" and audit.rows(1, "feature_flag")["rows"][0]["who"] == "AI assistant" and by_token == 200,
           str([e.get("error"), a.get("error"), sw.get("error")])[:300])
 
+    # ------------------------------------------------------------ how a later part plugs in (foundation/parts.py, docs/adr/0017)
+    import types
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient as _TC
+    from rules import access
+    from foundation import parts
+    mod = types.ModuleType("f0_made_up_part")
+    mod.router = parts.Router("made up")
+    mod.router.get("/api/f0-made-up", "page:users")(lambda: {"ok": True})
+    mod.tools = lambda tool, assistant: seen.append(assistant)
+    seen, a2 = [], FastAPI()
+    try:
+        parts.include(a2, mod)
+        parts.tools(None, "AI assistant", mod)
+        got = _TC(a2).get("/api/f0-made-up").json()
+        keys = [r.path for r in a2.router.routes if getattr(r, "path", None) == "/api/f0-made-up"]
+        check("F0: a part plugs in with one line each: its route on the app as a route of its own, its permission in access.ROUTES, its tools added",
+              got == {"ok": True} and keys and access.ROUTES.get("GET /api/f0-made-up") == "page:users" and seen == ["AI assistant"], str([got, keys, seen]))
+    finally:
+        access.ROUTES.pop("GET /api/f0-made-up", None)
+
 
 class _Undo(Exception):
     def __init__(self, n):
