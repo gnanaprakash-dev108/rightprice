@@ -297,3 +297,9 @@ def v2_desktop(page):
     page.wait_for_selector(".calc-bu p.muted:has-text('Saved 1 time')", timeout=30000)
     check("A fabric's Negotiation tab: the mill's own cost break-up, a line typed above should-cost shows red, and is saved with the mill's quote",
           not page.errors, str(page.errors[:3]))
+    # the list leaves a quote's cost lines out (6,000 quotes draw quickly); its Costing tab asks for the one row, the brain's lines
+    page.click(".tabs.dtabs .tab:has-text('Costing')")
+    page.wait_for_selector(".buckets .bk", timeout=30000)
+    listed = [r for r in page.evaluate("() => state.rows.map(r => [r.code, 'buckets' in r, 'terms' in r])") if r[0] == "B-1"]
+    check("Right cost's list carries no quote detail the page never reads (cost lines, terms, sheet notes); a quote's Costing tab still shows its "
+          "cost lines", page.locator(".buckets .bk").count() >= 5 and listed and not listed[0][2] and not page.errors, f"{listed} {page.errors[:3]}")

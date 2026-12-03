@@ -205,7 +205,7 @@ function cardView(rows) {
         r.trust && !working && !r.duplicate_of ? h("div", { class: "fig trustl" }, trustBadge(r, true, true)) : null,
         r.route_note ? h("div", { class: "fig croute", title: r.route_note }, routeShort(r)) : null,
         fg ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Fab group "), fg) : null,
-        r.source === "Fabric list" && (r.items_group || r.fab_group) ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Items group "), itemsGroupCell(r)) : null,
+        r.source === "Fabric list" && (r.items_group || r.fab_group) ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Items group "), h("span", { class: "fgcell" }, itemsGroupCell(r))) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
       tick, h("button", { type: "button", class: "qv", onclick: e => { e.stopPropagation(); quickView(r); } }, "Quick view"));
     return card;

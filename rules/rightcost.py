@@ -294,7 +294,17 @@ def costs_view(source=None, key=None):
         rows = d["rows"]
     else:
         rows = [r for r in d["rows"] if r["source"] == (source or "Fabric list")]
+        if not source:          # Right cost's own list: a quote's detail the page never reads stays on the server (part F2)
+            rows = [{k: v for k, v in r.items() if k not in LIST_DETAIL and not (k == "group_how" and r.get("items_group"))} for r in rows]
     return dict(d, rows=rows)
+
+
+# part F2: what a Calculator row carries for the server's own use (the desk, the drafts, the Excel files, the checks) and
+# the page never reads; left out of Right cost's list so 6,000 quotes stay as quick to draw as before (the cold review's
+# check). source "*" and key keep them.
+# The cost lines (buckets) too: a fabric's Costing tab asks for its one row (/api/costs?key=...), which has them.
+LIST_DETAIL = ("terms", "terms_words", "info", "sheet_info", "upload_kind", "calc_notes", "c2fo_how", "freight_how", "items_group_name",
+               "buckets")
 
 
 def po_rows(codes, costs_, m, L):
