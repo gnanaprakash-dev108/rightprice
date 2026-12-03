@@ -42,7 +42,7 @@ FLAG = "Fibre yarn placeholders added"
 TOLERANCE = "Blend yarn count tolerance"
 PH = "Placeholder"
 REF = ("reference ratio to combed cotton of the same count (Fibre_Factors), a starting guess from the Indian spun-yarn market "
-       "of late 2026; no price from GP yet")
+       "of late 2026; no price given yet")
 # Fibre, yarn family, spun ratio, filament ratio (0: no filament form), wastage add, core-spun premium Rs/kg, dye route,
 # dyeing add Rs/kg, basis. Every figure but cotton's is a placeholder until GP or a mill confirms it.
 FACTOR_ROWS = [
@@ -201,12 +201,12 @@ def apply(m):
             rate = round(ratio * ref["rate"])
             new.append({"Yarn key": key, "Blend": family, "Count": count, "Count Ne (resultant)": round(ne, 2), "Rate Rs/kg": rate,
                         "Rate date": SEED_DATE,
-                        "Basis": f"{PH}: {ratio:g} x {ref['key']} (Rs {ref['rate']:g}), {REF}"})
+                        "Basis": f"{PH}: {ratio:g} x {ref['key']} (Fibre_Factors)"})     # short: the yarn master's table on paper
         if new:
             m["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(new)[yr.columns]], ignore_index=True)
         m["Settings"] = pd.concat([m["Settings"], pd.DataFrame([{
             "Setting": FLAG, "Value": "Yes",
-            "Note": "Fibre yarns for blends were added once as placeholders (blends.py). Remove this row to add the missing ones again"}])],
+            "Note": "Fibre yarns for blends were added once as placeholders. Remove this row to add the missing ones again"}])],
             ignore_index=True)
         log.append(f"Yarn_Rates: {len(new)} placeholder fibre yarns added for blends")
     return log
