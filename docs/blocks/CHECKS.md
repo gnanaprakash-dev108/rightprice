@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blends (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+`checks/check_blends.py`: check_server's new part `blends` (needs `stage2`; the made-up PV fabric) and the assistant's blend
+yarn tools, each called from check_server.py with one line; check_engine.py `blend_checks` with exact expected values (PV,
+linen in lea, cotton-linen, cotton-elastane, PC, polyester filament). check_browser: the page `#blendyarns` added to NEEDS,
+PAGE_BLOCK, the smoke pages and the menus, one line each. brain_checks: the made-up PV fabric is now costed, not listed missing.
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 The checks no longer read GP's files: `checks/fixtures/made_up.py` makes a PLM list (180 codes) and a purchase file (bulk,

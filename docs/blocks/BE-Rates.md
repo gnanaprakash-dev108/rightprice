@@ -13,7 +13,8 @@ changed. `rules/blend_rates.py`: Prices > Blend yarns (`GET/POST /api/blend-yarn
 needs its source (rule 4) and the page's stamp (409 when the blend yarns changed since), a move to more than twice or under
 half the rate in use needs confirming; every save is a new rate version, and every change (typed, template, assistant) is
 recorded with the rows taken and the rows turned down by number (db/040). MCP: `blend_yarn_rates`, `set_blend_yarn_rate`,
-`upload_blend_yarn_prices`. `Fibre_Factors` is edited on Rate tables like every rate table (no factor below zero).
+`upload_blend_yarn_prices`. The four addresses are in `rules/blend_routes.py`, added to the app by one line of `server.py`
+(merge safety: the three builders' parts each in their own modules). `Fibre_Factors` is edited on Rate tables like every rate table (no factor below zero).
 
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026): freight rates by lane
 
