@@ -5646,6 +5646,7 @@ def assistant_checks():
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {}}
+        READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

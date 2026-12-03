@@ -1043,7 +1043,7 @@ async def freight_upload(request: Request, file: UploadFile = File(...)):
     return await asyncio.to_thread(freight_rules.upload, file.filename, data, _who(request))
 
 
-app.include_router(__import__("rules.blend_routes", fromlist=["router"]).router)   # Prices > Blend yarns (3 Dec 2026)
+__import__("rules.blend_routes", fromlist=["add"]).add(app)      # Prices > Blend yarns (3 Dec 2026)
 
 
 @app.post("/api/fx-rates/import")

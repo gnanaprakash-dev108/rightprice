@@ -443,7 +443,7 @@ drafts, the bulk costing template.
 - `rules/fx.py`
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Prices > Blend yarns, its template and upload, the stamp and large-change guards)
-- `rules/blend_routes.py` (Prices > Blend yarns' addresses, its own router, included by `server.py` with one line)
+- `rules/blend_routes.py` (Prices > Blend yarns' addresses, added to the app by `server.py` with one line)
 
 **Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
 
