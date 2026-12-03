@@ -1,0 +1,280 @@
+"""Part F2 stage two's server checks (iFactory v2, GP's order of 3 Dec 2026; the gap study of the same day): What-if as
+iFactory's steps 1-5, the index-linked clause (both band rules), the reference indexes and their readings, a fabric's mill
+break-up, Mills' conversion by construction, one yarn-move rule everywhere, a quote's own terms, the import check before
+saving, and the small-lot upcharge on conversion only. Kept in a module of their own (the merge-safety rule): the F2 checks
+(checks/calculator_checks.py run) call run() with one line.
+
+iFactory's test/verify.js is ported where the inputs are the same: its sample rate card and five fabrics (S-01 ... S-05) are
+costed here by RightPrice's own engine (engine.compute, k = 0.59 / 1000) and every figure of verify.js's new block is matched
+to the paisa. Where RightPrice's cost lines differ (live rows: the construction's own shrinkage and wastage, its own lines),
+the formula is matched instead (property checks over every row)."""
+import io
+
+# iFactory's sample (data/seed.json: rates, fabrics, quotes), as engine inputs
+IF_YARN = {20: 290.0, 40: 340.0, 50: 395.0, 60: 450.0}
+IF_WEAVE = {"plain": 0.2, "twill": 0.25, "oxford": 0.25, "dobby": 0.38, "satin": 0.28}
+# code: warp Ne, weft Ne, EPI, PPI, weave, route, finish, order quantity, the latest quote Rs/m (freight in, GST out)
+IF_FABRICS = {"S-01": (40, 40, 132, 72, "plain", "piece_dyed", "normal", 5000, 157.5), "S-02": (40, 40, 124, 80, "twill", "yarn_dyed", "normal", 3000, 143.0),
+              "S-03": (40, 20, 100, 52, "oxford", "yarn_dyed", "normal", 2500, 145.0), "S-04": (50, 50, 144, 84, "dobby", "yarn_dyed", "easy_care", 1200, 169.5),
+              "S-05": (60, 60, 144, 100, "satin", "printed", "normal", 4000, 217.0)}
+
+
+def if_inputs(code, rs_kg=0.0, pct=0.0, conv=0.0, small_lot=0.0, small_oh=0.0):
+    wa, we, epi, ppi, weave, route, fin, _, _ = IF_FABRICS[code]
+    rate = lambda ne: (IF_YARN[ne] + rs_kg) * (1 + pct / 100)
+    c = 1 + conv / 100
+    yd = 110.0 if route == "yarn_dyed" else 0.0
+    pd_ = 150.0 if route == "piece_dyed" else 300.0 if route == "printed" else 0.0
+    return dict(epi=epi, ppi=ppi, width_in=58, reed_in=62, warp_ne=wa, weft_ne=we, warp_rate=rate(wa), weft_rate=rate(we), warp_dye=yd * c, weft_dye=yd * c,
+                warp_crimp=0.08, warp_wastage=0.03, weft_wastage=0.05, weaving_rate=IF_WEAVE[weave] * c, sizing_rate=12 * c,
+                finishing_rate=(60.0 if fin == "easy_care" else 45.0) * c, piece_dye_rate=pd_ * c, shrinkage=0.04, process_wastage=0.02,
+                overhead=0.08, margin=0.08, k=0.59 / 1000, small_lot_pct=small_lot, small_lot_oh=small_oh)
+
+
+def run(cs, c, check):
+    parity(check)
+    small_lot(check)
+    server(cs, c, check)
+
+
+def parity(check):
+    """verify.js's new block (live app 3 Dec 2026 and iFactory's workbook), on RightPrice's engine with iFactory's inputs."""
+    import engine
+    from rules import yarn_claim as yc
+    k = "Part F2 stage two (iFactory v2), verify.js on RightPrice's engine:"
+    cost = lambda code, **kw: engine.compute(if_inputs(code, **kw))
+    s01 = cost("S-01")
+    check(f"{k} S-01 should-cost Rs 148.63 and the line carry 1.0625 (1 / (1 - 4%) x (1 + 2%))", round(s01["total_per_m"], 2) == 148.63
+          and abs(yc.carry(s01) - 1.0625) < 1e-9, f"{s01['total_per_m']:.4f} {yc.carry(s01):.6f}")
+    j = lambda code, keep=True, **kw: yc.justified(cost(code), cost(code, **kw), keep)
+    live = [("What-if +5% S-01, switch on", j("S-01", pct=5), 3.52), ("What-if +5% S-01, switch off", j("S-01", False, pct=5), 4.10),
+            ("What-if conversion +10% S-01, on", j("S-01", conv=10), 5.73), ("What-if conversion +10% S-01, off", j("S-01", False, conv=10), 6.67)]
+    bad = [(n, round(g, 4), w) for n, g, w in live if abs(g - w) > 0.006]
+    check(f"{k} the switch: +5% yarn justifies +Rs 3.52 on S-01 (on), +Rs 4.10 (off, a full re-cost); conversion +10%: 5.73 and 6.67", not bad, str(bad))
+    # the full re-cost through the engine is the same as the cost lines' change x the full factor (the costing is linear)
+    s = cost("S-01", pct=5)
+    check(f"{k} (formula) switch off = the change of the cost lines x the full factor (a re-cost)",
+          abs(yc.justified_delta(s["base"] - s01["base"], s01, keep=False) - j("S-01", False, pct=5)) < 1e-9)
+    j5 = {code: j(code, pct=5) for code in IF_FABRICS}
+    claims = [dict(yc.claim_check(IF_FABRICS[code][8], 8, j5[code], IF_FABRICS[code][7])) for code in IF_FABRICS]
+    sm = yc.claim_summary(claims)
+    check(f"{k} the claim: 8% on S-01 at +5% asks Rs 9.08 a metre more than justified, Rs 45,411 on 5,000 m; the red line Rs 1.6 lakh on 5 of 5",
+          abs(claims[0]["extra"] - 9.08) < 0.006 and abs(claims[0]["extra_on_order"] - 45411) < 1 and abs(sm["total"] / 1e5 - 1.6) < 0.05
+          and sm["fabrics_over"] == 5 and sm["fabrics"] == 5, f"{claims[0]} {sm}")
+    wb1 = {"S-01": (4.14, 42307), "S-02": (4.14, 21900), "S-03": (4.14, 18639), "S-04": (3.70, 11831), "S-05": (3.30, 56233)}
+    bad = []
+    for code, (just, excess) in wb1.items():
+        jj = j(code, rs_kg=20)
+        ex = yc.claim_check(IF_FABRICS[code][8], 8, jj, IF_FABRICS[code][7])["extra_on_order"]
+        if abs(jj - just) > 0.006 or abs(ex - excess) > 1:
+            bad.append((code, round(jj, 4), round(ex)))
+    check(f"{k} iFactory's workbook, sheet 1: +Rs 20 a kilo on every count justifies 4.14, 4.14, 4.14, 3.70, 3.30; the 8% claim's excess "
+          "42,307, 21,900, 18,639, 11,831, 56,233 on the order (S-01: 8% claim Rs 12.60)", not bad and abs(IF_FABRICS["S-01"][8] * 0.08 - 12.60) < 1e-9, str(bad))
+    # step 5, the whole move (iFactory's): the workbook's sheet 2 and the live checks
+    yarn, cry, sh = yc.bucket(s01, "Yarn"), yc.carry(s01), s01["total_per_m"]
+    il = lambda base, now, band, mode="whole", f=s01: yc.index_linked(yc.bucket(f, "Yarn"), yc.carry(f), f["total_per_m"], base, now, band, mode)
+    wb2 = {-8: 143.00, -5: 145.11, -3: 148.63, 3: 148.63, 3.1: 150.81, 5: 152.14, 8: 154.25, -3.1: 146.44}
+    bad = [(m, round(il(100, 100 + m, 3)["new_price"], 4), w) for m, w in wb2.items() if abs(il(100, 100 + m, 3)["new_price"] - w) > 0.006]
+    s05 = cost("S-05")
+    check(f"{k} the index clause, whole move (iFactory's, a setting): the workbook's sheet 2 on S-01 (−8% 143.00 ... +3.1% 150.81 ... +8% 154.25), "
+          "band 0 at +1% +0.70, base 200 to 210 = +5% 152.14, S-05 at −8% 182.92",
+          not bad and abs(il(100, 101, 0)["change"] - 0.70) < 0.006 and abs(il(200, 210, 3)["new_price"] - 152.14) < 0.006
+          and abs(il(100, 92, 3, f=s05)["new_price"] - 182.92) < 0.006, str(bad))
+    # GP's default (3 Dec 2026): only the part beyond the band
+    want = {3.1: sh + yarn * 0.001 * cry, -5: sh - yarn * 0.02 * cry, 3: sh, -3: sh, 8: sh + yarn * 0.05 * cry, -8: sh - yarn * 0.05 * cry}
+    bad = [(m, round(il(100, 100 + m, 3, "beyond")["new_price"], 4), round(w, 4)) for m, w in want.items() if abs(il(100, 100 + m, 3, "beyond")["new_price"] - w) > 1e-9]
+    fixed = {3.1: 148.70, -5: 147.22, 8: 152.14, -8: 145.11}
+    bad += [(m, round(il(100, 100 + m, 3, "beyond")["new_price"], 4), w) for m, w in fixed.items() if abs(il(100, 100 + m, 3, "beyond")["new_price"] - w) > 0.006]
+    check(f"{k} the index clause, only the part beyond the band (GP's default): at ±3% a +3.1% move is yarn Rs/m x 0.1% x carry (S-01 148.70, no jump "
+          "at the edge), −5% is −2% (147.22), ±3% no change, +8% 152.14, −8% 145.11", not bad, str(bad))
+    grid = [x / 10 for x in range(-150, 151)]
+    prop = [m for m in grid for band in (0, 2, 3, 5) if abs(m) > band + 1e-9
+            and abs(il(100, 100 + m, band, "beyond")["change"] - il(100, 100 + (m - band if m > 0 else m + band), 0)["change"]) > 1e-9]
+    inside = [m for m in grid for band in (3,) if abs(m) <= band and (il(100, 100 + m, band, "beyond")["change"] or il(100, 100 + m, band)["change"])]
+    check(f"{k} (property) beyond the band, the change is the whole rule's at the move less the band; inside it (inclusive) nothing moves; "
+          "never more than the whole move", not prop and not inside and all(abs(il(100, 100 + m, 3, "beyond")["change"]) <= abs(il(100, 100 + m, 3)["change"]) + 1e-12 for m in grid),
+          f"{prop[:4]} {inside[:4]}")
+    wantc = {"S-01": (70.36, 87.14, 78.27, 11.3), "S-02": (70.38, 72.62, 75.46, -3.8), "S-03": (65.15, 79.85, 65.64, 21.6),
+             "S-04": (73.09, 96.41, 89.81, 7.4), "S-05": (74.29, 142.71, 114.58, 24.6)}
+    bad = []
+    for code, (yi, cv, sc, ag) in wantc.items():
+        f = cost(code)
+        x = yc.conversion(IF_FABRICS[code][8], yc.bucket(f, "Yarn"), yc.carry(f), f["total_per_m"])
+        if abs(x["yarn_in"] - yi) > 0.006 or abs(x["conversion"] - cv) > 0.006 or abs(x["should_conversion"] - sc) > 0.006 or abs(x["against"] * 100 - ag) > 0.05:
+            bad.append((code, {kk: round(v, 3) for kk, v in x.items()}))
+    check(f"{k} Mills' conversion by construction: yarn in it, the mill's conversion, the should-cost's, against %, on all five", not bad, str(bad))
+    g = yc.breakup_gap(yc.breakup_lines(s01), {"Warp yarn": 45, "Weaving": 13, "Sizing": ""})
+    given = [x for x in g["lines"] if x["mill"] is not None]
+    check(f"{k} the break-up gap: mill less should-cost on each line given, the totals over those lines only (a blank line is not given)",
+          g["given"] == 2 and len(given) == 2 and abs(g["gap_total"] - sum(x["gap"] for x in given)) < 1e-9
+          and abs(g["should_total"] - sum(x["should"] for x in given)) < 1e-9 and abs(g["mill_total"] - 58) < 1e-9, str(g)[:300])
+
+
+def small_lot(check):
+    """GP, 3 Dec 2026: the small-lot upcharge is on conversion only (weaving, processing, finishing), never on yarn."""
+    import engine
+    k = "Part F2 stage two, the small-lot upcharge:"
+    a, a10 = engine.compute(if_inputs("S-02", small_lot=0.10)), engine.compute(if_inputs("S-02", small_lot=0.10, rs_kg=20))
+    b, b10 = engine.compute(if_inputs("S-02")), engine.compute(if_inputs("S-02", rs_kg=20))
+    line = next(l for bk in a["buckets"] for l in bk["lines"] if l["name"] == "Small-lot upcharge")
+    yarn_in = (a["buckets"][0]["amount"]) / (1 - 0.04) * (1 + 0.02 + 0.08) * (1 + 0.08)
+    check(f"{k} it is 10% of the conversion part of the price (the price less the yarn in it, with its losses, overhead and margin), "
+          "and a yarn move does not change it", abs(line["amount"] - 0.10 * (b["total_per_m"] - yarn_in)) < 1e-9
+          and abs((a10["total_per_m"] - a["total_per_m"]) - (b10["total_per_m"] - b["total_per_m"])) < 1e-9 and "of conversion" in line["basis"],
+          f"{line} {b['total_per_m']:.4f} {yarn_in:.4f}")
+    # the order size slab's overhead points (the overhead-points form): on the conversion lines only too
+    o, o10 = engine.compute(if_inputs("S-02", small_oh=0.09)), engine.compute(if_inputs("S-02", small_oh=0.09, rs_kg=20))
+    oh_line = next(l for bk in o["buckets"] for l in bk["lines"] if l["name"] == "Order size overhead")
+    conv_sub = (b["base"] - b["buckets"][0]["amount"]) / (1 - 0.04)
+    check(f"{k} the order size slab's overhead points are on the conversion lines only: 9 points of the conversion subtotal, marked up by "
+          "the margin; a yarn move does not change them", abs(oh_line["amount"] - 0.09 * conv_sub) < 1e-9
+          and abs(o["total_per_m"] - b["total_per_m"] - 0.09 * conv_sub * 1.08) < 1e-9
+          and abs((o10["total_per_m"] - o["total_per_m"]) - (b10["total_per_m"] - b["total_per_m"])) < 1e-9, f"{oh_line} {conv_sub:.4f}")
+
+
+def server(cs, c, check):
+    """The routes, on the made-up rows the F2 checks kept."""
+    import pandas as pd
+    import masters
+    from rules import calculator, costing, yarn_claim as yc
+    k = "Part F2 stage two, the server:"
+    m = cs.rules_common.get_masters()
+    w = c.post("/api/calculator/whatif", json={"yarn_pct": 5}).json()
+    off = c.post("/api/calculator/whatif", json={"yarn_pct": 5, "keep": False}).json()
+    rows, roff = w.get("rows") or [], {r["key"]: r for r in off.get("rows") or []}
+    check(f"{k} What-if step 1 opens with the switch on (overhead and margin the same in rupees): every row's Yarn kg/m and justified rise; "
+          "(property) the switch on justifies less than a full re-cost for a yarn rise, on every row", w.get("keep") is True and off.get("keep") is False and rows
+          and all(r["yarn_kg"] > 0 and r["change"] > 0 and r["change"] <= roff[r["key"]]["change"] + 1e-9 for r in rows), str(rows[:1])[:400])
+    # the formula on every live row: the change of the cost lines x the row's own carry (its construction's shrinkage and wastage)
+    fl = {f"Fabric list|{r['id']}": r for r in calculator._rows()}
+    from rules import fabric_list
+    sim = fabric_list.moved_masters(m, {"*": 5.0})
+    bad = []
+    for r in rows:
+        ch = fl[r["key"]]["choices"]
+        now, mv = masters.cost(dict(ch), m), masters.cost(dict(ch), sim)
+        if abs(r["justified"] - (mv["base"] - now["base"]) * yc.carry(now)) > 1e-3 or abs(r["carry"] - yc.carry(now)) > 1e-4:
+            bad.append((r["code"], r["justified"], (mv["base"] - now["base"]) * yc.carry(now)))
+    check(f"{k} (property) on every live row the justified rise is the change of its cost lines x its own carry, 1 / (1 - shrinkage) x (1 + process wastage)",
+          not bad, str(bad[:3]))
+    # one yarn-move rule: the list's yarn move (Home's "If yarn prices move", /api/list) gives What-if's justified rise
+    lst = c.post("/api/list", json={"yarn_pct": {"*": 5}}).json()
+    by_id = {f"Fabric list|{i['id']}": i for i in lst.get("rows") or []}
+    bad = [(r["code"], r["justified"], by_id[r["key"]]["simulated"] - by_id[r["key"]]["should_cost"]) for r in rows
+           if r["key"] in by_id and by_id[r["key"]].get("simulated") is not None and abs((by_id[r["key"]]["simulated"] - by_id[r["key"]]["should_cost"]) - r["justified"]) > 0.011]
+    ref = costing.yarn_sensitivity(masters.cost(dict(masters.EXAMPLE_ROW), m))
+    check(f"{k} one yarn-move rule everywhere: Home's list move and the Ask card's figures (yarn_sensitivity) give What-if's justified rise, "
+          "with the same switch", not bad and ref["keep"] is True and any(r["key"] in by_id for r in rows), str(bad[:3]))
+    if not rows:
+        return
+    rs = c.post("/api/calculator/whatif", json={"yarn_rs_kg": 20}).json()
+    claim = c.post("/api/calculator/whatif", json={"yarn_pct": 5, "claim_pct": 8}).json()
+    cr = [r for r in claim["rows"] if r.get("extra") is not None]
+    tot = round(sum(r["extra_on_order"] or 0 for r in cr if r["extra"] > 0))
+    line_ok = claim["claim"]["fabrics_over"] == 0 or "more than the yarn change justifies" in claim["claim"]["line"]
+    check(f"{k} + Rs 20 a kilo on every count moves every row; step 2: the claim, its extra a metre and on the order, the red line adding the "
+          "positive extras only", all(r["change"] > 0 for r in rs["rows"]) and bool(cr) and all(abs(r["claim"] - round(r["quote"] * 0.08, 2)) < 0.011
+          and abs(r["extra"] - round(r["claim"] - r["justified"], 2)) < 0.011 for r in cr) and abs(claim["claim"]["total"] - tot) <= len(cr) and line_ok,
+          str(claim.get("claim")))
+    csv = c.post("/api/calculator/download", json={"kind": "whatif", "yarn_pct": 5, "claim_pct": 8, "format": "csv"})
+    xl = pd.read_excel(io.BytesIO(c.post("/api/calculator/download", json={"kind": "whatif", "yarn_pct": 5, "claim_pct": 8}).content))
+    check(f"{k} step 3 downloads as CSV and Excel, with Yarn kg/m, the justified rise and the claim's columns",
+          csv.status_code == 200 and b"Yarn kg/m" in csv.content and b"Justified rise" in csv.content and "Extra on the order Rs" in xl.columns
+          and "Yarn kg/m" in xl.columns, str(list(xl.columns))[:300])
+    # step 5: both band rules on typed readings; the setting's default
+    one = lambda mode, now: c.post("/api/calculator/whatif", json={"yarn_pct": 0, "index": {"base_index": 100, "index_now": now, "band_pct": 3, **({"mode": mode} if mode else {})}}).json()
+    dflt, beyond, whole = one("", 103.1), one("beyond", 103.1), one("whole", 103.1)
+    r0b, r0w = beyond["index"]["rows"][0], whole["index"]["rows"][0]
+    check(f"{k} step 5 on typed readings: +3.1% at ±3% moves only the part beyond the band (yarn x 0.1% x carry; the setting's default), the whole "
+          "3.1% with the setting 'whole'", dflt["index"]["mode"] == "beyond" and dflt["band_rule"] == "beyond"
+          and abs(r0b["change"] - round(r0b["yarn"] * 0.001 * r0b["carry"], 2)) < 0.011 and abs(r0w["change"] - round(r0w["yarn"] * 0.031 * r0w["carry"], 2)) < 0.011
+          and "only the part beyond the band" in dflt["index"]["verdict"], f"{r0b} {r0w}")
+    # the reference indexes: a published one with readings typed (who and when), RightPrice's own dated yarn rates
+    nm = "Made-up 40s yarn index"
+    ix = c.post("/api/calculator/indexes", json={"name": nm, "kind": "published", "source": "a made-up price list", "unit": "points"})
+    dup = c.post("/api/calculator/indexes", json={"name": nm})
+    iid = next((x["id"] for x in (ix.json().get("indexes") or []) if x["name"] == nm), None) if ix.status_code == 200 else None
+    r1 = c.post("/api/calculator/indexes/reading", json={"index_id": iid, "on_date": "2026-01-01", "value": 200, "source_note": "Jan list"},
+                headers={"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"})
+    r2 = c.post("/api/calculator/indexes/reading", json={"index_id": iid, "on_date": "2026-11-30", "value": 212, "source_note": "Nov list"})
+    badr = c.post("/api/calculator/indexes/reading", json={"index_id": iid, "on_date": "30/11/2026", "value": 212})
+    v = c.get("/api/calculator/indexes").json()
+    got = next((x for x in v["indexes"] if x["id"] == iid), {})
+    rd = got.get("readings") or []
+    check(f"{k} a reference index is added (a name held is refused) and its readings kept with the date, the source note, who and when; a date "
+          "not written YYYY-MM-DD is refused", ix.status_code == 200 and dup.status_code == 400 and r1.status_code == 200 and r2.status_code == 200
+          and badr.status_code == 400 and len(rd) == 2 and rd[0]["source_note"] == "Jan list" and rd[0]["by_whom"] and rd[0]["at"], str(got)[:300])
+    cl = c.post("/api/calculator/whatif", json={"yarn_pct": 0, "index": {"index_id": iid, "base_date": "2026-06-30", "index_date": "2026-12-01", "band_pct": 3}}).json()["index"]
+    x0 = cl["rows"][0] if cl and cl["rows"] else {}
+    check(f"{k} the clause on a published index takes the base reading on or before the base date and the latest reading: +6%, beyond ±3% "
+          "only the 3% beyond applies", x0.get("base_index") == 200 and x0.get("index_now") == 212 and abs(x0.get("move_pct", 0) - 6.0) < 0.01
+          and abs(x0.get("applied_pct", 0) - 3.0) < 0.01 and abs(x0["change"] - round(x0["yarn"] * 0.03 * x0["carry"], 2)) < 0.011, str(x0))
+    early = c.post("/api/calculator/whatif", json={"yarn_pct": 0, "index": {"index_id": iid, "base_date": "2025-01-01", "band_pct": 3}}).json()["index"]
+    own = c.post("/api/calculator/indexes", json={"name": "Made-up own yarn basket", "kind": "own", "basket": []}).json()
+    oid = next(x["id"] for x in own["indexes"] if x["name"] == "Made-up own yarn basket")
+    typed_own = c.post("/api/calculator/indexes/reading", json={"index_id": oid, "on_date": "2026-11-30", "value": 1})
+    ocl = c.post("/api/calculator/whatif", json={"yarn_pct": 0, "index": {"index_id": oid, "band_pct": 3}}).json()["index"]
+    check(f"{k} a base date before any reading says so (no figure); RightPrice's own yarn-rate index reads the dated yarn rates (no reading typed: "
+          "refused) and gives each row a figure or says why", all(x.get("why") for x in early["rows"]) and typed_own.status_code == 400
+          and ocl and all(("change" in x) or x.get("why") for x in ocl["rows"]), str(ocl["rows"][:1] if ocl else ocl)[:300])
+    # a fabric's mill break-up, saved with who and when
+    key = rows[0]["key"]
+    bu = c.get("/api/calculator/breakup", params={"key": key}).json()
+    first_line = bu["lines"][0]
+    sv = c.post("/api/calculator/breakup", json={"key": key, "lines": {first_line["name"]: round(first_line["should"] + 1, 2), bu["lines"][1]["name"]: ""}},
+                headers={"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}).json()
+    wrong = c.post("/api/calculator/breakup", json={"key": key, "lines": {"Not a line": 5}})
+    empty = c.post("/api/calculator/breakup", json={"key": key, "lines": {}})
+    gl = sv["gap"]["lines"][0]
+    check(f"{k} the mill's own break-up of a fabric: saved with who and when, the gap per line given (mill less should-cost), the totals over the "
+          "lines given only; a line not of this fabric, or none given, refused", sv["saved"] and sv["saved"][0]["by_whom"] and sv["saved"][0]["at"]
+          and sv["gap"]["given"] == 1 and abs(gl["gap"] - (round(first_line["should"] + 1, 2) - first_line["should"])) < 1e-9
+          and abs(sv["gap"]["should_total"] - first_line["should"]) < 1e-9 and wrong.status_code == 400 and empty.status_code == 400, str(sv["gap"])[:300])
+    # Mills: the conversion price by construction
+    cv = c.get("/api/calculator/conversion").json()
+    groups = {}
+    for x in cv["rows"]:
+        groups.setdefault(x["items_group"], []).append(x)
+    check(f"{k} Mills' conversion by construction: the mill's conversion is its quote ex-mill less the yarn in it; against = mill / should - 1; "
+          "the lowest marked only where two mills or more quote it; (incl. freight) where no lane is set", cv["rows"]
+          and all(abs(x["conversion"] - round(x["ex_mill"] - x["yarn_in"], 2)) < 0.011 and (x["against_pct"] is None or abs(x["against_pct"] - round((x["conversion"] / x["should_conversion"] - 1) * 100, 1)) < 0.11) for x in cv["rows"])
+          and all(sum(1 for x in xs if x["lowest"]) == (1 if len(xs) > 1 else 0) or len({x["conversion"] for x in xs}) < len(xs) for xs in groups.values())
+          and all(isinstance(x["incl_freight"], bool) for x in cv["rows"]), str(cv["rows"][:2])[:400])
+    quote_terms(cs, c, check)
+
+
+def quote_terms(cs, c, check):
+    """A quote's own terms (Price unit, GST included, Freight included) over the upload's, and the import check before saving."""
+    import masters
+    from checks import calculator_checks as cc
+    k = "Part F2 stage two, a quote's terms and the import check:"
+    base = dict(masters.EXAMPLE_ROW, **{"Supplier": cs.made_up.MILLS[0]})
+    sheet = [dict(base, **{"Fabric code": "MUF2KG01", "Quoted price (Rs/m)": 700, "Order quantity (m)": 1000, "Price unit": "Rs/kg", "GST included": "Yes"}),
+             dict(base, **{"Fabric code": "MUF2M001", "Quoted price (Rs/m)": 150, "Order quantity (m)": 1000, "GST included": "No", "Freight included": "No"}),
+             dict(base, **{"Fabric code": "MUF2BAD2", "Quoted price (Rs/m)": "abc"})]
+    data = cc._calc_book(sheet)
+    ck = c.post("/api/calculator/check", files={"file": ("terms.xlsx", data)}, data={"mill": cs.made_up.MILLS[0]}).json()
+    by = {r["code"]: r for r in ck.get("rows", [])}
+    check(f"{k} the check before saving says what the file holds (each sheet), marks each row new, update, repeat or error with its should-cost, "
+          "and the number to import; nothing is saved", ck.get("holds") and ck["holds"][0]["read"] and by["MUF2KG01"]["mark"] == "new"
+          and by["MUF2BAD2"]["mark"] == "error" and by["MUF2KG01"]["should"] is not None and ck["importable"] == 2
+          and ck["marks"]["new"] == 2 and ck["marks"]["error"] == 1, str({x: ck.get(x) for x in ("holds", "marks", "importable")}))
+    up = c.post("/api/calculator/upload", files={"file": ("terms.xlsx", data)}, data={"mill": cs.made_up.MILLS[0], "sha256": ck["sha256"]}).json()
+    d = cs._ready_costs(c, until=lambda d_: any(r.get("upload_id") == up.get("upload_id") for r in d_["rows"]))
+    mine = {r["code"]: r for r in d["rows"] if r.get("upload_id") == up.get("upload_id")}
+    kg, mm = mine.get("MUF2KG01") or {}, mine.get("MUF2M001") or {}
+    kgm = None
+    for n in kg.get("calc_notes") or []:
+        if "kg/m" in n and "x" in n:
+            try:
+                kgm = float(n.split(" x ")[1].split(" kg/m")[0])
+            except (IndexError, ValueError):
+                pass
+    check(f"{k} each quote on its own terms over the upload's: Rs/kg put a metre (x the fabric's kg a metre) and GST taken out (/ 1.05); "
+          "freight excluded gets the lane's freight added; each said in the row's notes", kgm is not None and abs(kg["price"] - round(700 * kgm / 1.05, 2)) < 0.05
+          and any("own terms" in n for n in kg.get("calc_notes") or []) and any("own terms" in n for n in mm.get("calc_notes") or [])
+          and abs(mm["price"] - round(150 + (mm.get("freight") or 0), 2)) < 0.011, str({x: kg.get(x) for x in ("price", "calc_notes")})[:500])
+    again = c.post("/api/calculator/check", files={"file": ("terms2.xlsx", cc._calc_book([dict(sheet[1], **{"Quoted price (Rs/m)": 151})]))},
+                   data={"mill": cs.made_up.MILLS[0]}).json()
+    check(f"{k} a code Right cost holds from this mill, quoted again, is marked an update (its latest quote)",
+          again["rows"][0]["mark"] == "update", str(again["rows"][0]))

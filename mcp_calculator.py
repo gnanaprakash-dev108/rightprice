@@ -69,11 +69,12 @@ def register(ms):
         return _calc()[0].settings_view()
 
     @tool(mirrors="POST /api/calculator/settings", writes=True)
-    def change_calculator_settings(price_basis: str = "", c2fo_pct: float | None = None, shown_to: str = "") -> dict:
+    def change_calculator_settings(price_basis: str = "", c2fo_pct: float | None = None, shown_to: str = "", index_band: str = "") -> dict:
         """Change the Calculator's settings (an admin's): price_basis "ex-mill" or "c2fo", c2fo_pct (0 to 10), shown_to "admins" or
-        "everyone". THIS CHANGES EVERY GAP in Right cost, the tiles, the drafts and the Excel files for everyone (the basis), or who
+        "everyone", index_band "beyond" (an index clause moves the price by only the part of the move beyond its band, the
+        default) or "whole" (the whole move, iFactory's). THIS CHANGES EVERY GAP in Right cost, the tiles, the drafts and the Excel files for everyone (the basis), or who
         sees the new pages; the person must confirm. Recorded as "AI assistant"."""
-        vals = {k: v for k, v in (("calc_price_basis", price_basis or None), ("calc_c2fo_pct", c2fo_pct), ("calc_feature", shown_to or None)) if v is not None}
+        vals = {k: v for k, v in (("calc_price_basis", price_basis or None), ("calc_c2fo_pct", c2fo_pct), ("calc_feature", shown_to or None), ("calc_index_band", index_band or None)) if v is not None}
         return dict(_calc()[0].settings_change({"values": vals}, who=ASSISTANT), recorded_as=ASSISTANT)
 
     @tool(mirrors="GET /api/desk")
@@ -105,6 +106,59 @@ def register(ms):
         metres, value and history. Changes nothing."""
         return _calc()[1].plan_view()
 
+    # ---- part F2 stage two (iFactory v2, GP 3 Dec 2026): the reference indexes, a fabric's mill break-up, conversion by construction
+    def _wi():
+        from rules import whatif
+        return whatif
+
+    @tool(mirrors="GET /api/calculator/indexes")
+    def yarn_indexes() -> dict:
+        """The reference indexes the What-if's index-linked price clause (step 5) can follow: each with its kind (published: its
+        readings typed in, with their dates, source notes, who and when; own: RightPrice's own dated yarn rates for a count or a
+        basket, weighted by each fabric's yarn mix), source and unit. Changes nothing."""
+        return _wi().indexes_view()
+
+    @tool(mirrors="POST /api/calculator/indexes", writes=True)
+    def add_yarn_index(name: str, kind: str = "published", source: str = "", unit: str = "", basket: list[str] | None = None) -> dict:
+        """Add a reference index for the What-if's index-linked price clause: kind "published" (an index published elsewhere; its
+        readings are typed in with add_index_reading) or "own" (RightPrice's own dated yarn rates: basket, the yarn keys of a
+        count or a basket, blank for each fabric's own yarns); source and unit as published. THIS ADDS AN INDEX EVERYONE SEES; the
+        person must confirm. Add one only when the person has explicitly asked for it; say the old figure and the new one (none
+        before: the index's name, kind and source) first. Recorded as "AI assistant"."""
+        return dict(_wi().index_add({"name": name, "kind": kind, "source": source, "unit": unit, "basket": basket or []}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+    @tool(mirrors="POST /api/calculator/indexes/reading", writes=True)
+    def add_index_reading(index_id: int, on_date: str, value: float, source_note: str = "") -> dict:
+        """Add a reading of a published reference index (yarn_indexes gives the ids): its date (YYYY-MM-DD), its value and where
+        it was read. An index clause takes its base reading on or before the order date and its latest reading. THIS ADDS A
+        READING EVERYONE'S CLAUSES USE; the person must confirm the figure and its source. Add one only when the person has
+        explicitly asked for it; say the old figure and the new one (the index's latest reading and this one) first. Recorded as
+        "AI assistant"."""
+        return dict(_wi().reading_add({"index_id": index_id, "on_date": on_date, "value": value, "source_note": source_note}, who=ASSISTANT),
+                    recorded_as=ASSISTANT)
+
+    @tool(mirrors="GET /api/calculator/breakup")
+    def mill_breakup(key: str) -> dict:
+        """A Right cost fabric's cost lines (key: "Fabric list|<row id>", from calculator_overview or the desk) beside the mill's own
+        break-up saved for it, line by line: the gap on each line the mill gave (mill less should-cost), and the totals over
+        those lines only; every break-up saved, with who and when. Changes nothing."""
+        return _wi().breakup_view(key)
+
+    @tool(mirrors="POST /api/calculator/breakup", writes=True)
+    def save_mill_breakup(key: str, lines: dict) -> dict:
+        """Save the mill's own cost break-up of a fabric's latest quote: lines {cost line name, as mill_breakup names them: Rs a
+        metre}, only the lines the mill gave. THIS ADDS A BREAK-UP EVERYONE SEES on the fabric's page; the person must confirm
+        the figures. Recorded as "AI assistant"."""
+        return dict(_wi().breakup_save({"key": key, "lines": lines}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+    @tool(mirrors="GET /api/calculator/conversion")
+    def conversion_by_construction() -> dict:
+        """Mills' conversion price by construction: each mill's latest quote per Items group, ex-mill (the lane's freight taken
+        out; marked incl. freight where no lane is set), less the yarn in it (yarn lines x the construction's carry), set against
+        the should-cost's conversion (against = mill / should - 1); the lowest per construction marked. Changes nothing."""
+        return _calc()[0].conversion()
+
     for f in (calculator_overview, calculator_upload, calculator_clear, calculator_settings, change_calculator_settings,
-              negotiation_desk, desk_change, desk_agree, plan_purchases):
+              negotiation_desk, desk_change, desk_agree, plan_purchases, yarn_indexes, add_yarn_index, add_index_reading,
+              mill_breakup, save_mill_breakup, conversion_by_construction):
         setattr(ms, f.__name__, f)

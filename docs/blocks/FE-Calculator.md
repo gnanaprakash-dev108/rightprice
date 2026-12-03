@@ -21,3 +21,17 @@ GP: Right cost becomes the bulk-upload calculator; the old Bulk upload page and 
 ## Before: FE-Bulk
 
 This note was FE-Bulk's (New cost > Bulk upload: a mill sheet or the RightPrice template added to the fabric list, its rows, alerts and removal; `web/pages/bulk.js`, `web/pages/bulk.css`, deleted in part F2). No section of the old PROGRESS.md was about that block alone: see [Architecture since 26 Nov](FE-Shell.md#architecture-since-26-nov-read-before-touching-the-front-end) (FE-Shell).
+
+## Part F2 stage two: iFactory v2 (GP's order of 3 Dec 2026)
+
+What-if is iFactory's steps 1-5: (1) the move (yarn by a % or + Rs a kilo on every count, a count's new price, conversion)
+and the switch "Overhead and margin stay the same in rupees (recommended)", on by default; (2) the mill's flat % claim, with
+the red line; (3) the result for every fabric, Yarn kg/m and the justified rise, Download (CSV) and Download Excel; (4) a rise
+asked on one fabric; (5) the index-linked clause: a reference index (or typed by hand), base date (blank: each fabric's order
+date), base index, index date, index now, band, and the band rule (as set, or chosen); its verdict and a table; "Add a
+reference index" and its readings for whoever edits rates. A Right cost fabric's Negotiation tab has "Mill's own cost
+break-up" (the mill's Rs a metre per line, the gap red where the mill is higher and green where lower, "Lines given" totals,
+"Save with <mill>'s quote"). Mills has "Conversion price by construction" under the mills' table. Upload quotes checks
+before saving: "What this file holds" (each sheet), each row New, Updates yours, Repeat or Error with its should-cost, and
+"Import N rows" (off at 0). On a phone the Items tab shows the list alone (the tiles on the other tabs, the actions in ⋮) and
+the title and the four tabs share one row, so five rows come up above the bar.

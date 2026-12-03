@@ -45,3 +45,12 @@ Sections that mention this block's files (`engine.py`, `costing.py`):
 - [Where things stand](../HISTORY.md#where-things-stand) (history)
 - [What the tool is now](../HISTORY.md#what-the-tool-is-now) (history)
 - [Rules that have held throughout](../HISTORY.md#rules-that-have-held-throughout) (history)
+
+## The small-lot terms on conversion only (GP, 3 Dec 2026)
+
+The rate card's small-lot upcharge % is a share of the conversion price: the price less the yarn in it (the warp and weft yarn
+lines through finishing shrinkage, process wastage, overhead and margin), never of the whole price. The order size slab's
+overhead points (`small_lot_oh`, set by masters.resolve from Order_Slab) are charged on the conversion subtotal only (the
+subtotal less the yarn lines through shrinkage), on their own line "Order size overhead" in the Overhead group, and marked up
+by the margin; the mill tier's points stay on the whole subtotal. A yarn move therefore moves the price by the same rupees
+whatever the order size. Checked in check_engine.py (the rate card items) and checks/calculator_v2_checks.py.

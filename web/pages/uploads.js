@@ -59,9 +59,11 @@
         const pct = h("input", { type: "number", min: "0", max: "10", step: "0.01", inputmode: "decimal", value: String(val("calc_c2fo_pct")), "aria-label": "C2FO %" });
         const shown = h("select", { "aria-label": "Who sees the new pages" }, st.choices.calc_feature.map(([k, w]) => h("option", { value: k }, w)));
         shown.value = val("calc_feature");
+        const band = h("select", { "aria-label": "Index clause outside its band" }, (st.choices.calc_index_band || []).map(([k, w]) => h("option", { value: k }, w)));
+        band.value = val("calc_index_band");
         const go = h("button", { type: "button", class: "btn fill", onclick: async () => {
           go.disabled = true;
-          try { await (await postJSON("/api/calculator/settings", { values: { calc_price_basis: basis.value, calc_c2fo_pct: pct.value, calc_feature: shown.value } })).json(); toast("Settings saved: every gap is on the new basis"); ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
+          try { await (await postJSON("/api/calculator/settings", { values: { calc_price_basis: basis.value, calc_c2fo_pct: pct.value, calc_feature: shown.value, calc_index_band: band.value } })).json(); toast("Settings saved: every gap is on the new basis"); ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
           catch (e) { toast(e.message, false); go.disabled = false; }
         } }, "Save the settings");
         const last = st.log.length ? h("p", { class: "muted" }, `Last changed: ${st.log[0].name} to ${st.log[0].new} by ${st.log[0].by || "someone"}, ${day(String(st.log[0].at).slice(0, 10))}`) : null;
@@ -69,7 +71,8 @@
           h("p", { class: "sub" }, st.basis.line),
           h("div", { class: "upl-set" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Price basis"), basis),
             h("label", { class: "calc-f" }, h("span", { class: "cl" }, "C2FO % (the mill's payment terms)"), pct),
-            h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Who sees the Negotiation desk, Mills, What-if, Uploads and Plan purchases"), shown), go, last));
+            h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Who sees the Negotiation desk, Mills, What-if, Uploads and Plan purchases"), shown),
+            h("label", { class: "calc-f" }, h("span", { class: "cl" }, "An index-linked price clause, outside its band (What-if step 5)"), band), go, last));
       }
     }
     return [...pageHead("Uploads", "Every quote sheet kept for Right cost, with the terms its prices were written on. They stay until an admin clears them.",

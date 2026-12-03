@@ -421,6 +421,16 @@ def info_of(row):
 def info_words(info):
     """{heading: text} as one line: "Status: Approved · Quality comment: hairiness ..."."""
     skip = {"extra"}
-    bits = [f"{k}: {v}" for k, v in (info or {}).items() if k not in skip and not _blank(v)]
-    bits += [f"{k}: {v}" for k, v in ((info or {}).get("extra") or {}).items() if not _blank(v)]
+
+    def day(v):             # a date as the buyer reads it (15 Jan 2027), never 2027-01-15
+        m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})(?:[ T][\d:.]+)?", str(v).strip())
+        if not m:
+            return v
+        try:
+            import datetime as _dt
+            return _dt.date(int(m[1]), int(m[2]), int(m[3])).strftime("%d %b %Y").lstrip("0")
+        except ValueError:
+            return v
+    bits = [f"{k}: {day(v)}" for k, v in (info or {}).items() if k not in skip and not _blank(v)]
+    bits += [f"{k}: {day(v)}" for k, v in ((info or {}).get("extra") or {}).items() if not _blank(v)]
     return " · ".join(bits)

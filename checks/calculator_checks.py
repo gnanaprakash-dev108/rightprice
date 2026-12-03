@@ -15,6 +15,7 @@ def run(cs, c, check):
     masters, made_up, rules_common, _ready_costs, HERE = cs.masters, cs.made_up, cs.rules_common, cs._ready_costs, cs.HERE
     first(c, check)
     additions(c, check)
+    __import__("checks.calculator_v2_checks").calculator_v2_checks.run(cs, c, check)          # stage two: iFactory v2 (checks/calculator_v2_checks.py)
 
 
 def _calc_book(rows, columns=None):
@@ -301,6 +302,7 @@ def assistant(call, web, sql, xlsx, b64, check, tag, AI):
     ch_m = call("desk_change", id=d_f2["id"], step="Negotiate", remarks="asked for the break-up") if d_f2 else {}
     ag_m = call("desk_agree", id=d_f2["id"], price=240) if d_f2 else {}
     pl_m, pl_w = call("plan_purchases"), web("GET", "/api/plan").json()
+    v2_assistant(call, web, sql, check, tag, AI)
     up_by = sql("SELECT uploaded_by, gst_included FROM calc_upload WHERE label LIKE %s", ("f2 ai.xlsx%",))
     cl_no = call("calculator_clear", upload_id=cu_m.get("upload_id") or 0)
     cl_m = call("calculator_clear", upload_id=cu_m.get("upload_id") or 0, confirm="CLEAR")
@@ -323,6 +325,32 @@ def assistant(call, web, sql, xlsx, b64, check, tag, AI):
                 "them (recorded as \"AI assistant\"), and refuses a basis it does not know",
           s0.get("basis", {}).get("key") == "ex-mill" and s1.get("basis", {}).get("key") == "c2fo" and s1["basis"]["c2fo_pct"] == 3.0
           and "error" in bad and s2.get("basis", {}).get("key") == "ex-mill" and by and by[0][0] == AI, str([s0.get("basis"), s1.get("basis"), bad, by]))
+
+
+def v2_assistant(call, web, sql, check, tag, AI):
+    """Part F2 stage two's tools (iFactory v2), each beside its route, while the AI upload's row is in Right cost."""
+    row = next((r for r in web("GET", "/api/costs", params={"source": "*"}).json()["rows"]
+                if r["source"] == "Fabric list" and r.get("code") == "AIF2001"), None)
+    key = f"Fabric list|{row['id']}" if row else ""
+    bu_m, bu_w = call("mill_breakup", key=key), web("GET", "/api/calculator/breakup", params={"key": key}).json()
+    first = (bu_w.get("lines") or [{}])[0].get("name")
+    sv = call("save_mill_breakup", key=key, lines={first: 99.5}) if first else {}
+    bu2 = web("GET", "/api/calculator/breakup", params={"key": key}).json()
+    ix0 = call("yarn_indexes")
+    add = call("add_yarn_index", name="AI check index", kind="published", source="a made-up price list")
+    ix_id = next((x["id"] for x in add.get("indexes", []) if x["name"] == "AI check index"), 0)
+    rd = call("add_index_reading", index_id=ix_id, on_date="2026-11-01", value=101.5, source_note="typed")
+    ix_w = web("GET", "/api/calculator/indexes").json()
+    cv_m, cv_w = call("conversion_by_construction"), web("GET", "/api/calculator/conversion").json()
+    by = sql("SELECT by_whom FROM mill_breakup WHERE row_key = %s ORDER BY id DESC LIMIT 1", (key,))
+    mine = next((x for x in ix_w.get("indexes", []) if x["name"] == "AI check index"), {})
+    check(tag + "Part F2 stage two: mill_breakup and conversion_by_construction give what the pages give; save_mill_breakup keeps a break-up "
+                "as the Negotiation tab does; yarn_indexes, add_yarn_index and add_index_reading as What-if's step 5 does; each change "
+                "recorded as \"AI assistant\"",
+          row is not None and bu_m.get("lines") == bu_w.get("lines") and sv.get("recorded_as") == AI and bu2["saved"]
+          and bu2["saved"][0]["lines"].get(first) == 99.5 and by and by[0][0] == AI and "indexes" in ix0 and add.get("recorded_as") == AI
+          and rd.get("recorded_as") == AI and mine and len(mine.get("readings") or []) == 1 and cv_m.get("rows") == cv_w.get("rows"),
+          str([key, sv, add, rd, by, mine])[:600])
 
 
 def additions(c, check):

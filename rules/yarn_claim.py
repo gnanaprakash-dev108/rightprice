@@ -1,0 +1,115 @@
+"""Part F2, iFactory's What-if steps 1-5, the mill's own cost break-up and the conversion price by construction (GP's
+order of 3 Dec 2026: "adopt everything iFactory has"; the blueprint's costEngine.js whatIf, claimCheck, claimSummary,
+indexLinked, conversionByConstruction, millBreakupGap). Pure arithmetic on the engine's own costing (engine.compute, through
+masters.cost and the brain): no second costing path.
+
+The line carry. A moved cost line reaches the price through finishing shrinkage and process wastage only, when overhead and
+margin stay the same in rupees (GP's rule: only the yarn moves; weaving, processing and margin stay fixed in rupees):
+carry = 1 / (1 - shrinkage) x (1 + process wastage). RightPrice's own shrinkage and wastage are the construction's (the rate
+master's, as the costing used them), read off the costing: carry = (subtotal + process wastage) / base. iFactory's sample is
+4% and 2%: 1.0625.
+"""
+
+
+def carry(res):
+    """The line carry of one costing (engine.compute's result): (subtotal + process wastage) / base."""
+    base = float(res.get("base") or 0.0)
+    if base <= 0:
+        return 1.0
+    pw = sum(l["amount"] for b in res["buckets"] if b["name"] == "Losses" for l in b["lines"] if l["name"] == "Process wastage")
+    return (float(res["subtotal"]) + pw) / base
+
+
+def bucket(res, name):
+    return sum(b["amount"] for b in res["buckets"] if b["name"] == name)
+
+
+def justified(now, moved, keep=True):
+    """Step 1: the rise a move justifies, Rs a metre. keep (the switch "Overhead and margin stay the same in rupees", on by
+    default): the change of the cost lines (yarn and conversion: the costing's base) x the line carry; off: a full re-cost
+    (overhead and margin scale with it)."""
+    if keep:
+        return (float(moved["base"]) - float(now["base"])) * carry(now)
+    return float(moved["total_per_m"]) - float(now["total_per_m"])
+
+
+def full_factor(res):
+    """How a cost line reaches the price when overhead and margin scale with it (a full re-cost): marked-up price (without
+    the fixed extra charge) / base."""
+    base = float(res.get("base") or 0.0)
+    if base <= 0:
+        return 1.0
+    extra = sum(l["amount"] for b in res["buckets"] for l in b["lines"] if l["name"] == "Extra charge")
+    return (float(res["marked_up"]) - extra) / base
+
+
+def justified_delta(dbase, res, keep=True):
+    """The justified rise for a change of the cost lines (dbase, Rs a metre of base): x the line carry with the switch on, x
+    the full factor with it off (the same as a full re-cost, the costing being linear in its cost lines)."""
+    return float(dbase) * (carry(res) if keep else full_factor(res))
+
+
+def claim_check(quote, claim_pct, just, metres):
+    """Step 2: a flat % claim on the mill's latest price, against the justified rise. claim = quote x %; extra = claim -
+    justified; extra on the order = extra x metres (None without metres)."""
+    if quote is None:
+        return {"claim": None, "extra": None, "extra_on_order": None}
+    claim = float(quote) * float(claim_pct) / 100
+    extra = claim - just
+    return {"claim": claim, "extra": extra, "extra_on_order": None if not metres else extra * float(metres)}
+
+
+def claim_summary(rows):
+    """The red line: the positive extras on the order added up, on n of N fabrics (rows with a claim)."""
+    with_claim = [r for r in rows if r.get("extra") is not None]
+    over = [r for r in with_claim if r["extra"] > 0]
+    return {"total": sum(r["extra_on_order"] or 0.0 for r in over), "fabrics_over": len(over), "fabrics": len(with_claim)}
+
+
+def index_linked(yarn, cry, should, base_index, index_now, band_pct, mode="whole"):
+    """Step 5: an index-linked price clause. move = now / base - 1. Inside the band (inclusive) nothing changes; beyond it
+    the change = yarn Rs/m x move x carry, both ways: the whole move (iFactory's, the default), or with mode "beyond" only
+    the part beyond the band (no jump at the band's edge). Independent of the sliders and of the switch."""
+    move = float(index_now) / float(base_index) - 1
+    band = float(band_pct) / 100
+    within = abs(move) <= band + 1e-9
+    if within:
+        part = 0.0
+    elif mode == "beyond":
+        part = move - band if move > 0 else move + band
+    else:
+        part = move
+    change = float(yarn) * part * cry
+    return {"move": move, "within": within, "direction": "none" if within else ("up" if move > 0 else "down"),
+            "applied": part, "yarn": float(yarn), "change": change, "new_price": float(should) + change}
+
+
+def conversion(quote_ex_mill, yarn, cry, should):
+    """Mills: the conversion price a quote implies. Yarn in it = yarn Rs/m x carry; the mill's conversion = the quote
+    ex-mill - yarn in it; the should-cost's = should-cost - yarn in it; against = mill / should - 1."""
+    yarn_in = float(yarn) * cry
+    conv = float(quote_ex_mill) - yarn_in
+    sc_conv = float(should) - yarn_in
+    return {"yarn_in": yarn_in, "conversion": conv, "should_conversion": sc_conv,
+            "against": None if sc_conv <= 0 else conv / sc_conv - 1}
+
+
+def breakup_lines(res):
+    """The should-cost's cost lines (name, Rs/m) as the mill's break-up is typed against them: every line with an amount."""
+    return [{"group": b["name"], "name": l["name"], "should": l["amount"]} for b in res["buckets"] for l in b["lines"]
+            if abs(l["amount"]) > 1e-9]
+
+
+def breakup_gap(lines, mill):
+    """The gap per line (mill - should-cost) for the lines the mill gave; the totals over those lines only."""
+    out = []
+    for l in lines:
+        v = (mill or {}).get(l["name"])
+        try:
+            given = v is not None and str(v).strip() != "" and float(v) == float(v)
+        except (TypeError, ValueError):
+            given = False
+        out.append(dict(l, mill=float(v) if given else None, gap=float(v) - l["should"] if given else None))
+    g = [x for x in out if x["mill"] is not None]
+    return {"lines": out, "given": len(g), "mill_total": sum(x["mill"] for x in g) if g else None,
+            "should_total": sum(x["should"] for x in g) if g else None, "gap_total": sum(x["gap"] for x in g) if g else None}

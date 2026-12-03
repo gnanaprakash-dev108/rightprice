@@ -98,7 +98,7 @@ function renderDetail(main) {
       h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, ((state.alerts.kinds || {})[f.kind] || f.kind) + ": "), f.text))),
       !can("do:mark_seen") ? null : al.state === "live" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id]) }, "Mark seen (for everyone)") : al.state === "seen" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id], true) }, "Bring the alert back") : null) : null;
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
-    content = [flagged, brief, slot];
+    content = [flagged, brief, typeof calcBreakup === "function" ? calcBreakup(r) : null, slot];          // part F2 stage two: the mill's own cost break-up
   } else {
     // this browser's own record of a status or remarks change, only from before they were kept on the server (each later
     // change is in the server's record, and is marked so in the browser's log, so it is never shown twice)

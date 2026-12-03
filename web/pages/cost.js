@@ -329,9 +329,12 @@
       try {
         const body = Object.assign(costBody(sel), { "Warp yarn price override": y.warp_rate * (1 + sim.warp / 100), "Weft yarn price override": y.weft_rate * (1 + sim.weft / 100) });
         const r = await (await postJSON("/api/cost", body)).json(); if (mine !== turn) return;
+        // one yarn-move rule everywhere (What-if's step 1, rules/costing.py yarn_sensitivity): overhead and margin the same in rupees
+        const d = y.warp_per_10 * y.warp_rate * sim.warp / 1000 + y.weft_per_10 * y.weft_rate * sim.weft / 1000;
+        r.total_per_m = res.total_per_m + d;
+        if (r.quote !== null) { r.gap = r.quote - r.total_per_m; r.gap_pct = r.gap / r.total_per_m * 100; }
         heroMoved(r);
         swapBrief(r.brief, sim.warp === sim.weft ? `with yarn ${pctSigned(sim.warp, 0)}` : `with warp ${pctSigned(sim.warp, 0)}, weft ${pctSigned(sim.weft, 0)}`);
-        const d = r.total_per_m - res.total_per_m;
         out.replaceChildren(h("div", { class: "whatif-fig" }, h("span", { class: "lbl" }, `Warp at Rs ${fmt(y.warp_rate * (1 + sim.warp / 100), 0)}/kg, weft at Rs ${fmt(y.weft_rate * (1 + sim.weft / 100), 0)}/kg`), h("b", { class: "num" }, `${rs(res.total_per_m)} → ${rs(r.total_per_m)}`), h("span", { class: "tag " + (d > 0.005 ? "down" : d < -0.005 ? "up" : "flat") }, `${d >= 0 ? "+" : "−"}${fmt(Math.abs(d))} /m (${pctSigned(d / res.total_per_m * 100)})`),
           r.quote !== null ? h("span", { class: "sub", style: "margin:0" }, `the quote would be ${pct(Math.abs(r.gap_pct))} ${r.gap >= 0 ? "above" : "below"}`) : null));
       } catch (e) { if (mine === turn) out.replaceChildren(h("span", { class: "sub", style: "margin:0" }, e.message)); }

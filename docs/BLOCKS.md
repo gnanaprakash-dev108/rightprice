@@ -229,14 +229,18 @@ column, kept as a named template), the Download Excel menu, the Mills and What-i
 kept, its file, Clear for an admin; the mills' rate cards, the templates, and an admin's settings: the price basis, the C2FO %,
 who sees the new tabs). The price basis is stated over the list; the C2FO price and the mill sheet's notes are columns of
 their own. The Negotiation desk, Mills, What-if and Uploads are shown to admins first (the feature switch). Replaces New
-cost > Bulk upload (its address opens Upload quotes).
+cost > Bulk upload (its address opens Upload quotes). Stage two (iFactory v2): What-if as steps 1-5 (the switch, the move by %
+or Rs a kilo, the claim and its red line, the table with CSV and Excel, a rise asked, the index-linked clause with its
+reference indexes and readings), the mill's own cost break-up on a Right cost fabric's Negotiation tab, Mills' conversion
+price by construction, and the import check before saving (what the file holds, each row new, update, repeat or error;
+"Import N rows", off at 0).
 
 **Files:**
 - `web/pages/rightcost-calc.js`
 - `web/pages/uploads.js`
 - `web/pages/calculator.css`
 
-**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`.
+**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`, `GET /api/calculator/indexes`, `POST /api/calculator/indexes`, `POST /api/calculator/indexes/reading`, `GET /api/calculator/breakup`, `POST /api/calculator/breakup`, `GET /api/calculator/conversion`.
 
 **Tables:** none.
 
@@ -511,19 +515,28 @@ sums checked, its rate card worked back and kept per mill, later sheets set agai
 freight, its C2FO price kept apart; a count no one can read: "construction unclear", no should-cost. The price basis (Ex-mill
 + freight, or C2FO + freight), the C2FO % and the feature switch are an admin's settings. Its routes are in their own module
 (`rules/calculator_routes.py`, put on the app by one line of server.py), its assistant tools too (`mcp_calculator.py`).
+Stage two (iFactory v2, GP 3 Dec 2026): What-if as iFactory's steps 1-5 (`rules/whatif.py`, the arithmetic in
+`rules/yarn_claim.py`): the switch "Overhead and margin stay the same in rupees" (on by default; the one yarn-move rule, also
+`rules/costing.py` yarn_sensitivity's), a move by % or + Rs a kilo, the mill's flat % claim and its red line, the table with
+Yarn kg/m and the justified rise (CSV and Excel), and the index-linked clause on a reference index (published with readings
+typed in, or RightPrice's own dated yarn rates; only the part beyond the band by default, the whole move a setting); a
+fabric's mill break-up; Mills' conversion by construction; a quote's own terms (Rs/kg, GST, freight) and the import check
+before saving (what the file holds, each row new, update, repeat or error, with its should-cost).
 
 **Files:**
 - `rules/calculator.py`
 - `rules/calculator_routes.py`
+- `rules/whatif.py`
+- `rules/yarn_claim.py`
 - `mcp_calculator.py`
 
-**Requests:** serves `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/clear`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `GET /api/calculator/settings`, `POST /api/calculator/settings`.
+**Requests:** serves `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/clear`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `GET /api/calculator/indexes`, `POST /api/calculator/indexes`, `POST /api/calculator/indexes/reading`, `GET /api/calculator/breakup`, `POST /api/calculator/breakup`, `GET /api/calculator/conversion`.
 
-**Tables:** DB-Calculator's (calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group); the fabric list's rows (DB-RightCost's quote); the app's settings table (app_setting: the price basis, the C2FO %, the feature switch).
+**Tables:** DB-Calculator's (calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, yarn_index, yarn_index_reading, mill_breakup); the fabric list's rows (DB-RightCost's quote); the app's settings table (app_setting: the price basis, the C2FO %, the feature switch, the index clause's band rule); the dated yarn rates (yarn_rate_dated, read for RightPrice's own index).
 
 **Depends on:** BE-Purchases (`rules/brain.py`: `quote_costings`), BE-FabGroups, BE-Rates (freight), BE-Settings (the freight line), BE-RightCost, BE-Engine, DB-Calculator.
 
-**Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`); check_browser 2-calc.
+**Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`; stage two "Part F2 stage two" in `checks/calculator_v2_checks.py`: iFactory's verify.js ported); check_browser 2-calc.
 
 **Check tags:** check_server: list, calculator, assistant; check_browser: 2-calc
 
@@ -796,9 +809,12 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 **Files:**
 - `db/020_calculator.sql`
 - `db/021_mill_sheets.sql`
+- `db/022_yarn_claim.sql`
+- `db/023_quote_terms.sql`
 - `data_calculator.py` (their SQL)
+- `data_yarn_claim.py` (the reference indexes, their readings and the mills' break-ups: their SQL)
 
-**Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change.
+**Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change, yarn_index, yarn_index_reading, mill_breakup.
 
 **Depends on:** DB-Store, DB-RightCost (the fabric list's rows).
 
@@ -938,6 +954,7 @@ git history.)
 - `check_server.py`
 - `check_browser.py`
 - `checks/calculator_checks.py` (part F2's server checks, called by check_server.py's part "calculator" and its assistant part)
+- `checks/calculator_v2_checks.py` (part F2 stage two's server checks, iFactory's verify.js ported; called by calculator_checks.py)
 - `checks/calculator_browser.py` (part F2's browser checks, check_browser.py's section 2-calc)
 - `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
@@ -1057,6 +1074,8 @@ holds the same list).
 | `db/014_plants_read.sql` | upload.plants_read (DB-Purchases) |
 | `db/020_calculator.sql` | calc_upload, calc_row, calc_mapping, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change (DB-Calculator); store_state's 'desk' row (DB-Store) |
 | `db/021_mill_sheets.sql` | calc_row.info, calc_mapping.name and .headings, mill_rate_card, calc_new_group (DB-Calculator) |
+| `db/022_yarn_claim.sql` | yarn_index, yarn_index_reading, mill_breakup (DB-Calculator) |
+| `db/023_quote_terms.sql` | calc_upload.per_kg (DB-Calculator) |
 
 ## Changes from the proposal
 

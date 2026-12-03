@@ -413,13 +413,17 @@ def resolve(sel, masters, on=None, dated=None):
     slab_pts = float(sl["Overhead add (points)"])
     stack = str(setting(masters, rate_card.QTY_SETTING, "Replaced")).strip().lower() == "added"
     slab_used = qband == rate_card.NO_QTY or stack
-    oh_add = float(mt["Overhead add (points)"]) + (slab_pts if slab_used else 0.0)
+    oh_add = float(mt["Overhead add (points)"])
     m_add = float(mt["Margin add (points)"])
     inp["overhead"] += oh_add / 100
+    # the order size slab's points are on the conversion lines only, never on yarn (GP, 3 Dec 2026)
+    inp["small_lot_oh"] = (slab_pts if slab_used else 0.0) / 100
+    labels["small_lot_oh"] = slab if slab_used and slab_pts else "None"
+
     inp["margin"] += m_add / 100
     note("Mill tier", tier, f"overhead +{float(mt['Overhead add (points)']):g}, margin +{m_add:g}", "points", mt["Basis"])
     if slab_used:
-        note("Order size", slab, f"overhead +{slab_pts:g}", "points", sl["Basis"])
+        note("Order size", slab, f"overhead +{slab_pts:g} on conversion (not yarn)", "points", sl["Basis"])
     else:
         note("Order size", slab, "not applied: the rate card quantity band is used instead", "", "Settings")
     if qband != rate_card.NO_QTY:
@@ -437,7 +441,7 @@ def resolve(sel, masters, on=None, dated=None):
         labels["small_lot_pct"] = qband if pct else f"{qband}: none"
         labels.setdefault("volume_discount_per_m", qband if disc else f"{qband}: none")
         if pct:
-            note("Small-lot upcharge", qband, pct, "% of price", qt["Basis"])
+            note("Small-lot upcharge", qband, pct, "% of conversion (not yarn)", qt["Basis"])
         if disc:
             note("Volume discount", qband, disc, "Rs/m", qt["Basis"])
     inp["labels"] = labels

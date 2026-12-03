@@ -279,7 +279,7 @@ ROUTES = {
     "POST /api/yarn-data/prices": "do:edit_rates",
     "POST /api/yarn-data/prices/remove": "do:edit_rates",
     # part F2 (GP, 3 Dec 2026): Right cost is the Calculator; the Negotiation desk; Plan purchases (under Purchases)
-    "GET /api/calculator": ("page:rightcost", "page:list"),     # Right cost's tiles and mills; the Uploads page's list
+    "GET /api/calculator": ("page:rightcost", "page:list", "page:plan_purchases"),     # Right cost's tiles and mills; the Uploads page's list; Plan purchases asks whether it is shown yet
     "GET /api/calculator/template": ("page:rightcost", "page:list"),
     "GET /api/calculator/uploads/{upload_id}/file": "page:list",
     "POST /api/calculator/download": "page:rightcost",
@@ -296,6 +296,13 @@ ROUTES = {
     "POST /api/calculator/settings": "do:calculator_settings",  # an admin's alone, and refused while user roles are off
     "GET /api/plan": "page:plan_purchases",
     "GET /api/plan/download": "page:plan_purchases",
+    # part F2 stage two (iFactory v2): the What-if's reference indexes, a fabric's mill break-up, Mills' conversion by construction
+    "GET /api/calculator/indexes": "page:rightcost",
+    "POST /api/calculator/indexes": "do:edit_rates",             # a reference index and its readings are rates: who edits rates adds them
+    "POST /api/calculator/indexes/reading": "do:edit_rates",
+    "GET /api/calculator/breakup": "page:rightcost",
+    "POST /api/calculator/breakup": "do:record_steps",           # the mill's own break-up, as a negotiation step is recorded
+    "GET /api/calculator/conversion": "page:rightcost",
 }
 
 # what each page reads (the addresses with a page's permission or MEMBER's), from the screens' own code: web/pages/<page>.js
@@ -310,7 +317,8 @@ PAGE_USES = {
                        "POST /api/costs/download", "GET /api/purchases/history",
                        # part F2: the Calculator and the Negotiation desk (web/pages/calculator.js, web/pages/desk.js)
                        "GET /api/calculator", "GET /api/calculator/template",
-                       "POST /api/calculator/download", "POST /api/calculator/whatif", "GET /api/desk", "GET /api/desk/log"],         # stage 2: the price popup (web/purchases.js)
+                       "POST /api/calculator/download", "POST /api/calculator/whatif", "GET /api/desk", "GET /api/desk/log",
+                       "GET /api/calculator/indexes", "GET /api/calculator/breakup", "GET /api/calculator/conversion"],         # stage 2: the price popup (web/purchases.js)
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
     # part F2: Right cost > Uploads (web/pages/uploads.js): the uploads kept, their files, the template, the rows as uploaded
     "page:list": ["GET /api/meta", "GET /api/calculator", "GET /api/calculator/template", "GET /api/calculator/uploads/{upload_id}/file",
@@ -323,7 +331,7 @@ PAGE_USES = {
                     "GET /api/freight-rates", "GET /api/freight-rates/template"],   # Freight rates (GP, 1 Dec 2026)
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
-    "page:plan_purchases": ["GET /api/meta", "GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/plan.js)
+    "page:plan_purchases": ["GET /api/meta", "GET /api/calculator", "GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/plan.js)
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
     "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history", "GET /api/purchases/samples"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}", "GET /api/purchases/purge"],

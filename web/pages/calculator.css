@@ -61,6 +61,12 @@
 .btn.danger { color: var(--down, #C0392B); border-color: currentColor; }
 .plan-hist summary { cursor: pointer; font-size: 13px; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
+  /* a phone's Items tab: the title and the four tabs on one row (the tabs scroll within it), the list alone (the figures on
+     the other tabs, the actions in ⋮: Upload quotes, Uploads, Download Excel), so five rows come up above the bar (package E) */
+  .main.listpage .tabsrow > div:first-child { flex-wrap: nowrap; min-width: 0; }
+  .main.listpage .tabsrow > div:first-child .tabs { margin-top: 0; flex: 0 1 auto; min-width: 0; }
+  .main.listpage .tabsrow .tabs .tab { flex: none; padding: 0 12px; }
+  .calc-head.items { display: none; }
   .calc-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .calc-tiles .stile .ss { font-size: 12px; }
   .calc-tiles.compact .stile .ss { display: none; }          /* the list on a phone: each figure alone (its words on the other tabs) */
@@ -79,3 +85,48 @@
 .calc-map select { height: 36px; max-width: 100%; width: 100%; min-width: 0; }
 .calc-map > .calc-f { min-width: 0; }
 @media (max-width: 699.98px) { .calc-map select, .calc-tick input[type="number"] { min-height: 44px; } }
+
+/* the import check before saving (What this file holds; each row new, an update, a repeat or an error) */
+.calc-holds h4 { margin: 4px 0; font-size: 14px; }
+.calc-holds ul { margin: 0 0 4px; padding-left: 18px; font-size: 13px; }
+.calc-marks { margin: 0 0 6px; font-size: 13px; }
+.calc-mark { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: var(--panel2); color: var(--text); white-space: nowrap; }
+.calc-mark.new { color: var(--up, #1E7B4B); }
+.calc-mark.update { color: var(--accent, #1E5B8B); }
+.calc-mark.error { color: var(--down, #C0392B); }
+
+/* What-if as iFactory's steps 1-5 (GP's order of 3 Dec 2026) */
+.calc-step { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); min-width: 0; }
+.calc-step > h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.calc-stepno { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #1E5B8B); color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+.calc-step > p { margin: 4px 0; }
+.calc-step select, .calc-ixf select { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; max-width: 100%; }
+.calc-step input[type="date"] { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
+.calc-keep { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); }
+.calc-keep small { display: block; font-size: 12px; }
+.calc-claimline { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
+.calc-claimline.red, .calc-rise.red { background: rgba(192, 57, 43, .10); color: var(--down, #C0392B); font-weight: 600; }
+.calc-down { color: var(--up, #1E7B4B); font-weight: 700; }
+.calc-ixf { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 14px; }
+.calc-ixf .calc-wide { grid-column: 1 / -1; }
+.calc-ixf > * { min-width: 0; }
+.calc-ixverdict { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
+.calc-ixadd { margin: 8px 0; }
+.calc-ixadd summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.calc-ixread { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .calc-step { padding: 10px; }
+  .calc-step select, .calc-step input[type="date"], .calc-step input[type="number"], .calc-ixf select, .calc-step .btn, .calc-ixadd summary { min-height: 44px; }
+  .calc-ixf { grid-template-columns: minmax(0, 1fr); }
+  .calc-step input[type="number"] { width: 100% !important; box-sizing: border-box; }
+}
+
+/* a fabric's page: the mill's own cost break-up; Mills: the conversion price by construction (iFactory v2) */
+.calc-bu h3 { margin: 0 0 6px; font-size: 15px; }
+.calc-butable input { width: 100px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 6px; text-align: right; }
+.calc-butot { margin: 8px 0; font-weight: 600; }
+.calc-butot.red { color: var(--down, #C0392B); }
+.calc-burow { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.calc-burow input { width: 140px; min-height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
+.calc-conv { margin-top: 16px; }
+@media (max-width: 699.98px), (max-height: 499.98px) { .calc-bu .btn { min-height: 44px; } }

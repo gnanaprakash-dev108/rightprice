@@ -48,7 +48,7 @@ async def _sheet(file):
 
 
 def _form_terms(form):
-    return {k: form.get(k) for k in ("freight_included", "gst_included", "gst_pct", "mill", "plant", "sha256", "mapping", "remap", "template")
+    return {k: form.get(k) for k in ("freight_included", "gst_included", "gst_pct", "per_kg", "mill", "plant", "sha256", "mapping", "remap", "template")
             if form.get(k) is not None}
 
 
@@ -101,6 +101,49 @@ def calculator_download(payload: dict = Body(default={}), request: Request = Non
 def calculator_whatif(payload: dict = Body(default={}), request: Request = None):
     _shown(request)
     return calculator.whatif(payload)
+
+
+# ---- part F2 stage two (iFactory v2, GP 3 Dec 2026): the reference indexes of the What-if's step 5, the mill's own cost
+# break-up on a fabric's page, the conversion price by construction on Mills (rules/whatif.py)
+@router.get("/api/calculator/indexes")
+def calculator_indexes(request: Request = None):
+    _shown(request)
+    from rules import whatif
+    return whatif.indexes_view()
+
+
+@router.post("/api/calculator/indexes")
+def calculator_index_add(payload: dict = Body(...), request: Request = None):
+    _shown(request)
+    from rules import whatif
+    return whatif.index_add(payload, who=_who(request))
+
+
+@router.post("/api/calculator/indexes/reading")
+def calculator_index_reading(payload: dict = Body(...), request: Request = None):
+    _shown(request)
+    from rules import whatif
+    return whatif.reading_add(payload, who=_who(request))
+
+
+@router.get("/api/calculator/breakup")
+def calculator_breakup(key: str = "", request: Request = None):
+    _shown(request)
+    from rules import whatif
+    return whatif.breakup_view(key)
+
+
+@router.post("/api/calculator/breakup")
+def calculator_breakup_save(payload: dict = Body(...), request: Request = None):
+    _shown(request)
+    from rules import whatif
+    return whatif.breakup_save(payload, who=_who(request))
+
+
+@router.get("/api/calculator/conversion")
+def calculator_conversion(request: Request = None):
+    _shown(request)
+    return calculator.conversion()
 
 
 @router.post("/api/calculator/clear")

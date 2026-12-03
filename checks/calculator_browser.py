@@ -20,11 +20,16 @@ def section(ns):
     page.click(".calc-dlg button:has-text('Check the file')")
     page.wait_for_selector(".calc-dlg .calc-table tbody tr, .calc-dlg .calc-crow", timeout=60000)
     checked_rows = page.locator(".calc-dlg .calc-table tbody tr").all_inner_texts()
+    holds = page.inner_text(".calc-dlg .calc-holds") if page.locator(".calc-dlg .calc-holds").count() else ""
+    marks = page.locator(".calc-dlg .calc-table tbody .calc-mark").all_inner_texts()
+    check("Upload quotes (gap study, 3 Dec 2026): Check the file says what the file holds and marks each row New, Updates yours, Repeat or Error "
+          "before anything is kept; the button says Import and the rows", "What this file holds" in holds and len(marks) == 3
+          and all(m_ in ("New", "Updates yours", "Repeat", "Error") for m_ in marks), f"{holds[:200]!r} {marks}")
     keep_label = page.inner_text(".calc-dlg .acts .btn.fill")
     nothing_yet = not any((r.get("mill") or {}).get("Fab Code") == "B-1" for r in app.api("/api/list", {})["rows"])
     check("Upload quotes: Check the file lists each row with what becomes of it (B-3, NYD, kept but not costed, and why) and keeps nothing yet",
           tiles >= 3 and len(checked_rows) == 3 and any("B-3" in r and "not costed" in r for r in checked_rows) and nothing_yet
-          and keep_label.startswith("Keep") and page.is_enabled(".calc-dlg .acts .btn.fill"), f"{tiles} tiles {checked_rows} {keep_label!r}")
+          and keep_label.startswith("Import") and page.is_enabled(".calc-dlg .acts .btn.fill"), f"{tiles} tiles {checked_rows} {keep_label!r}")
     page.click(".calc-dlg .acts .btn.fill")
     page.wait_for_function("() => !document.querySelector('.calc-dlg')", timeout=60000)
     kept_toast = page.inner_text("#toast")
@@ -73,6 +78,7 @@ def section(ns):
     moved = page.locator(".calc-whatif .calc-grid tbody tr").count()
     check("Mills lists each mill; What-if with yarn +10% works every costed row out again",
           n_mills == len(app.api("/api/calculator")["mills"]) and moved >= 3 and not page.errors, f"{n_mills} mills, {moved} rows {page.errors[:3]}")
+    v2_desktop(page)
     page.context.close()
 
     # Compare and the pack, on two rows handed over from Right cost
@@ -129,8 +135,13 @@ def section(ns):
     for dev in (None, "iPhone 13"):
         page = tab("light") if dev is None else device(dev)
         open_at(page, "rightcost", None)
-        page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
-        page.click(".calc-acts button:has-text('Upload quotes')")
+        if dev:             # a phone's Items tab: the list alone, Upload quotes in ⋮ (package E: five rows above the bar)
+            page.wait_for_selector(".crows .crow", timeout=60000)
+            page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
+            page.tap(".bsheet .menu button:has-text('Upload quotes')")
+        else:
+            page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
+            page.click(".calc-acts button:has-text('Upload quotes')")
         page.set_input_files(".calc-dlg input[type=file]", own_path)
         page.fill(".calc-dlg input[aria-label='Mill']", "Own Layout Mills")
         page.click(".calc-dlg button:has-text('Check the file')")
@@ -153,7 +164,8 @@ def section(ns):
     # a phone: the desk as cards, the tiles and actions inside the screen, tap targets of 44 px, text of 12 px or more
     page = device("iPhone 13")
     open_at(page, "rightcost", None)
-    page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
+    page.wait_for_selector(".main .tabs .tab:has-text('Negotiation desk')", timeout=60000)
+    hidden_items = page.locator(".calc-head.items").count() == 1 and not page.is_visible(".calc-head.items")
     page.click(".main .tabs .tab:has-text('Negotiation desk')")
     page.wait_for_selector(".desk-crow", timeout=60000)
     wide = page.evaluate(SIDEWAYS, ".main")
@@ -163,9 +175,10 @@ def section(ns):
         .filter(e => parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.textContent.slice(0, 20))""")
     cards = page.locator(".desk-crow").count()
     bottom = page.locator(".botnav a, .tabbar a, nav.bottom a").all_inner_texts()
-    check("Negotiation desk on an iPhone 13: one card a row, nothing sideways, every control at least 44 px tall, no text under 12 px",
-          cards == len(app.api("/api/desk")["rows"]) and wide[0] <= 1 and not small and not tiny and not page.errors,
-          f"{cards} cards {wide} small {small[:4]} tiny {tiny[:4]} bottom {bottom} {page.errors[:3]}")
+    check("Negotiation desk on an iPhone 13: one card a row, nothing sideways, every control at least 44 px tall, no text under 12 px; "
+          "the Items tab the list alone (its tiles and actions on the other tabs and in ⋮)",
+          cards == len(app.api("/api/desk")["rows"]) and wide[0] <= 1 and not small and not tiny and hidden_items and not page.errors,
+          f"{cards} cards {wide} small {small[:4]} tiny {tiny[:4]} items' head hidden {hidden_items} bottom {bottom} {page.errors[:3]}")
     for tab_name, sel_ in (("Mills", ".crows .calc-crow"), ("What-if", ".calc-whatif input[type=range]")):
         page.click(f".main .tabs .tab:has-text('{tab_name}')")
         page.wait_for_selector(sel_, timeout=60000)
@@ -235,3 +248,47 @@ def section(ns):
               "Mills' rate cards" in heads and "Settings (an admin's)" in heads and page.locator(".main select[aria-label='Price basis']").count() == 1
               and wide[0] <= 1 and not small and not page.errors, f"{heads} {wide} {small[:4]} {page.errors[:3]}")
         page.context.close()
+
+
+def v2_desktop(page):
+    """Part F2 stage two (iFactory v2, GP 3 Dec 2026), on a computer: What-if's steps (the switch on by default, the claim's red line,
+    the CSV download, the index clause's verdict), Mills' conversion by construction, a fabric's mill break-up saved."""
+    on = page.is_checked(".calc-whatif input[aria-label='Overhead and margin stay the same in rupees']")
+    steps = page.locator(".calc-whatif .calc-step").count()
+    page.fill(".calc-whatif input[aria-label='The mill asks, per cent']", "30")
+    page.dispatch_event(".calc-whatif input[aria-label='The mill asks, per cent']", "change")
+    page.wait_for_selector(".calc-whatif .calc-claimline", timeout=60000)
+    line = page.inner_text(".calc-whatif .calc-claimline")
+    red = page.locator(".calc-whatif .calc-claimline.red").count()
+    with page.expect_download(timeout=60000) as dl:
+        page.click(".calc-whatif button:has-text('Download (CSV)')")
+    csv_head = open(dl.value.path(), encoding="utf-8-sig").readline()
+    check("What-if (iFactory v2): five steps; the switch \"Overhead and margin stay the same in rupees\" on by default; a 30% claim gives the red "
+          "line in rupees; Download (CSV) gives the table with Yarn kg/m", on and steps >= 5 and red == 1 and "Rs" in line and "more than" in line
+          and "Yarn kg/m" in csv_head, f"{on} {steps} {line!r} {csv_head[:200]!r}")
+    page.fill(".calc-whatif input[aria-label='Index now']", "110")
+    page.dispatch_event(".calc-whatif input[aria-label='Index now']", "change")
+    page.wait_for_selector("[data-testid=index-verdict]", timeout=60000)
+    verdict = page.inner_text("[data-testid=index-verdict]")
+    ix_rows = page.locator(".calc-ixgrid tbody tr").count()
+    check("What-if step 5: the index clause typed by hand (100 to 110, band 3%) gives its verdict and a row per fabric",
+          bool(verdict) and ix_rows >= 1 and not page.errors, f"{verdict!r} {ix_rows} {page.errors[:3]}")
+    page.click(".main .tabs .tab:has-text('Mills')")
+    page.wait_for_selector(".calc-conv h3", timeout=60000)
+    conv = page.inner_text(".calc-conv")
+    check("Mills: Conversion price by construction under the mills' table", "Conversion price by construction" in conv, conv[:200])
+    # a fabric's Negotiation tab: the mill's own cost break-up, typed and saved
+    page.click(".main .tabs .tab:has-text('Items')")
+    page.wait_for_selector(".grid tbody tr td .code", timeout=60000)
+    page.locator(".grid tbody tr td .code", has_text="B-1").first.click()
+    page.wait_for_selector(".dhead h1")
+    page.click(".tabs.dtabs .tab:has-text('Negotiation')")
+    page.wait_for_selector(".calc-bu input[type=number]", timeout=60000)
+    first_in = page.locator(".calc-bu input[type=number]").first
+    first_in.fill("999")
+    first_in.dispatch_event("change")
+    page.wait_for_selector(".calc-bu .calc-butot.red")
+    page.click(".calc-bu .btn.fill")
+    page.wait_for_selector(".calc-bu p.muted:has-text('Saved 1 time')", timeout=30000)
+    check("A fabric's Negotiation tab: the mill's own cost break-up, a line typed above should-cost shows red, and is saved with the mill's quote",
+          not page.errors, str(page.errors[:3]))

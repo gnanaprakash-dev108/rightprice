@@ -8,7 +8,9 @@ Same arithmetic as 'Should be Cost V1 23rd Nov.xlsx', corrected method:
 
 Mill rate card items sit on top of that price and are not marked up:
   price     = (price + print + dobby shafts + top beam + flat weft dyeing + finish upcharge)
-              x (1 + small-lot upcharge) - volume discount
+              + small-lot upcharge x conversion - volume discount
+  conversion = that price less the yarn in it (warp and weft yarn, with losses, overhead and margin on them): the
+              small-lot upcharge is on conversion only (weaving, processing, finishing), never on yarn (GP, 3 Dec 2026)
 All of them default to zero, which leaves the V1 arithmetic untouched.
 
 Everything here is plain numbers in, plain numbers out. Turning drop-down
@@ -66,7 +68,8 @@ def compute(inp):
     Optional: weft_crimp + weft_method='Old' reproduces the old sheets.
     Optional rate card items, all zero unless given: print_per_m, dobby_shaft_per_m,
     top_beam_per_m, weft_dye_per_m, finish_upcharge_per_m (Rs per metre),
-    small_lot_pct (share of price), volume_discount_per_m (Rs per metre).
+    small_lot_pct (share of the conversion price), volume_discount_per_m (Rs per metre).
+    Optional small_lot_oh: the order size slab's overhead points (a share), on the conversion lines only (GP, 3 Dec 2026).
     Optional 'labels': {same keys: text} naming the choice behind each of them.
     """
     k = _n(inp, "k", K_DEFAULT)
@@ -110,8 +113,11 @@ def compute(inp):
     subtotal = base + shrink_cost
     pw_cost = subtotal * pw
     oh_cost = subtotal * oh
-    margin_cost = (subtotal + pw_cost + oh_cost) * margin
-    marked_up = subtotal + pw_cost + oh_cost + margin_cost + extra
+    # the order size slab's overhead points: on the conversion lines only, never on yarn (GP, 3 Dec 2026)
+    lot_oh = _n(inp, "small_lot_oh")
+    lot_oh_cost = (subtotal - (warp_yarn + weft_yarn) / (1 - shrink)) * lot_oh
+    margin_cost = (subtotal + pw_cost + oh_cost + lot_oh_cost) * margin
+    marked_up = subtotal + pw_cost + oh_cost + lot_oh_cost + margin_cost + extra
 
     # Mill rate card items: rupees per metre on the price, then the quantity terms.
     print_pm, shaft_pm = _n(inp, "print_per_m"), _n(inp, "dobby_shaft_per_m")
@@ -119,7 +125,10 @@ def compute(inp):
     finish_pm = _n(inp, "finish_upcharge_per_m")
     small_lot, discount = _n(inp, "small_lot_pct"), _n(inp, "volume_discount_per_m")
     before_quantity = marked_up + print_pm + shaft_pm + beam_pm + weft_pm + finish_pm
-    small_lot_cost = before_quantity * small_lot
+    # the small-lot upcharge is on conversion only, never on yarn (GP, 3 Dec 2026): the price less the yarn in it
+    yarn_in_price = (warp_kg * warp_rate + weft_kg * weft_rate) / (1 - shrink) * (1 + pw + oh) * (1 + margin)
+    conversion_price = before_quantity - yarn_in_price
+    small_lot_cost = conversion_price * small_lot
     total = before_quantity + small_lot_cost - discount
     labels = inp.get("labels") or {}
 
@@ -154,7 +163,8 @@ def compute(inp):
             line("Finishing shrinkage", f"{shrink:.1%} of length lost", shrink_cost),
             line("Process wastage", f"{pw:.1%} of subtotal", pw_cost)]},
         {"name": "Overhead", "lines": [
-            line("Mill overhead", f"{oh:.1%} of subtotal", oh_cost)]},
+            line("Mill overhead", f"{oh:.1%} of subtotal", oh_cost),
+            line("Order size overhead", label("small_lot_oh", "None") + f", {lot_oh:.1%} of conversion (not yarn)", lot_oh_cost)]},
         {"name": "Margin", "lines": [
             line("Mill margin", f"{margin:.1%} on cost", margin_cost)]},
         {"name": UPCHARGE_BUCKET, "lines": [
@@ -163,7 +173,7 @@ def compute(inp):
             line("Top beam", label("top_beam_per_m", "No") + ", Rs/m, not marked up", beam_pm),
             line("Weft dyeing, flat charge", label("weft_dye_per_m", "None") + ", Rs/m, not marked up", weft_pm),
             line("Finish upcharge", label("finish_upcharge_per_m", "None") + ", Rs/m, not marked up", finish_pm),
-            line("Small-lot upcharge", label("small_lot_pct", "Not applied") + f", {small_lot:.1%} of price",
+            line("Small-lot upcharge", label("small_lot_pct", "Not applied") + f", {small_lot:.1%} of conversion (not yarn)",
                  small_lot_cost),
             line("Volume discount", label("volume_discount_per_m", "Not applied") + ", Rs/m off the price",
                  -discount)]},

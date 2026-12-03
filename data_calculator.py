@@ -8,7 +8,7 @@ import store
 KIND = "desk"               # store.KINDS: the Negotiation desk and Plan purchases
 LIST = "list"               # an upload's rows are the fabric list's: its version moves with them
 GROUPS = "calc_groups"      # a new Items group: under the purchase history's lock, its version left as it is (store.LOCKS_WITH)
-UPLOAD = ("id, label, filename, kind, mill, plant, freight_included, gst_included, gst_pct, sha256, rows_total, rows_kept, "
+UPLOAD = ("id, label, filename, kind, mill, plant, freight_included, gst_included, gst_pct, per_kg, sha256, rows_total, rows_kept, "
           "uploaded_by, uploaded_at")
 DESK = ("id, items_group, mill_key, mill, step, status, remarks, facts, agreed_price, created_at, created_by, updated_at, updated_by")
 PLAN = "id, fabric_code, mill_key, mill, items_group, price, metres, desk_id, added_at, added_by, updated_at, updated_by"
@@ -31,7 +31,7 @@ def uploads(c):
     """Every upload kept, oldest first, with its terms (no file)."""
     out = _dicts(c, f"SELECT {UPLOAD} FROM calc_upload ORDER BY id")
     for u in out:
-        u["freight_included"], u["gst_included"] = bool(u["freight_included"]), bool(u["gst_included"])
+        u["freight_included"], u["gst_included"], u["per_kg"] = bool(u["freight_included"]), bool(u["gst_included"]), bool(u.get("per_kg"))
     return out
 
 
@@ -53,10 +53,10 @@ def add_upload(c, u, at):
     held = upload_by_label(c, u["label"])
     if held is not None:
         return held
-    c.run("INSERT INTO calc_upload (label, filename, kind, mill, plant, freight_included, gst_included, gst_pct, file, sha256, rows_total, "
-          "rows_kept, uploaded_by, uploaded_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (label) DO NOTHING",
+    c.run("INSERT INTO calc_upload (label, filename, kind, mill, plant, freight_included, gst_included, gst_pct, per_kg, file, sha256, rows_total, "
+          "rows_kept, uploaded_by, uploaded_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (label) DO NOTHING",
           (u["label"], u.get("filename") or "", u["kind"], u.get("mill") or "", u.get("plant") or "", int(bool(u.get("freight_included", True))),
-           int(bool(u.get("gst_included", False))), float(u.get("gst_pct") or 5), u.get("file"), u.get("sha256"), int(u.get("rows_total") or 0),
+           int(bool(u.get("gst_included", False))), float(u.get("gst_pct") or 5), int(bool(u.get("per_kg", False))), u.get("file"), u.get("sha256"), int(u.get("rows_total") or 0),
            int(u.get("rows_kept") or 0), u.get("uploaded_by") or "", at))
     return upload_by_label(c, u["label"])
 

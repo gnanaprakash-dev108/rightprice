@@ -291,7 +291,12 @@ def main():
                   and all("405" not in q for q in t1["questions"]))
             check("Pack: the headline counts Push and in-line rows only",
                   pk["totals"]["counted_stake"] == pk["totals"]["push_stake"] + pk["totals"]["fair_stake"])
-            check("Pack: a yarn move re-costs it", next(r for r in mv["rows"] if r["code"] == "T-1")["should"] > pr["T-1"]["should"] + 4)
+            # one yarn-move rule everywhere (3 Dec 2026): the pack's moved should-cost is the list's, overhead and margin the same in rupees
+            lmv = {(r_["mill"] or {}).get("Fab Code"): r_ for r_ in c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()["rows"]}
+            mv1 = next(r for r in mv["rows"] if r["code"] == "T-1")
+            check("Pack: a yarn move re-costs it, by the list's yarn-move rule (the same should-cost to the paisa)",
+                  mv1["should"] > pr["T-1"]["should"] + 1 and lmv["T-1"]["simulated"] is not None and abs(mv1["should"] - (lmv["T-1"]["simulated"] + ((lmv["T-1"].get("calc") or {}).get("freight") or 0))) < 0.011,
+                  f"{mv1['should']} {pr['T-1']['should']} {lmv['T-1'].get('simulated')} {(lmv['T-1'].get('calc') or {}).get('freight')}")
             gone = c.post("/api/list/remove", json={"ids": [r["id"] for r in lst["rows"]]}).json()
             check("Select all and remove", gone["removed"] == 5 and c.post("/api/list", json={}).json()["rows"] == [])
             tpl2 = c.post("/api/list/upload", files={"file": ("t.xlsx", io.BytesIO(c.get("/api/template").content))}).json()
@@ -303,8 +308,20 @@ def main():
                   and ins["cotton_years"][0]["year"] <= 2022 and 0.3 < ins["reference"]["yarn_share"] < 0.6)
             r2 = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
             up10 = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 355})).json()
-            check("Rs 10 a kilo on the warp moves the price as stated", abs((up10["total_per_m"] - r2["total_per_m"]) - r2["yarn"]["warp_per_10"]) < 0.001,
-                  f"{r2['yarn']['warp_per_10']:.3f}")
+            # one yarn-move rule everywhere (gap study, 3 Dec 2026): Home's "If yarn prices move", the Ask card, Create cost and
+            # What-if give the same rupees: overhead and margin the same in rupees by default; a full re-cost with the switch off
+            from rules import costing as _costing, yarn_claim as _yc
+            _m = rules_common.get_masters()
+            e0 = masters.cost(dict(masters.EXAMPLE_ROW), _m)
+            e10 = masters.cost(dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 355}), _m)
+            ys_keep, ys_full = _costing.yarn_sensitivity(e0), _costing.yarn_sensitivity(e0, keep=False)
+            check("Rs 10 a kilo on the warp moves the price as stated: the same figure on Home, the Ask card, Create cost and What-if "
+                  "(overhead and margin the same in rupees, by default), and a full re-cost with the switch off",
+                  abs(r2["yarn"]["warp_per_10"] - ys_keep["warp_per_10"]) < 1e-6 and abs(ys_keep["warp_per_10"] - _yc.justified(e0, e10, keep=True)) < 0.001
+                  and abs(ys_full["warp_per_10"] - (up10["total_per_m"] - r2["total_per_m"])) < 0.001 and abs(ys_full["warp_per_10"] - _yc.justified(e0, e10, keep=False)) < 0.001
+                  and ys_keep["warp_per_10"] < ys_full["warp_per_10"],
+                  f"{r2['yarn']['warp_per_10']:.3f} keep {ys_keep['warp_per_10']:.3f} what-if {_yc.justified(e0, e10, keep=True):.3f} full {ys_full['warp_per_10']:.3f} "
+                  f"re-cost {up10['total_per_m'] - r2['total_per_m']:.3f}")
 
         if TAGS.unit("rates"):
             # editing the rate master (on the temporary copy)
@@ -531,7 +548,8 @@ def main():
             check("Supplier page: an agreed fabric has no question left, and its gain is in the mill's tracker figures",
                   not any(q["code"] == "S-1" for q in sp2["questions"]["quoted"]) and any(t["code"] == "S-1" and t["won"] == 50000 for t in sp2["tracker"]["items"]))
             check("Supplier page: an agreed fabric is closed, not money to push on",
-                  sp2["quoted"]["agreed"] == 1 and sp2["quoted"]["above_range"] == round((205 - upper) * 4100) and sp2["quoted"]["agreed_above_range"] == round((230 - upper) * 5000), str({k: v for k, v in sp2["quoted"].items() if k != "rows"}))
+                  sp2["quoted"]["agreed"] == 1 and sp2["quoted"]["above_range"] == round((205 - upper) * 4100) and sp2["quoted"]["agreed_above_range"] == round((230 - upper) * 5000), str({k: v for k, v in sp2["quoted"].items() if k != "rows"})
+                  + str([{k: r_.get(k) for k in ("code", "band", "trust", "price", "metres", "range", "should", "freight", "tracked")} for r_ in sp2["quoted"]["rows"]]))
             check("Mill names: a name cut short is the fuller name; Textiles and Mills of one name stay apart",
                   rules_mills._mill_base("Nahar Industrial Enterpr") != "" and rules_mills._mill_base("Sri Shyam Fashions India Pvt Ltd") == rules_mills._mill_base("Sri Shyam Fashion India")
                   and rules_mills._mill_base("Ruby Textiles Pvt Ltd") != rules_mills._mill_base("The Ruby Mills Limited") and rules_mills._mill_base("\u0905\u0930\u0935\u093f\u0902\u0926") != "")
@@ -4710,7 +4728,11 @@ def assistant_checks():
                   # part F2: the Calculator, the Negotiation desk, Plan purchases
                   "calculator_overview": "GET /api/calculator", "calculator_upload": "POST /api/calculator/upload", "calculator_clear": "POST /api/calculator/clear",
                   "negotiation_desk": "GET /api/desk", "desk_change": "POST /api/desk/change", "desk_agree": "POST /api/desk/agree", "plan_purchases": "GET /api/plan",
-                  "calculator_settings": "GET /api/calculator/settings", "change_calculator_settings": "POST /api/calculator/settings"}
+                  "calculator_settings": "GET /api/calculator/settings", "change_calculator_settings": "POST /api/calculator/settings",
+                  # part F2 stage two (iFactory v2): the index clause's reference indexes, the mill's break-up, conversion by construction
+                  "yarn_indexes": "GET /api/calculator/indexes", "add_yarn_index": "POST /api/calculator/indexes",
+                  "add_index_reading": "POST /api/calculator/indexes/reading", "mill_breakup": "GET /api/calculator/breakup",
+                  "save_mill_breakup": "POST /api/calculator/breakup", "conversion_by_construction": "GET /api/calculator/conversion"}
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5652,7 +5674,8 @@ def assistant_checks():
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
-                "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}, "calculator_settings": {}}         # part F2
+                "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}, "calculator_settings": {},         # part F2
+                "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {}}                         # part F2 stage two
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

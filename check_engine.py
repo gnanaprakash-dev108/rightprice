@@ -38,6 +38,15 @@ def rate_card_checks(m):
     def total(row, **more):
         return masters.cost(dict(row, **more), m)["total_per_m"]
 
+    def yarn_in(row):
+        """The yarn in the price, with its losses, overhead and margin: the small-lot terms never touch it (GP, 3 Dec 2026)."""
+        r = masters.cost(row, m)
+        i = r["inputs"]
+        return ((r["warp_kg"] * i["warp_rate"] + r["weft_kg"] * i["weft_rate"]) / (1 - i["shrinkage"])
+                * (1 + i["process_wastage"] + i["overhead"]) * (1 + i["margin"]))
+
+    y_ex = yarn_in(ex)
+
     def error(row, **more):
         out = masters.cost_many(pd.DataFrame([dict(row, **more)]), m)
         return out["Error"].iloc[0]
@@ -52,13 +61,17 @@ def rate_card_checks(m):
          total(ex, **{"Weft (yarn dyed)": "Chambray, dyed weft"}) - undyed["total_per_m"], 10),
         ("Finish ETI adds Rs 4", total(ex, Finish="F- ETI Easy to Iron") - base, 4),
         ("Finish Teflon adds Rs 30", total(ex, Finish="F- Teflon") - base, 30),
-        ("600 to 699 m adds 7%", total(ex, **{"Rate card quantity": "600 to 699 m"}) / base, 1.07),
+        ("600 to 699 m adds 7% of conversion, never on yarn (GP, 3 Dec 2026)", total(ex, **{"Rate card quantity": "600 to 699 m"}),
+         y_ex + (base - y_ex) * 1.07),
         ("800 to 1,999 m changes nothing", total(ex, **{"Rate card quantity": "800 to 1,999 m"}), base),
         ("Above 6,000 m takes Rs 4 off (50s)", base50 - total(ex50, **{"Rate card quantity": "Above 6,000 m"}), 4),
         ("No volume discount for 40s quality", total(ex, **{"Rate card quantity": "Above 6,000 m"}), base),
         ("Quantity band replaces the order size slab, not both",
-         total(small, **{"Rate card quantity": "700 to 799 m"}) / base, 1.04),
-        ("Order size slab alone still applies", total(small) > base * 1.05, True),
+         total(small, **{"Rate card quantity": "700 to 799 m"}), y_ex + (base - y_ex) * 1.04),
+        ("Order size slab alone still applies, on conversion only (GP, 3 Dec 2026)", total(small) > base * 1.02, True),
+        ("The order size slab's points leave the yarn in the price as it was",
+         sum(l["amount"] for b in masters.cost(small, m)["buckets"] if b["name"] == "Yarn" for l in b["lines"]),
+         sum(l["amount"] for b in masters.cost(ex, m)["buckets"] if b["name"] == "Yarn" for l in b["lines"])),
         ("Digital print is Rs 37 above rotary",
          total(pr, **{"Print method": "Digital"}) - total(pr, **{"Print method": "Rotary"}), 37),
         ("Printed fabric, no method chosen, stays on the printing rate per kg",

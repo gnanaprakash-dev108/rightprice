@@ -866,7 +866,7 @@ def package_d(browser, p, app, check):
     old_lib = page.url.split("#")[1]
     check("Package D: the rail has Purchases (part F1: Order: Purchase lines, Purchase files; Fabric: Fab library, Fab groups, Samples vs bulk; Supplier: the supplier list); Prices (Freight rates too) offers Yarn forecast, Budget and Exchange rates; "
           "no setup lists kept in a browser (deleted), an old address of one opens the Dashboard; the account menu keeps the purchase history",
-          rail == ["home", "costs", "prices", "purchases"] and purch == ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list"]
+          rail == ["home", "costs", "prices", "purchases"] and purch == ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list", "Plan purchases"]
           and all(x in prices for x in ("Yarn forecast", "Budget", "Exchange rates", "Yarn prices", "Rate tables")) and not any(x in prices + account for x in GONE)
           and old_lib == "dashboard" and acc_order == [x for x in purch if x in acc_order] and "Freight rates" in prices and purch_title == "Purchases" and not page.errors,
           f"rail {rail} purchases {purch} prices {prices} old address {old_lib} account {account} {page.errors[:3]}")
@@ -1643,9 +1643,10 @@ def block_labels(data, check):
                         for k, v in fill.items():
                             hsh = hsh.replace(k, v)
                         go(page, hsh)
-                        if "Suppliers tab" in addr:
-                            page.click(".main .tabs .tab:has-text('Suppliers')")
-                            page.wait_for_function("() => (document.getElementById('rp-block-page') || {}).dataset?.block === 'FE-Suppliers'", timeout=15000)
+                        tab = next((t for t in ("Suppliers", "Negotiation desk", "Mills") if f"{t} tab" in addr or f"its {t} and" in addr), None)
+                        if tab:             # a tab on the list's own address (Suppliers; part F2's Negotiation desk, Mills and What-if)
+                            page.click(f".main .tabs .tab:has-text('{tab}')")
+                            page.wait_for_function(f"() => (document.getElementById('rp-block-page') || {{}}).dataset?.block === {json.dumps(block)}", timeout=15000)
                         page.wait_for_selector("#rp-block-page", state="attached")
                         got = page.get_attribute("#rp-block-page", "data-block")
                     elif addr.startswith("`?new="):
@@ -1676,7 +1677,7 @@ def block_labels(data, check):
                 except Exception as e:  # noqa: BLE001 - reported with the check
                     wrong.append(f"{addr}: {str(e).splitlines()[0]}")
             in_js = page.evaluate("() => ({ pages: RP_BLOCKS.pages, popup: RP_BLOCKS.popup, panels: RP_BLOCKS.panels })")
-            table_pages = {a.split("`")[1][1:].split("/")[0]: b for a, _, b in rows if a.startswith("`#") and "Suppliers tab" not in a}
+            table_pages = {a.split("`")[1][1:].split("/")[0]: b for a, _, b in rows if a.startswith("`#") and " tab" not in a}
             if in_js["pages"] != table_pages:
                 wrong.append(f"web/pages/blocks.js's pages differ from the table: {sorted(set(in_js['pages'].items()) ^ set(table_pages.items()))}")
             table_popup = {a.split("`")[1].split("=")[1]: b for a, _, b in rows if a.startswith("`?new=")}
@@ -3453,7 +3454,7 @@ def main():
                     seen["mark seen"] = box.locator(".alert-head .btn").count() > 0
                     box = at("rightcost", ".main .calc-acts")
                     seen["list upload"] = box.locator("button:has-text('Upload quotes')").count() > 0          # part F2: Right cost's Upload quotes
-                    box = at("uploads", ".main .calc-acts")
+                    box = at("uploads", ".main .calc-acts, .main p:has(> a[href='#rightcost']), .main .ua-nopage")            # the notice: shown to admins first (the feature switch)
                     seen["clear uploads"] = box.locator("button:has-text('Clear all')").count() > 0            # an admin's only (fixed)
                     box = at("dashboard?new=cost", ".popup .pgbox > .pg")
                     page.click(".popup button:has-text('Load the example')")

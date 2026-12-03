@@ -8,6 +8,11 @@
 
   RP.page("plan", { title: "Plan purchases", section: "Purchases", rail: "purchases" }, async (arg, ctx) => {
     let d;
+    try {        // the feature switch (admins first): nothing is asked of /api/plan until the page is shown to this person
+      const c = await getJSON("/api/calculator");
+      if (c.feature && !c.feature.shown) return [...pageHead("Plan purchases", "What was agreed, to buy."),
+        h("div", { class: "notice info" }, "Plan purchases, with the Negotiation desk, is shown to admins first.")];
+    } catch (e) { /* no answer: ask for the plan as before */ }
     try { d = await getJSON("/api/plan"); }
     catch (e) { return [...pageHead("Plan purchases", "What was agreed, to buy."), h("div", { class: "notice" }, e.message)]; }
     const get = async () => {
