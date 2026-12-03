@@ -860,9 +860,11 @@ def migrate(who="moved in at start (part F2)"):
     m = common.get_masters()
     log = common.read_log()
     by_id = {str(r.get("Id")).split(".")[0]: r for _, r in log.iterrows()} if "Id" in log.columns else {}
-    items = {}
+    items, from_mill = {}, set()
     for qid, label, at, by in loose:
         r = by_id.get(str(qid))
+        if r is not None and label and common._loads(r.get("Mill"), None):
+            from_mill.add(label)            # a mill's own price sheet (its rows keep the sheet's columns): ex-mill prices
         sel = common._loads(r.get("Inputs"), None) if r is not None else None
         probs = common._loads(r.get("Problems"), []) if r is not None else []
         code = (sel or {}).get("Fabric code") or (common._loads(r.get("Mill"), {}) or {}).get("Fab Code") if r is not None else None
@@ -885,9 +887,10 @@ def migrate(who="moved in at start (part F2)"):
             except ValueError:
                 day_ = "before F2"
             lab = label or f"{ONE_AT_A_TIME} · {day_}"          # the label a row added from Create cost that day is given
-            kind = MOVED_KIND if label else ONE_AT_A_TIME
+            kind = ("mill sheet" if label in from_mill else MOVED_KIND) if label else ONE_AT_A_TIME
+            terms = basis_of_kind(dict(TERMS_DEFAULT), kind)
             uid = dc.add_upload(c, {"label": lab, "filename": label.split(" · ")[0] if label else "", "kind": kind, "uploaded_by": by or who,
-                                    **TERMS_DEFAULT}, at or _now())
+                                    **{k: terms[k] for k in TERMS_DEFAULT}}, at or _now())
             dc.add_rows(c, [(qid, uid, *placed.get(qid, (None, "not grouped")), "")])
             dc.set_kept(c, uid)
             n += 1
@@ -1144,7 +1147,7 @@ def view():
     for u in ups:
         u["rows_now"] = count.get(u["id"], 0)
         u["terms_words"] = terms_words(u)
-        u["has_file"] = u["kind"] not in (MOVED_KIND, ONE_AT_A_TIME)
+        u["has_file"] = u["kind"] not in (MOVED_KIND, ONE_AT_A_TIME) and bool(u.get("sha256"))       # a sheet moved in has no file
     with store.get().tx() as c:
         maps = dc.mappings(c)
         cards_ = dc.cards(c)

@@ -48,7 +48,11 @@ def upload_by_label(c, label):
 
 def add_upload(c, u, at):
     """u: label, filename, kind, mill, plant, freight_included, gst_included, gst_pct, file, sha256, rows_total, rows_kept,
-    uploaded_by. Returns its id (the one held already under that label: a label is added once)."""
+    uploaded_by. Returns its id (the one held already under that label: a label is added once). A label held already is not
+    inserted again, so no id is used up (upload ids come out the same when the rows are placed again in a new database)."""
+    held = upload_by_label(c, u["label"])
+    if held is not None:
+        return held
     c.run("INSERT INTO calc_upload (label, filename, kind, mill, plant, freight_included, gst_included, gst_pct, file, sha256, rows_total, "
           "rows_kept, uploaded_by, uploaded_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (label) DO NOTHING",
           (u["label"], u.get("filename") or "", u["kind"], u.get("mill") or "", u.get("plant") or "", int(bool(u.get("freight_included", True))),

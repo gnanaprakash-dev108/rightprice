@@ -292,7 +292,7 @@ ROUTES = {
     "POST /api/desk/change": "do:record_steps",
     "POST /api/desk/draft": "do:draft",
     "POST /api/desk/agree": "do:agree",                         # an admin's alone, and refused while user roles are off (server.py)
-    "GET /api/calculator/settings": ("page:rightcost", "page:list"),    # the price basis every page states
+    "GET /api/calculator/settings": "page:list",                # Uploads shows the settings (each page states the basis from GET /api/calculator)
     "POST /api/calculator/settings": "do:calculator_settings",  # an admin's alone, and refused while user roles are off
     "GET /api/plan": "page:plan_purchases",
     "GET /api/plan/download": "page:plan_purchases",

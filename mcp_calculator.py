@@ -71,7 +71,7 @@ def register(ms):
     @tool(mirrors="POST /api/calculator/settings", writes=True)
     def change_calculator_settings(price_basis: str = "", c2fo_pct: float | None = None, shown_to: str = "") -> dict:
         """Change the Calculator's settings (an admin's): price_basis "ex-mill" or "c2fo", c2fo_pct (0 to 10), shown_to "admins" or
-        "everyone". THIS MOVES EVERY GAP in Right cost, the tiles, the drafts and the Excel files for everyone (the basis), or who
+        "everyone". THIS CHANGES EVERY GAP in Right cost, the tiles, the drafts and the Excel files for everyone (the basis), or who
         sees the new pages; the person must confirm. Recorded as "AI assistant"."""
         vals = {k: v for k, v in (("calc_price_basis", price_basis or None), ("calc_c2fo_pct", c2fo_pct), ("calc_feature", shown_to or None)) if v is not None}
         return dict(_calc()[0].settings_change({"values": vals}, who=ASSISTANT), recorded_as=ASSISTANT)
