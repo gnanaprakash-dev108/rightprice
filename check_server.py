@@ -36,6 +36,7 @@ import re
 import json
 import os
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -1649,6 +1650,7 @@ def property_checks(get, check, k, groups=None, samples_limit=None, post=None, t
     listing = get("/api/groups", {})["groups"]
     codes = [g["code"] for g in listing] if groups is None else groups
     bad_counts, bad_words, bad_should, bad_samples, covered = [], [], [], [], 0
+    bad_mill_should = []
     pages = {}
     for code in codes:
         g = get(f"/api/groups/{code}", {})
@@ -1668,6 +1670,38 @@ def property_checks(get, check, k, groups=None, samples_limit=None, post=None, t
         if g.get("unreliable") and g["should"]["median"] is not None:
             bad_should.append((code, "group", g["should"]["median"]))
         bad_should += [(code, f["code"], f["should"]) for f in g["fabrics"] if f.get("route_note") and f.get("should") is not None]
+        # round 7: every figure set against a mill (its should-cost, the cheapest regular mill's sentence) and the group's own
+        # should-cost rest on its reliable codes only, weighted by the metres bought in the period; a purchase whose code has
+        # none is judged against the range's top alone, and says so
+        rel = {f["code"]: f["should"] for f in g["fabrics"] if f.get("should_reliable") and f.get("should") is not None}
+        inside = [ln for ln in g["lines"] if ln.get("inside") and not ln.get("implausible")]
+
+        def wsh(ls, codes):
+            met = {}
+            for ln in ls:
+                if ln["code"] in codes:
+                    met[ln["code"]] = met.get(ln["code"], 0.0) + ln["metres"]
+            tot = sum(met.values())
+            if tot > 0:
+                return sum(rel[c] * w for c, w in met.items()) / tot
+            vals = sorted(rel[c] for c in codes)
+            return statistics.median(vals) if vals else None
+        for m in g["mills"]:
+            if not m["lines"]:
+                continue
+            mine = [ln for ln in inside if ln["mill_key"] == m["key"]]
+            own = {ln["code"] for ln in mine} & set(rel)
+            want = wsh(mine, own) if own else None
+            if (want is None) != (m.get("should") is None) or (want is not None and abs(want - m["should"]) > 0.05):
+                bad_mill_should.append((code, m["key"], m.get("should"), want and round(want, 2)))
+        b_ = g.get("benchmark") or {}
+        if b_.get("mill") and b_.get("should") != next((m.get("should") for m in g["mills"] if m["key"] == b_.get("key")), None):
+            bad_mill_should.append((code, "benchmark", b_.get("should")))
+        if not g.get("unreliable") and rel:
+            want = wsh(inside or [ln for ln in g["lines"] if not ln.get("implausible")], set(rel))
+            if g["should"]["median"] is None or abs(want - g["should"]["median"]) > 0.05:
+                bad_mill_should.append((code, "group", g["should"]["median"], round(want, 2)))
+        bad_mill_should += [(code, "top_only", a["code"]) for a in g["above"] + g["above_slight"] if bool(a.get("top_only")) != (a["code"] not in rel)]
     sm = get("/api/purchases/samples", {})
     for x in sm.get("groups", [])[:samples_limit]:
         g = pages.get(x["code"]) or get(f"/api/groups/{x['code']}", {})
@@ -1694,6 +1728,10 @@ def property_checks(get, check, k, groups=None, samples_limit=None, post=None, t
           f"for every mill costed ({mills_}) Home, the list and its page give one gap, paid/should-cost - 1, and one \"tool unsure\"",
           covered > 0 and not bad_counts and not bad_words and not bad_should and not bad_samples and not bad_mill,
           str({"counts": bad_counts[:3], "words": bad_words[:3], "should": bad_should[:3], "samples": bad_samples[:3], "mills": bad_mill[:3]})[:900])
+    check(f"{k} (round 7, properties) over {covered} Fab groups: each mill's should-cost (what its median is set against) and the group's rest "
+          "on the reliable codes only, weighted by the metres of the period; none for a mill with no reliable code; the cheapest regular mill's is "
+          "its own; a purchase whose code has no reliable should-cost is marked as judged against the range's top alone",
+          covered > 0 and not bad_mill_should, str(bad_mill_should[:6]))
     # recheck 4: a code that is not reliable (costed on another route than its own) carries no should-cost or gap in any answer
     # that lists it: Right cost's rows (every source), every supplier page, its price history, the Excel download, the tools
     unrel_codes = sorted({f["code"] for g in pages.values() for f in g["fabrics"] if f.get("route_note")})
@@ -1733,7 +1771,7 @@ def property_checks(get, check, k, groups=None, samples_limit=None, post=None, t
           "download, not in the assistant's tools", not leaks, str(leaks[:6]))
     return {"groups": covered, "samples": len(sm.get("groups", [])[:samples_limit]), "mills": mills_, "unreliable_codes": len(unrel_codes),
             "supplier_pages": mills_seen, "histories": len(unrel_codes[:history_limit]), "leaks": len(leaks),
-            "bad": {"counts": len(bad_counts), "words": len(bad_words), "should": len(bad_should), "samples": len(bad_samples), "mills": len(bad_mill)}}
+            "bad": {"counts": len(bad_counts), "words": len(bad_words), "should": len(bad_should), "samples": len(bad_samples), "mills": len(bad_mill), "mill_should": len(bad_mill_should)}}
 
 
 # ===================================================================== stage 2: purchase history and Fab groups

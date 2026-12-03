@@ -209,7 +209,7 @@
   // imports converted on their month's exchange rate, kept apart; domestic bulk lines per kg with their own per-kg figures
   const OTHER_WORDS = "Every row of the purchase files is stored: samples, stock transfers, returns, cancelled orders, imports, other units. Only domestic bulk orders per metre count in prices, ranges and verdicts; letters of intent are kept apart; imports are shown in rupees on their month's exchange rate, apart; lines per kg have their own per-kg figures.";
   // a unit as the filter offers it: blank said so, and SAP's sign for inches (") said in words
-  const unitLabel = u => !u ? "(no unit given)" : u === '"' ? '" (inch, as SAP writes it)' : u;
+  const unitLabel = u => !u ? "(no unit given)" : u === '"' ? '" (inch, as in the order)' : u;
   const unitWords = u => u === "M" ? "m" : u === "KG" ? "kg" : (u || "").toLowerCase();
   const qtyWords = o => o.qty === null ? "" : `${n0(o.qty)} ${unitWords(o.unit)}`.trim();
   const priceWords = o => o.price === null ? "" : (o.currency && o.currency !== "INR" ? `${o.currency} ` : "Rs ") + n2(o.price) + (o.unit && o.unit !== "M" ? ` per ${unitWords(o.unit)}` : "");
@@ -303,7 +303,7 @@
         !ip.lines && x.imports && x.imports.in_period ? tile("Bought", "No domestic purchase", `in the period; ${n0(x.imports.in_period)} import ${x.imports.in_period === 1 ? "line" : "lines"}, kept apart (below)` + (outside ? `; ${outside} domestic outside it` : "")) :
         tile("Bought", `${n0(ip.lines)} ${ip.lines === 1 ? "purchase" : "purchases"}`, `${n0(ip.metres)} m on ${ip.orders} ${ip.orders === 1 ? "order" : "orders"} in the period` + (outside ? `; ${outside} more outside it` : "")),
         tile("Price paid", ip.lines ? (ip.lines > 1 ? priceSpan(ip.low, ip.high) : `Rs ${n2(ip.low)}`) : "None", x.lines.length ? `last on ${day(x.lines[x.lines.length - 1].date)}` + (ip.lines ? "" : " (outside the period)") : ""),
-        tile("Should-cost", x.should ? `Rs ${n2(x.should)}` : "Not costed", x.should ? (x.should_on || "on today's rates") + (x.route_note ? `. ${x.route_note}` : "") : x.should_why),
+        tile("Should-cost", x.should ? `Rs ${n2(x.should)}` : "Not costed", x.should ? (x.should_on || "on today's rates") + (x.route_note ? `. ${x.route_note}` : "") + (g && g.unreliable ? ". Its Fab group is marked not reliable (data conflict); this fabric's own costing is fine." : "") : x.should_why, x.should && g && g.unreliable ? "amber" : ""),
         g ? tile(`Fab group ${g.code}`, g.range.enough ? rangeWords(g.range) : `${g.purchases} ${g.purchases === 1 ? "purchase" : "purchases"}`, g.range.enough ? `the Fab group price range: its median ${pc(g.range.lo)} to ${pc(g.range.hi)} (not the range against should-cost)` + ((g.mills || []).filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : "") + `; median Rs ${n2(g.range.median)} on ${g.purchases} purchases, ${g.range.orders} orders` : `on ${g.range.orders || 0} separate ${g.range.orders === 1 ? "order" : "orders"} in the period: too few for a Fab group price range (needs ${g.min_for_range})`) : tile("Fab group", "Not grouped", x.not_grouped),
         g && g.benchmark && g.benchmark.mill ? (() => { const b = g.benchmark, own = [...new Set(x.lines.filter(inside).map(l => l.mill_key))].map(k => g.mills.find(m => m.key === k)).filter(m => m && m.vs_cheapest !== null && m.vs_cheapest !== undefined);
           const far = benchFar(b.median, x.should);
@@ -323,7 +323,7 @@
       otherTable(x.others, "this code", false, x.others_count),
       h("div", { class: "acts" }, g && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => leave("#group/" + encodeURIComponent(g.code)) }, `Open Fab group ${g.code}`) : null,
         h("button", { type: "button", class: "btn line", onclick: () => s.remove() }, "Close")),
-      h("p", { class: "muted" }, "Should-cost is as Right cost has it: for the metres bought (letters of intent left out), on the yarn rates of the order month (today's where none is dated) and today's other rates. Prices are the net price on each purchase-order line (ex-mill, Rs per metre)."));
+      h("p", { class: "muted" }, "Should-cost is as Right cost has it, for the metres bought (letters of intent left out). " + (g && g.basis ? g.basis + " " : "") + "Prices are the net price on each purchase-order line (ex-mill, Rs per metre)."));
   }
 
   // ---------------------------------------------------------------- #group/<code>: one Fab group
@@ -350,7 +350,8 @@
   const takeFreight = d => { if (d && d.freight) Object.assign(FR, d.freight); };
   const basisNote = () => FR.words ? h("p", { class: "muted basis" }, FR.words + " ", !FR.set && may("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null) : null;
   const benchFar = (median, should) => { const s = should ? should + (FR.per_m || 0) : should; return s && median && (median / s - 1) * 100 <= -BENCH_FAR ? (median / s - 1) * 100 : null; };
-  const benchWarn = (median, should, millNameOf) => { const v = benchFar(median, should); return v === null ? null : h("div", { class: "note warn bench-far" }, `${millNameOf || "Its"} median, Rs ${n2(median)}, is ${pc(v)} against the tool's should-cost of Rs ${n2(should)}: it may be a different quality or a one-off, so check it before quoting it to a mill.`); };
+  // round 7: `should` is the mill's own, from the reliable codes it was bought on (rules/fab_groups.py history); none, no sentence
+  const benchWarn = (median, should, millNameOf) => { const v = benchFar(median, should); return v === null ? null : h("div", { class: "note warn bench-far" }, `${millNameOf || "Its"} median, Rs ${n2(median)}, is ${pc(v)} against the tool's should-cost of its fabrics, Rs ${n2(should)}: it may be a different quality or a one-off, so check it before quoting it to a mill.`); };
   // a price far below the tool's should-cost, said before any figure rests on it: the group's median paid (whatever the
   // number of mills), and the cheapest regular mill's median (the second review of package B, 30 Nov 2026)
   function groupWarn(d) {
@@ -362,10 +363,12 @@
     if (!b) return groupWarn(d);
     if (!b.mill) return [groupWarn(d), h("p", { class: "muted" }, `Cheapest regular mill: none, as ${b.why}.`)];
     if (b.why) return [groupWarn(d), h("p", { class: "muted" }, `Cheapest regular mill: ${millName(b.mill)}, median Rs ${n2(b.median)} on ${n0(b.orders)} orders; ${b.why}.`)];
-    return [groupWarn(d), benchWarn(b.median, d.should && d.should.median, millName(b.mill) + "'s"),
+    return [groupWarn(d), !d.unreliable && b.should ? benchWarn(b.median, b.should, millName(b.mill) + "'s") : null,
       h("div", { class: "note bench" }, h("b", {}, b.saving > 0 ? `Up to Rs ${n0(b.saving)} (an upper bound) had the other ${b.others === 1 ? "mill's" : `${n0(b.others)} mills'`} metres in the period been bought at the cheapest regular mill's median. ` : "No other mill paid above the cheapest regular mill's median in the period. "),
-        `Cheapest regular mill: ${millName(b.mill)}, median Rs ${n2(b.median)} a metre on ${n0(b.orders)} orders (${n0(b.metres)} m). Each mill's median is set against it in the table (beside its median against the group, the Fab group price range's centre). A regular mill has purchases on at least ${b.min_orders} separate orders. ${b.caveat}`)];
+        `Cheapest regular mill: ${millName(b.mill)}, median Rs ${n2(b.median)} a metre on ${n0(b.orders)} orders (${n0(b.metres)} m). Each mill's median is set against it in the table (beside its median against the group's median). A regular mill has purchases on at least ${b.min_orders} separate orders. ${b.caveat}`)];
   }
+  // the bar a purchase was judged against: the range's top alone when its code has no reliable should-cost (round 7)
+  const topOnly = (a, bar) => a.top_only ? h("span", {}, n2(bar), h("span", { class: "small muted" }, " the range's top (no reliable should-cost)")) : n2(bar);
   function renderGroup(main) {
     tip.hidden = true;
     const p = page.group || {}, d = p.data;
@@ -436,15 +439,16 @@
           // every sentence from the one classifier's counts (rules/fab_groups.py classify: recheck 3), the purchases listed under it
           : [h("div", { class: "aboveword" }, (d.above_words || []).map(t => h("p", { class: "muted", style: "margin:4px 0" }, t))),
             d.above.length ? table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Judged against Rs/m", "Above it Rs/m", "Against the median", "Above it, Rs"],
-              d.above.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), n2(a.against ?? r.upper), n2(a.above), pc(a.pct), n0(a.above_rs)]), [3, 4, 5, 6, 7, 8]) : null,
+              d.above.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), topOnly(a, a.against ?? r.upper), n2(a.above), pc(a.pct), n0(a.above_rs)]), [3, 4, 5, 6, 7, 8]) : null,
             (d.above_slight || []).length ? h("details", { class: "fold" }, h("summary", {}, `Slightly above: ${n0(d.above_slight.length)} (show)`),
-              table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Judged against Rs/m", "Above it Rs/m"], d.above_slight.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), n2(a.against), n2(a.over)]), [3, 4, 5, 6])) : null,
+              table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Judged against Rs/m", "Above it Rs/m"], d.above_slight.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), topOnly(a, a.against), n2(a.over)]), [3, 4, 5, 6])) : null,
             (d.above_range_only || []).length ? h("details", { class: "fold" }, h("summary", {}, `Above the range, under their own should-cost: ${n0(d.above_range_only.length)} (show)`),
               table(["Date", "Fabric code", "Mill", "Metres", "Price Rs/m", "Its own should-cost Rs/m", "Above the range's top Rs/m"], d.above_range_only.map(a => [day(a.date), codeLink(a.code), millLink(a.mill, a.mill_key), n0(a.metres), n2(a.price), n2(a.own), n2(a.over_top)]), [3, 4, 5, 6])) : null]),
       h("section", { class: "sec" }, h("h2", {}, "Fabric codes in this group"),
-        h("p", { class: "muted" }, "Every code of the group bought is listed here, from every mill, each costed on the yarn rates of its order month as the supplier pages cost it."),
+        h("p", { class: "muted" }, "Every code of the group bought is listed here, from every mill, each costed as the supplier pages cost it. " + (d.basis || "")),
         table(["Fabric code", "Mills", "Purchases", "Metres", "Last price Rs/m", "Last bought", "Should-cost Rs/m", "Merged from · order remark"],
-          d.fabrics.slice(0, p.all ? undefined : 25).map(f => [codeLink(f.code), wide(f.mills.join(", ")), n0(f.lines), n0(f.metres), f.last_price === null ? "" : n2(f.last_price), day(f.last_date), f.route_note && f.should_reliable === false ? h("span", { class: "muted", title: f.route_note }, "not reliable (data conflict)") : f.should ? (f.route_note ? h("span", { title: f.route_note }, n2(f.should) + (/^Costed as Printed/.test(f.route_note) ? " (as Printed)" : " (with printing)")) : n2(f.should)) : h("span", { class: "muted", title: f.should_why || "" }, "not costed"),
+          d.fabrics.slice(0, p.all ? undefined : 25).map(f => [codeLink(f.code), wide(f.mills.join(", ")), n0(f.lines), n0(f.metres), f.last_price === null ? "" : n2(f.last_price), day(f.last_date), f.route_note && f.should_reliable === false ? h("span", { class: "muted", title: f.route_note }, "not reliable (data conflict)") : f.should ? [f.route_note ? h("span", { title: f.route_note }, n2(f.should) + (/^Costed as Printed/.test(f.route_note) ? " (as Printed)" : " (with printing)")) : n2(f.should),
+            conflict ? h("div", { class: "small grpconf" }, "Its Fab group is marked not reliable (data conflict); this fabric's own costing is fine.") : null] : h("span", { class: "muted", title: f.should_why || "" }, "not costed"),
             h("span", { class: "muted", title: f.description ? "Order remark: " + f.description : null }, (f.in_group !== d.code ? `from ${f.in_group}` : "") + (f.description ? (f.in_group !== d.code ? " · " : "") + "remark ⓘ" : ""))]), [2, 3, 4, 6]),
         d.fabrics.length > 25 && !p.all ? h("p", { class: "noprint" }, h("button", { type: "button", class: "btn line", onclick: () => { p.all = true; render(); } }, `Show all ${n0(d.fabrics.length)} codes (the 25 bought most often are shown)`)) : null),
       h("section", { class: "sec" }, h("h2", {}, "What makes this group"),
@@ -457,7 +461,7 @@
         d.moved_in.length || d.moved_out.length ? h("details", { class: "fold" }, h("summary", {}, h("b", {}, "Codes moved since"), ` (${n0(d.moved_in.length)} came in, ${n0(d.moved_out.length)} went out: show)`), h("ul", { class: "mon" },
           d.moved_in.map(m => h("li", {}, `${m.code} came in${m.from ? " from " + m.from : ""} on ${day(m.at)}: ${m.why}.`)),
           d.moved_out.map(m => h("li", {}, `${m.code} went ${m.to ? "to " + m.to : "out of every group"} on ${day(m.at)}: ${m.why}.`)))) : null),
-      h("p", { class: "muted", style: "margin-top:18px" }, `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} Should-cost is as Right cost has it: each code for the metres bought, on the yarn rates of its order month (today's where none is dated) and today's other rates.`));
+      h("p", { class: "muted", style: "margin-top:18px" }, `"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} A purchase whose code has no reliable should-cost is judged against the range's top alone. Should-cost is as Right cost has it, each code for the metres bought. ${d.basis || ""}`));
   }
 
   // ---------------------------------------------------------------- #groups: every Fab group, and the admin merge
@@ -790,18 +794,19 @@
     const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
     // what is shown, said plainly above the list, with the way to the rest
     const allBtn = h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "All lines");
-    const shown = plIsDefault() ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent and prices held to check in SAP left out. The same lines as \u201cPurchase lines that count\u201d on Purchase files. ", allBtn)
+    const shown = plIsDefault() ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code\u2019s other prices) left out. The same lines as \u201cPurchase lines that count\u201d on Purchase files. ", allBtn)
       : !active ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
         h("button", { type: "button", class: "btn line", onclick: () => { pl.f = Object.assign({}, PL_DEFAULT); pl.page = 1; plGo(); } }, "Only the lines that count"))
       : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(pl.f).filter(([, v]) => v).map(([k, v]) => `${(LINE_FILTERS.find(x => x[0] === k) || [k, k === "group" ? "Fab group" : k === "code" ? "Fabric code" : k])[1]} = ${k === "counts" ? (v === "counts" ? "counts in the figures" : "kept apart") : k === "month" ? monthWords(v) : v}`).join("; ") + ". ", allBtn);
-    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as SAP has it. Only some count in prices, ranges and verdicts."), how(d.note))), shown,
+    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as in the orders. Only some count in prices, ranges and verdicts."), how(d.note))), shown,
       folded(`Filters (${active})`, bar),
       h("div", { class: "toolbar" }, h("span", { class: "count" }, `${n0(d.total)} ${d.total === 1 ? "line" : "lines"} of ${n0(fc.total)}` + (d.pages > 1 ? ` · page ${d.page} of ${n0(d.pages)}` : "")),
         d.total && d.total <= d.excel_max ? h("a", { class: "btn line", href: "/api/purchases/lines/download?" + plQuery(), download: "" }, "Download Excel (what is filtered)") : h("span", { class: "muted" }, d.total ? "Too many lines for one Excel sheet: filter by month or order type first" : "")),
-      d.rows.length ? table(["Date", "Order", "Fabric code", "Mill", "SAP type", "Order type", "Sourcing", "Quantity", "Price", "Rate", "Price Rs", "Value Rs", "Counts", "Fab group", "Construction"],
-        d.rows.map(r => [day(r.date), `${r.po}/${r.item}`, r.code ? codeLink(r.code) : "", wide(h("span", {}, r.mill || "")), r.sap_type, r.order_type, r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : ""),
+      // round 7: SAP's own document type is for the admin who maps it (Order types, below); everyone else reads the order type
+      d.rows.length ? (sapCol => table(["Date", "Order", "Fabric code", "Mill"].concat(sapCol ? ["SAP type"] : [], ["Order type", "Sourcing", "Quantity", "Price", "Rate", "Price Rs", "Value Rs", "Counts", "Fab group", "Construction"]),
+        d.rows.map(r => [day(r.date), `${r.po}/${r.item}`, r.code ? codeLink(r.code) : "", wide(h("span", {}, r.mill || ""))].concat(sapCol ? [r.sap_type] : [], [r.order_type, r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : ""),
           qtyWords(r), noPrice(r) || priceWords(r), r.rate === null ? "" : n2(r.rate), rs(r), r.value_rs === null || noPrice(r) ? "" : n0(r.value_rs),
-          r.counts ? "yes" : h("span", { class: "muted", title: r.why || "" }, "no: " + (r.why || "")), r.group ? groupLink(r.group) : "", wide(h("span", { class: "muted" }, r.construction || ""))]), [7, 8, 9, 10, 11])
+          r.counts ? "yes" : h("span", { class: "muted", title: r.why || "" }, "no: " + (r.why || "")), r.group ? groupLink(r.group) : "", wide(h("span", { class: "muted" }, r.construction || ""))])), sapCol ? [7, 8, 9, 10, 11] : [6, 7, 8, 9, 10]))(may("do:edit_rates"))
         : h("div", { class: "empty" }, "No line matches."),
       d.pages > 1 ? h("div", { class: "acts noprint" }, h("button", { type: "button", class: "btn line", disabled: d.page <= 1 || pl.busy ? true : null, onclick: () => go(d.page - 1) }, "Previous"),
         h("button", { type: "button", class: "btn line", disabled: d.page >= d.pages || pl.busy ? true : null, onclick: () => go(d.page + 1) }, "Next")) : null,
