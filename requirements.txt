@@ -14,3 +14,5 @@ mcp>=2.0
 psycopg[binary]>=3.2
 scikit-learn>=1.4
 xlrd>=2.0
+# Azure Application Insights (GP, 3 Dec 2026: switched on; active only with APPLICATIONINSIGHTS_CONNECTION_STRING set)
+azure-monitor-opentelemetry==1.6.13

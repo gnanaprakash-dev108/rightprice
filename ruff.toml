@@ -1,0 +1,30 @@
+# The lint gate (part F0, 3 Dec 2026): pyflakes-level faults only (a name never defined, an import or a variable never
+# used, a test that is always true, an f-string with nothing in it ...), and the syntax of Python 3.11. No style rules,
+# no reformatting: the code keeps its own layout. Run: ruff check .   (GitHub's checks run it; docs/adr/0014-lint-gate.md)
+target-version = "py311"
+line-length = 200
+extend-exclude = ["inputs", "data"]
+
+[lint]
+select = ["F", "E9"]
+# E402 (an import below code) is how check_server.py and server.py set things up before importing; F541 is harmless
+ignore = ["E402", "F541"]
+
+[lint.per-file-ignores]
+# names imported for their side effect or for other modules to reach through this one
+"server.py" = ["F401"]
+"mcp_server.py" = ["F401"]
+# the faults found on 3 Dec 2026 in files other builders were changing the same week, left for a quiet day (each is an
+# import or a variable never used: none changes what the code does). New faults in any other file fail the gate.
+# To clear one: remove its line here, run ruff check --fix (and remove the unused variables by hand), run the checks.
+"check_server.py" = ["F401", "F811", "F841"]
+"check_browser.py" = ["F841"]
+"draft.py" = ["F841"]
+"yarn_sources.py" = ["F841"]
+"rules/drafts.py" = ["F841"]
+"rules/fabric_list.py" = ["F841"]
+"rules/pack.py" = ["F841"]
+"rules/purchases.py" = ["F841"]
+"rules/forecast.py" = ["F401"]
+"rules/purchase_lines.py" = ["F401"]
+"rules/rightcost.py" = ["F401"]

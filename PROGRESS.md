@@ -30,6 +30,11 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   (the 1,696 pilot rows and GP's files retired from the repository); group numbers F0001; Purchases' Supplier tab; only the
   series 331/M33 bulk, 321/M70 sample, 930 return to supplier kept (the others deleted by an admin after a dry run and an
   Excel backup); freight rates by lane; Samples vs bulk. Details: [BE-Purchases](docs/blocks/BE-Purchases.md).
+- **Part F0, the foundation** (branch `claude/sleepy-dirac-dknzrp-f0`, not merged): database rules (db/030, added NOT
+  VALID and checked in the background; every one held on the seed), the change record, the error log (Settings and account
+  > Error log; the assistant's `recent_errors`), feature switches, deep health, security headers and limits, JSON request
+  logs, the golden costing set, the lint job, and the decisions in [docs/adr/](docs/adr/README.md). Details:
+  [BE-Platform](docs/blocks/BE-Platform.md), [DB-Platform](docs/blocks/DB-Platform.md).
 - **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.
@@ -59,6 +64,10 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
    from mills other than MU Arc.
 7. **Public sources:** CAI and the Textile Commissioner stay off until GP has their permission (Settings says why).
 8. SAP's unit `"` is taken as inches on one sampling line (asked).
+9. **Part F0:** Application Insights (add `requirements-monitoring.txt`'s package to the deploy and set
+   `APPLICATIONINSIGHTS_CONNECTION_STRING`, or keep the in-app error log alone); the strict Content-Security-Policy (switch
+   `security_headers_strict` once the pages' inline script is moved out); the rate limits (600 a minute on `/mcp`, 30
+   uploads a minute); `pg_trgm` for a faster Fab library search (needs Azure's extension allow-list).
 
 ## The rules (all nine hold)
 

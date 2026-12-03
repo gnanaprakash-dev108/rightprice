@@ -1799,5 +1799,10 @@ def remove_yarn_scope_price(price_id: int) -> dict:
     return dict(_fc()[1].remove_price({"id": price_id}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
+# part F0: the error log, the change record, the deep health check and the feature switches (foundation/mcp_tools.py)
+from foundation import mcp_tools as _f0_tools  # noqa: E402
+_f0_tools.register(tool, ASSISTANT)
+
+
 if __name__ == "__main__":
     mcp.run()           # stdio: for an assistant on the same machine as the data
