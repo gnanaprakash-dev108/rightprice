@@ -50,14 +50,14 @@ each block's Check tags line.
 ## Contents
 
 - Front end: [FE-Shell](#fe-shell), [FE-Kit](#fe-kit), [FE-Dashboard](#fe-dashboard), [FE-RightCost-List](#fe-rightcost-list),
-  [FE-Suppliers](#fe-suppliers), [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-Bulk](#fe-bulk),
+  [FE-Suppliers](#fe-suppliers), [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-Calculator](#fe-calculator), [FE-NegoDesk](#fe-negodesk),
   [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Prices](#fe-prices), [FE-Forecast](#fe-forecast),
   [FE-Purchases](#fe-purchases), [FE-FabLibrary](#fe-fablibrary), [FE-Users](#fe-users)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
-  [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
+  [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
   [BE-Settings](#be-settings), [BE-Assistant](#be-assistant)
-- Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
+- Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Calculator](#db-calculator), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
   [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings)
 - Outside the app: [TOOLS](#tools), [CHECKS](#checks), [DEPLOY](#deploy), [DOCS](#docs), [DATA](#data)
 - [Pages and their blocks](#pages-and-their-blocks), [Tables and their blocks](#tables-and-their-blocks),
@@ -103,7 +103,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-bulk, 2-fabric, 2-classic, phones, package_d, package_e, 3, blocks
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, blocks
 
 ### FE-Kit
 
@@ -221,24 +221,46 @@ tracker and the draft to the mill.
 
 **Check tags:** check_server: brief, rightcost, package_d, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
 
-### FE-Bulk
+### FE-Calculator
 
-**Purpose:** New cost > Bulk upload: a mill sheet or the RightPrice template added to the fabric list, its rows, alerts
-and removal.
+**Purpose:** Right cost as the Calculator (part F2, GP 3 Dec 2026): the tiles over Right cost, Upload quotes (a sheet
+checked row by row, then kept with its terms: freight and GST ticked; a sheet in a mill's own layout mapped column by
+column, remembered for the mill), the Download Excel menu, the Mills and What-if tabs, and the Uploads page (every upload
+kept, its file, Clear for an admin). Replaces New cost > Bulk upload (its address opens Upload quotes).
 
 **Files:**
-- `web/pages/bulk.js`
-- `web/pages/bulk.css`
+- `web/pages/rightcost-calc.js`
+- `web/pages/uploads.js`
+- `web/pages/calculator.css`
 
-**Requests:** calls `POST /api/list`, `POST /api/list/upload`, `POST /api/list/remove`, `POST /api/list/download`, `GET /api/template`.
+**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `POST /api/list/download`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-RightCost, BE-Rates (the template).
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-List (the page it draws on), BE-Calculator.
 
-**Checks:** check_browser 1 ("New cost > Bulk upload opens"), 2 ("Bulk upload:"); check_server suite ("Mill sheet", "Quote alerts:", "List downloads").
+**Checks:** check_browser 1 ("Uploads opens"), 2-calc ("Upload quotes:", "Mills", "What-if", "Uploads on"); check_server calculator_checks.
 
-**Check tags:** check_server: list, rightcost, alerts, access; check_browser: 1, 2-bulk
+**Check tags:** check_server: list, rightcost, alerts, calculator, access; check_browser: 1, 2-calc
+
+### FE-NegoDesk
+
+**Purpose:** Right cost's Negotiation desk tab (one row per Items group and mill: step, status, remarks, history, the
+draft mail and WhatsApp, Agree for an admin) and Purchases > Plan purchases.
+
+**Files:**
+- `web/pages/rightcost-desk.js`
+- `web/pages/plan.js`
+
+**Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Calculator (`calcJSON`), BE-NegoDesk.
+
+**Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Negotiation desk", "Plan purchases on"); check_server calculator_checks.
+
+**Check tags:** check_server: rightcost, calculator, access; check_browser: 1, 2-calc
 
 ### FE-Compare
 
@@ -255,7 +277,7 @@ and removal.
 
 **Checks:** check_browser 1 ("New cost > Compare opens"), 2 ("Compare:").
 
-**Check tags:** check_server: rightcost, access; check_browser: 1, 2-bulk
+**Check tags:** check_server: rightcost, access; check_browser: 1, 2-calc
 
 ### FE-Pack
 
@@ -274,7 +296,7 @@ questions to ask.
 
 **Checks:** check_browser 1 ("New cost > Negotiation pack opens"), 2 ("Negotiation pack:"); check_server suite ("Pack:").
 
-**Check tags:** check_server: list, rightcost, access; check_browser: 1, 2-bulk
+**Check tags:** check_server: list, rightcost, access; check_browser: 1, 2-calc
 
 ### FE-Prices
 
@@ -454,7 +476,7 @@ drafts, the bulk costing template.
 ### BE-RightCost
 
 **Purpose:** Right cost: every costing in one list with its verdict and whether the tool is sure of it (the trust flag): the
-purchases as the brain costs them (part F1; Right cost's own page shows the fabric list until part F2), the fabric list (quotes from Create cost, Bulk upload and mill sheets); quote alerts; the negotiation
+purchases as the brain costs them (part F1; Right cost's own page shows the fabric list until part F2), the fabric list (quotes from Create cost and Right cost's Upload quotes: the Calculator, BE-Calculator); quote alerts; the negotiation
 tracker; each fabric's status and remarks.
 
 **Files:**
@@ -473,7 +495,47 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, assistant; check_browser: 2-create, 2-bulk, 2-prices, 2-packageb
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb
+
+### BE-Calculator
+
+**Purpose:** Right cost as the Calculator (part F2): a quote sheet checked and kept (the RightPrice template, a mill's
+price sheet, or any layout through a column mapping remembered per mill), its rows costed by the brain (no second
+costing path), their quotes put on GP's terms (delivered, freight included, GST excluded) with the lane's freight, each
+row's Items group (the brain's Fab grouping), the tiles, Negotiate first, the mills, what-if, the fixed Excel files, and
+Clear (an admin's).
+
+**Files:**
+- `rules/calculator.py`
+
+**Requests:** serves `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/clear`, `POST /api/calculator/download`, `POST /api/calculator/whatif`.
+
+**Tables:** DB-Calculator's (calc_upload, calc_row, calc_mapping); the fabric list's rows (DB-RightCost's quote).
+
+**Depends on:** BE-Purchases (`rules/brain.py`: `quote_costings`), BE-FabGroups, BE-Rates (freight), BE-Settings (the freight line), BE-RightCost, BE-Engine, DB-Calculator.
+
+**Checks:** check_server calculator_checks ("Part F2, the Calculator:"); check_browser 2-calc.
+
+**Check tags:** check_server: list, calculator, assistant; check_browser: 2-calc
+
+### BE-NegoDesk
+
+**Purpose:** the Negotiation desk (one row per Items group and mill, kept for good: step, status, remarks, every change
+with who and when; drafts in GP's voice that never carry a not-reliable should-cost; Agreed by an admin only) and Plan
+purchases (one row per fabric code and mill, with its history).
+
+**Files:**
+- `rules/desk.py`
+
+**Requests:** serves `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`.
+
+**Tables:** DB-Calculator's (nego_desk, nego_desk_change, plan_purchase, plan_purchase_change).
+
+**Depends on:** BE-Calculator, BE-RightCost (the tracker moved in once), DB-Calculator.
+
+**Checks:** check_server calculator_checks ("the Negotiation desk", "Agreed", "drafts"); check_browser 2-calc.
+
+**Check tags:** check_server: calculator, assistant; check_browser: 2-calc
 
 ### BE-Pack
 
@@ -490,7 +552,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Pack:"); check_browser 2 ("Negotiation pack:").
 
-**Check tags:** check_server: list, package_d, assistant; check_browser: 2-bulk
+**Check tags:** check_server: list, package_d, assistant; check_browser: 2-calc
 
 ### BE-Dashboard
 
@@ -553,7 +615,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
 
 ### BE-FabGroups
 
@@ -572,7 +634,7 @@ and "Paid for similar cloth".
 
 **Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
 
-**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, assistant; check_browser: 2-packageb, 2-groups
+**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, calculator, assistant; check_browser: 2-packageb, 2-groups
 
 ### BE-FabLibrary
 
@@ -629,7 +691,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: access, assistant; check_browser: 3
+**Check tags:** check_server: calculator, access, assistant; check_browser: 3
 
 ### BE-Settings
 
@@ -714,6 +776,24 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 **Checks:** check_server layer and move parts; suite ("Tracker:", "Quote alerts:", "each fabric's status and remarks").
 
 **Check tags:** check_server: tracker, alerts, alerts_end, tracker_end, package_b_before, brain, move, layer; a change here runs every check
+
+### DB-Calculator
+
+**Purpose:** the Calculator's tables (part F2): the uploads kept until an admin clears them (their file, terms, who and
+when), each fabric-list row's upload and Items group, each mill's column mapping, the Negotiation desk with every change,
+and Plan purchases with every change.
+
+**Files:**
+- `db/020_calculator.sql`
+- `data_calculator.py` (their SQL)
+
+**Tables:** calc_upload, calc_row, calc_mapping, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change.
+
+**Depends on:** DB-Store, DB-RightCost (the fabric list's rows).
+
+**Checks:** check_server calculator_checks; layer and move parts.
+
+**Check tags:** check_server: list, calculator, move, layer; a change here runs every check
 
 ### DB-Rates
 
@@ -911,6 +991,10 @@ holds the same list).
 |---|---|---|
 | `#dashboard` | Dashboard | FE-Dashboard |
 | `#rightcost` | Right cost (Items) | FE-RightCost-List |
+| `#rightcost`, its Negotiation desk tab | Right cost > Negotiation desk | FE-NegoDesk |
+| `#rightcost`, its Mills and What-if tabs | Right cost > Mills, What-if | FE-Calculator |
+| `#uploads` | Right cost's uploads | FE-Calculator |
+| `#plan` | Purchases > Plan purchases | FE-NegoDesk |
 | `#suppliers` | Purchases > Supplier: the supplier list | FE-Suppliers |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
 | `#supplier/<a mill>` | a supplier's page | FE-Suppliers |
@@ -934,7 +1018,6 @@ holds the same list).
 | `#fab-library` | Fab library | FE-FabLibrary |
 | `#users` | Users and roles | FE-Users |
 | `?new=cost` (popup) | New cost > Create cost | FE-CreateCost |
-| `?new=bulk` (popup) | New cost > Bulk upload | FE-Bulk |
 | `?new=compare` (popup) | New cost > Compare | FE-Compare |
 | `?new=pack` (popup) | New cost > Negotiation pack | FE-Pack |
 | (panel) | the price popup (price over time) | FE-Purchases |
@@ -959,6 +1042,7 @@ holds the same list).
 | `db/012_purge_backup.sql` | purge_backup (DB-Purchases) |
 | `db/013_freight_rates.sql` | freight_rate, supplier_location (DB-Rates); purchase_line.plant (DB-Purchases) |
 | `db/014_plants_read.sql` | upload.plants_read (DB-Purchases) |
+| `db/020_calculator.sql` | calc_upload, calc_row, calc_mapping, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change (DB-Calculator); store_state's 'desk' row (DB-Store) |
 
 ## Changes from the proposal
 
@@ -966,7 +1050,7 @@ holds the same list).
   files, Purchase lines, Fab groups, a group's page and the price popup; `web/pages/forecast.js`: Yarn forecast and Budget).
   A block owns whole files, so each pair is one block until a later step splits the file. Likewise **BE-Budget is in
   BE-Forecast** (`rules/forecast.py` works out both).
-- **New FE blocks for the other New cost tabs:** FE-Bulk, FE-Compare, FE-Pack (each its own file; Create cost stays
+- **New FE blocks for the other New cost tabs:** FE-Bulk (retired by part F2 into FE-Calculator), FE-Compare, FE-Pack (each its own file; Create cost stays
   FE-CreateCost). Pilot results is in FE-Dashboard (Home).
 - **New BE blocks:** BE-Server (`server.py` and what every rule shares: no other block fits the request layer),
   BE-Dashboard (`rules/dashboard.py`: the Dashboard and the fabric-type statistics), BE-Pack (`rules/pack.py`).

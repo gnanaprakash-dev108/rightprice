@@ -28,9 +28,10 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
 2. the main paths: Create cost (the example, Qlty-1, is Rs 181.40, with the rates it is on under the figure; Add to list
-   adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Bulk upload (a
-   mill sheet's rows, its alert and the rail's count); a row opened in Create cost at the list's should-cost; Compare of
-   two ticked rows, each side at its row's should-cost; the pack of the ticked rows and its A4 landscape print (the pack
+   adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
+   (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
+   its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan
+   purchases); Compare of two rows handed over, each side costed on today's rates; the pack of those rows and its A4 landscape print (the pack
    alone in light colours); a Right cost row opened in Create cost, from the fabric's page and from its Negotiation tab,
    at the row's should-cost; the keys (Ctrl+F is the browser's find except on the list; Escape closes a chart's tooltip
    before the popup); the supplier page and a Prices page printing at their own type size with no other page's print
@@ -62,7 +63,7 @@ A crash fails the run like any check, and whenever something failed the data fol
 
 0. the smoke test (named blocks, step 2): every page of the shell and every tab of the New cost popup opened once on a
    computer (1440 x 900) and an iPhone 13: drawn, no error in the console, the page not scrolling sideways.
-Section 2 runs in parts (2-create, 2-bulk, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups,
+Section 2 runs in parts (2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups,
 2-library, 2-pilot, 2-files), each setting up its own data, so that any of them can run without the others.
 
 Some blocks only: RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page runs the sections tagged with those blocks (CHECK_TAGS below) and
@@ -121,8 +122,9 @@ DESK, PHONE = {"width": 1366, "height": 900}, {"width": 390, "height": 844}
 PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
          ("intake", "Bring in prices"), ("rates", "Rate tables"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
          ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Budget"),          # stage 6
-         ("forecast/sources", "Yarn forecast"), ("forecast/mills", "Yarn forecast"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast")]
-POPUP_TABS = [("cost", "Create cost"), ("bulk", "Bulk upload"), ("compare", "Compare"), ("pack", "Negotiation pack")]
+         ("forecast/sources", "Yarn forecast"), ("forecast/mills", "Yarn forecast"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast"),
+         ("uploads", "Uploads"), ("plan", "Plan purchases")]           # part F2: Right cost's uploads; Purchases > Plan purchases
+POPUP_TABS = [("cost", "Create cost"), ("compare", "Compare"), ("pack", "Negotiation pack")]          # Bulk upload: Right cost's Upload quotes (part F2)
 # the colours each theme gives (computed): the page's background, a page's text, a card
 THEME = {"light": ("rgb(246, 244, 238)", "rgb(29, 37, 33)", "rgb(255, 255, 255)"), "dark": ("rgb(15, 21, 19)", "rgb(232, 237, 233)", "rgb(22, 30, 27)")}
 # the browser may be offline from the web font; that is not a fault of the app
@@ -158,7 +160,7 @@ TYPE = """sels => sels.map(s => { const e = document.querySelector(s); if (!e) r
 NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:prices", "freight": "page:prices", "samples": "page:groups",
          "ratecard": "page:prices", "settings": "page:prices", "costsheets": "page:costsheets", "intake": "do:edit_rates",
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
-         "cost": "page:cost", "compare": "page:cost", "bulk": "page:list", "pack": "page:pack",
+         "cost": "page:cost", "compare": "page:cost", "uploads": "page:list", "plan": "page:plan_purchases", "pack": "page:pack",
          "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/purchases.js)
          "fab-library": "page:fab_library",                                                               # the Fab library (web/library.js)
          "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Prices > Exchange rates
@@ -438,7 +440,7 @@ def smoke_pages(app, rich):
     pages = ["dashboard", "rightcost", "item/Purchase orders|" + rich["code"], "suppliers", "supplier/" + mill, "yarn", "cotton", "fx", "intake",
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
-             "fab-library/" + rich["code"], "users"]
+             "fab-library/" + rich["code"], "users", "uploads", "plan"]
     return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t, _ in POPUP_TABS]
 
 
@@ -1586,7 +1588,7 @@ def package_e(browser, p, app, check):
 # the three shards below; a run prints each section's time, so these can be measured again), so that a shard can be given
 # its share. Every run first starts the app and loads the purchase file and the Fab library (about 2 min), whatever its
 # sections. Three shards: 1b, 2-packageb, 2-groups, 3 | 1, 1c, 2-create, 2-fabric, 2-prices, 2-library, 2-files, phones |
-# smoke, 2-bulk, 2-supplier, 2-forecast, 2-classic, 2-pilot, package_d, package_e, blocks: about 610, 609 and 605 s. (The
+# smoke, 2-calc, 2-supplier, 2-forecast, 2-classic, 2-pilot, package_d, package_e, blocks: about 610, 609 and 605 s. (The
 # smoke test and section 2's parts measured on 1 Dec 2026 on a loaded machine, each part run without the others.)
 def block_labels(data, check):
     """Block names (docs/BLOCKS.md, step 1 of the named blocks, GP 1 Dec 2026), with users and roles on: an admin with "Show
@@ -1729,7 +1731,7 @@ def block_labels(data, check):
         app.stop()
 
 
-SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-bulk": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
+SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc": 60, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
             "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
             "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "blocks": 60}
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
@@ -1740,11 +1742,11 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-bulk":
 CHECK_TAGS = {
     "setup": ["SMOKE", "BE-Purchases", "BE-FabLibrary", "DB-Store"],
     "smoke": ["SMOKE", "FE-Shell"],
-    "1": ["FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Bulk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
+    "1": ["FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
     "1b": ["FE-RightCost-List", "FE-Suppliers"],
     "1c": ["FE-RightCost-List", "FE-Suppliers"],
     "2-create": ["FE-CreateCost", "BE-Engine", "BE-RightCost"],
-    "2-bulk": ["FE-Bulk", "FE-Compare", "FE-Pack", "BE-Pack", "BE-RightCost", "FE-Shell"],
+    "2-calc": ["FE-Calculator", "FE-NegoDesk", "BE-Calculator", "BE-NegoDesk", "FE-Compare", "FE-Pack", "BE-Pack", "BE-RightCost", "FE-Shell"],
     "2-fabric": ["FE-Fabric-Page", "FE-RightCost-List", "FE-CreateCost", "FE-Shell"],
     "2-supplier": ["FE-Dashboard", "FE-Suppliers", "FE-Prices", "BE-Suppliers"],
     "2-prices": ["FE-Prices", "BE-Rates", "FE-CreateCost", "BE-RightCost", "BE-Purchases"],
@@ -1767,7 +1769,7 @@ CHECK_NEEDS = {}
 PAGE_BLOCK = {"dashboard": "FE-Dashboard", "suppliers": "FE-Suppliers", "yarn": "FE-Prices", "cotton": "FE-Prices", "intake": "FE-Prices", "rates": "FE-Prices",
               "ratecard": "FE-Prices", "settings": "FE-Prices", "costsheets": "FE-Prices", "fx": "FE-Prices", "cost-checks": "FE-Prices",
               "forecast": "FE-Forecast", "budget": "FE-Forecast", "forecast/sources": "FE-Forecast", "forecast/mills": "FE-Forecast",
-              "forecast/report": "FE-Forecast", "forecast/settings": "FE-Forecast", "cost": "FE-CreateCost", "bulk": "FE-Bulk", "compare": "FE-Compare",
+              "forecast/report": "FE-Forecast", "forecast/settings": "FE-Forecast", "cost": "FE-CreateCost", "uploads": "FE-Calculator", "plan": "FE-NegoDesk", "compare": "FE-Compare",
               "pack": "FE-Pack", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "supplier": "FE-Suppliers",
               "groups": "FE-Purchases", "group": "FE-Purchases", "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases",
               "fab-library": "FE-FabLibrary", "users": "FE-Users"}
@@ -2481,7 +2483,7 @@ def main():
                       "the server answers its list within 2 s; an empty list says so with its way in (no grey outline for ever); a list that cannot be "
                       "loaded shows the error with Try again",
                       drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No fabric-list rows yet" in empty_words and skel == 0
-                      and "Bulk upload" in empty_words and "Try again" in failed_words,
+                      and "Upload quotes" in empty_words and "Try again" in failed_words,
                       f"drawn in {drawn_in:.1f} s {shown_big} api {api_s:.2f} s empty {empty_words[-160:]!r} skeleton {skel} failed {failed_words[-120:]!r}")
                 sm = app.api("/api/purchases/samples")
                 g_c = sm["groups"][0]["code"] if sm.get("groups") else None
@@ -2593,49 +2595,89 @@ def main():
                       and any((r["inputs"] or {}).get("Fabric code") == "Qlty-1" for r in rows))
                 page.context.close()
 
-            if run_section("2-bulk"):
-                # Bulk upload: a mill sheet, its rows, its alert and the rail's count (in dark: the pack prints light, the shell stays dark)
+            if run_section("2-calc"):
+                # part F2: Right cost as the Calculator. Upload quotes: a mill sheet checked (each row with what becomes of it), then
+                # kept; its rows in the list with their Items group; the rail's alert count; Compare and the pack on rows handed over
+                # from Right cost; the Negotiation desk, Mills and What-if tabs; a sheet in its own layout mapped; on a phone too
                 page = tab("dark")
-                open_at(page, "dashboard?new=bulk", ".popup .pgbox > .pg")
-                page.set_input_files(".popup #bulk-file", files["sheet"])
-                page.wait_for_selector(".popup .notice.info:has-text('added from a mill sheet')", timeout=60000)
-                page.wait_for_function("() => [...document.querySelectorAll('.popup table.list td.s1')].some(td => td.textContent === 'B-3')")
-                notice = page.inner_text(".popup .notice.info")
-                codes = page.locator(".popup table.list td.s1").all_inner_texts()
-                check("Bulk upload: a mill sheet's three rows join the list", notice == "3 rows added from a mill sheet. 1 could not be costed yet; the reason is in Remarks."
-                      and {"B-1", "B-2", "B-3"} <= set(codes), f"{notice!r} {codes}")
-                check("Bulk upload: the NYD row is listed, not costed", "not costed" in page.locator(".popup table.list tr", has_text="B-3").inner_text())
-                check("Bulk upload: the row above its range raises a quote alert", page.locator(".popup .notice.warn li", has_text="B-2").count() == 1)
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
+                tiles = page.locator(".calc-tiles .stile").count()
+                page.click(".calc-acts button:has-text('Upload quotes')")
+                page.wait_for_selector(".calc-dlg .dialog")
+                page.set_input_files(".calc-dlg input[type=file]", files["sheet"])
+                page.fill(".calc-dlg input[aria-label='Mill']", "Made Up Weaves")
+                page.click(".calc-dlg button:has-text('Check the file')")
+                page.wait_for_selector(".calc-dlg .calc-table tbody tr, .calc-dlg .calc-crow", timeout=60000)
+                checked_rows = page.locator(".calc-dlg .calc-table tbody tr").all_inner_texts()
+                keep_label = page.inner_text(".calc-dlg .acts .btn.fill")
+                nothing_yet = not any((r.get("mill") or {}).get("Fab Code") == "B-1" for r in app.api("/api/list", {})["rows"])
+                check("Upload quotes: Check the file lists each row with what becomes of it (B-3, NYD, kept but not costed, and why) and keeps nothing yet",
+                      tiles >= 3 and len(checked_rows) == 3 and any("B-3" in r and "not costed" in r for r in checked_rows) and nothing_yet
+                      and keep_label.startswith("Keep") and page.is_enabled(".calc-dlg .acts .btn.fill"), f"{tiles} tiles {checked_rows} {keep_label!r}")
+                page.click(".calc-dlg .acts .btn.fill")
+                page.wait_for_function("() => !document.querySelector('.calc-dlg')", timeout=60000)
+                kept_toast = page.inner_text("#toast")
+                page.wait_for_function("() => state.rows && ['B-1', 'B-2', 'B-3'].every(c => state.rows.some(r => r.code === c))", timeout=120000)
+                listed = {(r["mill"] or {}).get("Fab Code"): r for r in app.api("/api/list", {})["rows"]}
+                costs_b = {r["code"]: r for r in app.costs() if r["source"] == "Fabric list" and r["code"] in ("B-1", "B-2", "B-3")}
+                shown_g = page.evaluate("() => Object.fromEntries(state.rows.filter(r => /^B-/.test(r.code)).map(r => [r.code, r.items_group || null]))")
+                head_g = page.locator(".gridhead th[data-col=items_group]").count()
+                check("Upload quotes: Keep adds the three rows to Right cost, each with its Items group (the column beside the code)",
+                      "3 rows kept" in kept_toast and set(shown_g) == {"B-1", "B-2", "B-3"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
+                      and costs_b["B-1"]["items_group"] and head_g == 1, f"{kept_toast!r} {shown_g} {head_g}")
                 alerts = app.api("/api/alerts")["count"]
                 page.wait_for_function(f"() => {{ const b = document.querySelector('.rail .badge'); return b && b.textContent === '{alerts}'; }}", timeout=40000)
                 check("The rail counts the quote alerts, the number the server gives", alerts >= 1 and page.inner_text(".rail .badge") == str(alerts), f"{alerts}")
-                listed = {(r["mill"] or {}).get("Fab Code"): r for r in app.api("/api/list", {})["rows"]}
-                page.locator(".popup table.list td.s1 .linkish", has_text="B-1").click()
-                page.wait_for_selector(".popup .hero .big")
-                got = page.inner_text(".popup .hero .big")
-                check("Bulk upload: Open carries the row on to Create cost, at the list's should-cost", page.get_attribute(".scrim[data-popup]", "data-tab") == "cost"
-                      and "B-1" in page.inner_text(".popup .hero .lbl") and got == f"Rs {listed['B-1']['should_cost']:,.2f} / m" and page.locator(".popup .card.moved").count() == 1,
-                      f"{got} against {listed['B-1']['should_cost']}")
+                # the Negotiation desk, Mills, What-if
+                desk_api = app.api("/api/desk")
+                page.click(".main .tabs .tab:has-text('Negotiation desk')")
+                page.wait_for_selector(".desk-table tbody tr", timeout=60000)
+                n_desk = page.locator(".desk-table tbody tr").count()
+                first = desk_api["rows"][0]
+                sel_ = f".desk-table select[aria-label='Step, {first['items_group']} {first['mill']}']"
+                page.select_option(sel_, "Negotiate")
+                page.wait_for_function("id => fetch('/api/desk/log?id=' + id).then(r => r.json()).then(d => d.changes.some(c => c.what === 'step'))", arg=first["id"], timeout=30000)
+                page.locator(".desk-table tbody tr").first.locator("button:has-text('Draft')").click()
+                page.wait_for_function("() => (document.querySelector('.dialog textarea[aria-label=\"E-mail\"]') || {}).value", timeout=30000)
+                mail = page.input_value(".dialog textarea[aria-label='E-mail']")
+                wa = page.input_value(".dialog textarea[aria-label='WhatsApp']")
+                page.click(".dialog .acts .btn:has-text('Close')")
+                check("Negotiation desk: one row per Items group and mill, as the server gives; a step changed is kept (with who and when); Draft gives a mail "
+                      "in GP's voice (Dear team, ... Regards, Gnanaprakash M) and a one-line WhatsApp",
+                      n_desk == len(desk_api["rows"]) and mail.startswith("Dear team,") and mail.rstrip().endswith("Gnanaprakash M") and "Regards" not in wa
+                      and wa.count("\n") <= 1, f"{n_desk} rows against {len(desk_api['rows'])} {mail[:80]!r} {wa[:80]!r}")
+                page.click(".main .tabs .tab:has-text('Mills')")
+                page.wait_for_selector(".calc-grid table tbody tr")
+                n_mills = page.locator(".calc-grid table tbody tr").count()
+                page.click(".main .tabs .tab:has-text('What-if')")
+                page.wait_for_selector(".calc-whatif input[type=range]")
+                page.evaluate("""() => { const s = document.querySelector(".calc-whatif input[aria-label='Yarn rates']"); s.value = '10'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }""")
+                page.wait_for_selector(".calc-whatif .calc-grid tbody tr", timeout=60000)
+                moved = page.locator(".calc-whatif .calc-grid tbody tr").count()
+                check("Mills lists each mill; What-if with yarn +10% works every costed row out again",
+                      n_mills == len(app.api("/api/calculator")["mills"]) and moved >= 3 and not page.errors, f"{n_mills} mills, {moved} rows {page.errors[:3]}")
+                page.context.close()
 
-                page.click(".popup .ptab:has-text('Bulk upload')")
-                page.wait_for_selector(".popup table.list")
-                for code in ("B-1", "B-2"):
-                    page.locator(".popup table.list tr", has_text=code).locator("input[type=checkbox]").check()
-                page.click(".popup .actionbar .btn:has-text('Compare')")
+                # Compare and the pack, on two rows handed over from Right cost
+                ids = [listed["B-1"]["id"], listed["B-2"]["id"]]
+                page = tab("dark")
+                page.add_init_script(f"try {{ sessionStorage.setItem('rp-compare-ids', '{json.dumps(ids)}'); }} catch (e) {{}}")
+                open_at(page, "dashboard?new=compare", ".popup .pgbox > .pg")
                 page.wait_for_selector(".popup .card.hero .big")
                 sides = {}
                 for side in ("a", "b"):
                     label = page.locator(f"#cmp-{side} option:checked").inner_text()
                     sides[label.split(" · ")[0]] = page.locator(".popup .card.hero .big").nth(0 if side == "a" else 1).inner_text()
-                want = {c: f"Rs {listed[c]['should_cost']:,.2f} / m" for c in ("B-1", "B-2")}
-                check("Compare: the two ticked rows are A and B, each at its row's should-cost", sides == want, f"{sides} against {want}")
-
-                page.click(".popup .ptab:has-text('Bulk upload')")
-                page.wait_for_selector(".popup table.list")
-                page.click(".popup .actionbar a:has-text('Negotiation pack')")
+                want = {c_: f"Rs {app.api('/api/cost', listed[c_]['inputs'])['total_per_m']:,.2f} / m" for c_ in ("B-1", "B-2")}
+                check("Compare: the two rows handed over from Right cost are A and B, each costed on today's rates", sides == want, f"{sides} against {want}")
+                page.context.close()
+                page = tab("dark")
+                page.add_init_script(f"try {{ sessionStorage.setItem('rp-pack-ids', '{json.dumps(ids)}'); }} catch (e) {{}}")
+                open_at(page, "dashboard?new=pack", ".popup .pgbox > .pg")
                 page.wait_for_selector(".popup .pack-title")
                 pack_codes = sorted(page.locator(".popup .pack-table tbody td.pack-fab b").all_inner_texts())
-                check("Negotiation pack: made of the two ticked rows", page.locator("#pack-scope option:checked").inner_text() == "Rows ticked on the list (2)"
+                check("Negotiation pack: made of the two rows handed over", page.locator("#pack-scope option:checked").inner_text() == "Rows ticked on the list (2)"
                       and pack_codes == ["B-1", "B-2"] and "negotiation pack" in page.inner_text(".popup .pack-title"), str(pack_codes))
                 page.click(".popup .pack-tools .btn.primary")
                 page.wait_for_function("() => window.__printed === 1")
@@ -2647,16 +2689,91 @@ def main():
                 check("Negotiation pack: Print gives the pack alone on A4 landscape, in light colours on white paper (no dark edge with background graphics "
                       "ticked) while the screen stays dark, then puts the page back",
                       during == [True, True, "dark", THEME["dark"][0], THEME["light"][1]] and landscape and "negotiation pack" in text
-                      and "Back to the list" not in text and "Settings and account" not in text and white(edges) and after == [False, "dark", THEME["dark"][0], THEME["dark"][1]],
+                      and "Back to Right cost" not in text and "Settings and account" not in text and white(edges) and after == [False, "dark", THEME["dark"][0], THEME["dark"][1]],
                       f"{during} {count} pages, paper's corners {edges}, {after}")
-                page.click(".popup a:has-text('Back to the list')")
-                page.wait_for_selector(".popup table.list")
-                check("Negotiation pack: Back to the list", page.get_attribute(".scrim[data-popup]", "data-tab") == "bulk")
+                page.click(".popup a:has-text('Back to Right cost')")
+                page.wait_for_function("() => !document.querySelector('.scrim[data-popup]') && location.hash.startsWith('#rightcost')", timeout=30000)
+                check("Negotiation pack: Back to Right cost closes the popup on Right cost", "new=" not in page.url)
+                open_at(page, "dashboard?new=bulk", None)
+                page.wait_for_selector(".calc-dlg .dialog", timeout=60000)
+                check("The old Bulk upload address opens Right cost's Upload quotes", "#rightcost" in page.url and page.locator(".scrim[data-popup]").count() == 0)
                 page.keyboard.press("Escape")
-                page.wait_for_function("() => !document.querySelector('.scrim[data-popup]')")
-                check("Escape closes the popup and the address follows", "new=" not in page.url)
-                check("No error in the console in Bulk upload, Compare and the pack", not page.errors, str(page.errors[:3]))
+                check("No error in the console in Upload quotes, Compare and the pack", not page.errors, str(page.errors[:3]))
                 page.context.close()
+
+                # a sheet in the mill's own layout: which column is which, then read through them
+                import pandas as pd
+                own = io.BytesIO()
+                pd.DataFrame([["Quote of 3 Dec", None, None, None, None, None, None, None, None],
+                              ["Article", "Rate Rs/m", "Warp Count", "Weft Count", "Ends", "Picks", "Width cm", "Weave", "Mtrs"],
+                              ["OWN-1", 182, 40, 40, 136, 90, 145, "2/1 RHT", 3000]]).to_excel(own, index=False, header=False)
+                own_path = os.path.join(data, "own layout.xlsx")
+                with open(own_path, "wb") as f:
+                    f.write(own.getvalue())
+                for dev in (None, "iPhone 13"):
+                    page = tab("light") if dev is None else device(dev)
+                    open_at(page, "rightcost", None)
+                    page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
+                    page.click(".calc-acts button:has-text('Upload quotes')")
+                    page.set_input_files(".calc-dlg input[type=file]", own_path)
+                    page.fill(".calc-dlg input[aria-label='Mill']", "Own Layout Mills")
+                    page.click(".calc-dlg button:has-text('Check the file')")
+                    page.wait_for_selector(".calc-dlg .calc-map select", timeout=60000)
+                    picks = page.locator(".calc-dlg .calc-map select").count()
+                    guessed = page.input_value(".calc-dlg .calc-map select[aria-label='Fabric code']")
+                    page.select_option(".calc-dlg .calc-map select[aria-label='Yarn dyed or not (YD / NYD)']", "=YD")
+                    wide = page.evaluate(SIDEWAYS, ".calc-dlg .dialog") if dev else [0, ""]
+                    small = page.evaluate("""() => [...document.querySelectorAll('.calc-dlg button, .calc-dlg select, .calc-dlg input')].filter(e => e.offsetParent && e.type !== 'checkbox')
+                        .filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""") if dev else []
+                    page.click(".calc-dlg button:has-text('Check with these columns')")
+                    page.wait_for_selector(".calc-dlg .calc-why:has-text('Read through these columns')", timeout=60000)
+                    read_ok = page.locator(".calc-dlg .calc-table tbody tr, .calc-dlg .calc-crow").count() == 1
+                    check(f"Upload quotes on {dev or 'a computer'}: a sheet in the mill's own layout asks which column is which (the tool's guess chosen), then "
+                          "is read through them" + (": nothing sideways, every control at least 44 px tall" if dev else ""),
+                          picks >= 9 and guessed == "Article" and read_ok and wide[0] <= 1 and not small and not page.errors,
+                          f"{picks} {guessed!r} {read_ok} {wide} small {small[:4]} {page.errors[:3]}")
+                    page.context.close()
+
+                # a phone: the desk as cards, the tiles and actions inside the screen, tap targets of 44 px, text of 12 px or more
+                page = device("iPhone 13")
+                open_at(page, "rightcost", None)
+                page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
+                page.click(".main .tabs .tab:has-text('Negotiation desk')")
+                page.wait_for_selector(".desk-crow", timeout=60000)
+                wide = page.evaluate(SIDEWAYS, ".main")
+                small = page.evaluate("""() => [...document.querySelectorAll('.main .calc-acts .btn, .desk-crow button, .desk-crow select, .desk-crow input, .main .tabs .tab')]
+                    .filter(e => e.offsetParent).filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""")
+                tiny = page.evaluate("""() => [...document.querySelectorAll('.desk-crow *, .calc-tiles *')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+                    .filter(e => parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.textContent.slice(0, 20))""")
+                cards = page.locator(".desk-crow").count()
+                bottom = page.locator(".botnav a, .tabbar a, nav.bottom a").all_inner_texts()
+                check("Negotiation desk on an iPhone 13: one card a row, nothing sideways, every control at least 44 px tall, no text under 12 px",
+                      cards == len(app.api("/api/desk")["rows"]) and wide[0] <= 1 and not small and not tiny and not page.errors,
+                      f"{cards} cards {wide} small {small[:4]} tiny {tiny[:4]} bottom {bottom} {page.errors[:3]}")
+                for tab_name, sel_ in (("Mills", ".crows .calc-crow"), ("What-if", ".calc-whatif input[type=range]")):
+                    page.click(f".main .tabs .tab:has-text('{tab_name}')")
+                    page.wait_for_selector(sel_, timeout=60000)
+                    wide = page.evaluate(SIDEWAYS, ".main")
+                    check(f"{tab_name} on an iPhone 13: drawn, nothing sideways", wide[0] <= 1 and not page.errors, f"{wide} {page.errors[:3]}")
+                page.context.close()
+
+                # Uploads and Plan purchases, a computer and an iPhone 13
+                for dev in (None, "iPhone 13"):
+                    page = tab("light") if dev is None else device(dev)
+                    open_at(page, "uploads", ".main .upl-list, .main .empty, .main .estate")
+                    page.wait_for_selector(".main .upl-list .upl", timeout=60000)
+                    n_up = page.locator(".main .upl-list .upl").count()
+                    terms = page.locator(".main .upl-terms").first.inner_text()
+                    wide = page.evaluate(SIDEWAYS, ".main") if dev else [0, ""]
+                    check(f"Uploads on {dev or 'a computer'}: every upload kept with its terms and its file to download; nothing sideways",
+                          n_up == len(app.api("/api/calculator")["uploads"]) and "freight" in terms.lower() and page.locator(".main .upl button:has-text('Download the file')").count() >= 1
+                          and wide[0] <= 1 and not page.errors, f"{n_up} {terms!r} {wide} {page.errors[:3]}")
+                    open_at(page, "plan", ".main")
+                    page.wait_for_selector(".main .empty, .main .plan-list", timeout=60000)
+                    wide = page.evaluate(SIDEWAYS, ".main") if dev else [0, ""]
+                    check(f"Plan purchases on {dev or 'a computer'}: under Purchases, says what comes there; nothing sideways",
+                          page.locator(".main .tabs .tab.on, .main .title").count() >= 1 and wide[0] <= 1 and not page.errors, f"{wide} {page.errors[:3]}")
+                    page.context.close()
 
             if run_section("2-fabric"):
                 # Right cost, in a fresh tab at its old address: a row opened in Create cost, from its page and its Negotiation tab
@@ -3511,9 +3628,10 @@ def main():
                     seen["apply drafts"] = box.locator(".card-head .btn.primary").count() > 0
                     box = at("dashboard")
                     seen["mark seen"] = box.locator(".alert-head .btn").count() > 0
-                    box = at("dashboard?new=bulk", ".popup .pgbox > .pg")
-                    seen["list upload"] = box.locator("#bulk-file").count() > 0
-                    seen["list remove"] = box.locator(".actionbar .btn.danger").count() > 0
+                    box = at("rightcost", ".main .calc-acts")
+                    seen["list upload"] = box.locator("button:has-text('Upload quotes')").count() > 0          # part F2: Right cost's Upload quotes
+                    box = at("uploads", ".main .calc-acts")
+                    seen["clear uploads"] = box.locator("button:has-text('Clear all')").count() > 0            # an admin's only (fixed)
                     box = at("dashboard?new=cost", ".popup .pgbox > .pg")
                     page.click(".popup button:has-text('Load the example')")
                     page.wait_for_selector(".popup .hero .big")
@@ -3564,16 +3682,17 @@ def main():
                         if addr == "dashboard":
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
-                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "forecast", "budget", "cost", "bulk", "compare", "pack"] if may(a)}
+                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "forecast", "budget", "cost", "compare", "pack"] if may(a)}
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                     page.context.close()
                     return wrong + page.refused + page.errors
 
-                want = {"Viewer": set(), "Buyer": {"mark seen", "list upload", "list remove", "add to list", "cost sheet upload"}}
-                want["Rates editor"] = want["Admin"] = {"edit rates", "bring in prices", "dated rate entry", "rate tables edit", "add cotton", "cost sheet upload",
-                                                        "apply drafts", "mark seen", "list upload", "list remove", "add to list", "intake page",
-                                                        "merge groups", "purchase upload", "library upload", "order types", "exchange rate entry"}
+                want = {"Viewer": set(), "Buyer": {"mark seen", "list upload", "add to list", "cost sheet upload"}}
+                want["Rates editor"] = {"edit rates", "bring in prices", "dated rate entry", "rate tables edit", "add cotton", "cost sheet upload",
+                                        "apply drafts", "mark seen", "list upload", "add to list", "intake page",
+                                        "merge groups", "purchase upload", "library upload", "order types", "exchange rate entry"}
+                want["Admin"] = want["Rates editor"] | {"clear uploads"}            # part F2: Clear is an admin's only
                 for who, role in people:
                     seen, refused = offered(who)
                     got = {k for k, v in seen.items() if v}
@@ -3586,7 +3705,7 @@ def main():
                 # someone signed in but never added (permissions on): at a popup screen's address no popup opens over the page that
                 # says so, nothing is asked of the server that it refuses, and the address keeps no popup
                 page = person("stranger@example.com")
-                page.goto(f"{app.base}/?at={time.time()}#dashboard?new=bulk")
+                page.goto(f"{app.base}/?at={time.time()}#dashboard?new=compare")
                 page.wait_for_function("() => /not been given access/.test((document.querySelector('.main .ua-nopage') || {}).textContent || '')", timeout=60000)
                 page.wait_for_timeout(1500)
                 check("Someone not let in, at the address of a New cost screen, gets no popup: only the page that says they have no access, nothing refused asked, no popup in the address",

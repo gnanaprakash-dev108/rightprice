@@ -18,11 +18,14 @@ window.RP_BLOCKS = (() => {
     forecast: "FE-Forecast", budget: "FE-Forecast",
     "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases", groups: "FE-Purchases", group: "FE-Purchases", samples: "FE-Purchases",
     "fab-library": "FE-FabLibrary", users: "FE-Users",
+    uploads: "FE-Calculator", plan: "FE-NegoDesk",
   };
   // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address
   const SUPPLIERS_TAB = "FE-Suppliers";
+  // Right cost's Calculator tabs (part F2): the Negotiation desk, the mills and what-if, on the list's own address
+  const CALC_TABS = { desk: "FE-NegoDesk", mills: "FE-Calculator", whatif: "FE-Calculator" };
   // the tabs of the New cost popup
-  const POPUP = { cost: "FE-CreateCost", bulk: "FE-Bulk", compare: "FE-Compare", pack: "FE-Pack" };
+  const POPUP = { cost: "FE-CreateCost", compare: "FE-Compare", pack: "FE-Pack" };
   // the big panels drawn over a page, and the block that draws each
   const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"]];
 
@@ -34,6 +37,7 @@ window.RP_BLOCKS = (() => {
   function pageBlock() {
     const id = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
     if (id === "rightcost" && typeof state !== "undefined" && state && state.tab === "suppliers") return SUPPLIERS_TAB;
+    if (id === "rightcost" && typeof state !== "undefined" && state && CALC_TABS[state.tab]) return CALC_TABS[state.tab];
     return PAGES[id] || "FE-Dashboard";          // an address the shell does not know opens the Dashboard
   }
   const tag = (name, cls) => { const s = document.createElement("span"); s.className = "rp-block " + cls; s.dataset.block = name; s.textContent = name;
