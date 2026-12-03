@@ -52,13 +52,13 @@ each block's Check tags line.
 - Front end: [FE-Shell](#fe-shell), [FE-Kit](#fe-kit), [FE-Dashboard](#fe-dashboard), [FE-RightCost-List](#fe-rightcost-list),
   [FE-Suppliers](#fe-suppliers), [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-Bulk](#fe-bulk),
   [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Prices](#fe-prices), [FE-Forecast](#fe-forecast),
-  [FE-Purchases](#fe-purchases), [FE-FabLibrary](#fe-fablibrary), [FE-Users](#fe-users)
+  [FE-Purchases](#fe-purchases), [FE-FabLibrary](#fe-fablibrary), [FE-Users](#fe-users), [FE-Admin](#fe-admin)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
-  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant)
+  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform)
 - Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
-  [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings)
+  [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings), [DB-Platform](#db-platform)
 - Outside the app: [TOOLS](#tools), [CHECKS](#checks), [DEPLOY](#deploy), [DOCS](#docs), [DATA](#data)
 - [Pages and their blocks](#pages-and-their-blocks), [Tables and their blocks](#tables-and-their-blocks),
   [Changes from the proposal](#changes-from-the-proposal), [Files not placed](#files-not-placed)
@@ -377,7 +377,25 @@ purchases; a new list uploaded.
 
 **Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
 
-**Check tags:** check_server: rightcost, access; check_browser: 1, 3
+**Check tags:** check_server: rightcost, access; check_browser: 1, 3, admin
+
+### FE-Admin
+
+**Purpose:** part F0's pages for admins, under Settings and account: Change record (every admin change), Error log (server
+errors and failed background jobs), Feature switches (switch a part on or off without a deploy) and Database health.
+
+**Files:**
+- `web/pages/admin.js`
+
+**Requests:** calls `GET /api/admin/audit`, `GET /api/admin/errors`, `GET /api/admin/flags`, `POST /api/admin/flags`, `GET /api/health/deep`.
+
+**Tables:** none.
+
+**Depends on:** FE-Shell (the account menu's entries: `web/access.js`), FE-Kit, BE-Platform.
+
+**Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
+
+**Check tags:** check_server: foundation; check_browser: admin
 
 ---
 
@@ -401,7 +419,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, smoke_gets, access; check_browser: 2-classic
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, smoke_gets, access; check_browser: 2-classic
 
 ### BE-Engine
 
@@ -449,7 +467,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, assistant; check_browser: 2-prices
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, foundation, assistant; check_browser: 2-prices
 
 ### BE-RightCost
 
@@ -553,7 +571,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, foundation, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
 
 ### BE-FabGroups
 
@@ -648,7 +666,7 @@ merges.
 
 **Checks:** check_server package_d_checks, package_b_checks ("the thresholds are settings"); check_browser package_d.
 
-**Check tags:** check_server: package_b_before, package_d, package_b_after, brain, assistant; check_browser: 2-packageb, package_d
+**Check tags:** check_server: package_b_before, package_d, package_b_after, brain, foundation, assistant; check_browser: 2-packageb, package_d
 
 ### BE-Assistant
 
@@ -666,7 +684,27 @@ laptop.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
 
-**Check tags:** check_server: mcp, package_d, access, assistant
+**Check tags:** check_server: mcp, package_d, foundation, access, assistant
+
+### BE-Platform
+
+**Purpose:** part F0, the foundation (3 Dec 2026): the layers round every request (request id and a JSON log line,
+security headers, size and rate limits), the change record (one audit log), feature switches, the error log, the
+database's own rules checked in the background, the deep health check, optional Application Insights, and the AI
+assistant's tools for them. Kept apart from the business rules; `server.py` calls `foundation.install(app)` once.
+
+**Files:**
+- `foundation/` (`__init__.py`, `web.py`, `audit.py`, `flags.py`, `errors.py`, `integrity.py`, `health.py`, `telemetry.py`, `context.py`, `mcp_tools.py`)
+
+**Requests:** serves `GET /api/admin/audit`, `GET /api/admin/errors`, `GET /api/admin/flags`, `POST /api/admin/flags`, `GET /api/flags`, `GET /api/health/deep`; the MCP tools `recent_errors`, `change_record`, `deep_health`, `feature_switches`, `set_feature_switch` (registered by `mcp_server.py`). Its addresses' permissions are added to rules/access.py ROUTES by `foundation.web.install`.
+
+**Tables:** DB-Platform's; writes audit_log rows for DB-Settings (settings), DB-Rates (freight), DB-Purchases (order types, the deletion), DB-Users.
+
+**Depends on:** DB-Platform, DB-Store, BE-Access (who is asking), BE-Assistant (`tool`), BE-Purchases (the brain's status).
+
+**Checks:** check_server foundation part ("F0:"), checks/foundation_checks.py; check_browser admin.
+
+**Check tags:** check_server: foundation; check_browser: admin
 
 ---
 
@@ -792,13 +830,13 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 - `db/003_users_and_roles.sql`
 - `data_users.py`
 
-**Tables:** app_user, role_permission, audit_log.
+**Tables:** app_user, role_permission, audit_log (made the one record of admin changes by DB-Platform's db/031).
 
 **Depends on:** DB-Store.
 
 **Checks:** check_server access part.
 
-**Check tags:** check_server: access, move, layer; a change here runs every check
+**Check tags:** check_server: foundation, access, move, layer; a change here runs every check
 
 ### DB-Settings
 
@@ -813,7 +851,26 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 
 **Checks:** check_server package_d_checks, package_b_checks.
 
-**Check tags:** check_server: package_b_before, package_d, brain, move, layer; a change here runs every check
+**Check tags:** check_server: package_b_before, package_d, brain, foundation, move, layer; a change here runs every check
+
+### DB-Platform
+
+**Purpose:** part F0's tables and the database's own rules: the rules the code already keeps written into the database
+(references, statuses, positive rates, ISO dates; added NOT VALID, checked on the stored rows in the background), the
+indexes for ten years of purchase lines, the change record made generic, feature switches, the error log.
+
+**Files:**
+- `db/030_integrity.sql` (the rules and indexes, on tables of DB-Purchases, DB-Library, DB-Rates, DB-Forecast, DB-Users)
+- `db/031_audit_flags_errors.sql` (audit_log made generic; feature_flag; error_log)
+- `data_foundation.py`
+
+**Tables:** feature_flag, error_log; audit_log's generic columns (entity, entity_id, before, after).
+
+**Depends on:** DB-Store, DB-Users (audit_log).
+
+**Checks:** check_server foundation part; layer and move parts (the tables applied once, copied in and out).
+
+**Check tags:** check_server: foundation, move, layer; a change here runs every check
 
 ---
 
@@ -848,6 +905,9 @@ git history.)
 - `check_browser.py`
 - `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
+- `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
+- `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
+- `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
 - `.claude/skills/elephant-goldfish/SKILL.md` (the cold review, rule 7)
@@ -862,6 +922,7 @@ git history.)
 - `.github/workflows/main_rightprice.yml`
 - `startup.sh`
 - `requirements.txt`
+- `requirements-monitoring.txt` (optional: Azure Application Insights, part F0; not installed unless added to the deploy)
 - `Start RightPrice.bat`
 - `docs/AZURE_DEPLOY.md`
 - `.gitattributes`
@@ -883,6 +944,7 @@ git history.)
 - `docs/INPUT_FILES.md`
 - `docs/Mill_Rate_Card.md`
 - `docs/QUESTIONS_FOR_GP.md`
+- `docs/adr/` (the decisions, one short record each: why it is so, part F0)
 
 **Check tags:** none of its own (a change here runs the smoke test)
 
@@ -933,6 +995,10 @@ holds the same list).
 | `#group/<a Fab group>` | a Fab group's page | FE-Purchases |
 | `#fab-library` | Fab library | FE-FabLibrary |
 | `#users` | Users and roles | FE-Users |
+| `#audit` | Settings and account > Change record | FE-Admin |
+| `#errors` | Settings and account > Error log | FE-Admin |
+| `#switches` | Settings and account > Feature switches | FE-Admin |
+| `#health` | Settings and account > Database health | FE-Admin |
 | `?new=cost` (popup) | New cost > Create cost | FE-CreateCost |
 | `?new=bulk` (popup) | New cost > Bulk upload | FE-Bulk |
 | `?new=compare` (popup) | New cost > Compare | FE-Compare |
@@ -959,6 +1025,8 @@ holds the same list).
 | `db/012_purge_backup.sql` | purge_backup (DB-Purchases) |
 | `db/013_freight_rates.sql` | freight_rate, supplier_location (DB-Rates); purchase_line.plant (DB-Purchases) |
 | `db/014_plants_read.sql` | upload.plants_read (DB-Purchases) |
+| `db/030_integrity.sql` | no table: rules (f0_...) and indexes on DB-Purchases', DB-Library's, DB-Rates', DB-Forecast's and DB-Users' tables (DB-Platform) |
+| `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
 
 ## Changes from the proposal
 

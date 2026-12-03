@@ -19,6 +19,7 @@ UNIQUE = [
 ]
 _state = {"ran_at": None, "validated": [], "added": [], "problems": [], "running": False}
 _lock = threading.Lock()
+_run_lock = threading.Lock()        # one check at a time; a second caller waits for it, then finds what is left
 
 
 def _connect():
@@ -43,9 +44,12 @@ def pending(conn=None):
 
 def run():
     """Validate what is pending and add the unique rules. Returns the state (what was done, what the data breaks)."""
+    with _run_lock:
+        return _run()
+
+
+def _run():
     with _lock:
-        if _state["running"]:
-            return dict(_state)
         _state["running"] = True
     validated, added, problems = [], [], []
     try:

@@ -83,14 +83,15 @@ CHECK_TAGS = {
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
     "brain": ["BE-Purchases", "DB-Purchases", "DB-RightCost", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "BE-FabGroups", "BE-Settings",
               "BE-FabLibrary", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "FE-Dashboard", "DB-Settings"],
+    "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
     "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Bulk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings"],
-    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings"],
-    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings"],
+    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Platform"],
+    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Platform"],
 }
 # the parts whose data another part's checks rest on: run with it whenever it runs
 CHECK_NEEDS = {
@@ -98,6 +99,7 @@ CHECK_NEEDS = {
     "dated": ["list", "stage2"],    # the row the list's checks leave (the RightPrice template's); the made-up purchases stage 2 loads
     "period": ["stage2"], "library": ["stage2"], "every_line": ["stage2"], "every_line_extra": ["stage2"], "upgrade": ["stage2"],
     "package_d": ["stage2"], "package_b_after": ["stage2"], "brain": ["stage2"], "brief": ["stage2"],
+    "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
@@ -108,6 +110,7 @@ if STORE:
     os.environ.pop("ANTHROPIC_API_KEY", None)
     os.environ.pop("DATABASE_URL", None)
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
+    os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
     # everything runs on a copy of the rate master in a temporary folder, so the edits it tries never touch
     # data/Rate_Master.xlsx
     if not os.environ.get("RIGHTPRICE_DATA"):
@@ -851,6 +854,11 @@ def main():
         if TAGS.unit("brain"):
             brain_checks(c, check)          # part F1 (GP, 1 Dec 2026): every purchase costed, the series kept, the deletion, freight, F0001
             lap = _lap("brain_checks", lap)
+        if TAGS.unit("foundation"):     # part F0 (3 Dec 2026): the database's rules, change record, switches, error log, health, layers
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import foundation_checks
+            foundation_checks.run(c, check, server)
+            lap = _lap("foundation_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)

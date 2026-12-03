@@ -18,7 +18,8 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "
   "fab-library": "page:fab_library",                                                           // the Fab library: web/library.js
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
-  "cost-checks": "do:edit_rates" };                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  "cost-checks": "do:edit_rates",
+  audit: "page:users", errors: "page:users", switches: "page:users", health: "page:users" };   // part F0: web/pages/admin.js                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", bulk: "page:list", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Bulk upload": "bulk", "Negotiation pack": "pack" };
 
@@ -93,6 +94,9 @@ function profileExtras() {
   const me = RPA.me; if (!me) return [];
   return [me.permissions_on && me.role ? h("div", { class: "note" }, "Role: " + me.role + (me.from_setting ? " (from the app setting)" : "")) : null,
     can("page:users") ? h("button", { type: "button", class: "lnk", onclick: () => go("#users") }, "Users and roles") : null,
+    // part F0 (web/pages/admin.js): the change record, the error log, the feature switches, the database's health
+    ...(can("page:users") ? [["Change record", "#audit"], ["Error log", "#errors"], ["Feature switches", "#switches"], ["Database health", "#health"]]
+      .map(([t, a]) => h("button", { type: "button", class: "lnk", onclick: () => go(a) }, t)) : []),
     // admins: "Show block names" (web/pages/blocks.js, docs/BLOCKS.md)
     window.RP_BLOCKS ? RP_BLOCKS.menuEntry(() => openFly("profile", null, false, true)) : null];
 }
