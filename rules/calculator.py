@@ -1,0 +1,871 @@
+"""The Calculator (part F2, GP's decisions of 3 Dec 2026): Right cost is the bulk-upload calculator.
+
+A mill's quote or item sheet (the mill's own price sheet as it comes, or the RightPrice template) is first checked ("Check
+the file": the columns it needs, and each row: costed, not costed and why, or left out and why) and only then kept. It is
+kept on the server, in the database, until an admin clears it (Clear removes its rows for good: nothing else does). Its
+rows are the fabric list's (the quote table, so the negotiation pack, the alerts and Create cost read them as before); the
+old Bulk upload page and the saved fabric list are retired into this page, and the list's rows from before F2 are given an
+upload once, at the first start (migrate()).
+
+Each row is costed by the brain (rules/brain.py quote_costings: a fabric code the brain holds is shown with the brain's own
+costing, the same figures as its purchase's row; any other with the brain's costing function on today's rates: no second
+costing path). A should-cost the brain marks "Not reliable (data conflict)" is never shown, in any table, draft or Excel.
+
+Quote terms (GP): quotes are delivered prices, freight included, GST excluded. Every quote is put on that footing:
+    quote, delivered, ex-GST = the price as written / (1 + GST%) where the sheet's prices include GST
+                               + the freight a metre where the sheet's prices exclude freight
+    should-cost, delivered = should-cost + the freight a metre (when the lane has a rate)
+    gap = quote, delivered - should-cost, delivered
+The freight a metre is the lane's rate a kilo (Prices > Freight rates: the mill to the receiving plant) times the cloth's kilos
+a metre (GSM x finished width in metres / 1000). With no rate for the lane: "Freight not set: the difference includes
+freight". The terms are ticked per upload, and every row says how its quote was put on that footing.
+
+Each row is placed in an Items group: the brain's Fab groups (rules/fab_groups.py, F0001 ...). A code the purchase history
+holds is in its own group; any other is placed by its construction with the same nine fields, tidied the same way
+(fab_groups.signature_of): in the group with that construction where there is one, else in a new group numbered by the same
+sequence (never handed out twice). The Negotiation desk (rules/desk.py) keeps one row per Items group and mill."""
+import datetime as dt
+import hashlib
+import io
+import json
+import statistics
+
+import pandas as pd
+
+import data_calculator as dc
+import data_purchases as dp
+import masters
+import mill_sheet
+import store
+from rules import common, mills
+
+TERMS_DEFAULT = {"freight_included": True, "gst_included": False, "gst_pct": 5.0}
+GST_RANGE = (0.0, 28.0)
+MOVED_KIND = "fabric list before F2"
+ONE_AT_A_TIME = "Added from Create cost"
+PRICE_LIMITS = (1.0, 50000.0)            # a price a metre (as the tracker's)
+WHATIF_LIMITS = {"yarn": (-25.0, 40.0), "conv": (-20.0, 30.0)}      # the iFactory blueprint's sliders
+NOT_RELIABLE = "Not reliable (data conflict)"
+TEMPLATE_EXTRA = [("Order quantity (m)", "The metres the quote is for (the Rs at stake is the gap times these)"),
+                  ("Receiving plant", "The plant the cloth goes to (its freight lane: Prices > Freight rates); blank: the upload's plant")]
+
+
+def _now():
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def _blank(v):
+    return mill_sheet._blank(v)
+
+
+# ------------------------------------------------------------------ the terms of an upload
+def terms_of(payload):
+    """The terms ticked on an upload: {freight_included, gst_included, gst_pct}. Refused when the GST rate is not one."""
+    p = payload or {}
+    yes = lambda v, d: d if v is None or v == "" else str(v).strip().lower() in ("1", "true", "yes", "on")
+    t = {"freight_included": yes(p.get("freight_included"), True), "gst_included": yes(p.get("gst_included"), False)}
+    try:
+        g = float(p.get("gst_pct") if p.get("gst_pct") not in (None, "") else TERMS_DEFAULT["gst_pct"])
+    except (TypeError, ValueError):
+        raise common.Refused(400, "The GST rate is not a number: type it in per cent (5 for 5%)")
+    if not GST_RANGE[0] <= g <= GST_RANGE[1]:
+        raise common.Refused(400, f"The GST rate is {g:g}%: it is between {GST_RANGE[0]:g}% and {GST_RANGE[1]:g}%")
+    t["gst_pct"] = g
+    return t
+
+
+def terms_words(t):
+    """How an upload's prices were written, in a buyer's words."""
+    f = "freight included" if t.get("freight_included", True) else "freight excluded"
+    g = f"GST of {t.get('gst_pct', 5):g}% included" if t.get("gst_included") else "GST excluded"
+    usual = t.get("freight_included", True) and not t.get("gst_included")
+    return f"Prices as written: {f}, {g}" + (" (the usual terms)" if usual else "")
+
+
+# ------------------------------------------------------------------ freight: the lane of a quote
+def lane_rate(supplier, plant):
+    """(the freight a kilo of the lane from this mill to this plant, how it was found) or (None, why not). With no plant:
+    the mill's one lane, where its rates are all to one plant."""
+    from rules import freight
+    h = freight.held()
+    by = h[0]
+    day = dt.date.today().isoformat()
+    plant = str(plant or "").strip()
+    if plant:
+        r = freight.rate_for(supplier, plant, day, h)
+        if r is not None:
+            return float(r["rs_per_kg"]), f"the lane's rate ({r['how']}) to plant {plant}"
+    group = mills.mill_key(freight.split_supplier(supplier)[1] if supplier else "")
+    if not group:
+        return None, "no mill named"
+    to = {}
+    for rows in by.values():
+        mine = [x for x in rows if x.get("mill_group") == group and (not plant or x["plant"] == plant)]
+        if mine:
+            r = freight._in_force(mine, day)
+            to.setdefault(r["plant"], []).append(float(r["rs_per_kg"]))
+    if not to:
+        return None, f"no freight rate for {supplier}" + (f" to plant {plant}" if plant else "")
+    if len(to) > 1:
+        return None, f"{supplier} has freight lanes to {len(to)} plants: name the receiving plant on the upload"
+    p, rates = next(iter(to.items()))
+    rate = round(statistics.median(rates), 4)
+    return rate, (f"the lane's rate to plant {p}" if len(rates) == 1 else f"the median of the mill's {len(rates)} factory lanes to plant {p}")
+
+
+# ------------------------------------------------------------------ the Items group: the brain's Fab groups
+def _spec_of_choices(sel, m):
+    """A PLM-like specification from a row's costing choices, so fab_groups.signature_of reads it as it reads the PLM's: the
+    nine fields of a Fab group."""
+    counts = dict(zip(m["Yarn_Rates"]["Yarn key"], m["Yarn_Rates"]["Count"]))
+    count = lambda k: counts.get(sel.get(k)) or sel.get(k.replace("yarn", "count")) or ""
+    return {"article_productgroup_name": "Woven", "cust_blend_name": str(sel.get("Content") or "100% cotton"),
+            "cust_dyemethod_name": str(sel.get("Route") or ""), "cust_weavetype_name": str(sel.get("Weave") or ""),
+            "cust_warpcount": str(count("Warp yarn")), "cust_weftcount": str(count("Weft yarn")),
+            "cust_epi": str(sel.get("EPI") or ""), "cust_ppi": str(sel.get("PPI") or ""),
+            "cust_finishedwidth": str(sel.get("Finished width (in)") or ""), "cust_finishedwidth_uom": "in",
+            "cust_finish_name": str(sel.get("Finish") or "")}
+
+
+def _loose(f):
+    """The fields that must agree for a looser match (weave by its group, finish not at all): a mill writes those its own way."""
+    import grouping
+    return (str(f["content"]).lower(), str(f["route"]).lower(), str(f["warp"]).lower(), str(f["weft"]).lower(),
+            float(f["epi"]), float(f["ppi"]), grouping.weave_group(f["weave"]) or str(f["weave"]).lower())
+
+
+def place(items, m=None, who=""):
+    """Each row's Items group: {key: (group code shown, how in words)} for items {key: (fabric code, costing choices)}.
+    In order: the code's own group in the purchase history; else its construction (the Fab library's specification of the
+    code, else the row's costing choices) matched to a group as the brain matches (the nine fields, widths within half an
+    inch); else, the weave read by its group and the finish left aside, the one group that matches; else a new group, by
+    the same numbering."""
+    from rules import fab_groups, fab_library
+    m = m if m is not None else common.get_masters()
+    out, todo = {}, {}
+    by_code = fab_groups.by_code()
+    codes = {str(c or "").strip() for c, _ in items.values() if c}
+    try:
+        specs = fab_library.specs_for(sorted(codes - set(by_code))) or {}
+    except Exception:
+        specs = {}
+    for key, (code, sel) in items.items():
+        code = str(code or "").strip()
+        g = by_code.get(code) if code else None
+        if g and g.get("code"):
+            out[key] = (g["code"], f"its own Fab group in the purchase history ({code} was bought)")
+            continue
+        spec, whose = (specs.get(code), "the Fab library's specification of " + code) if code in specs else (None, None)
+        fields = None
+        if spec:
+            fields, sig, why = fab_groups.signature_of(spec)
+        if fields is None and sel:
+            spec, whose = _spec_of_choices(sel, m), "the construction on the sheet"
+            fields, sig, why = fab_groups.signature_of(spec)
+        if fields is None:
+            out[key] = (None, "not grouped: " + (why if sel or spec else "no construction") if (sel or spec) else "not grouped: no construction")
+            continue
+        todo[key] = (fields, sig, whose)
+    if not todo:
+        return out
+    with store.get().tx() as c:
+        groups = dp.groups(c)
+    live = {gid: g for gid, g in groups.items() if g["merged_into"] is None}
+    rest = lambda sig: fab_groups._rest(sig)
+    by_rest, by_loose = {}, {}
+    for gid, g in live.items():
+        by_rest.setdefault(rest(g["signature"]), []).append(g)
+        try:
+            by_loose.setdefault(_loose(g), []).append(g)
+        except (TypeError, ValueError):
+            pass
+    within = lambda w, g: g["width_in"] - fab_groups.WIDTH_TOLERANCE - 1e-9 <= w <= (g["width_to"] or g["width_in"]) + fab_groups.WIDTH_TOLERANCE + 1e-9
+    fresh = {}
+    for key, (fields, sig, whose) in todo.items():
+        w = fields["width_in"]
+        hit = [g for g in by_rest.get(rest(sig), []) if within(w, g)]
+        if hit:
+            out[key] = (sorted(hit, key=lambda g: g["code"])[0]["code"], f"its construction ({whose}) is this group's")
+            continue
+        loose = [g for g in by_loose.get(_loose(fields), []) if within(w, g)]
+        if len(loose) == 1:
+            out[key] = (loose[0]["code"], f"its construction ({whose}) matches this group's, the weave by its group and the finish left aside")
+            continue
+        fresh.setdefault(sig, []).append((key, fields, whose))
+    if fresh:
+        made = _new_groups({sig: v[0][1] for sig, v in fresh.items()})
+        for sig, rows in fresh.items():
+            for key, _, whose in rows:
+                out[key] = (made[sig], f"a new construction ({whose}): a new Items group")
+    return out
+
+
+def _new_groups(fields_by_sig):
+    """New Fab groups for these constructions (none of the purchase history's): numbered after the highest number ever handed
+    out, in one transaction under the purchase history's lock (no number twice). {signature: code shown}."""
+    from rules import fab_groups
+    with store.get().tx(write=dc.GROUPS) as c:
+        have = dp.group_ids_by_signature(c, list(fields_by_sig))
+        groups = dp.groups(c)
+        n = dp.last_group_number(c)
+        rows = []
+        for sig in sorted(fields_by_sig):
+            if sig in have:
+                continue
+            n += 1
+            f = dict(fields_by_sig[sig], width_to=fields_by_sig[sig]["width_in"])
+            rows.append((f"Fab-{n:04d}", fab_groups.name_of(f), f, sig))
+        if rows:
+            dp.add_groups(c, rows, _now(), None)
+        ids = dp.group_ids_by_signature(c, list(fields_by_sig))
+        groups = dp.groups(c)
+    return {sig: groups[gid]["code"] for sig, gid in ids.items()}
+
+
+def group_names(codes):
+    """{group code shown: its name} for these codes (merged ones: the group they went into)."""
+    from rules import fab_groups
+    if not codes:
+        return {}
+    with store.get().tx() as c:
+        groups = dp.groups(c)
+    by = {g["code"]: gid for gid, g in groups.items()}
+    out = {}
+    for code in codes:
+        gid = by.get(code)
+        if gid is not None:
+            f = fab_groups.final(groups, gid)
+            out[code] = {"code": groups[f]["code"], "name": groups[f]["name"]}
+    return out
+
+
+# ------------------------------------------------------------------ reading a sheet
+def _plant_of(r):
+    for k in ("Receiving plant", "Plant", "Delivery plant"):
+        v = r.get(k)
+        if not _blank(v):
+            return str(v).strip()
+    return ""
+
+
+def read_book(filename, data, m):
+    """(kind, rows) of a mill sheet or the RightPrice template, or a Refused saying what the file lacks. Each row: {n (its row
+    in Excel), sel (costing choices), mill (the mill's own columns, a mill sheet's), problems (why it cannot be costed),
+    notes, plant}."""
+    try:
+        book = pd.read_excel(io.BytesIO(data), sheet_name=None)
+    except Exception:
+        raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
+    for name, df in book.items():
+        df = df.rename(columns=lambda c: str(c).strip())
+        if mill_sheet.is_mill_sheet(df):
+            rows = []
+            for i, r in df.iterrows():
+                r = r.to_dict()
+                if all(_blank(v) for v in r.values()) or all(_blank(r.get(c)) for c in ("Fab Code", "EPI", "PPI", "Warp")):
+                    continue
+                sel, problems, notes = mill_sheet.to_inputs(r, m)
+                rows.append({"n": int(i) + 2, "sel": sel, "mill": mill_sheet.clean_row(r), "problems": problems, "notes": notes, "plant": _plant_of(r)})
+            return "mill sheet", rows, name
+        if {"Fabric code", "Route", "EPI", "PPI"} <= set(df.columns):
+            rows = []
+            for i, r in df.iterrows():
+                r = r.to_dict()
+                if all(_blank(v) for v in r.values()):
+                    continue
+                plant = _plant_of(r)
+                sel = {k: v for k, v in r.items() if not _blank(v) and k not in ("Receiving plant", "Plant", "Delivery plant")}
+                rows.append({"n": int(i) + 2, "sel": sel, "mill": None, "problems": [], "notes": [], "plant": plant})
+            return "RightPrice template", rows, name
+    have = sorted({str(c).strip() for df in book.values() for c in df.columns if not str(c).startswith("Unnamed")})[:12]
+    raise common.Refused(400, "No sheet in this file has the headings of the RightPrice template (Fabric code, Route, EPI, PPI) or of a mill "
+                             "price sheet (Fab Code, Base Price, EPI, PPI)" + (f". Its headings: {', '.join(have)}" if have else ""))
+
+
+def _num(v):
+    n = mill_sheet._num(v)
+    return None if n is None else float(n)
+
+
+def _check_rows(rows, m, known):
+    """Each row's messages and what becomes of it: "kept" (costed), "not costed" (kept, with why), "left out" (an error: it
+    is not kept), "already" (the same row is kept from an earlier upload). known: the rows held already (their Mill or
+    Inputs text)."""
+    from rules import fabric_list
+    seen = {}
+    for r in rows:
+        sel, msgs = r["sel"], []
+        r["code"] = str(sel.get("Fabric code") or (r["mill"] or {}).get("Fab Code") or "").strip()
+        r["supplier"] = str(sel.get("Supplier") or "").strip()
+        raw_price = sel.get("Quoted price (Rs/m)")
+        price = _num(raw_price) if not _blank(raw_price) else None
+        errors = []
+        if not _blank(raw_price) and price is None:
+            errors.append(f"the price '{raw_price}' is not a number")
+        elif price is not None and not PRICE_LIMITS[0] <= price <= PRICE_LIMITS[1]:
+            errors.append(f"the price Rs {price:g} a metre is not between Rs {PRICE_LIMITS[0]:g} and Rs {PRICE_LIMITS[1]:,.0f}: check it is per metre")
+        qty_raw = sel.get("Order quantity (m)") if r["mill"] is None else (r["mill"] or {}).get("Total order qnty")
+        qty = _num(qty_raw) if not _blank(qty_raw) else None
+        if not _blank(qty_raw) and qty is None:
+            errors.append(f"the metres '{qty_raw}' are not a number")
+        elif qty is not None and qty < 0:
+            errors.append(f"the metres ({qty:g}) are below zero")
+        if not r["code"] and not r["mill"]:
+            errors.append("no fabric code")
+        if r["mill"] is None and not errors and not r["problems"]:
+            try:
+                fabric_list.costing.cost_or_400(sel, m)
+            except common.Refused as e:
+                r["problems"].append(str(e.detail if hasattr(e, "detail") else e))
+        if price is None and not errors:
+            msgs.append("no price: costed, with nothing to compare it with")
+        if qty is None and not errors:
+            msgs.append("no metres: the gap is shown a metre only, with no Rs at stake")
+        r["price"], r["metres"] = price, qty
+        text = json.dumps(mill_sheet.clean_row(r["mill"]) if r["mill"] else None, sort_keys=True, default=str) if r["mill"] else None
+        r["_key"] = text or json.dumps({k: (v if isinstance(v, str) else common.clean(v)) for k, v in sel.items()}, sort_keys=True, default=str)
+        if errors:
+            r["status"], r["messages"] = "left out", errors + msgs
+        elif r["_key"] in seen:
+            r["status"], r["messages"] = "left out", [f"the same as row {seen[r['_key']]} of this sheet"]
+        elif (r["mill"] is not None and json.dumps(r["mill"]) in known) or (r["mill"] is None and json.dumps(_list_sel(sel)) in known):
+            r["status"], r["messages"] = "already", ["kept already from an earlier upload: not added twice"]
+        elif r["problems"]:
+            r["status"], r["messages"] = "not costed", ["kept, not costed: " + "; ".join(r["problems"])] + r["notes"] + msgs
+        else:
+            r["status"], r["messages"] = "kept", r["notes"] + msgs
+        seen.setdefault(r["_key"], r["n"])
+    return rows
+
+
+def _list_sel(sel):
+    """A choice set as the fabric list writes it (fabric_list._list_row), to tell a row kept already."""
+    return {k: (v if isinstance(v, str) else common.clean(v)) for k, v in sel.items() if v not in ("", None)}
+
+
+def _known():
+    log = common.read_log()
+    have = set()
+    for col in ("Mill", "Inputs"):
+        if col in log.columns:
+            have |= {str(v) for v in log[col].dropna()}
+    return have
+
+
+def check(filename, data, payload=None):
+    """Check the file (nothing is kept): its kind, each row with what becomes of it and why, the counts, and whether it can be
+    kept. payload: the terms ticked, the mill and the receiving plant."""
+    m = common.get_masters()
+    t = terms_of(payload)
+    kind, rows, sheet = read_book(filename, data, m)
+    if not rows:
+        raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    rows = _check_rows(rows, m, _known())
+    mill = str((payload or {}).get("mill") or "").strip()
+    counts = {k: sum(1 for r in rows if r["status"] == k) for k in ("kept", "not costed", "left out", "already")}
+    no_mill = sum(1 for r in rows if r["status"] in ("kept", "not costed") and not r["supplier"] and not mill)
+    return {"kind": kind, "sheet": sheet, "filename": filename, "terms": t, "terms_words": terms_words(t), "mill": mill,
+            "plant": str((payload or {}).get("plant") or "").strip(), "sha256": hashlib.sha256(data).hexdigest(),
+            "counts": counts, "no_mill": no_mill, "can_keep": counts["kept"] + counts["not costed"] > 0,
+            "rows": [{"n": r["n"], "code": r["code"] or "(no code)", "supplier": r["supplier"] or mill, "price": r["price"], "metres": r["metres"],
+                      "plant": r["plant"], "status": r["status"], "messages": r["messages"]} for r in rows]}
+
+
+@common.one_at_a_time
+def accept(filename, data, payload=None, who=""):
+    """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
+    kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
+    from rules import alerts, desk, fabric_list
+    m = common.get_masters()
+    t = terms_of(payload)
+    payload = payload or {}
+    kind, rows, _ = read_book(filename, data, m)
+    if not rows:
+        raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    rows = _check_rows(rows, m, _known())
+    want = payload.get("sha256")
+    if want and want != hashlib.sha256(data).hexdigest():
+        raise common.Refused(409, "This is not the file that was checked: check it again before keeping it")
+    keep = [r for r in rows if r["status"] in ("kept", "not costed")]
+    mill = str(payload.get("mill") or "").strip()
+    plant = str(payload.get("plant") or "").strip()
+    out = {"kind": kind, "added": 0, "already": sum(1 for r in rows if r["status"] == "already"),
+           "left_out": [{"n": r["n"], "code": r["code"] or "(no code)", "why": "; ".join(r["messages"])} for r in rows if r["status"] == "left out"],
+           "not_costed": sum(1 for r in keep if r["status"] == "not costed"), "alerts": [], "upload_id": None}
+    if not keep:
+        return out
+    label = f"{filename or 'sheet'} · {dt.datetime.now():%d %b %H:%M:%S}"
+    made = []
+    for n, r in enumerate(keep):
+        sel = dict(r["sel"])
+        if mill and _blank(sel.get("Supplier")):
+            sel["Supplier"] = mill
+        row = fabric_list._list_row(sel, m, mill=r["mill"], problems=r["problems"], notes=r["notes"], n=n)
+        row["Upload"] = label
+        made.append((row, r))
+    placed = place({row["Id"]: (r["code"], None if r["problems"] else row_sel(row)) for row, r in made}, m)
+    st = store.get()
+    with st.tx(write=dc.LIST) as c:
+        uid = dc.add_upload(c, {"label": label, "filename": filename or "sheet.xlsx", "kind": kind, "mill": mill, "plant": plant, "file": data,
+                                "sha256": hashlib.sha256(data).hexdigest(), "rows_total": len(rows), "rows_kept": len(made), "uploaded_by": who, **t}, _now())
+        st._append(c, [row for row, _ in made], who)
+        dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"]) for row, r in made])
+        dc.set_kept(c, uid)
+    out.update(added=len(made), upload_id=uid)
+    try:
+        desk.sync(who)
+    except Exception:
+        pass
+    try:
+        ids = {str(row["Id"]) for row, _ in made}
+        out["alerts"] = [a for a in alerts._alerts_all() if a["id"] in ids]
+    except Exception:
+        pass
+    return out
+
+
+def row_sel(row):
+    return common._loads(row.get("Inputs"), None)
+
+
+# ------------------------------------------------------------------ the fabric list's rows: their upload and terms
+_migrated = {"key": None}
+
+
+def migrate(who="moved in at start (part F2)"):
+    """The fabric list's rows with no upload (rows from before F2, and a row added one at a time) are given one: an upload for
+    each file they came in with (its label), one for the rows added from Create cost, on the usual terms; each placed in its
+    Items group. Once: a row given an upload keeps it (idempotent; nothing else changes). Returns how many were placed."""
+    st = store.get()
+    key = st.version(dc.LIST)
+    if _migrated["key"] == key:
+        return 0
+    with st.tx() as c:
+        loose = dc.unplaced_list_rows(c)
+    if not loose:
+        _migrated["key"] = key
+        return 0
+    m = common.get_masters()
+    log = common.read_log()
+    by_id = {str(r.get("Id")).split(".")[0]: r for _, r in log.iterrows()} if "Id" in log.columns else {}
+    items = {}
+    for qid, label, at, by in loose:
+        r = by_id.get(str(qid))
+        sel = common._loads(r.get("Inputs"), None) if r is not None else None
+        probs = common._loads(r.get("Problems"), []) if r is not None else []
+        code = (sel or {}).get("Fabric code") or (common._loads(r.get("Mill"), {}) or {}).get("Fab Code") if r is not None else None
+        items[qid] = (code, None if probs else sel)
+    placed = place(items, m)
+    with st.tx(write=dc.LIST) as c:
+        n = 0
+        for qid, label, at, by in dc.unplaced_list_rows(c):
+            lab = label or f"{ONE_AT_A_TIME} (before F2)"
+            kind = MOVED_KIND if label else ONE_AT_A_TIME
+            uid = dc.add_upload(c, {"label": lab, "filename": label.split(" · ")[0] if label else "", "kind": kind, "uploaded_by": by or who,
+                                    **TERMS_DEFAULT}, at or _now())
+            dc.add_rows(c, [(qid, uid, *placed.get(qid, (None, "not grouped")), "")])
+            dc.set_kept(c, uid)
+            n += 1
+    _migrated["key"] = st.version(dc.LIST)
+    try:
+        from rules import desk
+        desk.sync(who)
+    except Exception:
+        pass
+    return n
+
+
+def add_one(row_id, sel, who="", like=None):
+    """A row added from Create cost (Add to list): kept with the day's upload of rows added one at a time, on the usual terms.
+    like: the row it takes the place of (opened from the list and saved again): it stays in that row's upload."""
+    label = f"{ONE_AT_A_TIME} · {dt.date.today():%d %b %Y}"
+    placed = place({row_id: (sel.get("Fabric code"), sel)})
+    with store.get().tx(write=dc.LIST) as c:
+        old = dc.rows(c).get(str(like)) if like else None
+        if old:
+            uid, plant = old["upload_id"], old["plant"]
+        else:
+            uid, plant = dc.add_upload(c, {"label": label, "filename": "", "kind": ONE_AT_A_TIME, "uploaded_by": who, **TERMS_DEFAULT}, _now()), ""
+        dc.add_rows(c, [(str(row_id), uid, *placed.get(row_id, (None, "")), plant)])
+        dc.set_kept(c, uid)
+    try:
+        from rules import desk
+        desk.sync(who)
+    except Exception:
+        pass
+
+
+def placing():
+    """{row Id: {upload (with its terms), items_group, group_how, plant}} for every row kept."""
+    migrate()
+    with store.get().tx() as c:
+        ups = {u["id"]: u for u in dc.uploads(c)}
+        rows = dc.rows(c)
+    for r in rows.values():
+        r["upload"] = ups.get(r["upload_id"])
+    return rows
+
+
+# ------------------------------------------------------------------ a row priced: the brain's costing, the terms, the freight
+def price_items(items, m, sim=None):
+    """Each fabric-list item (fabric_list.list_view) costed by the brain and its quote put on GP's terms (the module's note).
+    Sets on each: should_cost, per_kg, gsm, gap, gap_pct, placeholders, yarn, quantity, brief, at_stake, the what-if figures
+    when sim is given, and calc: {source, month, items_group, group_name, group_how, upload_id, upload, terms, quote_written,
+    quote, freight, freight_line, freight_set, freight_how, should_delivered, notes, not_reliable, buckets, kg_per_m}."""
+    from rules import brain, costing
+    place_ = placing()
+    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"]) for i in items
+            if i["inputs"] is not None and not i["problems"]}
+    got = brain.quote_costings(want, m)
+    names = group_names(sorted({p["items_group"] for p in place_.values() if p.get("items_group")}))
+    from rules import fab_groups
+    by_code = fab_groups.by_code()
+    for i in items:
+        p = place_.get(i["id"]) or {}
+        up = p.get("upload") or {}
+        t = {k: up.get(k, TERMS_DEFAULT[k]) for k in TERMS_DEFAULT}
+        code = str(want.get(i["id"], (None,))[0] or (i["inputs"] or {}).get("Fabric code") or "").strip()
+        bc = by_code.get(code) if code else None
+        grp = (bc or {}).get("code") or p.get("items_group")
+        gname = (bc or {}).get("name") if bc and bc.get("code") else (names.get(grp) or {}).get("name")
+        if grp in names:
+            grp = names[grp]["code"]            # a group merged since: the one it went into
+        written = common._num_or_none((i["inputs"] or {}).get("Quoted price (Rs/m)"))
+        calc = {"source": None, "month": None, "items_group": grp, "group_name": gname,
+                "group_how": "its own Fab group in the purchase history" if bc and bc.get("code") else p.get("group_how") or "",
+                "upload_id": p.get("upload_id"), "upload": up.get("label"), "upload_kind": up.get("kind"), "terms": t, "terms_words": terms_words(t),
+                "quote_written": written, "quote": None, "freight": 0.0, "freight_line": None, "freight_set": False, "freight_how": None,
+                "should_delivered": None, "notes": [], "not_reliable": None, "buckets": None, "kg_per_m": None,
+                "plant": p.get("plant") or up.get("plant") or ""}
+        i["calc"] = calc
+        cg = got.get(i["id"])
+        if cg is None:
+            continue
+        if cg["error"] or cg["shown"] is None:
+            i["problems"] = [cg["error"] or "not costed"]
+            continue
+        sh, res = cg["shown"], cg["res"]
+        calc.update(source=cg["source"], month=cg["month"], kg_per_m=sh.get("kg_per_m"))
+        if cg["source"] == "brain":
+            calc["notes"].append("Costed as the brain costs its purchases of " + code + (f", on the yarn rates of {sh['rates_of']['label']}" if (sh.get("rates_of") or {}).get("label") else "")
+                                 + " (the same should-cost as on its purchase)")
+        if cg["route_note"]:
+            # the brain's data conflict: no should-cost, gap or verdict leaves the server for it (as on its purchase's row)
+            calc["not_reliable"] = NOT_RELIABLE + ": " + cg["route_note"]
+            continue
+        sup = i["supplier"] or up.get("mill") or ""
+        per_kg, how = lane_rate(sup, calc["plant"]) if sup else (None, "no mill named")
+        if per_kg is None and cg.get("freight_kg") is not None:
+            per_kg, how = cg["freight_kg"], f"the freight of {code}'s own purchases' lanes"
+        from rules import app_settings
+        fl = app_settings.freight_line(sh.get("kg_per_m"), per_kg)
+        fr = fl["amount"] if fl else 0.0
+        calc.update(freight=fr, freight_line=fl, freight_set=fl is not None, freight_how=how, buckets=sh.get("buckets"))
+        should = round(sh["should"], 2)
+        quote = None
+        if written is not None and written > 0:
+            q = written
+            if t["gst_included"]:
+                q = q / (1 + t["gst_pct"] / 100)
+                calc["notes"].append(f"GST of {t['gst_pct']:g}% taken out of the quote: Rs {common._inr(written)} is Rs {common._inr(q)} before GST")
+            if not t["freight_included"]:
+                if fl:
+                    q = q + fr
+                    calc["notes"].append(f"The quote is without freight: Rs {common._inr(fr)} a metre added to it ({fl['text']})")
+                else:
+                    calc["notes"].append("The quote is without freight and no freight rate is set: both are compared without freight")
+            elif fl is None:
+                calc["notes"].append("Freight not set: the difference includes freight" + (f" ({how})" if how else ""))
+            quote = round(q, 2)
+        delivered = round(should + fr, 2)
+        calc.update(quote=quote, should_delivered=delivered)
+        qty = common._qty((i["mill"] or {}).get("Total order qnty")) if i["from_mill"] else None
+        qty = qty or common._qty((i["inputs"] or {}).get("Order quantity (m)"))
+        qty = qty if qty and qty > 0 else None
+        i["quantity"] = qty
+        i.update(should_cost=should, per_kg=sh.get("per_kg"), gsm=sh.get("gsm"), placeholders=list(sh.get("placeholders") or []),
+                 gap=None if quote is None else round(quote - delivered, 2),
+                 gap_pct=None if quote is None or not delivered else (quote - delivered) / delivered,
+                 yarn=costing.yarn_sensitivity(cg["full"]) if cg["full"] else None)
+        if quote is not None and res is not None:
+            rr = dict(res, quote=quote, total_per_m=res["total_per_m"] + fr)
+            try:
+                i["brief"] = costing.brief(rr, m, qty, i["notes"], dict(cg["choices"] or {}))
+            except Exception as e:
+                i["brief"] = None
+                calc["notes"].append(f"no verdict: {e}")
+            i["at_stake"] = None if i["brief"] is None else i["brief"]["at_stake"]
+        if sim is not None and cg["choices"]:
+            try:
+                now_, moved = masters.cost(cg["choices"], m)["total_per_m"], masters.cost(cg["choices"], sim)["total_per_m"]
+                simulated = round(should + (moved - now_), 2)
+                i.update(simulated=simulated, sim_gap=None if quote is None else round(quote - simulated - fr, 2),
+                         sim_gap_pct=None if quote is None else (quote - simulated - fr) / (simulated + fr))
+                if quote is not None and res is not None:
+                    i["sim_brief"] = costing.brief(dict(res, quote=quote, total_per_m=simulated + fr), sim, qty, i["notes"], dict(cg["choices"]))
+            except Exception:
+                pass
+    return items
+
+
+# ------------------------------------------------------------------ the page
+def _rows():
+    from rules import rightcost
+    return [r for r in rightcost.costs()["rows"] if r["source"] == "Fabric list"]
+
+
+def kpis(rows):
+    """The tiles: fabrics costed (with a quote), quotes above the range (n of m), the Rs at stake on them (firm, and unsure
+    apart), the average gap of the quotes against should-cost (delivered)."""
+    costed = [r for r in rows if r.get("should") is not None]
+    quoted = [r for r in costed if r.get("gap_pct") is not None]
+    above = [r for r in quoted if r.get("band") in ("Push", "Ask break-up, above range")]
+    firm = lambda r: (r.get("trust") or {}).get("level") == "firm"
+    stake = lambda rs: round(sum(r["excess"] for r in rs if r.get("excess") and r["excess"] > 0))
+    return {"rows": len(rows), "costed": len(costed), "quoted": len(quoted), "above": len(above),
+            "stake_firm": stake([r for r in above if firm(r)]), "stake_unsure": stake([r for r in above if not firm(r)]),
+            "above_firm": sum(1 for r in above if firm(r)),
+            "avg_gap_pct": round(statistics.mean(r["gap_pct"] for r in quoted), 1) if quoted else None,
+            "not_reliable": sum(1 for r in rows if r.get("band") == NOT_RELIABLE),
+            "not_costed": sum(1 for r in rows if r.get("band") == "Not costed"),
+            "freight_not_set": sum(1 for r in quoted if not r.get("freight_set"))}
+
+
+def negotiate_first(rows):
+    """The rows to take up first: a quote above should-cost (delivered), the biggest gap in rupees times metres first; the
+    rows the tool is sure of before the unsure ones of the same size (a not-reliable row never: it has no figure)."""
+    out = [r for r in rows if r.get("excess") is not None and r["excess"] > 0]
+    return sorted(out, key=lambda r: (-r["excess"], r["code"]))
+
+
+def by_mill(rows):
+    """Each mill: its rows, the quoted metres, the Rs above should-cost (positive gaps times metres, firm and unsure), the
+    average gap %, how many are above the range."""
+    out = {}
+    for r in rows:
+        k = r.get("mill") or mills.mill_key(r.get("supplier") or "") or "no mill"
+        b = out.setdefault(k, {"key": k, "names": {}, "rows": 0, "quoted": 0, "metres": 0.0, "above": 0, "stake_firm": 0.0, "stake_unsure": 0.0, "gaps": [], "groups": set()})
+        nm = r.get("supplier") or "No mill named"
+        b["names"][nm] = b["names"].get(nm, 0) + 1
+        b["rows"] += 1
+        if r.get("items_group"):
+            b["groups"].add(r["items_group"])
+        if r.get("gap_pct") is not None:
+            b["quoted"] += 1
+            b["gaps"].append(r["gap_pct"])
+            b["metres"] += r.get("metres") or 0
+        if r.get("band") in ("Push", "Ask break-up, above range"):
+            b["above"] += 1
+        if r.get("excess") and r["excess"] > 0:
+            b["stake_firm" if (r.get("trust") or {}).get("level") == "firm" else "stake_unsure"] += r["excess"]
+    res = []
+    for b in out.values():
+        b["mill"] = sorted(b.pop("names").items(), key=lambda kv: (-kv[1], -len(kv[0])))[0][0]
+        gaps = b.pop("gaps")
+        b["avg_gap_pct"] = round(statistics.mean(gaps), 1) if gaps else None
+        b["groups"] = len(b["groups"])
+        b["stake_firm"], b["stake_unsure"], b["metres"] = round(b["stake_firm"]), round(b["stake_unsure"]), round(b["metres"])
+        res.append(b)
+    return sorted(res, key=lambda b: (-(b["stake_firm"] + b["stake_unsure"]), b["mill"]))
+
+
+def view():
+    """GET /api/calculator: the uploads kept (with their terms, who and when), the tiles, the mills, Negotiate first (the keys
+    of the rows, in order), and how freight is set."""
+    from rules import app_settings
+    migrate()
+    rows = _rows()
+    with store.get().tx() as c:
+        ups = dc.uploads(c)
+    count = {}
+    for r in rows:
+        count[r.get("upload_id")] = count.get(r.get("upload_id"), 0) + 1
+    for u in ups:
+        u["rows_now"] = count.get(u["id"], 0)
+        u["terms_words"] = terms_words(u)
+        u["has_file"] = u["kind"] not in (MOVED_KIND, ONE_AT_A_TIME)
+    return {"uploads": list(reversed(ups)), "kpis": kpis(rows), "mills": by_mill(rows),
+            "negotiate_first": [f"Fabric list|{r['id']}" for r in negotiate_first(rows)],
+            "freight": app_settings.freight(), "terms_default": dict(TERMS_DEFAULT, words=terms_words(TERMS_DEFAULT)),
+            "template_note": "The RightPrice template, with the metres and the receiving plant; or a mill's own price sheet as it comes"}
+
+
+def upload_file(upload_id):
+    with store.get().tx() as c:
+        got = dc.upload_file(c, int(upload_id))
+    if got is None:
+        raise common.Refused(404, "That upload has no file kept: its rows came in before F2 or from Create cost")
+    return common.Download(got[1], got[0] or "upload.xlsx")
+
+
+def template():
+    """The RightPrice template (its drop-downs as the rate master's), with the two columns a quote needs added: the metres and
+    the receiving plant."""
+    from openpyxl import load_workbook
+    from openpyxl.styles import Font, PatternFill
+    wb = load_workbook(io.BytesIO(masters.make_template(common.get_masters())))
+    ws = wb["Fabrics"]
+    col = ws.max_column
+    for k, (name, _) in enumerate(TEMPLATE_EXTRA, start=1):
+        cell = ws.cell(row=1, column=col + k, value=name)
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill("solid", fgColor="A7A1E6")
+        ws.column_dimensions[cell.column_letter].width = max(14, len(name) + 2)
+    notes = wb["Read me"] if "Read me" in wb.sheetnames else wb.create_sheet("Read me")
+    r = notes.max_row + 2
+    notes.cell(row=r, column=1, value="Right cost (the Calculator): quotes are taken as delivered prices, freight included and GST excluded; "
+                                       "tick the terms on the upload when a sheet differs.")
+    for k, (name, words) in enumerate(TEMPLATE_EXTRA, start=1):
+        notes.cell(row=r + k, column=1, value=f"{name}: {words}")
+    buf = io.BytesIO()
+    wb.save(buf)
+    return common.Download(buf.getvalue(), "RightPrice_quote_template.xlsx")
+
+
+def clear(payload, who=""):
+    """An admin clears uploads (Clear: the only way an upload's rows go): {upload_id} for one, {all: true} for every one. Their
+    rows go for good, the fabric list's rows too; the Negotiation desk keeps its rows, with the figures last seen."""
+    from rules import desk
+    payload = payload or {}
+    with store.get().tx() as c:
+        ups = dc.uploads(c)
+    if payload.get("all"):
+        ids = [u["id"] for u in ups]
+    else:
+        try:
+            ids = [int(payload.get("upload_id"))]
+        except (TypeError, ValueError):
+            raise common.Refused(400, "Choose the upload to clear")
+        if ids[0] not in {u["id"] for u in ups}:
+            raise common.Refused(404, "That upload is no longer kept: someone has cleared it")
+    if not ids:
+        return {"uploads": 0, "rows": 0}
+    try:
+        desk.sync(who)          # the desk keeps the figures as they were before the rows go
+    except Exception:
+        pass
+    with store.get().tx(write=dc.LIST) as c:
+        u, n = dc.clear(c, ids)
+    return {"uploads": u, "rows": n, "cleared_by": who}
+
+
+# ------------------------------------------------------------------ what-if: a yarn or conversion move
+def whatif(payload):
+    """POST /api/calculator/whatif: {yarn_pct, conv_pct}: every costed row now and after the move (the yarn by the costing
+    function on the moved yarn rates; the conversion (every cost line but yarn) by the per cent), the change, the quote and
+    the quote against after. With price_asked and code: how much of a rise a mill asks the move explains."""
+    from rules import fabric_list
+    p = payload or {}
+    try:
+        y, cv = float(p.get("yarn_pct") or 0), float(p.get("conv_pct") or 0)
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Type the moves in per cent")
+    for v, (lo, hi), what in ((y, WHATIF_LIMITS["yarn"], "yarn"), (cv, WHATIF_LIMITS["conv"], "conversion")):
+        if not lo <= v <= hi:
+            raise common.Refused(400, f"The {what} move is between {lo:g}% and +{hi:g}%")
+    lv = fabric_list.list_view({"yarn_pct": {"*": y}} if y else {})
+    rc = {f"Fabric list|{r['id']}": r for r in _rows()}
+    out = []
+    for i in lv["rows"]:
+        k = f"Fabric list|{i['id']}"
+        r = rc.get(k) or {}
+        calc = i.get("calc") or {}
+        if i["should_cost"] is None or calc.get("not_reliable"):
+            continue
+        yarn_now = (calc.get("buckets") or {}).get("Yarn") or 0.0
+        after_y = i.get("simulated") if y and i.get("simulated") is not None else i["should_cost"]
+        conv_part = after_y - yarn_now * ((after_y - (i["should_cost"] - yarn_now)) / yarn_now if yarn_now else 1)
+        after = round(after_y + (i["should_cost"] - yarn_now) * cv / 100, 2) if cv else round(after_y, 2)
+        q = calc.get("quote")
+        fr = calc.get("freight") or 0.0
+        out.append({"key": k, "code": r.get("code") or i["inputs"].get("Fabric code"), "supplier": r.get("supplier"), "items_group": calc.get("items_group"),
+                    "now": round(i["should_cost"], 2), "after": after, "change": round(after - i["should_cost"], 2), "freight": fr,
+                    "quote": q, "gap_after": None if q is None else round(q - after - fr, 2),
+                    "gap_after_pct": None if q is None else round((q - after - fr) / (after + fr) * 100, 1)})
+        del conv_part
+    res = {"yarn_pct": y, "conv_pct": cv, "rows": out}
+    code, asked = p.get("code"), common._num_or_none(p.get("price_asked"))
+    if code:
+        hit = next((x for x in out if x["key"] == code or x["code"] == code), None)
+        if hit is None:
+            raise common.Refused(404, f"{code} has no should-cost to test a rise on")
+        before = common._num_or_none(p.get("price_before")) or hit["quote"]
+        just = hit["change"]
+        res["rise"] = {"code": hit["code"], "before": before, "asked": asked, "justified": round(just, 2),
+                       "asked_rise": None if asked is None or before is None else round(asked - before, 2),
+                       "not_explained": None if asked is None or before is None else round(asked - before - just, 2)}
+    return res
+
+
+# ------------------------------------------------------------------ Excel, in fixed formats
+RANGE_COLS = [("code", "Fabric code"), ("description", "Description"), ("supplier", "Mill"), ("items_group", "Items group"),
+              ("upload", "Upload"), ("terms_words", "Terms of the price as written"), ("quote_written", "Quote as written Rs/m"),
+              ("price", "Quote, delivered, ex-GST Rs/m")] + [(f"b:{b}", f"{b} Rs/m") for b in
+              ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Losses", "Overhead", "Margin", "Upcharges and quantity terms"]] + \
+             [("should", "Should-cost ex-mill Rs/m"), ("freight", "Freight Rs/m"), ("should_delivered", "Should-cost, delivered Rs/m"),
+              ("gap", "Gap Rs/m"), ("gap_pct", "Gap %"), ("metres", "Metres"), ("excess", "Gap Rs (gap x metres)"), ("band", "Verdict"),
+              ("trust_label", "Is the tool sure"), ("costed_on", "Costed on"), ("calc_notes", "How the quote was put on the usual terms")]
+DOWNLOADS = {"range": "RightCost_range.xlsx", "negotiate": "RightCost_negotiate_first.xlsx", "mills": "RightCost_mills.xlsx",
+             "whatif": "RightCost_what_if.xlsx", "desk": "RightCost_negotiation_desk.xlsx"}
+
+
+def _range_row(r):
+    """One row of the range table as the Excel writes it: a not-reliable row has no figure but its quote."""
+    out = {}
+    nr = r.get("band") == NOT_RELIABLE
+    for k, h in RANGE_COLS:
+        if k.startswith("b:"):
+            v = None if nr else (r.get("buckets") or {}).get(k[2:])
+        elif k == "trust_label":
+            v = "; ".join([r["trust"]["label"]] + r["trust"]["reasons"]) if r.get("trust") else None
+        elif k == "calc_notes":
+            v = "; ".join(r.get("calc_notes") or []) or None
+        else:
+            v = r.get(k)
+        if nr and k in ("should", "should_delivered", "gap", "gap_pct", "excess", "freight"):
+            v = None
+        out[h] = v
+    return out
+
+
+def download(payload):
+    """POST /api/calculator/download {kind: range | negotiate | mills | whatif | desk, keys (range: the rows in the page's
+    order), upload_id, yarn_pct, conv_pct}: an Excel in a fixed format (the same columns every time)."""
+    from rules import desk
+    p = payload or {}
+    kind = p.get("kind") or "range"
+    if kind not in DOWNLOADS:
+        raise common.Refused(400, "Choose one of: " + ", ".join(DOWNLOADS))
+    rows = _rows()
+    if p.get("upload_id") not in (None, ""):
+        rows = [r for r in rows if str(r.get("upload_id")) == str(p["upload_id"])]
+    buf = io.BytesIO()
+    if kind in ("range", "negotiate"):
+        pick = rows
+        if kind == "negotiate":
+            pick = negotiate_first(rows)
+        elif p.get("keys"):
+            at = {f"Fabric list|{r['id']}": r for r in rows}
+            pick = [at[k] for k in p["keys"] if k in at]
+        df = pd.DataFrame([_range_row(r) for r in pick], columns=[h for _, h in RANGE_COLS])
+    elif kind == "mills":
+        cols = [("mill", "Mill"), ("rows", "Rows"), ("groups", "Items groups"), ("quoted", "Quoted"), ("metres", "Metres quoted"),
+                ("above", "Above the range"), ("avg_gap_pct", "Average gap %"), ("stake_firm", "Rs above should-cost (tool sure)"),
+                ("stake_unsure", "Rs above should-cost (tool unsure)")]
+        df = pd.DataFrame([{h: b[k] for k, h in cols} for b in by_mill(rows)], columns=[h for _, h in cols])
+    elif kind == "whatif":
+        w = whatif(p)
+        cols = [("code", "Fabric code"), ("supplier", "Mill"), ("items_group", "Items group"), ("now", "Should-cost now Rs/m"),
+                ("after", f"Should-cost after (yarn {w['yarn_pct']:+g}%, conversion {w['conv_pct']:+g}%) Rs/m"), ("change", "Change Rs/m"),
+                ("freight", "Freight Rs/m"), ("quote", "Quote, delivered, ex-GST Rs/m"), ("gap_after", "Quote against after Rs/m"),
+                ("gap_after_pct", "Quote against after %")]
+        df = pd.DataFrame([{h: x[k] for k, h in cols} for x in w["rows"]], columns=[h for _, h in cols])
+    else:
+        d = desk.view()
+        cols = [("items_group", "Items group"), ("group_name", "Construction"), ("mill", "Mill"), ("codes_text", "Fabric codes"),
+                ("quote", "Quote, delivered, ex-GST Rs/m"), ("should_delivered", "Should-cost + freight Rs/m"), ("gap", "Gap Rs/m"),
+                ("metres", "Metres"), ("stake", "Gap Rs (gap x metres)"), ("step", "Step"), ("status", "Status"), ("remarks", "Remarks"),
+                ("agreed_price", "Agreed Rs/m"), ("updated_by", "Last changed by"), ("updated_at", "Last changed")]
+        df = pd.DataFrame([{h: x.get(k) for k, h in cols} for x in d["rows"]], columns=[h for _, h in cols])
+    df.to_excel(buf, index=False)
+    return common.Download(buf.getvalue(), DOWNLOADS[kind])

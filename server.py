@@ -57,6 +57,7 @@ async def lifespan(_app):
         threading.Thread(target=_library.resume_at_start, daemon=True).start()
         from rules import brain as _brain               # the brain (part F1): every purchase costed, carried on where a restart left it
         _brain.watch()
+        threading.Thread(target=_calculator_at_start, daemon=True).start()      # part F2: the fabric list's rows given their uploads
     if _mcp_app is not None:
         async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
             yield
@@ -1081,6 +1082,117 @@ async def fab_library_upload(request: Request, file: UploadFile = File(...)):
     # the file as the browser sent it (kept on disk by the server while it comes): read, checked and kept in a worker
     # thread, a .csv compressed as it is read, so a large list is never held whole; over the limit, refused at once
     return await asyncio.to_thread(fab_library.upload, file.filename, file.file, _who(request))
+
+
+# ------------------------------------------------------------------ part F2: the Calculator, the Negotiation desk, Plan purchases
+from rules import calculator, desk  # noqa: E402
+
+UPLOAD_LIMIT = 10 * 1024 * 1024
+CLEAR_ROLES_OFF = ("Turn on user roles to use this; until then the owner asks Claude to run it (the assistant's tool calculator_clear). "
+                   "Nothing was cleared.")
+
+
+def _calculator_at_start():
+    """The fabric list's rows from before F2 given their uploads, and the tracker's entries copied to the desk (once each)."""
+    try:
+        calculator.migrate()
+        desk.migrate_tracker()
+    except Exception as e:          # a page asks again (calculator.placing): never stops the start
+        print(f"RightPrice: the Calculator's first placing waits for the first page ({type(e).__name__})", file=sys.stderr)
+
+
+async def _sheet(file):
+    data = await file.read(UPLOAD_LIMIT + 1)
+    if len(data) > UPLOAD_LIMIT:
+        raise common.Refused(413, "A quote sheet is a small file: this one is over 10 MB.")
+    return data
+
+
+def _form_terms(form):
+    return {k: form.get(k) for k in ("freight_included", "gst_included", "gst_pct", "mill", "plant", "sha256") if form.get(k) is not None}
+
+
+@app.get("/api/calculator")
+def calculator_view():
+    return calculator.view()
+
+
+@app.get("/api/calculator/template")
+def calculator_template():
+    return _file(calculator.template())
+
+
+@app.get("/api/calculator/uploads/{upload_id}/file")
+def calculator_upload_file(upload_id: int):
+    return _file(calculator.upload_file(upload_id))
+
+
+@app.post("/api/calculator/check")
+async def calculator_check(request: Request, file: UploadFile = File(...)):
+    data, form = await _sheet(file), await request.form()
+    return await asyncio.to_thread(calculator.check, file.filename, data, _form_terms(form))
+
+
+@app.post("/api/calculator/upload")
+async def calculator_upload(request: Request, file: UploadFile = File(...)):
+    data, form = await _sheet(file), await request.form()
+    return await asyncio.to_thread(calculator.accept, file.filename, data, _form_terms(form), _who(request))
+
+
+@app.post("/api/calculator/download")
+def calculator_download(payload: dict = Body(default={})):
+    return _file(calculator.download(payload))
+
+
+@app.post("/api/calculator/whatif")
+def calculator_whatif(payload: dict = Body(default={})):
+    return calculator.whatif(payload)
+
+
+@app.post("/api/calculator/clear")
+def calculator_clear(payload: dict = Body(...), request: Request = None):
+    # an admin's alone (do:clear_uploads), and refused while user roles are off: then anyone could (as the purge)
+    if not access.enforced():
+        raise common.Refused(403, CLEAR_ROLES_OFF)
+    return calculator.clear(payload, who=_who(request))
+
+
+@app.get("/api/desk")
+def desk_view():
+    return desk.view()
+
+
+@app.get("/api/desk/log")
+def desk_log(id: str = ""):
+    return desk.log(id or None)
+
+
+@app.post("/api/desk/change")
+def desk_change(payload: dict = Body(...), request: Request = None):
+    return desk.change(payload, who=_who(request))
+
+
+@app.post("/api/desk/draft")
+def desk_draft(payload: dict = Body(...)):
+    return desk.draft(payload)
+
+
+@app.post("/api/desk/agree")
+def desk_agree(payload: dict = Body(...), request: Request = None):
+    # an admin's alone (do:agree), and refused while user roles are off (GP: only an admin marks Agreed)
+    if not access.enforced():
+        raise common.Refused(403, desk.AGREE_ROLES_OFF)
+    return desk.agree(payload, who=_who(request))
+
+
+@app.get("/api/plan")
+def plan_view():
+    return desk.plan_view()
+
+
+@app.get("/api/plan/download")
+def plan_download():
+    return _file(desk.plan_download())
 
 
 # ------------------------------------------------------------------ the front end

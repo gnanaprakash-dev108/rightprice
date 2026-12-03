@@ -65,6 +65,7 @@ KINDS += ("items",)         # each fabric's Status and Remarks in Right cost, wi
 KINDS += ("settings",)      # the app's own settings that are not rates, with who and when (db/010_app_settings.sql)
 KINDS += ("costings",)      # the brain (part F1): every purchase costed, kept (db/011_po_costing.sql, rules/brain.py)
 KINDS += ("freight",)       # freight rates by lane and the suppliers' factory locations (db/013_freight_rates.sql, rules/freight.py)
+KINDS += ("desk",)          # part F2: the Negotiation desk and Plan purchases (db/015_calculator.sql, rules/desk.py)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
 # a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself
@@ -73,7 +74,10 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "yarn_progress": "yarndata", "forecast_progress": "forecast",
               # the brain's job writes its costings under the kind's lock without moving its version (the pages work their figures
               # out again once, when a run ends); its progress takes no lock at all
-              "costing_work": "costings", "costing_status": None}
+              "costing_work": "costings", "costing_status": None,
+              # part F2: an Items group made for an uploaded construction no purchase has (rules/calculator.py) takes the purchase
+              # history's lock (so its number is never handed out twice) without moving its version (no costing rests on it)
+              "calc_groups": "purchases"}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 NEEDS_POSTGRES = "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)"
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",

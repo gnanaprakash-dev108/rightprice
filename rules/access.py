@@ -68,9 +68,9 @@ PERMISSIONS = [
     ("page:cost", "Create cost and Compare (cost a fabric; download its cost sheet)", "cost a fabric",
      "Unticked, Create cost and Compare are not offered. Right cost's fabric pages still cost a fabric (with the rates it "
      "uses), and the drop-down lists every screen loads still carry the yarn rates."),
-    ("page:list", "Bulk upload: the fabric list (to look at), costing a filled template, downloads", "see the fabric list",
-     "Unticked, Bulk upload is not offered. The list's rows still show on the Dashboard, in Compare, in the negotiation "
-     "pack and in Right cost."),
+    ("page:list", "Right cost's uploads (the Calculator): the template, the uploads kept and their files, the fabric list's rows (to look at)", "see Right cost's uploads",
+     "Unticked, the template and the uploads' files are not offered (Right cost itself still shows the rows, for a role that has it). "
+     "The rows still show on the Dashboard, in Compare and in the negotiation pack."),
     ("page:pack", "Negotiation pack", "make a negotiation pack",
      "Unticked, the negotiation pack is not offered. Its rows still show in Right cost and Bulk upload."),
     ("page:prices", "Prices: yarn and cotton prices, rate tables, mill rate card, calculation settings (to look at)", "see the rate tables and prices",
@@ -98,6 +98,9 @@ PERMISSIONS = [
     # stage 6: the yarn forecast and the budget view
     ("page:forecast", "Prices: yarn forecast, its data sources and backtest report, and the budget view (to look at)", "see the yarn forecast",
      "Unticked, Yarn forecast and Budget are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
+    # part F2 (GP, 3 Dec 2026): what the Negotiation desk agreed, to buy
+    ("page:plan_purchases", "Purchases > Plan purchases: the fabrics agreed on the Negotiation desk, one row per fabric code and mill (to look at)",
+     "see Plan purchases", "Unticked, Plan purchases is not offered. An agreed row still shows as Agreed on Right cost's Negotiation desk."),
     ("page:users", "Users and roles (this page)", "see who may use RightPrice", ""),
     ("do:edit_rates", "Edit rates: rate tables, yarn and cotton prices, Bring in prices, exchange rates, order types, and Right cost's \"Tool unsure\" thresholds", "edit rates", ""),
     ("do:apply_drafts", "Apply mill cost sheet drafts to the rate master", "apply mill cost sheet drafts", ""),
@@ -115,12 +118,17 @@ PERMISSIONS = [
      "costed again on it)", "upload the PLM fabric code list", ""),
     ("do:yarn_data", "Read the public yarn price sources, keep or discard what was read, train the yarn forecast, and change its "
      "settings: each source's switch, each fibre's scope, the price sites (an admin action)", "read yarn price sources or change the forecast's settings", ""),
+    # part F2 (GP, 3 Dec 2026): an admin's alone, and only with user roles on (as the purge)
+    ("do:clear_uploads", "Clear Right cost's uploads: their rows go for good (an admin's alone, and only with user roles on)",
+     "clear Right cost's uploads", ""),
+    ("do:agree", "Mark a Negotiation desk row Agreed, and move it to Plan purchases (an admin's alone, and only with user roles on)",
+     "mark a negotiation Agreed", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
 VERB = {k: verb for k, _, verb, _ in PERMISSIONS}
 ALL = [k for k, _, _, _ in PERMISSIONS]
-FIXED = {"page:users", "do:manage_users", "do:purge_purchases"}     # Admin's alone; not given to another role on the admin page
+FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_uploads", "do:agree"}     # Admin's alone; not given to another role on the admin page
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
@@ -162,7 +170,7 @@ ROUTES = {
     "GET /api/alerts": ("page:rightcost", "page:dashboard"),         # the Dashboard shows the alerts first
     "POST /api/cost": ("page:cost", "page:rightcost"),               # Right cost's Costing and Negotiation tabs cost the fabric
     "POST /api/cost-sheet": "page:cost",
-    "POST /api/list": ("page:list", "page:dashboard", "page:cost"),  # the Dashboard's panels, and Compare's choice of fabrics
+    "POST /api/list": ("page:dashboard", "page:cost"),  # the Dashboard's panels, and Compare's choice of fabrics
     "POST /api/list/download": "page:list",
     "GET /api/template": "page:list",
     "POST /api/bulk": "page:list",           # costs a filled template and gives the results back; keeps nothing
@@ -268,6 +276,22 @@ ROUTES = {
     "POST /api/yarn-data/discard": "do:yarn_data",
     "POST /api/yarn-data/prices": "do:edit_rates",
     "POST /api/yarn-data/prices/remove": "do:edit_rates",
+    # part F2 (GP, 3 Dec 2026): Right cost is the Calculator; the Negotiation desk; Plan purchases (under Purchases)
+    "GET /api/calculator": ("page:rightcost", "page:list"),     # Right cost's tiles and mills; the Uploads page's list
+    "GET /api/calculator/template": ("page:rightcost", "page:list"),
+    "GET /api/calculator/uploads/{upload_id}/file": "page:list",
+    "POST /api/calculator/download": "page:rightcost",
+    "POST /api/calculator/whatif": "page:rightcost",            # works figures out; keeps nothing
+    "POST /api/calculator/check": "do:upload",                  # Check the file: keeps nothing, but only someone who may upload checks
+    "POST /api/calculator/upload": "do:upload",
+    "POST /api/calculator/clear": "do:clear_uploads",           # an admin's alone, and refused while user roles are off (server.py)
+    "GET /api/desk": "page:rightcost",
+    "GET /api/desk/log": "page:rightcost",
+    "POST /api/desk/change": "do:record_steps",
+    "POST /api/desk/draft": "do:draft",
+    "POST /api/desk/agree": "do:agree",                         # an admin's alone, and refused while user roles are off (server.py)
+    "GET /api/plan": "page:plan_purchases",
+    "GET /api/plan/download": "page:plan_purchases",
 }
 
 # what each page reads (the addresses with a page's permission or MEMBER's), from the screens' own code: web/pages/<page>.js
@@ -279,9 +303,14 @@ PAGE_USES = {
     "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary", "GET /api/suppliers"],
     "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier", "GET /api/suppliers",
                        "GET /api/item-status", "GET /api/item-status/log",
-                       "POST /api/costs/download", "GET /api/purchases/history"],         # stage 2: the price popup (web/purchases.js)
+                       "POST /api/costs/download", "GET /api/purchases/history",
+                       # part F2: the Calculator and the Negotiation desk (web/pages/calculator.js, web/pages/desk.js)
+                       "GET /api/calculator", "GET /api/calculator/template",
+                       "POST /api/calculator/download", "POST /api/calculator/whatif", "GET /api/desk", "GET /api/desk/log"],         # stage 2: the price popup (web/purchases.js)
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
-    "page:list": ["GET /api/meta", "POST /api/list", "POST /api/list/download", "GET /api/template"],
+    # part F2: Right cost > Uploads (web/pages/uploads.js): the uploads kept, their files, the template, the rows as uploaded
+    "page:list": ["GET /api/meta", "GET /api/calculator", "GET /api/calculator/template", "GET /api/calculator/uploads/{upload_id}/file",
+                  "POST /api/list/download"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
@@ -290,6 +319,7 @@ PAGE_USES = {
                     "GET /api/freight-rates", "GET /api/freight-rates/template"],   # Freight rates (GP, 1 Dec 2026)
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
+    "page:plan_purchases": ["GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/desk.js)
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
     "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history", "GET /api/purchases/samples"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}", "GET /api/purchases/purge"],
