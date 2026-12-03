@@ -54,12 +54,13 @@ def blend_checks(c, check, ready_costs):
           ok1.status_code == 200 and y1["Polyester 40S"]["rate"] == 232 and y1["Polyester 40S"]["confirmed"] and "Quote, made up for the check" in y1["Polyester 40S"]["basis"]
           and "gp@example.com" in y1["Polyester 40S"]["basis"] and e1.get("how") == "typed" and e1.get("taken")[0]["old"] == y0["Polyester 40S"]["rate"]
           and e1.get("rate_version") and p1["stamp"] != p0["stamp"], str(ok1.json())[:300])
-    au = c.get("/api/admin/audit", params={"entity": "blend_yarn_rate", "entity_id": "Polyester 40S"}, headers=gp_h)
-    arow = (au.json().get("rows") or [{}])[0] if au.status_code == 200 else {}
+    from foundation import audit        # (its page is admins' only, and permissions are off in this part: read as the page reads it)
+    au = audit.rows(5, "blend_yarn_rate", "Polyester 40S")
+    arow = (au.get("rows") or [{}])[0]
     check(f"{k} ...and kept in the change record (part F0): the old rate and the new, who, and the rate version it made",
-          au.status_code == 200 and arow.get("action") == "rate set" and arow.get("who") == "gp@example.com"
+          arow.get("action") == "rate set" and arow.get("who") == "gp@example.com"
           and (arow.get("before") or {}).get("rate") == y0["Polyester 40S"]["rate"] and (arow.get("after") or {}).get("rate") == 232
-          and (arow.get("after") or {}).get("rate_version") == e1.get("rate_version"), str(au.text)[:300])
+          and (arow.get("after") or {}).get("rate_version") == e1.get("rate_version"), str(arow)[:300])
     # the template: one good row (Viscose 40S), one without a source, a new yarn whose count does not read, a new yarn (Linen 50 lea)
     tpl = c.get("/api/blend-yarns/template")
     wb = openpyxl.load_workbook(io.BytesIO(tpl.content))
