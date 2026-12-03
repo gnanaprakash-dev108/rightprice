@@ -267,6 +267,9 @@ def _costs():
             r["fab_group"], r["fab_group_name"] = g.get("code"), g.get("name") or g.get("why")
     paid = fab_groups.prices_in_period()
     for r in out:           # is the tool sure of the verdict? (the row's badge; unsure rows are ranked apart)
+        if r["source"] == "Fabric list":     # part F2: a quote's Items group is shown, but its trust is judged as before (no group)
+            r["trust"] = trust(dict(r, fab_group=None), None, cfg)
+            continue
         r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None, cfg)
     val = {"rows": out, "ready": not busy, "updating": busy,
            "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
