@@ -206,7 +206,7 @@ def apply(m):
             m["Yarn_Rates"] = pd.concat([yr, pd.DataFrame(new)[yr.columns]], ignore_index=True)
         m["Settings"] = pd.concat([m["Settings"], pd.DataFrame([{
             "Setting": FLAG, "Value": "Yes",
-            "Note": "Fibre yarns for blends were added once as placeholders. Remove this row to add the missing ones again"}])],
+            "Note": "Fibre yarns for blends were added once as placeholders. If this row is deleted, the app adds the missing ones again."}])],
             ignore_index=True)
         log.append(f"Yarn_Rates: {len(new)} placeholder fibre yarns added for blends")
     return log
