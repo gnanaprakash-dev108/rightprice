@@ -83,7 +83,7 @@ CHECK_TAGS = {
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
     "brain": ["BE-Purchases", "DB-Purchases", "DB-RightCost", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "BE-FabGroups", "BE-Settings",
               "BE-FabLibrary", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "FE-Dashboard", "DB-Settings"],
-    "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices"],     # blends (3 Dec 2026)
+    "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard"],     # blends (3 Dec 2026)
     "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
@@ -1362,7 +1362,7 @@ def brain_checks(c, check):
     # the fit by fabric type, and the Dashboard, on every purchase costed (the first test's 1,696 rows retired)
     ins = c.get("/api/insights").json()
     fit = ins["fit"]
-    priced = [r for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note")]      # (recheck 2: a data conflict is in no fit)
+    priced = [r for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note") and not __import__("rules.rightcost", fromlist=["*"]).blend_unsure(r)]      # (recheck 2: a data conflict is in no fit)
     check(f"{k} the fit by fabric type rests on every purchase costed ({fit and fit['fabrics']} fabrics, {fit and len(fit['categories'])} fabric types of 20 "
           "or more): the ranges every verdict uses come from it; the Dashboard says so",
           fit and fit["fabrics"] == len(priced) and len(fit["categories"]) >= 5 and abs(sum(s_["share"] for s_ in fit["split"][0]["shares"]) - 1) < 0.01
@@ -2760,7 +2760,7 @@ def _stage2_right_cost(c, check, kind, when, popup=False):
                 or abs((r["metres"] or 0) - metres) > 1e-6 or (r["should"] is not None and (r["rates"] or {}).get("month") != (om or {}).get("month")):
             bad.append(code)
     fit = dashboard.insights()["fit"]
-    with_price = sum(1 for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note"))
+    with_price = sum(1 for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note") and not __import__("rules.rightcost", fromlist=["*"]).blend_unsure(r))
     sup_off = [x for x, r in po.items() if r["choices"] is not None and not (r["choices"].get("Supplier")
                                                                              and re.sub(r"^\d+\s+", "", str(r["choices"]["Supplier"])).title() == r["supplier"])]
     check(f"[{kind}] Stage 2, the brain's rows {when}: every row's costing choices carry its supplier as written (Open in Create cost, the cost "
@@ -3090,7 +3090,7 @@ def period_checks(c, check):
     pages = {g["code"]: (c.get(f"/api/groups/{g['code']}").json(), c.get(f"/api/groups/{g['code']}", params={"from": "2000-01-01", "to": "2100-12-31"}).json()) for g in busy}
     keys = ("purchases", "orders", "metres", "range", "mills", "above", "above_rs", "should")
     ins = c.get("/api/insights").json()["fit"]
-    priced = [r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r["price"] is not None and r["should"] is not None and not r.get("route_note")]
+    priced = [r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r["price"] is not None and r["should"] is not None and not r.get("route_note") and not __import__("rules.rightcost", fromlist=["*"]).blend_unsure(r)]
     check(f"{k} with the history held now ({first} to {last}, within the last 12 months) nothing changes: the {len(busy)} busiest Fab groups' figures "
           "on the default period are those of every purchase; every fabric type's range rests on every fabric bought, none left out",
           first >= fab_groups.default_period()[0] and all(all(a[x] == b[x] for x in keys) and a["outside_period"] == 0 and a["period"]["default"]

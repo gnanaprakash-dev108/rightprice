@@ -530,7 +530,7 @@ statistics (the range against should-cost) the verdicts rest on, worked out from
 
 **Checks:** check_server suite ("Dashboard insights from own data", "Tracker: the dashboard total", "Unknown table refused", "Read-only table refused"); check_browser 1 ("Dashboard opens").
 
-**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, assistant
+**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, blends, assistant
 
 ### BE-Suppliers
 
@@ -551,7 +551,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, assistant; check_browser: 2-supplier, 2-packageb
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, assistant; check_browser: 2-supplier, 2-packageb
 
 ### BE-Purchases
 
@@ -594,7 +594,7 @@ and "Paid for similar cloth".
 
 **Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
 
-**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, assistant; check_browser: 2-packageb, 2-groups
+**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, blends, assistant; check_browser: 2-packageb, 2-groups
 
 ### BE-FabLibrary
 

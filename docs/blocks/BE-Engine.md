@@ -4,6 +4,19 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blends: the cold review of PR 59 (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends)
+
+- Ply metric counts read either way round ('48/2 Nm', '60/2 NM', '100/4 Nm': two-, two- and four-ply), not as Nm 2 or 4.
+- 'Polyurethane' is elastane (grouping.FIBRE), never polyester through "poly".
+- Two yarns of one count: the one on a confirmed rate is used, not the placeholder (`_nearest`'s tie-break).
+- A blend yarn typed with its count in another spelling ('polyester' '40s') is the master's yarn (Polyester 40S): matched on
+  family, Ne, kind and ply-ness; a new one is written as the master writes counts (`blends.norm_count`).
+- Prices > Blend yarns: an upload with a large move not confirmed saves nothing, so its confirmed pass saves every good row at
+  once (it was refused for a changed stamp). A save writes the rate version, the entry (db/040) and the change record in one
+  transaction under the rate master's lock, checking the stamp there: two editors cannot overwrite each other, and the rate
+  version named is the one made.
+- Lea stays 300 yards a pound (Ne x 840/300: 40 lea is Ne 14.2857), as the reviewer confirmed.
+
 ## Blends and linen (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 GP's ask: cost the purchases that are not cotton (PV, cotton-elastane, polyester, viscose, wool, linen and their blends;

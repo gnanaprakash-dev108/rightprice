@@ -30,6 +30,7 @@ import threading
 import time
 import traceback
 
+import blends
 import data_dated
 import data_po_costing as dpc
 import data_purchases as dp
@@ -458,6 +459,8 @@ def stats_rows(now_codes, costs, m):
         if (r.get("extra") or {}).get("route_note"):        # costed on another route than its PLM's: unreliable, in no fit (recheck 2)
             continue
         sh, ch = cs["shown"], cs["choices"]
+        if blends.unconfirmed(ch, sh):                       # a blend on rates not confirmed yet: in no fit (blends.py)
+            continue
         should = round(sh["should"] + freight_m(r, costs), 2)
         out.append({"code": code, "route": ch.get("Route"), "weave_group": group_of.get(ch.get("Weave"), ch.get("Weave")),
                     "supplier": r["supplier"], "metres": r["metres"], "price": r["price"], "should": should,

@@ -69,6 +69,12 @@ def blends_row(ch, sh):
             "fibres_not_confirmed": fib["not_confirmed"] if fib else []}
 
 
+def blend_unsure(r):
+    """A row of a blend costed on rates not confirmed yet (a fibre or a fibre factor on a placeholder): in no sum of
+    should-costs or gaps (the cold review of 3 Dec 2026). False for cotton."""
+    return bool(r.get("blend")) and (bool(r.get("fibres_not_confirmed")) or bool(r.get("placeholders")))
+
+
 def _why_short(w):
     w = str(w)
     if "placeholder rates" in w:

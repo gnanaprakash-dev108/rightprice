@@ -191,6 +191,15 @@ def blend_checks(m):
          [(21.43, "Spun", False, False), (14.17, "Spun", True, False), (19.49, "Spun", False, False), (70.87, "Filament", False, False),
           (53.15, "Filament", False, False), (35.43, "Filament", False, False), (20.0, "Spun", True, False), (40.0, "Spun", True, False),
           (30.0, "Spun", False, False), (40.0, "Spun", False, False), (20.0, "Spun", False, True), (40.0, "Spun", False, True), None]),
+        ("Ply metric counts either way round (the cold review of 3 Dec 2026): 48/2 Nm, 60/2 NM, 100/4 Nm are two-ply 48, two-ply 60, "
+         "four-ply 100; written as the master writes them",
+         [(rc(t), blends.norm_count(blends.read_count(t))) for t in ("48/2 Nm", "60/2 NM", "100/4 Nm", "2/48 Nm", "40s", "40/2", "60 lea", "75D")] ==
+         [((14.17, "Spun", True, False), "2/48 Nm"), ((17.72, "Spun", True, False), "2/60 Nm"), ((14.76, "Spun", True, False), "4/100 Nm"),
+          ((14.17, "Spun", True, False), "2/48 Nm"), ((40.0, "Spun", False, False), "40S"), ((20.0, "Spun", True, False), "2/40"),
+          ((21.43, "Spun", False, False), "60 Lea"), ((70.87, "Filament", False, False), "75D")]),
+        ("Polyurethane is elastane, never polyester through 'poly'", blends.parse("95% Cotton 5% Polyurethane") == {"Cotton": 95.0, "Elastane": 5.0}
+         and blends.parse("65% Poly 35% Viscose") == {"Polyester": 65.0, "Viscose": 35.0}),
+        ("Lea is 300 yards a pound against Ne's 840: 40 lea is Ne 14.2857", round(blends.read_count("40 lea")["ne"], 4) == 14.2857),
         ("A Blend of 100% cotton is the cotton costing, to the paisa", cost(dict(ex, Blend="100% Cotton"))["total_per_m"] == cost(ex)["total_per_m"]),
         ("PV 65/35 2/40 piece dyed: Rs 276.1102", round(pv["total_per_m"], 4) == 276.1102),
         ("...its yarn is 65% x polyester (scaled from 30S) + 35% x Viscose 40/2 (Rs 287)", round(pv["inputs"]["warp_rate"], 4) == 231.425),

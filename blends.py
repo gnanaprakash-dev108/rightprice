@@ -134,10 +134,19 @@ def read_count(text):
     if hit:
         value, system = _num(hit.group(1)), "Lea (linen)"
     else:
-        hit = re.search(r"(?:([1-4])\s*/\s*)?(\d+(?:\.\d+)?)\s*/?\s*nm", base)
+        # '2/48 Nm' and '48/2 Nm' (two-ply 48), '100/4 Nm', '36 Nm', '26NML': a ply divides
+        hit = (re.search(r"(?<![\d.])([1-4])\s*/\s*(\d+(?:\.\d+)?)\s*nm", base)
+               or re.search(r"(\d+(?:\.\d+)?)\s*/\s*([1-4])\s*nm", base))
         if hit:
-            ply = int(hit.group(1) or 1)
-            value, system = _num(hit.group(2)) / ply, "Metric count (Nm)"
+            a_, b_ = _num(hit.group(1)), _num(hit.group(2))
+            ply, n = (int(a_), b_) if a_ <= 4 and b_ > 4 else (int(b_), a_)
+            hit = True
+        else:
+            hit = re.search(r"(\d+(?:\.\d+)?)\s*/?\s*nm", base)
+            if hit:
+                n = _num(hit.group(1))
+        if hit:
+            value, system = n / ply, "Metric count (Nm)"
         else:
             hit = (re.search(r"(\d+(?:\.\d+)?)\s*d(?:en(?:ier)?)?(?![a-z]{2})", base)
                    or re.fullmatch(r"[a-z ]*(\d{2,3})\s*/\s*(\d{2,3})\s*f?[a-z ]*", base))
@@ -160,7 +169,22 @@ def read_count(text):
     if not 2 <= ne <= 200 or (system == "English count (Ne)" and value < 4):
         return None
     return {"value": round(value, 4), "system": system, "ne": ne, "kind": "Filament" if system == "Denier" else "Spun",
-            "ply": ply > 1, "stretch": stretch}
+            "ply": ply > 1, "plies": ply, "stretch": stretch}
+
+
+def norm_count(c):
+    """A count as the yarn master writes it (the seed's format), from read_count: '40S', '2/40', '60 Lea', '36 Nm',
+    '2/48 Nm', '75D'. One spelling for one count, so '40s' and '40S' are one yarn."""
+    v = c["value"] * c["plies"]
+    if c["system"] == "Denier":
+        return f"{v:g}D"
+    if c["system"] == "Lea (linen)":
+        return f"{v:g} Lea"
+    if c["system"] == "Metric count (Nm)":
+        return f"{c['plies']}/{v:g} Nm" if c["plies"] > 1 else f"{v:g} Nm"
+    if c["system"] == "English count (Ne)":
+        return f"{c['plies']}/{v:g}" if c["plies"] > 1 else f"{v:g}S"
+    return f"{v:g} {c['system']}"
 
 
 def _num(s):
@@ -278,7 +302,8 @@ def _nearest(rows, ne, ply=None):
     """The yarn nearest the count; a ply yarn only for a ply count (ply None: a singles count unless the family has only plies)."""
     same = [r for r in rows if _is_ply(r["Count"]) == bool(ply)]
     rows = same or rows
-    return min(rows, key=lambda r: (_dist(r["Count Ne (resultant)"], ne), str(r["Yarn key"])))
+    # a tie (two rows of one count: '40s' typed beside the seeded '40S') goes to a confirmed rate over a placeholder
+    return min(rows, key=lambda r: (round(_dist(r["Count Ne (resultant)"], ne), 9), str(r.get("Basis") or "").startswith(PH), str(r["Yarn key"])))
 
 
 def _priced(m, rows, ne, ply, rate_of, what):
@@ -498,7 +523,7 @@ def fibres_summary(fibres):
 # each side's count in its own count system (lea, Nm, denier or Ne), the yarn kind (a count in denier is filament), the
 # stretch side (the side whose count shows the stretch yarn; the weft when neither does) and, for the cotton in it, the cotton
 # yarn the PLM count names. Changing BLEND_RULE works every stored purchase's costing choices out again (pilot.inputs_context).
-BLEND_RULE = "blends from composition and counts, 3 Dec 2026"
+BLEND_RULE = "blends from composition and counts, 3 Dec 2026; unconfirmed blends set no bar"
 BLEND_KEYS = ("Blend", "Warp count", "Warp count system", "Warp yarn kind", "Warp yarn ply", "Weft count", "Weft count system",
               "Weft yarn kind", "Weft yarn ply", "Stretch side")
 
@@ -524,3 +549,15 @@ def choices(s):
     if b.get("Elastane"):
         out["Stretch side"] = "Both" if len(stretch) == 2 else (stretch[0] if stretch else "Weft")
     return out, None
+
+
+# ------------------------------------------------------------------ reliability (the cold review of 3 Dec 2026)
+def unconfirmed(choices, shown):
+    """Whether a costing is a blend that still rests on a rate not confirmed: a fibre on a placeholder yarn, or any placeholder
+    line (a fibre factor). Such a costing sets no bar: it stays out of the fit by fabric type (the usual range every cotton
+    verdict uses), out of a group's or a mill's reliable should-cost, and out of the supplier page's sums. False for cotton,
+    whatever its placeholders (cotton is unchanged)."""
+    if not (choices or {}).get("Blend"):
+        return False
+    sh = shown or {}
+    return bool((sh.get("fibres") or {}).get("not_confirmed")) or bool(sh.get("placeholders")) or not sh.get("fibres")

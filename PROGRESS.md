@@ -33,7 +33,9 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
 - **Blends and linen** (branch `claude/sleepy-dirac-dknzrp-blends`, not merged): PV, PC, cotton-elastane, polyester,
   viscose, wool, linen and their blends costed from their composition through the one engine (`blends.py`; fibre factors on
   Rate tables > Fibre factors; blend yarn prices on Prices > Blend yarns, typed or by Excel template, db/040). Until GP's
-  prices every such costing is "Tool unsure: rates not confirmed yet". Details: [BE-Engine](docs/blocks/BE-Engine.md).
+  prices every such costing is "Tool unsure: rates not confirmed yet". After the cold review (3 Dec 2026) such a blend sets
+  no bar and is in no sum: it stays out of the fit by fabric type (on the seed copy no cotton verdict, band or range moved,
+  7,224 codes) and counts as not reliable on Fab groups, Suppliers and Home. Details: [BE-Engine](docs/blocks/BE-Engine.md).
 - **Part F0, the foundation** (branch `claude/sleepy-dirac-dknzrp-f0`, not merged): database rules (db/030, added NOT
   VALID and checked in the background; every one held on the seed), the change record, the error log (Settings and account
   > Error log; the assistant's `recent_errors`), feature switches, deep health, security headers and limits, JSON request

@@ -101,11 +101,22 @@ def _check(row, m, by_key, fams, today):
     key = str(row.get("key") or "").strip()
     family, count = str(row.get("family") or "").strip(), str(row.get("count") or "").strip()
     if not key and family and count:
-        key = f"{family} {count}"
+        c = blends.read_count(count)
+        fam = next((f for f in fams if f.lower() == family.lower()), family)
+        if c is not None:
+            # the yarn of that family, count and kind if the master has it, however the count is spelt ('40s' is '40S'); else
+            # a new yarn, its count written as the master writes it
+            same = [r for r in by_key.values() if r["family"].lower() == fam.lower() and r["kind"] == c["kind"]
+                    and blends._is_ply(r["count"]) == c["ply"] and abs(r["ne"] - c["ne"]) < 0.01]
+            key = same[0]["key"] if same else f"{fam} {blends.norm_count(c)}"
+            family, count = fam, blends.norm_count(c)
+        else:
+            key = f"{family} {count}"
     if not key:
         return None, "no yarn: give the yarn key, or its family and count"
+    key = next((k for k in by_key if k.lower() == key.lower()), key)      # a key typed in another case is the same yarn
     old = by_key.get(key)
-    if old is None and key in set(m["Yarn_Rates"]["Yarn key"]):
+    if old is None and key.lower() in {str(k).lower() for k in m["Yarn_Rates"]["Yarn key"]}:
         return None, f"{key} is a cotton yarn: change it on Prices > Yarn prices"
     try:
         rate = float(str(row.get("rate")).replace(",", ""))
@@ -144,31 +155,32 @@ AUDIT = "blend_yarn_rate"
 audit.ENTITIES.setdefault(AUDIT, "Blend yarn prices")
 
 
-def _apply(changes, how, who, filename="", refused=()):
-    """Write the changes as one new rate master version and record the entry."""
-    from rules import rates
-    m = dict(common.get_masters())
-    yr = m["Yarn_Rates"].copy()
-    for c in changes:
-        basis = f"{c['source']} (entered {how} by {who or 'unknown'}, {dt.date.today().isoformat()})"
-        hit = yr["Yarn key"] == c["key"]
-        if hit.any():
-            yr.loc[hit, "Rate Rs/kg"] = c["new"]
-            yr.loc[hit, "Rate date"] = c["date"]
-            yr.loc[hit, "Basis"] = basis
-        else:
-            yr = pd.concat([yr, pd.DataFrame([{"Yarn key": c["key"], "Blend": c["family"], "Count": c["count"], "Count Ne (resultant)": c["ne"],
-                                                "Rate Rs/kg": c["new"], "Rate date": c["date"], "Basis": basis}])[yr.columns]], ignore_index=True)
+def _apply(changes, how, who, based_on, filename="", refused=()):
+    """Write the changes as one new rate master version and record the entry and the change record, all in one transaction
+    under the rate master's own lock (the cold review of 3 Dec 2026): the stamp is checked again there, on the latest version,
+    so two editors never overwrite each other, and the rate version named is the one this save made. Returns its id."""
+    import masters
+    st = store.get()
     version = None
-    if changes:
-        m["Yarn_Rates"] = yr
-        rates.save_masters(m, reason=f"Blend yarn prices ({how}): " + ", ".join(f"{c['key']} Rs {c['new']:g}" for c in changes)[:400], who=who)
-        try:
-            with store.get().tx() as c:
-                version = c.one("SELECT max(id) FROM rate_version")[0]
-        except Exception:
-            version = None
-    with store.get().tx(write="blend_yarn_entry") as c:
+    with st.tx(write="rates" if changes else "blend_yarn_entry") as c:
+        if changes:
+            row = c.one("SELECT id, workbook FROM rate_version ORDER BY id DESC LIMIT 1")
+            m = pd.read_excel(io.BytesIO(bytes(row[1])), sheet_name=None)
+            _guard_stamp(m, based_on)
+            yr = m["Yarn_Rates"].copy()
+            for ch in changes:
+                basis = f"{ch['source']} (entered {how} by {who or 'unknown'}, {dt.date.today().isoformat()})"
+                hit = yr["Yarn key"] == ch["key"]
+                if hit.any():
+                    yr.loc[hit, "Rate Rs/kg"] = ch["new"]
+                    yr.loc[hit, "Rate date"] = ch["date"]
+                    yr.loc[hit, "Basis"] = basis
+                else:
+                    yr = pd.concat([yr, pd.DataFrame([{"Yarn key": ch["key"], "Blend": ch["family"], "Count": ch["count"], "Count Ne (resultant)": ch["ne"],
+                                                        "Rate Rs/kg": ch["new"], "Rate date": ch["date"], "Basis": basis}])[yr.columns]], ignore_index=True)
+            m["Yarn_Rates"] = yr
+            st._insert_rates(c, masters.workbook(m), f"Blend yarn prices ({how}): " + ", ".join(f"{x['key']} Rs {x['new']:g}" for x in changes)[:400], who)
+            version = c.one("SELECT max(id) FROM rate_version")[0]          # ours: written under the lock, in this transaction
         c.run("INSERT INTO blend_yarn_entry (how, filename, rows_taken, rows_refused, rate_version, entered_by, entered_at) "
               "VALUES (%s, %s, %s, %s, %s, %s, %s)", (how, filename or "", json.dumps(changes, default=str), json.dumps(list(refused)), version,
                                                        who or "", _now()))
@@ -178,6 +190,7 @@ def _apply(changes, how, who, filename="", refused=()):
                          {"rate": ch["new"], "date": ch["date"], "source": ch["source"], "rate_version": version}, who=who, c=c,
                          detail={"how": how, "file": filename or ""})
     if changes:
+        common._cache.pop("#rates", None)
         from rules import brain
         brain.ensure("blend yarn prices")       # every blend bought is costed again on them
     return version
@@ -203,7 +216,7 @@ def set_rate(payload, who="", how="typed"):
     if large and not p.get("large_change_confirmed"):
         raise common.Refused(409, "This moves the rate to more than twice, or under half, the rate in use (" + "; ".join(large) + "). "
                                   "Confirm it to save. Nothing was saved.")
-    version = _apply([ch], how, who)
+    version = _apply([ch], how, who, p.get("based_on"))
     return dict(page(), saved=ch, rate_version=version)
 
 
@@ -248,7 +261,8 @@ def upload(filename, data, who="", large_change_confirmed=False, how="template")
     m = common.get_masters()
     readme = " ".join(" ".join(map(str, v.fillna("").values.ravel())) for k, v in book.items() if k == "Read me")
     hit = re.search(r"Stamp: ([0-9a-f]{16})", readme)
-    _guard_stamp(m, hit.group(1) if hit else None)
+    stamp_now = hit.group(1) if hit else None
+    _guard_stamp(m, stamp_now)
     by_key, fams, today = {r["key"]: r for r in rows(m)}, families(m), dt.date.today().isoformat()
     good, refused, seen = [], [], set()
     for i, r in enumerate(t.to_dict("records"), start=2):
@@ -261,11 +275,15 @@ def upload(filename, data, who="", large_change_confirmed=False, how="template")
         if why:
             refused.append({"row": i, "why": why})
             continue
+        seen.add(ch["key"])
         if _large([ch]) and not large_change_confirmed:
             refused.append({"row": i, "why": "more than twice, or under half, the rate in use (" + _large([ch])[0] + "): confirm the upload to take it",
                             "large": True})
             continue
-        seen.add(ch["key"])
         good.append(ch)
-    version = _apply(good, how, who, filename, refused)
-    return {"taken": len(good), "refused": refused, "rate_version": version, "page": page()}
+    if any(x.get("large") for x in refused):
+        # a large move not confirmed: nothing is saved, so the confirmed upload of the same file saves every good row at once
+        # (saving the others first would change the stamp, and the confirmed pass would be refused: the cold review of 3 Dec)
+        return {"taken": 0, "held": len(good), "refused": refused, "rate_version": None, "saved": False, "page": page()}
+    version = _apply(good, how, who, stamp_now, filename, refused)
+    return {"taken": len(good), "held": 0, "refused": refused, "rate_version": version, "saved": bool(good), "page": page()}

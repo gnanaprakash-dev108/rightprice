@@ -43,10 +43,12 @@ def tools(tool, assistant):
         its name, as the screen's upload does: each row with a new rate is checked (a yarn of the master, or a family and a
         count that reads; a rate above 0; a date not to come; a source) and the good ones saved as one new rate version; the
         rest come back by row number with why. A template downloaded before the blend yarns last changed is refused (its
-        stamp). THIS CHANGES THE RATE MASTER FOR EVERYONE; the person must confirm the file first. [RATE RULE] A row moving a
-        rate to more than twice, or under half, is turned down unless large_change_confirmed is true (only after the person
-        confirmed those figures). Recorded as "AI assistant"."""
+        stamp). THIS CHANGES THE RATE MASTER FOR EVERYONE; the person must confirm the file first. [RATE RULE] If any row moves a
+        rate to more than twice, or under half, and large_change_confirmed is not true, NOTHING is saved and those rows come
+        back marked large: tell the person the figures, and only after they confirm send the same file again with
+        large_change_confirmed true (every good row is then saved at once). Recorded as "AI assistant"."""
         from rules import blend_rates
         out = blend_rates.upload(file_name, file_bytes(file_base64, file_name), who=assistant,
                                  large_change_confirmed=large_change_confirmed, how="assistant")
-        return {"taken": out["taken"], "refused": out["refused"], "rate_version": out["rate_version"], "recorded_as": assistant}
+        return {"taken": out["taken"], "saved": out["saved"], "held_back": out["held"], "refused": out["refused"],
+                "rate_version": out["rate_version"], "recorded_as": assistant}

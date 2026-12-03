@@ -65,10 +65,14 @@
         e.preventDefault();
         if (!input.files.length) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, "Choose the filled template first.")); return; }
         try {
+          // a large move not confirmed saves nothing (the server holds every row back), so the confirmed upload saves them all at once
           let b = await post(false);
           const large = b.refused.filter(x => x.large);
           if (large.length && window.confirm(`${large.length} ${large.length === 1 ? "row moves its rate" : "rows move their rates"} to more than twice, or under half, the rate in use:\n` + large.map(x => `row ${x.row}: ${x.why}`).join("\n") + "\n\nTake them all the same?")) {
             b = await post(true);
+          } else if (large.length) {
+            msg.replaceChildren(h("div", { class: "notice warn" }, h("b", {}, "Nothing saved. "), `Confirm the large changes, or correct those rows and bring the file in again. Not taken: ` + b.refused.map(x => `row ${x.row}: ${x.why}`).join("; ")));
+            return;
           }
           toast(`${b.taken} ${b.taken === 1 ? "price" : "prices"} saved` + (b.refused.length ? `; ${b.refused.length} rows not taken (listed)` : ""));
           msg.replaceChildren(b.refused.length ? h("div", { class: "notice warn" }, h("b", {}, "Not taken: "), b.refused.map(x => `row ${x.row}: ${x.why}`).join("; ")) : "");
