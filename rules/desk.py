@@ -166,11 +166,14 @@ def view():
     changed it last, and how many changes its history holds; the rows with the most rupees above should-cost first."""
     from rules import calculator
     calculator.migrate()
-    try:
-        sync()
-    except Exception:
-        pass
     live = _live()
+    with store.get().tx() as c:
+        rows = dc.desk(c)
+    if set(live) - {(d["items_group"], d["mill_key"]) for d in rows}:
+        try:                # a group and mill with no row yet (rows are made as uploads come in; this is a fallback): looking
+            sync()          # writes nothing otherwise
+        except Exception:
+            pass
     with store.get().tx() as c:
         rows = dc.desk(c)
         changes = dc.desk_changes(c)

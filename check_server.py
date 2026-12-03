@@ -4953,7 +4953,10 @@ def assistant_checks():
                   "yarn_source_review": "GET /api/yarn-data/fetch/{fetch_id}", "keep_yarn_source": "POST /api/yarn-data/keep",
                   "discard_yarn_source": "POST /api/yarn-data/discard", "train_yarn_forecast": "POST /api/forecast/train",
                   "yarn_scope_prices": "GET /api/yarn-data/prices", "add_yarn_scope_prices": "POST /api/yarn-data/prices",
-                  "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove"}
+                  "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove",
+                  # part F2: the Calculator, the Negotiation desk, Plan purchases
+                  "calculator_overview": "GET /api/calculator", "calculator_upload": "POST /api/calculator/upload", "calculator_clear": "POST /api/calculator/clear",
+                  "negotiation_desk": "GET /api/desk", "desk_change": "POST /api/desk/change", "desk_agree": "POST /api/desk/agree", "plan_purchases": "GET /api/plan"}
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5365,7 +5368,8 @@ def assistant_checks():
         sheet_x = xlsx(pd.DataFrame([base, hi], columns=mill_sheet.COLUMNS))
         live = lambda: {r["id"]: r for r in web("POST", "/api/list", json={}).json()["rows"]}
         who = lambda: {r[0]: (r[1], r[2]) for r in sql("SELECT legacy_id, added_by, removed_by FROM quote")}
-        strip = lambda rows: sorted((json.dumps({k: v for k, v in r.items() if k not in ("id", "added", "upload")}, sort_keys=True) for r in rows))
+        strip = lambda rows: sorted((json.dumps(dict({k: v for k, v in r.items() if k not in ("id", "added", "upload", "calc")},      # (part F2: each upload kept apart)
+                                                     calc={k: v for k, v in (r.get("calc") or {}).items() if k not in ("upload_id", "upload", "group_how")}), sort_keys=True) for r in rows))
         ids0 = set(live())
         um = call("upload_to_fabric_list", file_base64=b64(sheet_x), file_name="ai sheet.xlsx")
         rows_ai = [r for i, r in live().items() if i not in ids0]
@@ -5877,6 +5881,28 @@ def assistant_checks():
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
+        # part F2: the Calculator's and the Negotiation desk's tools, each beside its route
+        q_x = xlsx(pd.DataFrame([dict(masters.EXAMPLE_ROW, **{"Fabric code": "AIF2001", "Supplier": "Check Mills", "Quoted price (Rs/m)": 250, "Order quantity (m)": 1000})]))
+        cu_m = call("calculator_upload", file_base64=b64(q_x), file_name="f2 ai.xlsx", mill="Check Mills", gst_included=True, gst_pct=5)
+        ov_m, ov_w = call("calculator_overview"), web("GET", "/api/calculator").json()
+        dk_m, dk_w = call("negotiation_desk"), web("GET", "/api/desk").json()
+        d_f2 = next((r for r in dk_w["rows"] if "AIF2001" in r["codes_text"]), None)
+        ch_m = call("desk_change", id=d_f2["id"], step="Negotiate", remarks="asked for the break-up") if d_f2 else {}
+        ag_m = call("desk_agree", id=d_f2["id"], price=240) if d_f2 else {}
+        pl_m, pl_w = call("plan_purchases"), web("GET", "/api/plan").json()
+        up_by = sql("SELECT uploaded_by, gst_included FROM calc_upload WHERE label LIKE %s", ("f2 ai.xlsx%",))
+        cl_no = call("calculator_clear", upload_id=cu_m.get("upload_id") or 0)
+        cl_m = call("calculator_clear", upload_id=cu_m.get("upload_id") or 0, confirm="CLEAR")
+        lg_f2 = web("GET", "/api/desk/log", params={"id": d_f2["id"]}).json()["changes"] if d_f2 else []
+        check(tag + "Part F2: calculator_upload keeps a sheet as Upload quotes does (its terms too), calculator_overview, negotiation_desk and "
+                    "plan_purchases give what the pages give, desk_change and desk_agree change the desk and Plan purchases, calculator_clear "
+                    "clears only with confirm=\"CLEAR\"; every change recorded as \"AI assistant\"",
+              cu_m.get("added") == 1 and cu_m.get("recorded_as") == AI and [u["id"] for u in ov_m["uploads"]] == [u["id"] for u in ov_w["uploads"]]
+              and [r["id"] for r in dk_m["rows"]] == [r["id"] for r in dk_w["rows"]] and d_f2 is not None and ch_m.get("changed") == 2
+              and ag_m.get("agreed") and "AIF2001" in ag_m.get("planned", []) and pl_m["count"] == pl_w["count"] >= 1
+              and "error" in cl_no and cl_m.get("uploads") == 1 and all(x["by_whom"] == AI for x in lg_f2 if x["what"] != "added")
+              and up_by and up_by[0][0] == AI and up_by[0][1] == 1, str([cl_m, up_by, [(x["what"], x["by_whom"]) for x in lg_f2], pl_m["count"], pl_w["count"], [u["id"] for u in ov_m["uploads"]], [u["id"] for u in ov_w["uploads"]]])[:900])
+
         # every tool that only reads, called for real, watched: the store does not move
         fresh_tok = call("intake_file", file_base64=b64(csv), file_name="list.csv")["token"]
         READ = {"list_choices": {}, "cost_fabric": {"choices": dict(masters.EXAMPLE_ROW)}, "find_fabrics": {"search": "AI"}, "fabric_brief": {"key": key3},
@@ -5891,7 +5917,8 @@ def assistant_checks():
                 "purchase_lines": {"sourcing": "Import", "size": 20}, "order_types": {}, "exchange_rates": {}, "create_cost_checks": {},
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
-                "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {}}
+                "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
+                "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}}         # part F2
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

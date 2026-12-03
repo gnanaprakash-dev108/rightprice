@@ -1159,7 +1159,7 @@ def calculator_upload(file_base64: str, file_name: str, mill: str = "", plant: s
 @tool(mirrors="POST /api/calculator/clear", writes=True)
 def calculator_clear(upload_id: int = 0, all_uploads: bool = False, confirm: str = "") -> dict:
     """Clear uploads from Right cost FOR GOOD: one upload (upload_id, from calculator_overview) or every one (all_uploads).
-    Their rows go (the Negotiation desk keeps its rows, with the figures last seen). THIS CANNOT BE UNDONE; the person must
+    THIS REMOVES ROWS FOR EVERYONE (the Negotiation desk keeps its rows, with the figures last seen) and cannot be undone; the person must
     confirm, then call with confirm="CLEAR". Recorded as "AI assistant"."""
     from rules.common import Refused
     if confirm != "CLEAR":
