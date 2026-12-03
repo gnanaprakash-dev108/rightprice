@@ -3401,8 +3401,9 @@ def main():
                 page.wait_for_selector(".main .toolbar")
                 page.fill(".main .toolbar input.search", rich["group"])
                 page.press(".main .toolbar input.search", "Enter")
-                page.wait_for_function("() => document.querySelectorAll('.main .grid tbody tr').length === 1")
-                page.click(f".main .grid tbody tr button.code:has-text('{rich['group']}')")
+                # the group's own row (other groups may hold the same letters: how many there are depends on the sections run before, part F0)
+                page.wait_for_function("g => [...document.querySelectorAll('.main .grid tbody tr button.code')].some(b => b.textContent.trim() === g)", arg=rich["group"])
+                page.evaluate("g => [...document.querySelectorAll('.main .grid tbody tr button.code')].find(b => b.textContent.trim() === g).click()", rich["group"])
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 check("Stage 2: the list of Fab groups finds a group by its code and opens its page", page.inner_text(".main .dhead h1") == rich["group"]
                       and not page.errors, str(page.errors[:3]))
