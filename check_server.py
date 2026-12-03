@@ -262,7 +262,7 @@ def main():
             check("Mill sheet: per-end and per-pick come from the rate master, by mill", _ms.terms_for(base_row, masters.load())["mill"] == "Arvind"
                   and _ms.terms_for(unknown, masters.load()) is None)
             check("Mixed warp costed on its main yarn, and said so", by["T-4"]["should_cost"] is not None and by["T-4"]["notes"])
-            check("Yarn move across the list", by["T-1"]["simulated"] > by["T-1"]["should_cost"] + 4 and by["T-3"]["simulated"] is None)
+            check("Yarn move across the list (overhead and margin the same in rupees: the yarn change through shrinkage and wastage)", by["T-1"]["simulated"] > by["T-1"]["should_cost"] + 2 and by["T-3"]["simulated"] is None)
             added = c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, Content="100% cotton")).json()["id"]
             fixed = c.post("/api/list/add", json=dict(by["T-3"]["inputs"], Route="Piece Dyed", _id=by["T-3"]["id"])).json()["id"]
             lst = c.post("/api/list", json={}).json()

@@ -21,7 +21,8 @@
 .calc-dlg .dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
 .calc-dlg .dialog textarea, .calc-dlg .dialog input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; }
 .calc-dlg .dialog h3 { margin: 12px 0 4px; font-size: 14px; }
-.calc-f { display: grid; gap: 2px; margin: 8px 0; }
+.calc-f { display: grid; gap: 2px; margin: 8px 0; min-width: 0; }
+.calc-f select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .calc-f .cl { font-weight: 700; font-size: 13px; }
 .calc-f small, .calc-terms small { color: var(--text2); font-size: 12px; }
 .calc-f input[type="text"], .calc-f input[type="number"] { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
@@ -64,7 +65,7 @@
   /* a phone's Items tab: the title and the four tabs on one row (the tabs scroll within it), the list alone (the figures on
      the other tabs, the actions in ⋮: Upload quotes, Uploads, Download Excel), so five rows come up above the bar (package E) */
   .main.listpage .tabsrow > div:first-child { flex-wrap: nowrap; min-width: 0; }
-  .main.listpage .tabsrow > div:first-child .tabs { margin-top: 0; flex: 0 1 auto; min-width: 0; }
+  .main.listpage .tabsrow > div:first-child .tabs { margin-top: 0; flex: 0 1 auto; min-width: 0; margin-right: 52px; }   /* clear of the avatar at the top right */
   .main.listpage .tabsrow .tabs .tab { flex: none; padding: 0 12px; }
   .calc-head.items { display: none; }
   .calc-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }

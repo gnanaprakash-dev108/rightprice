@@ -136,7 +136,7 @@ def section(ns):
         page = tab("light") if dev is None else device(dev)
         open_at(page, "rightcost", None)
         if dev:             # a phone's Items tab: the list alone, Upload quotes in ⋮ (package E: five rows above the bar)
-            page.wait_for_selector(".crows .crow", timeout=60000)
+            page.wait_for_selector(".rctool button[aria-label='More']", timeout=60000)
             page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
             page.tap(".bsheet .menu button:has-text('Upload quotes')")
         else:
@@ -166,6 +166,10 @@ def section(ns):
     open_at(page, "rightcost", None)
     page.wait_for_selector(".main .tabs .tab:has-text('Negotiation desk')", timeout=60000)
     hidden_items = page.locator(".calc-head.items").count() == 1 and not page.is_visible(".calc-head.items")
+    # the title and the tabs share one row: the tabs end clear of the avatar at the top right (they scroll inside their box)
+    clear = page.evaluate("""() => { const t = document.querySelector('.main .tabs').getBoundingClientRect(), a = document.getElementById('avatar');
+        const r = a && a.offsetParent ? a.getBoundingClientRect() : null; return !r || t.right <= r.left || t.top >= r.bottom; }""")
+    check("Right cost on an iPhone 13: the tabs beside the title end clear of the avatar", clear)
     page.click(".main .tabs .tab:has-text('Negotiation desk')")
     page.wait_for_selector(".desk-crow", timeout=60000)
     wide = page.evaluate(SIDEWAYS, ".main")
