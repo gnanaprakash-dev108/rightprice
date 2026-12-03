@@ -3504,15 +3504,15 @@ def every_line_extra_checks(c, check):
 
 
 # ===================================================================== stage 5: dated yarn rates
-def _ready_costs(c, until=lambda d: True):
-    for _ in range(600):            # Right cost works its verdicts out in the background
-        d = c.get("/api/costs", params={"source": "*"}).json()
+def _ready_costs(c, until=lambda d: True, headers=None):
+    for _ in range(600):            # Right cost works its verdicts out in the background (headers: who asks, with roles on)
+        d = c.get("/api/costs", params={"source": "*"}, headers=headers).json()
         if d.get("ready") and not d.get("updating") and not any(r.get("band") == "Working it out" for r in d["rows"]) and until(d):
             return d
         time.sleep(0.5)
     raise SystemExit("Right cost's verdicts were not ready after five minutes: " + str({
         "ready": d.get("ready"), "updating": d.get("updating"), "working": sum(r.get("band") == "Working it out" for r in d.get("rows", [])),
-        "rows": len(d.get("rows", [])), "bases": sorted({str(r.get("basis")) for r in d.get("rows", [])})}))
+        "rows": len(d.get("rows", [])), "detail": str(d.get("detail"))[:200], "bases": sorted({str(r.get("basis")) for r in d.get("rows", [])})}))
 
 
 def dated_checks(c, check):

@@ -433,7 +433,7 @@ def additions(c, check):
         not_admin = c.post("/api/calculator/settings", json={"values": {"calc_price_basis": "c2fo"}}, headers={"X-MS-CLIENT-PRINCIPAL-NAME": "someone@example.com"})
         badv = c.post("/api/calculator/settings", json={"values": {"calc_c2fo_pct": 40}}, headers=gp_h)
         sv = c.post("/api/calculator/settings", json={"values": {"calc_price_basis": "c2fo"}}, headers=gp_h).json()
-        d2 = _ready_costs(c, until=lambda d_: any(r.get("basis") == "c2fo" for r in d_["rows"]))
+        d2 = _ready_costs(c, until=lambda d_: any(r.get("basis") == "c2fo" for r in d_["rows"]), headers=gp_h)    # roles are on here
         v2 = c.get("/api/calculator", headers=gp_h).json()
         rg = pd.read_excel(io.BytesIO(c.post("/api/calculator/download", json={"kind": "range"}, headers=gp_h).content))
         back = c.post("/api/calculator/settings", json={"values": {"calc_price_basis": "ex-mill"}}, headers=gp_h).json()
