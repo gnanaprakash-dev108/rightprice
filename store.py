@@ -65,7 +65,7 @@ KINDS += ("items",)         # each fabric's Status and Remarks in Right cost, wi
 KINDS += ("settings",)      # the app's own settings that are not rates, with who and when (db/010_app_settings.sql)
 KINDS += ("costings",)      # the brain (part F1): every purchase costed, kept (db/011_po_costing.sql, rules/brain.py)
 KINDS += ("freight",)       # freight rates by lane and the suppliers' factory locations (db/013_freight_rates.sql, rules/freight.py)
-KINDS += ("desk",)          # part F2: the Negotiation desk and Plan purchases (db/015_calculator.sql, rules/desk.py)
+KINDS += ("desk",)          # part F2: the Negotiation desk and Plan purchases (db/020_calculator.sql, rules/desk.py)
 # writes that move no version of their own (no page needs redoing for them) but wait for the writers of a kind: stage 2's
 # progress of a purchase file being read takes the purchase history's lock, never the one of adding tables and copying in;
 # a running job's sign of life (alive_at, one row) takes no lock of a kind at all: it must land while the job itself

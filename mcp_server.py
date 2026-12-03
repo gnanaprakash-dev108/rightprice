@@ -1139,15 +1139,19 @@ def calculator_overview() -> dict:
 
 @tool(mirrors="POST /api/calculator/upload", writes=True)
 def calculator_upload(file_base64: str, file_name: str, mill: str = "", plant: str = "", freight_included: bool = True,
-                      gst_included: bool = False, gst_pct: float = 5.0) -> dict:
+                      gst_included: bool = False, gst_pct: float = 5.0, mapping: dict | None = None) -> dict:
     """Keep a mill's quote sheet in Right cost (the Calculator): an .xlsx (the mill's own price sheet, or the RightPrice
     template) as base64 with its name; mill: the mill where the sheet names none; plant: the receiving plant (its freight
     lane). The usual terms are delivered prices, freight included and GST excluded: say otherwise (freight_included false,
-    gst_included true with gst_pct) when the sheet differs. Rows with an error are left out and named. THIS ADDS ROWS EVERYONE
+    gst_included true with gst_pct) when the sheet differs. A sheet in neither layout needs mapping: {field: the sheet's
+    heading} for the fields Fab Code, Ex mill price, Warp, Weft, EPI, PPI, F.W., Weave, YD/NYD (or {"value": "YD"}), and
+    optionally Material Type, Finish, Total order qnty, Variety, Brand, Receiving plant; the mill's last mapping is used when
+    none is given, and a mapping used is remembered for the mill. Rows with an error are left out and named. THIS ADDS ROWS EVERYONE
     SEES (Right cost, the Negotiation desk, the pack, quote alerts); the person must confirm the file, mill and terms first.
     Recorded as "AI assistant"."""
     data = _file_bytes(file_base64, file_name)
-    terms = {"mill": mill, "plant": plant, "freight_included": freight_included, "gst_included": gst_included, "gst_pct": gst_pct}
+    terms = {"mill": mill, "plant": plant, "freight_included": freight_included, "gst_included": gst_included, "gst_pct": gst_pct,
+             "mapping": mapping}
     out = _calc()[0].accept(file_name, data, terms, who=ASSISTANT)
     return dict({k: out[k] for k in ("kind", "added", "already", "left_out", "not_costed", "upload_id")}, recorded_as=ASSISTANT)
 

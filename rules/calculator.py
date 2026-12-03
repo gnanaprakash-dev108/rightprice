@@ -248,38 +248,194 @@ def _plant_of(r):
     return ""
 
 
-def read_book(filename, data, m):
-    """(kind, rows) of a mill sheet or the RightPrice template, or a Refused saying what the file lacks. Each row: {n (its row
-    in Excel), sel (costing choices), mill (the mill's own columns, a mill sheet's), problems (why it cannot be costed),
-    notes, plant}."""
+# ------------------------------------------------------------------ any mill's layout: map its columns, remembered per mill
+# GP (3 Dec 2026): a missing input must not block: a sheet in neither layout is read through a column mapping, chosen once on
+# the upload (the tool guesses it from the headings) and remembered for that mill. The fields are the mill price sheet's
+# (mill_sheet.to_inputs reads them as a mill writes them: counts as 40 or 2/80, width in cm or inches, YD or NYD ...).
+MAP_FIELDS = [
+    # (field, in a buyer's words, needed to cost, words a heading may hold to be guessed as it)
+    ("Fab Code", "Fabric code", True, ("fab code", "fabric code", "article", "quality", "item code", "code", "sort no", "design")),
+    ("Ex mill price", "Price a metre (Rs)", True, ("ex mill", "ex-mill", "price", "rate", "rs/m", "rs per m", "cost")),
+    ("Warp", "Warp count", True, ("warp count", "warp")),
+    ("Weft", "Weft count", True, ("weft count", "weft")),
+    ("EPI", "EPI (ends an inch)", True, ("epi", "ends", "reed")),
+    ("PPI", "PPI (picks an inch)", True, ("ppi", "picks", "pick")),
+    ("F.W.", "Finished width (cm or inches)", True, ("f.w", "finished width", "fin width", "width", "cuttable")),
+    ("Weave", "Weave", True, ("weave", "structure")),
+    ("YD/NYD", "Yarn dyed or not (YD / NYD)", True, ("yd/nyd", "yd", "dyed", "route", "process")),
+    ("Material Type", "Material (100% cotton ...)", False, ("material", "content", "blend", "composition", "fibre", "fiber")),
+    ("Finish", "Finish", False, ("finish",)),
+    ("Total order qnty", "Metres (order quantity)", False, ("qty", "qnty", "quantity", "metres", "meters", "mtrs", "order")),
+    ("Variety", "Pattern (solid, check, stripe)", False, ("variety", "pattern")),
+    ("Brand", "Brand or description", False, ("brand", "description", "desc")),
+    ("Receiving plant", "Receiving plant", False, ("plant", "delivery")),
+]
+MAP_LABEL = {f: label for f, label, _, _ in MAP_FIELDS}
+MAP_CONSTANT = {"YD/NYD": ["YD", "NYD"], "Material Type": ["100% Cotton"]}       # a whole sheet of one kind: chosen, not a column
+
+
+def _headed(df):
+    """The sheet with its heading row found: a mill's sheet often has a title or a date above the headings. The first of the
+    first 15 rows with three or more cells of text is taken as the headings."""
+    named = [c for c in df.columns if not str(c).startswith("Unnamed")]
+    if len(named) >= 3:
+        return df.rename(columns=lambda c: str(c).strip())
+    for i in range(min(15, len(df))):
+        cells = [v for v in df.iloc[i].tolist() if isinstance(v, str) and v.strip()]
+        if len(cells) >= 3:
+            out = df.iloc[i + 1:].copy()
+            out.columns = [str(v).strip() if not _blank(v) else f"Column {k + 1}" for k, v in enumerate(df.iloc[i].tolist())]
+            out.index = range(i + 1, i + 1 + len(out))          # its Excel row is still index + 2
+            return out
+    return df.rename(columns=lambda c: str(c).strip())
+
+
+def guess_mapping(headings):
+    """{field: heading} as the headings suggest (each heading used once, the longest word matched first)."""
+    low = {h_: str(h_).strip().lower() for h_ in headings}
+    used, out = set(), {}
+    for field, _, _, words in MAP_FIELDS:
+        best = None
+        for w in words:
+            hit = [h_ for h_, l in low.items() if h_ not in used and (l == w or w in l)]
+            if hit:
+                best = sorted(hit, key=lambda x: (low[x] != w, len(low[x])))[0]
+                break
+        if best is not None:
+            out[field] = best
+            used.add(best)
+    return out
+
+
+def _mapping_of(payload):
+    raw = (payload or {}).get("mapping")
+    if raw in (None, ""):
+        return None
+    try:
+        got = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        raise common.Refused(400, "The column mapping could not be read: choose the columns again")
+    if not isinstance(got, dict):
+        raise common.Refused(400, "The column mapping could not be read: choose the columns again")
+    out = {}
+    for k, v in got.items():
+        if k not in MAP_LABEL or v in (None, ""):
+            continue
+        if isinstance(v, dict):
+            val = str(v.get("value") or "").strip()
+            if k not in MAP_CONSTANT or val not in MAP_CONSTANT[k]:
+                raise common.Refused(400, f"{MAP_LABEL[k]}: choose a column, or one of {', '.join(MAP_CONSTANT.get(k, []))}")
+            out[k] = {"value": val}
+        else:
+            out[k] = str(v)
+    return out
+
+
+def saved_mapping(mill):
+    key = mills.mill_key(mill) if mill else ""
+    if not key:
+        return None
+    with store.get().tx() as c:
+        got = dc.mapping(c, key)
+    return got
+
+
+def _mapped_rows(df, mapping, m):
+    """The rows of a sheet read through a mapping: each as a mill sheet row (mill_sheet.to_inputs reads it), costed as a
+    template row is (no mill build-up to check)."""
+    missing = [MAP_LABEL[f] for f, _, need, _ in MAP_FIELDS if need and f not in mapping]
+    absent = [f"{MAP_LABEL[f]} ({v})" for f, v in mapping.items() if isinstance(v, str) and v not in df.columns]
+    if absent:
+        raise common.Refused(400, "The sheet has no column " + "; ".join(absent) + ": choose the columns again")
+    rows = []
+    for i, r in df.iterrows():
+        r = r.to_dict()
+        if all(_blank(v) for v in r.values()):
+            continue
+        row = {f: (v["value"] if isinstance(v, dict) else r.get(v)) for f, v in mapping.items()}
+        if all(_blank(row.get(f)) for f in ("Fab Code", "EPI", "PPI", "Warp", "Ex mill price")):
+            continue                       # a total or a note under the table
+        cotton = "Material Type" not in mapping and _blank(row.get("Material Type"))
+        if cotton:
+            row["Material Type"] = "100% Cotton"
+        sel, problems, notes = mill_sheet.to_inputs(row, m)
+        if cotton:
+            notes = list(notes) + ["no material column on the sheet: taken as 100% cotton"]
+        qty = mill_sheet._num(row.get("Total order qnty"))
+        if qty:
+            sel["Order quantity (m)"] = qty
+        price_raw = row.get("Ex mill price")
+        if not _blank(price_raw) and mill_sheet._num(price_raw) is None:
+            sel["Quoted price (Rs/m)"] = str(price_raw)          # said as an error by the check, not silently dropped
+        if missing:
+            problems = problems + [f"no column chosen for {', '.join(missing)}"]
+        rows.append({"n": int(i) + 2, "sel": sel, "mill": None, "problems": problems, "notes": notes, "plant": _plant_of(row)})
+    return rows
+
+
+def read_book(filename, data, m, payload=None):
+    """(kind, rows, sheet) of a mill sheet, the RightPrice template, or any other layout through a column mapping (the one
+    sent, else the one remembered for the upload's mill); or a Refused saying what the file lacks. A sheet in neither layout
+    with no mapping raises NeedsMapping (the check answers with the headings and a guess). Each row: {n (its row in Excel),
+    sel (costing choices), mill (the mill's own columns, a mill sheet's), problems (why it cannot be costed), notes, plant}."""
     try:
         book = pd.read_excel(io.BytesIO(data), sheet_name=None)
     except Exception:
         raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
-    for name, df in book.items():
-        df = df.rename(columns=lambda c: str(c).strip())
-        if mill_sheet.is_mill_sheet(df):
-            rows = []
-            for i, r in df.iterrows():
-                r = r.to_dict()
-                if all(_blank(v) for v in r.values()) or all(_blank(r.get(c)) for c in ("Fab Code", "EPI", "PPI", "Warp")):
-                    continue
-                sel, problems, notes = mill_sheet.to_inputs(r, m)
-                rows.append({"n": int(i) + 2, "sel": sel, "mill": mill_sheet.clean_row(r), "problems": problems, "notes": notes, "plant": _plant_of(r)})
-            return "mill sheet", rows, name
-        if {"Fabric code", "Route", "EPI", "PPI"} <= set(df.columns):
-            rows = []
-            for i, r in df.iterrows():
-                r = r.to_dict()
-                if all(_blank(v) for v in r.values()):
-                    continue
-                plant = _plant_of(r)
-                sel = {k: v for k, v in r.items() if not _blank(v) and k not in ("Receiving plant", "Plant", "Delivery plant")}
-                rows.append({"n": int(i) + 2, "sel": sel, "mill": None, "problems": [], "notes": [], "plant": plant})
-            return "RightPrice template", rows, name
-    have = sorted({str(c).strip() for df in book.values() for c in df.columns if not str(c).startswith("Unnamed")})[:12]
-    raise common.Refused(400, "No sheet in this file has the headings of the RightPrice template (Fabric code, Route, EPI, PPI) or of a mill "
-                             "price sheet (Fab Code, Base Price, EPI, PPI)" + (f". Its headings: {', '.join(have)}" if have else ""))
+    mapping = _mapping_of(payload)
+    if mapping is None:
+        for name, df in book.items():
+            df = df.rename(columns=lambda c: str(c).strip())
+            if mill_sheet.is_mill_sheet(df):
+                rows = []
+                for i, r in df.iterrows():
+                    r = r.to_dict()
+                    if all(_blank(v) for v in r.values()) or all(_blank(r.get(c)) for c in ("Fab Code", "EPI", "PPI", "Warp")):
+                        continue
+                    sel, problems, notes = mill_sheet.to_inputs(r, m)
+                    rows.append({"n": int(i) + 2, "sel": sel, "mill": mill_sheet.clean_row(r), "problems": problems, "notes": notes, "plant": _plant_of(r)})
+                return "mill sheet", rows, name, None
+            if {"Fabric code", "Route", "EPI", "PPI"} <= set(df.columns):
+                rows = []
+                for i, r in df.iterrows():
+                    r = r.to_dict()
+                    if all(_blank(v) for v in r.values()):
+                        continue
+                    plant = _plant_of(r)
+                    sel = {k: v for k, v in r.items() if not _blank(v) and k not in ("Receiving plant", "Plant", "Delivery plant")}
+                    rows.append({"n": int(i) + 2, "sel": sel, "mill": None, "problems": [], "notes": [], "plant": plant})
+                return "RightPrice template", rows, name, None
+    # any other layout: the sheet with the most rows, read through the mapping
+    sheets = {name: _headed(df) for name, df in book.items()}
+    name = max(sheets, key=lambda k: (len(sheets[k].dropna(how="all")), -list(sheets).index(k))) if sheets else None
+    if name is None:
+        raise common.Refused(400, "The file has no sheet")
+    df = sheets[name]
+    headings = [str(c) for c in df.columns]
+    remembered = None
+    if mapping is None:
+        remembered = saved_mapping((payload or {}).get("mill"))
+        fits = bool(remembered) and all(isinstance(v, dict) or v in headings for v in remembered.values())
+        if fits and str((payload or {}).get("remap") or "").lower() not in ("1", "true", "yes"):
+            mapping = remembered
+    if mapping is None:
+        raise NeedsMapping(name, headings, remembered if remembered and fits else guess_mapping(headings), remembered)
+    return "mapped sheet", _mapped_rows(df, mapping, m), name, mapping
+
+
+class NeedsMapping(Exception):
+    """A sheet in neither layout, with no mapping: the check answers with its headings and a guess."""
+
+    def __init__(self, sheet, headings, guess, remembered=None):
+        super().__init__("needs a column mapping")
+        self.sheet, self.headings, self.guess, self.remembered = sheet, headings, guess, remembered
+
+    def answer(self, filename, payload):
+        return {"needs_mapping": True, "filename": filename, "sheet": self.sheet, "headings": self.headings,
+                "fields": [{"field": f, "label": label, "needed": need, "constants": MAP_CONSTANT.get(f, [])} for f, label, need, _ in MAP_FIELDS],
+                "guess": self.guess, "remembered_for": (payload or {}).get("mill") if self.remembered else None,
+                "why": "This sheet is not in the RightPrice template or a mill price sheet's layout: say which of its columns is which "
+                       "(the tool has guessed). The choice is remembered for this mill."}
 
 
 def _num(v):
@@ -287,7 +443,7 @@ def _num(v):
     return None if n is None else float(n)
 
 
-def _check_rows(rows, m, known):
+def _check_rows(rows, m, known, mill=""):
     """Each row's messages and what becomes of it: "kept" (costed), "not costed" (kept, with why), "left out" (an error: it
     is not kept), "already" (the same row is kept from an earlier upload). known: the rows held already (their Mill or
     Inputs text)."""
@@ -328,7 +484,7 @@ def _check_rows(rows, m, known):
             r["status"], r["messages"] = "left out", errors + msgs
         elif r["_key"] in seen:
             r["status"], r["messages"] = "left out", [f"the same as row {seen[r['_key']]} of this sheet"]
-        elif (r["mill"] is not None and json.dumps(r["mill"]) in known) or (r["mill"] is None and json.dumps(_list_sel(sel)) in known):
+        elif (r["mill"] is not None and json.dumps(r["mill"]) in known) or (r["mill"] is None and (json.dumps(_list_sel(sel)) in known or json.dumps(_list_sel(dict(sel, Supplier=sel.get("Supplier") or mill))) in known)):
             r["status"], r["messages"] = "already", ["kept already from an earlier upload: not added twice"]
         elif r["problems"]:
             r["status"], r["messages"] = "not costed", ["kept, not costed: " + "; ".join(r["problems"])] + r["notes"] + msgs
@@ -357,14 +513,18 @@ def check(filename, data, payload=None):
     kept. payload: the terms ticked, the mill and the receiving plant."""
     m = common.get_masters()
     t = terms_of(payload)
-    kind, rows, sheet = read_book(filename, data, m)
+    try:
+        kind, rows, sheet, mapping = read_book(filename, data, m, payload)
+    except NeedsMapping as e:
+        return e.answer(filename, payload)
     if not rows:
         raise common.Refused(400, "The sheet has the right headings but no fabric rows")
-    rows = _check_rows(rows, m, _known())
+    rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
     mill = str((payload or {}).get("mill") or "").strip()
     counts = {k: sum(1 for r in rows if r["status"] == k) for k in ("kept", "not costed", "left out", "already")}
     no_mill = sum(1 for r in rows if r["status"] in ("kept", "not costed") and not r["supplier"] and not mill)
-    return {"kind": kind, "sheet": sheet, "filename": filename, "terms": t, "terms_words": terms_words(t), "mill": mill,
+    return {"kind": kind, "sheet": sheet, "filename": filename, "terms": t, "mapping": mapping,
+            "mapping_words": None if not mapping else "; ".join(f"{MAP_LABEL[f]}: {v['value'] if isinstance(v, dict) else v}" for f, v in mapping.items()), "terms_words": terms_words(t), "mill": mill,
             "plant": str((payload or {}).get("plant") or "").strip(), "sha256": hashlib.sha256(data).hexdigest(),
             "counts": counts, "no_mill": no_mill, "can_keep": counts["kept"] + counts["not costed"] > 0,
             "rows": [{"n": r["n"], "code": r["code"] or "(no code)", "supplier": r["supplier"] or mill, "price": r["price"], "metres": r["metres"],
@@ -379,10 +539,14 @@ def accept(filename, data, payload=None, who=""):
     m = common.get_masters()
     t = terms_of(payload)
     payload = payload or {}
-    kind, rows, _ = read_book(filename, data, m)
+    try:
+        kind, rows, _, mapping = read_book(filename, data, m, payload)
+    except NeedsMapping as e:
+        raise common.Refused(400, "Say which of the sheet's columns is which first (Check the file asks for it). Its headings: "
+                             + ", ".join(e.headings[:40]) + ". The tool's guess: " + json.dumps(e.guess))
     if not rows:
         raise common.Refused(400, "The sheet has the right headings but no fabric rows")
-    rows = _check_rows(rows, m, _known())
+    rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
     want = payload.get("sha256")
     if want and want != hashlib.sha256(data).hexdigest():
         raise common.Refused(409, "This is not the file that was checked: check it again before keeping it")
@@ -412,6 +576,10 @@ def accept(filename, data, payload=None, who=""):
         dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"]) for row, r in made])
         dc.set_kept(c, uid)
     out.update(added=len(made), upload_id=uid)
+    if mapping and mill:            # GP: a mill's layout is remembered, so its next sheet is read without asking
+        with st.tx(write=dc.KIND) as c:
+            dc.set_mapping(c, mills.mill_key(mill), mill, mapping, who, _now())
+        out["mapping_saved_for"] = mill
     try:
         desk.sync(who)
     except Exception:
@@ -684,7 +852,9 @@ def view():
         u["rows_now"] = count.get(u["id"], 0)
         u["terms_words"] = terms_words(u)
         u["has_file"] = u["kind"] not in (MOVED_KIND, ONE_AT_A_TIME)
-    return {"uploads": list(reversed(ups)), "kpis": kpis(rows), "mills": by_mill(rows),
+    with store.get().tx() as c:
+        maps = dc.mappings(c)
+    return {"uploads": list(reversed(ups)), "kpis": kpis(rows), "mappings": [dict(x, mapping=json.loads(x["mapping"])) for x in maps], "mills": by_mill(rows),
             "negotiate_first": [f"Fabric list|{r['id']}" for r in negotiate_first(rows)],
             "freight": app_settings.freight(), "terms_default": dict(TERMS_DEFAULT, words=terms_words(TERMS_DEFAULT)),
             "template_note": "The RightPrice template, with the metres and the receiving plant; or a mill's own price sheet as it comes"}

@@ -57,11 +57,13 @@ function calcUpload() {
   const freight = h("input", { type: "checkbox", checked: true }), gst = h("input", { type: "checkbox" });
   const gstPct = h("input", { type: "number", min: "0", max: "28", step: "0.5", value: "5", inputmode: "decimal", style: "width:72px", "aria-label": "GST %" });
   const out = h("div", { class: "calc-check", "aria-live": "polite" });
-  let checked = null;
+  let checked = null, mapping = null, remap = false;
   const form = () => {
     const f = new FormData();
     f.append("file", file.files[0]); f.append("mill", mill.value.trim()); f.append("plant", plant.value.trim());
     f.append("freight_included", freight.checked ? "true" : "false"); f.append("gst_included", gst.checked ? "true" : "false"); f.append("gst_pct", gstPct.value || "5");
+    if (mapping) f.append("mapping", JSON.stringify(mapping));
+    if (remap) f.append("remap", "true");
     return f;
   };
   const keep = h("button", { type: "button", class: "btn fill", disabled: true, onclick: async () => {
@@ -76,15 +78,38 @@ function calcUpload() {
     } catch (e) { toast(e.message, false); keep.disabled = false; }
   } }, "Keep the rows");
   const reset = () => { checked = null; keep.disabled = true; keep.textContent = "Keep the rows"; fill(out); };
-  [file, mill, plant, freight, gst, gstPct].forEach(el => el.addEventListener("change", reset));
+  [mill, plant, freight, gst, gstPct].forEach(el => el.addEventListener("change", reset));
+  file.addEventListener("change", () => { mapping = null; remap = false; reset(); });
+  // a sheet in neither layout: which of its columns is which (the tool's guess first), remembered for the mill once kept
+  const mapForm = m => {
+    const picks = m.fields.map(f => {
+      const sel = h("select", { "aria-label": f.label },
+        h("option", { value: "" }, f.needed ? "(choose its column)" : "(not on the sheet)"),
+        f.constants.map(v => h("option", { value: "=" + v }, `Every row: ${v}`)),
+        m.headings.map(hd => h("option", { value: hd }, hd)));
+      const g = m.guess[f.field];
+      sel.value = g && typeof g === "object" ? "=" + g.value : g || "";
+      return [f, sel];
+    });
+    const go = h("button", { type: "button", class: "btn fill", onclick: () => {
+      mapping = {}; remap = false;
+      for (const [f, sel] of picks) if (sel.value) mapping[f.field] = sel.value.startsWith("=") ? { value: sel.value.slice(1) } : sel.value;
+      check.click();
+    } }, "Check with these columns");
+    return [h("p", { class: "note" }, m.why + (m.remembered_for ? ` (the columns last chosen for ${m.remembered_for} are shown)` : "")),
+      h("div", { class: "calc-map" }, picks.map(([f, sel]) => h("label", { class: "calc-f" }, h("span", { class: "cl" }, f.label + (f.needed ? "" : " (if on the sheet)")), sel))), go];
+  };
   const check = h("button", { type: "button", class: "btn", onclick: async () => {
     if (!file.files[0]) return toast("Choose the mill's sheet first", false);
     check.disabled = true; fill(out, h("p", { class: "muted" }, "Checking the file…"));
     try {
       checked = await calcJSON("/api/calculator/check", { method: "POST", body: form() });
+      if (checked.needs_mapping) { fill(out, mapForm(checked)); checked = null; keep.disabled = true; check.disabled = false; return; }
       const c = checked.counts, n = c.kept + c["not costed"];
       fill(out, h("p", { class: "calc-sum" }, h("b", {}, checked.kind === "mill sheet" ? "A mill's price sheet. " : "The RightPrice template. "),
           `${n0(n)} ${n === 1 ? "row" : "rows"} to keep (${n0(c.kept)} costed, ${n0(c["not costed"])} not costed, with why)` + (c["left out"] ? `; ${n0(c["left out"])} left out` : "") + (c.already ? `; ${n0(c.already)} kept already` : "") + ". " + checked.terms_words + "."),
+        checked.mapping_words ? h("p", { class: "calc-why" }, "Read through these columns: " + checked.mapping_words + ". ",
+          h("button", { type: "button", class: "btn small", onclick: () => { mapping = null; remap = true; check.click(); } }, "Change the columns")) : null,
         checked.no_mill ? h("p", { class: "note" }, `${n0(checked.no_mill)} ${checked.no_mill === 1 ? "row names" : "rows name"} no mill: type the mill above, or its rows have no mill on the Negotiation desk.`) : null,
         calcCheckTable(checked.rows));
       keep.disabled = !checked.can_keep; keep.textContent = checked.can_keep ? `Keep ${n0(n)} ${n === 1 ? "row" : "rows"}` : "Nothing to keep";

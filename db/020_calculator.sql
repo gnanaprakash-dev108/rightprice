@@ -96,4 +96,13 @@ CREATE TABLE IF NOT EXISTS plan_purchase_change (
     what      TEXT NOT NULL,
     old       TEXT NOT NULL DEFAULT '',
     new       TEXT NOT NULL DEFAULT ''
+);
+
+-- each mill's column mapping: a sheet in neither layout is read through it, chosen once on an upload, remembered per mill
+CREATE TABLE IF NOT EXISTS calc_mapping (
+    mill_key  TEXT PRIMARY KEY,
+    mill      TEXT NOT NULL,
+    mapping   TEXT NOT NULL,                     -- JSON: {field of a mill sheet: the sheet's heading, or {"value": "YD"}}
+    saved_by  TEXT NOT NULL DEFAULT '',
+    saved_at  TEXT NOT NULL
 )

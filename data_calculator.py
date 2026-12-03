@@ -1,4 +1,4 @@
-"""The Calculator's tables (db/015_calculator.sql, part F2): the uploads kept until an admin clears them, each row's upload and
+"""The Calculator's tables (db/020_calculator.sql, part F2): the uploads kept until an admin clears them, each row's upload and
 Items group, the Negotiation desk with every change, and Plan purchases. Only SQL: what they mean is rules/calculator.py and
 rules/desk.py. Every function takes the cursor of a transaction opened with store.get().tx()."""
 import json
@@ -173,3 +173,19 @@ def add_plan_change(c, plan_id, what, old, new, who, at):
 
 def plan_changes(c):
     return _dicts(c, "SELECT id, plan_id, at, by_whom, what, old, new FROM plan_purchase_change ORDER BY id")
+
+
+# ------------------------------------------------------------------ each mill's column mapping (any layout of sheet)
+def mapping(c, mill_key):
+    r = c.one("SELECT mapping FROM calc_mapping WHERE mill_key = %s", (mill_key,))
+    return json.loads(r[0]) if r else None
+
+
+def mappings(c):
+    return _dicts(c, "SELECT mill_key, mill, mapping, saved_by, saved_at FROM calc_mapping ORDER BY mill")
+
+
+def set_mapping(c, mill_key, mill, value, who, at):
+    c.run("INSERT INTO calc_mapping (mill_key, mill, mapping, saved_by, saved_at) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (mill_key) DO UPDATE "
+          "SET mill = EXCLUDED.mill, mapping = EXCLUDED.mapping, saved_by = EXCLUDED.saved_by, saved_at = EXCLUDED.saved_at",
+          (mill_key, mill, json.dumps(value, sort_keys=True), who or "", at))

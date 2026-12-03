@@ -1109,7 +1109,7 @@ async def _sheet(file):
 
 
 def _form_terms(form):
-    return {k: form.get(k) for k in ("freight_included", "gst_included", "gst_pct", "mill", "plant", "sha256") if form.get(k) is not None}
+    return {k: form.get(k) for k in ("freight_included", "gst_included", "gst_pct", "mill", "plant", "sha256", "mapping", "remap") if form.get(k) is not None}
 
 
 @app.get("/api/calculator")
