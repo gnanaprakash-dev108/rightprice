@@ -62,14 +62,14 @@ def run(data, check, cb):
             check("Home money: the desktop side panel stays as it is (the rail on the left, the card beside it, nothing sideways)",
                   rail and rail["width"] > 40 and main["x"] >= rail["x"] + rail["width"] and page.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 1,
                   f"{rail} {main}")
-            shown = page.locator(".hm-body .hm-list > li").count()
+            shown = page.locator(".hm-body ol.hm-list > li").count()
             check("Home money: Negotiate first shows the ten with the most rupees above the range, each with Open the brief, and See all for the rest",
-                  shown == min(10, d["negotiate_total"]) and page.locator(".hm-body .hm-list > li").first.inner_text().find(d["negotiate"][0]["code"]) >= 0
-                  and page.locator(".hm-body .hm-list > li >> text=Open the brief").count() == shown
+                  shown == min(10, d["negotiate_total"]) and page.locator(".hm-body ol.hm-list > li").first.inner_text().find(d["negotiate"][0]["code"]) >= 0
+                  and page.locator(".hm-body ol.hm-list > li >> text=Open the brief").count() == shown
                   and (d["negotiate_total"] <= 10 or page.locator(".hm-all").inner_text() == f"See all {d['negotiate_total']}"), f"{shown} of {d['negotiate_total']}")
             if d["negotiate_total"] > 10:
                 page.click(".hm-all")
-                page.wait_for_function(f"() => document.querySelectorAll('.hm-body .hm-list > li').length === {d['negotiate_total']}")
+                page.wait_for_function(f"() => document.querySelectorAll('.hm-body ol.hm-list > li').length === {d['negotiate_total']}")
                 check("Home money: See all lists every row", page.locator(".hm-all").count() == 0 and not page.errors, str(page.errors[:3]))
             heads = {}
             for i, name in enumerate(("above", "codes", "paid", "lever")):
@@ -82,7 +82,7 @@ def run(data, check, cb):
                   and all(pr == "true" for _, pr in heads.values()) and page.locator(".hm-body tbody tr").count() == len(d["bought_by_mill"]), str(heads))
             tiles.nth(0).click()
             row = d["negotiate"][0]
-            page.locator(".hm-body .hm-list > li").first.get_by_role("button", name="Open the brief").click()
+            page.locator(".hm-body ol.hm-list > li").first.get_by_role("button", name="Open the brief").click()
             page.wait_for_function("() => /^#item\\//.test(location.hash)")
             page.wait_for_selector(".dtabs .tab[aria-selected='true']")
             tab = page.locator(".dtabs .tab[aria-selected='true']").inner_text()
@@ -91,7 +91,7 @@ def run(data, check, cb):
             home(page)
             one = next((i for i, x in enumerate(d["negotiate"][:10]) if x["draft"]), None)
             if one is not None:
-                page.locator(".hm-body .hm-list > li").nth(one).get_by_role("button", name="Draft a message").click()
+                page.locator(".hm-body ol.hm-list > li").nth(one).get_by_role("button", name="Draft a message").click()
                 page.wait_for_selector(".draftbox")
                 page.locator(".draftbox").get_by_role("button", name="Write the draft").click()
                 page.wait_for_function("() => /To .*, about/.test((document.querySelector('.draftout') || {}).textContent || '')")
