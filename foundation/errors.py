@@ -17,6 +17,7 @@ so a job that failed while nobody looked is still seen."""
 import datetime as dt
 import sys
 import threading
+import re
 import time
 import traceback
 
@@ -29,7 +30,13 @@ _written = {"n": 0}
 _lock = threading.Lock()
 
 
+_DATA = re.compile(r"(DETAIL:[^\n]*|Failing row contains \(.*?\)(?=\.?\s|$)|Key \(.*?\)=\(.*?\)[^\n]*)", re.S)
+
+
 def _scrub(text):
+    """No figures kept: the database's DETAIL lines ("Failing row contains (...)", "Key (code)=(...)") hold whole rows of
+    prices and rates, so they are cut; then the password and the database address go."""
+    text = _DATA.sub("[row not kept]", text or "")
     try:
         return store.get().scrub(text)
     except Exception:

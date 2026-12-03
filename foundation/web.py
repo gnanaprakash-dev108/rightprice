@@ -31,7 +31,7 @@ import time
 import uuid
 
 import anyio.to_thread
-from fastapi import Query, Request
+from fastapi import HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from foundation import audit, context, errors, flags, health
@@ -85,10 +85,19 @@ def _headers(scope):
     return out
 
 
+TRUSTED_PROXIES = 1        # App Service's front end; one more if Front Door or an Application Gateway is ever put in front
+
+
 def _client(scope, hd):
-    fwd = hd.get("x-forwarded-for", "").split(",")[0].strip()
-    if fwd:
-        return fwd.rsplit(":", 1)[0] if fwd.count(":") == 1 else fwd       # Azure passes "1.2.3.4:5678"
+    """The caller's address for the rate limits. App Service's front end appends the address it saw to the END of
+    X-Forwarded-For, so the entries before it are whatever the caller typed: take the one the trusted proxies added,
+    counted from the right, never the first. "1.2.3.4:5678" and "[::1]:5678" lose their port."""
+    parts = [p.strip() for p in hd.get("x-forwarded-for", "").split(",") if p.strip()]
+    if parts:
+        fwd = parts[-TRUSTED_PROXIES] if len(parts) >= TRUSTED_PROXIES else parts[0]
+        if fwd.startswith("["):
+            return fwd[1:].split("]", 1)[0]
+        return fwd.rsplit(":", 1)[0] if fwd.count(":") == 1 else fwd
     c = scope.get("client")
     return c[0] if c else "?"
 
@@ -157,7 +166,7 @@ class RequestLog:
             _later(exc=e, source="request", path=path, method=method, status=500, request_id=rid, who=who)
             raise
         else:
-            if (status.get("code") or 0) >= 500:
+            if (status.get("code") or 0) >= 500 and status.get("code") != 503:     # 503: the gate or Busy, said already
                 _later(exc=None, source="request", path=path, method=method, status=status["code"], request_id=rid, who=who,
                        message=f"The answer was {status['code']}", trace="")
         finally:
@@ -205,6 +214,8 @@ class RateLimit:
         with self.lock:
             if len(self.hits) > 10000:
                 self.hits = {k: v for k, v in self.hits.items() if v[0] == now}
+                if len(self.hits) > 10000:          # a flood of addresses inside one minute: start the minute afresh
+                    self.hits = {}
             w, n = self.hits.get((bucket, who), (now, 0))
             if w != now:
                 w, n = now, 0
@@ -278,6 +289,15 @@ from foundation.parts import Router   # noqa: E402  (the pattern every later par
 router = Router("F0")
 
 
+def _admins_only():
+    """These pages hold people's addresses, the record of changes and the switches: with permissions off anyone could
+    read or flip them, so they are refused then, as the Users and roles page is (rules/access.py users_view)."""
+    from rules import access
+    if not access.enforced():
+        raise HTTPException(403, f"Permissions are off, so this page is not shown: anyone signed in could read it. It opens to "
+                                 f"the admins once the app setting {access.ADMINS_ENV} is added (docs/AZURE_DEPLOY.md, \"Users and roles\").")
+
+
 def _who(request):
     from rules import access
     return access.identity(request.headers)["email"][:120] if request is not None else ""
@@ -285,21 +305,25 @@ def _who(request):
 
 @router.get("/api/admin/audit", "page:users")
 def admin_audit(limit: int = Query(200), entity: str = Query(""), entity_id: str = Query(""), before_id: int | None = Query(None), since: str = Query("")):
+    _admins_only()
     return audit.rows(limit, entity, entity_id, before_id, since)
 
 
 @router.get("/api/admin/errors", "page:users")
 def admin_errors(limit: int = Query(100), since: str = Query("")):
+    _admins_only()
     return errors.recent(limit, since)
 
 
 @router.get("/api/admin/flags", "page:users")
 def admin_flags():
+    _admins_only()
     return flags.view()
 
 
 @router.post("/api/admin/flags", "do:manage_users")
 def admin_flags_change(payload: dict, request: Request):
+    _admins_only()
     return flags.change(payload, who=_who(request))
 
 
@@ -316,7 +340,10 @@ def health_deep(request: Request):
         by_token = mcp_server.allowed(request.headers.get("authorization", ""))
     except Exception:
         by_token = False
-    if not by_token and access.enforced():
+    if not by_token and not access.enforced():
+        return JSONResponse({"detail": "The deep health check is for the AI assistant's token while permissions are off "
+                                       f"(it names the database): add the app setting {access.ADMINS_ENV} to open it to the admins."}, status_code=403)
+    if not by_token:
         hd = {k.lower(): v for k, v in request.headers.items()}
         refused = access.check(hd, "do:manage_users")
         if refused:

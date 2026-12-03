@@ -27,8 +27,7 @@ def _wait(until, limit=10.0):
 
 def run(c, check, server):
     import store
-    from fastapi.testclient import TestClient
-    from foundation import audit, errors, flags, integrity, web
+    from foundation import flags, integrity, web
     st = store.get()
 
     # ------------------------------------------------------------ the database's own rules
@@ -93,12 +92,39 @@ def run(c, check, server):
     check("F0: uploads beyond the limit in a minute get 429 with when to try again; other addresses are untouched",
           codes[:2] != [429, 429] and codes[2] == 429 and other == 200, str(codes))
 
-    # ------------------------------------------------------------ the change record
+    # ------------------------------------------------------------ with permissions off, the admin pages are shut
+    shut = [c.get(a).status_code for a in ("/api/admin/audit", "/api/admin/errors", "/api/admin/flags", "/api/health/deep")]
+    shut.append(c.post("/api/admin/flags", json={"name": "rate_limits", "enabled": False}).status_code)
+    check("F0: with permissions off (no RIGHTPRICE_ADMINS) the change record, error log, switches and deep health are refused (403), "
+          "and no switch can be flipped", shut == [403] * 5 and flags.on("rate_limits") is True, str(shut))
+    fake = web._client({"client": ("10.0.0.9", 1)}, {"x-forwarded-for": "6.6.6.6, 203.0.113.7:51000"})
+    check("F0: the rate limits count the address App Service's front end added (the last), not one the caller typed; the port goes",
+          fake == "203.0.113.7" and web._client({}, {"x-forwarded-for": "[2001:db8::1]:443"}) == "2001:db8::1", fake)
+    from foundation.errors import _scrub
+    kept = _scrub('new row for relation "fx_rate" violates check constraint "f0_fx_rate_positive"\nDETAIL:  Failing row contains (7, USD, 0, 2026-01-01).')
+    check("F0: the error log keeps the database's words but not the row (no prices or rates)", "Failing row" not in kept and "USD" not in kept
+          and "f0_fx_rate_positive" in kept, kept)
+
+    # ------------------------------------------------------------ the change record (permissions on, gp.check an admin)
+    os.environ["RIGHTPRICE_ADMINS"] = "gp.check@example.com"
     me = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp.check@example.com"}
+    try:
+        _admin_part(c, check, me)
+    finally:
+        os.environ.pop("RIGHTPRICE_ADMINS", None)
+    _assistant_part(c, check)
+
+
+def _admin_part(c, check, me):
+    import store
+    from fastapi.testclient import TestClient
+    import server
+    from foundation import audit, errors, flags
+    st = store.get()
     name = _setting_names()[0]
     val = _a_valid_value(name)
     r1 = c.post("/api/app-settings", json={"values": {name: val}}, headers=me)
-    rows = c.get("/api/admin/audit?entity=setting").json()["rows"]
+    rows = c.get("/api/admin/audit?entity=setting", headers=me).json()["rows"]
     check("F0: a settings change is in the change record: who (the signed-in person), which setting, what it was and became",
           r1.status_code == 200 and rows and rows[0]["entity_id"] == name and rows[0]["who"] == "gp.check@example.com" and rows[0]["after"] == val,
           str(rows[:1])[:300])
@@ -110,12 +136,12 @@ def run(c, check, server):
     f1 = c.post("/api/admin/flags", json={"name": "rate_limits", "enabled": False}, headers=me)
     off = flags.on("rate_limits")
     f2 = c.post("/api/admin/flags", json={"name": "rate_limits", "enabled": None}, headers=me)
-    bad = c.post("/api/admin/flags", json={"name": "no_such_switch", "enabled": True})
+    bad = c.post("/api/admin/flags", json={"name": "no_such_switch", "enabled": True}, headers=me)
     fr = audit.rows(5, "feature_flag", "rate_limits")["rows"]
     check("F0: a feature switch flipped takes effect at once, goes back to its default, refuses an unknown name, and each flip is recorded",
           f1.status_code == 200 and off is False and f2.status_code == 200 and flags.on("rate_limits") is flags_before is True and bad.status_code == 400
-          and [x["action"] for x in fr[:2]] == ["back to its default", "switched off"] and c.get("/api/flags").json()["rate_limits"] is True, str(fr)[:300])
-    view = c.get("/api/admin/flags").json()
+          and [x["action"] for x in fr[:2]] == ["back to its default", "switched off"] and c.get("/api/flags", headers=me).json()["rate_limits"] is True, str(fr)[:300])
+    view = c.get("/api/admin/flags", headers=me).json()
     check("F0: the switches list says each one's default and what it does", all({"name", "default", "about", "enabled"} <= set(f) for f in view["flags"])
           and {f["name"] for f in view["flags"]} == set(flags.FLAGS))
 
@@ -143,16 +169,20 @@ def run(c, check, server):
         cx.run("INSERT INTO error_log (at, source, message) VALUES ('2020-01-01T00:00:00', 'check', 'old')")
     gone = errors.trim()
     check("F0: the error log keeps 90 days (an older row is trimmed)", gone >= 1 and not any(x["message"] == "old" for x in errors.recent(500)["rows"]))
-    lst = c.get("/api/admin/errors?limit=5").json()
+    lst = c.get("/api/admin/errors?limit=5", headers=me).json()
     check("F0: GET /api/admin/errors lists the newest first, with the count of the last 24 hours", lst["rows"] and lst["last_24_hours"] >= 2
           and lst["rows"] == sorted(lst["rows"], key=lambda x: -x["id"]))
 
     # ------------------------------------------------------------ the deep health check
-    d = c.get("/api/health/deep").json()
+    d = c.get("/api/health/deep", headers=me).json()
     check("F0: /api/health/deep says the database, every table file applied, the rules holding, the brain, the errors",
           d["database"]["ok"] and d["tables"]["ok"] and d["tables"]["not_applied"] == [] and d["rules"]["pending"] == [] and "brain" in d
           and "last_24_hours" in d["errors"] and d["application_insights"]["active"] is False, json.dumps(d)[:500])
 
+
+
+def _assistant_part(c, check):
+    from foundation import audit
     # ------------------------------------------------------------ the AI assistant's tools
     tok = "f" * 40
     keep = os.environ.get("RIGHTPRICE_MCP_TOKEN")

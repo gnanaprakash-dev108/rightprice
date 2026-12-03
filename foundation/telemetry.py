@@ -17,8 +17,8 @@ def setup(app):
         return False
     try:
         from azure.monitor.opentelemetry import configure_azure_monitor
-    except ImportError:
-        _state.update(active=False, why="azure-monitor-opentelemetry is not installed (requirements-monitoring.txt)")
+    except Exception as e:      # not installed, or installed with clashing OpenTelemetry parts: never stop the app
+        _state.update(active=False, why="azure-monitor-opentelemetry could not be loaded" + ("" if isinstance(e, ImportError) else f" ({type(e).__name__})"))
         print(f"RightPrice: {ENV} is set but {_state['why']}: Application Insights is off", file=sys.stderr, flush=True)
         return False
     try:
