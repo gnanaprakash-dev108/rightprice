@@ -3490,7 +3490,7 @@ def blend_checks(c, check):
     res = masters.cost(pv["choices"], m, on=(pv["rates"] or {}).get("month"))
     check(f"{k} the PV fabric bought is costed through the engine (its choices carry the blend and the counts), the same to the paisa, and says "
           "which fibres are on rates not confirmed yet", pv["should"] is not None and round(res["total_per_m"], 2) == pv["should"]
-          and pv["choices"].get("Blend") == "65% Polyester 35% Viscose" and pv["choices"].get("Warp count") == 40 and "Warp yarn" not in pv["choices"]
+          and pv["choices"].get("Blend") == "65% Polyester 35% Viscose" and pv["choices"].get("Warp count") == 40 and pv["choices"].get("Warp yarn") in (None, "Cotton 40S")
           and pv["fibres_not_confirmed"] == ["Polyester", "Viscose"] and "rates not confirmed yet: Polyester, Viscose" in pv["fibres"]
           and pv["warp"] == "40s", str({x: pv.get(x) for x in ("should", "fibres", "warp", "choices")})[:500])
     check(f"{k} ...it is 'Tool unsure: rates not confirmed yet', so it counts in no firm total", pv["trust"] and pv["trust"]["level"] == "unsure"

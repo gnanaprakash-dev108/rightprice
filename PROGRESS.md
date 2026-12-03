@@ -30,6 +30,10 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   (the 1,696 pilot rows and GP's files retired from the repository); group numbers F0001; Purchases' Supplier tab; only the
   series 331/M33 bulk, 321/M70 sample, 930 return to supplier kept (the others deleted by an admin after a dry run and an
   Excel backup); freight rates by lane; Samples vs bulk. Details: [BE-Purchases](docs/blocks/BE-Purchases.md).
+- **Blends and linen** (branch `claude/sleepy-dirac-dknzrp-blends`, not merged): PV, PC, cotton-elastane, polyester,
+  viscose, wool, linen and their blends costed from their composition through the one engine (`blends.py`; fibre factors on
+  Rate tables > Fibre factors; blend yarn prices on Prices > Blend yarns, typed or by Excel template, db/040). Until GP's
+  prices every such costing is "Tool unsure: rates not confirmed yet". Details: [BE-Engine](docs/blocks/BE-Engine.md).
 - **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.
@@ -57,8 +61,11 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
    wastage, overhead and margin are why most purchase-order costings say "Ask break-up"); real yarn rates for poly cotton
    and linen (six placeholders); a current quote for Amsler 24s (yarn-dyed plain is over-costed by about 10%); price sheets
    from mills other than Arvind.
-7. **Public sources:** CAI and the Textile Commissioner stay off until GP has their permission (Settings says why).
-8. SAP's unit `"` is taken as inches on one sampling line (asked).
+7. **Blend yarn prices** (after the blends branch): Prices > Blend yarns lists the fibre yarns to price (polyester spun and
+   filament, viscose, PV, PC, linen, elastane, modal, lyocell, wool, nylon); until then every blend is "Tool unsure". And: cost
+   the dye method "Fibre Dyed" (about 800 PV purchase codes on the seed) as Yarn Dyed?
+8. **Public sources:** CAI and the Textile Commissioner stay off until GP has their permission (Settings says why).
+9. SAP's unit `"` is taken as inches on one sampling line (asked).
 
 ## The rules (all nine hold)
 

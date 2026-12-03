@@ -64,7 +64,7 @@ def blends_row(ch, sh):
     unit = {"Lea (linen)": "lea", "Metric count (Nm)": "Nm", "Denier": "D", "Tex": "tex", "Worsted count (Nw)": "Nw"}
     side = lambda s: (f"{ch.get(s + ' count'):g}{unit.get(ch.get(s + ' count system'), 's')}" if ch.get(s + " count") is not None else None)
     fib = (sh or {}).get("fibres") or None
-    return {"blend": ch["Blend"], "warp": ch.get("Warp yarn") or side("Warp"), "weft": ch.get("Weft yarn") or side("Weft"),
+    return {"blend": ch["Blend"], "warp": side("Warp") or ch.get("Warp yarn"), "weft": side("Weft") or ch.get("Weft yarn"),
             "fibres": fib["text"] if fib else ch["Blend"], "fibres_confirmed": fib["confirmed"] if fib else [],
             "fibres_not_confirmed": fib["not_confirmed"] if fib else []}
 
