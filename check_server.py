@@ -4723,7 +4723,9 @@ def assistant_checks():
                   "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove",
                   # part F0: the error log, the change record, deep health and the feature switches (admins: Users and roles)
                   "recent_errors": "GET /api/admin/errors", "change_record": "GET /api/admin/audit", "deep_health": "GET /api/admin/errors",
-                  "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags"}
+                  "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags",
+                  # part Home money: Home's money tiles and Negotiate first (read-only)
+                  "home_money_tiles": "GET /api/home/money"}
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5674,7 +5676,8 @@ def assistant_checks():
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
-                "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {}}
+                "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
+                "home_money_tiles": {"limit": 3}}
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}
