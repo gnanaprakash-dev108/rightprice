@@ -83,6 +83,7 @@ CHECK_TAGS = {
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
     "brain": ["BE-Purchases", "DB-Purchases", "DB-RightCost", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "BE-FabGroups", "BE-Settings",
               "BE-FabLibrary", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "FE-Dashboard", "DB-Settings"],
+    "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard"],     # blends (3 Dec 2026)
     "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "home_money": ["BE-Dashboard", "FE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant"],     # part Home money: checks/home_money_checks.py
     "smoke_gets": ["SMOKE", "BE-Server"],
@@ -100,6 +101,7 @@ CHECK_NEEDS = {
     "dated": ["list", "stage2"],    # the row the list's checks leave (the RightPrice template's); the made-up purchases stage 2 loads
     "period": ["stage2"], "library": ["stage2"], "every_line": ["stage2"], "every_line_extra": ["stage2"], "upgrade": ["stage2"],
     "package_d": ["stage2"], "package_b_after": ["stage2"], "brain": ["stage2"], "brief": ["stage2"],
+    "blends": ["stage2"],           # blends (3 Dec 2026): the made-up PV fabric of stage 2's purchases
     "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
     "home_money": ["stage2"],       # Home's money row, on the made-up purchases
 }
@@ -860,6 +862,9 @@ def main():
         if TAGS.unit("brain"):
             brain_checks(c, check)          # part F1 (GP, 1 Dec 2026): every purchase costed, the series kept, the deletion, freight, F0001
             lap = _lap("brain_checks", lap)
+        if TAGS.unit("blends"):
+            __import__("checks.check_blends", fromlist=["*"]).blend_checks(c, check, _ready_costs)     # blends (3 Dec 2026): a blend bought is costed, unsure until its yarns are priced; blend yarn prices
+            lap = _lap("blend_checks", lap)
         if TAGS.unit("foundation"):     # part F0 (3 Dec 2026): the database's rules, change record, switches, error log, health, layers
             sys.path.insert(0, os.path.join(HERE, "checks"))
             import foundation_checks
@@ -1364,7 +1369,7 @@ def brain_checks(c, check):
     # the fit by fabric type, and the Dashboard, on every purchase costed (the first test's 1,696 rows retired)
     ins = c.get("/api/insights").json()
     fit = ins["fit"]
-    priced = [r for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note")]      # (recheck 2: a data conflict is in no fit)
+    priced = [r for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note") and not __import__("rules.rightcost", fromlist=["*"]).blend_unsure(r)]      # (recheck 2: a data conflict is in no fit)
     check(f"{k} the fit by fabric type rests on every purchase costed ({fit and fit['fabrics']} fabrics, {fit and len(fit['categories'])} fabric types of 20 "
           "or more): the ranges every verdict uses come from it; the Dashboard says so",
           fit and fit["fabrics"] == len(priced) and len(fit["categories"]) >= 5 and abs(sum(s_["share"] for s_ in fit["split"][0]["shares"]) - 1) < 0.01
@@ -1472,7 +1477,7 @@ def brain_checks(c, check):
           "is not costed and says why",
           xl.status_code == 200 and by_code[made_up.NOT_IN_LIBRARY]["Fab library"] == "Not in the Fab library"
           and by_code[made_up.INCOMPLETE]["Missing construction fields"] == "EPI" and "Knit" in by_code[made_up.KNIT]["Fab library"]
-          and made_up.BLEND in by_code and not any(x in by_code for x in sample[:5]), str(miss.head(6).to_dict("records"))[:400])
+          and made_up.BLEND not in by_code and not any(x in by_code for x in sample[:5]), str(miss.head(6).to_dict("records"))[:400])
     # freight by lane (GP, 1 Dec 2026): a price paid includes freight and excludes GST; a lane (supplier code and factory location,
     # or the mill group, to the receiving plant) has rates in Rs a kg, never overwritten; each line takes the rate in force on its date
     from rules import freight
@@ -2762,7 +2767,7 @@ def _stage2_right_cost(c, check, kind, when, popup=False):
                 or abs((r["metres"] or 0) - metres) > 1e-6 or (r["should"] is not None and (r["rates"] or {}).get("month") != (om or {}).get("month")):
             bad.append(code)
     fit = dashboard.insights()["fit"]
-    with_price = sum(1 for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note"))
+    with_price = sum(1 for r in po.values() if r["price"] is not None and r["should"] is not None and not r.get("route_note") and not __import__("rules.rightcost", fromlist=["*"]).blend_unsure(r))
     sup_off = [x for x, r in po.items() if r["choices"] is not None and not (r["choices"].get("Supplier")
                                                                              and re.sub(r"^\d+\s+", "", str(r["choices"]["Supplier"])).title() == r["supplier"])]
     check(f"[{kind}] Stage 2, the brain's rows {when}: every row's costing choices carry its supplier as written (Open in Create cost, the cost "
@@ -3092,7 +3097,7 @@ def period_checks(c, check):
     pages = {g["code"]: (c.get(f"/api/groups/{g['code']}").json(), c.get(f"/api/groups/{g['code']}", params={"from": "2000-01-01", "to": "2100-12-31"}).json()) for g in busy}
     keys = ("purchases", "orders", "metres", "range", "mills", "above", "above_rs", "should")
     ins = c.get("/api/insights").json()["fit"]
-    priced = [r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r["price"] is not None and r["should"] is not None and not r.get("route_note")]
+    priced = [r for r in _ready_costs(c)["rows"] if r["source"] == "Purchase orders" and r["price"] is not None and r["should"] is not None and not r.get("route_note") and not __import__("rules.rightcost", fromlist=["*"]).blend_unsure(r)]
     check(f"{k} with the history held now ({first} to {last}, within the last 12 months) nothing changes: the {len(busy)} busiest Fab groups' figures "
           "on the default period are those of every purchase; every fabric type's range rests on every fabric bought, none left out",
           first >= fab_groups.default_period()[0] and all(all(a[x] == b[x] for x in keys) and a["outside_period"] == 0 and a["period"]["default"]
@@ -4726,6 +4731,7 @@ def assistant_checks():
                   "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags",
                   # part Home money: Home's money tiles and Negotiate first (read-only)
                   "home_money_tiles": "GET /api/home/money"}
+        PINNED.update({"blend_yarn_rates": "GET /api/blend-yarns", "set_blend_yarn_rate": "POST /api/blend-yarns", "upload_blend_yarn_prices": "POST /api/blend-yarns/upload"})
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5638,6 +5644,7 @@ def assistant_checks():
         import store as store_
         lane = web("GET", "/api/freight-rates").json()["lanes"][0]
         fr_m = call("set_freight_rate", plant=lane["plant"], rs_per_kg=6, supplier_code=lane["supplier_code"], mill_group=lane["mill_group"], valid_from="2026-01-01")
+        __import__("checks.check_blends", fromlist=["*"]).assistant_calls(call, check, tag)     # Prices > Blend yarns' tools (3 Dec 2026)
         loc_m = call("set_supplier_location", supplier_code=lane["supplier_code"] or "1203290", location="Unit 2")
         with store_.get().tx(write=dp_.KIND) as cur:            # a line of a series not kept, held from before (as GP's live data holds them)
             up_id, fid = cur.one("SELECT max(id) FROM upload")[0], cur.one("SELECT min(id) FROM fabric")[0]
@@ -5678,6 +5685,7 @@ def assistant_checks():
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
                 "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
                 "home_money_tiles": {"limit": 3}}
+        READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

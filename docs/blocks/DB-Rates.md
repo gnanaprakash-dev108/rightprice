@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blend yarn price changes (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+`db/040_blend_yarn_uploads.sql`: `blend_yarn_entry` (how, file, rows taken with old and new rate and source, rows turned down
+with their numbers, the rate version saved, who, when). A new table only, `IF NOT EXISTS`: safe on the live database. The
+blend yarn rates themselves stay rate master rows (every version kept, rule 8).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 `db/013_freight_rates.sql` (`data_freight.py`): `freight_rate` (mill group, supplier code, location, plant, Rs a kg,

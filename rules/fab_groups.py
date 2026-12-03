@@ -637,6 +637,30 @@ def route_note(fabric):
     return pilot.route_note(short_spec(fabric["spec"]), fabric["choices"])
 
 
+def blend_unsure(code, fabric):
+    """A blend costed on rates not confirmed yet (blends.unconfirmed, on the code's costing as the brain keeps it): it sets no
+    bar and counts in no reliable should-cost (the cold review of 3 Dec 2026). False for cotton."""
+    import blends
+    ch = (fabric or {}).get("choices") or {}
+    if not ch.get("Blend"):
+        return False
+    from rules import brain
+    try:
+        _, held_codes, costs_ = brain.held()
+        cs = costs_.get((held_codes.get(code) or {}).get("basis"))
+        if cs and cs.get("shown"):
+            return blends.unconfirmed(cs["choices"], cs["shown"])
+        return blends.unconfirmed(ch, brain.shown(masters.cost(dict(ch), common.get_masters())))
+    except Exception:           # not costed now: nothing to rely on
+        return True
+
+
+def not_reliable(code, fabric):
+    """A code whose should-cost is not to be relied on: costed on another route than its dye method (route_note), or a blend
+    on rates not confirmed yet."""
+    return bool(fabric and route_note(fabric)) or blend_unsure(code, fabric)
+
+
 def shoulds(fabrics, lines=()):
     """{fabric code: (should-cost or None, why, which rates)}, each on the yarn rates of its order month, worked out from
     its own lines (rows of the history with fabric_code, doc_date and qty_m; ZLOI left out) as Right cost works it out.
@@ -755,9 +779,9 @@ def judged(got, p=None):
     lines = [r for r in lines if r not in odd]
     rng = price_range([(r["price"], r["po_number"]) for r in lines])
     sh = shoulds(fabs, every)
-    # round 7: every figure set against a mill or the group rests on the reliable codes only (a code costed on another route
-    # than its own dye method sends no should-cost anywhere); the conflict rule still counts every costed code
-    ok = {code: v for code, v in sh.items() if v[0] is not None and not (fabs.get(code) and route_note(fabs[code]))}
+    # round 7: every figure set against a mill or the group rests on the reliable codes only (a code costed on another route than its own
+    # dye method, or a blend whose fibres are not confirmed, sends no should-cost anywhere); the conflict rule still counts every costed code
+    ok = {code: v for code, v in sh.items() if v[0] is not None and not not_reliable(code, fabs.get(code))}
     bucket_of, bars = classify(lines, rng, sh, fabs)          # one classifier for every sentence and table (recheck 3)
     top_only = {id(r) for r in lines if r["fabric_code"] not in ok}       # judged against the range's top alone (round 7)
     return {"lines": lines, "odd": odd, "far": far, "range": rng, "shoulds": sh, "reliable": ok, "bucket_of": bucket_of, "bars": bars,
@@ -852,7 +876,7 @@ def history(got, p=None):
         fab_rows.append({"code": code, "description": f["description"], "lines": len(rs), "metres": round(sum(float(r["qty_m"]) for r in rs), 2),
                          "mills": sorted({r["mill"] for r in rs}), "last_price": round(float(rs[-1]["price"]), 2) if rs else None,
                          "last_date": rs[-1]["doc_date"] if rs else None, "should": None if s is not None and route_note(f) else s,
-                         "should_reliable": s is not None and not route_note(f), "should_why": "not reliable: its dye route and its pattern disagree" if s is not None and route_note(f) else why,
+                         "should_reliable": s is not None and not not_reliable(code, f), "should_why": "not reliable: its dye route and its pattern disagree" if s is not None and route_note(f) else why,
                          "route_note": route_note(f) if s is not None else None,
                          "outliers": zcodes.get(code, 0),
                          "in_group": groups[f["fab_group_id"]]["code"]})
@@ -955,7 +979,7 @@ def classify(lines, rng, sh, fabs):
     for r in lines:
         code = r["fabric_code"]
         own = sh.get(code, (None,))[0]
-        reliable = own is not None and not (fabs.get(code) and route_note(fabs[code]))
+        reliable = own is not None and not not_reliable(code, fabs.get(code))
         if reliable:
             own = own + (brain.freight_m(held_codes[code], costs_) if code in held_codes else 0.0)
         top = rng["upper"]

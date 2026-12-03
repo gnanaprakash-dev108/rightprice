@@ -24,6 +24,7 @@ FIBRE = {
     "xla": "Elastane", "tfourhundred": "Elastane", "sorona": "Elastane", "biosorona": "Elastane",
     "triexta": "Elastane", "freefit": "Elastane", "merino": "Wool", "angora": "Wool", "viscos": "Viscose",
     "tactel": "Nylon",
+    "polyurethane": "Elastane", "pu": "Elastane",       # elastane is a polyurethane fibre: never "poly" (polyester)
 }
 CELLULOSIC = {"Viscose", "Modal", "Lyocell"}
 PART = re.compile(r"(\d+(?:\.\d+)?)\s*%\s*([A-Za-z][A-Za-z0-9 \-/]*?)(?=\d|$)")

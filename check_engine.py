@@ -155,6 +155,83 @@ def dated_checks(m):
     return ok
 
 
+def blend_checks(m):
+    """Blends (3 Dec 2026, blends.py): a composition read into a blend, each fibre priced by its yarn family, the fibre factors;
+    every figure exact on the rate master in the code folder (placeholder blend yarns: every blend is a placeholder costing)."""
+    import blends
+    ex = masters.EXAMPLE_ROW
+
+    def bl(blend, warp, weft, route="Piece Dyed", **more):
+        sel = dict(ex, Blend=blend, Route=route, **{"Warp yarn": None, "Weft yarn": None, "Warp yarn dyeing": None, "Weft yarn dyeing": None})
+        for side, t in (("Warp", warp), ("Weft", weft)):
+            c = blends.read_count(t)
+            sel.update({f"{side} count": c["value"], f"{side} count system": c["system"], f"{side} yarn kind": c["kind"]})
+            if c["ply"]:
+                sel[f"{side} yarn ply"] = "Yes"
+        return dict(sel, **more)
+
+    def cost(sel, mm=m):
+        return masters.cost(sel, mm)
+    pv, linen, cl = cost(bl("65% Polyester 35% Viscose", "2/40", "2/40")), cost(bl("100% Linen", "60 lea", "60 lea")), cost(bl("55% Linen 45% Cotton", "40 lea", "40 lea"))
+    ce, pc = cost(bl("97% Cotton 3% Elastane", "40s", "40s", **{"Stretch side": "Weft"})), cost(bl("65% Polyester 35% Cotton", "30s", "30s"))
+    poly = cost(bl("100% Polyester", "75D", "150D"))
+    rc = lambda t: (lambda c: c and (round(c["ne"], 2), c["kind"], c["ply"], c["stretch"]))(blends.read_count(t))
+    # a copy whose PV yarns are confirmed (a price with a source): the fibres say so, and the yarn lines are no placeholders
+    m2 = dict(m)
+    yr = m["Yarn_Rates"].copy()
+    yr.loc[yr["Yarn key"].isin(["Polyester 30S", "Polyester 40S", "Viscose 30S", "Viscose 40S"]), "Basis"] = "Quote, made up for the check"
+    m2["Yarn_Rates"] = yr
+    pv2 = cost(bl("65% Polyester 35% Viscose", "40s", "30s"), m2)
+    checks = [
+        ("Compositions read into a blend", blends.parse("65%Polyester35%Viscose") == {"Polyester": 65.0, "Viscose": 35.0}
+         and blends.parse("97% Cotton 3% Spandex") == {"Cotton": 97.0, "Elastane": 3.0} and blends.parse("100%Linen") == {"Linen": 100.0}
+         and blends.parse("55% Linen 45% Cotton") == {"Linen": 55.0, "Cotton": 45.0} and blends.parse("60% Cotton") is None),
+        ("Counts read: lea, Nm, denier, ply, singles, a stretch yarn",
+         [rc(t) for t in ("60S LEA", "2/48 Nm", "33 NM", "75D", "100D/144F", "150/72", "2/40", "80/2", "30/1+26NML", "TEL40S", "20SSPX", "40+40D", "1")] ==
+         [(21.43, "Spun", False, False), (14.17, "Spun", True, False), (19.49, "Spun", False, False), (70.87, "Filament", False, False),
+          (53.15, "Filament", False, False), (35.43, "Filament", False, False), (20.0, "Spun", True, False), (40.0, "Spun", True, False),
+          (30.0, "Spun", False, False), (40.0, "Spun", False, False), (20.0, "Spun", False, True), (40.0, "Spun", False, True), None]),
+        ("Ply metric counts either way round (the cold review of 3 Dec 2026): 48/2 Nm, 60/2 NM, 100/4 Nm are two-ply 48, two-ply 60, "
+         "four-ply 100; written as the master writes them",
+         [(rc(t), blends.norm_count(blends.read_count(t))) for t in ("48/2 Nm", "60/2 NM", "100/4 Nm", "2/48 Nm", "40s", "40/2", "60 lea", "75D")] ==
+         [((14.17, "Spun", True, False), "2/48 Nm"), ((17.72, "Spun", True, False), "2/60 Nm"), ((14.76, "Spun", True, False), "4/100 Nm"),
+          ((14.17, "Spun", True, False), "2/48 Nm"), ((40.0, "Spun", False, False), "40S"), ((20.0, "Spun", True, False), "2/40"),
+          ((21.43, "Spun", False, False), "60 Lea"), ((70.87, "Filament", False, False), "75D")]),
+        ("Polyurethane is elastane, never polyester through 'poly'", blends.parse("95% Cotton 5% Polyurethane") == {"Cotton": 95.0, "Elastane": 5.0}
+         and blends.parse("65% Poly 35% Viscose") == {"Polyester": 65.0, "Viscose": 35.0}),
+        ("Lea is 300 yards a pound against Ne's 840: 40 lea is Ne 14.2857", round(blends.read_count("40 lea")["ne"], 4) == 14.2857),
+        ("A Blend of 100% cotton is the cotton costing, to the paisa", cost(dict(ex, Blend="100% Cotton"))["total_per_m"] == cost(ex)["total_per_m"]),
+        ("PV 65/35 2/40 piece dyed: Rs 276.1102", round(pv["total_per_m"], 4) == 276.1102),
+        ("...its yarn is 65% x polyester (scaled from 30S) + 35% x Viscose 40/2 (Rs 287)", round(pv["inputs"]["warp_rate"], 4) == 231.425),
+        ("...1 point of viscose wastage x 35% on warp and weft", abs(pv["inputs"]["warp_wastage"] - 0.0535) < 1e-12),
+        ("...disperse dyeing Rs 30 x 65% on piece dyeing", pv["inputs"]["piece_dye_rate"] == 179.5),
+        ("...a placeholder costing that names its fibres", "Warp yarn" in pv["placeholders"] and pv["fibres"]["summary"]["not_confirmed"] == ["Polyester"]
+         and pv["fibres"]["summary"]["confirmed"] == ["Viscose"]),
+        ("100% linen 60 lea: Rs 751.7697, on Linen 60 Lea (Rs 1,200, placeholder), 4 points more wastage",
+         round(linen["total_per_m"], 4) == 751.7697 and linen["inputs"]["warp_rate"] == 1200 and abs(linen["inputs"]["warp_wastage"] - 0.09) < 1e-12
+         and linen["fibres"]["summary"]["not_confirmed"] == ["Linen"]),
+        ("Cotton linen 55/45 40 lea: Rs 656.867 (55% x Rs 900 + 45% x cotton of the count)", round(cl["total_per_m"], 4) == 656.867
+         and round(cl["inputs"]["warp_rate"], 4) == 632.7 and cl["fibres"]["summary"]["confirmed"] == ["Cotton"]),
+        ("Cotton elastane 97/3 40s: Rs 195.7472; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 195.7472
+         and abs(ce["inputs"]["weft_rate"] - ce["inputs"]["warp_rate"] - 25) < 1e-9 and round(ce["inputs"]["warp_rate"], 4) == 354.0),
+        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 215) prices it: Rs 196.9509", round(pc["total_per_m"], 4) == 196.9509
+         and pc["inputs"]["warp_rate"] == 215),
+        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 149 confirmed): Rs 129.2003", round(poly["total_per_m"], 4) == 129.2003
+         and poly["inputs"]["warp_rate"] == 149 and "Warp yarn" not in poly["placeholders"] and "Weft yarn" in poly["placeholders"]),
+        ("Polyester confirmed: the fibres say so, the yarn lines are no placeholders; the fibre factors still are",
+         pv2["fibres"]["summary"]["confirmed"] == ["Polyester", "Viscose"] and "Warp yarn" not in pv2["placeholders"]
+         and "Fibre dyeing add" in pv2["placeholders"]),
+        ("A blend without its counts is refused", _refused(lambda: masters.cost(dict(ex, Blend="100% Linen", **{"Warp yarn": None}), m))),
+        ("A composition that does not add to 100 is refused", _refused(lambda: masters.cost(dict(ex, Blend="60% Cotton 20% Linen"), m))),
+    ]
+    ok = True
+    for name, good in checks:
+        ok &= bool(good)
+        print(f"  {name}: {'OK' if good else 'MISMATCH'}")
+    print("Blends", "OK" if ok else "MISMATCH")
+    return ok
+
+
 def _refused(fn):
     try:
         fn()
@@ -196,6 +273,7 @@ def main():
     print("Bad value rejected", "OK" if good else "MISMATCH", "-", bad["Error"].iloc[0])
     ok &= rate_card_checks(m)
     ok &= dated_checks(m)
+    ok &= blend_checks(m)
     # part F0: the golden costing set (checks/golden_costing.py): no figure moves more than 0.5% unless its file says why
     import sys as _sys, os as _os
     _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "checks"))

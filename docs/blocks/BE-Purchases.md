@@ -4,6 +4,26 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blends: the cold review of PR 59 (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends)
+
+A blend on rates not confirmed yet (a fibre on a placeholder yarn, or a fibre factor still a placeholder: `blends.unconfirmed`)
+sets no bar anywhere: it is left out of the fit by fabric type (`brain.stats_rows`, so the usual range every cotton verdict
+uses is the cotton's own; on the seed copy every cotton code's band and trust are the same before and after the branch), out of
+a Fab group's reliable should-costs (`fab_groups.not_reliable`: classify's bar, the codes relied on, the weighted should-cost),
+and out of a mill's should-cost and gap (`supplier._bought_line`, with `rightcost.blend_unsure`; the list, the mill's page and
+Home agree). A blend joins all of them once all its fibres and factors are confirmed. Cotton is unchanged. Checked:
+checks/check_blends.py reliability_checks.
+
+## Blends in the brain (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+`pilot.fabric_inputs` no longer stops at "Not 100% cotton": a blend whose composition reads (every fibre named, adding to
+100) and whose two counts read (`blends.read_count`: lea, Nm, denier, ply, singles, a stretch yarn) is given its blend
+choices (`pilot.BLEND_KEYS`; `rules/purchases.costing_choices` carries them), and the brain costs it like every purchase.
+`BLEND_RULE` is in `inputs_context`, so every stored purchase's choices are worked out again once. Right cost's rows of a
+blend carry `blend`, the counts as costed, and `fibres` (which fibres are on confirmed rates; `rightcost.blends_row`); the
+brain keeps the fibres' summary with each costing. Every blend is "Tool unsure: rates not confirmed yet" until its yarns are
+priced (out of every firm total).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 GP: Purchases, Prices and Rates are the brain (real data and what is learned from it); Right cost becomes a calculator (part

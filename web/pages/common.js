@@ -301,7 +301,7 @@ window.RP = (function () {
           const t = await getJSON("/api/table/" + sheet);
           // a switch the app keeps for itself in Calculation settings (not a setting of the costing) is not listed with
           // them: an admin finds it under "Details" (it stays in the table, and in Edit)
-          const SWITCHES = ["Blend yarn placeholders added"], k = t.columns.indexOf("Setting");
+          const SWITCHES = ["Blend yarn placeholders added", "Fibre yarn placeholders added"], k = t.columns.indexOf("Setting");
           const own = sheet === "Settings" && k >= 0 ? t.rows.filter(r => SWITCHES.includes(r[k])) : [];
           const shown = own.length ? Object.assign({}, t, { rows: t.rows.filter(r => !own.includes(r)) }) : t;
           fill(box, dataTable(shown, { filter: shown.rows.length > 12, label: t.label }),

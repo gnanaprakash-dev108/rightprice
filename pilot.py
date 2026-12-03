@@ -208,7 +208,7 @@ def inputs_context(m):
     """What turning a PLM specification into the tool's choices needs from the rate master."""
     fin_by_norm = {norm(f).lstrip("f"): f for f in m["Finishing_Rates"]["Finish"]}
     fin_by_norm.update(FINISH_ALIASES)
-    return {"ybc": yarn_lookup(m), "tool_weaves": set(m["Weaves"]["Weave"]), "fin_by_norm": fin_by_norm}
+    return {"ybc": yarn_lookup(m), "tool_weaves": set(m["Weaves"]["Weave"]), "fin_by_norm": fin_by_norm, "blend_rule": __import__("blends").BLEND_RULE}
 
 
 def plm_numbers(s):
@@ -242,8 +242,11 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
     weave = s["weavetype_name"] if s["weavetype_name"] in ctx["tool_weaves"] else GROUP_WEAVE.get(wg)
     warp, weft_yarn = plm_count(s["warpcount"], ctx["ybc"]), plm_count(s["weftcount"], ctx["ybc"])
     epi, ppi, width = plm_numbers(s)
+    blend = None
     if s["Content group"] != "100% cotton":
-        why = "Not 100% cotton: " + s["Content group"]
+        blend, why = __import__("blends").choices(s)    # a blend: its composition and counts (blends.py)
+    if why:
+        pass
     elif route is None:
         why = f"Dye method not mapped: {s['dyemethod_name'] or 'blank'}"
     elif weave is None:
@@ -252,7 +255,7 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
         why = "EPI or PPI missing"
     elif not 30 <= width <= 75:
         why = "Width missing or not plausible"
-    elif warp is None or weft_yarn is None:
+    elif blend is None and (warp is None or weft_yarn is None):
         why = f"Yarn count missing from the rate list: {s['warpcount'] or 'blank'} x {s['weftcount'] or 'blank'}"
     if why:
         return None, why
@@ -274,7 +277,7 @@ def fabric_inputs(code, s, ctx, metres, supplier=None, price=None, lines=None):
             "EPI": epi, "PPI": ppi, "Finished width (in)": round(width, 1),
             "Quoted price (Rs/m)": None if price is None else round(price, 2),
             "Finish as written": s["finish_name"], "Finish mapped": fkey in fin_by_norm,
-            "PO metres": metres, "PO lines": lines}, None
+            "PO metres": metres, "PO lines": lines, **(blend or {})}, None
 
 
 # the order size slabs the pilot sets from the purchase-order metres, where the rate master's slabs are these

@@ -1799,6 +1799,7 @@ def remove_yarn_scope_price(price_id: int) -> dict:
     return dict(_fc()[1].remove_price({"id": price_id}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
+__import__("foundation.parts", fromlist=["tools"]).tools(tool, ASSISTANT, "mcp_blends")     # Prices > Blend yarns (3 Dec 2026)
 # part F0: the error log, the change record, the deep health check and the feature switches (foundation/mcp_tools.py)
 from foundation import mcp_tools as _f0_tools  # noqa: E402
 _f0_tools.register(tool, ASSISTANT)
