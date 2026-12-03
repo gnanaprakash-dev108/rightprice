@@ -10,8 +10,8 @@ import time
 def _rpc(c, tok):
     hd = {"Authorization": "Bearer " + tok, "Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 
-    def call(name, **args):
-        r = c.post("/mcp", headers=hd, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": args}}).json()
+    def call(tool_, **args):
+        r = c.post("/mcp", headers=hd, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool_, "arguments": args}}).json()
         return json.loads(r["result"]["content"][0]["text"])
     return call
 

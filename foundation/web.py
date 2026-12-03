@@ -240,28 +240,35 @@ class BodyLimit:
         declared = _headers(scope).get("content-length", "").strip()
         if declared.isdigit() and int(declared) > limit:
             return await _json(send, 413, words)
-        seen, started = {"n": 0}, {"yes": False}
-
-        class TooBig(Exception):
-            pass
+        seen, state = {"n": 0}, {"started": False, "refused": False}
 
         async def counted():
+            if state["refused"]:
+                return {"type": "http.disconnect"}
             message = await receive()
             if message["type"] == "http.request":
                 seen["n"] += len(message.get("body") or b"")
                 if seen["n"] > limit:
-                    raise TooBig()
+                    # answered here, at once: the route only sees the caller gone (whatever it makes of that is dropped),
+                    # so no route's own error handling can turn this into another answer
+                    state["refused"] = True
+                    if not state["started"]:
+                        state["started"] = True
+                        await _json(send, 413, words)
+                    return {"type": "http.disconnect"}
             return message
 
         async def track(message):
+            if state["refused"]:
+                return
             if message["type"] == "http.response.start":
-                started["yes"] = True
+                state["started"] = True
             await send(message)
         try:
             await self.inner(scope, counted, track)
-        except TooBig:
-            if not started["yes"]:
-                await _json(send, 413, words)
+        except Exception:
+            if not state["refused"]:
+                raise
 
 
 # ------------------------------------------------------------------ the addresses
