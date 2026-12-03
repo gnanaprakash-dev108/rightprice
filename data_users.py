@@ -81,5 +81,7 @@ def log(c, at, who, action, subject, detail):
 
 
 def audit(c, limit=300):
-    rows = c.all("SELECT id, at, who, action, subject, detail FROM audit_log ORDER BY id DESC LIMIT %s", (int(limit),))
+    """Users and roles' own record: the people's and the roles' rows only (since part F0 audit_log holds every admin change;
+    the whole of it is on Settings and account > Change record)."""
+    rows = c.all("SELECT id, at, who, action, subject, detail FROM audit_log WHERE entity IN ('user', 'role', '') ORDER BY id DESC LIMIT %s", (int(limit),))
     return [{"id": r[0], "at": r[1], "who": r[2], "action": r[3], "subject": r[4], "detail": json.loads(r[5] or "{}")} for r in rows]

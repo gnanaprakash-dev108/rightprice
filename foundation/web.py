@@ -39,7 +39,10 @@ from foundation import audit, context, errors, flags, health
 MB = 1024 * 1024
 BODY_DEFAULT = 30 * MB
 BODY_LIMITS = {"/api/fab-library/upload": 210 * MB, "/api/purchases/upload": 41 * MB}     # their own limits are 200 and 40 MB
-MCP_PER_MIN, UPLOADS_PER_MIN = 600, 30
+# per caller and minute; RIGHTPRICE_MCP_PER_MIN / RIGHTPRICE_UPLOADS_PER_MIN change them (the checks, which upload hundreds
+# of files from one caller, raise them; checks/foundation_checks.py checks the limit itself)
+MCP_PER_MIN = int(os.environ.get("RIGHTPRICE_MCP_PER_MIN") or 600)
+UPLOADS_PER_MIN = int(os.environ.get("RIGHTPRICE_UPLOADS_PER_MIN") or 30)
 UPLOADS = re.compile(r"^/api/(.*/)?(upload|import|file)$|^/api/bulk$|^/api/list/upload$")
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; "

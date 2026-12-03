@@ -24,6 +24,9 @@ CREATE TABLE IF NOT EXISTS feature_flag (
     changed_by  TEXT NOT NULL DEFAULT '',
     note        TEXT NOT NULL DEFAULT ''
 );
+-- a counter that moves on every switch change (data_foundation.py), as every other kind's does: the AI assistant's checks
+-- see a change of a switch as a write
+INSERT INTO store_state (kind, version) VALUES ('flags', 0) ON CONFLICT (kind) DO NOTHING;
 
 -- 3. the error log: a server error (500 and above) or a background job that failed, so it is seen without the Azure
 -- portal (Settings and account > Error log; the AI assistant's recent_errors). No request body, no figures, no personal

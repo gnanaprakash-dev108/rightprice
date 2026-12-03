@@ -71,10 +71,17 @@ def set_flag(c, name, enabled, at, who, note=""):
     c.run("INSERT INTO feature_flag (name, enabled, changed_at, changed_by, note) VALUES (%s, %s, %s, %s, %s) "
           "ON CONFLICT (name) DO UPDATE SET enabled = EXCLUDED.enabled, changed_at = EXCLUDED.changed_at, "
           "changed_by = EXCLUDED.changed_by, note = EXCLUDED.note", (name, bool(enabled), at, who or "", note or ""))
+    _moved(c)
 
 
 def clear_flag(c, name):
     c.run("DELETE FROM feature_flag WHERE name = %s", (name,))
+    _moved(c)
+
+
+def _moved(c):
+    """The switches' counter (store_state 'flags', db/031) moves with every change, as each kind's version does."""
+    c.run("UPDATE store_state SET version = version + 1 WHERE kind = %s", (FLAGS,))
 
 
 # ------------------------------------------------------------------ error_log

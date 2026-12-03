@@ -111,6 +111,10 @@ if STORE:
     os.environ.pop("DATABASE_URL", None)
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
     os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
+    # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
+    # are checked in checks/foundation_checks.py (which lowers them for its own check)
+    os.environ.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
+    os.environ.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
     # everything runs on a copy of the rate master in a temporary folder, so the edits it tries never touch
     # data/Rate_Master.xlsx
     if not os.environ.get("RIGHTPRICE_DATA"):
@@ -4708,7 +4712,10 @@ def assistant_checks():
                   "yarn_source_review": "GET /api/yarn-data/fetch/{fetch_id}", "keep_yarn_source": "POST /api/yarn-data/keep",
                   "discard_yarn_source": "POST /api/yarn-data/discard", "train_yarn_forecast": "POST /api/forecast/train",
                   "yarn_scope_prices": "GET /api/yarn-data/prices", "add_yarn_scope_prices": "POST /api/yarn-data/prices",
-                  "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove"}
+                  "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove",
+                  # part F0: the error log, the change record, deep health and the feature switches (admins: Users and roles)
+                  "recent_errors": "GET /api/admin/errors", "change_record": "GET /api/admin/audit", "deep_health": "GET /api/admin/errors",
+                  "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags"}
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5632,6 +5639,18 @@ def assistant_checks():
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
+        # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
+        fs_off = call("set_feature_switch", name="rate_limits", enabled=False)
+        fs_rec = call("change_record", entity="feature_flag", limit=1)
+        fs_back = call("set_feature_switch", name="rate_limits", enabled=None)
+        fs_bad, fs_bad_w = call("set_feature_switch", name="no_such_switch", enabled=True), web("POST", "/api/admin/flags", json={"name": "no_such_switch", "enabled": True})
+        sw = lambda v: {f["name"]: f for f in v.get("flags", [])}.get("rate_limits", {})
+        check(tag + "set_feature_switch switches a feature off and back to its default as Settings and account > Feature switches does, recorded "
+                    "as \"AI assistant\"; an unknown switch refused in the page's words (part F0)",
+              sw(fs_off).get("enabled") is False and fs_off.get("recorded_as") == AI and fs_rec["rows"][0]["who"] == AI
+              and fs_rec["rows"][0]["entity_id"] == "rate_limits" and sw(fs_back).get("enabled") is True and not sw(fs_back).get("set")
+              and same_refusal(fs_bad, fs_bad_w), str([fs_off, fs_rec, fs_back, fs_bad])[:400])
+
         # every tool that only reads, called for real, watched: the store does not move
         fresh_tok = call("intake_file", file_base64=b64(csv), file_name="list.csv")["token"]
         READ = {"list_choices": {}, "cost_fabric": {"choices": dict(masters.EXAMPLE_ROW)}, "find_fabrics": {"search": "AI"}, "fabric_brief": {"key": key3},
@@ -5646,7 +5665,8 @@ def assistant_checks():
                 "purchase_lines": {"sourcing": "Import", "size": 20}, "order_types": {}, "exchange_rates": {}, "create_cost_checks": {},
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
-                "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {}}
+                "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
+                "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {}}
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

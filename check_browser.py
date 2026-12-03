@@ -361,6 +361,9 @@ class App:
                                                                 "RIGHTPRICE_ADMINS", "WEBSITE_SITE_NAME", "WEBSITE_AUTH_ENABLED")}
         # what we usually pay rests on the last 12 months ending today (GP, 28 Nov 2026): today fixed, so the pages read the same whenever this runs
         env.setdefault("RIGHTPRICE_TODAY", "2026-11-28")
+        # part F0: the checks upload many files from one address; the limits themselves are checked by check_server.py
+        env.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
+        env.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
         # every request's time, and whether Right cost's background work was running, for a timing check that fails
         self.timings = os.path.join(data, f"timings-{self.port}.jsonl")
         env.update(RIGHTPRICE_DATA=data, DATABASE_URL=DB["url"], PYTHONUNBUFFERED="1",
