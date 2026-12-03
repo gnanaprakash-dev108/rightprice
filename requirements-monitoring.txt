@@ -1,0 +1,5 @@
+# Optional (part F0, 3 Dec 2026): Azure Application Insights for RightPrice. Not in requirements.txt: the site runs and
+# keeps its own error log (Settings and account > Error log) without it. To switch it on (GP's decision): append this
+# line to requirements.txt (Oryx installs only that file on Azure) and set APPLICATIONINSIGHTS_CONNECTION_STRING in the
+# App Service's settings. foundation/telemetry.py does nothing unless both are there.
+azure-monitor-opentelemetry==1.6.13

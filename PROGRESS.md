@@ -34,6 +34,11 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   viscose, wool, linen and their blends costed from their composition through the one engine (`blends.py`; fibre factors on
   Rate tables > Fibre factors; blend yarn prices on Prices > Blend yarns, typed or by Excel template, db/040). Until GP's
   prices every such costing is "Tool unsure: rates not confirmed yet". Details: [BE-Engine](docs/blocks/BE-Engine.md).
+- **Part F0, the foundation** (branch `claude/sleepy-dirac-dknzrp-f0`, not merged): database rules (db/030, added NOT
+  VALID and checked in the background; every one held on the seed), the change record, the error log (Settings and account
+  > Error log; the assistant's `recent_errors`), feature switches, deep health, security headers and limits, JSON request
+  logs, the golden costing set, the lint job, and the decisions in [docs/adr/](docs/adr/README.md). Details:
+  [BE-Platform](docs/blocks/BE-Platform.md), [DB-Platform](docs/blocks/DB-Platform.md).
 - **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.
@@ -66,6 +71,10 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
    the dye method "Fibre Dyed" (about 800 PV purchase codes on the seed) as Yarn Dyed?
 8. **Public sources:** CAI and the Textile Commissioner stay off until GP has their permission (Settings says why).
 9. SAP's unit `"` is taken as inches on one sampling line (asked).
+10. **Part F0:** Application Insights (add `requirements-monitoring.txt`'s package to the deploy and set
+   `APPLICATIONINSIGHTS_CONNECTION_STRING`, or keep the in-app error log alone); the strict Content-Security-Policy (switch
+   `security_headers_strict` once the pages' inline script is moved out); the rate limits (600 a minute on `/mcp`, 30
+   uploads a minute); `pg_trgm` for a faster Fab library search (needs Azure's extension allow-list).
 
 ## The rules (all nine hold)
 

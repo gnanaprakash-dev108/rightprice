@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Blend yarn price tools (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
-`mcp_blends.py`, registered from `mcp_server.py` with one line (`register(tool, ASSISTANT, _file_bytes)`), so each tool goes
+`mcp_blends.py`, registered from `mcp_server.py` with one line (`foundation.parts.tools(tool, ASSISTANT, "mcp_blends")`), so each tool goes
 through the same decorator: `blend_yarn_rates` (GET /api/blend-yarns), `set_blend_yarn_rate` (POST /api/blend-yarns) and
 `upload_blend_yarn_prices` (POST /api/blend-yarns/upload), the two writing ones with the rate rule. Checked in the assistant part:
 pinned mirrors, called for real and seen writing (`checks/check_blends.py` assistant_calls).

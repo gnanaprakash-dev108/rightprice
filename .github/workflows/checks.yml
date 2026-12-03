@@ -185,14 +185,43 @@ jobs:
           path: screens/
           retention-days: 14
 
+  lint:
+    # part F0 (3 Dec 2026): a short job on every run. ruff at the level of pyflakes only (names never defined, imports and
+    # variables never used, code that does not parse: ruff.toml), never style; every front-end script parses (node
+    # --check); and the golden costing set (checks/golden_costing.py) changed only with a reason line (main's history is
+    # needed for that, hence fetch-depth 0). The packages' known security advisories (pip-audit) are listed in the log,
+    # report-only: they never fail the run.
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install packages and the linters (pinned)
+        run: pip install -r requirements.txt ruff==0.16.9 pip-audit==2.9.0
+      - name: Python faults (ruff, pyflakes level)
+        run: ruff check .
+      - name: Every front-end script parses
+        run: for f in $(git ls-files 'web/*.js' 'web/**/*.js'); do node --check "$f" || exit 1; done
+      - name: Golden costing set within 0.5% and changed only with a reason
+        run: python checks/golden_costing.py
+      - name: Known security advisories in the packages (report only)
+        continue-on-error: true
+        run: pip-audit -r requirements.txt --progress-spinner off || echo "pip-audit found advisories (report only)"
+
   checks:                               # the required check: passes only if every job that ran passed
-    needs: [plan, server, browser, screens]
+    needs: [plan, lint, server, browser, screens]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran passed
         env:
           PLAN: ${{ needs.plan.result }}
+          LINT: ${{ needs.lint.result }}
           SERVER: ${{ needs.server.result }}
           BROWSER: ${{ needs.browser.result }}
           SCREENS: ${{ needs.screens.result }}
@@ -201,10 +230,11 @@ jobs:
           BLOCKS: ${{ needs.plan.outputs.blocks }}
         run: |
           echo "plan: $PLAN ($MODE${BLOCKS:+: $BLOCKS})"
+          echo "lint: $LINT"
           echo "server jobs: $SERVER"
           echo "browser shards: $BROWSER"
           echo "screens: $SCREENS"
-          for r in "$PLAN" "$SERVER" "$BROWSER"; do [ "$r" = success ] || { echo "SOMETHING FAILED"; exit 1; }; done
+          for r in "$PLAN" "$LINT" "$SERVER" "$BROWSER"; do [ "$r" = success ] || { echo "SOMETHING FAILED"; exit 1; }; done
           if [ "$SCREENS_WANTED" = true ]; then [ "$SCREENS" = success ] || { echo "SOMETHING FAILED"; exit 1; }
           else [ "$SCREENS" = skipped ] || { echo "SOMETHING FAILED"; exit 1; }; fi
           echo "ALL OK"

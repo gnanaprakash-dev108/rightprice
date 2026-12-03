@@ -23,9 +23,9 @@ import re
 import pandas as pd
 
 import blends
-import engine
 import store
 from rules import common
+from foundation import audit
 
 TEMPLATE_COLUMNS = ["Yarn key", "Yarn family", "Count", "Count Ne", "Rate in use Rs/kg", "Confirmed", "Basis now",
                     "New rate Rs/kg", "Rate date (YYYY-MM-DD)", "Source"]
@@ -140,6 +140,10 @@ def _large(changes):
             if c["old"] and not (1 / LARGE <= c["new"] / c["old"] <= LARGE)]
 
 
+AUDIT = "blend_yarn_rate"
+audit.ENTITIES.setdefault(AUDIT, "Blend yarn prices")
+
+
 def _apply(changes, how, who, filename="", refused=()):
     """Write the changes as one new rate master version and record the entry."""
     from rules import rates
@@ -168,6 +172,11 @@ def _apply(changes, how, who, filename="", refused=()):
         c.run("INSERT INTO blend_yarn_entry (how, filename, rows_taken, rows_refused, rate_version, entered_by, entered_at) "
               "VALUES (%s, %s, %s, %s, %s, %s, %s)", (how, filename or "", json.dumps(changes, default=str), json.dumps(list(refused)), version,
                                                        who or "", _now()))
+        for ch in changes:          # the change record (part F0): each price, with the rate version it made
+            audit.record(AUDIT, ch["key"], "yarn added" if ch.get("old") is None else "rate set",
+                         None if ch.get("old") is None else {"rate": ch["old"]},
+                         {"rate": ch["new"], "date": ch["date"], "source": ch["source"], "rate_version": version}, who=who, c=c,
+                         detail={"how": how, "file": filename or ""})
     if changes:
         from rules import brain
         brain.ensure("blend yarn prices")       # every blend bought is costed again on them

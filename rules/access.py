@@ -228,11 +228,6 @@ ROUTES = {
     "POST /api/freight-rates": "do:edit_rates",
     "POST /api/freight-rates/location": "do:edit_rates",
     "POST /api/freight-rates/upload": "do:edit_rates",
-    # blend yarn prices (3 Dec 2026, rules/blend_rates.py): read with Prices, changed by an admin or a rates editor
-    "GET /api/blend-yarns": "page:prices",
-    "GET /api/blend-yarns/template": "page:prices",
-    "POST /api/blend-yarns": "do:edit_rates",
-    "POST /api/blend-yarns/upload": "do:edit_rates",
     "GET /api/purchases/costing": ("page:purchase_files", "page:rightcost", "page:dashboard"),     # the brain: how far the costing of every purchase is
     "POST /api/purchases/read-again": "do:upload_purchases",             # uploads read before every line was stored, read again
     "POST /api/purchases/disagreements": "do:upload_purchases",          # settle what a file and the history disagree on

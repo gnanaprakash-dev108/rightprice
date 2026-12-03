@@ -84,14 +84,15 @@ CHECK_TAGS = {
     "brain": ["BE-Purchases", "DB-Purchases", "DB-RightCost", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "BE-FabGroups", "BE-Settings",
               "BE-FabLibrary", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "FE-Dashboard", "DB-Settings"],
     "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices"],     # blends (3 Dec 2026)
+    "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
     "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Bulk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings"],
-    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings"],
-    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings"],
+    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Platform"],
+    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Platform"],
 }
 # the parts whose data another part's checks rest on: run with it whenever it runs
 CHECK_NEEDS = {
@@ -100,6 +101,7 @@ CHECK_NEEDS = {
     "period": ["stage2"], "library": ["stage2"], "every_line": ["stage2"], "every_line_extra": ["stage2"], "upgrade": ["stage2"],
     "package_d": ["stage2"], "package_b_after": ["stage2"], "brain": ["stage2"], "brief": ["stage2"],
     "blends": ["stage2"],           # blends (3 Dec 2026): the made-up PV fabric of stage 2's purchases
+    "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
@@ -110,6 +112,11 @@ if STORE:
     os.environ.pop("ANTHROPIC_API_KEY", None)
     os.environ.pop("DATABASE_URL", None)
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
+    os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
+    # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
+    # are checked in checks/foundation_checks.py (which lowers them for its own check)
+    os.environ.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
+    os.environ.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
     # everything runs on a copy of the rate master in a temporary folder, so the edits it tries never touch
     # data/Rate_Master.xlsx
     if not os.environ.get("RIGHTPRICE_DATA"):
@@ -856,6 +863,11 @@ def main():
         if TAGS.unit("blends"):
             __import__("checks.check_blends", fromlist=["*"]).blend_checks(c, check, _ready_costs)     # blends (3 Dec 2026): a blend bought is costed, unsure until its yarns are priced; blend yarn prices
             lap = _lap("blend_checks", lap)
+        if TAGS.unit("foundation"):     # part F0 (3 Dec 2026): the database's rules, change record, switches, error log, health, layers
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import foundation_checks
+            foundation_checks.run(c, check, server)
+            lap = _lap("foundation_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4243,7 +4255,8 @@ def access_checks():
         # the setting off: everything as before
         r = c.get("/api/me").json()
         off = sweep({})
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge"))}      # (the purge is refused while roles are off, 2 Dec 2026)
+        F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4705,7 +4718,10 @@ def assistant_checks():
                   "yarn_source_review": "GET /api/yarn-data/fetch/{fetch_id}", "keep_yarn_source": "POST /api/yarn-data/keep",
                   "discard_yarn_source": "POST /api/yarn-data/discard", "train_yarn_forecast": "POST /api/forecast/train",
                   "yarn_scope_prices": "GET /api/yarn-data/prices", "add_yarn_scope_prices": "POST /api/yarn-data/prices",
-                  "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove"}
+                  "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove",
+                  # part F0: the error log, the change record, deep health and the feature switches (admins: Users and roles)
+                  "recent_errors": "GET /api/admin/errors", "change_record": "GET /api/admin/audit", "deep_health": "GET /api/admin/errors",
+                  "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags"}
         PINNED.update({"blend_yarn_rates": "GET /api/blend-yarns", "set_blend_yarn_rate": "POST /api/blend-yarns", "upload_blend_yarn_prices": "POST /api/blend-yarns/upload"})
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
@@ -5631,6 +5647,18 @@ def assistant_checks():
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
+        # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
+        fs_off = call("set_feature_switch", name="rate_limits", enabled=False)
+        fs_rec = call("change_record", entity="feature_flag", limit=1)
+        fs_back = call("set_feature_switch", name="rate_limits", enabled=None)
+        fs_bad, fs_bad_w = call("set_feature_switch", name="no_such_switch", enabled=True), web("POST", "/api/admin/flags", json={"name": "no_such_switch", "enabled": True})
+        sw = lambda v: {f["name"]: f for f in v.get("flags", [])}.get("rate_limits", {})
+        check(tag + "set_feature_switch switches a feature off and back to its default as Settings and account > Feature switches does, recorded "
+                    "as \"AI assistant\"; an unknown switch refused in the page's words (part F0)",
+              sw(fs_off).get("enabled") is False and fs_off.get("recorded_as") == AI and fs_rec["rows"][0]["who"] == AI
+              and fs_rec["rows"][0]["entity_id"] == "rate_limits" and sw(fs_back).get("enabled") is True and not sw(fs_back).get("set")
+              and same_refusal(fs_bad, fs_bad_w), str([fs_off, fs_rec, fs_back, fs_bad])[:400])
+
         # every tool that only reads, called for real, watched: the store does not move
         fresh_tok = call("intake_file", file_base64=b64(csv), file_name="list.csv")["token"]
         READ = {"list_choices": {}, "cost_fabric": {"choices": dict(masters.EXAMPLE_ROW)}, "find_fabrics": {"search": "AI"}, "fabric_brief": {"key": key3},
@@ -5645,7 +5673,8 @@ def assistant_checks():
                 "purchase_lines": {"sourcing": "Import", "size": 20}, "order_types": {}, "exchange_rates": {}, "create_cost_checks": {},
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
-                "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {}}
+                "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
+                "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {}}
         READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}

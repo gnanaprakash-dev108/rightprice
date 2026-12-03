@@ -363,6 +363,11 @@ class NeedsDatabase:
 
 app.add_middleware(NeedsDatabase)   # the outermost: with no PostgreSQL named, nothing else runs
 
+# part F0 (foundation/): request ids and the JSON log, the error log, security headers, rate and size limits (outside the
+# layers above), and its addresses (the change record, the error log, feature switches, /api/health/deep)
+import foundation  # noqa: E402
+foundation.install(app)
+
 
 @app.exception_handler(store.StoreUnavailable)
 async def _store_unavailable(_request, e):
@@ -1043,7 +1048,7 @@ async def freight_upload(request: Request, file: UploadFile = File(...)):
     return await asyncio.to_thread(freight_rules.upload, file.filename, data, _who(request))
 
 
-__import__("rules.blend_routes", fromlist=["add"]).add(app)      # Prices > Blend yarns (3 Dec 2026)
+__import__("foundation.parts", fromlist=["include"]).include(app, "rules.blend_routes")      # Prices > Blend yarns (3 Dec 2026)
 
 
 @app.post("/api/fx-rates/import")

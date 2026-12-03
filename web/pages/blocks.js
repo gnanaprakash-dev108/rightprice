@@ -18,6 +18,7 @@ window.RP_BLOCKS = (() => {
     forecast: "FE-Forecast", budget: "FE-Forecast",
     "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases", groups: "FE-Purchases", group: "FE-Purchases", samples: "FE-Purchases",
     "fab-library": "FE-FabLibrary", users: "FE-Users",
+    audit: "FE-Admin", errors: "FE-Admin", switches: "FE-Admin", health: "FE-Admin",
   };
   // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address
   const SUPPLIERS_TAB = "FE-Suppliers";

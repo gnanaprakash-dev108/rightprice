@@ -1,9 +1,17 @@
 """The AI assistant's tools for Prices > Blend yarns (3 Dec 2026, blends.py, rules/blend_rates.py), in their own module:
-mcp_server.py registers them with one line (register(tool, ASSISTANT, _file_bytes)), so each goes through the same
-decorator as every other tool (its mirrored address's permission first, read-only or not, the rate rule in its words)."""
+mcp_server.py registers them with one line (foundation.parts.tools(tool, ASSISTANT, "mcp_blends")), so each goes through
+the same decorator as every other tool (its mirrored address's permission first, read-only or not, the rate rule in its words)."""
+import sys
 
 
-def register(tool, assistant, file_bytes):
+def _file_bytes(file_base64, file_name):
+    # mcp_server's own reading of a file sent as base64 (its refusals in its words), whether it runs as a module or as __main__
+    ms = sys.modules.get("mcp_server") or sys.modules["__main__"]
+    return ms._file_bytes(file_base64, file_name)
+
+
+def tools(tool, assistant):
+    file_bytes = _file_bytes
     @tool(mirrors="GET /api/blend-yarns")
     def blend_yarn_rates() -> dict:
         """Blend yarn prices (Prices > Blend yarns; 3 Dec 2026): the fibre and blended yarns a blend is costed on (polyester,
