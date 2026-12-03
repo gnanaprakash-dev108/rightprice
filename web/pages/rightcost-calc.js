@@ -1,0 +1,183 @@
+/* Right cost, the Calculator (part F2, GP's decisions of 3 Dec 2026): the tiles over the list, the upload of a mill's quote
+   sheet ("Check the file" first, then keep it, with its terms), the Mills and What-if tabs, and the downloads in fixed
+   formats. The rows themselves are Right cost's own list (web/pages/rightcost-list.js, the same table). The Negotiation desk
+   is web/pages/rightcost-desk.js. Data: /api/calculator (rules/calculator.py). */
+"use strict";
+const CALC = { data: null, error: null, asked: 0, whatif: { yarn: 0, conv: 0, res: null, busy: false, rise: null } };
+const calcTile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
+const calcJSON = async (path, opts) => {
+  const r = await fetch(path, opts);
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch (e) { /* not JSON */ } throw new Error(m); }
+  return r.json();
+};
+const onRightCost = () => !state.detail && !state.frame && !state.supplier && !state.users && !state.page;
+
+async function calcLoad() {
+  if (!can("page:rightcost")) return;
+  const asked = ++CALC.asked;
+  try { const d = await calcJSON("/api/calculator"); if (asked !== CALC.asked) return; CALC.data = d; CALC.error = null; }
+  catch (e) { CALC.error = e.message; }
+  if (onRightCost()) render();
+}
+
+// ------------------------------------------------------------------ the tiles and the actions over the list
+function calcHead() {
+  const d = CALC.data, k = d && d.kpis;
+  const acts = h("div", { class: "calc-acts noprint" },
+    can("do:upload") ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, h("span", { html: svg("plus") }), "Upload quotes") : null,
+    can("page:list") ? h("a", { class: "btn", href: "#uploads" }, "Uploads" + (d ? ` (${d.uploads.length})` : "")) : null,
+    h("button", { type: "button", class: "btn", "aria-haspopup": "menu", onclick: e => calcDownloadMenu(e.currentTarget) }, "Download Excel ▾"));
+  if (!k) return h("div", { class: "calc-head" }, CALC.error ? h("p", { class: "note" }, "The Calculator's figures could not be loaded: " + CALC.error) : null, acts);
+  const tiles = h("div", { class: "stiles calc-tiles" },
+    calcTile("Fabrics costed", `${n0(k.costed)} of ${n0(k.rows)}`, `${n0(k.quoted)} with a quote` + (k.not_reliable ? ` · ${n0(k.not_reliable)} not reliable (no should-cost shown)` : "") + (k.not_costed ? ` · ${n0(k.not_costed)} not costed` : "")),
+    calcTile("Quotes above the range", `${n0(k.above)} of ${n0(k.quoted)}`, k.above ? `${n0(k.above_firm)} the tool is sure of` : "none above its range against should-cost", k.above_firm ? "red" : ""),
+    calcTile("Rs above should-cost", lakh(k.stake_firm), `on the quotes the tool is sure of (gap × metres)` + (k.stake_unsure ? ` · apart: ${lakh(k.stake_unsure)} the tool is unsure of` : ""), k.stake_firm ? "red" : ""),
+    calcTile("Average gap", k.avg_gap_pct === null ? "No quote" : pc(k.avg_gap_pct), "quote (delivered, before GST) against should-cost + freight" + (k.freight_not_set ? ` · freight not set on ${n0(k.freight_not_set)}: their difference includes freight` : "")));
+  return h("div", { class: "calc-head" }, tiles, acts);
+}
+
+function calcDownloadMenu(anchor) {
+  const get = (kind, extra) => download("/api/calculator/download", Object.assign({ kind }, extra || {}), {
+    range: "RightCost_range.xlsx", negotiate: "RightCost_negotiate_first.xlsx", mills: "RightCost_mills.xlsx", whatif: "RightCost_what_if.xlsx", desk: "RightCost_negotiation_desk.xlsx" }[kind])
+    .then(() => toast("Excel downloaded")).catch(e => toast(e.message, false));
+  menu(anchor, [
+    { label: "The range table, with each row's cost break-up (rows as shown)", run: () => get("range", { keys: filtered().map(keyOf) }) },
+    { label: "Negotiate first (the biggest Rs gap × metres first)", run: () => get("negotiate") },
+    { label: "Mills", run: () => get("mills") },
+    { label: "What-if (the moves on the What-if tab)", run: () => get("whatif", { yarn_pct: CALC.whatif.yarn, conv_pct: CALC.whatif.conv }) },
+    { label: "Negotiation desk", run: () => get("desk") }], { right: true, title: "Download Excel" });
+}
+
+// ------------------------------------------------------------------ the upload: Check the file, then keep it
+function calcUpload() {
+  if (!can("do:upload")) return toast(`Your role (${RPA.me.role}) may not upload`, false);
+  const file = h("input", { type: "file", accept: ".xlsx,.xls", "aria-label": "The quote sheet (Excel)" });
+  const mill = h("input", { type: "text", placeholder: "Where the sheet names none", "aria-label": "Mill" });
+  const plant = h("input", { type: "text", placeholder: "Blank: the mill's one lane", "aria-label": "Receiving plant" });
+  const freight = h("input", { type: "checkbox", checked: true }), gst = h("input", { type: "checkbox" });
+  const gstPct = h("input", { type: "number", min: "0", max: "28", step: "0.5", value: "5", inputmode: "decimal", style: "width:72px", "aria-label": "GST %" });
+  const out = h("div", { class: "calc-check", "aria-live": "polite" });
+  let checked = null;
+  const form = () => {
+    const f = new FormData();
+    f.append("file", file.files[0]); f.append("mill", mill.value.trim()); f.append("plant", plant.value.trim());
+    f.append("freight_included", freight.checked ? "true" : "false"); f.append("gst_included", gst.checked ? "true" : "false"); f.append("gst_pct", gstPct.value || "5");
+    return f;
+  };
+  const keep = h("button", { type: "button", class: "btn fill", disabled: true, onclick: async () => {
+    if (!checked || !file.files[0]) return;
+    keep.disabled = true;
+    try {
+      const f = form(); f.append("sha256", checked.sha256);
+      const r = await calcJSON("/api/calculator/upload", { method: "POST", body: f });
+      dlg.remove();
+      toast(`${n0(r.added)} ${r.added === 1 ? "row" : "rows"} kept` + (r.left_out.length ? `; ${r.left_out.length} left out` : "") + (r.already ? `; ${r.already} kept already` : "") + (r.alerts.length ? `; ${r.alerts.length} quote ${r.alerts.length === 1 ? "alert" : "alerts"}` : ""));
+      load(); calcLoad(); if (typeof deskLoad === "function") deskLoad(); if (RP.shell && RP.shell.alertsChanged) RP.shell.alertsChanged();
+    } catch (e) { toast(e.message, false); keep.disabled = false; }
+  } }, "Keep the rows");
+  const reset = () => { checked = null; keep.disabled = true; keep.textContent = "Keep the rows"; fill(out); };
+  [file, mill, plant, freight, gst, gstPct].forEach(el => el.addEventListener("change", reset));
+  const check = h("button", { type: "button", class: "btn", onclick: async () => {
+    if (!file.files[0]) return toast("Choose the mill's sheet first", false);
+    check.disabled = true; fill(out, h("p", { class: "muted" }, "Checking the file…"));
+    try {
+      checked = await calcJSON("/api/calculator/check", { method: "POST", body: form() });
+      const c = checked.counts, n = c.kept + c["not costed"];
+      fill(out, h("p", { class: "calc-sum" }, h("b", {}, checked.kind === "mill sheet" ? "A mill's price sheet. " : "The RightPrice template. "),
+          `${n0(n)} ${n === 1 ? "row" : "rows"} to keep (${n0(c.kept)} costed, ${n0(c["not costed"])} not costed, with why)` + (c["left out"] ? `; ${n0(c["left out"])} left out` : "") + (c.already ? `; ${n0(c.already)} kept already` : "") + ". " + checked.terms_words + "."),
+        checked.no_mill ? h("p", { class: "note" }, `${n0(checked.no_mill)} ${checked.no_mill === 1 ? "row names" : "rows name"} no mill: type the mill above, or its rows have no mill on the Negotiation desk.`) : null,
+        calcCheckTable(checked.rows));
+      keep.disabled = !checked.can_keep; keep.textContent = checked.can_keep ? `Keep ${n0(n)} ${n === 1 ? "row" : "rows"}` : "Nothing to keep";
+    } catch (e) { fill(out, h("p", { class: "note" }, e.message)); }
+    check.disabled = false;
+  } }, "Check the file");
+  const tpl = h("a", { href: "/api/calculator/template", download: "RightPrice_quote_template.xlsx" }, "the RightPrice template");
+  const field = (label, el, hint) => h("label", { class: "calc-f" }, h("span", { class: "cl" }, label), el, hint ? h("small", {}, hint) : null);
+  const dlg = dialog("Upload quotes", [
+    h("p", { class: "sub" }, "A mill's own price sheet as it comes, or ", tpl, ". The file is checked first: each row says whether it is costed, not costed and why, or left out and why. Nothing is kept until you press Keep."),
+    field("Quote sheet (Excel)", file), field("Mill", mill, "Used where a row names no mill"), field("Receiving plant", plant, "For the freight lane (Prices › Freight rates)"),
+    h("fieldset", { class: "calc-terms" }, h("legend", {}, "The prices on this sheet"),
+      h("label", { class: "calc-tick" }, freight, " Include freight (delivered)"), h("label", { class: "calc-tick" }, gst, " Include GST at ", gstPct, " %"),
+      h("small", {}, "The usual terms: freight included, GST excluded. Every quote is put on that footing before it is compared.")),
+    out], [h("button", { type: "button", class: "btn", onclick: () => dlg.remove() }, "Cancel"), check, keep]);
+  dlg.classList.add("calc-dlg");
+}
+function calcCheckTable(rows) {
+  const tag = s => h("span", { class: "tag " + ({ kept: "ok", "not costed": "warn", "left out": "down", already: "flat" }[s] || "flat") }, { kept: "Kept, costed", "not costed": "Kept, not costed", "left out": "Left out", already: "Kept already" }[s] || s);
+  if (phone()) return h("div", { class: "crows calc-crows" }, rows.map(r => h("div", { class: "calc-crow" }, h("div", {}, h("b", {}, `Row ${r.n} · ${r.code}`), " ", tag(r.status)),
+    h("div", { class: "muted" }, [r.supplier, r.price !== null ? `Rs ${n2(r.price)}/m` : "no price", r.metres !== null ? `${n0(r.metres)} m` : null].filter(Boolean).join(" · ")),
+    r.messages.length ? h("div", { class: "calc-why" }, r.messages.join("; ")) : null)));
+  return h("div", { class: "calc-tablebox" }, h("table", { class: "grid rc calc-table" }, h("thead", {}, h("tr", {}, ["Row", "Fabric code", "Mill", "Price Rs/m", "Metres", "What happens", "Why"].map(t => h("th", {}, t)))),
+    h("tbody", {}, rows.map(r => h("tr", {}, h("td", { class: "n" }, String(r.n)), h("td", {}, r.code), h("td", {}, r.supplier || ""), h("td", { class: "n" }, r.price === null ? "" : n2(r.price)),
+      h("td", { class: "n" }, r.metres === null ? "" : n0(r.metres)), h("td", {}, tag(r.status)), h("td", { class: "wrap" }, r.messages.join("; ")))))));
+}
+
+// ------------------------------------------------------------------ the Mills tab
+function calcMills() {
+  const d = CALC.data;
+  if (!d) return h("div", { class: "empty" }, CALC.error || "Loading…");
+  if (!d.mills.length) return RP.kit.emptyState({ icon: "inbox", title: "No mill yet", line: "Upload a mill's quote sheet: each mill's quotes are summed here." });
+  const pick = m => { state.filters = { mill: [m.key] }; state.tab = "items"; rerunWithSkeleton(); };
+  if (phone()) return h("div", { class: "crows" }, d.mills.map(m => h("div", { class: "calc-crow", role: "button", tabindex: "0", onclick: () => pick(m) },
+    h("div", {}, h("b", {}, m.mill)), h("div", { class: "muted" }, `${n0(m.rows)} rows · ${n0(m.groups)} Items groups · ${n0(m.above)} above the range · average gap ${m.avg_gap_pct === null ? "none" : pc(m.avg_gap_pct)}`),
+    h("div", {}, h("b", { class: m.stake_firm ? "calc-up" : "" }, lakh(m.stake_firm)), " above should-cost (tool sure)" + (m.stake_unsure ? ` · ${lakh(m.stake_unsure)} unsure` : "")))));
+  const cols = ["Mill", "Rows", "Items groups", "Quoted", "Metres quoted", "Above the range", "Average gap %", "Rs above should-cost (tool sure)", "Rs above should-cost (tool unsure)"];
+  return h("div", { class: "gridwrap calc-grid" }, h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": "Mills" }, h("table", { class: "grid rc" },
+    h("thead", {}, h("tr", {}, cols.map((c, i) => h("th", { class: i ? "n" : null }, c)))),
+    h("tbody", {}, d.mills.map(m => h("tr", {}, h("td", {}, h("button", { type: "button", class: "code", title: "Show its rows on the Items tab", onclick: () => pick(m) }, m.mill)),
+      [n0(m.rows), n0(m.groups), n0(m.quoted), n0(m.metres), n0(m.above), m.avg_gap_pct === null ? "" : pc(m.avg_gap_pct), n0(m.stake_firm), n0(m.stake_unsure)].map(v => h("td", { class: "n" }, v))))))));
+}
+
+// ------------------------------------------------------------------ the What-if tab
+function calcWhatif() {
+  const w = CALC.whatif;
+  const slider = (label, key, lo, hi) => {
+    const out = h("b", {}, pc(w[key]));
+    const s = h("input", { type: "range", min: String(lo), max: String(hi), step: "1", value: String(w[key]), "aria-label": label });
+    s.addEventListener("input", () => { w[key] = Number(s.value); out.textContent = pc(w[key]); });
+    s.addEventListener("change", () => calcRunWhatif());
+    return h("label", { class: "calc-slider" }, h("span", {}, label, " ", out), s);
+  };
+  const res = w.res;
+  const rows = res ? res.rows : [];
+  const still = rows.filter(r => r.gap_after !== null && r.gap_after > 0);
+  const avg = rows.length ? rows.reduce((a, r) => a + r.change, 0) / rows.length : null;
+  const tiles = res ? h("div", { class: "stiles calc-tiles" },
+    calcTile("Fabrics tested", n0(rows.length), "costed rows with a should-cost (not-reliable rows left out)"),
+    calcTile("Should-cost moves by", avg === null ? "" : (avg >= 0 ? "+" : "−") + "Rs " + n2(Math.abs(avg)) + "/m", "on average"),
+    calcTile("Quotes still above after", `${n0(still.length)} of ${n0(rows.filter(r => r.quote !== null).length)}`, "against should-cost + freight after the move")) : null;
+  const table = !res ? h("p", { class: "muted" }, w.busy ? "Working it out…" : "Move a slider: every costed row is worked out again.") : phone()
+    ? h("div", { class: "crows" }, rows.map(r => h("div", { class: "calc-crow" }, h("div", {}, h("b", {}, r.code), " ", h("span", { class: "muted" }, r.supplier || "")),
+        h("div", {}, `Should-cost Rs ${n2(r.now)} → Rs ${n2(r.after)} (${r.change >= 0 ? "+" : "−"}${n2(Math.abs(r.change))})`),
+        r.quote !== null ? h("div", { class: r.gap_after > 0 ? "calc-up" : "muted" }, `Quote Rs ${n2(r.quote)}: ${r.gap_after >= 0 ? "+" : "−"}Rs ${n2(Math.abs(r.gap_after))} (${pc(r.gap_after_pct)}) after`) : null)))
+    : h("div", { class: "gridwrap calc-grid" }, h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": "What-if" }, h("table", { class: "grid rc" },
+      h("thead", {}, h("tr", {}, ["Fabric code", "Mill", "Items group", "Should-cost now Rs/m", "After Rs/m", "Change Rs/m", "Freight Rs/m", "Quote Rs/m", "Quote against after Rs/m", "%"].map((c, i) => h("th", { class: i > 2 ? "n" : null }, c)))),
+      h("tbody", {}, rows.map(r => h("tr", {}, h("td", {}, r.code), h("td", {}, r.supplier || ""), h("td", {}, r.items_group || ""),
+        [n2(r.now), n2(r.after), n2(r.change), n2(r.freight), r.quote === null ? "" : n2(r.quote), r.gap_after === null ? "" : n2(r.gap_after), r.gap_after_pct === null ? "" : pc(r.gap_after_pct)].map(v => h("td", { class: "n" }, v))))))));
+  // a mill asks for a rise: how much of it the move explains
+  const code = h("select", { "aria-label": "Fabric" }, rows.map(r => h("option", { value: r.key }, `${r.code} · ${r.supplier || ""}`)));
+  const before = h("input", { type: "number", step: "0.01", inputmode: "decimal", placeholder: "Price now", "aria-label": "Price now Rs/m", style: "width:110px" });
+  const asked = h("input", { type: "number", step: "0.01", inputmode: "decimal", placeholder: "Price asked", "aria-label": "Price asked Rs/m", style: "width:110px" });
+  const rise = w.rise ? h("p", { class: "calc-rise" }, `${w.rise.code}: the mill asks ${w.rise.asked_rise === null ? "" : "Rs " + n2(w.rise.asked_rise) + " a metre more"}; the move explains Rs ${n2(w.rise.justified)}` +
+    (w.rise.not_explained !== null ? (w.rise.not_explained > 0 ? `: Rs ${n2(w.rise.not_explained)} a metre is not explained by yarn or conversion.` : ": the rise is within what the move explains.") : ".")) : null;
+  const riseBox = rows.length ? h("div", { class: "calc-risebox" }, h("h3", {}, "A mill asks for a rise"), h("div", { class: "calc-row" }, code, before, asked,
+    h("button", { type: "button", class: "btn", onclick: async () => {
+      try { const r = await calcJSON("/api/calculator/whatif", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yarn_pct: w.yarn, conv_pct: w.conv, code: code.value, price_before: before.value, price_asked: asked.value }) });
+        w.rise = r.rise; render(); } catch (e) { toast(e.message, false); } } }, "Test it")), rise) : null;
+  return h("div", { class: "calc-whatif" }, h("p", { class: "sub" }, "What a move in yarn rates or in conversion (every cost line but yarn) does to the should-costs, and to the quotes against them."),
+    h("div", { class: "calc-sliders" }, slider("Yarn rates", "yarn", -25, 40), slider("Conversion", "conv", -20, 30)), tiles, table, riseBox);
+}
+async function calcRunWhatif() {
+  const w = CALC.whatif; w.busy = true; w.rise = null;
+  try { w.res = await calcJSON("/api/calculator/whatif", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yarn_pct: w.yarn, conv_pct: w.conv }) }); }
+  catch (e) { toast(e.message, false); }
+  w.busy = false; if (onRightCost() && state.tab === "whatif") render();
+}
+
+// the body of the Right cost page's tabs other than Items
+function calcTabBody() {
+  if (state.tab === "desk") return typeof deskBody === "function" ? deskBody() : null;
+  if (state.tab === "mills") return calcMills();
+  if (state.tab === "whatif") { if (!CALC.whatif.res && !CALC.whatif.busy) calcRunWhatif(); return calcWhatif(); }
+  return h("div", { class: "empty" }, "No records to view");
+}

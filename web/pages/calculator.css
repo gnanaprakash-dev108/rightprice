@@ -1,0 +1,66 @@
+/* Right cost, the Calculator (part F2): the tiles and actions over the list, the upload's Check the file, the Mills,
+   What-if and Negotiation desk tabs (web/pages/rightcost-calc.js, rightcost-desk.js), Right cost > Uploads
+   (web/pages/uploads.js) and Purchases > Plan purchases (web/pages/plan.js). The tables are Right cost's own (.grid.rc). */
+.calc-head { margin: 4px 0 8px; }
+.calc-tiles { margin: 6px 0 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.stile.red .sb { color: var(--down, #C0392B); }
+.calc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }
+.calc-acts .btn, .upl-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.calc-body { margin-top: 6px; }
+.calc-grid .gridscroll { max-height: none; }
+.calc-grid td.wrap { white-space: normal; }
+.calc-up { color: var(--down, #C0392B); font-weight: 700; }
+.calc-why { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.calc-crow { padding: 10px 12px; border-top: 1px solid var(--border); display: grid; gap: 4px; }
+.calc-crow:first-child { border-top: 0; }
+.calc-crow[role="button"] { cursor: pointer; }
+.calc-dlg .dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
+.calc-dlg .dialog textarea, .calc-dlg .dialog input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; }
+.calc-dlg .dialog h3 { margin: 12px 0 4px; font-size: 14px; }
+.calc-f { display: grid; gap: 2px; margin: 8px 0; }
+.calc-f .cl { font-weight: 700; font-size: 13px; }
+.calc-f small, .calc-terms small { color: var(--text2); font-size: 12px; }
+.calc-f input[type="text"], .calc-f input[type="number"] { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
+.calc-terms { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 10px 0; display: grid; gap: 6px; }
+.calc-terms legend { font-weight: 700; font-size: 13px; padding: 0 4px; }
+.calc-tick { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.calc-check { margin-top: 10px; }
+.calc-sum { margin: 6px 0; }
+.calc-tablebox { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.calc-table { width: 100%; }
+.calc-table td.wrap { white-space: normal; min-width: 220px; }
+.calc-whatif .calc-sliders { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 8px 0; }
+.calc-slider { display: grid; gap: 4px; min-width: 240px; }
+.calc-slider input[type="range"] { width: 100%; min-height: 32px; }
+.calc-risebox { margin: 14px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.calc-risebox h3 { margin: 0 0 6px; font-size: 14px; }
+.calc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.calc-row select, .calc-row input { height: 36px; max-width: 100%; }
+.calc-rise { margin: 8px 0 0; }
+.desk-table td { vertical-align: top; }
+.desk-table select, .desk-table input[type="text"] { height: 32px; max-width: 100%; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font: inherit; }
+.desk-table input[type="text"] { width: 160px; padding: 0 6px; }
+.desk-table select { min-width: 150px; }
+.desk-gname { font-size: 12px; max-width: 220px; white-space: normal; }
+.desk-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.desk-agreed td { background: rgba(46, 139, 87, 0.06); }
+.desk-crow .desk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.desk-log { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.upl-list, .plan-list { display: grid; gap: 10px; margin: 8px 0 16px; }
+.upl { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; display: grid; gap: 4px; }
+.upl-terms { font-size: 13px; }
+.upl-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.btn.danger { color: var(--down, #C0392B); border-color: currentColor; }
+.plan-hist summary { cursor: pointer; font-size: 13px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .calc-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .calc-tiles .stile .ss { font-size: 12px; }
+  .calc-acts .btn, .upl-acts .btn, .desk-acts .btn, .calc-row .btn, .calc-row select, .calc-row input,
+  .desk-crow select, .desk-crow input[type="text"], .calc-f input, .calc-dlg .dialog .acts .btn { min-height: 44px; }
+  .desk-crow input[type="text"] { width: 100%; box-sizing: border-box; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font: inherit; }
+  .desk-crow select { flex: 1 1 140px; border-radius: 8px; }
+  .calc-tick { min-height: 44px; }
+  .calc-slider { min-width: 0; width: 100%; }
+  .calc-dlg .dialog { width: calc(100vw - 16px); }
+  .calc-row > * { flex: 1 1 120px; }
+}

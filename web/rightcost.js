@@ -11,7 +11,7 @@ function railActive(id) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
   // a page says which item it is under (RP_PAGES' rail: Purchases for the purchase history); Users and roles lights none: it is the account's
   const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
-  const now = id || (own !== undefined ? own : first === "users" ? null : first === "item" && /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : first === "supplier" || first === "suppliers" ? "purchases" : first === "rightcost" || first === "item" ? "costs" : (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : "home");
+  const now = id || (own !== undefined ? own : first === "users" ? null : first === "item" && /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : first === "supplier" || first === "suppliers" ? "purchases" : first === "rightcost" || first === "item" ? "costs" : (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : (CONFIG.frames[first] || [])[0] === "Purchases" ? "purchases" : (CONFIG.frames[first] || [])[0] === "Right cost" ? "costs" : "home");
   // on a phone New cost's popup leaves the bar in view, its tab marked (package E)
   const popupOpen = onPhone() && !!document.querySelector(".scrim[data-popup]");
   document.querySelectorAll(".rail .item").forEach(b => { const on = popupOpen ? b.dataset.id === "new" : b.dataset.id === now; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
@@ -162,6 +162,8 @@ function route() {
   let full = decodeURIComponent(location.hash.slice(1)) || "dashboard";
   // the earlier addresses of the costing screens open them in the popup, over the Dashboard
   if (CONFIG.popupTabs.some(t => t[0] === full.split("/")[0])) { history.replaceState(null, "", "#dashboard?new=" + full.split("/")[0]); full = "dashboard?new=" + full.split("/")[0]; }
+  // part F2: New cost > Bulk upload is retired into Right cost: its address opens Right cost's Upload quotes
+  if (/^[^?]*\?new=bulk\b/.test(full) || full.split("/")[0] === "bulk") { history.replaceState(null, "", "#rightcost"); full = "rightcost"; Promise.resolve(RPA.ready).then(() => { if (can("do:upload")) calcUpload(); }); }
   let [hsh, q] = full.split("?"), want = new URLSearchParams(q || "").get("new"), open = document.querySelector(".scrim[data-popup]");
   if (want && !CONFIG.popupTabs.length) { want = null; history.replaceState(null, "", "#" + hsh); }      // no screen of the popup open to this person (web/access.js)
   else if (want && !CONFIG.popupTabs.some(t => t[0] === want)) { want = "cost"; history.replaceState(null, "", "#" + hsh + "?new=cost"); }
@@ -190,7 +192,7 @@ function route() {
   if ((id === "rightcost" || id === "item") && state.rows.length) loadNegos();
   document.title = (state.users ? "Users and roles" : state.frame ? CONFIG.frames[state.frame.split("/")[0]][1] : state.supplier ? (state.supplier.data ? state.supplier.data.name : "Supplier") : state.page ? RP_PAGES[state.page.id].title(state.page) : state.detail ? rest.join("/").split("|").pop() : CONFIG.appName) + " - RightPrice";
 }
-const newCostButton = () => tipOn(h("button", { type: "button", class: "fab", onclick: () => openPopup("cost") }, h("span", { html: svg("plus") }), "New cost"), "Create cost, bulk upload, compare, negotiation pack");
+const newCostButton = () => tipOn(h("button", { type: "button", class: "fab", onclick: () => openPopup("cost") }, h("span", { html: svg("plus") }), "New cost"), "Create cost, compare, negotiation pack");
 
 // ------------------------------------------------------------------ the pages of the shell (web/pages/*.js)
 /* A page registered with RP.page() (web/pages/common.js says how) is drawn under its heading: the crumb, the title, its
@@ -245,8 +247,11 @@ function render() {
   const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", CONFIG.appName, "\u00A0\u203A\u00A0", h("span", {}, cls[1]));
   const title = h("button", { type: "button", class: "title", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, mod.classes.map(([k, label]) => ({ label: `${label} (${k === "*" ? state.rows.length : state.counts[k] || 0})`, on: k === state.cls, run: () => { state.cls = k; store.set("cls", k); state.selection.clear(); rerunWithSkeleton(); } }))) },
     CONFIG.appName, h("span", { class: "caret" }, "▾"));
-  const tabs = h("div", { class: "tabs", role: "tablist" }, mod.tabs.map(([k, label]) => h("button", { type: "button", role: "tab", class: "tab" + (state.tab === k ? " on" : ""), "aria-selected": String(state.tab === k), onclick: () => { state.tab = k; render(); } }, label)));
-  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()), toolbar(rows), chipsRow(rows), state.tab === "items" ? body(rows) : h("div", { class: "empty" }, "No records to view"));
+  const tabs = h("div", { class: "tabs", role: "tablist" }, mod.tabs.map(([k, label]) => h("button", { type: "button", role: "tab", class: "tab" + (state.tab === k ? " on" : ""), "aria-selected": String(state.tab === k), onclick: () => { state.tab = k; if (k === "desk") deskLoad(); render(); } }, label)));
+  // part F2: the Calculator's tiles and actions over every tab; the Items tab is the list, the others web/pages/rightcost-calc.js and -desk.js
+  const items = state.tab === "items";
+  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()),
+    calcHead(), items ? toolbar(rows) : null, items ? chipsRow(rows) : null, items ? body(rows) : h("div", { class: "calc-body" }, calcTabBody()));
   renderSelbar();
 }
 
@@ -284,7 +289,7 @@ async function loadNegos(always) {
 }
 
 // ------------------------------------------------------------------ the "+" popup: create cost, bulk upload, compare, negotiation pack
-/* One window over the page with the four costing screens as tabs (web/pages/cost.js, bulk.js, compare.js, pack.js),
+/* One window over the page with the three costing screens as tabs (web/pages/cost.js, compare.js, pack.js),
    drawn in the popup's own box. They share what is open (RP.state), so a fabric opened from the list in Bulk upload
    carries on in Create cost. Each opening starts afresh. */
 function popupHash(tab) { return "#" + (decodeURIComponent(location.hash.slice(1)).split("?")[0] || "dashboard") + (tab ? "?new=" + tab : ""); }
@@ -378,6 +383,7 @@ async function load() {
     clearTimeout(load.t); if (!d.ready) load.t = setTimeout(load, 8000);       // the purchases are costed in the background (rules/brain.py)
     state.cls = "Fabric list";          // part F1: Right cost's own page lists the fabric list
     if (!state.frame) render();
+    calcLoad(); if (state.tab === "desk") deskLoad();            // part F2: the tiles and the desk follow the rows
     if (state.supplier && !d.ready) loadSupplier();
   } catch (err) { state.loadError = err.message || String(err); state.signedOut = err.name === "SignedOut"; if (shutOut() || !state.frame) render(); }
 }

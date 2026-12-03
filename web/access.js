@@ -18,9 +18,11 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "
   "fab-library": "page:fab_library",                                                           // the Fab library: web/library.js
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
-  "cost-checks": "do:edit_rates" };                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
-const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", bulk: "page:list", pack: "page:pack" };
-const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Bulk upload": "bulk", "Negotiation pack": "pack" };
+  "cost-checks": "do:edit_rates",
+  uploads: "page:list", plan: "page:plan_purchases" };                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", pack: "page:pack" };
+const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" };
+const ACTION_NEEDS = { "Upload quotes": "do:upload", "Uploads": "page:list" };        // part F2: Right cost's ⋮ actions
 
 async function loadMe() {
   let me = null;
@@ -45,7 +47,7 @@ function applyMenus() {
   }
   CONFIG.popupTabs = o.popupTabs.filter(([id]) => can(TAB_NEEDS[id]));
   for (const sec of Object.keys(o.sections)) CONFIG.sections[sec] = o.sections[sec].filter(pageOkFor);
-  mod.moreActions = o.moreActions.filter(a => !ACTION_TABS[a] || can(TAB_NEEDS[ACTION_TABS[a]]));
+  mod.moreActions = o.moreActions.filter(a => (!ACTION_TABS[a] || can(TAB_NEEDS[ACTION_TABS[a]])) && (!ACTION_NEEDS[a] || can(ACTION_NEEDS[a])));
 }
 function pageNeed() {
   const id = state.users ? "users" : state.page ? state.page.id : state.frame ? state.frame.split("/")[0] : state.supplier ? "supplier" : state.detail ? "item" : "rightcost";
