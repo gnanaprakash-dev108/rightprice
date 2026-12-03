@@ -1802,6 +1802,7 @@ def remove_yarn_scope_price(price_id: int) -> dict:
 # part F0: the error log, the change record, the deep health check and the feature switches (foundation/mcp_tools.py)
 from foundation import mcp_tools as _f0_tools  # noqa: E402
 _f0_tools.register(tool, ASSISTANT)
+import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.home_money")  # noqa: E402,E702  part Home money: home_money_tiles
 
 
 if __name__ == "__main__":

@@ -367,6 +367,7 @@ app.add_middleware(NeedsDatabase)   # the outermost: with no PostgreSQL named, n
 # layers above), and its addresses (the change record, the error log, feature switches, /api/health/deep)
 import foundation  # noqa: E402
 foundation.install(app)
+import foundation.parts; foundation.parts.include(app, "rules.home_money")  # noqa: E402,E702  part Home money: Home's money tiles and Negotiate first
 
 
 @app.exception_handler(store.StoreUnavailable)

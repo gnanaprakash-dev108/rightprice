@@ -1735,7 +1735,8 @@ def block_labels(data, check):
 
 SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-bulk": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
             "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
-            "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60}
+            "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60,
+            "home_money": 45}       # part Home money (checks/home_money_browser.py)
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1765,6 +1766,7 @@ CHECK_TAGS = {
     "package_e": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page"],
     "3": ["FE-Users", "BE-Access", "FE-Shell"],
     "admin": ["FE-Admin", "BE-Platform", "FE-Users"],
+    "home_money": ["FE-Dashboard", "BE-Dashboard"],
     "blocks": ["FE-Shell"],
 }
 CHECK_NEEDS = {}
@@ -1783,6 +1785,7 @@ sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
 import made_up  # noqa: E402     the made-up purchases and PLM list (part F1)
 sys.path.insert(0, os.path.join(HERE, "checks"))
 import foundation_browser  # noqa: E402     part F0's pages (a later part adds its own module the same way)
+import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -3626,6 +3629,13 @@ def main():
                 app.stop()          # an app of its own, with users and roles on
                 app = None
             foundation_browser.run(data, check, sys.modules[__name__])
+
+        # ---------------------------------------------------------------- home_money: Home's money row (web/pages/home-money.js)
+        if run_section("home_money"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded
+                app = None
+            home_money_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

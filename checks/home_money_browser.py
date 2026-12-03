@@ -1,0 +1,124 @@
+"""Part Home money's browser checks (3 Dec 2026), called from check_browser.py's section "home_money" with one line: Home's
+money row and "Negotiate first" (web/pages/home-money.js) on a computer and an iPhone 13, on the purchases the run's setup
+loaded. `cb` is check_browser itself (its App, the desktop size, the start-up script, the console messages ignored), so
+this file needs nothing else from it."""
+import time
+
+
+def _money(v):
+    """As the page writes a sum (home-money.js money()): Rs 8.31 lakh, Rs 5.34 crore; under a lakh in full."""
+    a = abs(v or 0)
+    if a >= 1e7:
+        return f"Rs {v / 1e7:.2f} crore"
+    if a >= 1e5:
+        return f"Rs {v / 1e5:.2f} lakh"
+    return f"Rs {round(v):,}"           # under a lakh the Indian grouping is the Western one
+
+
+def run(data, check, cb):
+    from playwright.sync_api import sync_playwright
+    App, DESK, INIT, IGNORE = cb.App, cb.DESK, cb.INIT, cb.IGNORE
+    app = App(data)
+    try:
+        d = None
+        for _ in range(180):            # the purchases costed in the background first
+            d = app.api("/api/home/money?limit=0")
+            if d["ready"] and not d["updating"]:
+                break
+            time.sleep(1)
+        t = d["tiles"]
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+
+            def person(size=None):
+                ctx = browser.new_context(**(size or {"viewport": DESK}))
+                ctx.add_init_script(INIT)
+                page = ctx.new_page()
+                page.set_default_timeout(60000)
+                page.errors = []
+                page.on("pageerror", lambda e: page.errors.append(str(e)))
+                page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
+                return page
+
+            def home(page):
+                page.goto(f"{app.base}/?at={time.time()}#dashboard")
+                page.wait_for_selector(".hm .hm-tiles")
+                page.wait_for_timeout(300)
+
+            # ------------------------------------------------------------ a computer
+            page = person()
+            home(page)
+            tiles = page.locator(".hm-tile")
+            texts = [tiles.nth(i).inner_text() for i in range(tiles.count())]
+            first = page.evaluate("() => { const m = document.querySelector('.main'); const c = m.querySelector('.card'); return c && c.classList.contains('hm'); }")
+            check("Home money: on a computer the money row is the first card on Home, four tiles side by side, each with its figure as the server "
+                  "works it out and a one-line \"how it is worked out\" (the full words on hover and folded under the heading)",
+                  first and len(texts) == 4 and _money(t["above"]["rs"]) in texts[0] and f"{t['codes']['n']} of {t['codes']['m']}" in texts[1]
+                  and _money(t["lever"]["one_pct"]) in texts[3] and all(page.locator(".hm-tile .hm-line").nth(i).inner_text().strip() for i in range(4))
+                  and page.locator(".hm-tile .hm-line").nth(0).get_attribute("title") == t["above"]["how"]
+                  and len({round(tiles.nth(i).bounding_box()["y"]) for i in range(4)}) == 1 and not page.errors, f"{texts} {page.errors[:3]}")
+            rail = page.locator("#rail").bounding_box()
+            main = page.locator(".hm").bounding_box()
+            check("Home money: the desktop side panel stays as it is (the rail on the left, the card beside it, nothing sideways)",
+                  rail and rail["width"] > 40 and main["x"] >= rail["x"] + rail["width"] and page.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 1,
+                  f"{rail} {main}")
+            shown = page.locator(".hm-body .hm-list > li").count()
+            check("Home money: Negotiate first shows the ten with the most rupees above the range, each with Open the brief, and See all for the rest",
+                  shown == min(10, d["negotiate_total"]) and page.locator(".hm-body .hm-list > li").first.inner_text().find(d["negotiate"][0]["code"]) >= 0
+                  and page.locator(".hm-body .hm-list > li >> text=Open the brief").count() == shown
+                  and (d["negotiate_total"] <= 10 or page.locator(".hm-all").inner_text() == f"See all {d['negotiate_total']}"), f"{shown} of {d['negotiate_total']}")
+            if d["negotiate_total"] > 10:
+                page.click(".hm-all")
+                page.wait_for_function(f"() => document.querySelectorAll('.hm-body .hm-list > li').length === {d['negotiate_total']}")
+                check("Home money: See all lists every row", page.locator(".hm-all").count() == 0 and not page.errors, str(page.errors[:3]))
+            heads = {}
+            for i, name in enumerate(("above", "codes", "paid", "lever")):
+                tiles.nth(i).click()
+                page.wait_for_timeout(150)
+                heads[name] = (page.locator(".hm-body h2").first.inner_text(), tiles.nth(i).get_attribute("aria-pressed"))
+            check("Home money: each tile, pressed, shows the list behind it (Negotiate first, the codes, paid against should-cost by mill, what "
+                  "was bought by mill) and says it is pressed",
+                  [h_ for h_, _ in heads.values()] == ["Negotiate first", "Codes above the range", "Paid against should-cost, by mill", "What was bought, by mill"]
+                  and all(pr == "true" for _, pr in heads.values()) and page.locator(".hm-body tbody tr").count() == len(d["bought_by_mill"]), str(heads))
+            tiles.nth(0).click()
+            row = d["negotiate"][0]
+            page.locator(".hm-body .hm-list > li").first.get_by_role("button", name="Open the brief").click()
+            page.wait_for_function("() => /^#item\\//.test(location.hash)")
+            page.wait_for_selector(".dtabs .tab[aria-selected='true']")
+            tab = page.locator(".dtabs .tab[aria-selected='true']").inner_text()
+            check("Home money: Open the brief opens the fabric's page on its Negotiation tab (the brief)",
+                  tab == "Negotiation" and row["code"] in page.inner_text(".main") and not page.errors, f"{tab} {page.url} {page.errors[:3]}")
+            home(page)
+            one = next((i for i, x in enumerate(d["negotiate"][:10]) if x["draft"]), None)
+            if one is not None:
+                page.locator(".hm-body .hm-list > li").nth(one).get_by_role("button", name="Draft a message").click()
+                page.wait_for_selector(".draftbox")
+                page.locator(".draftbox").get_by_role("button", name="Write the draft").click()
+                page.wait_for_function("() => /To .*, about/.test((document.querySelector('.draftout') || {}).textContent || '')")
+                out = page.inner_text(".draftout")
+                check("Home money: Draft a message opens the existing draft to the mill (e-mail and WhatsApp, edited and copied, never sent) on that fabric",
+                      d["negotiate"][one]["code"] in out and page.locator(".draftout textarea").count() == 2 and not page.errors, out[:200])
+            else:
+                check("Home money: Draft a message (no row of the mill most of it was bought from in the top ten on this data)", True)
+            page.context.close()
+
+            # ------------------------------------------------------------ an iPhone 13
+            page = person(p.devices["iPhone 13"])
+            home(page)
+            tiles = page.locator(".hm-tile")
+            boxes = [tiles.nth(i).bounding_box() for i in range(4)]
+            wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+            btn = page.locator(".hm-body .hm-acts .btn").first.bounding_box()
+            check("Home money: on an iPhone 13 the four tiles sit two by two, the rows one under another, buttons a finger high, nothing "
+                  "sideways, no error",
+                  round(boxes[0]["y"]) == round(boxes[1]["y"]) and boxes[2]["y"] > boxes[0]["y"] + 20 and wide <= 1 and btn["height"] >= 43
+                  and _money(t["above"]["rs"]) in tiles.nth(0).inner_text() and not page.errors, f"{boxes} {wide} {btn} {page.errors[:3]}")
+            tiles.nth(3).click()
+            page.wait_for_timeout(150)
+            wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+            check("Home money: on an iPhone 13 the mills' tables read as cards, nothing sideways",
+                  wide <= 1 and page.locator(".hm-body thead").first.is_hidden(), f"{wide}")
+            page.context.close()
+            browser.close()
+    finally:
+        app.stop()
