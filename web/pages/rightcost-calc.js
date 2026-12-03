@@ -4,7 +4,7 @@
    is web/pages/rightcost-desk.js. Data: /api/calculator (rules/calculator.py). */
 "use strict";
 const CALC = { data: null, error: null, asked: 0, whatif: { yarn: 5, conv: 0, prices: {}, res: null, busy: false, rise: null } };
-const calcTile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
+const calcTile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : ""), title: sub || null }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
 const calcJSON = async (path, opts) => {
   const r = await fetch(path, opts);
   if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch (e) { /* not JSON */ } throw new Error(m); }
@@ -30,7 +30,7 @@ function calcHead() {
     can("page:list") && calcShown() ? h("a", { class: "btn", href: "#uploads" }, "Uploads" + (d ? ` (${d.uploads.length})` : "")) : null,
     h("button", { type: "button", class: "btn", "aria-haspopup": "menu", onclick: e => calcDownloadMenu(e.currentTarget) }, "Download Excel ▾"));
   if (!k) return h("div", { class: "calc-head" }, CALC.error ? h("p", { class: "note" }, "The Calculator's figures could not be loaded: " + CALC.error) : null, acts);
-  const tiles = h("div", { class: "stiles calc-tiles" },
+  const tiles = h("div", { class: "stiles calc-tiles" + (state.tab === "items" ? " compact" : "") },          // a phone's list: the figures alone, so the list comes up
     calcTile("Fabrics costed", `${n0(k.costed)} of ${n0(k.rows)}`, `${n0(k.quoted)} with a quote` + (k.not_reliable ? ` · ${n0(k.not_reliable)} not reliable (no should-cost shown)` : "") + (k.not_costed ? ` · ${n0(k.not_costed)} not costed` : "")),
     calcTile("Quotes above the range", `${n0(k.above)} of ${n0(k.quoted)}`, k.above ? `${n0(k.above_firm)} the tool is sure of` : "none above its range against should-cost", k.above_firm ? "red" : ""),
     calcTile("Rs above should-cost", lakh(k.stake_firm), `on the quotes the tool is sure of (gap × metres)` + (k.stake_unsure ? ` · apart: ${lakh(k.stake_unsure)} the tool is unsure of` : ""), k.stake_firm ? "red" : ""),

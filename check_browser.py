@@ -1731,7 +1731,7 @@ def block_labels(data, check):
         app.stop()
 
 
-SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc": 60, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
+SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
             "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
             "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "blocks": 60}
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
@@ -2591,7 +2591,7 @@ def main():
                 page.click(".popup .hero .btn.primary")
                 page.wait_for_function("() => document.querySelector('.popup .hero .btn.primary').textContent === 'Update in list'")
                 rows = app.api("/api/list", {})["rows"]
-                check("Create cost: Add to list adds the fabric to the list", len(rows) == before + 1 and "Added to the list" in page.inner_text("#toast")
+                check("Create cost: Add to list adds the fabric to the list", len(rows) == before + 1 and "Added to Right cost" in page.inner_text("#toast")
                       and any((r["inputs"] or {}).get("Fabric code") == "Qlty-1" for r in rows))
                 page.context.close()
 

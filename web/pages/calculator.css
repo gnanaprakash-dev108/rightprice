@@ -63,6 +63,9 @@
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .calc-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .calc-tiles .stile .ss { font-size: 12px; }
+  .calc-tiles.compact .stile .ss { display: none; }          /* the list on a phone: each figure alone (its words on the other tabs) */
+  .calc-tiles.compact .stile { padding: 8px 10px; }
+  .calc-tiles.compact .stile .sb { font-size: 20px; }
   .calc-acts .btn, .upl-acts .btn, .desk-acts .btn, .calc-row .btn, .calc-row select, .calc-row input,
   .desk-crow select, .desk-crow input[type="text"], .calc-f input, .calc-dlg .dialog .acts .btn { min-height: 44px; }
   .desk-crow input[type="text"] { width: 100%; box-sizing: border-box; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font: inherit; }
