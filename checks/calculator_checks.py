@@ -132,6 +132,17 @@ def first(c, check):
           and len(row_nr) >= 1 and row_nr["Should-cost ex-mill Rs/m"].isna().all() and row_nr["Gap Rs/m"].isna().all() and row_nr["Yarn Rs/m"].isna().all()
           and len(row_h) >= 1 and abs(float(row_h["Should-cost ex-mill Rs/m"].iloc[0]) - h["should"]) < 0.006
           and c.post("/api/calculator/download", json={"kind": "nonsense"}).status_code == 400, str({k_: None if x is None else list(x.columns)[:3] for k_, x in xl.items()}))
+    # the iFactory blueprint's one workbook: Range, Cost lines, Quotes, Rate card; a held row's cost lines add up to its should-cost
+    r_ = c.post("/api/calculator/download", json={"kind": "workbook"})
+    wb = pd.read_excel(io.BytesIO(r_.content), sheet_name=None) if r_.status_code == 200 and r_.content[:2] == b"PK" else {}
+    cl = wb.get("Cost lines")
+    held_lines = cl[cl["Fabric code"] == held_code] if cl is not None else None
+    check(f"{k} one workbook (the blueprint's): sheets Range, Cost lines, Quotes, Rate card; a code's cost lines add up to its should-cost; "
+          "a not-reliable code has no cost lines but its quote",
+          list(wb) == ["Range", "Cost lines", "Quotes", "Rate card"] and list(wb["Range"].columns) == [hd for _, hd in calculator.RANGE_COLS]
+          and len(held_lines) >= 1 and abs(float(held_lines["Rs/m"].sum()) / max(1, len(row_h)) - h["should"]) < 0.05
+          and nr_code not in set(cl["Fabric code"]) and nr_code in set(wb["Quotes"]["Fabric code"]),
+          f"{list(wb)} {None if held_lines is None else held_lines['Rs/m'].sum()} {h.get('should')}")
     # what-if
     w = c.post("/api/calculator/whatif", json={"yarn_pct": 10, "conv_pct": 5}).json()
     w0 = {x["code"]: x for x in c.post("/api/calculator/whatif", json={}).json()["rows"]}
@@ -142,6 +153,19 @@ def first(c, check):
           wh and wh["after"] > wh["now"] and abs(w0[held_code]["after"] - w0[held_code]["now"]) < 0.006 and nr_code not in {x["code"] for x in w["rows"]}
           and c.post("/api/calculator/whatif", json={"yarn_pct": 90}).status_code == 400 and rise.get("asked_rise") is not None
           and abs(rise["not_explained"] - round(rise["asked_rise"] - rise["justified"], 2)) < 0.011, str(wh) + str(rise))
+    # a new price for one count (the iFactory blueprint's): every count in use priced at today's x 1.10 is the same as yarn +10%;
+    # one count priced: only the rows on it move; a price more than 50% from today's refused
+    ys = [x for x in c.post("/api/calculator/whatif", json={}).json().get("yarns", []) if x.get("today")]
+    w10 = {x["code"]: x["after"] for x in c.post("/api/calculator/whatif", json={"yarn_pct": 10}).json()["rows"]}
+    wp = {x["code"]: x["after"] for x in c.post("/api/calculator/whatif", json={"yarn_prices": {x["key"]: round(x["today"] * 1.10, 6) for x in ys}}).json()["rows"]}
+    one = c.post("/api/calculator/whatif", json={"yarn_prices": {ys[0]["key"]: ys[0]["today"] * 1.2}}).json() if ys else {"rows": [], "yarns": []}
+    moved_one = [x["code"] for x in one["rows"] if abs(x["change"]) > 0.004]
+    check(f"{k} what-if, a new price for one count: every count at today's x 1.10 gives what yarn +10% gives (to the paisa, each row); "
+          "one count priced moves only some rows and says its new price; a price 2x today's refused",
+          bool(ys) and wp.keys() == w10.keys() and all(abs(wp[c_] - w10[c_]) < 0.011 for c_ in wp)
+          and 0 < len(moved_one) <= len(one["rows"]) and any(x["new_price"] for x in one["yarns"])
+          and c.post("/api/calculator/whatif", json={"yarn_prices": {ys[0]["key"]: ys[0]["today"] * 2}}).status_code == 400,
+          f"{ys[:3]} {len(moved_one)}/{len(one['rows'])} {[(c_, wp.get(c_), w10.get(c_)) for c_ in list(w10)[:3]]}")
     # a mill's own layout: a column mapping, remembered for the mill
     lay = [["Quote of 3 Dec", None, None, None, None, None, None, None, None],
            ["Article", "Rate Rs/m", "Warp Count", "Weft Count", "Ends", "Picks", "Width cm", "Weave", "Mtrs"],

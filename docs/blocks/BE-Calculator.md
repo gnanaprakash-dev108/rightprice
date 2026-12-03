@@ -22,8 +22,12 @@ latest quote per fabric (the blueprint's). New constructions get Items groups of
 Fab group numbering is no longer taken by a quote (the suite's stage 2 numbering checks failed while it was). The feature
 switch: the Negotiation desk, Mills, What-if, Uploads and Plan purchases are shown to admins first (a setting, until part F0's
 feature flag table). Merge safety: routes in `rules/calculator_routes.py`, assistant tools in `mcp_calculator.py`, checks in
-`checks/calculator_checks.py` and `checks/calculator_browser.py`, each joined by one line. Checked: calculator_checks (the
-mill price sheet part), the assistant part, check_browser 2-calc.
+`checks/calculator_checks.py` and `checks/calculator_browser.py`, each joined by one line. From the iFactory blueprint
+(GP: "take the iFactory spec as it is"): What-if takes a new price for one count (`yarn_prices`, Rs a kilo; a count left
+empty moves with the yarn slider; more than 50% from today's refused) and opens at yarn +5%; one workbook to download
+(kind "workbook": sheets Range, Cost lines, Quotes, Rate card) beside the five single files. Checked: calculator_checks (the
+mill price sheet part; every count at today's x 1.10 equals yarn +10% to the paisa; the workbook's cost lines add up to the
+should-cost), the assistant part, check_browser 2-calc.
 
 ## Part F2, the Calculator (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f2)
 

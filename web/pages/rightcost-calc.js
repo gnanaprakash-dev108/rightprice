@@ -3,7 +3,7 @@
    formats. The rows themselves are Right cost's own list (web/pages/rightcost-list.js, the same table). The Negotiation desk
    is web/pages/rightcost-desk.js. Data: /api/calculator (rules/calculator.py). */
 "use strict";
-const CALC = { data: null, error: null, asked: 0, whatif: { yarn: 0, conv: 0, res: null, busy: false, rise: null } };
+const CALC = { data: null, error: null, asked: 0, whatif: { yarn: 5, conv: 0, prices: {}, res: null, busy: false, rise: null } };
 const calcTile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
 const calcJSON = async (path, opts) => {
   const r = await fetch(path, opts);
@@ -42,14 +42,15 @@ function calcHead() {
 
 function calcDownloadMenu(anchor) {
   const get = (kind, extra) => download("/api/calculator/download", Object.assign({ kind }, extra || {}), {
-    range: "RightCost_range.xlsx", negotiate: "RightCost_negotiate_first.xlsx", mills: "RightCost_mills.xlsx", whatif: "RightCost_what_if.xlsx", desk: "RightCost_negotiation_desk.xlsx" }[kind])
+    range: "RightCost_range.xlsx", negotiate: "RightCost_negotiate_first.xlsx", mills: "RightCost_mills.xlsx", whatif: "RightCost_what_if.xlsx", desk: "RightCost_negotiation_desk.xlsx", workbook: "RightCost_workbook.xlsx" }[kind])
     .then(() => toast("Excel downloaded")).catch(e => toast(e.message, false));
   menu(anchor, [
     { label: "The range table, with each row's cost break-up (rows as shown)", run: () => get("range", { keys: filtered().map(keyOf) }) },
     { label: "Negotiate first (the biggest Rs gap × metres first)", run: () => get("negotiate") },
     ...(calcShown() ? [{ label: "Mills", run: () => get("mills") },
-      { label: "What-if (the moves on the What-if tab)", run: () => get("whatif", { yarn_pct: CALC.whatif.yarn, conv_pct: CALC.whatif.conv }) },
-      { label: "Negotiation desk", run: () => get("desk") }] : [])], { right: true, title: "Download Excel" });
+      { label: "What-if (the moves on the What-if tab)", run: () => get("whatif", { yarn_pct: CALC.whatif.yarn, conv_pct: CALC.whatif.conv, yarn_prices: CALC.whatif.prices }) },
+      { label: "Negotiation desk", run: () => get("desk") },
+      { label: "One workbook: Range, Cost lines, Quotes, Rate card", run: () => get("workbook") }] : [])], { right: true, title: "Download Excel" });
 }
 
 // ------------------------------------------------------------------ the upload: Check the file, then keep it
@@ -179,6 +180,14 @@ function calcWhatif() {
   };
   const res = w.res;
   const rows = res ? res.rows : [];
+  // a new price for one count (the blueprint's): its placeholder is today's price x the yarn move; left empty, it moves with the slider
+  const counts = res && res.yarns && res.yarns.length ? h("details", { class: "calc-counts" }, h("summary", {}, "A new price for one count"),
+    h("div", { class: "calc-row" }, res.yarns.filter(x => x.today).map(x => {
+      const inp = h("input", { type: "number", step: "0.01", inputmode: "decimal", "aria-label": `New price of ${x.key} Rs/kg`, value: w.prices[x.key] || "",
+        placeholder: n2(x.today * (1 + w.yarn / 100)), style: "width:110px" });
+      inp.addEventListener("change", () => { if (inp.value === "") delete w.prices[x.key]; else w.prices[x.key] = Number(inp.value); calcRunWhatif(); });
+      return h("label", { class: "calc-count" }, h("span", {}, x.key, h("small", { class: "muted" }, ` today Rs ${n2(x.today)}/kg`)), inp);
+    }))) : null;
   const still = rows.filter(r => r.gap_after !== null && r.gap_after > 0);
   const avg = rows.length ? rows.reduce((a, r) => a + r.change, 0) / rows.length : null;
   const tiles = res ? h("div", { class: "stiles calc-tiles" },
@@ -201,14 +210,14 @@ function calcWhatif() {
     (w.rise.not_explained !== null ? (w.rise.not_explained > 0 ? `: Rs ${n2(w.rise.not_explained)} a metre is not explained by yarn or conversion.` : ": the rise is within what the move explains.") : ".")) : null;
   const riseBox = rows.length ? h("div", { class: "calc-risebox" }, h("h3", {}, "A mill asks for a rise"), h("div", { class: "calc-row" }, code, before, asked,
     h("button", { type: "button", class: "btn", onclick: async () => {
-      try { const r = await calcJSON("/api/calculator/whatif", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yarn_pct: w.yarn, conv_pct: w.conv, code: code.value, price_before: before.value, price_asked: asked.value }) });
+      try { const r = await calcJSON("/api/calculator/whatif", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yarn_pct: w.yarn, conv_pct: w.conv, yarn_prices: w.prices, code: code.value, price_before: before.value, price_asked: asked.value }) });
         w.rise = r.rise; render(); } catch (e) { toast(e.message, false); } } }, "Test it")), rise) : null;
   return h("div", { class: "calc-whatif" }, h("p", { class: "sub" }, "What a move in yarn rates or in conversion (every cost line but yarn) does to the should-costs, and to the quotes against them."),
-    h("div", { class: "calc-sliders" }, slider("Yarn rates", "yarn", -25, 40), slider("Conversion", "conv", -20, 30)), tiles, table, riseBox);
+    h("div", { class: "calc-sliders" }, slider("Yarn rates", "yarn", -25, 40), slider("Conversion", "conv", -20, 30)), counts, tiles, table, riseBox);
 }
 async function calcRunWhatif() {
   const w = CALC.whatif; w.busy = true; w.rise = null;
-  try { w.res = await calcJSON("/api/calculator/whatif", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yarn_pct: w.yarn, conv_pct: w.conv }) }); }
+  try { w.res = await calcJSON("/api/calculator/whatif", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ yarn_pct: w.yarn, conv_pct: w.conv, yarn_prices: w.prices }) }); }
   catch (e) { toast(e.message, false); }
   w.busy = false; if (onRightCost() && state.tab === "whatif") render();
 }

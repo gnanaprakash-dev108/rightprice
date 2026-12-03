@@ -62,6 +62,12 @@ def section(ns):
     n_mills = page.locator(".calc-grid table tbody tr").count()
     page.click(".main .tabs .tab:has-text('What-if')")
     page.wait_for_selector(".calc-whatif input[type=range]")
+    page.wait_for_selector(".calc-whatif .calc-counts", timeout=60000)
+    yarn_default = page.evaluate("() => document.querySelector(\".calc-whatif input[aria-label='Yarn rates']\").value")
+    page.click(".calc-whatif .calc-counts summary")
+    n_counts = page.locator(".calc-whatif .calc-counts input[type=number]").count()
+    check("What-if opens with yarn +5% (the blueprint's default) and a new price for each count in use, its placeholder today's price x the move",
+          yarn_default == "5" and n_counts >= 1 and not page.errors, f"{yarn_default!r} {n_counts} {page.errors[:3]}")
     page.evaluate("""() => { const s = document.querySelector(".calc-whatif input[aria-label='Yarn rates']"); s.value = '10'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }""")
     page.wait_for_selector(".calc-whatif .calc-grid tbody tr", timeout=60000)
     moved = page.locator(".calc-whatif .calc-grid tbody tr").count()
@@ -171,8 +177,8 @@ def section(ns):
     for dev in (None, "iPhone 13"):
         page = tab("light") if dev is None else device(dev)
         open_at(page, "uploads", ".main .upl-list, .main .empty, .main .estate")
-        page.wait_for_selector(".main .upl-list .upl", timeout=60000)
-        n_up = page.locator(".main .upl-list .upl").count()
+        page.wait_for_selector(".main .upl-kept .upl", timeout=60000)
+        n_up = page.locator(".main .upl-kept .upl").count()
         terms = page.locator(".main .upl-terms").first.inner_text()
         wide = page.evaluate(SIDEWAYS, ".main") if dev else [0, ""]
         check(f"Uploads on {dev or 'a computer'}: every upload kept with its terms and its file to download; nothing sideways",

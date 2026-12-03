@@ -10,7 +10,9 @@ Upload quotes: "Priced a kilo" tick; on the check, the mill's rate card (and its
 prices, the basis, the template used, each row's sheet notes; the mapping asks for a template name. Right cost: the basis over
 the list; columns "C2FO price Rs/m" and "From the mill's sheet" (hidden while empty). Uploads: the mills' rate cards, the
 layouts kept, and an admin's settings (price basis, C2FO %, who sees the new tabs). The Negotiation desk, Mills, What-if and
-Uploads wait for the feature switch (admins first). Checked: check_browser 2-calc, computer and iPhone 13.
+Uploads wait for the feature switch (admins first). What-if opens at yarn +5% and has "A new price for one count" (each
+count in use, its placeholder today's price x the move); Download Excel has "One workbook: Range, Cost lines, Quotes, Rate
+card". Checked: check_browser 2-calc, computer and iPhone 13.
 
 ## Part F2, the Calculator (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f2)
 

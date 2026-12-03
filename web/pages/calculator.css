@@ -38,6 +38,10 @@
 .calc-slider input[type="range"] { width: 100%; min-height: 32px; }
 .calc-risebox { margin: 14px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
 .calc-risebox h3 { margin: 0 0 6px; font-size: 14px; }
+.calc-counts { margin: 6px 0 10px; }
+.calc-counts summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.calc-count { display: grid; gap: 4px; }
+.calc-count input { min-height: 44px; }
 .calc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .calc-row select, .calc-row input { height: 36px; max-width: 100%; }
 .calc-rise { margin: 8px 0 0; }

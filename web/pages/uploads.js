@@ -28,7 +28,7 @@
       h("button", { type: "button", class: "btn", onclick: () => save("/api/calculator/template", "RightPrice_quote_template.xlsx") }, "Download the template"),
       h("button", { type: "button", class: "btn", onclick: async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } } }, "Download the rows as uploaded"),
       clearOne && d.uploads.length ? h("button", { type: "button", class: "btn danger", onclick: () => clear({ all: true }, `all ${d.uploads.length} uploads`) }, "Clear all") : null);
-    const list = d.uploads.length ? h("div", { class: "upl-list" }, d.uploads.map(u => h("div", { class: "upl" },
+    const list = d.uploads.length ? h("div", { class: "upl-list upl-kept" }, d.uploads.map(u => h("div", { class: "upl" },
       h("div", { class: "upl-top" }, h("b", {}, u.filename || u.label), h("span", { class: "muted" }, ` ${u.kind}`)),
       h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "row" : "rows"} now` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
         `by ${u.uploaded_by || "someone"}, ${day(String(u.uploaded_at).slice(0, 10))} ${String(u.uploaded_at).slice(11, 16)}`].filter(Boolean).join(" · ")),

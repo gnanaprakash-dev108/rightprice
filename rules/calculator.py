@@ -1220,7 +1220,9 @@ def clear(payload, who=""):
 def whatif(payload):
     """POST /api/calculator/whatif: {yarn_pct, conv_pct}: every costed row now and after the move (the yarn by the costing
     function on the moved yarn rates; the conversion (every cost line but yarn) by the per cent), the change, the quote and
-    the quote against after. With price_asked and code: how much of a rise a mill asks the move explains."""
+    the quote against after. With price_asked and code: how much of a rise a mill asks the move explains. yarn_prices
+    {yarn key: Rs/kg} (the iFactory blueprint's per-count price): a count given a new price is costed on it; a count left
+    empty moves with the yarn slider."""
     from rules import fabric_list
     p = payload or {}
     try:
@@ -1230,7 +1232,19 @@ def whatif(payload):
     for v, (lo, hi), what in ((y, WHATIF_LIMITS["yarn"], "yarn"), (cv, WHATIF_LIMITS["conv"], "conversion")):
         if not lo <= v <= hi:
             raise common.Refused(400, f"The {what} move is between {lo:g}% and +{hi:g}%")
-    lv = fabric_list.list_view({"yarn_pct": {"*": y}} if y else {})
+    moves = {"*": y} if y else {}
+    today = _yarn_today()
+    for key, v in (p.get("yarn_prices") or {}).items():
+        price = common._num_or_none(v)
+        if price is None or str(v).strip() == "":
+            continue
+        base = (today.get(key) or {}).get("rate")
+        if not base or price <= 0:
+            raise common.Refused(400, f"{key} has no price today to move from")
+        moves[key] = round((price / base - 1) * 100, 4)
+        if abs(moves[key]) > 50:
+            raise common.Refused(400, f"The new price of {key} is more than 50% from today's Rs {base:,.2f} a kilo")
+    lv = fabric_list.list_view({"yarn_pct": moves} if moves else {})
     rc = {f"Fabric list|{r['id']}": r for r in _rows()}
     out = []
     for i in lv["rows"]:
@@ -1240,7 +1254,7 @@ def whatif(payload):
         if i["should_cost"] is None or calc.get("not_reliable"):
             continue
         yarn_now = (calc.get("buckets") or {}).get("Yarn") or 0.0
-        after_y = i.get("simulated") if y and i.get("simulated") is not None else i["should_cost"]
+        after_y = i.get("simulated") if moves and i.get("simulated") is not None else i["should_cost"]
         conv_part = after_y - yarn_now * ((after_y - (i["should_cost"] - yarn_now)) / yarn_now if yarn_now else 1)
         after = round(after_y + (i["should_cost"] - yarn_now) * cv / 100, 2) if cv else round(after_y, 2)
         q = calc.get("quote")
@@ -1250,7 +1264,10 @@ def whatif(payload):
                     "quote": q, "gap_after": None if q is None else round(q - after - fr, 2),
                     "gap_after_pct": None if q is None else round((q - after - fr) / (after + fr) * 100, 1)})
         del conv_part
-    res = {"yarn_pct": y, "conv_pct": cv, "rows": out}
+    used = sorted(lv.get("yarns_in_use") or [])
+    res = {"yarn_pct": y, "conv_pct": cv, "rows": out,
+           "yarns": [{"key": k, "today": (today.get(k) or {}).get("rate"), "moved_pct": moves.get(k, y),
+                      "new_price": None if k not in moves or k == "*" else round(today[k]["rate"] * (1 + moves[k] / 100), 2)} for k in used]}
     code, asked = p.get("code"), common._num_or_none(p.get("price_asked"))
     if code:
         hit = next((x for x in out if x["key"] == code or x["code"] == code), None)
@@ -1264,6 +1281,22 @@ def whatif(payload):
     return res
 
 
+def _yarn_today():
+    """{yarn key: {'rate'}}: today's rate of each yarn (the scope's where it gives one, else the rate master's), the rate the
+    what-if moves from."""
+    from rules import yarn_data
+    out = {}
+    yr = common.get_masters()["Yarn_Rates"]
+    for k, r in zip(yr["Yarn key"], yr["Rate Rs/kg"]):
+        v = common._num_or_none(r)
+        if v:
+            out[str(k)] = {"rate": float(v)}
+    for k, v in yarn_data.today_rates().items():
+        if v.get("rate") is not None:
+            out[k] = {"rate": float(v["rate"])}
+    return out
+
+
 # ------------------------------------------------------------------ Excel, in fixed formats
 RANGE_COLS = [("code", "Fabric code"), ("description", "Description"), ("supplier", "Mill"), ("items_group", "Items group"),
               ("upload", "Upload"), ("terms_words", "Terms of the price as written"), ("quote_written", "Quote as written Rs/m"),
@@ -1275,7 +1308,46 @@ RANGE_COLS = [("code", "Fabric code"), ("description", "Description"), ("supplie
               ("trust_label", "Is the tool sure"), ("costed_on", "Costed on"), ("calc_notes", "How the quote was put on the usual terms"),
               ("sheet_info", "From the mill's sheet (status, comments)")]
 DOWNLOADS = {"range": "RightCost_range.xlsx", "negotiate": "RightCost_negotiate_first.xlsx", "mills": "RightCost_mills.xlsx",
-             "whatif": "RightCost_what_if.xlsx", "desk": "RightCost_negotiation_desk.xlsx"}
+             "whatif": "RightCost_what_if.xlsx", "desk": "RightCost_negotiation_desk.xlsx", "workbook": "RightCost_workbook.xlsx"}
+BUCKETS = ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Losses", "Overhead", "Margin", "Upcharges and quantity terms"]
+
+
+def _workbook(rows):
+    """The iFactory blueprint's one workbook: sheets Range (the range table), Cost lines (each row's cost lines, Rs/m and share
+    of the should-cost), Quotes (each quote as written and on GP's terms) and Rate card (the mills' rate cards worked back from
+    their sheets). A not-reliable row has no cost lines."""
+    buf = io.BytesIO()
+    lines, quotes = [], []
+    for r in rows:
+        nr = r.get("band") == NOT_RELIABLE
+        b = r.get("buckets") or {}
+        tot = sum(v for v in b.values() if isinstance(v, (int, float))) or None
+        if not nr:
+            for name in BUCKETS:
+                v = b.get(name)
+                if v is None:
+                    continue
+                lines.append({"Fabric code": r.get("code"), "Mill": r.get("supplier"), "Cost line": name, "Rs/m": v,
+                              "Share of should-cost %": None if not tot else round(v / tot * 100, 1)})
+        quotes.append({"Fabric code": r.get("code"), "Mill": r.get("supplier"), "Upload": r.get("upload"), "Terms as written": r.get("terms_words"),
+                       "Quote as written Rs/m": r.get("quote_written"), "Quote, delivered, ex-GST Rs/m": r.get("price"),
+                       "Ex-mill price, ex-GST Rs/m": r.get("ex_mill"), "C2FO price (payment terms) Rs/m": r.get("c2fo"),
+                       "Price basis": BASIS_WORDS.get(r.get("basis") or BASIS_EXMILL), "Metres": r.get("metres"),
+                       "Gap Rs/m": None if nr else r.get("gap"), "Verdict": r.get("band")})
+    with store.get().tx() as c:
+        cards_ = dc.cards(c)
+    ccols = [("mill", "Mill"), ("upload", "Upload"), ("base", "Base Rs/m at the standard EPI x PPI"), ("std_epi", "Standard EPI"),
+             ("std_ppi", "Standard PPI"), ("per_end", "Rs an extra end"), ("per_pick", "Rs an extra pick"), ("rows_used", "Rows it was worked from"),
+             ("rows_off", "Rows off the card"), ("at", "Kept on"), ("by_whom", "By")]
+    sheets = {"Range": pd.DataFrame([_range_row(r) for r in rows], columns=[h for _, h in RANGE_COLS]),
+              "Cost lines": pd.DataFrame(lines, columns=["Fabric code", "Mill", "Cost line", "Rs/m", "Share of should-cost %"]),
+              "Quotes": pd.DataFrame(quotes, columns=["Fabric code", "Mill", "Upload", "Terms as written", "Quote as written Rs/m", "Quote, delivered, ex-GST Rs/m",
+                                                      "Ex-mill price, ex-GST Rs/m", "C2FO price (payment terms) Rs/m", "Price basis", "Metres", "Gap Rs/m", "Verdict"]),
+              "Rate card": pd.DataFrame([{h: (str(x.get(k)) if k == "at" and x.get(k) is not None else x.get(k)) for k, h in ccols} for x in cards_], columns=[h for _, h in ccols])}
+    with pd.ExcelWriter(buf) as xw:
+        for name, df in sheets.items():
+            df.to_excel(xw, sheet_name=name, index=False)
+    return common.Download(buf.getvalue(), DOWNLOADS["workbook"])
 
 
 def _range_row(r):
@@ -1300,7 +1372,7 @@ def _range_row(r):
 
 
 def download(payload):
-    """POST /api/calculator/download {kind: range | negotiate | mills | whatif | desk, keys (range: the rows in the page's
+    """POST /api/calculator/download {kind: range | negotiate | mills | whatif | desk | workbook, keys (range: the rows in the page's
     order), upload_id, yarn_pct, conv_pct}: an Excel in a fixed format (the same columns every time)."""
     from rules import desk
     p = payload or {}
@@ -1310,6 +1382,8 @@ def download(payload):
     rows = _rows()
     if p.get("upload_id") not in (None, ""):
         rows = [r for r in rows if str(r.get("upload_id")) == str(p["upload_id"])]
+    if kind == "workbook":
+        return _workbook(rows)
     buf = io.BytesIO()
     if kind in ("range", "negotiate"):
         pick = rows
