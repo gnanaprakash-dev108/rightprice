@@ -211,6 +211,26 @@ def _costs():
             "problems": i["problems"], "added": i["added"], "choices": inp, "why_unsure": None if b is None else b["weak"],
             "ask_first": bool(b and b.get("ask_first")),
             "rates": dated.today_rates()})
+        # part F2 (rules/calculator.py): the brain's costing, the quote on GP's terms (delivered, ex-GST), the lane's freight,
+        # the Items group, the upload it came in with
+        calc = i.get("calc") or {}
+        r = out[-1]
+        fl = calc.get("freight_line")
+        r.update(price=calc.get("quote") if calc.get("quote") is not None else r["price"], quote_written=calc.get("quote_written"),
+                 freight=calc.get("freight") or 0.0, freight_line=fl, freight_set=bool(calc.get("freight_set")), freight_how=calc.get("freight_how"),
+                 items_group=calc.get("items_group"), items_group_name=calc.get("group_name"), group_how=calc.get("group_how"),
+                 fab_group=calc.get("items_group"), fab_group_name=calc.get("group_name"),
+                 upload=calc.get("upload"), upload_id=calc.get("upload_id"), upload_kind=calc.get("upload_kind"), terms=calc.get("terms"),
+                 terms_words=calc.get("terms_words"), calc_notes=calc.get("notes") or [], costed_on=calc.get("source"), plant=calc.get("plant"),
+                 buckets=calc.get("buckets"), should_delivered=calc.get("should_delivered"))
+        if r["should"] is not None and r["price"] is not None and r["gap"] is not None:
+            r["excess"] = None if not r["metres"] else round(r["gap"] * r["metres"], 2)
+        if calc.get("not_reliable"):
+            # the brain's data conflict (recheck 4): no should-cost, gap or verdict leaves the server for it, in any table,
+            # draft or Excel; what it is and why, said instead
+            r.update(should=None, per_kg=None, gap=None, gap_pct=None, excess=None, range=None, freight=0.0, freight_line=None,
+                     buckets=None, should_delivered=None, band=NOT_RELIABLE, why_unsure=None, ask_first=False,
+                     worked_out_again=calc["not_reliable"], route_note=calc["not_reliable"])
     # an unsure verdict on a price above the top of its usual range is still money above should-cost:
     # it is marked "Ask break-up, above range" so it is not lost among the unsure rows
     for r in out:

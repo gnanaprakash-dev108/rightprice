@@ -101,6 +101,10 @@ NOT_MIRRORED = {
                             "(GP, 28 Nov 2026): a person does it on the screen (Prices > Bring in prices)",
     "POST /api/freight-rates/upload": "the freight template filled in Excel, a file for the screen (Prices > Freight rates); set_freight_rate "
                                       "enters the same rates one by one",
+    "POST /api/calculator/check": "Check the file keeps nothing: it is the screen's step before keeping a sheet; calculator_upload checks the "
+                                  "same and names the rows left out",
+    "POST /api/desk/draft": "a draft keeps nothing and is text for the screen to copy; negotiation_desk gives the same figures, and "
+                            "draft_message_to_mill drafts a message for the assistant",
     "GET /api/purchases/purge/backup/{backup_id}": "the backup (a .zip of CSV files) of the rows deleted for good, a file for GP to download; "
                                                     "purge_other_series answers with its address",
 }
@@ -1116,6 +1120,80 @@ def upload_to_fabric_list(file_base64: str, file_name: str) -> dict:
     return {"added": out["added"], "already_on_the_list": out["already"], "read_as": out["kind"], "not_costed": out["not_costed"],
             "alerts": [{"key": f"Fabric list|{a['id']}", "code": a["code"], "flags": [f["text"] for f in a["flags"]]} for a in out["alerts"]],
             "recorded_as": _recorded(), "next": "find_fabrics (source 'Fabric list') or fabric_list gives the rows and their keys."}
+
+
+# ------------------------------------------------------------------ part F2: the Calculator, the Negotiation desk, Plan purchases
+def _calc():
+    from rules import calculator, desk
+    return calculator, desk
+
+
+@tool(mirrors="GET /api/calculator")
+def calculator_overview() -> dict:
+    """Right cost, the Calculator: the uploads kept (file, mill, terms, who and when, rows), the tiles (fabrics costed, quotes
+    above the range, Rs above should-cost with the tool sure and unsure apart, the average gap), each mill's figures, and the
+    keys of the rows to negotiate first (the biggest gap in rupees times metres first). Changes nothing."""
+    v = _calc()[0].view()
+    return {"uploads": v["uploads"], "kpis": v["kpis"], "mills": v["mills"][:30], "negotiate_first": v["negotiate_first"][:30]}
+
+
+@tool(mirrors="POST /api/calculator/upload", writes=True)
+def calculator_upload(file_base64: str, file_name: str, mill: str = "", plant: str = "", freight_included: bool = True,
+                      gst_included: bool = False, gst_pct: float = 5.0) -> dict:
+    """Keep a mill's quote sheet in Right cost (the Calculator): an .xlsx (the mill's own price sheet, or the RightPrice
+    template) as base64 with its name; mill: the mill where the sheet names none; plant: the receiving plant (its freight
+    lane). The usual terms are delivered prices, freight included and GST excluded: say otherwise (freight_included false,
+    gst_included true with gst_pct) when the sheet differs. Rows with an error are left out and named. THIS ADDS ROWS EVERYONE
+    SEES (Right cost, the Negotiation desk, the pack, quote alerts); the person must confirm the file, mill and terms first.
+    Recorded as "AI assistant"."""
+    data = _file_bytes(file_base64, file_name)
+    terms = {"mill": mill, "plant": plant, "freight_included": freight_included, "gst_included": gst_included, "gst_pct": gst_pct}
+    out = _calc()[0].accept(file_name, data, terms, who=ASSISTANT)
+    return dict({k: out[k] for k in ("kind", "added", "already", "left_out", "not_costed", "upload_id")}, recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/calculator/clear", writes=True)
+def calculator_clear(upload_id: int = 0, all_uploads: bool = False, confirm: str = "") -> dict:
+    """Clear uploads from Right cost FOR GOOD: one upload (upload_id, from calculator_overview) or every one (all_uploads).
+    Their rows go (the Negotiation desk keeps its rows, with the figures last seen). THIS CANNOT BE UNDONE; the person must
+    confirm, then call with confirm="CLEAR". Recorded as "AI assistant"."""
+    from rules.common import Refused
+    if confirm != "CLEAR":
+        raise Refused(400, 'Clearing removes the rows for good: confirm with the person, then call with confirm="CLEAR". Nothing was cleared.')
+    return dict(_calc()[0].clear({"all": True} if all_uploads else {"upload_id": upload_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="GET /api/desk")
+def negotiation_desk() -> dict:
+    """The Negotiation desk: one row per Items group and mill: its fabric codes, quote (delivered, ex-GST) against
+    should-cost + freight a metre, the gap, metres, Rs at stake, step (Sourcing leads, Negotiate, Confirm), status (Open,
+    Negotiation completed, Agreed), remarks, who changed it last. A code whose should-cost is not reliable has no figure.
+    Changes nothing."""
+    return _calc()[1].view()
+
+
+@tool(mirrors="POST /api/desk/change", writes=True)
+def desk_change(id: int, step: str = "", status: str = "", remarks: str | None = None) -> dict:
+    """Change a Negotiation desk row: its step (Sourcing leads, Negotiate, Confirm), its status (Open, Negotiation completed)
+    or its remarks; each change is kept with who and when. Agreed is desk_agree's. THIS CHANGES A ROW EVERYONE SEES; the
+    person must confirm. Recorded as "AI assistant"."""
+    p = {"id": id, "step": step or None, "status": status or None, "remarks": remarks}
+    return dict(_calc()[1].change(p, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="POST /api/desk/agree", writes=True)
+def desk_agree(id: int, price: float | None = None, undo: bool = False) -> dict:
+    """Mark a Negotiation desk row Agreed (an admin's action) at the agreed price (Rs a metre, delivered ex-GST; none: the
+    quote now): its fabric codes move to Plan purchases (one row per code and mill). undo: open it again. THIS CHANGES WHAT
+    EVERYONE PLANS TO BUY; the person must confirm the row and price. Recorded as "AI assistant"."""
+    return dict(_calc()[1].agree({"id": id, "price": price, "undo": undo}, who=ASSISTANT), recorded_as=ASSISTANT)
+
+
+@tool(mirrors="GET /api/plan")
+def plan_purchases() -> dict:
+    """Plan purchases (under Purchases): every fabric code and mill agreed on the Negotiation desk, with the agreed price,
+    metres, value and history. Changes nothing."""
+    return _calc()[1].plan_view()
 
 
 def _check_choices(choices, values=True):
