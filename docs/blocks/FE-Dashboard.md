@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part Home money (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-home; GP's decision of 3 Dec 2026)
+
+`web/pages/home-money.js` and `.css`: the first card on Home, "Money at stake": four tiles (Above the range, firm; Codes
+above the range; Paid against should-cost; Every 1% on price), each with its one-line how (the full words on hover and
+folded under the heading), pressed to show the list behind it under the tiles: Negotiate first (the ten with the most
+rupees, See all; each row Open the brief, on the fabric's Negotiation tab, and Draft a message, the existing draft to the
+mill, offered on the row of the mill most of the fabric was bought from), the codes, paid against should-cost by mill,
+what was bought by mill. `dashboard.js` gets one line (it hands the card `getJSON("/api/home/money")`); the yarn card is
+untouched. Desktop: four tiles in a row beside the side panel, as before; a phone: two by two, rows and tables as cards.
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 Pilot results (`web/pages/pilot.js`, `#pilot`) retired; the Dashboard reads `ins.fit` (every purchase costed) and says the
