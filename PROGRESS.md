@@ -16,7 +16,7 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   a fabric's page with its brief and negotiation tracker), Prices (yarn, cotton and exchange rates, Bring in prices, the yarn
   forecast and Budget, rate tables, mill rate card, mill cost sheets, Freight rates, Calculation settings), Purchases, the
   brain (Order: Purchase lines, Purchase files; Fabric: Fab library, Fab groups F0001..., Samples vs bulk; Supplier: the
-  supplier list and supplier pages; the price popup), the New cost popup (Create cost, Bulk upload, Compare, Negotiation pack). Phones: a bottom bar,
+  supplier list and supplier pages; the price popup), the New cost popup (Create cost, Compare, Negotiation pack; Bulk upload until part F2). Phones: a bottom bar,
   sheets, offline reading, "Add to Home screen". Admins can show the block names on the screens (user icon).
 - **Data in the live database:** the rate master (every saved version), GP's year of purchase orders (7 uploads, 114,350
   lines held; ZLOI left out of every figure), the PLM fabric list in the Fab library (418,877 codes), the RBI reference
@@ -30,6 +30,13 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   (the 1,696 pilot rows and GP's files retired from the repository); group numbers F0001; Purchases' Supplier tab; only the
   series 331/M33 bulk, 321/M70 sample, 930 return to supplier kept (the others deleted by an admin after a dry run and an
   Excel backup); freight rates by lane; Samples vs bulk. Details: [BE-Purchases](docs/blocks/BE-Purchases.md).
+- **Part F2, the Calculator** (branch `claude/sleepy-dirac-dknzrp-f2`, not merged): Right cost becomes the bulk-upload
+  calculator (Bulk upload and the saved fabric list retired into it, their rows moved in once): Upload quotes checked row
+  by row then kept with their terms (delivered, freight in, GST out; any mill layout mapped and remembered per mill), costed
+  by the brain (no second costing path), freight by lane, an Items group per row (the Fab grouping), tiles, Negotiate first,
+  Mills, What-if, fixed Excel files, `#uploads` (Clear: an admin's); the Negotiation desk (Items group x mill: step, status,
+  remarks, history, drafts in GP's voice; Agreed by an admin) and Purchases > Plan purchases. db/020. Details:
+  [BE-Calculator](docs/blocks/BE-Calculator.md), [BE-NegoDesk](docs/blocks/BE-NegoDesk.md).
 - **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.

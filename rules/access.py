@@ -319,7 +319,7 @@ PAGE_USES = {
                     "GET /api/freight-rates", "GET /api/freight-rates/template"],   # Freight rates (GP, 1 Dec 2026)
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
-    "page:plan_purchases": ["GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/desk.js)
+    "page:plan_purchases": ["GET /api/meta", "GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/plan.js)
     # stage 2 (web/purchases.js): the Fab group pages and the price popup; the purchase files page
     "page:groups": ["GET /api/groups", "GET /api/groups/{code}", "GET /api/purchases/history", "GET /api/purchases/samples"],
     "page:purchase_files": ["GET /api/purchases/uploads", "GET /api/purchases/uploads/{upload_id}", "GET /api/purchases/skipped/{upload_id}", "GET /api/purchases/purge"],

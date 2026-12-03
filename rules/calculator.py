@@ -623,11 +623,24 @@ def migrate(who="moved in at start (part F2)"):
         probs = common._loads(r.get("Problems"), []) if r is not None else []
         code = (sel or {}).get("Fabric code") or (common._loads(r.get("Mill"), {}) or {}).get("Fab Code") if r is not None else None
         items[qid] = (code, None if probs else sel)
-    placed = place(items, m)
+    # placed as they came: one upload's rows together, a row added from Create cost on its own, in the order they were added
+    # (so new Items groups are numbered as they would have been had the rows come in after F2)
+    placed, batch = {}, []
+    for k, (qid, label, at, by) in enumerate(loose):
+        batch.append(qid)
+        nxt = loose[k + 1] if k + 1 < len(loose) else None
+        if not label or nxt is None or nxt[1] != label:
+            placed.update(place({q: items[q] for q in batch}, m))
+            batch = []
     with st.tx(write=dc.LIST) as c:
         n = 0
         for qid, label, at, by in dc.unplaced_list_rows(c):
-            lab = label or f"{ONE_AT_A_TIME} (before F2)"
+            day_ = str(at or "")[:10]
+            try:
+                day_ = dt.date.fromisoformat(day_).strftime("%d %b %Y")
+            except ValueError:
+                day_ = "before F2"
+            lab = label or f"{ONE_AT_A_TIME} · {day_}"          # the label a row added from Create cost that day is given
             kind = MOVED_KIND if label else ONE_AT_A_TIME
             uid = dc.add_upload(c, {"label": lab, "filename": label.split(" · ")[0] if label else "", "kind": kind, "uploaded_by": by or who,
                                     **TERMS_DEFAULT}, at or _now())

@@ -1473,7 +1473,7 @@ def calculator_checks(c, check):
     check(f"{k} (property) a not-reliable code's should-cost is nowhere: not in any draft, the desk, Right cost's rows or any Excel; its draft names "
           "it as left out",
           hidden_should is not None and nrow is not None and nr_code in nd.get("left_out", []) and "not reliable" in (nd.get("note") or "")
-          and not any(t_ in x for x in texts + [excel_txt, costs_txt, json.dumps(dv)] for t_ in (sh_txt, f"{hidden_should:.2f}", common.inr(hidden_should, 2)) if t_),
+          and not any(t_ in x for x in texts + [excel_txt, costs_txt, json.dumps(dv)] for t_ in (sh_txt, f"{hidden_should:.2f}", rules_common.inr(hidden_should, 2)) if t_),
           f"{nr_code} hidden should {hidden_should}")
     # Agreed: an admin's only; refused while user roles are off; into Plan purchases
     off = c.post("/api/desk/agree", json={"id": did}, headers=gp_h)
@@ -1499,7 +1499,7 @@ def calculator_checks(c, check):
           and pdl.content[:2] == b"PK" and "do:agree" in access.FIXED and "do:clear_uploads" in access.FIXED,
           str((off.status_code, not_admin.status_code, twice.status_code, locked.status_code)) + str(prow)[:300])
     # a fabric list row from before F2 (no upload): given one at start, once
-    m_ = common.get_masters()
+    m_ = rules_common.get_masters()
     old = fabric_list._list_row(dict(masters.EXAMPLE_ROW, **{"Fabric code": "MUF2OLD1"}), m_, mill=None, problems=[], notes=[], n=0)
     old["Upload"] = "old_sheet.xlsx · 01 Nov 10:00:00"
     with st.tx(write=dc.LIST) as cur:
@@ -4491,7 +4491,7 @@ def access_checks():
         # the setting off: everything as before
         r = c.get("/api/me").json()
         off = sweep({})
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge"))}      # (the purge is refused while roles are off, 2 Dec 2026)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree"))}      # (the purge is refused while roles are off, 2 Dec 2026; Clear and Agree too, part F2)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
