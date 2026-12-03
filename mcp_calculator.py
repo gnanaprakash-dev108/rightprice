@@ -52,11 +52,14 @@ def register(ms):
                     recorded_as=ASSISTANT)
 
     @tool(mirrors="POST /api/calculator/clear", writes=True)
-    def calculator_clear(upload_id: int = 0, all_uploads: bool = False, confirm: str = "") -> dict:
+    def calculator_clear(upload_id: int = 0, all_uploads: bool = False, confirm: str = "", dry_run: bool = False) -> dict:
         """Clear uploads from Right cost FOR GOOD: one upload (upload_id, from calculator_overview) or every one (all_uploads).
-        THIS REMOVES ROWS FOR EVERYONE (the Negotiation desk keeps its rows, with the figures last seen) and cannot be undone; the person must
-        confirm, then call with confirm="CLEAR". Recorded as "AI assistant"."""
+        dry_run=true first: how many uploads and rows would go, nothing removed; tell the person those counts. THIS REMOVES ROWS
+        FOR EVERYONE (the Negotiation desk keeps its rows, with the figures last seen; a backup of every row is kept for an admin
+        to download) and cannot be undone from here; the person must confirm, then call with confirm="CLEAR". Recorded as "AI assistant"."""
         from rules.common import Refused
+        if dry_run:
+            return _calc()[0].clear({"all": True, "dry_run": True} if all_uploads else {"upload_id": upload_id, "dry_run": True}, who=ASSISTANT)
         if confirm != "CLEAR":
             raise Refused(400, 'Clearing removes the rows for good: confirm with the person, then call with confirm="CLEAR". Nothing was cleared.')
         return dict(_calc()[0].clear({"all": True} if all_uploads else {"upload_id": upload_id}, who=ASSISTANT), recorded_as=ASSISTANT)
@@ -86,11 +89,12 @@ def register(ms):
         return _calc()[1].view()
 
     @tool(mirrors="POST /api/desk/change", writes=True)
-    def desk_change(id: int, step: str = "", status: str = "", remarks: str | None = None) -> dict:
+    def desk_change(id: int, step: str = "", status: str = "", remarks: str | None = None, stamp: str = "") -> dict:
         """Change a Negotiation desk row: its step (Sourcing leads, Negotiate, Confirm), its status (Open, Negotiation completed)
-        or its remarks; each change is kept with who and when. Agreed is desk_agree's. THIS CHANGES A ROW EVERYONE SEES; the
-        person must confirm. Recorded as "AI assistant"."""
-        p = {"id": id, "step": step or None, "status": status or None, "remarks": remarks}
+        or its remarks; each change is kept with who and when. Agreed is desk_agree's. stamp: the row's stamp as negotiation_desk
+        gave it (refused when someone changed the row since: read it again and tell the person). THIS CHANGES A ROW EVERYONE
+        SEES; the person must confirm. Recorded as "AI assistant"."""
+        p = {"id": id, "step": step or None, "status": status or None, "remarks": remarks, "stamp": stamp or None}
         return dict(_calc()[1].change(p, who=ASSISTANT), recorded_as=ASSISTANT)
 
     @tool(mirrors="POST /api/desk/agree", writes=True)
@@ -137,6 +141,14 @@ def register(ms):
         return dict(_wi().reading_add({"index_id": index_id, "on_date": on_date, "value": value, "source_note": source_note}, who=ASSISTANT),
                     recorded_as=ASSISTANT)
 
+    @tool(mirrors="POST /api/calculator/indexes/reading/remove", writes=True)
+    def remove_index_reading(reading_id: int) -> dict:
+        """Remove a reading of a published reference index typed wrong (yarn_indexes gives each reading's id): it is marked
+        removed, with who and when, and the change record keeps what it was. THIS CHANGES EVERYONE'S INDEX CLAUSES; the person
+        must confirm which reading (its date and value) first. Remove one only when the person has explicitly asked for it; say
+        the old figure and the new one (the reading and the index's reading before it) first. Recorded as "AI assistant"."""
+        return dict(_wi().reading_remove({"id": reading_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+
     @tool(mirrors="GET /api/calculator/breakup")
     def mill_breakup(key: str) -> dict:
         """A Right cost fabric's cost lines (key: "Fabric list|<row id>", from calculator_overview or the desk) beside the mill's own
@@ -160,5 +172,5 @@ def register(ms):
 
     for f in (calculator_overview, calculator_upload, calculator_clear, calculator_settings, change_calculator_settings,
               negotiation_desk, desk_change, desk_agree, plan_purchases, yarn_indexes, add_yarn_index, add_index_reading,
-              mill_breakup, save_mill_breakup, conversion_by_construction):
+              remove_index_reading, mill_breakup, save_mill_breakup, conversion_by_construction):
         setattr(ms, f.__name__, f)

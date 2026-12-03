@@ -111,6 +111,49 @@ def unplaced_list_rows(c):
                  "WHERE q.removed_at IS NULL AND q.legacy_id IS NOT NULL AND r.quote_id IS NULL ORDER BY q.id")
 
 
+def clear_counts(c, upload_ids):
+    """{upload id: rows} that a clear of these uploads would remove (the dry run)."""
+    ids = sorted({int(i) for i in upload_ids})
+    if not ids:
+        return {}
+    got = dict(c.all(f"SELECT upload_id, COUNT(*) FROM calc_row WHERE upload_id IN {store._in(len(ids))} GROUP BY upload_id", ids))
+    return {i: int(got.get(i, 0)) for i in ids}
+
+
+def clear_backup_tables(c, upload_ids):
+    """[(table, columns, rows)] of everything a clear of these uploads removes: the uploads (their file apart: it is kept as
+    a file of its own in the backup), their calc_row rows and the fabric list's rows (quote), every column."""
+    ids = sorted({int(i) for i in upload_ids})
+    out = []
+    qids = [q for (q,) in c.all(f"SELECT quote_id FROM calc_row WHERE upload_id IN {store._in(len(ids))}", ids)]
+    for table, sql, args in (("calc_upload", f"SELECT {UPLOAD} FROM calc_upload WHERE id IN {store._in(len(ids))} ORDER BY id", ids),
+                             ("calc_row", f"SELECT * FROM calc_row WHERE upload_id IN {store._in(len(ids))}", ids)):
+        cur = c.run(sql, args).cur
+        out.append((table, [d[0] for d in cur.description], cur.fetchall()))
+    cols, rows = None, []
+    for part in _chunks(qids):
+        cur = c.run(f"SELECT * FROM quote WHERE legacy_id IN {store._in(len(part))} ORDER BY id", part).cur
+        cols = [d[0] for d in cur.description]
+        rows += cur.fetchall()
+    out.append(("quote", cols or [], rows))
+    files = [(r[0], r[1], bytes(r[2])) for r in c.all(f"SELECT id, filename, file FROM calc_upload WHERE id IN {store._in(len(ids))} AND file IS NOT NULL", ids)]
+    return out, files
+
+
+def add_clear_backup(c, at, who, filename, uploads_, rows, data):
+    return c.one("INSERT INTO calc_clear_backup (at, by_whom, filename, uploads, rows_kept, file) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                 (at, who or "", filename, json.dumps(uploads_, default=str), rows, data))[0]
+
+
+def clear_backups(c):
+    return [dict(r, uploads=json.loads(r["uploads"])) for r in _dicts(c, "SELECT id, at, by_whom, filename, uploads, rows_kept FROM calc_clear_backup ORDER BY id DESC")]
+
+
+def clear_backup_file(c, backup_id):
+    r = c.one("SELECT filename, file FROM calc_clear_backup WHERE id = %s", (backup_id,))
+    return None if r is None else (r[0], bytes(r[1]))
+
+
 def clear(c, upload_ids):
     """Every row of these uploads removed for good (the fabric list's rows too, removed or not), and the uploads. Returns
     (uploads, rows) removed."""

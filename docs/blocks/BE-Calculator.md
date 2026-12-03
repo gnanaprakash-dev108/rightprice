@@ -85,3 +85,40 @@ row; the Calculator's settings (price basis, C2FO %, who sees the new pages, the
 alone. The golden costing set was updated for the small-lot change (`--reason "GP 3 Dec: small-lot on conversion only"`):
 only G23-YD-small-order moved (Rs 191.39 to Rs 184.05 a metre, -3.8%: its 9 order-size points now on conversion only);
 every construction gained the line "Order size overhead" (Rs 0.00 where no order size is set).
+
+## PR 61's reviews (3 Dec 2026): security and calculation
+
+**Security.**
+- Every F2 download (range, negotiate first, mills, what-if as Excel and CSV, the desk, the workbook, Plan purchases) goes
+  through `calculator.excel_bytes` / `csv_bytes`: a text cell starting with = + - @ or a tab / return is written with a ' in
+  front, and the writer takes no text for a formula or a link (`strings_to_formulas=False`).
+- A quote sheet is opened once (`calculator.open_book`), after `guard_book`: refused (413, in plain words) when it opens up to
+  more than 60 MB or any part over 1 MB is packed more than 100x. It is the reader of the web routes and of the assistant's
+  upload alike. `/api/calculator/check` is in the uploads' rate limit (foundation/web.py).
+- Clear: `{dry_run: true}` counts; a clear first writes every row it removes (quote, calc_row, calc_upload, and the upload's
+  file) into a .zip of CSVs in `calc_clear_backup` (db/024), then removes them and writes one change record a upload, all in
+  one transaction. GET /api/calculator/clear/backups (and /{id}, the file) are an admin's, shut while roles are off.
+- F0's change record (`calculator.record`, entities calc_upload, desk_row, plan_row, yarn_index, yarn_index_reading,
+  mill_breakup), always inside the change's own transaction: an upload kept or cleared, a desk change, Agreed and opened
+  again, a Plan purchases row added or changed, an index, a reading added or removed, a break-up.
+- A reading is a real number above zero; a break-up line a real number, zero or more (NaN and infinity refused).
+  `POST /api/calculator/indexes/reading/remove` (do:edit_rates; the assistant's remove_index_reading) marks one removed.
+- Downloads are named twice (`filename=` ASCII, `filename*=UTF-8''...`); an upload's file name is kept clean (`clean_name`).
+- GETs write nothing: `migrate()` runs at start and after the writes that add rows (accept, add_one), never from
+  /api/calculator, /api/desk or Right cost's list. A desk change carries the row's `stamp` (the page and the assistant send
+  it): a stale one is refused (409) with who changed the row and when. Agreed reads the figures under the desk's lock.
+
+**Calculation.**
+- The red line: each fabric code once (its latest quote by id; a `duplicate_of` row left out), the rupees the tool is sure
+  of (rightcost.firm) apart from the unsure, said on the line. The claim is a % of the quote as the mill wrote it (put a
+  metre when it was a kilo).
+- The switch off is the engine's real re-cost of the moved case (`whatif.moved_costing`: each yarn's rate moved by the same
+  rupees as on today's rate, the conversion rates scaled), so order-size points and the small lot are exact;
+  `yarn_claim.full_factor` is the yarn's (1 + wastage + overhead)(1 + margin)/(1 - shrinkage), `costing.yarn_carry(keep=False)`.
+- What-if, the clause and Mills cost exactly what the should-cost was costed on (`whatif.costed`: the brain's choices and
+  order month for a code it holds, carried on the row as `cost_choices` / `cost_month`), so Home and What-if agree on
+  held codes too. A Rs a kilo move that takes a rate to zero or below is refused.
+- The mill card's pick rate is the one for the row's picks (Actual PPI up to 90: Rs 0.90; above: Rs 1.00), never the nearer.
+- Mills: each mill's latest quote by id, the mill as normalised (r["mill"]), the ex-mill price on any basis, "(incl. freight)"
+  only for a quote with freight in and no lane; an unsure row is never marked lowest.
+- `yarn_claim.index_linked` defaults to "beyond" (GP's).

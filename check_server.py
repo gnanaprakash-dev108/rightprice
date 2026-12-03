@@ -4277,7 +4277,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4746,7 +4746,7 @@ def assistant_checks():
                   "calculator_settings": "GET /api/calculator/settings", "change_calculator_settings": "POST /api/calculator/settings",
                   # part F2 stage two (iFactory v2): the index clause's reference indexes, the mill's break-up, conversion by construction
                   "yarn_indexes": "GET /api/calculator/indexes", "add_yarn_index": "POST /api/calculator/indexes",
-                  "add_index_reading": "POST /api/calculator/indexes/reading", "mill_breakup": "GET /api/calculator/breakup",
+                  "add_index_reading": "POST /api/calculator/indexes/reading", "remove_index_reading": "POST /api/calculator/indexes/reading/remove", "mill_breakup": "GET /api/calculator/breakup",
                   "save_mill_breakup": "POST /api/calculator/breakup", "conversion_by_construction": "GET /api/calculator/conversion",
                   # part F0: the error log, the change record, deep health and the feature switches (admins: Users and roles)
                   "recent_errors": "GET /api/admin/errors", "change_record": "GET /api/admin/audit", "deep_health": "GET /api/admin/errors",

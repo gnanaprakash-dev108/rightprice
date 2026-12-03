@@ -225,7 +225,10 @@ def _costs():
                  terms_words=calc.get("terms_words"), calc_notes=calc.get("notes") or [], costed_on=calc.get("source"), plant=calc.get("plant"),
                  buckets=calc.get("buckets"), should_delivered=calc.get("should_delivered"),
                  c2fo=calc.get("c2fo"), c2fo_how=calc.get("c2fo_how"), ex_mill=calc.get("ex_mill"), basis=calc.get("basis"),
-                 sheet_info=calc.get("sheet_info"), info=calc.get("info") or {})
+                 sheet_info=calc.get("sheet_info"), info=calc.get("info") or {},
+                 # what the should-cost was costed on (the brain's choices and order month for a code it holds): What-if and
+                 # Mills cost exactly these again (the calculation review of 3 Dec 2026)
+                 cost_choices=calc.get("cost_choices"), cost_month=calc.get("month"))
         if r["should"] is not None and r["price"] is not None and r["gap"] is not None:
             r["excess"] = None if not r["metres"] else round(r["gap"] * r["metres"], 2)
         if calc.get("not_reliable"):
@@ -303,7 +306,7 @@ def costs_view(source=None, key=None):
 # the page never reads; left out of Right cost's list so 6,000 quotes stay as quick to draw as before (the cold review's
 # check). source "*" and key keep them.
 # The cost lines (buckets) too: a fabric's Costing tab asks for its one row (/api/costs?key=...), which has them.
-LIST_DETAIL = ("terms", "terms_words", "info", "upload_kind", "calc_notes", "c2fo_how", "freight_how", "items_group_name",
+LIST_DETAIL = ("terms", "terms_words", "info", "upload_kind", "calc_notes", "c2fo_how", "freight_how", "items_group_name", "cost_choices", "cost_month",
                "buckets")
 
 

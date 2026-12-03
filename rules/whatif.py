@@ -9,10 +9,16 @@ every construction (Yarn kg/m, Justified rise), downloadable. Step 4, a rise ask
 yarn rates for a count or a basket. The arithmetic is rules/yarn_claim.py; every costing is masters.cost's (the engine)."""
 import datetime as dt
 
+import data_dated
 import data_yarn_claim as dy
+import engine
 import masters
 import store
 from rules import common, yarn_claim as yc
+
+# the conversion lines' rates (engine.compute's inputs): a conversion move scales them (yarn dyeing, sizing, weaving,
+# piece dyeing, finishing: the costing's base less its yarn)
+CONV_RATES = ("warp_dye", "weft_dye", "sizing_rate", "weaving_rate", "finishing_rate", "piece_dye_rate")
 
 LIMITS = {"yarn": (-25.0, 40.0), "conv": (-20.0, 30.0), "rs_kg": (-100.0, 150.0), "claim": (0.0, 50.0), "band": (0.0, 25.0)}
 NO_READING = "no reading of the index on or before that date"
@@ -53,6 +59,43 @@ def moves_of(p, today):
     return moves
 
 
+def rs_delta(key, rate, moves, today):
+    """Rupees a kilo a yarn moves by: the move's % of today's rate of that yarn (so +Rs 20 a kilo is Rs 20 on every count,
+    and a % is the same rupees on a costing of any month); a yarn with no rate today moves by its % of the rate costed."""
+    x = moves.get(key, moves.get("*", 0.0)) if key else moves.get("*", 0.0)
+    if not x:
+        return 0.0
+    base = (today.get(key) or {}).get("rate") if key else None
+    return float(base or rate or 0.0) * x / 100
+
+
+def costed(r, m, table=None):
+    """(choices, the costing now) of a Right cost row, exactly as its should-cost was costed: the brain's own choices and
+    order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026)."""
+    ch = r.get("cost_choices") or r.get("choices")
+    month = r.get("cost_month")
+    if month:
+        return ch, masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
+    return ch, masters.cost(dict(ch), m)
+
+
+def moved_costing(now, ch, moves, today, conv_pct=0.0):
+    """The same costing with the moves made: each yarn's rate by rs_delta, the conversion lines' rates by conv_pct; costed
+    again by the engine (exact: overhead points, small lot and all). Refused when a move takes a rate to zero or below."""
+    i = dict(now["inputs"])
+    for side, key in (("warp_rate", ch.get("Warp yarn")), ("weft_rate", ch.get("Weft yarn"))):
+        rate = float(i.get(side) or 0.0)
+        d = rs_delta(key, rate, moves, today)
+        if d and rate + d <= 0:
+            raise common.Refused(400, f"That move takes {key or 'a yarn'} (Rs {rate:,.2f} a kilo) to zero or below: make the move smaller")
+        i[side] = rate + d
+    if conv_pct:
+        for k in CONV_RATES:
+            if k in i:
+                i[k] = float(i[k] or 0.0) * (1 + conv_pct / 100)
+    return engine.compute(i)
+
+
 def _lakh(v):
     from rules import desk
     return desk.lakh(v)
@@ -66,49 +109,62 @@ def _settings():
 def compute(p, rows, today, m=None):
     """Steps 1-3 for each costed row (rows: Right cost's fabric-list rows with a should-cost): now, after, the justified
     rise, Yarn kg/m, the carry; with a claim % the claim, the extra and the extra on the order; the red line."""
-    from rules import fabric_list
     m = m or common.get_masters()
     keep = (p or {}).get("keep", True) not in (False, "false", 0, "0", "off")
     cv = _check(_num(p, "conv_pct"), "conversion move", "conv")
     claim_pct = _check(_num(p, "claim_pct"), "mill's claim", "claim")
     moves = moves_of(p, today)
-    sim = fabric_list.moved_masters(m, moves) if moves else None
+    from rules import rightcost
+    table = None                # (the dated rates read by costed() only for a row costed on its order month)
     out = []
     for r in rows:
-        ch = r.get("choices")
-        if not ch or r.get("should") is None:
+        if not (r.get("cost_choices") or r.get("choices")) or r.get("should") is None:
             continue
         try:
-            now = masters.cost(dict(ch), m)
-            moved = masters.cost(dict(ch), sim) if sim is not None else now
+            ch, now = costed(r, m, table)
         except Exception:          # a costing the engine refuses today: left out of the What-if, as before
             continue
+        moved = moved_costing(now, ch, moves, today, cv) if (moves or cv) else now
         yarn_now = yc.bucket(now, "Yarn")
-        dbase = (float(moved["base"]) - float(now["base"])) + (float(now["base"]) - yarn_now) * cv / 100
-        just = yc.justified_delta(dbase, now, keep)
+        # the switch on: the cost lines' change x the line carry; off: a real re-cost (the engine again, every point on it)
+        just = yc.justified(now, moved, keep)
         q, fr = r.get("price"), r.get("freight") or 0.0
         after = round(r["should"] + just, 2)
         row = {"key": f"Fabric list|{r['id']}", "code": r.get("code"), "supplier": r.get("supplier"), "items_group": r.get("items_group"),
                "now": round(r["should"], 2), "after": after, "change": round(just, 2), "justified": round(just, 4),
                "justified_pct": round(just / r["should"] * 100, 2) if r["should"] else None, "yarn_kg": round(float(now["greige_kg"]), 4),
                "yarn": round(yarn_now, 2), "carry": round(yc.carry(now), 4), "freight": fr, "quote": q, "metres": r.get("metres"),
-               "added": r.get("added"), "warp_key": ch.get("Warp yarn"), "weft_key": ch.get("Weft yarn"),
+               "added": r.get("added"), "warp_key": ch.get("Warp yarn"), "weft_key": ch.get("Weft yarn"), "id": str(r.get("id") or ""),
+               "duplicate": bool(r.get("duplicate_of")), "firm": rightcost.firm(r),
                "warp_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"] == "Warp yarn"),
                "weft_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"] == "Weft yarn"),
                "gap_after": None if q is None else round(q - after - fr, 2),
                "gap_after_pct": None if q is None else round((q - after - fr) / (after + fr) * 100, 1)}
         if claim_pct:
-            cc = yc.claim_check(q, claim_pct, just, r.get("metres"))
+            # the claim is a % of the mill's own price as it wrote it (iFactory's way), put a metre where it was a kilo
+            cq = r.get("quote_written")
+            row["claim_on"] = q if cq is None or (r.get("terms") or {}).get("per_kg") else cq
+            cc = yc.claim_check(row["claim_on"], claim_pct, just, r.get("metres"))
             row.update(claim=None if cc["claim"] is None else round(cc["claim"], 2), extra=None if cc["extra"] is None else round(cc["extra"], 2),
                        extra_on_order=None if cc["extra_on_order"] is None else round(cc["extra_on_order"]))
         out.append(row)
     res = {"keep": keep, "conv_pct": cv, "claim_pct": claim_pct, "yarn_pct": _num(p, "yarn_pct"), "yarn_rs_kg": _num(p, "yarn_rs_kg"),
            "rows": out}
     if claim_pct:
-        s = yc.claim_summary([dict(x, extra_on_order=x.get("extra_on_order")) for x in out])
-        res["claim"] = dict(s, total=round(s["total"]), line=(f"The mill's {claim_pct:g}% asks {_lakh(s['total'])} more than the "
-                                                              f"yarn change justifies, on {s['fabrics_over']} of {s['fabrics']} fabrics") if s["fabrics_over"] else
-                            f"The mill's {claim_pct:g}% is within what the yarn change justifies on all {s['fabrics']} fabrics")
+        # the red line: each fabric code once (its latest quote; a row repeating another left out), the rupees the tool is
+        # sure of apart from the unsure ones (the calculation review of 3 Dec 2026)
+        from rules import calculator
+        one = calculator._latest([x for x in out if not x["duplicate"]], lambda x: (x.get("code"),))
+        s = yc.claim_summary(one)
+        sf = yc.claim_summary([x for x in one if x["firm"]])
+        su = yc.claim_summary([x for x in one if not x["firm"]])
+        split = (f": {_lakh(sf['total'])} where the tool is sure, {_lakh(su['total'])} where it is unsure" if su["fabrics_over"] and sf["fabrics_over"]
+                 else (" (the tool is unsure of these)" if su["fabrics_over"] else " (the tool is sure of these)"))
+        res["claim"] = dict(s, total=round(s["total"]), total_firm=round(sf["total"]), total_unsure=round(su["total"]),
+                            fabrics_over_firm=sf["fabrics_over"], fabrics_over_unsure=su["fabrics_over"],
+                            line=(f"The mill's {claim_pct:g}% asks {_lakh(s['total'])} more than the yarn change justifies, on "
+                                  f"{s['fabrics_over']} of {s['fabrics']} fabrics (each code's latest quote){split}") if s["fabrics_over"] else
+                            f"The mill's {claim_pct:g}% is within what the yarn change justifies on all {s['fabrics']} fabrics (each code's latest quote)")
     return res
 
 
@@ -203,23 +259,26 @@ def indexes_view():
 
 
 # the change record's kinds for part F2 stage two (Settings and account > Change record names them so)
-AUDIT_ENTITIES = {"yarn_index": "Reference yarn indexes (What-if's index clause)", "yarn_index_reading": "Readings of a reference index",
-                  "mill_breakup": "Mills' own cost break-ups"}
-_ENTITY = {"add index": "yarn_index", "add reading": "yarn_index_reading", "save break-up": "mill_breakup"}
+_ENTITY = {"add index": "yarn_index", "add reading": "yarn_index_reading", "remove reading": "yarn_index_reading", "save break-up": "mill_breakup"}
 
 
-def audit(action, detail, who):
+def audit(action, detail, who, c, before=None):
     """Part F0's change record (foundation/audit.py, audit_log): each index, reading and break-up kept is written there too,
-    after its own row (which keeps who and when itself); a failure to write it never undoes the change (F0's rule)."""
-    try:
-        from foundation import audit as f0_audit
-    except ImportError:             # (a checkout without part F0)
-        return None
-    for k, v in AUDIT_ENTITIES.items():
-        f0_audit.ENTITIES.setdefault(k, v)
-    entity = _ENTITY.get(action, "yarn_index")
+    in the same transaction as its own row (kept with it or not at all; the security review of 3 Dec 2026)."""
+    from rules import calculator
     eid = str(detail.get("id") or detail.get("index_id") or detail.get("key") or "")
-    return f0_audit.record(entity, eid, action, before=None, after=detail, who=who or None)
+    return calculator.record(_ENTITY.get(action, "yarn_index"), eid, action, before=before, after=detail, who=who, c=c)
+
+
+def finite(v):
+    """v as a float when it is a real number (not blank, NaN or infinite), else None: a NaN kept would break every later page."""
+    import math
+    n = common._num_or_none(v)
+    try:
+        n = None if n is None else float(n)
+    except (TypeError, ValueError):
+        return None
+    return n if n is not None and math.isfinite(n) else None
 
 
 def index_add(payload, who=""):
@@ -235,13 +294,13 @@ def index_add(payload, who=""):
         if dy.index_by_name(c, name) is not None:
             raise common.Refused(400, f"There is an index named {name} already")
         iid = dy.add_index(c, name, kind, str(p.get("source") or ""), str(p.get("unit") or ""), basket, who, dt.datetime.now().isoformat(timespec="seconds"))
-    audit("add index", {"id": iid, "name": name}, who)
+        audit("add index", {"id": iid, "name": name, "kind": kind}, who, c)
     return indexes_view()
 
 
 def reading_add(payload, who=""):
     p = payload or {}
-    v = common._num_or_none(p.get("value"))
+    v = finite(p.get("value"))
     day = str(p.get("on_date") or "")[:10]
     try:
         dt.date.fromisoformat(day)
@@ -256,7 +315,23 @@ def reading_add(payload, who=""):
         if idx["kind"] == "own":
             raise common.Refused(400, "RightPrice's own index reads the dated yarn rates: nothing to type")
         dy.add_reading(c, idx["id"], day, float(v), str(p.get("source_note") or ""), who, dt.datetime.now().isoformat(timespec="seconds"))
-    audit("add reading", {"index_id": idx["id"], "on_date": day, "value": v}, who)
+        audit("add reading", {"index_id": idx["id"], "on_date": day, "value": v}, who, c)
+    return indexes_view()
+
+
+def reading_remove(payload, who=""):
+    """POST /api/calculator/indexes/reading/remove {id}: a reading typed wrong taken out (kept, marked removed with who and
+    when; the change record says what it was). Who edits rates does it, as they add one."""
+    try:
+        rid = int((payload or {}).get("id"))
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Say which reading to remove (its id, from the index's readings)")
+    with store.get().tx(write=dy.KIND) as c:
+        was = next((r for r in dy.readings(c) if r["id"] == rid), None)
+        if was is None or not dy.remove_reading(c, rid, who, dt.datetime.now().isoformat(timespec="seconds")):
+            raise common.Refused(404, "That reading is not there (removed already?): reload the page")
+        audit("remove reading", {"id": rid, "index_id": was["index_id"], "removed": True}, who, c,
+              before=dict(was))
     return indexes_view()
 
 
@@ -285,14 +360,17 @@ def breakup_save(payload, who=""):
     for k, x in (p.get("lines") or {}).items():
         if k not in names:
             raise common.Refused(400, f"{k} is not a cost line of this fabric")
-        n = common._num_or_none(x)
-        if n is not None and str(x).strip() != "":
-            lines[k] = float(n)
+        if x is None or str(x).strip() == "":
+            continue
+        n = finite(x)
+        if n is None or n < 0:
+            raise common.Refused(400, f"{k}: the mill's Rs a metre is a number, zero or more")
+        lines[k] = n
     if not lines:
         raise common.Refused(400, "Type the mill's Rs a metre on at least one line")
     with store.get().tx(write=dy.KIND) as c:
         dy.add_breakup(c, key, v["code"] or "", v["mill"] or "", lines, who, dt.datetime.now().isoformat(timespec="seconds"))
-    audit("save break-up", {"key": key, "lines": lines}, who)
+        audit("save break-up", {"key": key, "lines": lines}, who, c)
     return breakup_view(key)
 
 
@@ -301,30 +379,36 @@ def conversion_rows(rows, m=None):
     """Each mill's latest quote per construction (Items group) with the yarn taken out: the quote ex-mill (the lane's freight
     taken out; "(incl. freight)" where no lane is set), the yarn in it (yarn Rs/m x carry), the mill's conversion against the
     should-cost's; the lowest conversion per construction marked (when two mills or more quote it)."""
+    from rules import mills, rightcost
     m = m or common.get_masters()
     latest = {}
-    for r in sorted(rows, key=lambda x: str(x.get("added") or "")):
-        if r.get("should") is None or r.get("price") is None or not r.get("choices"):
+    # each mill's latest quote per construction: the row added last (by id), the mill as its name normalised (r["mill"])
+    for r in sorted(rows, key=lambda x: str(x.get("id") or "")):
+        if r.get("should") is None or r.get("price") is None or not (r.get("cost_choices") or r.get("choices")) or r.get("duplicate_of"):
             continue
-        latest[(r.get("items_group") or r.get("code"), r.get("mill_key") or r.get("supplier"))] = r
+        latest[(r.get("items_group") or r.get("code"), r.get("mill") or mills.mill_key(r.get("supplier") or ""))] = r
     out = []
+    table = None                # (the dated rates read by costed() only for a row costed on its order month)
     for (grp, _), r in latest.items():
         try:
-            res = masters.cost(dict(r["choices"]), m)
+            _, res = costed(r, m, table)
         except Exception:
             continue
         fr = r.get("freight") or 0.0
-        ex_mill = float(r["price"]) - fr
+        # the price at the mill's gate, on any basis (C2FO apart): the row's own ex-mill figure
+        ex_mill = float(r["ex_mill"]) if r.get("ex_mill") is not None else float(r["price"]) - fr
+        incl = bool((r.get("terms") or {}).get("freight_included", True)) and not r.get("freight_set")
         cv = yc.conversion(ex_mill, yc.bucket(res, "Yarn"), yc.carry(res), r["should"])
         out.append({"items_group": grp, "code": r.get("code"), "mill": r.get("supplier"), "quote": r["price"], "ex_mill": round(ex_mill, 2),
-                    "incl_freight": not r.get("freight_set"), "yarn_in": round(cv["yarn_in"], 2), "conversion": round(cv["conversion"], 2),
-                    "should_conversion": round(cv["should_conversion"], 2),
+                    "incl_freight": incl, "yarn_in": round(cv["yarn_in"], 2), "conversion": round(cv["conversion"], 2),
+                    "should_conversion": round(cv["should_conversion"], 2), "firm": rightcost.firm(r),
                     "against_pct": None if cv["against"] is None else round(cv["against"] * 100, 1)})
     by = {}
     for x in out:
         by.setdefault(x["items_group"], []).append(x)
     for xs in by.values():
-        low = min(x["conversion"] for x in xs)
+        sure = [x for x in xs if x["firm"]]          # an unsure row is shown, never marked lowest
+        low = min((x["conversion"] for x in sure), default=None)
         for x in xs:
-            x["lowest"] = len(xs) > 1 and x["conversion"] == low
+            x["lowest"] = len(xs) > 1 and x["firm"] and x["conversion"] == low
     return sorted(out, key=lambda x: (str(x["items_group"]), x["conversion"]))

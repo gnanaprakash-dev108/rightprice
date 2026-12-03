@@ -849,10 +849,11 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `db/021_mill_sheets.sql`
 - `db/022_yarn_claim.sql`
 - `db/023_quote_terms.sql`
+- `db/024_calc_clear_backup.sql`
 - `data_calculator.py` (their SQL)
 - `data_yarn_claim.py` (the reference indexes, their readings and the mills' break-ups: their SQL)
 
-**Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change, yarn_index, yarn_index_reading, mill_breakup.
+**Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change, yarn_index, yarn_index_reading, mill_breakup, calc_clear_backup.
 
 **Depends on:** DB-Store, DB-RightCost (the fabric list's rows).
 
@@ -1143,6 +1144,7 @@ holds the same list).
 | `db/021_mill_sheets.sql` | calc_row.info, calc_mapping.name and .headings, mill_rate_card, calc_new_group (DB-Calculator) |
 | `db/022_yarn_claim.sql` | yarn_index, yarn_index_reading, mill_breakup (DB-Calculator) |
 | `db/023_quote_terms.sql` | calc_upload.per_kg (DB-Calculator) |
+| `db/024_calc_clear_backup.sql` | calc_clear_backup (DB-Calculator) |
 | `db/030_integrity.sql` | no table: rules (f0_...) and indexes on DB-Purchases', DB-Library's, DB-Rates', DB-Forecast's and DB-Users' tables (DB-Platform) |
 | `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
 

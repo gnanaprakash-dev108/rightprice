@@ -2,6 +2,7 @@
 their own (the merge-safety rule of 3 Dec 2026): server.py includes this router with one line, and starts at_start once.
 The permission check (rules/access.py) reads the request's path, as for every other route."""
 import asyncio
+import re
 import sys
 
 from fastapi import APIRouter, Body, File, Request, UploadFile
@@ -28,7 +29,13 @@ def _who(request):
 
 
 def _file(d):
-    return Response(d.data, media_type=d.media_type, headers={"Content-Disposition": f'attachment; filename="{d.filename}"'})
+    """A download, its name said twice (RFC 6266 / 5987): plain ASCII for old browsers, and as typed (UTF-8) for the rest; a
+    name with quotes, a return or a Tamil letter never breaks the header (the security review of 3 Dec 2026)."""
+    from urllib.parse import quote
+    name = calculator.clean_name(d.filename) or "download"
+    plain = re.sub(r"[^A-Za-z0-9._ ()-]", "_", name) or "download"
+    return Response(d.data, media_type=d.media_type,
+                    headers={"Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"})
 
 
 def at_start():
@@ -126,6 +133,13 @@ def calculator_index_reading(payload: dict = Body(...), request: Request = None)
     return whatif.reading_add(payload, who=_who(request))
 
 
+@router.post("/api/calculator/indexes/reading/remove")
+def calculator_index_reading_remove(payload: dict = Body(...), request: Request = None):
+    _shown(request)
+    from rules import whatif
+    return whatif.reading_remove(payload, who=_who(request))
+
+
 @router.get("/api/calculator/breakup")
 def calculator_breakup(key: str = "", request: Request = None):
     _shown(request)
@@ -152,6 +166,20 @@ def calculator_clear(payload: dict = Body(...), request: Request = None):
     if not access.enforced():
         raise common.Refused(403, CLEAR_ROLES_OFF)
     return calculator.clear(payload, who=_who(request))
+
+
+@router.get("/api/calculator/clear/backups")
+def calculator_clear_backups(request: Request = None):
+    if not access.enforced():
+        raise common.Refused(403, CLEAR_ROLES_OFF)
+    return calculator.clear_backups()
+
+
+@router.get("/api/calculator/clear/backups/{backup_id}")
+def calculator_clear_backup_file(backup_id: int, request: Request = None):
+    if not access.enforced():
+        raise common.Refused(403, CLEAR_ROLES_OFF)
+    return _file(calculator.clear_backup_file(backup_id))
 
 
 @router.get("/api/calculator/settings")

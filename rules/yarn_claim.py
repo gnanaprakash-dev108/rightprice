@@ -34,19 +34,17 @@ def justified(now, moved, keep=True):
 
 
 def full_factor(res):
-    """How a cost line reaches the price when overhead and margin scale with it (a full re-cost): marked-up price (without
-    the fixed extra charge) / base."""
-    base = float(res.get("base") or 0.0)
-    if base <= 0:
-        return 1.0
-    extra = sum(l["amount"] for b in res["buckets"] for l in b["lines"] if l["name"] == "Extra charge")
-    return (float(res["marked_up"]) - extra) / base
+    """How a rupee on the YARN lines reaches the price on a full re-cost: (1 + process wastage + overhead) x (1 + margin) /
+    (1 - shrinkage), costing.yarn_carry(keep=False): the order-size points and the small-lot upcharge are on conversion only,
+    never on yarn (GP, 3 Dec 2026). A conversion move is costed again by the engine instead (whatif.moved_costing)."""
+    from rules import costing
+    return costing.yarn_carry(res["inputs"], keep=False)
 
 
-def justified_delta(dbase, res, keep=True):
-    """The justified rise for a change of the cost lines (dbase, Rs a metre of base): x the line carry with the switch on, x
-    the full factor with it off (the same as a full re-cost, the costing being linear in its cost lines)."""
-    return float(dbase) * (carry(res) if keep else full_factor(res))
+def justified_delta(dyarn, res, keep=True):
+    """The justified rise for a change of the YARN lines (dyarn, Rs a metre): x the line carry with the switch on, x the
+    yarn's full factor with it off (a full re-cost of a yarn move)."""
+    return float(dyarn) * (carry(res) if keep else full_factor(res))
 
 
 def claim_check(quote, claim_pct, just, metres):
@@ -66,10 +64,10 @@ def claim_summary(rows):
     return {"total": sum(r["extra_on_order"] or 0.0 for r in over), "fabrics_over": len(over), "fabrics": len(with_claim)}
 
 
-def index_linked(yarn, cry, should, base_index, index_now, band_pct, mode="whole"):
+def index_linked(yarn, cry, should, base_index, index_now, band_pct, mode="beyond"):
     """Step 5: an index-linked price clause. move = now / base - 1. Inside the band (inclusive) nothing changes; beyond it
-    the change = yarn Rs/m x move x carry, both ways: the whole move (iFactory's, the default), or with mode "beyond" only
-    the part beyond the band (no jump at the band's edge). Independent of the sliders and of the switch."""
+    the change = yarn Rs/m x move x carry, both ways: with mode "beyond" (GP's, the default) only the part beyond the band
+    (no jump at the band's edge), or the whole move (iFactory's). Independent of the sliders and of the switch."""
     move = float(index_now) / float(base_index) - 1
     band = float(band_pct) / 100
     within = abs(move) <= band + 1e-9

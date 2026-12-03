@@ -287,6 +287,8 @@ ROUTES = {
     "POST /api/calculator/check": "do:upload",                  # Check the file: keeps nothing, but only someone who may upload checks
     "POST /api/calculator/upload": "do:upload",
     "POST /api/calculator/clear": "do:clear_uploads",           # an admin's alone, and refused while user roles are off (server.py)
+    "GET /api/calculator/clear/backups": "do:clear_uploads",    # the backups of uploads cleared (the security review of 3 Dec 2026)
+    "GET /api/calculator/clear/backups/{backup_id}": "do:clear_uploads",
     "GET /api/desk": "page:rightcost",
     "GET /api/desk/log": "page:rightcost",
     "POST /api/desk/change": "do:record_steps",
@@ -300,6 +302,7 @@ ROUTES = {
     "GET /api/calculator/indexes": "page:rightcost",
     "POST /api/calculator/indexes": "do:edit_rates",             # a reference index and its readings are rates: who edits rates adds them
     "POST /api/calculator/indexes/reading": "do:edit_rates",
+    "POST /api/calculator/indexes/reading/remove": "do:edit_rates",     # a reading typed wrong taken out (kept, marked removed; audited)
     "GET /api/calculator/breakup": "page:rightcost",
     "POST /api/calculator/breakup": "do:record_steps",           # the mill's own break-up, as a negotiation step is recorded
     "GET /api/calculator/conversion": "page:rightcost",

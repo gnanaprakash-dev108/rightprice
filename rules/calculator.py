@@ -212,6 +212,67 @@ def _blank(v):
     return mill_sheet._blank(v)
 
 
+# ------------------------------------------------------------------ every F2 download written safely (the security review of 3 Dec 2026)
+# a text a mill or a person typed (a remark, a code, a file name) that starts with = + - @ or a tab / return is taken by Excel
+# (and by a CSV opened in it) for a formula: it is written with a ' before it, so it is shown as typed and never run
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def clean_name(name, most=120):
+    """A file's name as kept and given back: no folder, no control character or quote, at most `most` characters."""
+    import os.path
+    import unicodedata
+    s = os.path.basename(str(name or "").replace("\\", "/"))
+    s = "".join(ch for ch in s if unicodedata.category(ch)[0] != "C" and ch not in '"<>|*?')
+    return s.strip()[:most]
+
+
+def safe_cell(v):
+    return "'" + v if isinstance(v, str) and v.startswith(FORMULA_START) else v
+
+
+def safe(df):
+    """A copy of df whose every text cell is safe_cell's (numbers, dates and blanks as they are)."""
+    return df.map(safe_cell) if len(df) else df
+
+
+def excel_bytes(sheets):
+    """{sheet name: DataFrame} -> an .xlsx's bytes: every text cell made safe, and the writer told to take no text for a
+    formula or a link (as rules/forecast.py does)."""
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="xlsxwriter", engine_kwargs={"options": {"strings_to_formulas": False, "strings_to_urls": False}}) as xw:
+        for name, df in sheets.items():
+            safe(df).to_excel(xw, sheet_name=name, index=False)
+    return buf.getvalue()
+
+
+def csv_bytes(df):
+    return safe(df).to_csv(index=False).encode("utf-8-sig")
+
+
+# ------------------------------------------------------------------ part F0's change record (audit_log), for part F2's changes
+AUDIT_ENTITIES = {
+    "calc_upload": "Right cost's uploads (kept and cleared)",
+    "desk_row": "Negotiation desk rows (step, status, remarks, Agreed)",
+    "plan_row": "Plan purchases rows",
+    "yarn_index": "Reference yarn indexes (What-if's index clause)",
+    "yarn_index_reading": "Readings of a reference index",
+    "mill_breakup": "Mills' own cost break-ups",
+}
+
+
+def record(entity, entity_id, action, before=None, after=None, who="", c=None):
+    """One change of part F2 in F0's change record (foundation/audit.py), inside the caller's transaction (c): kept with the
+    change or not at all (the security review of 3 Dec 2026)."""
+    try:
+        from foundation import audit as f0_audit
+    except ImportError:             # (a checkout without part F0)
+        return None
+    for k, v in AUDIT_ENTITIES.items():
+        f0_audit.ENTITIES.setdefault(k, v)
+    return f0_audit.record(entity, str(entity_id), action, before=before, after=after, who=who or "", c=c)
+
+
 # ------------------------------------------------------------------ the terms of an upload
 def terms_of(payload):
     """The terms ticked on an upload: {freight_included, gst_included, gst_pct}. Refused when the GST rate is not one."""
@@ -583,15 +644,53 @@ def _mapped_rows(df, mapping, m):
     return rows
 
 
+# a quote sheet opened up (the security review of 3 Dec 2026): an .xlsx is a zip, and a small one can open up to gigabytes
+# (a "zip bomb") and take the server down. Before pandas reads it: refused when it opens up to more than BOOK_MAX_MB in all,
+# or when any one part of it is packed more than BOOK_MAX_RATIO times (a real sheet's parts are packed 5 to 20 times)
+BOOK_MAX_MB = 60
+BOOK_MAX_RATIO = 100
+BOOK_TOO_BIG = ("This file opens up to far more than a quote sheet does (over {mb} MB, or packed unusually tightly), so it was "
+                "not read. Save the mill's sheet again in Excel and upload that. Nothing was kept.")
+_book_memo = {"sha": None, "book": None}
+
+
+def guard_book(data):
+    """Refused (413) when the workbook would open up to more than BOOK_MAX_MB or any part is packed over BOOK_MAX_RATIO
+    times; a file that is not a zip is left to pandas (which says it cannot read it)."""
+    import zipfile
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipFile, ValueError):
+        return
+    total = 0
+    for i in z.infolist():
+        total += i.file_size
+        if i.file_size > 1024 * 1024 and i.file_size > BOOK_MAX_RATIO * max(i.compress_size, 1):
+            raise common.Refused(413, BOOK_TOO_BIG.format(mb=BOOK_MAX_MB))
+    if total > BOOK_MAX_MB * 1024 * 1024:
+        raise common.Refused(413, BOOK_TOO_BIG.format(mb=BOOK_MAX_MB))
+
+
+def open_book(data):
+    """{sheet: DataFrame} of a quote sheet, read once (guarded first); the check's "what this file holds" reuses it."""
+    sha = hashlib.sha256(data).hexdigest()
+    if _book_memo["sha"] == sha:
+        return {k: v.copy() for k, v in _book_memo["book"].items()}
+    guard_book(data)
+    try:
+        book = pd.read_excel(io.BytesIO(data), sheet_name=None)
+    except Exception:
+        raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
+    _book_memo.update(sha=sha, book={k: v.copy() for k, v in book.items()})
+    return book
+
+
 def read_book(filename, data, m, payload=None, who=""):
     """(kind, rows, sheet) of a mill sheet, the RightPrice template, or any other layout through a column mapping (the one
     sent, else the one remembered for the upload's mill); or a Refused saying what the file lacks. A sheet in neither layout
     with no mapping raises NeedsMapping (the check answers with the headings and a guess). Each row: {n (its row in Excel),
     sel (costing choices), mill (the mill's own columns, a mill sheet's), problems (why it cannot be costed), notes, plant}."""
-    try:
-        book = pd.read_excel(io.BytesIO(data), sheet_name=None)
-    except Exception:
-        raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
+    book = open_book(data)
     mapping = _mapping_of(payload)
     if mapping is None:
         for name, df in book.items():
@@ -817,8 +916,8 @@ def _holds(data, sheet, kind, n):
     """What the workbook holds, sheet by sheet: the one read (its kind, its fabric rows) and the others (not read, with
     their rows), so a quote sheet on the wrong tab is seen before anything is saved."""
     try:
-        book = pd.read_excel(io.BytesIO(data), sheet_name=None)
-    except Exception:
+        book = open_book(data)          # (read once: read_book's)
+    except common.Refused:
         book = {}
     out = []
     for name, df in book.items():
@@ -894,7 +993,8 @@ def accept(filename, data, payload=None, who=""):  # noqa: C901
            "not_costed": sum(1 for r in keep if r["status"] == "not costed"), "alerts": [], "upload_id": None}
     if not keep:
         return out
-    label = f"{filename or 'sheet'} · {dt.datetime.now():%d %b %H:%M:%S}"
+    filename = clean_name(filename) or "sheet.xlsx"
+    label = f"{filename} · {dt.datetime.now():%d %b %H:%M:%S}"
     made = []
     for n, r in enumerate(keep):
         sel = dict(r["sel"])
@@ -912,6 +1012,8 @@ def accept(filename, data, payload=None, who=""):  # noqa: C901
         dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"]) for row, r in made])
         dc.set_info(c, [(row["Id"], r.get("info")) for row, r in made])
         dc.set_kept(c, uid)
+        record("calc_upload", uid, "kept", after={"label": label, "filename": filename, "kind": kind, "mill": mill, "plant": plant,
+                                                 "rows_total": len(rows), "rows_kept": len(made), **t}, who=who, c=c)
     out.update(added=len(made), upload_id=uid)
     if card and card.get("card") and card.get("mill"):      # the mill's rate card, as this sheet shows it, kept for its next sheets
         with st.tx(write=dc.KIND) as c:
@@ -1026,8 +1128,8 @@ def add_one(row_id, sel, who="", like=None):
 
 
 def placing():
-    """{row Id: {upload (with its terms), items_group, group_how, plant}} for every row kept."""
-    migrate()
+    """{row Id: {upload (with its terms), items_group, group_how, plant}} for every row kept. Only reads (a row with no upload
+    yet is placed by migrate(), at start and after the writes that add rows; never by a GET)."""
     with store.get().tx() as c:
         ups = {u["id"]: u for u in dc.uploads(c)}
         rows = dc.rows(c)
@@ -1091,7 +1193,7 @@ def price_items(items, m, sim=None):
             i["problems"] = [cg["error"] or "not costed"]
             continue
         sh, res = cg["shown"], cg["res"]
-        calc.update(source=cg["source"], month=cg["month"], kg_per_m=sh.get("kg_per_m"))
+        calc.update(source=cg["source"], month=cg["month"], kg_per_m=sh.get("kg_per_m"), cost_choices=cg["choices"])
         if cg["source"] == "brain":
             calc["notes"].append("Costed as the brain costs its purchases of " + code + (f", on the yarn rates of {sh['rates_of']['label']}" if (sh.get("rates_of") or {}).get("label") else "")
                                  + " (the same should-cost as on its purchase)")
@@ -1249,7 +1351,6 @@ def view():
     """GET /api/calculator: the uploads kept (with their terms, who and when), the tiles, the mills, Negotiate first (the keys
     of the rows, in order), and how freight is set."""
     from rules import app_settings
-    migrate()
     rows = _rows()
     with store.get().tx() as c:
         ups = dc.uploads(c)
@@ -1306,7 +1407,10 @@ def template():
 
 def clear(payload, who=""):
     """An admin clears uploads (Clear: the only way an upload's rows go): {upload_id} for one, {all: true} for every one. Their
-    rows go for good, the fabric list's rows too; the Negotiation desk keeps its rows, with the figures last seen."""
+    rows go from Right cost, the fabric list's rows too; the Negotiation desk keeps its rows, with the figures last seen.
+    {dry_run: true}: what would go (uploads and rows), nothing removed. Otherwise, in one transaction: every row removed is
+    first written into a backup (a .zip of CSV files, with each upload's file, kept in the database: clear_backup_file),
+    and the change record (audit_log) gets one line per upload cleared (the security review of 3 Dec 2026)."""
     from rules import desk
     payload = payload or {}
     with store.get().tx() as c:
@@ -1322,13 +1426,51 @@ def clear(payload, who=""):
             raise common.Refused(404, "That upload is no longer kept: someone has cleared it")
     if not ids:
         return {"uploads": 0, "rows": 0}
+    by_id = {u["id"]: u for u in ups}
+    if payload.get("dry_run"):
+        with store.get().tx() as c:
+            counts = dc.clear_counts(c, ids)
+        return {"dry_run": True, "uploads": len(ids), "rows": sum(counts.values()),
+                "which": [{"id": i, "label": by_id[i]["label"], "rows": counts.get(i, 0)} for i in ids],
+                "note": "Nothing was cleared. Clearing keeps a backup of every row first (an admin downloads it)."}
     try:
         desk.sync(who)          # the desk keeps the figures as they were before the rows go
     except Exception:
         pass
+    import zipfile
+    at = _now()
     with store.get().tx(write=dc.LIST) as c:
+        counts = dc.clear_counts(c, ids)
+        tables, files = dc.clear_backup_tables(c, ids)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for table, cols, rows in tables:
+                df = pd.DataFrame([[(bytes(v).hex() if isinstance(v, (bytes, memoryview)) else v) for v in r] for r in rows], columns=cols)
+                zf.writestr(f"{table}.csv", csv_bytes(df))
+            for fid, fname, data in files:
+                zf.writestr(f"files/{fid} {clean_name(fname) or 'upload.xlsx'}", data)
+        which = [{"id": i, "label": by_id[i]["label"], "filename": by_id[i]["filename"], "rows": counts.get(i, 0),
+                  "uploaded_by": by_id[i]["uploaded_by"], "uploaded_at": by_id[i]["uploaded_at"]} for i in ids]
+        name = f"RightPrice uploads cleared {dt.datetime.now():%Y-%m-%d %H%M%S}.zip"
+        bid = dc.add_clear_backup(c, at, who, name, which, sum(counts.values()), buf.getvalue())
         u, n = dc.clear(c, ids)
-    return {"uploads": u, "rows": n, "cleared_by": who}
+        for w in which:
+            record("calc_upload", w["id"], "cleared", before=dict(w, backup_id=bid), after=None, who=who, c=c)
+    return {"uploads": u, "rows": n, "cleared_by": who, "backup": {"id": bid, "filename": name, "rows": sum(counts.values())}}
+
+
+def clear_backups():
+    """GET /api/calculator/clear/backups: every backup of uploads cleared, newest first (no file)."""
+    with store.get().tx() as c:
+        return {"backups": dc.clear_backups(c)}
+
+
+def clear_backup_file(backup_id):
+    with store.get().tx() as c:
+        got = dc.clear_backup_file(c, int(backup_id))
+    if got is None:
+        raise common.Refused(404, "No such backup")
+    return common.Download(got[1], got[0], "application/zip")
 
 
 # ------------------------------------------------------------------ what-if: a yarn or conversion move
@@ -1417,7 +1559,6 @@ def _workbook(rows):
     """The iFactory blueprint's one workbook: sheets Range (the range table), Cost lines (each row's cost lines, Rs/m and share
     of the should-cost), Quotes (each quote as written and on GP's terms) and Rate card (the mills' rate cards worked back from
     their sheets). A not-reliable row has no cost lines."""
-    buf = io.BytesIO()
     lines, quotes = [], []
     for r in rows:
         nr = r.get("band") == NOT_RELIABLE
@@ -1445,10 +1586,7 @@ def _workbook(rows):
               "Quotes": pd.DataFrame(quotes, columns=["Fabric code", "Mill", "Upload", "Terms as written", "Quote as written Rs/m", "Quote, delivered, ex-GST Rs/m",
                                                       "Ex-mill price, ex-GST Rs/m", "C2FO price (payment terms) Rs/m", "Price basis", "Metres", "Gap Rs/m", "Verdict"]),
               "Rate card": pd.DataFrame([{h: (str(x.get(k)) if k == "at" and x.get(k) is not None else x.get(k)) for k, h in ccols} for x in cards_], columns=[h for _, h in ccols])}
-    with pd.ExcelWriter(buf) as xw:
-        for name, df in sheets.items():
-            df.to_excel(xw, sheet_name=name, index=False)
-    return common.Download(buf.getvalue(), DOWNLOADS["workbook"])
+    return common.Download(excel_bytes(sheets), DOWNLOADS["workbook"])
 
 
 def _range_row(r):
@@ -1485,7 +1623,6 @@ def download(payload):
         rows = [r for r in rows if str(r.get("upload_id")) == str(p["upload_id"])]
     if kind == "workbook":
         return _workbook(rows)
-    buf = io.BytesIO()
     if kind in ("range", "negotiate"):
         pick = rows
         if kind == "negotiate":
@@ -1511,7 +1648,7 @@ def download(payload):
         df = pd.DataFrame([{h: x.get(k) for k, h in cols} for x in w["rows"]], columns=[h for _, h in cols])
         df.insert(0, "Overhead and margin", "stay the same in rupees" if w["keep"] else "scale with the costs (a full re-cost)")
         if p.get("format") == "csv":
-            return common.Download(df.to_csv(index=False).encode("utf-8-sig"), "RightCost_what_if.csv", "text/csv")
+            return common.Download(csv_bytes(df), "RightCost_what_if.csv", "text/csv")
     else:
         d = desk.view()
         cols = [("items_group", "Items group"), ("group_name", "Construction"), ("mill", "Mill"), ("codes_text", "Fabric codes"),
@@ -1519,5 +1656,4 @@ def download(payload):
                 ("metres", "Metres"), ("stake", "Gap Rs (gap x metres)"), ("step", "Step"), ("status", "Status"), ("remarks", "Remarks"),
                 ("agreed_price", "Agreed Rs/m"), ("updated_by", "Last changed by"), ("updated_at", "Last changed")]
         df = pd.DataFrame([{h: x.get(k) for k, h in cols} for x in d["rows"]], columns=[h for _, h in cols])
-    df.to_excel(buf, index=False)
-    return common.Download(buf.getvalue(), DOWNLOADS[kind])
+    return common.Download(excel_bytes({"Sheet1": df}), DOWNLOADS[kind])

@@ -25,6 +25,21 @@ def _calc_book(rows, columns=None):
     return buf.getvalue()
 
 
+def _download_cells(data):
+    """{values: every text cell of an .xlsx, formulas: every cell Excel would run} (openpyxl reads a formula as its text, type f)."""
+    from openpyxl import load_workbook
+    wb = load_workbook(io.BytesIO(data))
+    vals, fx = [], []
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str):
+                    vals.append(cell.value)
+                if cell.data_type == "f":
+                    fx.append(cell.value)
+    return {"values": vals, "formulas": fx}
+
+
 def first(c, check):
     """Part F2 (GP, 3 Dec 2026), on the made-up purchases stage 2 loaded and the freight lanes the brain's checks set: Right cost
     as the Calculator (a quote sheet checked, then kept with its terms; each row costed by the brain, put on GP's terms and
@@ -210,6 +225,19 @@ def first(c, check):
           "row refused", all(x.status_code == 200 for x in (s1, s2, s3)) and bad == [400, 403, 400, 404]
           and {x["what"] for x in lg} >= {"step", "status", "remarks", "added"} and all(x.get("at") for x in lg)
           and any(x["by_whom"] == "gp@example.com" for x in lg), str(bad) + str(lg[:3])[:300])
+    # the security review of 3 Dec 2026: a change sent with the stamp of an older look is refused (409), never silently over
+    # another's remarks; a remark that looks like a formula comes out of every download as text
+    seen = next(x for x in c.get("/api/desk").json()["rows"] if x["id"] == did)
+    mine = c.post("/api/desk/change", json={"id": did, "remarks": "Mill asked for 2 days; sampling", "stamp": seen["stamp"]}, headers=gp_h)
+    stale = c.post("/api/desk/change", json={"id": did, "remarks": "an older look", "stamp": seen["stamp"]}, headers=gp_h)
+    evil = '=HYPERLINK("http://example.com/x","click")'
+    c.post("/api/desk/change", json={"id": did, "remarks": evil}, headers=gp_h)
+    texts_ = _download_cells(c.post("/api/calculator/download", json={"kind": "desk"}).content)
+    check(f"{k} a desk change sent with the stamp the page showed is kept; one sent with an older stamp is refused (409), saying who changed "
+          "the row since; a remark written like a formula (=HYPERLINK(...)) comes out of the desk's Excel as text, never a formula",
+          mine.status_code == 200 and stale.status_code == 409 and "since you opened it" in stale.text and ("'" + evil) in texts_["values"]
+          and not texts_["formulas"], str((mine.status_code, stale.status_code, stale.text[:120], texts_["formulas"][:2])))
+    c.post("/api/desk/change", json={"id": did, "remarks": "Mill asked for 2 days"}, headers=gp_h)
     dr = c.post("/api/desk/draft", json={"id": did, "to": "Ravi Kumar"}).json()
     dt_ = c.post("/api/desk/draft", json={"id": did}).json()
     ds = c.post("/api/desk/draft", json={"id": did, "formal": True}).json()
@@ -252,29 +280,57 @@ def first(c, check):
           and ag2.get("price") == 199.5 and len(prow) == 1 and prow[0]["price"] == 199.5 and any(x["what"] == "price" for x in prow[0]["history"])
           and pdl.content[:2] == b"PK" and "do:agree" in access.FIXED and "do:clear_uploads" in access.FIXED,
           str((off.status_code, not_admin.status_code, twice.status_code, locked.status_code)) + str(prow)[:300])
+    from foundation import audit as f0_audit
+    arec = [(r["action"], r["who"]) for r in f0_audit.rows(limit=50, entity="desk_row", entity_id=str(did))["rows"]]
+    prec = [r["action"] for r in f0_audit.rows(limit=50, entity="plan_row", entity_id=str(prow[0]["id"]) if prow else "x")["rows"]]
+    check(f"{k} the change record (part F0's audit_log) has each desk change, Agreed, opened again and Plan purchases' rows added and changed, "
+          "with who, written in the same transaction", ("agreed", "gp@example.com") in arec and ("opened again", "gp@example.com") in arec
+          and any(a == "changed" for a, _ in arec) and "added" in prec and "changed" in prec, f"{arec} {prec}")
     # a fabric list row from before F2 (no upload): given one at start, once
     m_ = rules_common.get_masters()
     old = fabric_list._list_row(dict(masters.EXAMPLE_ROW, **{"Fabric code": "MUF2OLD1"}), m_, mill=None, problems=[], notes=[], n=0)
     old["Upload"] = "old_sheet.xlsx · 01 Nov 10:00:00"
     with st.tx(write=dc.LIST) as cur:
         st._append(cur, [old], "before F2")
+    g0 = c.get("/api/calculator").json()           # a GET writes nothing (the security review of 3 Dec 2026): not placed yet
+    calculator.migrate()                           # the start's work (calculator_routes.at_start), and after the writes that add rows
+    calculator.migrate()
     v1 = c.get("/api/calculator").json()
     v2 = c.get("/api/calculator").json()
     moved = [x for x in v1["uploads"] if x["kind"] == calculator.MOVED_KIND and x["label"] == old["Upload"]]
     with st.tx() as cur:
         placed_ = dc.rows(cur).get(str(old["Id"]))
-    check(f"{k} a fabric list row from before F2 is given an upload (its file's name, the usual terms) and an Items group, once",
-          len(moved) == 1 and placed_ is not None and placed_["upload_id"] == moved[0]["id"] and placed_["items_group"]
+    check(f"{k} a fabric list row from before F2 is given an upload (its file's name, the usual terms) and an Items group, once, at start "
+          "(never by a page's GET)", not [x for x in g0["uploads"] if x["label"] == old["Upload"]] and len(moved) == 1 and placed_ is not None and placed_["upload_id"] == moved[0]["id"] and placed_["items_group"]
           and len([x for x in v2["uploads"] if x["label"] == old["Upload"]]) == 1, str(moved) + str(placed_))
     # Clear: an admin's only, refused while user roles are off; the desk keeps its rows with the figures last seen
     off_c = c.post("/api/calculator/clear", json={"upload_id": uid}, headers=gp_h)
     os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
     try:
         na_c = c.post("/api/calculator/clear", json={"upload_id": uid}, headers={"X-MS-CLIENT-PRINCIPAL-NAME": "someone@example.com"})
+        dry = c.post("/api/calculator/clear", json={"upload_id": uid, "dry_run": True}, headers=gp_h).json()
+        still = c.get("/api/calculator/uploads/{}/file".format(uid), headers=gp_h).status_code
         cl = c.post("/api/calculator/clear", json={"upload_id": uid}, headers=gp_h).json()
         cl2 = c.post("/api/calculator/clear", json={"upload_id": uid}, headers=gp_h)
+        bks = c.get("/api/calculator/clear/backups", headers=gp_h).json()
+        bk = c.get(f"/api/calculator/clear/backups/{(cl.get('backup') or {}).get('id')}", headers=gp_h)
     finally:
         os.environ.pop("RIGHTPRICE_ADMINS", None)
+    import zipfile
+    from foundation import audit as f0_audit
+    zf = zipfile.ZipFile(io.BytesIO(bk.content)) if bk.status_code == 200 else None
+    names = zf.namelist() if zf else []
+    qcsv = zf.read("quote.csv").decode("utf-8-sig") if zf and "quote.csv" in names else ""
+    rec = f0_audit.rows(limit=20, entity="calc_upload", entity_id=str(uid))["rows"]
+    check(f"{k} Clear (the security review): a dry run says how many uploads and rows would go and removes nothing; clearing keeps a backup "
+          "first (a .zip of CSV files of every row and the upload's file, an admin's to download; refused with roles off) and writes the "
+          "change record (who, what was cleared) in the same transaction",
+          dry.get("dry_run") is True and dry.get("rows") == cl.get("rows") and still == 200 and (cl.get("backup") or {}).get("rows") == cl.get("rows")
+          and bks.get("backups") and bks["backups"][0]["id"] == cl["backup"]["id"] and {"quote.csv", "calc_row.csv", "calc_upload.csv"} <= set(names)
+          and any(n.startswith("files/") for n in names) and held_code in qcsv and c.get("/api/calculator/clear/backups").status_code == 403
+          and any(r["action"] == "cleared" and r["who"] == "gp@example.com" and (r.get("before") or {}).get("rows") == cl.get("rows") for r in rec)
+          and any(r["action"] == "kept" for r in rec),
+          str((dry, cl.get("backup"), names, [(r["action"], r.get("before")) for r in rec]))[:600])
     d = _ready_costs(c, until=lambda d_: not any(r.get("upload_id") == uid for r in d_["rows"]))
     dv2 = c.get("/api/desk").json()
     kept_desk = next((x for x in dv2["rows"] if x["id"] == did), None)
@@ -351,6 +407,12 @@ def v2_assistant(call, web, sql, check, tag, AI):
           and bu2["saved"][0]["lines"].get(first) == 99.5 and by and by[0][0] == AI and "indexes" in ix0 and add.get("recorded_as") == AI
           and rd.get("recorded_as") == AI and mine and len(mine.get("readings") or []) == 1 and cv_m.get("rows") == cv_w.get("rows"),
           str([key, sv, add, rd, by, mine])[:600])
+    rid = (mine.get("readings") or [{}])[0].get("id", 0)
+    rm = call("remove_index_reading", reading_id=rid)
+    left = next((x for x in web("GET", "/api/calculator/indexes").json().get("indexes", []) if x["name"] == "AI check index"), {})
+    who = sql("SELECT removed_by FROM yarn_index_reading WHERE id = %s", (rid,))
+    check(tag + "Part F2 (the security review): remove_index_reading takes a reading typed wrong out, as the route does, recorded as \"AI assistant\"",
+          rm.get("recorded_as") == AI and not left.get("readings") and who and who[0][0] == AI, str([rm, who])[:300])
 
 
 def additions(c, check):

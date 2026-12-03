@@ -33,8 +33,126 @@ def if_inputs(code, rs_kg=0.0, pct=0.0, conv=0.0, small_lot=0.0, small_oh=0.0):
 
 def run(cs, c, check):
     parity(check)
+    production(check)
     small_lot(check)
+    mill_card(check)
     server(cs, c, check)
+    security(cs, c, check)
+
+
+IF_KEY = {20: "IF 20s", 40: "IF 40s", 50: "IF 50s", 60: "IF 60s"}
+
+
+def if_row(code, rid=None, firm=True, **kw):
+    """A Right cost row for iFactory's fabric, as rules/whatif.py reads one (its costing given by if_costed below)."""
+    import engine
+    wa, we, *_ = IF_FABRICS[code]
+    ch = {"Warp yarn": IF_KEY[wa], "Weft yarn": IF_KEY[we], "if": code, "kw": kw}
+    res = engine.compute(if_inputs(code, **kw))
+    q, metres = IF_FABRICS[code][8], IF_FABRICS[code][7]
+    return {"id": rid or code, "code": code, "should": res["total_per_m"], "price": q, "quote_written": q, "ex_mill": q, "freight": 0.0,
+            "freight_set": False, "metres": metres, "choices": ch, "cost_choices": ch, "items_group": "IF-" + code, "supplier": "Mill " + code,
+            "mill": "mill " + code.lower(), "terms": {"freight_included": True}, "trust": {"level": "firm" if firm else "unsure"}, "added": "2026-01-01"}
+
+
+def if_costed(r, m=None, table=None):
+    """whatif.costed for if_row's rows: iFactory's inputs through RightPrice's engine (with the inputs kept, as masters.cost)."""
+    import engine
+    ch = r["cost_choices"]
+    inp = if_inputs(ch["if"], **ch["kw"])
+    return ch, dict(engine.compute(inp), inputs=inp)
+
+
+def production(check):
+    """The calculation review of 3 Dec 2026: the production path itself (rules/whatif.py compute, moves_of, clause,
+    conversion_rows, moved_costing) on iFactory's S-01 ... S-05, its figures matched; the switch off with order-size points
+    against a real re-cost; the red line counting each code once; the Rs a kilo move never taking a rate to zero."""
+    import engine
+    from rules import common, whatif as wi, yarn_claim as yc
+    k = "Part F2 (the calculation review), What-if's production path on iFactory's sample:"
+    today = {v: {"rate": IF_YARN[ne]} for ne, v in IF_KEY.items()}
+    keep_costed = wi.costed
+    wi.costed = if_costed
+    try:
+        rows = [if_row(code) for code in IF_FABRICS]
+        mv = wi.moves_of({"yarn_rs_kg": 20}, today)
+        p5 = wi.compute({"yarn_pct": 5, "claim_pct": 8}, rows, today, m={"_": 1})
+        p20 = wi.compute({"yarn_rs_kg": 20, "claim_pct": 8}, rows, today, m={"_": 1})
+        r5, r20 = {r["code"]: r for r in p5["rows"]}, {r["code"]: r for r in p20["rows"]}
+        wb1 = {"S-01": (4.14, 42307), "S-02": (4.14, 21900), "S-03": (4.14, 18639), "S-04": (3.70, 11831), "S-05": (3.30, 56233)}
+        bad = [(cd, r20[cd]["change"], r20[cd]["extra_on_order"]) for cd, (j, ex) in wb1.items() if abs(r20[cd]["change"] - j) > 0.006 or abs(r20[cd]["extra_on_order"] - ex) > 1]
+        check(f"{k} compute: +5% justifies Rs 3.52 on S-01; + Rs 20 a kilo 4.14, 4.14, 4.14, 3.70, 3.30 with the 8% claim's excess 42,307 ... 56,233; "
+              "the S-01 claim field Rs 12.60 from claim_check; moves_of puts + Rs 20 a kilo on every count",
+              abs(r5["S-01"]["change"] - 3.52) < 0.006 and not bad and r20["S-01"]["claim"] == 12.60
+              and all(abs(today[key]["rate"] * mv[key] / 100 - 20) < 1e-4 for key in today), str(bad))
+        # the index clause through clause() on S-01's What-if row: whole 2.18 at +3.1% (iFactory's), beyond 0.07
+        wrow = [x for x in p5["rows"] if x["code"] == "S-01"]
+        cw = wi.clause({"index": {"base_index": 100, "index_now": 103.1, "band_pct": 3, "mode": "whole"}}, wrow)["rows"][0]
+        cb = wi.clause({"index": {"base_index": 100, "index_now": 103.1, "band_pct": 3, "mode": "beyond"}}, wrow)["rows"][0]
+        s01 = engine.compute(if_inputs("S-01"))
+        check(f"{k} clause: +3.1% at ±3% moves S-01 by Rs 2.18 (the whole move) or yarn x 0.1% x carry (beyond the band, GP's default: Rs 0.07)",
+              abs(cw["change"] - 2.18) < 0.006 and abs(cb["change"] - round(yc.bucket(s01, "Yarn") * 0.001 * 1.0625, 2)) < 0.006 and abs(cb["change"] - 0.07) < 0.006,
+              f"{cw} {cb}")
+        cv = {x["code"]: x for x in wi.conversion_rows(rows, m={"_": 1})}
+        check(f"{k} conversion_rows: S-01 yarn in it Rs 70.36, the mill's conversion Rs 87.14 against the should-cost's 78.27 (+11.3%); a quote with "
+              "freight in and no lane set is marked (incl. freight)", abs(cv["S-01"]["yarn_in"] - 70.36) < 0.006 and abs(cv["S-01"]["conversion"] - 87.14) < 0.006
+              and abs(cv["S-01"]["should_conversion"] - 78.27) < 0.006 and cv["S-01"]["incl_freight"] is True, str(cv.get("S-01")))
+        # conversion: the latest quote of a mill per construction by id; the unsure never marked lowest
+        two = [dict(if_row("S-02"), id="2", items_group="G", mill="mill a", price=150.0, ex_mill=150.0),
+               dict(if_row("S-02"), id="1", items_group="G", mill="mill a", price=120.0, ex_mill=120.0, added="2027-01-01"),
+               dict(if_row("S-02", firm=False), id="3", items_group="G", mill="mill b", price=100.0, ex_mill=100.0),
+               dict(if_row("S-02"), id="4", items_group="G", mill="mill c", price=160.0, ex_mill=160.0)]
+        cr = wi.conversion_rows(two, m={"_": 1})
+        a = [x for x in cr if x["mill"] == two[0]["supplier"] and x["quote"] in (150.0, 120.0)]
+        low = [x for x in cr if x["lowest"]]
+        check(f"{k} conversion_rows takes each mill's latest quote by id (not by the date added), keyed by the mill as normalised; an unsure row "
+              "is shown but never marked lowest", len(cr) == 3 and len(a) == 1 and a[0]["quote"] == 150.0 and len(low) == 1 and low[0]["quote"] == 150.0,
+              str([(x["quote"], x["lowest"], x["firm"]) for x in cr]))
+        # the switch off with the order size slab's points: the engine's real re-cost of the moved case
+        oh = [if_row("S-02", small_oh=0.09)]
+        off = wi.compute({"yarn_pct": 5, "conv_pct": 10, "keep": False}, oh, today, m={"_": 1})["rows"][0]
+        real = engine.compute(if_inputs("S-02", small_oh=0.09, pct=5, conv=10))["total_per_m"] - engine.compute(if_inputs("S-02", small_oh=0.09))["total_per_m"]
+        y_only = engine.compute(if_inputs("S-02", small_oh=0.09, pct=5))
+        o0 = if_costed(oh[0])[1]
+        check(f"{k} switch off with order-size points (9 on conversion): yarn +5% and conversion +10% justify exactly the engine's re-cost "
+              "of the moved case; a yarn move's full factor is (1 + wastage + overhead) x (1 + margin) / (1 - shrinkage), the points not on it",
+              abs(off["justified"] - real) < 1e-3 and abs(yc.justified_delta(yc.bucket(y_only, "Yarn") - yc.bucket(o0, "Yarn"), o0, keep=False)
+                                                           - (y_only["total_per_m"] - o0["total_per_m"])) < 1e-9
+              and abs(yc.full_factor(o0) - 1.10 * 1.08 / 0.96) < 1e-12, f"{off['justified']} {real}")
+        # the red line: each code once (its latest quote), the sure and the unsure apart
+        dup = [if_row("S-01", rid="1"), if_row("S-01", rid="2"), dict(if_row("S-02", firm=False)), dict(if_row("S-03"), id="9", duplicate_of="x")]
+        cl = wi.compute({"yarn_pct": 5, "claim_pct": 8}, dup, today, m={"_": 1})["claim"]
+        check(f"{k} the red line counts each fabric code once (its latest quote; a row repeating another left out), and gives the rupees the "
+              "tool is sure of apart from the unsure", cl["fabrics"] == 2 and cl["fabrics_over_firm"] == 1 and cl["fabrics_over_unsure"] == 1
+              and abs(cl["total"] - cl["total_firm"] - cl["total_unsure"]) <= 1 and "where the tool is sure" in cl["line"] and "latest quote" in cl["line"], str(cl))
+        neg = [dict(if_row("S-01"), cost_choices=dict(if_row("S-01")["cost_choices"]))]
+        cheap = {"if": "S-01", "kw": {"rs_kg": -280}, "Warp yarn": IF_KEY[40], "Weft yarn": IF_KEY[40]}
+        neg[0]["cost_choices"] = cheap
+        try:
+            wi.compute({"yarn_rs_kg": -100}, neg, today, m={"_": 1})
+            refused = None
+        except common.Refused as e:
+            refused = str(e)
+        check(f"{k} a Rs a kilo move that would take a yarn's rate to zero or below is refused, saying so", refused is not None and "zero or below" in refused, str(refused))
+    finally:
+        wi.costed = keep_costed
+    check(f"{k} the index clause's default band rule is GP's (only the part beyond the band)",
+          yc.index_linked(10, 1, 100, 100, 108, 3)["applied"] == yc.index_linked(10, 1, 100, 100, 108, 3, "beyond")["applied"])
+
+
+def mill_card(check):
+    """The calculation review of 3 Dec 2026: a mill sheet's pick upcharge is tested at the card's one rate for its picks."""
+    import mill_sheet
+    k = "Part F2 (the calculation review), the mill's rate card:"
+    row = {"Arvind Ref": "AR-1", "Base Price": 150, "Std EPI": 120, "Actual EPI": 130, "Diff EPI": 10, "EPI Upch": 6.0, "EPI": 130,
+           "Std PPI": 76, "Actual PPI": 80, "Diff PPI": 4, "PPI Upch": 4.0, "PPI": 80, "Price": 160, "Ex mill price": 160}
+    off = mill_sheet.check_sums(row)
+    _, gap = mill_sheet.own_sums(row)
+    ok = dict(row, **{"PPI Upch": 3.6, "Price": 159.6, "Ex mill price": 159.6})
+    hi = dict(row, **{"Std PPI": 88, "Actual PPI": 92, "PPI": 92, "PPI Upch": 4.0})
+    check(f"{k} 130 x 80 written with a Rs 4.00 PPI upcharge (4 picks) is flagged (the card's Rs 0.90 a pick up to 90 picks), its own gap Rs 0.40; "
+          "at Rs 3.60 nothing is flagged; above 90 picks Rs 1.00 a pick is the one rate", any("PPI Upch" in x and "0.90" in x for x in off) and gap == 0.40
+          and not mill_sheet.check_sums(ok) and not [x for x in mill_sheet.check_sums(hi) if "PPI Upch" in x], f"{off} {gap}")
 
 
 def parity(check):
@@ -42,7 +160,7 @@ def parity(check):
     import engine
     from rules import yarn_claim as yc
     k = "Part F2 stage two (iFactory v2), verify.js on RightPrice's engine:"
-    cost = lambda code, **kw: engine.compute(if_inputs(code, **kw))
+    cost = lambda code, **kw: (lambda i: dict(engine.compute(i), inputs=i))(if_inputs(code, **kw))      # (with its inputs, as masters.cost)
     s01 = cost("S-01")
     check(f"{k} S-01 should-cost Rs 148.63 and the line carry 1.0625 (1 / (1 - 4%) x (1 + 2%))", round(s01["total_per_m"], 2) == 148.63
           and abs(yc.carry(s01) - 1.0625) < 1e-9, f"{s01['total_per_m']:.4f} {yc.carry(s01):.6f}")
@@ -139,6 +257,16 @@ def server(cs, c, check):
     from rules import calculator, costing, yarn_claim as yc
     k = "Part F2 stage two, the server:"
     m = cs.rules_common.get_masters()
+    # a quote of a code the brain holds (costed on its order month, as its purchase), so What-if's rows include one
+    from checks import calculator_checks as cc
+    d0 = cs._ready_costs(c)
+    held = sorted(r["code"] for r in d0["rows"] if r["source"] == "Purchase orders" and r["should"] is not None and not r.get("route_note"))
+    if held:
+        hb = cc._calc_book([dict(masters.EXAMPLE_ROW, **{"Fabric code": held[0], "Supplier": cs.made_up.MILLS[1], "Quoted price (Rs/m)": 210,
+                                                         "Order quantity (m)": 2000})])
+        hk = c.post("/api/calculator/check", files={"file": ("held.xlsx", hb)}, data={"mill": cs.made_up.MILLS[1]}).json()
+        hu = c.post("/api/calculator/upload", files={"file": ("held.xlsx", hb)}, data={"mill": cs.made_up.MILLS[1], "sha256": hk.get("sha256") or ""}).json()
+        cs._ready_costs(c, until=lambda d_: any(r.get("upload_id") == hu.get("upload_id") for r in d_["rows"]))
     w = c.post("/api/calculator/whatif", json={"yarn_pct": 5}).json()
     off = c.post("/api/calculator/whatif", json={"yarn_pct": 5, "keep": False}).json()
     rows, roff = w.get("rows") or [], {r["key"]: r for r in off.get("rows") or []}
@@ -147,27 +275,41 @@ def server(cs, c, check):
           and all(r["yarn_kg"] > 0 and r["change"] > 0 and r["change"] <= roff[r["key"]]["change"] + 1e-9 for r in rows), str(rows[:1])[:400])
     # the formula on every live row: the change of the cost lines x the row's own carry (its construction's shrinkage and wastage)
     fl = {f"Fabric list|{r['id']}": r for r in calculator._rows()}
-    from rules import fabric_list
-    sim = fabric_list.moved_masters(m, {"*": 5.0})
-    bad = []
+    from rules import whatif as wi
+    today = calculator._yarn_today()
+    bad, held = [], 0
     for r in rows:
-        ch = fl[r["key"]]["choices"]
-        now, mv = masters.cost(dict(ch), m), masters.cost(dict(ch), sim)
-        if abs(r["justified"] - (mv["base"] - now["base"]) * yc.carry(now)) > 1e-3 or abs(r["carry"] - yc.carry(now)) > 1e-4:
-            bad.append((r["code"], r["justified"], (mv["base"] - now["base"]) * yc.carry(now)))
-    check(f"{k} (property) on every live row the justified rise is the change of its cost lines x its own carry, 1 / (1 - shrinkage) x (1 + process wastage)",
-          not bad, str(bad[:3]))
+        ch, now = wi.costed(fl[r["key"]], m)
+        held += bool(fl[r["key"]].get("cost_month"))
+        mv = wi.moved_costing(now, ch, {"*": 5.0}, today)
+        if abs(r["justified"] - (mv["base"] - now["base"]) * yc.carry(now)) > 1e-3 or abs(r["carry"] - yc.carry(now)) > 1e-4 \
+                or abs(now["total_per_m"] - fl[r["key"]]["should"]) > 0.011:
+            bad.append((r["code"], r["justified"], (mv["base"] - now["base"]) * yc.carry(now), now["total_per_m"], fl[r["key"]]["should"]))
+    check(f"{k} (property) on every live row What-if costs exactly what the should-cost was costed on (a code the brain holds: its choices and "
+          "order month), and the justified rise is the change of its cost lines x its own carry, 1 / (1 - shrinkage) x (1 + process wastage)",
+          not bad and held >= 1, f"held {held} " + str(bad[:3]))
     # one yarn-move rule: the list's yarn move (Home's "If yarn prices move", /api/list) gives What-if's justified rise
     lst = c.post("/api/list", json={"yarn_pct": {"*": 5}}).json()
     by_id = {f"Fabric list|{i['id']}": i for i in lst.get("rows") or []}
     bad = [(r["code"], r["justified"], by_id[r["key"]]["simulated"] - by_id[r["key"]]["should_cost"]) for r in rows
            if r["key"] in by_id and by_id[r["key"]].get("simulated") is not None and abs((by_id[r["key"]]["simulated"] - by_id[r["key"]]["should_cost"]) - r["justified"]) > 0.011]
     ref = costing.yarn_sensitivity(masters.cost(dict(masters.EXAMPLE_ROW), m))
+    held_keys = {kk for kk, x in fl.items() if x.get("cost_month")}
     check(f"{k} one yarn-move rule everywhere: Home's list move and the Ask card's figures (yarn_sensitivity) give What-if's justified rise, "
-          "with the same switch", not bad and ref["keep"] is True and any(r["key"] in by_id for r in rows), str(bad[:3]))
+          "with the same switch; a code the brain holds (costed on its order month) included", not bad and ref["keep"] is True
+          and any(r["key"] in by_id for r in rows) and any(r["key"] in by_id and r["key"] in held_keys for r in rows), str(bad[:3]))
     if not rows:
         return
     rs = c.post("/api/calculator/whatif", json={"yarn_rs_kg": 20}).json()
+    # + Rs 20 a kilo: each row's justified rise is Rs 20 x its yarn kilos a metre (warp and weft) x its carry, to the paisa
+    bad20 = []
+    for r in rs["rows"]:
+        _, now = wi.costed(fl[r["key"]], m)
+        want = 20 * (now["warp_kg"] + now["weft_kg"]) * yc.carry(now)
+        if abs(r["change"] - round(want, 2)) > 0.011:
+            bad20.append((r["code"], r["change"], round(want, 2)))
+    check(f"{k} + Rs 20 a kilo on every count: each row's justified rise is Rs 20 x its warp and weft kilos a metre x its carry",
+          rs["rows"] and not bad20, str(bad20[:3]))
     claim = c.post("/api/calculator/whatif", json={"yarn_pct": 5, "claim_pct": 8}).json()
     cr = [r for r in claim["rows"] if r.get("extra") is not None]
     tot = round(sum(r["extra_on_order"] or 0 for r in cr if r["extra"] > 0))
@@ -248,6 +390,95 @@ def server(cs, c, check):
           and all(sum(1 for x in xs if x["lowest"]) == (1 if len(xs) > 1 else 0) or len({x["conversion"] for x in xs}) < len(xs) for xs in groups.values())
           and all(isinstance(x["incl_freight"], bool) for x in cv["rows"]), str(cv["rows"][:2])[:400])
     quote_terms(cs, c, check)
+
+
+def security(cs, c, check):
+    """The security review of 3 Dec 2026: downloads written as text, a quote sheet that opens up too far refused, readings and
+    break-ups only real numbers (a reading removable, audited), file names that never break a download, GETs that write nothing."""
+    import zipfile
+    from checks import calculator_checks as cc
+    from rules import calculator, common
+    k = "Part F2 (the security review):"
+    gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+    evil = '=HYPERLINK("http://example.com/x","click")'
+    import masters
+    base = dict(masters.EXAMPLE_ROW, **{"Supplier": cs.made_up.MILLS[0]})
+    import pandas as pd
+    bb = io.BytesIO()           # (written as text: a mill's sheet whose description cell holds the text "=HYPERLINK(...)")
+    with pd.ExcelWriter(bb, engine="xlsxwriter", engine_kwargs={"options": {"strings_to_formulas": False}}) as xw:
+        pd.DataFrame([dict(base, **{"Fabric code": "MUF2INJ1", "Description": evil, "Quoted price (Rs/m)": 170, "Order quantity (m)": 1000})]).to_excel(xw, index=False)
+    book = bb.getvalue()
+    name = "Mill \"quotes\"\r\n ரூ.xlsx"
+    ck = c.post("/api/calculator/check", files={"file": ("inj.xlsx", book)}, data={"mill": cs.made_up.MILLS[0]}).json()
+    up = c.post("/api/calculator/upload", files={"file": (name, book)}, data={"mill": cs.made_up.MILLS[0], "sha256": ck["sha256"]}).json()
+    cs._ready_costs(c, until=lambda d_: any(r.get("upload_id") == up.get("upload_id") for r in d_["rows"]))
+    got = {}
+    for kind in ("range", "workbook"):
+        got[kind] = cc._download_cells(c.post("/api/calculator/download", json={"kind": kind}).content)
+    wcsv = calculator.csv_bytes(__import__("pandas").DataFrame([{"Fabric code": evil, "Mill": "+SUM(1)", "n": -5}])).decode("utf-8-sig")
+    plan_x = cc._download_cells(calculator.excel_bytes({"Sheet1": __import__("pandas").DataFrame([{"Mill": "@cmd", "Rs": 1.0}])}))
+    check(f"{k} a text written like a formula (=HYPERLINK(...), +, -, @) comes out of every F2 download as text: the range, the workbook, the "
+          "what-if CSV, Plan purchases (no cell Excel would run; numbers as numbers)",
+          all(("'" + evil) in got[x]["values"] and not got[x]["formulas"] for x in got) and ("'" + evil) in wcsv and "'+SUM(1)" in wcsv
+          and ",-5" in wcsv and "'@cmd" in plan_x["values"] and not plan_x["formulas"], str({x: (got[x]["formulas"][:2], [v for v in got[x]["values"] if "HYPERLINK" in v][:2]) for x in got})[:400] + str(up)[:300])
+    # a file name with quotes, a return and Tamil letters: kept clean, and given back with a header that never breaks
+    with __import__("store").get().tx() as cur:
+        fn = cur.one("SELECT filename FROM calc_upload WHERE id = %s", (up.get("upload_id"),))[0]
+    dl = c.get(f"/api/calculator/uploads/{up.get('upload_id')}/file")
+    cd = dl.headers.get("content-disposition", "")
+    check(f"{k} a file name with quotes, a line break or Tamil letters is kept clean and given back (Content-Disposition with an ASCII name "
+          "and the UTF-8 name, RFC 5987), never a server error", dl.status_code == 200 and '"' not in fn and "\n" not in fn and "ரூ" in fn
+          and "filename*=UTF-8''" in cd and cd.encode("latin-1", "strict") is not None, f"{fn!r} {cd!r} {dl.status_code}")
+    # a quote sheet that opens up to far more than it is (a zip bomb): refused before it is read, plainly; the assistant's path too
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("[Content_Types].xml", "<Types/>")
+        zf.writestr("xl/worksheets/sheet1.xml", b"\0" * (80 * 1024 * 1024))
+    bomb = buf.getvalue()
+    r1 = c.post("/api/calculator/check", files={"file": ("bomb.xlsx", bomb)})
+    try:
+        calculator.read_book("bomb.xlsx", bomb, cs.rules_common.get_masters())
+        mcp_way = None
+    except common.Refused as e:
+        mcp_way = e
+    check(f"{k} a quote sheet of {len(bomb) // 1024} KB that opens up to 80 MB (a zip bomb) is refused before it is read, in plain words; the "
+          "assistant's upload (the same reader) too", r1.status_code == 413 and "opens up to far more" in r1.text and mcp_way is not None
+          and "Check the file" not in r1.text, f"{r1.status_code} {r1.text[:200]}")
+    # readings and break-ups: only real numbers; a reading typed wrong removed (who edits rates), in the change record
+    nm = "Made-up index for the review"
+    ix = c.post("/api/calculator/indexes", json={"name": nm, "kind": "published"}).json()
+    iid = next(x["id"] for x in ix["indexes"] if x["name"] == nm)
+    bad_vals = [c.post("/api/calculator/indexes/reading", json={"index_id": iid, "on_date": "2026-11-01", "value": v}).status_code
+                for v in ("NaN", "inf", "-Infinity", 0, -3)]
+    ok_r = c.post("/api/calculator/indexes/reading", json={"index_id": iid, "on_date": "2026-11-01", "value": 101.5}, headers=gp_h).json()
+    rid = next(x["readings"][0]["id"] for x in ok_r["indexes"] if x["id"] == iid)
+    key = next(r["key"] for r in c.post("/api/calculator/whatif", json={}).json()["rows"])
+    line = c.get("/api/calculator/breakup", params={"key": key}).json()["lines"][0]["name"]
+    bad_bu = [c.post("/api/calculator/breakup", json={"key": key, "lines": {line: v}}).status_code for v in ("nan", "Infinity", -1)]
+    rm = c.post("/api/calculator/indexes/reading/remove", json={"id": rid}, headers=gp_h)
+    rm2 = c.post("/api/calculator/indexes/reading/remove", json={"id": rid}, headers=gp_h)
+    after = next(x for x in c.get("/api/calculator/indexes").json()["indexes"] if x["id"] == iid)
+    from foundation import audit as f0_audit
+    rrec = [r for r in f0_audit.rows(limit=50, entity="yarn_index_reading")["rows"] if r["action"] == "remove reading"]
+    import mcp_calculator
+    src = open(mcp_calculator.__file__, encoding="utf8").read()
+    check(f"{k} an index reading is a real number above zero and a break-up line a real number, zero or more (NaN, infinity refused: one kept "
+          "would break every later page); a reading typed wrong is removed (who edits rates; the assistant's tool too), in the change record "
+          "with what it was; the pages still answer", bad_vals == [400] * 5 and bad_bu == [400] * 3 and rm.status_code == 200 and rm2.status_code == 404
+          and not after["readings"] and rrec and (rrec[0].get("before") or {}).get("value") == 101.5 and rrec[0]["who"] == "gp@example.com"
+          and 'mirrors="POST /api/calculator/indexes/reading/remove"' in src and c.get("/api/calculator/indexes").status_code == 200
+          and c.post("/api/calculator/whatif", json={}).status_code == 200, str((bad_vals, bad_bu, rm.status_code, rm2.status_code, rrec[:1]))[:400])
+    # GETs write nothing: the desk and the Calculator's pages leave every table's version as it was
+    st = __import__("store").get()
+    before = {kind: st.version(kind) for kind in ("list", "desk")}
+    with st.tx() as cur:
+        n0 = cur.one("SELECT COUNT(*) FROM nego_desk_change")[0]
+    for path in ("/api/desk", "/api/calculator", "/api/plan", "/api/calculator/conversion", "/api/costs"):
+        c.get(path)
+    with st.tx() as cur:
+        n1 = cur.one("SELECT COUNT(*) FROM nego_desk_change")[0]
+    check(f"{k} the pages' GETs (the desk, the Calculator, Plan purchases, Mills, Right cost) write nothing", n0 == n1
+          and before == {kind: st.version(kind) for kind in ("list", "desk")}, f"{n0} {n1} {before}")
 
 
 def quote_terms(cs, c, check):

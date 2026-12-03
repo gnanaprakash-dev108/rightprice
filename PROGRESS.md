@@ -36,6 +36,17 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   logs, the golden costing set, the lint job, and the decisions in [docs/adr/](docs/adr/README.md). Details:
   [BE-Platform](docs/blocks/BE-Platform.md), [DB-Platform](docs/blocks/DB-Platform.md).
 - **Part F2 stage two (iFactory v2, GP 3 Dec 2026)**, on the same branch: What-if as iFactory's steps 1-5 (the switch "Overhead and margin stay the same in rupees" on by default, one yarn-move rule everywhere, the claim and its red line, the index-linked clause with reference indexes: only the part beyond the band by default), a fabric's mill break-up, Mills' conversion by construction, a quote's own terms (Rs/kg, GST, freight), the import check before saving, the small-lot upcharge on conversion only. See [BE-Calculator](docs/blocks/BE-Calculator.md#part-f2-stage-two-ifactory-v2-gps-order-of-3-dec-2026-and-the-gap-study).
+- **Part F2, PR 61's reviews (3 Dec 2026)**: the security review (every F2 download writes text as text, never a formula;
+  a quote sheet that opens up past 60 MB or packs a part over 100x is refused before it is read, read once, and Check the
+  file is rate-limited as an upload; Clear has a dry run, keeps a backup of every row (calc_clear_backup) and writes the
+  change record in the same transaction, as do uploads kept, desk changes, Agreed and Plan purchases; index readings and
+  break-ups take only real numbers, and a reading typed wrong can be removed; download names are RFC 5987; GETs write
+  nothing; a desk change carries the row's stamp; Agreed reads its figures under the desk's lock) and the calculation review
+  (the red line counts each code's latest quote once, sure and unsure apart; the switch off is the engine's real re-cost;
+  What-if and Mills cost exactly what the should-cost was costed on, the brain's choices and order month for a held code;
+  the mill card's pick rate by the row's picks; Mills by id and the normalised mill, the unsure never "lowest").
+  **Follow-up (not F2)**: the purchase-year upload reader needs its own zip guard, ratio only (no total cap: a year's
+  file can open up past 60 MB).
 - **Part F2, the Calculator** (branch `claude/sleepy-dirac-dknzrp-f2`, not merged): Right cost becomes the bulk-upload
   calculator (Bulk upload and the saved fabric list retired into it, their rows moved in once): Upload quotes checked row
   by row then kept with their terms (delivered, freight in, GST out; any mill layout mapped and remembered per mill), costed

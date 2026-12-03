@@ -237,7 +237,7 @@ function calcWhatif() {
   const claim = h("input", { type: "number", step: "0.1", min: "0", max: "50", inputmode: "decimal", value: w.claim, placeholder: "e.g. 8", "aria-label": "The mill asks, per cent", style: "width:110px" });
   claim.addEventListener("change", () => { w.claim = claim.value; calcRunWhatif(); });
   const red = res && res.claim ? h("p", { class: "calc-claimline" + (res.claim.fabrics_over ? " red" : "") }, res.claim.line + (res.claim.fabrics_over ? " (at their order quantities)." : ".")) : null;
-  const s2 = step(2, "What is the mill asking for? (optional)", h("label", { class: "calc-f" }, h("span", { class: "cl" }, "A flat % on its price"), claim),
+  const s2 = step(2, "What is the mill asking for? (optional)", h("label", { class: "calc-f", title: "A % of the mill's own quoted price, as it wrote it (iFactory's way); a price written a kilo is put a metre first" }, h("span", { class: "cl" }, "A flat % on its price"), claim),
     h("p", { class: "muted" }, "The table then shows how much of it the yarn change does not justify, a metre and on the order."), red);
   // step 3: the result for every fabric
   const hasClaim = !!(res && res.claim_pct);

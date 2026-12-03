@@ -14,7 +14,8 @@ async function deskLoad() {
 }
 const jsonBody = b => ({ headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
 async function deskChange(row, field, value) {
-  try { await calcJSON("/api/desk/change", { method: "POST", ...jsonBody({ id: row.id, [field]: value }) }); toast(`${row.items_group}, ${row.mill}: ${field === "remarks" ? "remarks saved" : field + " " + value}`); }
+  // part F2 (the security review of 3 Dec 2026): the row's stamp as shown, so a change made by someone since is said, not overwritten
+  try { const got = await calcJSON("/api/desk/change", { method: "POST", ...jsonBody({ id: row.id, [field]: value, stamp: row.stamp }) }); if (got && got.row) row.stamp = got.row.stamp; toast(`${row.items_group}, ${row.mill}: ${field === "remarks" ? "remarks saved" : field + " " + value}`); }
   catch (e) { toast(e.message, false); }
   deskLoad();
 }

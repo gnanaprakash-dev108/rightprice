@@ -14,7 +14,6 @@ is never a figure here or in a draft: that code is named apart, with no number.
 The drafts (an e-mail and a short WhatsApp) are in GP's voice: the ask first, short, "Plz", "Kindly", "will validate
 internally", a time for the answer, a table only for the figures; e-mails end "Regards, Gnanaprakash M"; nothing is sent."""
 import datetime as dt
-import io
 import json
 import threading
 
@@ -179,16 +178,9 @@ def migrate_tracker(who="moved in at start (part F2)"):
 def view():
     """GET /api/desk: every desk row, with its figures (now, or as last seen after Clear), its step, status, remarks, who
     changed it last, and how many changes its history holds; the rows with the most rupees above should-cost first."""
-    from rules import calculator
-    calculator.migrate()
+    # (only reads: the rows are made by the writes that bring them, accept / add_one / migrate at start, never by a GET;
+    # the security review of 3 Dec 2026)
     live = _live()
-    with store.get().tx() as c:
-        rows = dc.desk(c)
-    if set(live) - {(d["items_group"], d["mill_key"]) for d in rows}:
-        try:                # a group and mill with no row yet (rows are made as uploads come in; this is a fallback): looking
-            sync()          # writes nothing otherwise
-        except Exception:
-            pass
     with store.get().tx() as c:
         rows = dc.desk(c)
         changes = dc.desk_changes(c)
@@ -205,7 +197,7 @@ def view():
         out.append({"id": d["id"], "items_group": d["items_group"], "group_name": (names.get(d["items_group"]) or {}).get("name"),
                     "mill_key": d["mill_key"], "mill": d["mill"], "step": d["step"], "status": d["status"], "remarks": d["remarks"],
                     "agreed_price": d["agreed_price"], "updated_at": d["updated_at"], "updated_by": d["updated_by"],
-                    "created_at": d["created_at"], "changes": count.get(d["id"], 0), "live": now,
+                    "created_at": d["created_at"], "changes": count.get(d["id"], 0), "live": now, "stamp": stamp(d),
                     "codes": f.get("codes") or [], "codes_text": ", ".join(str(c["code"]) for c in f.get("codes") or []),
                     "quote": f.get("quote"), "should_delivered": f.get("should_delivered"), "gap": f.get("gap"), "metres": f.get("metres"),
                     "stake": f.get("stake"), "not_reliable": f.get("not_reliable") or [], "freight_not_set": f.get("freight_not_set") or [],
@@ -225,10 +217,22 @@ def _row(c, desk_id):
     return d
 
 
+def stamp(d):
+    """A desk row's fingerprint as it was seen (its step, status, remarks, agreed price and last change): a change sent with
+    the stamp of an older look is refused, so one person's remarks never silently overwrite another's."""
+    import hashlib
+    return hashlib.sha256(json.dumps([d.get(k) for k in ("step", "status", "remarks", "agreed_price", "updated_at", "updated_by")],
+                                     default=str).encode()).hexdigest()[:16]
+
+
+STALE = "{by} changed this row at {at} since you opened it: reload to see their change, then make yours. Nothing was changed."
+
+
 def change(payload, who=""):
-    """POST /api/desk/change {id, step?, status?, remarks?}: a step, a status (Open or Negotiation completed) or the remarks,
-    each change kept with who and when. Agreed is an admin's (desk_agree); an agreed row's step and status stay until an
-    admin opens it again (agree with undo)."""
+    """POST /api/desk/change {id, step?, status?, remarks?, stamp?}: a step, a status (Open or Negotiation completed) or the
+    remarks, each change kept with who and when (and in the change record). Agreed is an admin's (desk_agree); an agreed
+    row's step and status stay until an admin opens it again (agree with undo). stamp: the row's stamp as the page showed it;
+    refused (409) when the row changed since."""
     p = payload or {}
     fields = {}
     if "step" in p and p["step"] is not None:
@@ -251,6 +255,8 @@ def change(payload, who=""):
     at = _now()
     with store.get().tx(write=dc.KIND) as c:
         d = _row(c, p.get("id"))
+        if p.get("stamp") and p["stamp"] != stamp(d):
+            raise common.Refused(409, STALE.format(by=d.get("updated_by") or "Someone", at=d.get("updated_at") or "a moment ago"))
         if d["status"] == AGREED and ("step" in fields or "status" in fields):
             raise common.Refused(409, "This row is Agreed: an admin opens it again before its step or status changes")
         moved = {k: v for k, v in fields.items() if d.get(k) != v}
@@ -259,12 +265,18 @@ def change(payload, who=""):
         dc.set_desk(c, d["id"], moved, who, at)
         for k, v in moved.items():
             dc.add_desk_change(c, d["id"], k, d.get(k), v, who, at)
+        _record("desk_row", d["id"], "changed", {k: d.get(k) for k in moved}, moved, who, c)
         d = dc.desk_row(c, d["id"])
     return {"changed": len(moved), "row": _public(d)}
 
 
 def _public(d):
-    return {k: d[k] for k in ("id", "items_group", "mill", "step", "status", "remarks", "agreed_price", "updated_at", "updated_by")}
+    return dict({k: d[k] for k in ("id", "items_group", "mill", "step", "status", "remarks", "agreed_price", "updated_at", "updated_by")}, stamp=stamp(d))
+
+
+def _record(entity, eid, action, before, after, who, c):
+    from rules import calculator
+    calculator.record(entity, eid, action, before=before, after=after, who=who, c=c)
 
 
 def agree(payload, who=""):
@@ -280,8 +292,8 @@ def agree(payload, who=""):
                 raise common.Refused(409, "This row is not Agreed")
             dc.set_desk(c, d["id"], {"status": "Negotiation completed"}, who, at)
             dc.add_desk_change(c, d["id"], "status", AGREED, "Negotiation completed (opened again by an admin)", who, at)
+            _record("desk_row", d["id"], "opened again", {"status": AGREED}, {"status": "Negotiation completed"}, who, c)
         return {"agreed": False, "id": d["id"]}
-    live = _live()
     price = p.get("price")
     if price not in (None, ""):
         try:
@@ -292,38 +304,43 @@ def agree(payload, who=""):
             raise common.Refused(400, "The agreed price is Rs a metre, between Rs 1 and Rs 50,000")
     else:
         price = None
-    with store.get().tx(write=dc.KIND) as c:
-        d = _row(c, p.get("id"))
-        if d["status"] == AGREED:
-            raise common.Refused(409, "This row is Agreed already")
-        f = live.get((d["items_group"], d["mill_key"])) or d["facts"] or {}
-        codes = [x for x in f.get("codes") or [] if x.get("code") and x["code"] != "(no code)"]
-        if not codes:
-            raise common.Refused(400, "This row has no fabric code to plan a purchase of")
-        old = {"status": d["status"], "step": d["step"], "agreed_price": d["agreed_price"]}
-        dc.set_desk(c, d["id"], {"status": AGREED, "step": "Confirm", "agreed_price": price}, who, at)
-        for k, v in (("status", AGREED), ("step", "Confirm"), ("agreed_price", price)):
-            if old[k] != v:
-                dc.add_desk_change(c, d["id"], k, old[k], v, who, at)
-        planned = []
-        for x in codes:
-            each = price if price is not None else x.get("quote")
-            r = {"fabric_code": str(x["code"]), "mill_key": d["mill_key"], "mill": d["mill"], "items_group": d["items_group"],
-                 "price": each, "metres": x.get("metres"), "desk_id": d["id"]}
-            have = dc.plan_row(c, r["fabric_code"], r["mill_key"])
-            if have is None:
-                pid = dc.add_plan(c, r, who, at)
-                dc.add_plan_change(c, pid, "added", "", f"agreed on the Negotiation desk ({d['items_group']}, {d['mill']}) at "
-                                   + (rs(each) if each is not None else "no price"), who, at)
-            else:
-                pid = have["id"]
-                moved = {k: r[k] for k in ("price", "metres", "items_group", "mill", "desk_id") if have.get(k) != r[k]}
-                if moved:
-                    dc.set_plan(c, pid, moved, who, at)
-                    for k, v in moved.items():
-                        dc.add_plan_change(c, pid, k, have.get(k), v, who, at)
-            planned.append(r["fabric_code"])
-    return {"agreed": True, "id": d["id"], "planned": planned, "price": price}
+    with _sync_lock:         # the figures read under the desk's lock: no sync between them and the write
+        live = _live()
+        with store.get().tx(write=dc.KIND) as c:
+            d = _row(c, p.get("id"))
+            if d["status"] == AGREED:
+                raise common.Refused(409, "This row is Agreed already")
+            f = live.get((d["items_group"], d["mill_key"])) or d["facts"] or {}
+            codes = [x for x in f.get("codes") or [] if x.get("code") and x["code"] != "(no code)"]
+            if not codes:
+                raise common.Refused(400, "This row has no fabric code to plan a purchase of")
+            old = {"status": d["status"], "step": d["step"], "agreed_price": d["agreed_price"]}
+            dc.set_desk(c, d["id"], {"status": AGREED, "step": "Confirm", "agreed_price": price}, who, at)
+            for k, v in (("status", AGREED), ("step", "Confirm"), ("agreed_price", price)):
+                if old[k] != v:
+                    dc.add_desk_change(c, d["id"], k, old[k], v, who, at)
+            _record("desk_row", d["id"], "agreed", old, {"status": AGREED, "step": "Confirm", "agreed_price": price}, who, c)
+            planned = []
+            for x in codes:
+                each = price if price is not None else x.get("quote")
+                r = {"fabric_code": str(x["code"]), "mill_key": d["mill_key"], "mill": d["mill"], "items_group": d["items_group"],
+                     "price": each, "metres": x.get("metres"), "desk_id": d["id"]}
+                have = dc.plan_row(c, r["fabric_code"], r["mill_key"])
+                if have is None:
+                    pid = dc.add_plan(c, r, who, at)
+                    dc.add_plan_change(c, pid, "added", "", f"agreed on the Negotiation desk ({d['items_group']}, {d['mill']}) at "
+                                       + (rs(each) if each is not None else "no price"), who, at)
+                    _record("plan_row", pid, "added", None, r, who, c)
+                else:
+                    pid = have["id"]
+                    moved = {k: r[k] for k in ("price", "metres", "items_group", "mill", "desk_id") if have.get(k) != r[k]}
+                    if moved:
+                        dc.set_plan(c, pid, moved, who, at)
+                        for k, v in moved.items():
+                            dc.add_plan_change(c, pid, k, have.get(k), v, who, at)
+                        _record("plan_row", pid, "changed", {k: have.get(k) for k in moved}, moved, who, c)
+                planned.append(r["fabric_code"])
+        return {"agreed": True, "id": d["id"], "planned": planned, "price": price}
 
 
 def log(desk_id=None):
@@ -419,6 +436,5 @@ def plan_download():
             ("metres", "Metres"), ("value", "Value Rs"), ("added_by", "Agreed by"), ("added_at", "Agreed on"), ("updated_by", "Last changed by"),
             ("updated_at", "Last changed")]
     df = pd.DataFrame([{h: r.get(k) for k, h in cols} for r in v["rows"]], columns=[h for _, h in cols])
-    buf = io.BytesIO()
-    df.to_excel(buf, index=False)
-    return common.Download(buf.getvalue(), "RightPrice_plan_purchases.xlsx")
+    from rules import calculator
+    return common.Download(calculator.excel_bytes({"Sheet1": df}), "RightPrice_plan_purchases.xlsx")

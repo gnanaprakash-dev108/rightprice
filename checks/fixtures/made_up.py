@@ -176,8 +176,9 @@ def po_xlsx(rows=None):
 MILL_SHEET_MILL = "Arvind"          # the column "Arvind Ref" names the mill (mill_sheet.terms_for), as on GP's sheet
 
 
-def _ms_row(code, warp, epi, ppi, std_epi, std_ppi, base, per_end=0.6, per_pick=0.9, price=None, qty=3000, small=0.0, disc=0.0,
+def _ms_row(code, warp, epi, ppi, std_epi, std_ppi, base, per_end=0.6, per_pick=None, price=None, qty=3000, small=0.0, disc=0.0,
             status="", quality="", comment="", weft="40", width=58):
+    per_pick = (1.0 if ppi > 90 else 0.9) if per_pick is None else per_pick       # the card: Rs 0.90 a pick up to 90 picks, Rs 1.00 above
     d_e, d_p = epi - std_epi, ppi - std_ppi
     e_u, p_u = round(d_e * per_end, 2), round(d_p * per_pick, 2)
     built = round(base + e_u + p_u, 2)

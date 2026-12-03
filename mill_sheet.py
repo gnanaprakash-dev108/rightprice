@@ -253,6 +253,14 @@ def to_inputs(row, m):
     return sel, problems, notes
 
 
+def pick_rate(row, t):
+    """The card's rate a pick for this row: Rs pick up to 90 picks (Actual PPI), Rs pick90 above (the calculation review of
+    3 Dec 2026: only that rate is tested, never whichever is nearer)."""
+    ppi = _num(row.get("Actual PPI"))
+    ppi = ppi if ppi is not None else _num(row.get("PPI"))
+    return t["pick90"] if ppi is not None and ppi > 90 else t["pick"]
+
+
 def check_sums(row, m=None):
     """Does the mill's own arithmetic add up? Returns a list of what does not (empty = it does).
     The per-end and per-pick checks need the mill's figures; a row from a mill the table does not
@@ -272,9 +280,9 @@ def check_sums(row, m=None):
     if t and n("Diff EPI") is not None and n("EPI Upch") is not None and abs(n("Diff EPI") * t["end"] - n("EPI Upch")) > 0.011:
         off.append(f"EPI Upch {n('EPI Upch'):g} is not {n('Diff EPI'):g} ends x Rs {t['end']:.2f} = {n('Diff EPI') * t['end']:.2f}")
     if t and n("Diff PPI") is not None and n("PPI Upch") is not None:
-        ok = [n("Diff PPI") * r for r in (t["pick"], t["pick90"])]
-        if all(abs(v - n("PPI Upch")) > 0.011 for v in ok):
-            off.append(f"PPI Upch {n('PPI Upch'):g} is not {n('Diff PPI'):g} picks x Rs {t['pick']:.2f} = {ok[0]:.2f}")
+        rate = pick_rate(row, t)
+        if abs(n("Diff PPI") * rate - n("PPI Upch")) > 0.011:
+            off.append(f"PPI Upch {n('PPI Upch'):g} is not {n('Diff PPI'):g} picks x Rs {rate:.2f} = {n('Diff PPI') * rate:.2f}")
     build = z("Base Price") + z("EPI Upch") + z("PPI Upch") + z("Finish Upch") + z("Dobby Upch") \
         + z("Upcharge/Print/Mcount") + z("Double beam")
     if abs(build - n("Price")) > 0.011:
@@ -304,8 +312,8 @@ def own_sums(row, m=None):
     epi_u = z("EPI Upch") if d_epi is None or t is None else d_epi * t["end"]
     if d_ppi is None or t is None:
         ppi_u = z("PPI Upch")
-    else:       # the card charges Rs 1.00 a pick above 90 picks; take whichever rate the sheet is nearer to
-        ppi_u = min((d_ppi * r for r in (t["pick"], t["pick90"])), key=lambda v: abs(v - z("PPI Upch")))
+    else:       # the card's rate for this row's picks: up to 90, or above (pick_rate)
+        ppi_u = d_ppi * pick_rate(row, t)
     price = z("Base Price") + epi_u + ppi_u + z("Finish Upch") + z("Dobby Upch") + z("Upcharge/Print/Mcount") + z("Double beam")
     price += z("Upcharge for less qnty") - z("Discoun>2000 mts")
     price = round(price, 2)
@@ -353,8 +361,10 @@ def implied_card(row):
     d_e = n("Diff EPI") if n("Diff EPI") is not None else (n("Actual EPI") - n("Std EPI") if n("Actual EPI") is not None and n("Std EPI") is not None else None)
     d_p = n("Diff PPI") if n("Diff PPI") is not None else (n("Actual PPI") - n("Std PPI") if n("Actual PPI") is not None and n("Std PPI") is not None else None)
     rate = lambda d, u: round(u / d, 2) if d and u is not None and abs(d) > 0.01 else None
-    return {"base": n("Base Price"), "std_epi": n("Std EPI"), "std_ppi": n("Std PPI"),
-            "per_end": rate(d_e, n("EPI Upch")), "per_pick": rate(d_p, n("PPI Upch"))}
+    ppi = n("Actual PPI") if n("Actual PPI") is not None else n("PPI")
+    above = ppi is not None and ppi > 90          # a row above 90 picks is priced at the card's other rate a pick (pick_rate)
+    return {"base": n("Base Price"), "std_epi": n("Std EPI"), "std_ppi": n("Std PPI"), "per_end": rate(d_e, n("EPI Upch")),
+            "per_pick": None if above else rate(d_p, n("PPI Upch")), "per_pick90": rate(d_p, n("PPI Upch")) if above else None}
 
 
 def sheet_card(cards):
