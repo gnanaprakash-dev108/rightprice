@@ -806,6 +806,9 @@ class SqlStore:
                 self._put_setting(c, name, v, at, who)
                 c.run("INSERT INTO app_setting_change (name, old_value, new_value, at, by_whom) VALUES (%s, %s, %s, %s, %s)",
                       (name, None if old is None else json.dumps(old["value"]), json.dumps(v), at, who or ""))
+                import data_foundation      # part F0: the one record of admin changes, kept with the change
+                data_foundation.add_audit(c, at, who, "setting", name, "back to its default" if v is None else "changed",
+                                          None if old is None else old["value"], v)
                 done.append(name)
             return done
 

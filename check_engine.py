@@ -209,6 +209,11 @@ def main():
     print("Bad value rejected", "OK" if good else "MISMATCH", "-", bad["Error"].iloc[0])
     ok &= rate_card_checks(m)
     ok &= dated_checks(m)
+    # part F0: the golden costing set (checks/golden_costing.py): no figure moves more than 0.5% unless its file says why
+    import sys as _sys, os as _os
+    _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "checks"))
+    import golden_costing
+    ok &= golden_costing.run()
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 

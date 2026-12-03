@@ -230,6 +230,13 @@ def server(cs, c, check):
           "lines given only; a line not of this fabric, or none given, refused", sv["saved"] and sv["saved"][0]["by_whom"] and sv["saved"][0]["at"]
           and sv["gap"]["given"] == 1 and abs(gl["gap"] - (round(first_line["should"] + 1, 2) - first_line["should"])) < 1e-9
           and abs(sv["gap"]["should_total"] - first_line["should"]) < 1e-9 and wrong.status_code == 400 and empty.status_code == 400, str(sv["gap"])[:300])
+    # part F0's change record: the break-up and the indexes and readings kept above are in it too, with who
+    from foundation import audit as f0_audit
+    rec = f0_audit.rows(limit=50, entity="mill_breakup", entity_id=key)
+    rec_ix = f0_audit.rows(limit=50, entity="yarn_index")["rows"]
+    check(f"{k} each break-up, reference index and reading kept is in the change record (part F0's audit_log), with who and what it became",
+          rec["rows"] and rec["rows"][0]["action"] == "save break-up" and rec["rows"][0]["who"] == "gp@example.com" and rec_ix
+          and any(e["entity"] == "mill_breakup" and "break-up" in e["label"] for e in rec["entities"]), str(rec["rows"][:1])[:300])
     # Mills: the conversion price by construction
     cv = c.get("/api/calculator/conversion").json()
     groups = {}

@@ -30,6 +30,11 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   (the 1,696 pilot rows and GP's files retired from the repository); group numbers F0001; Purchases' Supplier tab; only the
   series 331/M33 bulk, 321/M70 sample, 930 return to supplier kept (the others deleted by an admin after a dry run and an
   Excel backup); freight rates by lane; Samples vs bulk. Details: [BE-Purchases](docs/blocks/BE-Purchases.md).
+- **Part F0, the foundation** (branch `claude/sleepy-dirac-dknzrp-f0`, not merged): database rules (db/030, added NOT
+  VALID and checked in the background; every one held on the seed), the change record, the error log (Settings and account
+  > Error log; the assistant's `recent_errors`), feature switches, deep health, security headers and limits, JSON request
+  logs, the golden costing set, the lint job, and the decisions in [docs/adr/](docs/adr/README.md). Details:
+  [BE-Platform](docs/blocks/BE-Platform.md), [DB-Platform](docs/blocks/DB-Platform.md).
 - **Part F2 stage two (iFactory v2, GP 3 Dec 2026)**, on the same branch: What-if as iFactory's steps 1-5 (the switch "Overhead and margin stay the same in rupees" on by default, one yarn-move rule everywhere, the claim and its red line, the index-linked clause with reference indexes: only the part beyond the band by default), a fabric's mill break-up, Mills' conversion by construction, a quote's own terms (Rs/kg, GST, freight), the import check before saving, the small-lot upcharge on conversion only. See [BE-Calculator](docs/blocks/BE-Calculator.md#part-f2-stage-two-ifactory-v2-gps-order-of-3-dec-2026-and-the-gap-study).
 - **Part F2, the Calculator** (branch `claude/sleepy-dirac-dknzrp-f2`, not merged): Right cost becomes the bulk-upload
   calculator (Bulk upload and the saved fabric list retired into it, their rows moved in once): Upload quotes checked row
@@ -73,6 +78,10 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
    from mills other than Arvind.
 7. **Public sources:** CAI and the Textile Commissioner stay off until GP has their permission (Settings says why).
 8. SAP's unit `"` is taken as inches on one sampling line (asked).
+9. **Part F0:** Application Insights (add `requirements-monitoring.txt`'s package to the deploy and set
+   `APPLICATIONINSIGHTS_CONNECTION_STRING`, or keep the in-app error log alone); the strict Content-Security-Policy (switch
+   `security_headers_strict` once the pages' inline script is moved out); the rate limits (600 a minute on `/mcp`, 30
+   uploads a minute); `pg_trgm` for a faster Fab library search (needs Azure's extension allow-list).
 
 ## The rules (all nine hold)
 

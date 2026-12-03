@@ -22,7 +22,7 @@ import pandas as pd
 
 import data_calculator as dc
 import store
-from rules import common, mills
+from rules import common
 
 STEPS = ["Sourcing leads", "Negotiate", "Confirm"]
 STATUSES = ["Open", "Negotiation completed"]

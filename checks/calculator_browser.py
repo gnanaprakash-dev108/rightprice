@@ -1,6 +1,7 @@
 """Part F2's browser checks (GP, 3 Dec 2026): Right cost as the Calculator, the Negotiation desk, Mills, What-if, Uploads and
 Plan purchases, on a computer and an iPhone 13. Kept in a module of their own (the merge-safety rule of 3 Dec 2026):
 check_browser.py's section "2-calc" calls section() with one line, passing its names (its tabs, pages, data and check)."""
+# ruff: noqa: F821     (the names come from check_browser.py: section() puts them in this module's globals)
 
 
 def section(ns):

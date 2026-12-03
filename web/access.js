@@ -19,7 +19,8 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
   "cost-checks": "do:edit_rates",
-  uploads: "page:list", plan: "page:plan_purchases" };                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  uploads: "page:list", plan: "page:plan_purchases",                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  audit: "page:users", errors: "page:users", switches: "page:users", health: "page:users" };   // part F0: web/pages/admin.js                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" };
 const ACTION_NEEDS = { "Upload quotes": "do:upload", "Uploads": "page:list" };        // part F2: Right cost's ⋮ actions
@@ -95,6 +96,9 @@ function profileExtras() {
   const me = RPA.me; if (!me) return [];
   return [me.permissions_on && me.role ? h("div", { class: "note" }, "Role: " + me.role + (me.from_setting ? " (from the app setting)" : "")) : null,
     can("page:users") ? h("button", { type: "button", class: "lnk", onclick: () => go("#users") }, "Users and roles") : null,
+    // part F0 (web/pages/admin.js): the change record, the error log, the feature switches, the database's health
+    ...(can("page:users") ? [["Change record", "#audit"], ["Error log", "#errors"], ["Feature switches", "#switches"], ["Database health", "#health"]]
+      .map(([t, a]) => h("button", { type: "button", class: "lnk", onclick: () => go(a) }, t)) : []),
     // admins: "Show block names" (web/pages/blocks.js, docs/BLOCKS.md)
     window.RP_BLOCKS ? RP_BLOCKS.menuEntry(() => openFly("profile", null, false, true)) : null];
 }

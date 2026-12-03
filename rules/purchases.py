@@ -1603,6 +1603,8 @@ def set_order_type(payload, who=""):
                   (hit, "Set by a person", who or "", _now(), t))
         else:
             c.run("INSERT INTO order_type (sap_type, category, basis, changed_by, changed_at) VALUES (%s, %s, %s, %s, %s)", (t, hit, "Set by a person", who or "", _now()))
+        from foundation import audit        # part F0: the record of admin changes, kept with the change
+        audit.record("order_type", t, "order type set", {"category": old[0]} if old else None, {"category": hit}, who=who, c=c)
     moved = recount(t)
     return {"sap_type": t, "category": hit, "was": old[0] if old else "Other (not in the table)", "lines_now_counted": moved["counted"],
             "lines_now_apart": moved["apart"], "recorded_as": who or ""}
@@ -1747,6 +1749,9 @@ def purge_other_series(payload=None, who=""):
         del buf
         deleted = dp.delete_other_series(c, gone)
         c.run("UPDATE purge_backup SET summary = %s WHERE id = %s", (json.dumps(dict(summary, deleted=deleted), default=str), bid))
+        from foundation import audit        # part F0: the record of admin changes, kept with the deletion
+        audit.record("purchase_purge", bid, "purchase lines deleted for good", {"by_series": plan["by_series"], "lines": plan["lines"]},
+                     {"deleted": deleted, "backup": name}, who=who, c=c)
     kick_right_cost()
     return {"dry_run": False, "deleted": deleted, "by_series": plan["by_series"], "backup": {"id": bid, "filename": name, "rows": counts.get("purchase_line", 0),
             "tables": counts, "download": f"/api/purchases/purge/backup/{bid}"}, "recorded_as": who or ""}

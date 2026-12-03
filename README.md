@@ -120,6 +120,11 @@ On GitHub (`.github/workflows/checks.yml`), each with a throwaway PostgreSQL 16:
   request, every push to main, the nightly run (02:11 in India) and a run by hand. A full run is six jobs: the server in
   three (`suite` with the engine, the map and the scripts; `assistant`; `access,move,layer`) and the browser in three shards.
 
+A short job, **lint**, runs on every run (part F0): `ruff check .` (pyflakes level only: names never defined, imports and
+variables never used; `ruff.toml`; never style), `node --check` on every front-end script, the golden costing set
+(`python checks/golden_costing.py`: 32 made-up constructions, every figure within 0.5%; a change on purpose is written
+with `--update --reason "..."`), and `pip-audit` on the packages (a report, it fails nothing).
+
 The job named `checks` passes only if every job that ran passed; it is the check a merge waits for. A newer push to the
 same pull request cancels the run it replaces. A failed nightly run shows red under Actions > Checks (filter by the event
 "schedule") and GitHub e-mails it to whoever last changed the schedule.
@@ -133,6 +138,19 @@ rules, DB-... the tables, and TOOLS, CHECKS, DEPLOY, DOCS, DATA). Ask for a chan
 block names (off at first, kept in that browser). Each block lists its checks ("Check tags"), and a pull request that touches only FE- and BE-
 blocks runs only theirs and the smoke test (above, "The checks"). Each block's history (what changed and why, newest first) is its note
 in `docs/blocks/`; the scripts run by hand (TOOLS) are in `tools/`.
+
+## The foundation (part F0)
+
+For admins (those who may see Users and roles), under the user icon: **Change record** (every admin change: who, when,
+what it was and became), **Error log** (server errors and failed background jobs, kept 90 days, no request bodies or
+figures), **Feature switches** (a new part can ship switched off and be switched on here without a deploy) and
+**Database health** (`GET /api/health/deep`, also for the AI assistant's token: the database, its tables and rules, the
+brain, the errors). The AI assistant has `recent_errors(limit, since)`, `change_record`, `deep_health`,
+`feature_switches` and `set_feature_switch`. Every answer carries an `X-Request-ID` and the security headers; bodies over
+30 MB (uploads: their own limits) get 413, more than 600 calls a minute to `/mcp` or 30 uploads a minute get 429. Logs are
+one JSON line per request on stdout (`RIGHTPRICE_REQUEST_LOG=off` to silence). Application Insights is used only when
+`APPLICATIONINSIGHTS_CONNECTION_STRING` is set and `requirements-monitoring.txt` is installed. The decisions behind all
+this, and the earlier ones: [docs/adr/](docs/adr/README.md). Code: `foundation/`, `data_foundation.py`, `db/030`, `db/031`.
 
 ## Users and roles
 

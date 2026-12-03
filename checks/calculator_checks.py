@@ -365,7 +365,7 @@ def additions(c, check):
     import store
     import data_calculator as dc
     import mill_sheet
-    from rules import calculator, desk, mills
+    from rules import mills
     st = store.get()
     k = f"[{st.kind}] Part F2, the mill price sheet:"
     gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}

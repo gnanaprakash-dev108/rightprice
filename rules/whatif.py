@@ -202,10 +202,24 @@ def indexes_view():
     return {"indexes": idx, "kinds": [["published", "A published index (its readings typed in)"], ["own", "RightPrice's own dated yarn rates (a count, or a basket)"]]}
 
 
+# the change record's kinds for part F2 stage two (Settings and account > Change record names them so)
+AUDIT_ENTITIES = {"yarn_index": "Reference yarn indexes (What-if's index clause)", "yarn_index_reading": "Readings of a reference index",
+                  "mill_breakup": "Mills' own cost break-ups"}
+_ENTITY = {"add index": "yarn_index", "add reading": "yarn_index_reading", "save break-up": "mill_breakup"}
+
+
 def audit(action, detail, who):
-    """The hook for part F0's audit log (audit_log): once F0 merges, each index and break-up change is written there too.
-    Until then the rows themselves keep who and when."""
-    return None
+    """Part F0's change record (foundation/audit.py, audit_log): each index, reading and break-up kept is written there too,
+    after its own row (which keeps who and when itself); a failure to write it never undoes the change (F0's rule)."""
+    try:
+        from foundation import audit as f0_audit
+    except ImportError:             # (a checkout without part F0)
+        return None
+    for k, v in AUDIT_ENTITIES.items():
+        f0_audit.ENTITIES.setdefault(k, v)
+    entity = _ENTITY.get(action, "yarn_index")
+    eid = str(detail.get("id") or detail.get("index_id") or detail.get("key") or "")
+    return f0_audit.record(entity, eid, action, before=None, after=detail, who=who or None)
 
 
 def index_add(payload, who=""):

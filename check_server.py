@@ -84,14 +84,15 @@ CHECK_TAGS = {
     "brain": ["BE-Purchases", "DB-Purchases", "DB-RightCost", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "BE-FabGroups", "BE-Settings",
               "BE-FabLibrary", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "FE-Dashboard", "DB-Settings"],
     "calculator": ["BE-Calculator", "BE-NegoDesk", "DB-Calculator", "FE-Calculator", "FE-NegoDesk", "BE-RightCost", "BE-Purchases", "BE-FabGroups", "BE-Access"],
+    "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
     "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk"],
-    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator"],
-    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator"],
+    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
+    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
 }
 # the parts whose data another part's checks rest on: run with it whenever it runs
 CHECK_NEEDS = {
@@ -100,6 +101,7 @@ CHECK_NEEDS = {
     "period": ["stage2"], "library": ["stage2"], "every_line": ["stage2"], "every_line_extra": ["stage2"], "upgrade": ["stage2"],
     "package_d": ["stage2"], "package_b_after": ["stage2"], "brain": ["stage2"], "brief": ["stage2"],
     "calculator": ["stage2", "brain"],       # the freight lanes the brain's checks set
+    "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
@@ -110,6 +112,11 @@ if STORE:
     os.environ.pop("ANTHROPIC_API_KEY", None)
     os.environ.pop("DATABASE_URL", None)
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
+    os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
+    # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
+    # are checked in checks/foundation_checks.py (which lowers them for its own check)
+    os.environ.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
+    os.environ.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
     # everything runs on a copy of the rate master in a temporary folder, so the edits it tries never touch
     # data/Rate_Master.xlsx
     if not os.environ.get("RIGHTPRICE_DATA"):
@@ -874,6 +881,11 @@ def main():
         if TAGS.unit("calculator"):
             __import__("checks.calculator_checks").calculator_checks.run(sys.modules[__name__], c, check)     # part F2 (checks/calculator_checks.py)
             lap = _lap("calculator_checks", lap)
+        if TAGS.unit("foundation"):     # part F0 (3 Dec 2026): the database's rules, change record, switches, error log, health, layers
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import foundation_checks
+            foundation_checks.run(c, check, server)
+            lap = _lap("foundation_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4262,7 +4274,8 @@ def access_checks():
         # the setting off: everything as before
         r = c.get("/api/me").json()
         off = sweep({})
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings"))}      # (the purge is refused while roles are off, 2 Dec 2026; Clear and Agree too, part F2)
+        F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4732,7 +4745,10 @@ def assistant_checks():
                   # part F2 stage two (iFactory v2): the index clause's reference indexes, the mill's break-up, conversion by construction
                   "yarn_indexes": "GET /api/calculator/indexes", "add_yarn_index": "POST /api/calculator/indexes",
                   "add_index_reading": "POST /api/calculator/indexes/reading", "mill_breakup": "GET /api/calculator/breakup",
-                  "save_mill_breakup": "POST /api/calculator/breakup", "conversion_by_construction": "GET /api/calculator/conversion"}
+                  "save_mill_breakup": "POST /api/calculator/breakup", "conversion_by_construction": "GET /api/calculator/conversion",
+                  # part F0: the error log, the change record, deep health and the feature switches (admins: Users and roles)
+                  "recent_errors": "GET /api/admin/errors", "change_record": "GET /api/admin/audit", "deep_health": "GET /api/admin/errors",
+                  "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags"}
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5658,6 +5674,17 @@ def assistant_checks():
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
         __import__("checks.calculator_checks").calculator_checks.assistant(call=call, web=web, sql=sql, xlsx=xlsx, b64=b64, check=check, tag=tag, AI=AI)   # part F2
+        # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
+        fs_off = call("set_feature_switch", name="rate_limits", enabled=False)
+        fs_rec = call("change_record", entity="feature_flag", limit=1)
+        fs_back = call("set_feature_switch", name="rate_limits", enabled=None)
+        fs_bad, fs_bad_w = call("set_feature_switch", name="no_such_switch", enabled=True), web("POST", "/api/admin/flags", json={"name": "no_such_switch", "enabled": True})
+        sw = lambda v: {f["name"]: f for f in v.get("flags", [])}.get("rate_limits", {})
+        check(tag + "set_feature_switch switches a feature off and back to its default as Settings and account > Feature switches does, recorded "
+                    "as \"AI assistant\"; an unknown switch refused in the page's words (part F0)",
+              sw(fs_off).get("enabled") is False and fs_off.get("recorded_as") == AI and fs_rec["rows"][0]["who"] == AI
+              and fs_rec["rows"][0]["entity_id"] == "rate_limits" and sw(fs_back).get("enabled") is True and not sw(fs_back).get("set")
+              and same_refusal(fs_bad, fs_bad_w), str([fs_off, fs_rec, fs_back, fs_bad])[:400])
 
         # every tool that only reads, called for real, watched: the store does not move
         fresh_tok = call("intake_file", file_base64=b64(csv), file_name="list.csv")["token"]
@@ -5675,7 +5702,8 @@ def assistant_checks():
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
                 "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}, "calculator_settings": {},         # part F2
-                "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {}}                         # part F2 stage two
+                "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {},                          # part F2 stage two
+                "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {}}
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

@@ -76,3 +76,12 @@ Differences from iFactory, by GP's decision or because RightPrice's cost lines d
 own shrinkage and wastage), not one 1.0625; the index clause's default applies only the part beyond the band; the claim
 uses the quote on GP's terms (delivered, ex-GST, on the price basis in use); conversion's "ex-mill" takes the lane's freight
 out. With iFactory's own inputs every number of verify.js's new block is matched (`checks/calculator_v2_checks.py`).
+
+After part F0 merged (main 18e1f8d, 3 Dec 2026): `whatif.audit` writes each reference index, reading and mill break-up kept
+to F0's change record (`foundation/audit.py`, audit_log: kinds yarn_index, yarn_index_reading, mill_breakup), after its own
+row; the Calculator's settings (price basis, C2FO %, who sees the new pages, the band rule) were already in it through
+`store.change_settings`. F2's own switch "Who sees the Negotiation desk, Mills, What-if, Uploads and Plan purchases" is kept
+(a three-way setting: admins first, everyone, or no one; not an on/off feature_flag), so F0's Feature switches list is left
+alone. The golden costing set was updated for the small-lot change (`--reason "GP 3 Dec: small-lot on conversion only"`):
+only G23-YD-small-order moved (Rs 191.39 to Rs 184.05 a metre, -3.8%: its 9 order-size points now on conversion only);
+every construction gained the line "Order size overhead" (Rs 0.00 where no order size is set).
