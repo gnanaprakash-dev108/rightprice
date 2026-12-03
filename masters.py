@@ -10,6 +10,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
+import blends
 import engine
 import rate_card
 import store
@@ -70,6 +71,7 @@ def _add_missing_tables(m):
     import mill_sheet
     card = rate_card.apply(m)
     log = card + yarn_seed.apply(m)       # placeholder yarns for poly cotton and linen, added once
+    log += blends.apply(m)                # fibre factors and placeholder fibre yarns for blends (blends.py), added once
     terms = mill_sheet.apply(m)           # per-mill sheet terms, moved from the code
     log += terms
     if log:
@@ -265,32 +267,44 @@ def resolve(sel, masters, on=None, dated=None):
     yr = masters["Yarn_Rates"].set_index("Yarn key")
     scoped = TODAY_YARN() if TODAY_YARN is not None else {}
     system = pick("Count system", L["Count system"], L["Count system"][0])
+    blend = blends.of_sel(sel)          # None: a cotton costing, exactly as before
+
+    def yarn_rate(key, side):
+        """A yarn's rate as a costing reads it: the rate master's, or the scope's today (stage 6), or its month's dated rate."""
+        row = yr.loc[key]
+        rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
+        hit = scoped.get(key)
+        # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose
+        # rate for this yarn was changed (a what-if, a mill cost sheet's draft) is costed on its own figure
+        if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
+            if hit.get("rate") is not None:
+                rate, basis = float(hit["rate"]), hit["basis"]
+            else:
+                basis = f"{basis}; {hit['note']}"
+        today_rate = rate
+        if month is not None:           # a costing on a date: the dated rate of that month, where there is one
+            hit = (dated.get(key) or {}).get(month)
+            if hit is not None:
+                # rule 4: a dated rate with no data behind it stays a Placeholder, so the brief, the list's placeholder
+                # column and every verdict treat it as today's placeholder was treated
+                rate = float(hit["rate"])
+                basis = (f"Placeholder: dated rate for {month_label(month)} with no source ({hit['basis']})"
+                         if str(hit["basis"]).startswith("Placeholder") else f"Dated rate for {month_label(month)}: {hit['basis']}")
+            dated_yarns.append({"side": side, "yarn": key, "dated": hit is not None, "rate": rate, "today": today_rate,
+                                "placeholder": basis.startswith("Placeholder")})
+        return rate, basis
+
+    fibres = {"blend": blends.label(blend), "sides": {}} if blend is not None else None
     for side in ("Warp", "Weft"):
+        if blend is not None:
+            _blend_side(sel, side, blend, L, yr, system, yarn_rate, inp, note, fibres, masters, month, dated_yarns)
+            continue
         key = pick(f"{side} yarn", L["Yarn"])
         row = yr.loc[key]
         rate = _num(sel.get(f"{side} yarn price override"))
         basis = "Typed override"
         if rate is None:
-            rate, basis = float(row["Rate Rs/kg"]), f"{row['Basis']}, {row['Rate date']}"
-            hit = scoped.get(key)
-            # today's rate from the scope chosen for the yarn's fibre (stage 6), on the rate master as it is: a copy whose
-            # rate for this yarn was changed (a what-if, a mill cost sheet's draft) is costed on its own figure
-            if hit and abs(rate - float(hit["master_rate"])) < 1e-9:
-                if hit.get("rate") is not None:
-                    rate, basis = float(hit["rate"]), hit["basis"]
-                else:
-                    basis = f"{basis}; {hit['note']}"
-            today_rate = rate
-            if month is not None:           # a costing on a date: the dated rate of that month, where there is one
-                hit = (dated.get(key) or {}).get(month)
-                if hit is not None:
-                    # rule 4: a dated rate with no data behind it stays a Placeholder, so the brief, the list's placeholder
-                    # column and every verdict treat it as today's placeholder was treated
-                    rate = float(hit["rate"])
-                    basis = (f"Placeholder: dated rate for {month_label(month)} with no source ({hit['basis']})"
-                             if str(hit["basis"]).startswith("Placeholder") else f"Dated rate for {month_label(month)}: {hit['basis']}")
-                dated_yarns.append({"side": side, "yarn": key, "dated": hit is not None, "rate": rate, "today": today_rate,
-                                    "placeholder": basis.startswith("Placeholder")})
+            rate, basis = yarn_rate(key, side)
         elif month is not None:
             dated_yarns.append({"side": side, "yarn": key, "dated": False, "typed": True, "rate": rate})
         count = _num(sel.get(f"{side} count override (Ne)")) or float(row["Count Ne (resultant)"])
@@ -405,6 +419,20 @@ def resolve(sel, masters, on=None, dated=None):
          f"wastage {inp['process_wastage']:.1%}, overhead {inp['overhead']:.1%}, margin {inp['margin']:.1%}",
          "", row["Basis"])
 
+    if blend is not None:       # the fibres' process factors (Fibre_Factors), weighted by the blend
+        w_add, w_basis, d_add, d_basis = blends.process_adds(masters, blend)
+        if w_add:
+            inp["warp_wastage"] += w_add
+            inp["weft_wastage"] += w_add
+            note("Fibre wastage add", fibres["blend"], f"+{w_add:.2%} on warp and weft wastage", "share", w_basis)
+        # on the yarn dyeing of a dyed yarn, and on piece dyeing or printing by the kilo (not bleaching, not a print's preparation)
+        dyed = [k for k in ("warp_dye", "weft_dye") if inp.get(k)] + (
+            ["piece_dye_rate"] if inp.get("piece_dye_rate") and (route == "Piece Dyed" or (printed and not card_print)) else [])
+        if d_add and dyed:
+            for k in dyed:
+                inp[k] += d_add
+            note("Fibre dyeing add", fibres["blend"], d_add, "Rs/kg", d_basis)
+
     # Mill tier and order size
     mt = masters["Mill_Tier"].set_index("Mill tier").loc[tier]
     sl = masters["Order_Slab"].set_index("Order size").loc[slab]
@@ -429,7 +457,8 @@ def resolve(sel, masters, on=None, dated=None):
             raise ValueError(f"'Rate card quantity' {qband}: the rate card has small-lot terms for yarn dyed "
                              "fabrics only. Leave it blank and use 'Order size'")
         counts = masters["Yarn_Rates"].set_index("Yarn key")["Count"].astype(str).str.strip().str.lower()
-        if disc and all(counts[str(sel[f"{s} yarn"]).strip()] == "40s" for s in ("Warp", "Weft")):
+        if disc and all(str(sel.get(f"{s} yarn") or "").strip() in counts.index and counts[str(sel[f"{s} yarn"]).strip()] == "40s"
+                        for s in ("Warp", "Weft")):
             disc = 0.0      # the card: volume discount is not applicable for 40s quality
             labels["volume_discount_per_m"] = f"{qband}: no discount for 40s quality"
             note("Volume discount", qband, 0.0, "Rs/m", f"{qt['Basis']}: not applicable for 40s quality")
@@ -443,6 +472,8 @@ def resolve(sel, masters, on=None, dated=None):
     inp["labels"] = labels
 
     inp["extra_per_m"] = _num(sel.get("Extra charge (Rs/m)")) or 0.0
+    if fibres is not None:
+        inp["fibres"] = fibres
     if month is not None:
         used_dated = any(y["dated"] for y in dated_yarns)
         inp["rates_of"] = {"month": month, "label": month_label(month), "dated": used_dated, "yarns": dated_yarns,
@@ -453,12 +484,61 @@ def resolve(sel, masters, on=None, dated=None):
     return inp, used
 
 
+def _blend_side(sel, side, blend, L, yr, system, yarn_rate, inp, note, fibres, masters, month, dated_yarns):
+    """One side of a blend (blends.py): its count (typed in its own count system, else the fabric's; else the count of the
+    cotton yarn chosen) and its fibre-weighted yarn rate, noted with what each fibre rests on."""
+    key = sel.get(f"{side} yarn")
+    key = None if _blank(key) else str(key).strip()
+    if key is not None and key not in L["Yarn"]:
+        raise ValueError(f"'{side} yarn' value '{key}' is not on the list")
+    sys_ = sel.get(f"{side} count system")
+    sys_ = system if _blank(sys_) else str(sys_).strip()
+    if sys_ not in L["Count system"]:
+        raise ValueError(f"'{side} count system' value '{sys_}' is not on the list")
+    typed = _num(sel.get(f"{side} count"))
+    if typed is not None:
+        if typed <= 0:
+            raise ValueError(f"'{side} count' must be a number above zero")
+        count = engine.to_ne(typed, sys_)
+        label = f"count {typed:g} {sys_} = Ne {count:.2f}"
+    elif key is not None:
+        count = float(yr.loc[key]["Count Ne (resultant)"])
+        label = f"{key} (Ne {count:g})"
+    else:
+        raise ValueError(f"'{side} count' is required for a blend (or a '{side} yarn' to take its count from)")
+    kind = sel.get(f"{side} yarn kind")
+    kind = ("Filament" if sys_ == "Denier" else "Spun") if _blank(kind) else str(kind).strip().capitalize()
+    if kind not in ("Spun", "Filament"):
+        raise ValueError(f"'{side} yarn kind' must be Spun or Filament")
+    st = str(sel.get("Stretch side") or "Weft").strip().capitalize()
+    if st not in ("Warp", "Weft", "Both", "None"):
+        raise ValueError("'Stretch side' must be Warp, Weft, Both or None")
+    stretch = st in (side, "Both")
+    cotton_key = key if key is not None and str(yr.loc[key]["Blend"]) == "Cotton" else None
+    # a two-ply count (2/40) is priced on a ply yarn of the family where it has one ('Warp yarn ply': Yes, or a ply cotton yarn chosen)
+    ply = ("/" in str(yr.loc[key]["Count"])) if key is not None else str(sel.get(f"{side} yarn ply") or "").strip().lower() in ("yes", "true", "1")
+    rate = _num(sel.get(f"{side} yarn price override"))
+    if rate is None:
+        rate, basis, parts = blends.side_rate(masters, blend, count, kind, ply, stretch, cotton_key, lambda k: yarn_rate(k, side))
+    else:
+        basis, parts = "Typed override", []
+        if month is not None:
+            dated_yarns.append({"side": side, "yarn": f"{side} blend yarn", "dated": False, "typed": True, "rate": rate})
+    fibres["sides"][side] = parts
+    inp[f"{side.lower()}_rate"], inp[f"{side.lower()}_ne"] = rate, count
+    note(f"{side} yarn", f"{fibres['blend']}, {kind.lower()}, {label}" + (", stretch" if stretch and blend.get("Elastane") else ""),
+         rate, "Rs/kg", basis)
+
+
 def cost(sel, masters, on=None, dated=None):
     """One fabric costed. on: a date, to cost the yarn on the dated rates of its month (see resolve); the result then
     says in 'rates_of' which month's rates it used, yarn by yarn. Without on, today's rates, exactly as before."""
     inp, used = resolve(sel, masters, on=on, dated=dated)
     rates_of = inp.pop("rates_of", None)
+    fibres = inp.pop("fibres", None)
     res = engine.compute(inp)
+    if fibres is not None:      # a blend: its fibres, each on a confirmed rate or not (blends.fibres_summary)
+        res["fibres"] = dict(fibres, summary=blends.fibres_summary(fibres))
     if rates_of is not None:
         res["rates_of"] = rates_of
     res["rates_used"] = used

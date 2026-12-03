@@ -286,6 +286,7 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 - `web/pages/cotton.js`
 - `web/pages/fx.js`
 - `web/pages/freight.js` (Freight rates, part F1)
+- `web/pages/blendyarns.js` (Blend yarns, 3 Dec 2026)
 - `web/pages/intake.js`
 - `web/pages/rates.js`
 - `web/pages/ratecard.js`
@@ -410,6 +411,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 
 **Files:**
 - `engine.py`
+- `blends.py` (fibres and blends, 3 Dec 2026: a composition read into a blend, each fibre priced by its yarn family, the fibre factors; called by `masters.resolve`)
 - `rules/costing.py`
 
 **Requests:** serves `GET /api/meta`, `POST /api/cost`, `POST /api/cost-sheet`.
@@ -440,8 +442,9 @@ drafts, the bulk costing template.
 - `rules/costsheets.py`
 - `rules/fx.py`
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
+- `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Prices > Blend yarns, its template and upload, the stamp and large-change guards)
 
-**Requests:** serves `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
+**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
 
 **Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate).
 
@@ -722,10 +725,11 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 **Files:**
 - `db/005_dated_rates.sql`
 - `db/013_freight_rates.sql` (freight rates by lane, the suppliers' factory locations; each purchase line's receiving plant, part F1)
+- `db/040_blend_yarn_uploads.sql` (the record of every blend yarn price change, typed or uploaded, 3 Dec 2026)
 - `data_dated.py`
 - `data_freight.py`
 
-**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, freight_rate, supplier_location.
+**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, freight_rate, supplier_location, blend_yarn_entry.
 
 **Depends on:** DB-Store.
 
@@ -918,6 +922,7 @@ holds the same list).
 | `#cotton` | Cotton prices | FE-Prices |
 | `#fx` | Exchange rates | FE-Prices |
 | `#freight` | Freight rates | FE-Prices |
+| `#blendyarns` | Blend yarns | FE-Prices |
 | `#intake` | Bring in prices | FE-Prices |
 | `#rates` | Rate tables | FE-Prices |
 | `#ratecard` | Mill rate card | FE-Prices |
@@ -958,6 +963,7 @@ holds the same list).
 | `db/011_po_costing.sql` | po_cost, po_costing, po_costing_run (DB-RightCost) |
 | `db/012_purge_backup.sql` | purge_backup (DB-Purchases) |
 | `db/013_freight_rates.sql` | freight_rate, supplier_location (DB-Rates); purchase_line.plant (DB-Purchases) |
+| `db/040_blend_yarn_uploads.sql` | blend_yarn_entry (DB-Rates) |
 | `db/014_plants_read.sql` | upload.plants_read (DB-Purchases) |
 
 ## Changes from the proposal

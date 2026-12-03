@@ -155,7 +155,7 @@ def shown(res):
             # its weight a metre (GSM x finished width): its freight in a price paid is this times the freight a kg (GP, 1 Dec 2026)
             "kg_per_m": app_settings.kg_per_m(res["gsm"], (res.get("inputs") or {}).get("width_in")),
             "buckets": {b["name"]: round(b["amount"], 2) for b in res["buckets"]}, "placeholders": list(res["placeholders"]),
-            "rates_of": res.get("rates_of")}
+            "rates_of": res.get("rates_of"), "fibres": (res.get("fibres") or {}).get("summary")}
 
 
 def compact(res):
@@ -165,7 +165,7 @@ def compact(res):
             "rates_used": [{"Item": u.get("Item"), "Choice": u.get("Choice"), "Basis": u.get("Basis")} for u in res["rates_used"]],
             "buckets": [{"name": b["name"], "amount": b["amount"], "lines": [{"name": l["name"], "amount": l["amount"]} for l in b["lines"]]}
                         for b in res["buckets"]],
-            "placeholders": list(res["placeholders"]), "rates_of": res.get("rates_of")}
+            "placeholders": list(res["placeholders"]), "rates_of": res.get("rates_of"), "fibres": (res.get("fibres") or {}).get("summary")}
 
 
 def verdict_of(b):

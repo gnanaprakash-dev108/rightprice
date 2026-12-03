@@ -442,7 +442,8 @@
     const moved = state.reopened ? movedCard(res, state.reopened) : null;
     const chosen = Object.entries(payload(sel)).filter(([k]) => !["Fabric code", "Description", "Supplier"].includes(k));
     const choices = h("details", { class: "card" }, h("summary", {}, "Choices behind this cost"), dataTable({ columns: ["Choice", "Value"], rows: chosen.map(([k, v]) => [k, String(v)]) }, { label: "Choices behind this cost" }));
-    const warn = res.placeholders.length ? h("div", { class: "notice", role: "status" }, h("b", {}, "Provisional. "), "Placeholder rates were used for: " + res.placeholders.join(", ") + ". These are starting guesses with no data behind them.") : null;
+    const fib = res.fibres && res.fibres.summary;     // a blend: which fibres are on confirmed rates (blends.py)
+    const warn = res.placeholders.length ? h("div", { class: "notice", role: "status" }, h("b", {}, "Provisional. "), "Placeholder rates were used for: " + res.placeholders.join(", ") + ". These are starting guesses with no data behind them." + (fib ? ` Fibres: ${fib.text}.` : "")) : fib ? h("div", { class: "notice", role: "status" }, `Fibres: ${fib.text}.`) : null;
     return [hero, odd, res.brief ? briefCard(res.brief, sel) : null, similarCard(sel, res), yarnSim(res, sel), moved, warn, chart, tableView, choices, ratesView].filter(Boolean);
   }
 

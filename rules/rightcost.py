@@ -58,6 +58,17 @@ NOT_RELIABLE = "Not reliable (data conflict)"
 NO_TRUST = ("No price", "Not costed", "Working it out", NOT_RELIABLE)
 
 
+def blends_row(ch, sh):
+    """A blend's row fields (3 Dec 2026): its composition, each side's count as costed, and which fibres were costed on
+    confirmed rates and which on rates not confirmed yet (blends.fibres_summary)."""
+    unit = {"Lea (linen)": "lea", "Metric count (Nm)": "Nm", "Denier": "D", "Tex": "tex", "Worsted count (Nw)": "Nw"}
+    side = lambda s: (f"{ch.get(s + ' count'):g}{unit.get(ch.get(s + ' count system'), 's')}" if ch.get(s + " count") is not None else None)
+    fib = (sh or {}).get("fibres") or None
+    return {"blend": ch["Blend"], "warp": ch.get("Warp yarn") or side("Warp"), "weft": ch.get("Weft yarn") or side("Weft"),
+            "fibres": fib["text"] if fib else ch["Blend"], "fibres_confirmed": fib["confirmed"] if fib else [],
+            "fibres_not_confirmed": fib["not_confirmed"] if fib else []}
+
+
 def _why_short(w):
     w = str(w)
     if "placeholder rates" in w:
@@ -317,6 +328,8 @@ def po_rows(codes, costs_, m, L):
              "route_note": ext.get("route_note"), "pattern_costed": ch.get("Pattern"), "print_line": print_line(ch),
              "rates": dated.po_rates(code, {code: om} if om else {}, {"rates_of": sh.get("rates_of")} if sh and om else {}),
              "why_unsure": None, "ask_first": False}
+        if ch.get("Blend"):         # a blend (blends.py): its counts as costed, and which fibres are on confirmed rates
+            r.update(blends_row(ch, sh))
         fk = ext.get("freight_kg")          # a rate of 0 is a rate (that lane's freight is nothing), not "not set"
         fl = app_settings.freight_line((sh.get("kg_per_m") or 0.0) if sh else None, fk, ext.get("freight_from"))
         r["freight"], r["freight_line"], r["freight_set"] = (fl["amount"] if fl else 0.0), fl, fk is not None

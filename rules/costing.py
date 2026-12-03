@@ -70,7 +70,10 @@ PLACEHOLDER_SHARE_LIMIT = 0.10
 
 
 # Rate items whose cost shows on more than one line of the cost table
-PLACEHOLDER_LINES = {"Finishing": ("Finishing", "Finish upcharge")}
+PLACEHOLDER_LINES = {"Finishing": ("Finishing", "Finish upcharge"),
+                     # a blend's fibre factors (blends.py): the wastage add lands in the yarn lines, the dyeing add in the dyeing ones
+                     "Fibre wastage add": ("Warp yarn", "Weft yarn"),
+                     "Fibre dyeing add": ("Piece dyeing", "Printing", "Warp yarn dyeing", "Weft yarn dyeing")}
 
 
 def _qty_range(label):
@@ -350,6 +353,8 @@ def cost(sel: dict):
     out = result_json(res, qty, notes=notes, sel=sel)
     out["rates_of"] = res.get("rates_of") or {"month": None, "label": "today", "dated": False, "notes": [],
                                                "text": "Today's rates: the rate master in use"}
+    if res.get("fibres"):           # a blend (blends.py): each fibre on a confirmed rate or one not confirmed yet
+        out["fibres"] = res["fibres"]
     q = common._num_or_none(sel.get("Quoted price (Rs/m)"))
     if q is not None and q <= 0:
         out["warnings"].append(f"A quote of Rs {q:g} is not a price, so it is ignored: no negotiation brief is given.")
