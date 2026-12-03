@@ -35,6 +35,9 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   > Error log; the assistant's `recent_errors`), feature switches, deep health, security headers and limits, JSON request
   logs, the golden costing set, the lint job, and the decisions in [docs/adr/](docs/adr/README.md). Details:
   [BE-Platform](docs/blocks/BE-Platform.md), [DB-Platform](docs/blocks/DB-Platform.md).
+- **Part Home money** (branch `claude/sleepy-dirac-dknzrp-home`, not merged; GP's decision of 3 Dec 2026): Home's money
+  row (above the range, firm; n of m codes above; paid against should-cost; every 1% on price, its base said) and
+  "Negotiate first" with Open the brief and Draft a message. Details: [BE-Dashboard](docs/blocks/BE-Dashboard.md).
 - **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.

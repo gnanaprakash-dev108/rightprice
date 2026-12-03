@@ -134,8 +134,10 @@ negotiations won; the fit by fabric type on every purchase costed). Pilot result
 **Files:**
 - `web/pages/dashboard.js`
 - `web/pages/dashboard.css`
+- `web/pages/home-money.js` (the money row and Negotiate first, part Home money)
+- `web/pages/home-money.css`
 
-**Requests:** calls `GET /api/insights`, `GET /api/suppliers`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`.
+**Requests:** calls `GET /api/insights`, `GET /api/home/money`, `GET /api/suppliers`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`.
 
 **Tables:** none.
 
@@ -143,7 +145,7 @@ negotiations won; the fit by fabric type on every purchase costed). Pilot result
 
 **Checks:** check_browser 1 ("Dashboard opens"), 2 ("Dashboard: a mill's name opens its supplier page"), package_d, package_e; check_server brain ("Part F1, the brain: the fit by fabric type").
 
-**Check tags:** check_server: rightcost, alerts, brain, access; check_browser: 1, 2-supplier, 2-pilot, package_d
+**Check tags:** check_server: rightcost, alerts, brain, home_money, access; check_browser: 1, 2-supplier, 2-pilot, package_d, home_money
 
 ### FE-RightCost-List
 
@@ -517,8 +519,9 @@ statistics (the range against should-cost) the verdicts rest on, worked out from
 
 **Files:**
 - `rules/dashboard.py`
+- `rules/home_money.py` (Home's money row and Negotiate first, part Home money: plugs in through `foundation/parts.py`)
 
-**Requests:** serves `GET /api/dashboard`, `GET /api/insights`, `GET /api/table/{sheet}`, `GET /api/cotton`.
+**Requests:** serves `GET /api/dashboard`, `GET /api/insights`, `GET /api/home/money`, `GET /api/table/{sheet}`, `GET /api/cotton`.
 
 **Tables:** none.
 
@@ -526,7 +529,7 @@ statistics (the range against should-cost) the verdicts rest on, worked out from
 
 **Checks:** check_server suite ("Dashboard insights from own data", "Tracker: the dashboard total", "Unknown table refused", "Read-only table refused"); check_browser 1 ("Dashboard opens").
 
-**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, assistant
+**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, home_money, assistant; check_browser: home_money
 
 ### BE-Suppliers
 
@@ -547,7 +550,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, assistant; check_browser: 2-supplier, 2-packageb
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, home_money, assistant; check_browser: 2-supplier, 2-packageb
 
 ### BE-Purchases
 
@@ -590,7 +593,7 @@ and "Paid for similar cloth".
 
 **Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
 
-**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, assistant; check_browser: 2-packageb, 2-groups
+**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, home_money, assistant; check_browser: 2-packageb, 2-groups
 
 ### BE-FabLibrary
 
@@ -684,7 +687,7 @@ laptop.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
 
-**Check tags:** check_server: mcp, package_d, foundation, access, assistant
+**Check tags:** check_server: mcp, package_d, foundation, home_money, access, assistant
 
 ### BE-Platform
 
@@ -908,6 +911,8 @@ git history.)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
+- `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
+- `checks/home_money_browser.py` (check_browser.py's section "home_money", part Home money)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

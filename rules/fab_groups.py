@@ -737,6 +737,49 @@ def gather(c, gid, groups):
             "others": dp.lines_other(c, ids)}
 
 
+def judged(got, p=None):
+    """How a group's purchases of the period p are judged, from gather(): the one place the group page, Home's money row
+    (rules/home_money.py) and any other figure of "priced well above the group" take it from. {lines (the period's,
+    the implausible ones held apart), odd (those), far, range, shoulds (each code's, on its order month), reliable (the
+    codes whose should-cost can be relied on), bucket_of and bars (classify), top_only (the lines judged against the
+    range's top alone)}."""
+    every, fabs = got["lines"], got["fabs"]
+    p = p or period()
+    lines = [r for r in every if in_period(r["doc_date"], p)]
+    # a price far off the group's (outlier_far times its median, or under it divided by that: a typing slip, 88 m at Rs 3,448)
+    # is held apart: listed, never in a median, a range or "priced well above" (the cold review of 2 Dec 2026)
+    from rules import app_settings
+    far = app_settings.values()["outlier_far"]
+    med0 = statistics.median([float(r["price"]) for r in lines]) if lines else None
+    odd = [r for r in lines if med0 and not (med0 / far <= float(r["price"]) <= med0 * far)]
+    lines = [r for r in lines if r not in odd]
+    rng = price_range([(r["price"], r["po_number"]) for r in lines])
+    sh = shoulds(fabs, every)
+    # round 7: every figure set against a mill or the group rests on the reliable codes only (a code costed on another route
+    # than its own dye method sends no should-cost anywhere); the conflict rule still counts every costed code
+    ok = {code: v for code, v in sh.items() if v[0] is not None and not (fabs.get(code) and route_note(fabs[code]))}
+    bucket_of, bars = classify(lines, rng, sh, fabs)          # one classifier for every sentence and table (recheck 3)
+    top_only = {id(r) for r in lines if r["fabric_code"] not in ok}       # judged against the range's top alone (round 7)
+    return {"lines": lines, "odd": odd, "far": far, "range": rng, "shoulds": sh, "reliable": ok, "bucket_of": bucket_of, "bars": bars,
+            "top_only": top_only}
+
+
+def well_above(j):
+    """The purchases priced well above the group (judged(): classify's "well"), as the group page lists them: each with the
+    rupees a metre above its bar (the higher of the range's top and its code's own reliable should-cost plus freight), those
+    times its metres, the bar, whether it was judged against the range's top alone, and its % over the group's median.
+    The most rupees first."""
+    out = []
+    for r in j["lines"]:
+        if j["bucket_of"].get(id(r)) == "well":
+            bar = j["bars"][id(r)]
+            gap = round(float(r["price"]) - bar, 2)
+            out.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2), top_only=id(r) in j["top_only"],
+                            pct=(float(r["price"]) / j["range"]["median"] - 1) * 100))
+    out.sort(key=lambda x: -x["above_rs"])
+    return out
+
+
 def history(got, p=None):
     """What the group page and the price popup show of one group, from gather() (outside the transaction: the
     should-costs read the rate master). ZLOI lines are in no figure; they are listed apart. The figures of "what we
@@ -749,29 +792,17 @@ def history(got, p=None):
     from rules import fx, purchases
     types_, rates_ = purchases.order_types(), fx.table()
     others_ = [other_line(r, types_, rates_) for r in got.get("others", [])]
-    lines = [r for r in every if in_period(r["doc_date"], p)]
-    # a price far off the group's (outlier_far times its median, or under it divided by that: a typing slip, 88 m at Rs 3,448)
-    # is held apart: listed, never in a median, a range or "priced well above" (the cold review of 2 Dec 2026)
-    from rules import app_settings
-    far = app_settings.values()["outlier_far"]
-    med0 = statistics.median([float(r["price"]) for r in lines]) if lines else None
-    odd = [r for r in lines if med0 and not (med0 / far <= float(r["price"]) <= med0 * far)]
-    lines = [r for r in lines if r not in odd]
+    j = judged(got, p)
+    lines, odd, far, rng, sh, ok = j["lines"], j["odd"], j["far"], j["range"], j["shoulds"], j["reliable"]
     g = groups[gid]
-    rng = price_range([(r["price"], r["po_number"]) for r in lines])
-    sh = shoulds(fabs, every)
     costed = sorted(v for v, _, _ in sh.values() if v is not None)
-    # round 7: every figure set against a mill or the group rests on the reliable codes only (a code costed on another route
-    # than its own dye method sends no should-cost anywhere); the conflict rule still counts every costed code
-    ok = {code: v for code, v in sh.items() if v[0] is not None and not (fabs.get(code) and route_note(fabs[code]))}
     costed_ok = sorted(v for v, _, _ in ok.values())
     weighted = weighted_should(ok, lines or every)
     # the group's dye route and how most of its codes were costed disagree (a pattern that says print on a Piece Dyed or Yarn
     # Dyed group): its should-cost is not to be relied on, anywhere (the recheck of 2 Dec 2026, one rule for every route)
     clash = sum(1 for code, f in fabs.items() if sh[code][0] is not None and route_note(f))
     unreliable = clash > 0 and clash * 2 >= len(costed)
-    bucket_of, bars = classify(lines, rng, sh, fabs)          # one classifier for every sentence and table (recheck 3)
-    top_only = {id(r) for r in lines if r["fabric_code"] not in ok}       # judged against the range's top alone (round 7)
+    bucket_of, bars, top_only = j["bucket_of"], j["bars"], j["top_only"]
     by_mill, out_by_mill = {}, {}
     for r in lines:
         by_mill.setdefault(r["mill_key"], []).append(r)
@@ -798,21 +829,16 @@ def history(got, p=None):
                        "outliers": [_line(r) for r in zs]})
     mills_.sort(key=lambda x: (-x["metres"], x["name"]))
     bench = benchmark(mills_, by_mill)
-    above = []
+    above = well_above(j)
     from rules import app_settings
     cfg = app_settings.values()
     range_only, slight = [], []
     for r in lines:
         b, bar = bucket_of.get(id(r)), bars.get(id(r))
-        if b == "well":
-            gap = round(float(r["price"]) - bar, 2)
-            above.append(dict(_line(r), above=gap, above_rs=round(gap * float(r["qty_m"]), 0), against=round(bar, 2), top_only=id(r) in top_only,
-                              pct=(float(r["price"]) / rng["median"] - 1) * 100))
-        elif b == "slight":
+        if b == "slight":
             slight.append(dict(_line(r), against=round(bar, 2), over=round(float(r["price"]) - bar, 2), top_only=id(r) in top_only))
         elif b == "under_own":
             range_only.append(dict(_line(r), own=round(bar, 2), over_top=round(float(r["price"]) - rng["upper"], 2)))
-    above.sort(key=lambda x: -x["above_rs"])
     codes = {}
     for r in every:
         codes.setdefault(r["fabric_code"], []).append(r)

@@ -4,6 +4,34 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part Home money (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-home; GP's decision of 3 Dec 2026)
+
+Home gets a money row and "Negotiate first", like iFactory's Overview, on RightPrice's own rules (the iFactory gap study,
+the Dashboard's P1 rows). `rules/home_money.py`, plugged in through `foundation/parts.py` (one line in server.py and in
+mcp_server.py; docs/adr/0017): `GET /api/home/money` (page:dashboard; `limit`, 10 by default, 0 for all) and the
+assistant's read-only `home_money_tiles`. No formula of its own:
+
+- **Above the range, firm**: the purchases of the last 12 months (bulk 331/M33) of a code whose Right cost verdict is Push
+  and firm (the supplier page's verdict), each judged by the group page's classifier (`fab_groups.judged`, `classify`,
+  `well_above`, split out of `history()` for this): bar = the higher of the Fab group's range top and the code's own reliable
+  should-cost + freight; (price − bar) × metres on the "well above" ones. The same rupees as the group pages' "Priced well
+  above the group" for those codes. Firm Push codes with no such purchase (above the range against should-cost, inside what
+  the group usually pays; or no group range yet) and the unsure Push ones are listed apart, never added. The supplier pages'
+  own figure (against should-cost alone) is said under "How this is worked out".
+- **n of m codes above the range**: n the codes counted; m the accuracy tile's "fabrics costed and bought".
+- **Paid against should-cost**: `supplier._bought_line` over every purchase row (the Supplier list's own figure, all mills).
+- **Every 1% on price**: 1% of Σ price × metres over `brain.lines()` in the period (bulk, rupees a metre; samples, ZLOI,
+  imports, per-kilo lines and held prices out); the base, metres and period are said.
+
+On the made-up purchases (checks/fixtures/made_up.py, today fixed at 28 Nov 2026): Rs 21.83 lakh on 12 codes (24
+purchases), 12 of 180 codes, +3.4% (Rs 224.59 against Rs 217.21 a metre over 5,39,928 m), every 1% = Rs 12.37 lakh on
+Rs 12.37 crore bought (5,53,878 m, 407 lines). Against should-cost alone the supplier pages say Rs 23.41 lakh on 13 codes.
+
+Checks: check_server part `home_money` (checks/home_money_checks.py: over every Fab group and every mill, each row is its
+group page's well-above purchases, its verdict and gap its supplier page's, the mills' line the Supplier list's, m the
+accuracy tile's, the 1% base Right cost's rows' value and bulk lines only, the draft, the permission, the assistant);
+check_browser section `home_money` (checks/home_money_browser.py: a computer and an iPhone 13).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 The fit by fabric type and the Dashboard's panels are `dashboard.fit_stats(rows, period)` over every purchase costed, worked
