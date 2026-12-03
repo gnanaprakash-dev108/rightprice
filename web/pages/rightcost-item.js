@@ -18,10 +18,12 @@ const groupRanges = {};
 function groupRangeCell(r) {
   if (!r.fab_group || r.source !== "Purchase orders") return "";
   const out = h("span", { class: "grange" }, "Working it out…"), g = r.fab_group;
-  const show = d => fill(out, !d ? "Could not be read" : d.enough ? `Rs ${n2(d.lower)} to Rs ${n2(d.upper)}: the median, Rs ${n2(d.median)}, ${pc(d.lo)} to ${pc(d.hi)} (${g}, the last 12 months)` + (d.one_mill ? "; one mill only: no cross-mill check" : "") : `Too few purchases in ${g} for a price range`);
+  // round 7: a reliable code in a group marked not reliable keeps its own should-cost, and says so where its group is named
+  const show = d => fill(out, !d ? "Could not be read" : d.enough ? `Rs ${n2(d.lower)} to Rs ${n2(d.upper)}: the median, Rs ${n2(d.median)}, ${pc(d.lo)} to ${pc(d.hi)} (${g}, the last 12 months)` + (d.one_mill ? "; one mill only: no cross-mill check" : "") : `Too few purchases in ${g} for a price range`,
+    d && d.unreliable && r.should !== null && r.should !== undefined ? h("div", { class: "note grpconf" }, "Its Fab group is marked not reliable (data conflict); this fabric's own costing is fine.") : null);
   if (g in groupRanges) { show(groupRanges[g]); return out; }
   // the price popup's own reading (the code's history with its group), which Right cost may ask for
-  fetch("/api/purchases/history?code=" + encodeURIComponent(r.code)).then(x => x.ok ? x.json() : null).then(d => { groupRanges[g] = d && d.group ? Object.assign({}, d.group.range, { one_mill: (d.group.mills || []).filter(m => m.lines).length === 1 }) : null; show(groupRanges[g]); }).catch(() => show(null));
+  fetch("/api/purchases/history?code=" + encodeURIComponent(r.code)).then(x => x.ok ? x.json() : null).then(d => { groupRanges[g] = d && d.group ? Object.assign({}, d.group.range, { one_mill: (d.group.mills || []).filter(m => m.lines).length === 1, unreliable: !!d.group.unreliable }) : null; show(groupRanges[g]); }).catch(() => show(null));
   return out;
 }
 function fields(r) {
