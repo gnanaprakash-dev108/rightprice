@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blend yarns (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+`web/pages/blendyarns.js`, Prices > Rate master > Blend yarns: every fibre and blended yarn with its rate, whether it is
+confirmed, a box for a new rate and its source (an admin or a rates editor), the Excel template and its upload (rows not
+taken listed by number; a large move asked to confirm), a new yarn by family and count, the prices asked for, every change.
+Create cost's result and the purchase page (field "Fibres costed") say which fibres were costed on confirmed rates and which
+on rates not confirmed yet.
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 New page Prices > Freight rates (`web/pages/freight.js`, `#freight`): every lane of the bulk purchases with its rate in force,

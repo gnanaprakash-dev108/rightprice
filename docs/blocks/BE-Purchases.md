@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blends in the brain (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+`pilot.fabric_inputs` no longer stops at "Not 100% cotton": a blend whose composition reads (every fibre named, adding to
+100) and whose two counts read (`blends.read_count`: lea, Nm, denier, ply, singles, a stretch yarn) is given its blend
+choices (`pilot.BLEND_KEYS`; `rules/purchases.costing_choices` carries them), and the brain costs it like every purchase.
+`BLEND_RULE` is in `inputs_context`, so every stored purchase's choices are worked out again once. Right cost's rows of a
+blend carry `blend`, the counts as costed, and `fibres` (which fibres are on confirmed rates; `rightcost.blends_row`); the
+brain keeps the fibres' summary with each costing. Every blend is "Tool unsure: rates not confirmed yet" until its yarns are
+priced (out of every firm total).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 GP: Purchases, Prices and Rates are the brain (real data and what is learned from it); Right cost becomes a calculator (part

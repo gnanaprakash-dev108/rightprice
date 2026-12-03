@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blend yarn prices (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+The fibre yarns a blend is costed on are rows of `Yarn_Rates` with a fibre family as their Blend (`blends.apply`, from
+`masters._add_missing_tables`, once: ten placeholder yarns, each at its reference ratio x the cotton yarn of the nearest count,
+its Basis saying so; the sheet `Fibre_Factors`; the Settings row "Blend yarn count tolerance", 0.15). No existing rate
+changed. `rules/blend_rates.py`: Prices > Blend yarns (`GET/POST /api/blend-yarns`, the template and its upload): a price
+needs its source (rule 4) and the page's stamp (409 when the blend yarns changed since), a move to more than twice or under
+half the rate in use needs confirming; every save is a new rate version, and every change (typed, template, assistant) is
+recorded with the rows taken and the rows turned down by number (db/040). MCP: `blend_yarn_rates`, `set_blend_yarn_rate`,
+`upload_blend_yarn_prices`. `Fibre_Factors` is edited on Rate tables like every rate table (no factor below zero).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026): freight rates by lane
 
 GP: prices paid (invoice prices) include freight and exclude GST; freight is a table by lane, not one number, in Rs a kg.
