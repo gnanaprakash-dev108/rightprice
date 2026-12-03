@@ -8,7 +8,7 @@
   "use strict";
   const { h, fmt, day, getJSON, postJSON, toast, dataTable, pageHead, can } = RP.kit;
 
-  RP.page("blendyarns", { title: "Blend yarns", section: "Prices" }, async (arg, ctx) => {
+  RP.page("blendyarns", { title: "Blend yarns", section: "Prices", tab: false, parent: "rates" }, async (arg, ctx) => {
     let d;
     try { d = await getJSON("/api/blend-yarns"); }
     catch (e) { return [...pageHead("Blend yarns", "Yarn prices for blends and linen."), h("div", { class: "notice" }, e.message)]; }

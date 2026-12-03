@@ -10,7 +10,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 confirmed, a box for a new rate and its source (an admin or a rates editor), the Excel template and its upload (rows not
 taken listed by number; a large move asked to confirm), a new yarn by family and count, the prices asked for, every change.
 Create cost's result and the purchase page (field "Fibres costed") say which fibres were costed on confirmed rates and which
-on rates not confirmed yet.
+on rates not confirmed yet. The page is not a tab of the Prices section (`tab: false`, parent Rate tables): another tab
+wrapped the Prices tabs and pushed the yarn master's table off page 1 on paper (check_browser "Yarn prices on paper").
 
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
