@@ -31,3 +31,7 @@ Decisions: [docs/adr/](../adr/README.md) 0009 to 0016.
   headers and request id, HSTS only on https, 413 declared and streamed, 429, audit rows for settings, order types and
   switches with who, the error log from a failing request and from a failed background job (copied once), trimming, deep
   health, the MCP tools.
+- **Runs on Python 3.11, 3 Dec 2026 (on 9a36a11, main at 03a9aea merged):** check_engine.py (with the golden set) ALL OK;
+  check_server.py suite, assistant and access,move,layer ALL OK; check_browser.py shards 1/3, 2/3, 3/3 ALL OK;
+  tools/blocks_check.py ALL OK; ruff check . clean; node --check on every front-end script; every .py compiled on 3.11.
+  db/030 and 031 applied to a fresh copy of the seed database and every rule validated (no problem), then the copy dropped.
