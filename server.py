@@ -363,6 +363,11 @@ class NeedsDatabase:
 
 app.add_middleware(NeedsDatabase)   # the outermost: with no PostgreSQL named, nothing else runs
 
+# part F0 (foundation/): request ids and the JSON log, the error log, security headers, rate and size limits (outside the
+# layers above), and its addresses (the change record, the error log, feature switches, /api/health/deep)
+import foundation  # noqa: E402
+foundation.install(app)
+
 
 @app.exception_handler(store.StoreUnavailable)
 async def _store_unavailable(_request, e):

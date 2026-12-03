@@ -255,6 +255,11 @@ def _worker():
         except Exception as e:
             print(f"RightPrice: the brain's costings could not be worked out; tried again in {wait} s:\n" + traceback.format_exc(limit=8),
                   file=sys.stderr, flush=True)
+            try:                        # part F0: in the error log too, so it is seen without Azure
+                from foundation import errors
+                errors.note(e, source="background: the brain", request_id="", who="")
+            except Exception:
+                pass
             with _lock:
                 _job["error"] = f"{type(e).__name__}: {e}"
             time.sleep(wait)

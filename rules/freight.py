@@ -21,6 +21,7 @@ import pandas as pd
 
 import data_freight as df_
 import store
+from foundation import audit        # part F0: the record of admin changes
 from rules import common, mills
 
 VENDOR = re.compile(r"^\s*(\d+)\s+(.*)$")
@@ -201,6 +202,7 @@ def add(payload, who=""):
         raise common.Refused(400, why[0].upper() + why[1:] + ".")
     with store.get().tx(write=df_.KIND) as c:
         df_.add_rates(c, [row], who, _now())
+        audit.record("freight_rate", f"{row['supplier_code'] or row['mill_group']} to {row['plant']}", "rate added", None, row, who=who, c=c)
     _kick()
     return dict(page(), added=row)
 
@@ -211,7 +213,10 @@ def set_location(payload, who=""):
     if not code or not code.isdigit():
         raise common.Refused(400, "Give the supplier code (its number in SAP).")
     with store.get().tx(write=df_.KIND) as c:
+        was = df_.locations(c).get(code)
         df_.set_location(c, code, str(payload.get("location") or "").strip()[:80], who, _now())
+        audit.record("supplier_location", code, "location set", {"location": was["location"]} if was else None,
+                     {"location": str(payload.get("location") or "").strip()[:80]}, who=who, c=c)
     _kick()
     return page()
 
@@ -264,6 +269,8 @@ def upload(filename, data, who=""):
             df_.add_rates(c, good, who, _now())
             for code, loc in locs.items():
                 df_.set_location(c, code, loc, who, _now())
+            audit.record("freight_rate", filename or "the template", "template uploaded", None,
+                         {"rates_added": good, "locations": locs, "rows_rejected": len(rejected)}, who=who, c=c)
         _kick()
     return {"added": len(good), "rejected": rejected, "locations": len(locs), "page": page()}
 

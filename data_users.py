@@ -63,8 +63,21 @@ def set_override(c, role, permission, allowed, at, who):
 
 
 def log(c, at, who, action, subject, detail):
-    c.run("INSERT INTO audit_log (at, who, action, subject, detail) VALUES (%s, %s, %s, %s, %s)",
-          (at, who, action, subject, json.dumps(detail, default=str)))
+    # part F0 (db/031): audit_log is the one record of admin changes; a person's row is entity "user", a role's "role"
+    entity = "role" if action.startswith("permission") else "user"
+    d = detail if isinstance(detail, dict) else {}
+    if "from" in d or "to" in d:                                  # role changed, name changed
+        before, after = d.get("from"), d.get("to")
+    elif action in ("switched on", "switched off"):
+        before, after = {"active": action == "switched off"}, {"active": action == "switched on"}
+    elif action.startswith("permission"):
+        on = action == "permission given"
+        before, after = {d.get("permission"): not on}, {d.get("permission"): on}
+    else:                                                         # person added
+        before, after = None, d
+    c.run("INSERT INTO audit_log (at, who, action, subject, detail, entity, entity_id, before, after) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+          (at, who, action, subject, json.dumps(detail, default=str), entity, subject,
+           None if before is None else json.dumps(before, default=str), None if after is None else json.dumps(after, default=str)))
 
 
 def audit(c, limit=300):
