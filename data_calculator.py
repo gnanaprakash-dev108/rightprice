@@ -68,9 +68,36 @@ def set_kept(c, upload_id):
 
 
 def rows(c):
-    """{quote_id: {upload_id, items_group, group_how, plant}}."""
-    return {q: {"upload_id": u, "items_group": g, "group_how": how, "plant": p}
-            for q, u, g, how, p in c.all("SELECT quote_id, upload_id, items_group, group_how, plant FROM calc_row")}
+    """{quote_id: {upload_id, items_group, group_how, plant, info}} (info: the sheet's notes on the row, db/021)."""
+    return {q: {"upload_id": u, "items_group": g, "group_how": how, "plant": p, "info": json.loads(i) if i else {}}
+            for q, u, g, how, p, i in c.all("SELECT quote_id, upload_id, items_group, group_how, plant, info FROM calc_row")}
+
+
+def set_info(c, pairs):
+    """pairs: (quote_id, {heading: text}) for rows kept: the mill sheet's notes on each (db/021)."""
+    c.many("UPDATE calc_row SET info = %s WHERE quote_id = %s", [(json.dumps(i, default=str, sort_keys=True), q) for q, i in pairs if i])
+
+
+# ------------------------------------------------------------------ Items groups of new constructions (N0001 ..., db/021)
+def new_groups(c):
+    """{code: {signature, name, fields}} of every Items group made for a construction no purchase has."""
+    return {r["code"]: dict(r, fields=json.loads(r["fields"] or "{}"))
+            for r in _dicts(c, "SELECT code, signature, name, fields, made_at FROM calc_new_group ORDER BY code")}
+
+
+def add_new_groups(c, rows, at):
+    """rows: (signature, name, fields). Each signature given one code, N0001 onward (a signature held already keeps its own).
+    Returns {signature: code}."""
+    have = dict(c.all("SELECT signature, code FROM calc_new_group"))
+    n = max((int(code[1:]) for code in have.values() if code[1:].isdigit()), default=0)
+    for sig, name, fields in sorted(rows, key=lambda r: r[0]):
+        if sig in have:
+            continue
+        n += 1
+        c.run("INSERT INTO calc_new_group (signature, code, name, fields, made_at) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (signature) DO NOTHING",
+              (sig, f"N{n:04d}", name or "", json.dumps(fields, default=str, sort_keys=True), at))
+        have[sig] = f"N{n:04d}"
+    return {sig: have[sig] for sig, _, _ in rows}
 
 
 def unplaced_list_rows(c):
@@ -182,10 +209,33 @@ def mapping(c, mill_key):
 
 
 def mappings(c):
-    return _dicts(c, "SELECT mill_key, mill, mapping, saved_by, saved_at FROM calc_mapping ORDER BY mill")
+    """Every template (a mill's, or an uploader's: mill_key 'by:<who>'), with its name and the headings it was made on."""
+    out = _dicts(c, "SELECT mill_key, mill, name, headings, mapping, saved_by, saved_at FROM calc_mapping ORDER BY mill, mill_key")
+    for r in out:
+        r["headings"] = json.loads(r["headings"]) if r["headings"] else []
+    return out
 
 
-def set_mapping(c, mill_key, mill, value, who, at):
-    c.run("INSERT INTO calc_mapping (mill_key, mill, mapping, saved_by, saved_at) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (mill_key) DO UPDATE "
-          "SET mill = EXCLUDED.mill, mapping = EXCLUDED.mapping, saved_by = EXCLUDED.saved_by, saved_at = EXCLUDED.saved_at",
-          (mill_key, mill, json.dumps(value, sort_keys=True), who or "", at))
+def set_mapping(c, mill_key, mill, value, who, at, name="", headings=()):
+    c.run("INSERT INTO calc_mapping (mill_key, mill, mapping, saved_by, saved_at, name, headings) VALUES (%s, %s, %s, %s, %s, %s, %s) "
+          "ON CONFLICT (mill_key) DO UPDATE SET mill = EXCLUDED.mill, mapping = EXCLUDED.mapping, saved_by = EXCLUDED.saved_by, "
+          "saved_at = EXCLUDED.saved_at, name = EXCLUDED.name, headings = EXCLUDED.headings",
+          (mill_key, mill, json.dumps(value, sort_keys=True), who or "", at, name or "", json.dumps(list(headings))))
+
+
+# ------------------------------------------------------------------ each mill's rate card, worked back from its sheets (db/021)
+CARD = "id, mill_key, mill, upload_id, upload, base, std_epi, std_ppi, per_end, per_pick, rows_used, rows_off, at, by_whom"
+
+
+def add_card(c, r, who, at):
+    c.run("INSERT INTO mill_rate_card (mill_key, mill, upload_id, upload, base, std_epi, std_ppi, per_end, per_pick, rows_used, rows_off, at, by_whom) "
+          "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+          (r["mill_key"], r["mill"], r.get("upload_id"), r.get("upload") or "", r.get("base"), r.get("std_epi"), r.get("std_ppi"),
+           r.get("per_end"), r.get("per_pick"), int(r.get("rows") or 0), int(r.get("rows_off") or 0), at, who or ""))
+
+
+def cards(c, mill_key=None):
+    """The rate cards kept, oldest first (one mill's, or every mill's)."""
+    if mill_key is None:
+        return _dicts(c, f"SELECT {CARD} FROM mill_rate_card ORDER BY id")
+    return _dicts(c, f"SELECT {CARD} FROM mill_rate_card WHERE mill_key = %s ORDER BY id", (mill_key,))

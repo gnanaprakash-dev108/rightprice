@@ -22,13 +22,26 @@ freight". The terms are ticked per upload, and every row says how its quote was 
 
 Each row is placed in an Items group: the brain's Fab groups (rules/fab_groups.py, F0001 ...). A code the purchase history
 holds is in its own group; any other is placed by its construction with the same nine fields, tidied the same way
-(fab_groups.signature_of): in the group with that construction where there is one, else in a new group numbered by the same
-sequence (never handed out twice). The Negotiation desk (rules/desk.py) keeps one row per Items group and mill."""
+(fab_groups.signature_of): in the group with that construction where there is one, else in an Items group of its own for
+that new construction, numbered N0001 onward apart from the Fab groups (which stay the purchase history's own); once a
+purchase of that construction makes a Fab group, its rows are shown in it. The Negotiation desk (rules/desk.py) keeps one
+row per Items group and mill.
+
+Price basis (GP, 3 Dec 2026, a setting an admin changes): "Ex-mill + freight" (the default) sets the quote, ex-mill, plus the
+lane's freight against should-cost plus the same freight, ex-GST; "C2FO" sets the price on the mill's payment terms
+(ex-mill x (1 + C2FO %), 2.84% unless changed) plus freight against it instead. Either way the C2FO price is its own column,
+and the page says which basis is in use. A mill's own price sheet gives ex-mill prices: its lane's freight is added.
+
+A mill's price sheet has its own arithmetic checked (base + upcharges +/- quantity terms = price -> ex-mill), and the rate
+card it was priced on (base at the standard EPI x PPI, Rs an extra end, Rs an extra pick) is worked back from its rows and
+kept per mill (mill_rate_card), so each later sheet is set against the mill's earlier ones. A sheet in any other layout is
+read through a named column mapping (a template), kept per mill, else per uploader, and used again without asking."""
 import datetime as dt
 import hashlib
 import io
 import json
 import statistics
+import threading
 
 import pandas as pd
 
@@ -54,6 +67,109 @@ def _now():
     return dt.datetime.now().isoformat(timespec="seconds")
 
 
+# ------------------------------------------------------------------ the Calculator's settings (an admin's), kept in app_setting
+BASIS_EXMILL, BASIS_C2FO = "ex-mill", "c2fo"
+BASIS_WORDS = {BASIS_EXMILL: "Ex-mill + freight", BASIS_C2FO: "C2FO (payment terms) + freight"}
+FEATURE_STATES = {"admins": "Shown to admins only (the first weeks)", "everyone": "Shown to everyone"}
+# name: (default, what it is, check) -- kept in the app's settings table (store.change_settings: who and when, every change)
+SETTINGS = {
+    "calc_price_basis": (BASIS_EXMILL, "The price a quote is set against should-cost on: Ex-mill + freight, or C2FO (ex-mill x (1 + C2FO %)) + freight",
+                         lambda v: v if v in BASIS_WORDS else None),
+    "calc_c2fo_pct": (2.84, "C2FO %: what the mill adds to the ex-mill price for its payment terms",
+                      lambda v: round(float(v), 4) if 0 <= float(v) <= 10 else None),
+    "calc_feature": ("admins", "Who sees the Negotiation desk, Mills, What-if, Uploads and Plan purchases (Upload quotes is everyone's: it took Bulk upload's place)",
+                     lambda v: v if v in FEATURE_STATES else None),
+}
+
+
+def settings():
+    """{name: value}: what an admin set, else the default."""
+    try:
+        held = store.get().read_settings()
+    except store.StoreUnavailable:
+        held = {}
+    out = {}
+    for k, (d, _, ok) in SETTINGS.items():
+        try:
+            v = ok(held[k]["value"]) if k in held else None
+        except (TypeError, ValueError):
+            v = None
+        out[k] = d if v is None else v
+    return out
+
+
+def settings_key():
+    """What the figures rest on among the settings (the basis and the C2FO %), for the pages' memos."""
+    v = settings()
+    return (v["calc_price_basis"], v["calc_c2fo_pct"])
+
+
+def basis():
+    """{key, words, c2fo_pct, line}: the price basis in use, as each page states it."""
+    v = settings()
+    k, pct = v["calc_price_basis"], float(v["calc_c2fo_pct"])
+    words = BASIS_WORDS[k] + (f" (ex-mill + {pct:g}%)" if k == BASIS_C2FO else "")
+    return {"key": k, "words": words, "c2fo_pct": pct,
+            "line": f"Price basis: {words}, set against should-cost + freight, GST out. "
+                    + ("The C2FO price is shown apart, never in the gap." if k == BASIS_EXMILL else "The ex-mill price is shown beside it.")}
+
+
+def feature_for(headers):
+    """{state, shown, words}: whether this person sees the Calculator's new parts (the feature switch: a setting until the
+    feature flag table (part F0) is in; then it reads that). With user roles off, everyone is an admin, so it is shown."""
+    from rules import access
+    state = settings()["calc_feature"]
+    shown = state == "everyone"
+    if not shown:
+        try:
+            me = access.person(headers or {})
+            shown = (not me.get("on")) or me.get("role") == access.ADMIN
+        except Exception:
+            shown = False
+    return {"state": state, "shown": bool(shown), "words": FEATURE_STATES[state]}
+
+
+def feature_or_403(headers):
+    if not feature_for(headers)["shown"]:
+        raise common.Refused(403, "The Negotiation desk, Mills, What-if, Uploads and Plan purchases are shown to admins first: "
+                                  "an admin can show them to everyone (Right cost > Uploads > Settings).")
+
+
+def settings_view():
+    held = {}
+    try:
+        held = store.get().read_settings()
+        log = [e for e in store.get().read_setting_log(limit=50) if e["name"] in SETTINGS]
+    except store.StoreUnavailable:
+        log = []
+    now = settings()
+    return {"settings": [{"name": k, "value": now[k], "default": d, "what": what, "at": (held.get(k) or {}).get("at"), "by": (held.get(k) or {}).get("by")}
+                         for k, (d, what, _) in SETTINGS.items()],
+            "choices": {"calc_price_basis": [[k, w] for k, w in BASIS_WORDS.items()], "calc_feature": [[k, w] for k, w in FEATURE_STATES.items()]},
+            "basis": basis(), "log": log}
+
+
+def settings_change(payload, who=""):
+    """{values: {name: value}}: an admin's; each checked; all or none kept, with who and when. Answers settings_view()."""
+    vals = (payload or {}).get("values") if isinstance(payload, dict) else None
+    if not isinstance(vals, dict) or not vals:
+        raise common.Refused(400, "Nothing to change: give the settings and their values")
+    clean = {}
+    for k, v in vals.items():
+        if k not in SETTINGS:
+            raise common.Refused(400, f"There is no Calculator setting '{str(k)[:40]}'")
+        try:
+            x = SETTINGS[k][2](v)
+        except (TypeError, ValueError):
+            x = None
+        if x is None:
+            raise common.Refused(400, {"calc_price_basis": "The price basis is ex-mill or c2fo", "calc_c2fo_pct": "C2FO % is from 0 to 10",
+                                       "calc_feature": "Show it to admins or everyone"}[k])
+        clean[k] = x
+    store.get().change_settings(clean, who=who)
+    return settings_view()
+
+
 def _blank(v):
     return mill_sheet._blank(v)
 
@@ -71,6 +187,17 @@ def terms_of(payload):
     if not GST_RANGE[0] <= g <= GST_RANGE[1]:
         raise common.Refused(400, f"The GST rate is {g:g}%: it is between {GST_RANGE[0]:g}% and {GST_RANGE[1]:g}%")
     t["gst_pct"] = g
+    t["per_kg"] = yes(p.get("per_kg"), False)          # the iFactory blueprint: a quote per kilo is put per metre (x kg a metre)
+    return t
+
+
+def basis_of_kind(t, kind, mapping=None):
+    """A mill's own price sheet gives ex-mill prices (its 'Ex mill price' column, freight out): the lane's freight is added to
+    them whatever was ticked, and said. So is a mapped sheet whose price column is headed ex-mill."""
+    head = str((mapping or {}).get("Ex mill price") or "").lower().replace(" ", "").replace("-", "").replace(".", "")
+    if kind == "mill sheet" or "exmill" in head:
+        why = "the mill's price sheet gives ex-mill prices" if kind == "mill sheet" else f"its price column ({mapping['Ex mill price']}) is ex-mill"
+        return dict(t, freight_included=False, freight_why=why + ": the lane's freight is added to them")
     return t
 
 
@@ -78,8 +205,8 @@ def terms_words(t):
     """How an upload's prices were written, in a buyer's words."""
     f = "freight included" if t.get("freight_included", True) else "freight excluded"
     g = f"GST of {t.get('gst_pct', 5):g}% included" if t.get("gst_included") else "GST excluded"
-    usual = t.get("freight_included", True) and not t.get("gst_included")
-    return f"Prices as written: {f}, {g}" + (" (the usual terms)" if usual else "")
+    usual = t.get("freight_included", True) and not t.get("gst_included") and not t.get("per_kg")
+    return f"Prices as written: {f}, {g}" + (", Rs a kilo" if t.get("per_kg") else "") + (" (the usual terms)" if usual else "")
 
 
 # ------------------------------------------------------------------ freight: the lane of a quote
@@ -196,30 +323,24 @@ def place(items, m=None, who=""):
         made = _new_groups({sig: v[0][1] for sig, v in fresh.items()})
         for sig, rows in fresh.items():
             for key, _, whose in rows:
-                out[key] = (made[sig], f"a new construction ({whose}): a new Items group")
+                out[key] = (made[sig], f"a new construction ({whose}), not bought yet: an Items group of its own")
     return out
 
 
 def _new_groups(fields_by_sig):
-    """New Fab groups for these constructions (none of the purchase history's): numbered after the highest number ever handed
-    out, in one transaction under the purchase history's lock (no number twice). {signature: code shown}."""
+    """Items groups for these new constructions (none of the purchase history's): N0001 onward, apart from the Fab groups, so
+    the purchase history's numbering is never taken by a quote (a signature held already keeps its code). {signature: code}."""
     from rules import fab_groups
-    with store.get().tx(write=dc.GROUPS) as c:
-        have = dp.group_ids_by_signature(c, list(fields_by_sig))
-        groups = dp.groups(c)
-        n = dp.last_group_number(c)
-        rows = []
-        for sig in sorted(fields_by_sig):
-            if sig in have:
-                continue
-            n += 1
-            f = dict(fields_by_sig[sig], width_to=fields_by_sig[sig]["width_in"])
-            rows.append((f"Fab-{n:04d}", fab_groups.name_of(f), f, sig))
-        if rows:
-            dp.add_groups(c, rows, _now(), None)
-        ids = dp.group_ids_by_signature(c, list(fields_by_sig))
-        groups = dp.groups(c)
-    return {sig: groups[gid]["code"] for sig, gid in ids.items()}
+    rows = []
+    for sig, f in fields_by_sig.items():
+        f = dict(f, width_to=f["width_in"])
+        try:
+            name = fab_groups.name_of(f)
+        except Exception:
+            name = ""
+        rows.append((sig, name, f))
+    with store.get().tx(write=dc.KIND) as c:
+        return dc.add_new_groups(c, rows, _now())
 
 
 def group_names(codes):
@@ -229,13 +350,19 @@ def group_names(codes):
         return {}
     with store.get().tx() as c:
         groups = dp.groups(c)
+        news = dc.new_groups(c) if any(str(x).startswith("N") for x in codes) else {}
+        bought = dp.group_ids_by_signature(c, [g["signature"] for g in news.values()]) if news else {}
     by = {g["code"]: gid for gid, g in groups.items()}
     out = {}
     for code in codes:
         gid = by.get(code)
+        if gid is None and code in news and news[code]["signature"] in bought:
+            gid = bought[news[code]["signature"]]      # bought since: shown in the Fab group the purchase made
         if gid is not None:
             f = fab_groups.final(groups, gid)
             out[code] = {"code": groups[f]["code"], "name": groups[f]["name"]}
+        elif code in news:
+            out[code] = {"code": code, "name": (news[code]["name"] + " " if news[code]["name"] else "") + "(a new construction, not bought yet)"}
     return out
 
 
@@ -254,22 +381,32 @@ def _plant_of(r):
 # (mill_sheet.to_inputs reads them as a mill writes them: counts as 40 or 2/80, width in cm or inches, YD or NYD ...).
 MAP_FIELDS = [
     # (field, in a buyer's words, needed to cost, words a heading may hold to be guessed as it)
-    ("Fab Code", "Fabric code", True, ("fab code", "fabric code", "article", "quality", "item code", "code", "sort no", "design")),
-    ("Ex mill price", "Price a metre (Rs)", True, ("ex mill", "ex-mill", "price", "rate", "rs/m", "rs per m", "cost")),
+    ("Fab Code", "Fabric code", True, ("fab code", "fabric code", "fab. code", "article", "article no", "quality", "item code", "code", "sort no", "design")),
+    ("Ex mill price", "Price a metre (Rs, ex-mill)", True, ("ex mill price", "ex mill", "ex-mill", "exmill", "rate", "price", "rs/m", "rs per m", "cost")),
     ("Warp", "Warp count", True, ("warp count", "warp")),
     ("Weft", "Weft count", True, ("weft count", "weft")),
     ("EPI", "EPI (ends an inch)", True, ("epi", "ends", "reed")),
     ("PPI", "PPI (picks an inch)", True, ("ppi", "picks", "pick")),
-    ("F.W.", "Finished width (cm or inches)", True, ("f.w", "finished width", "fin width", "width", "cuttable")),
+    ("F.W.", "Finished width (cm or inches)", True, ("f.w.", "f.w", "fw", "finished width", "fin width", "fin. width", "width", "cuttable")),
     ("Weave", "Weave", True, ("weave", "structure")),
     ("YD/NYD", "Yarn dyed or not (YD / NYD)", True, ("yd/nyd", "yd", "dyed", "route", "process")),
-    ("Material Type", "Material (100% cotton ...)", False, ("material", "content", "blend", "composition", "fibre", "fiber")),
+    ("Material Type", "Material (100% cotton ...)", False, ("material type", "material", "content", "blend", "composition", "fibre", "fiber")),
     ("Finish", "Finish", False, ("finish",)),
-    ("Total order qnty", "Metres (order quantity)", False, ("qty", "qnty", "quantity", "metres", "meters", "mtrs", "order")),
+    ("Total order qnty", "Metres (order quantity)", False, ("total order qnty", "order qnty", "qty", "qnty", "quantity", "metres", "meters", "mtrs", "order")),
     ("Variety", "Pattern (solid, check, stripe)", False, ("variety", "pattern")),
     ("Brand", "Brand or description", False, ("brand", "description", "desc")),
-    ("Receiving plant", "Receiving plant", False, ("plant", "delivery")),
+    ("Del Date", "Delivery date", False, ("del date", "del. date", "delivery date", "dispatch date")),
+    ("Status", "Status (the mill's)", False, ("status",)),
+    ("Quality comment", "Quality comment", False, ("quality comment", "quality remark", "qc comment")),
+    ("Rahul's comment", "Merchandiser's comment", False, ("rahul", "merchant", "merchandiser", "comment", "remark")),
+    ("C2FO @2.84%", "Price on payment terms (C2FO)", False, ("c2fo", "payment term", "credit price")),
+    ("Receiving plant", "Receiving plant", False, ("receiving plant", "plant", "delivery plant")),
 ]
+# words that keep a heading from a field however well it matches otherwise ("Quality comment" is no fabric code)
+MAP_NOT = {"Fab Code": ("comment", "remark"), "Ex mill price": ("c2fo", "base", "std", "upch", "total price", "payment"),
+           "Total order qnty": ("date", "no", "status"), "Brand": ("comment",), "Weave": ("upch",), "Finish": ("upch",),
+           "EPI": ("std", "diff", "upch"), "PPI": ("std", "diff", "upch"), "Status": ("comment",)}
+INFO_FIELDS = ("Del Date", "Status", "Quality comment", "Rahul's comment")          # shown as information, carried to the desk
 MAP_LABEL = {f: label for f, label, _, _ in MAP_FIELDS}
 MAP_CONSTANT = {"YD/NYD": ["YD", "NYD"], "Material Type": ["100% Cotton"]}       # a whole sheet of one kind: chosen, not a column
 
@@ -294,10 +431,17 @@ def guess_mapping(headings):
     """{field: heading} as the headings suggest (each heading used once, the longest word matched first)."""
     low = {h_: str(h_).strip().lower() for h_ in headings}
     used, out = set(), {}
+    exact = {f: h_ for f, _, _, words in MAP_FIELDS for h_, l in low.items() if l in words[:2]}   # a heading named as GP's sheet names it
+    for f, h_ in exact.items():
+        if h_ not in used and f not in out:
+            out[f] = h_
+            used.add(h_)
     for field, _, _, words in MAP_FIELDS:
+        if field in out:
+            continue
         best = None
         for w in words:
-            hit = [h_ for h_, l in low.items() if h_ not in used and (l == w or w in l)]
+            hit = [h_ for h_, l in low.items() if h_ not in used and (l == w or w in l) and not any(x in l for x in MAP_NOT.get(field, ()))]
             if hit:
                 best = sorted(hit, key=lambda x: (low[x] != w, len(low[x])))[0]
                 break
@@ -331,13 +475,28 @@ def _mapping_of(payload):
     return out
 
 
-def saved_mapping(mill):
-    key = mills.mill_key(mill) if mill else ""
-    if not key:
-        return None
+def saved_mapping(mill, who="", headings=None):
+    """The template to read a sheet with: the mill's own, else the uploader's, else (headings given) any template whose every
+    column the sheet has (the one with the most fields). (mapping, {key, name, whose}) or (None, None)."""
     with store.get().tx() as c:
-        got = dc.mapping(c, key)
-    return got
+        maps = dc.mappings(c)
+    by = {m_["mill_key"]: m_ for m_ in maps}
+    fits = lambda m_: headings is None or all(isinstance(v, dict) or v in headings for v in json.loads(m_["mapping"]).values())
+    picks = []
+    if mill and mills.mill_key(mill) in by:
+        picks.append((by[mills.mill_key(mill)], f"the template kept for {mill}"))
+    if who and f"by:{who}" in by:
+        picks.append((by[f"by:{who}"], "your own template"))
+    if headings is not None:
+        rest = sorted((m_ for m_ in maps if fits(m_)), key=lambda m_: (-len(json.loads(m_["mapping"])), m_["saved_at"]))
+        picks += [(m_, f"the template {m_['name'] or m_['mill']} (its columns are all on this sheet)") for m_ in rest]
+    for m_, whose in picks:
+        if fits(m_):
+            return json.loads(m_["mapping"]), {"key": m_["mill_key"], "name": m_["name"] or f"{m_['mill']} layout", "whose": whose}
+    if picks:                                 # the mill's own, though this sheet lacks some of its columns: offered, not used
+        m_, whose = picks[0]
+        return json.loads(m_["mapping"]), {"key": m_["mill_key"], "name": m_["name"] or f"{m_['mill']} layout", "whose": whose, "unfit": True}
+    return None, None
 
 
 def _mapped_rows(df, mapping, m):
@@ -355,6 +514,15 @@ def _mapped_rows(df, mapping, m):
         row = {f: (v["value"] if isinstance(v, dict) else r.get(v)) for f, v in mapping.items()}
         if all(_blank(row.get(f)) for f in ("Fab Code", "EPI", "PPI", "Warp", "Ex mill price")):
             continue                       # a total or a note under the table
+        taken = {v for v in mapping.values() if isinstance(v, str)}
+        info = mill_sheet.info_of(row)
+        c2fo = mill_sheet._num(row.get(mill_sheet.C2FO_COLUMN))
+        if c2fo is not None:
+            info[mill_sheet.C2FO_COLUMN] = c2fo
+        extra = {str(k): (v.isoformat()[:10] if hasattr(v, "isoformat") else common.clean(v)) for k, v in r.items()
+                 if k not in taken and not _blank(v) and not str(k).startswith("Column ")}
+        if extra:
+            info["extra"] = extra          # GP: a column no field took is kept, as information
         cotton = "Material Type" not in mapping and _blank(row.get("Material Type"))
         if cotton:
             row["Material Type"] = "100% Cotton"
@@ -369,11 +537,11 @@ def _mapped_rows(df, mapping, m):
             sel["Quoted price (Rs/m)"] = str(price_raw)          # said as an error by the check, not silently dropped
         if missing:
             problems = problems + [f"no column chosen for {', '.join(missing)}"]
-        rows.append({"n": int(i) + 2, "sel": sel, "mill": None, "problems": problems, "notes": notes, "plant": _plant_of(row)})
+        rows.append({"n": int(i) + 2, "sel": sel, "mill": None, "problems": problems, "notes": notes, "plant": _plant_of(row), "info": info})
     return rows
 
 
-def read_book(filename, data, m, payload=None):
+def read_book(filename, data, m, payload=None, who=""):
     """(kind, rows, sheet) of a mill sheet, the RightPrice template, or any other layout through a column mapping (the one
     sent, else the one remembered for the upload's mill); or a Refused saying what the file lacks. A sheet in neither layout
     with no mapping raises NeedsMapping (the check answers with the headings and a guess). Each row: {n (its row in Excel),
@@ -393,7 +561,12 @@ def read_book(filename, data, m, payload=None):
                     if all(_blank(v) for v in r.values()) or all(_blank(r.get(c)) for c in ("Fab Code", "EPI", "PPI", "Warp")):
                         continue
                     sel, problems, notes = mill_sheet.to_inputs(r, m)
-                    rows.append({"n": int(i) + 2, "sel": sel, "mill": mill_sheet.clean_row(r), "problems": problems, "notes": notes, "plant": _plant_of(r)})
+                    info = mill_sheet.info_of(r)
+                    extra = {str(k): common.clean(v) for k, v in r.items() if k not in mill_sheet.COLUMNS and not _blank(v)
+                             and k not in ("Receiving plant", "Plant", "Delivery plant") and not str(k).startswith("Unnamed")}
+                    if extra:
+                        info["extra"] = {k: (v.isoformat()[:10] if hasattr(v, "isoformat") else v) for k, v in extra.items()}
+                    rows.append({"n": int(i) + 2, "sel": sel, "mill": mill_sheet.clean_row(r), "problems": problems, "notes": notes, "plant": _plant_of(r), "info": info})
                 return "mill sheet", rows, name, None
             if {"Fabric code", "Route", "EPI", "PPI"} <= set(df.columns):
                 rows = []
@@ -412,35 +585,89 @@ def read_book(filename, data, m, payload=None):
         raise common.Refused(400, "The file has no sheet")
     df = sheets[name]
     headings = [str(c) for c in df.columns]
-    remembered = None
+    remembered, whose = None, None
     if mapping is None:
-        remembered = saved_mapping((payload or {}).get("mill"))
-        fits = bool(remembered) and all(isinstance(v, dict) or v in headings for v in remembered.values())
+        remembered, whose = saved_mapping((payload or {}).get("mill"), who, headings)
+        fits = bool(remembered) and not (whose or {}).get("unfit")
         if fits and str((payload or {}).get("remap") or "").lower() not in ("1", "true", "yes"):
             mapping = remembered
+            _used_template.v = whose
     if mapping is None:
-        raise NeedsMapping(name, headings, remembered if remembered and fits else guess_mapping(headings), remembered)
+        raise NeedsMapping(name, headings, remembered if remembered and fits else guess_mapping(headings), remembered, whose)
     return "mapped sheet", _mapped_rows(df, mapping, m), name, mapping
+
+
+class _Used(threading.local):
+    v = None
+
+
+_used_template = _Used()           # the template read_book used on this thread's last sheet (said on the check)
 
 
 class NeedsMapping(Exception):
     """A sheet in neither layout, with no mapping: the check answers with its headings and a guess."""
 
-    def __init__(self, sheet, headings, guess, remembered=None):
+    def __init__(self, sheet, headings, guess, remembered=None, whose=None):
         super().__init__("needs a column mapping")
-        self.sheet, self.headings, self.guess, self.remembered = sheet, headings, guess, remembered
+        self.sheet, self.headings, self.guess, self.remembered, self.whose = sheet, headings, guess, remembered, whose
 
     def answer(self, filename, payload):
         return {"needs_mapping": True, "filename": filename, "sheet": self.sheet, "headings": self.headings,
                 "fields": [{"field": f, "label": label, "needed": need, "constants": MAP_CONSTANT.get(f, [])} for f, label, need, _ in MAP_FIELDS],
                 "guess": self.guess, "remembered_for": (payload or {}).get("mill") if self.remembered else None,
+                "template": self.whose, "unmapped_kept": True,
                 "why": "This sheet is not in the RightPrice template or a mill price sheet's layout: say which of its columns is which "
-                       "(the tool has guessed). The choice is remembered for this mill."}
+                       "(the tool has guessed), and give the layout a name. It is kept as a template for this mill (or for you, where "
+                       "no mill is named) and used again without asking. Columns no field takes are kept with each row, as information."}
 
 
 def _num(v):
     n = mill_sheet._num(v)
     return None if n is None else float(n)
+
+
+def _mill_of_sheet(rows, mill):
+    """The mill a sheet is from: the upload's, else the one its rows name most."""
+    if mill:
+        return mill
+    names = [str(r["sel"].get("Supplier") or "").strip() for r in rows if str(r["sel"].get("Supplier") or "").strip()]
+    return max(set(names), key=names.count) if names else ""
+
+
+def earlier_card(mill):
+    """The mill's rate card from its earlier sheets (the latest kept), or None."""
+    k = mills.mill_key(mill) if mill else ""
+    if not k:
+        return None
+    with store.get().tx() as c:
+        got = dc.cards(c, k)
+    return got[-1] if got else None
+
+
+def rate_card_check(rows, m, mill=""):
+    """A mill sheet's rows checked against the mill's own arithmetic and its rate card: on each row, what does not add up
+    (mill_sheet.check_sums), and where its per-end or per-pick rate differs from the rest of the sheet or from the mill's
+    earlier sheets. Returns {mill, card (this sheet's), words, earlier, earlier_words, rows_off}; each row gets r["card_msgs"]."""
+    mill = _mill_of_sheet(rows, mill)
+    cards = {r["n"]: mill_sheet.implied_card(r["mill"]) for r in rows if r.get("mill")}
+    card = mill_sheet.sheet_card(list(cards.values()))
+    before = earlier_card(mill)
+    off = 0
+    for r in rows:
+        r["card_msgs"] = []
+        if not r.get("mill"):
+            continue
+        sums = mill_sheet.check_sums(r["mill"], m)
+        if sums and sums != ["no base price or price to check"]:
+            r["card_msgs"].append("the mill's sums do not add up: " + "; ".join(sums))
+        rc = cards.get(r["n"])
+        r["card_msgs"] += mill_sheet.card_differs(rc, card, "on the other rows of this sheet")
+        r["card_msgs"] += mill_sheet.card_differs(rc, before, "on earlier sheets" + (f" ({before['upload']})" if before and before.get("upload") else ""))
+        off += bool(r["card_msgs"])
+    if card:
+        card["rows_off"] = off
+    return {"mill": mill, "card": card, "words": mill_sheet.card_words(card), "earlier": before,
+            "earlier_words": mill_sheet.card_words(before) if before else "", "rows_off": off}
 
 
 def _check_rows(rows, m, known, mill=""):
@@ -450,7 +677,7 @@ def _check_rows(rows, m, known, mill=""):
     from rules import fabric_list
     seen = {}
     for r in rows:
-        sel, msgs = r["sel"], []
+        sel, msgs = r["sel"], list(r.get("card_msgs") or [])
         r["code"] = str(sel.get("Fabric code") or (r["mill"] or {}).get("Fab Code") or "").strip()
         r["supplier"] = str(sel.get("Supplier") or "").strip()
         raw_price = sel.get("Quoted price (Rs/m)")
@@ -508,17 +735,20 @@ def _known():
     return have
 
 
-def check(filename, data, payload=None):
+def check(filename, data, payload=None, who=""):
     """Check the file (nothing is kept): its kind, each row with what becomes of it and why, the counts, and whether it can be
     kept. payload: the terms ticked, the mill and the receiving plant."""
     m = common.get_masters()
     t = terms_of(payload)
+    _used_template.v = None
     try:
-        kind, rows, sheet, mapping = read_book(filename, data, m, payload)
+        kind, rows, sheet, mapping = read_book(filename, data, m, payload, who)
     except NeedsMapping as e:
         return e.answer(filename, payload)
     if not rows:
         raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    t = basis_of_kind(t, kind, mapping)
+    card = rate_card_check(rows, m, str((payload or {}).get("mill") or "").strip()) if kind == "mill sheet" else None
     rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
     mill = str((payload or {}).get("mill") or "").strip()
     counts = {k: sum(1 for r in rows if r["status"] == k) for k in ("kept", "not costed", "left out", "already")}
@@ -527,12 +757,14 @@ def check(filename, data, payload=None):
             "mapping_words": None if not mapping else "; ".join(f"{MAP_LABEL[f]}: {v['value'] if isinstance(v, dict) else v}" for f, v in mapping.items()), "terms_words": terms_words(t), "mill": mill,
             "plant": str((payload or {}).get("plant") or "").strip(), "sha256": hashlib.sha256(data).hexdigest(),
             "counts": counts, "no_mill": no_mill, "can_keep": counts["kept"] + counts["not costed"] > 0,
+            "rate_card": card, "template_used": _used_template.v, "basis": basis(),
             "rows": [{"n": r["n"], "code": r["code"] or "(no code)", "supplier": r["supplier"] or mill, "price": r["price"], "metres": r["metres"],
-                      "plant": r["plant"], "status": r["status"], "messages": r["messages"]} for r in rows]}
+                      "plant": r["plant"], "status": r["status"], "messages": r["messages"],
+                      "info": mill_sheet.info_words(r.get("info"))} for r in rows]}
 
 
 @common.one_at_a_time
-def accept(filename, data, payload=None, who=""):
+def accept(filename, data, payload=None, who=""):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
@@ -540,12 +772,14 @@ def accept(filename, data, payload=None, who=""):
     t = terms_of(payload)
     payload = payload or {}
     try:
-        kind, rows, _, mapping = read_book(filename, data, m, payload)
+        kind, rows, _, mapping = read_book(filename, data, m, payload, who)
     except NeedsMapping as e:
         raise common.Refused(400, "Say which of the sheet's columns is which first (Check the file asks for it). Its headings: "
                              + ", ".join(e.headings[:40]) + ". The tool's guess: " + json.dumps(e.guess))
     if not rows:
         raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    t = basis_of_kind(t, kind, mapping)
+    card = rate_card_check(rows, m, str((payload or {}).get("mill") or "").strip()) if kind == "mill sheet" else None
     rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
     want = payload.get("sha256")
     if want and want != hashlib.sha256(data).hexdigest():
@@ -574,12 +808,22 @@ def accept(filename, data, payload=None, who=""):
                                 "sha256": hashlib.sha256(data).hexdigest(), "rows_total": len(rows), "rows_kept": len(made), "uploaded_by": who, **t}, _now())
         st._append(c, [row for row, _ in made], who)
         dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"]) for row, r in made])
+        dc.set_info(c, [(row["Id"], r.get("info")) for row, r in made])
         dc.set_kept(c, uid)
     out.update(added=len(made), upload_id=uid)
-    if mapping and mill:            # GP: a mill's layout is remembered, so its next sheet is read without asking
+    if card and card.get("card") and card.get("mill"):      # the mill's rate card, as this sheet shows it, kept for its next sheets
         with st.tx(write=dc.KIND) as c:
-            dc.set_mapping(c, mills.mill_key(mill), mill, mapping, who, _now())
-        out["mapping_saved_for"] = mill
+            dc.add_card(c, dict(card["card"], mill_key=mills.mill_key(card["mill"]), mill=card["mill"], upload_id=uid, upload=label), who, _now())
+        out["rate_card"] = {"mill": card["mill"], "words": card["words"], "rows_off": card["rows_off"]}
+    if mapping:                     # GP: a layout is kept as a named template (the mill's, else the uploader's) and used again
+        key = mills.mill_key(mill) if mill else (f"by:{who}" if who else "")
+        if key:
+            name = str(payload.get("template") or "").strip()[:80] or (f"{mill} layout" if mill else f"{who}'s layout")
+            heads = sorted({v for v in mapping.values() if isinstance(v, str)})
+            with st.tx(write=dc.KIND) as c:
+                dc.set_mapping(c, key, mill or who, mapping, who, _now(), name=name, headings=heads)
+            out["mapping_saved_for"] = mill or who
+            out["template"] = name
     try:
         desk.sync(who)
     except Exception:
@@ -695,6 +939,7 @@ def price_items(items, m, sim=None):
     quote, freight, freight_line, freight_set, freight_how, should_delivered, notes, not_reliable, buckets, kg_per_m}."""
     from rules import brain, costing
     place_ = placing()
+    bs = basis()
     want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"]) for i in items
             if i["inputs"] is not None and not i["problems"]}
     got = brain.quote_costings(want, m)
@@ -717,7 +962,13 @@ def price_items(items, m, sim=None):
                 "upload_id": p.get("upload_id"), "upload": up.get("label"), "upload_kind": up.get("kind"), "terms": t, "terms_words": terms_words(t),
                 "quote_written": written, "quote": None, "freight": 0.0, "freight_line": None, "freight_set": False, "freight_how": None,
                 "should_delivered": None, "notes": [], "not_reliable": None, "buckets": None, "kg_per_m": None,
-                "plant": p.get("plant") or up.get("plant") or ""}
+                "plant": p.get("plant") or up.get("plant") or "", "basis": bs["key"], "c2fo": None, "c2fo_how": None, "ex_mill": None}
+        info = dict(p.get("info") or {})
+        if i["from_mill"]:
+            info = dict(mill_sheet.info_of(i["mill"] or {}), **{k: v for k, v in info.items() if k == "extra"})
+        stated_c2fo = mill_sheet._num((i["mill"] or {}).get(mill_sheet.C2FO_COLUMN)) if i["from_mill"] else mill_sheet._num(info.pop(mill_sheet.C2FO_COLUMN, None))
+        info.pop(mill_sheet.C2FO_COLUMN, None)
+        calc.update(info=info, sheet_info=mill_sheet.info_words(info) or None)
         i["calc"] = calc
         cg = got.get(i["id"])
         if cg is None:
@@ -746,17 +997,34 @@ def price_items(items, m, sim=None):
         quote = None
         if written is not None and written > 0:
             q = written
+            gst_out = (lambda v: v / (1 + t["gst_pct"] / 100)) if t["gst_included"] else (lambda v: v)
+            if t.get("per_kg"):
+                kgm = sh.get("kg_per_m")
+                if kgm:
+                    q = q * kgm
+                    calc["notes"].append(f"Quoted per kg: Rs {common._inr(written)}/kg x {kgm:.4f} kg/m = Rs {common._inr(q)}/m")
             if t["gst_included"]:
-                q = q / (1 + t["gst_pct"] / 100)
-                calc["notes"].append(f"GST of {t['gst_pct']:g}% taken out of the quote: Rs {common._inr(written)} is Rs {common._inr(q)} before GST")
+                q0 = q
+                q = gst_out(q)
+                calc["notes"].append(f"GST of {t['gst_pct']:g}% taken out of the quote: Rs {common._inr(q0)} is Rs {common._inr(q)} before GST")
+            ex_mill = q - fr if t["freight_included"] and fl else q        # the price at the mill's gate
+            calc["ex_mill"] = round(ex_mill, 2)
+            if stated_c2fo is not None and stated_c2fo > 0:
+                calc["c2fo"], calc["c2fo_how"] = round(gst_out(stated_c2fo), 2), "as the mill's sheet gives it"
+            else:
+                calc["c2fo"], calc["c2fo_how"] = round(ex_mill * (1 + bs["c2fo_pct"] / 100), 2), f"ex-mill + {bs['c2fo_pct']:g}%"
             if not t["freight_included"]:
                 if fl:
                     q = q + fr
-                    calc["notes"].append(f"The quote is without freight: Rs {common._inr(fr)} a metre added to it ({fl['text']})")
+                    calc["notes"].append(f"The quote is ex-mill ({t.get('freight_why') or 'without freight'}): Rs {common._inr(fr)} a metre added to it ({fl['text']})")
                 else:
                     calc["notes"].append("The quote is without freight and no freight rate is set: both are compared without freight")
             elif fl is None:
                 calc["notes"].append("Freight not set: the difference includes freight" + (f" ({how})" if how else ""))
+            if bs["key"] == BASIS_C2FO:
+                q = calc["c2fo"] + (fr if fl else 0.0)
+                calc["notes"].append(f"Price basis C2FO: the price on the mill's payment terms, Rs {common._inr(calc['c2fo'])} ({calc['c2fo_how']})"
+                                     + (f", plus freight Rs {common._inr(fr)}" if fl else "") + ", is set against should-cost")
             quote = round(q, 2)
         delivered = round(should + fr, 2)
         calc.update(quote=quote, should_delivered=delivered)
@@ -799,7 +1067,7 @@ def kpis(rows):
     """The tiles: fabrics costed (with a quote), quotes above the range (n of m), the Rs at stake on them (firm, and unsure
     apart), the average gap of the quotes against should-cost (delivered)."""
     costed = [r for r in rows if r.get("should") is not None]
-    quoted = [r for r in costed if r.get("gap_pct") is not None]
+    quoted = _latest([r for r in costed if r.get("gap_pct") is not None], lambda r: (r.get("code"),))
     above = [r for r in quoted if r.get("band") in ("Push", "Ask break-up, above range")]
     firm = lambda r: (r.get("trust") or {}).get("level") == "firm"
     stake = lambda rs: round(sum(r["excess"] for r in rs if r.get("excess") and r["excess"] > 0))
@@ -812,6 +1080,16 @@ def kpis(rows):
             "freight_not_set": sum(1 for r in quoted if not r.get("freight_set"))}
 
 
+def _latest(rows, key):
+    """Each fabric's latest quote (the iFactory blueprint's tiles and mills): the row added last for each key."""
+    out = {}
+    for r in rows:
+        k = key(r) if r.get("code") not in (None, "", "(no code)") else ("row", r.get("id"))
+        if k not in out or str(r.get("id") or "") > str(out[k].get("id") or ""):
+            out[k] = r
+    return list(out.values())
+
+
 def negotiate_first(rows):
     """The rows to take up first: a quote above should-cost (delivered), the biggest gap in rupees times metres first; the
     rows the tool is sure of before the unsure ones of the same size (a not-reliable row never: it has no figure)."""
@@ -821,8 +1099,9 @@ def negotiate_first(rows):
 
 def by_mill(rows):
     """Each mill: its rows, the quoted metres, the Rs above should-cost (positive gaps times metres, firm and unsure), the
-    average gap %, how many are above the range."""
+    average gap % (over the mill's own latest quote of each fabric, as the blueprint's Mills), how many are above the range."""
     out = {}
+    latest = {id(r) for r in _latest(rows, lambda r: (r.get("mill") or mills.mill_key(r.get("supplier") or ""), r.get("code")))}
     for r in rows:
         k = r.get("mill") or mills.mill_key(r.get("supplier") or "") or "no mill"
         b = out.setdefault(k, {"key": k, "names": {}, "rows": 0, "quoted": 0, "metres": 0.0, "above": 0, "stake_firm": 0.0, "stake_unsure": 0.0, "gaps": [], "groups": set()})
@@ -833,7 +1112,8 @@ def by_mill(rows):
             b["groups"].add(r["items_group"])
         if r.get("gap_pct") is not None:
             b["quoted"] += 1
-            b["gaps"].append(r["gap_pct"])
+            if id(r) in latest:
+                b["gaps"].append(r["gap_pct"])
             b["metres"] += r.get("metres") or 0
         if r.get("band") in ("Push", "Ask break-up, above range"):
             b["above"] += 1
@@ -867,7 +1147,11 @@ def view():
         u["has_file"] = u["kind"] not in (MOVED_KIND, ONE_AT_A_TIME)
     with store.get().tx() as c:
         maps = dc.mappings(c)
-    return {"uploads": list(reversed(ups)), "kpis": kpis(rows), "mappings": [dict(x, mapping=json.loads(x["mapping"])) for x in maps], "mills": by_mill(rows),
+        cards_ = dc.cards(c)
+    for x in cards_:
+        x["words"] = mill_sheet.card_words(x)
+    return {"uploads": list(reversed(ups)), "kpis": kpis(rows), "mappings": [dict(x, mapping=json.loads(x["mapping"]), whose="uploader" if x["mill_key"].startswith("by:") else "mill") for x in maps], "mills": by_mill(rows),
+            "basis": basis(), "rate_cards": list(reversed(cards_)), "settings": settings(),
             "negotiate_first": [f"Fabric list|{r['id']}" for r in negotiate_first(rows)],
             "freight": app_settings.freight(), "terms_default": dict(TERMS_DEFAULT, words=terms_words(TERMS_DEFAULT)),
             "template_note": "The RightPrice template, with the metres and the receiving plant; or a mill's own price sheet as it comes"}
@@ -983,11 +1267,13 @@ def whatif(payload):
 # ------------------------------------------------------------------ Excel, in fixed formats
 RANGE_COLS = [("code", "Fabric code"), ("description", "Description"), ("supplier", "Mill"), ("items_group", "Items group"),
               ("upload", "Upload"), ("terms_words", "Terms of the price as written"), ("quote_written", "Quote as written Rs/m"),
-              ("price", "Quote, delivered, ex-GST Rs/m")] + [(f"b:{b}", f"{b} Rs/m") for b in
+              ("price", "Quote, delivered, ex-GST Rs/m"), ("ex_mill", "Ex-mill price, ex-GST Rs/m"), ("c2fo", "C2FO price (payment terms) Rs/m"),
+              ("basis_words", "Price basis")] + [(f"b:{b}", f"{b} Rs/m") for b in
               ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Losses", "Overhead", "Margin", "Upcharges and quantity terms"]] + \
              [("should", "Should-cost ex-mill Rs/m"), ("freight", "Freight Rs/m"), ("should_delivered", "Should-cost, delivered Rs/m"),
               ("gap", "Gap Rs/m"), ("gap_pct", "Gap %"), ("metres", "Metres"), ("excess", "Gap Rs (gap x metres)"), ("band", "Verdict"),
-              ("trust_label", "Is the tool sure"), ("costed_on", "Costed on"), ("calc_notes", "How the quote was put on the usual terms")]
+              ("trust_label", "Is the tool sure"), ("costed_on", "Costed on"), ("calc_notes", "How the quote was put on the usual terms"),
+              ("sheet_info", "From the mill's sheet (status, comments)")]
 DOWNLOADS = {"range": "RightCost_range.xlsx", "negotiate": "RightCost_negotiate_first.xlsx", "mills": "RightCost_mills.xlsx",
              "whatif": "RightCost_what_if.xlsx", "desk": "RightCost_negotiation_desk.xlsx"}
 
@@ -1003,6 +1289,8 @@ def _range_row(r):
             v = "; ".join([r["trust"]["label"]] + r["trust"]["reasons"]) if r.get("trust") else None
         elif k == "calc_notes":
             v = "; ".join(r.get("calc_notes") or []) or None
+        elif k == "basis_words":
+            v = BASIS_WORDS.get(r.get("basis") or BASIS_EXMILL)
         else:
             v = r.get(k)
         if nr and k in ("should", "should_delivered", "gap", "gap_pct", "excess", "freight"):

@@ -67,7 +67,8 @@ def _code_fact(r):
             "should_delivered": None if nr or r.get("should") is None else round(r["should"] + (r.get("freight") or 0.0), 2),
             "freight": None if nr else r.get("freight"), "freight_set": bool(r.get("freight_set")), "gap": None if nr else r.get("gap"),
             "metres": r.get("metres"), "excess": None if nr else r.get("excess"), "not_reliable": nr,
-            "trust": (r.get("trust") or {}).get("level"), "band": r.get("band")}
+            "trust": (r.get("trust") or {}).get("level"), "band": r.get("band"), "info": r.get("sheet_info") or "",
+            "c2fo": r.get("c2fo")}
 
 
 def _sum_facts(codes, mill):
@@ -116,6 +117,7 @@ def sync(who=""):
             at, made = _now(), 0
             with store.get().tx(write=dc.KIND) as c:
                 have = {(d["items_group"], d["mill_key"]): d for d in dc.desk(c)}
+                touched = {ch["desk_id"] for ch in dc.desk_changes(c) if ch["what"] == "remarks"}
                 for (g, k), f in sorted(live.items()):
                     d = have.get((g, k))
                     if d is None:
@@ -123,11 +125,24 @@ def sync(who=""):
                         if new:
                             made += 1
                             dc.add_desk_change(c, did, "added", "", f"{len(f['codes'])} fabric code(s) from an upload", who or "the Calculator", at)
+                        d = {"id": did, "remarks": ""}
                     elif _figures(d["facts"]) != _figures(f):
                         c.run("UPDATE nego_desk SET facts = %s WHERE id = %s", (json.dumps(f, default=str), d["id"]))
+                    note = sheet_remarks(f)
+                    if note and not d["remarks"] and d["id"] not in touched:
+                        # GP: the mill sheet's status and comments go into the remarks (a row nobody has written remarks on)
+                        c.run("UPDATE nego_desk SET remarks = %s WHERE id = %s", (note, d["id"]))
+                        dc.add_desk_change(c, d["id"], "remarks", "", note, "the Calculator (from the mill's sheet)", at)
             return made
     finally:
         _busy.on = False
+
+
+def sheet_remarks(f):
+    """The mill sheet's notes on a group and mill's codes (status, quality comment, the merchandiser's comment ...), as remarks:
+    "AR-1: Status: Approved · Rahul's comment: ...". GP: carried into the desk's remarks, never costed."""
+    bits = [f"{c['code']}: {c['info']}" for c in (f or {}).get("codes") or [] if c.get("info")]
+    return "; ".join(dict.fromkeys(bits))[:REMARKS_MAX]
 
 
 def _figures(f):

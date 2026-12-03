@@ -32,3 +32,14 @@ CREATE TABLE IF NOT EXISTS mill_rate_card (
     by_whom     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS mill_rate_card_mill ON mill_rate_card (mill_key);
+
+-- an Items group for a construction no purchase has (a quote's new construction): numbered N0001 onward, apart from the Fab
+-- groups (F0001 ...), which stay the purchase history's own; once a purchase of the same construction makes a Fab group, the
+-- rows are shown in it (rules/calculator.py group_names)
+CREATE TABLE IF NOT EXISTS calc_new_group (
+    signature  TEXT PRIMARY KEY,                 -- the nine fields of a Fab group, as fab_groups.signature_of gives them
+    code       TEXT NOT NULL UNIQUE,             -- N0001 ...
+    name       TEXT NOT NULL DEFAULT '',
+    fields     TEXT NOT NULL DEFAULT '{}',       -- JSON: the construction
+    made_at    TEXT NOT NULL
+)

@@ -854,7 +854,7 @@ def main():
             brain_checks(c, check)          # part F1 (GP, 1 Dec 2026): every purchase costed, the series kept, the deletion, freight, F0001
             lap = _lap("brain_checks", lap)
         if TAGS.unit("calculator"):
-            calculator_checks(c, check)     # part F2 (GP, 3 Dec 2026): the Calculator, the Negotiation desk, Plan purchases
+            __import__("checks.calculator_checks").calculator_checks.run(sys.modules[__name__], c, check)     # part F2 (checks/calculator_checks.py)
             lap = _lap("calculator_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
@@ -1287,253 +1287,6 @@ def package_b_checks(c, check, when):
 
 
 # ===================================================================== part F1: the brain (GP, 1 Dec 2026)
-
-def _calc_book(rows, columns=None):
-    import pandas as pd
-    buf = io.BytesIO()
-    pd.DataFrame(rows, columns=columns).to_excel(buf, index=False)
-    return buf.getvalue()
-
-
-def calculator_checks(c, check):
-    """Part F2 (GP, 3 Dec 2026), on the made-up purchases stage 2 loaded and the freight lanes the brain's checks set: Right cost
-    as the Calculator (a quote sheet checked, then kept with its terms; each row costed by the brain, put on GP's terms and
-    given its lane's freight and its Items group; the tiles, Negotiate first, mills, what-if, the fixed Excel files; a mill's
-    own layout read through a column mapping and remembered), the Negotiation desk (one row per Items group and mill, each
-    change kept; drafts in GP's voice; Agreed by an admin only, into Plan purchases), and Clear (admin only). Property checks:
-    a code the brain holds has the brain's should-cost to the paisa; a not-reliable code's should-cost is nowhere."""
-    import pandas as pd
-    import store
-    import data_calculator as dc
-    from rules import access, brain, calculator, desk, fabric_list, mills
-    st = store.get()
-    k = f"[{st.kind}] Part F2, the Calculator:"
-    gp_h = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
-    d = _ready_costs(c)
-    po = {r["code"]: r for r in d["rows"] if r["source"] == "Purchase orders"}
-    good = sorted([r for r in po.values() if r["should"] is not None and not r.get("route_note")], key=lambda r: r["code"])
-    unrel = sorted([r for r in po.values() if r.get("route_note")], key=lambda r: r["code"])
-    check(f"{k} the made-up purchases give a code the brain holds a should-cost of and one it holds as not reliable", good and unrel,
-          f"{len(good)} good, {len(unrel)} not reliable")
-    if not (good and unrel):
-        return
-    held_code, nr_code = good[0]["code"], unrel[0]["code"]
-    _, held_codes, held_costs = brain.held()
-    hidden = (held_costs.get((held_codes.get(nr_code) or {}).get("basis")) or {}).get("shown") or {}
-    hidden_should = hidden.get("should")
-    lanes = [x for x in c.get("/api/freight-rates").json()["lanes"] if x.get("rate")]
-    lane = lanes[0] if lanes else None
-    mill = next((x for x in made_up.MILLS if lane and x.split()[0] == lane.get("supplier_code")), made_up.MILLS[0])
-    plant = lane["plant"] if lane else "F006"
-    rows_before = len([r for r in d["rows"] if r["source"] == "Fabric list"])
-    base = dict(masters.EXAMPLE_ROW, **{"Supplier": mill, "Receiving plant": plant})
-    q_held = round(good[0]["should"] * 1.3 + 7, 2)
-    sheet = [dict(base, **{"Fabric code": held_code, "Quoted price (Rs/m)": q_held, "Order quantity (m)": 4000}),
-             dict(base, **{"Fabric code": nr_code, "Quoted price (Rs/m)": 333.33, "Order quantity (m)": 2000}),
-             dict(base, **{"Fabric code": "MUF2NEW1", "Quoted price (Rs/m)": 150, "Order quantity (m)": 1000, "Receiving plant": "ZZ99"}),
-             dict(base, **{"Fabric code": "MUF2BAD1", "EPI": None, "PPI": None, "Quoted price (Rs/m)": 120})]
-    data = _calc_book(sheet)
-    terms = {"mill": mill, "gst_included": "true", "gst_pct": "5", "freight_included": "true"}
-    ck = c.post("/api/calculator/check", files={"file": ("f2_quotes.xlsx", data)}, data=terms).json()
-    by_ck = {r["code"]: r for r in ck.get("rows", [])}
-    now_n = len([r for r in _ready_costs(c)["rows"] if r["source"] == "Fabric list"])
-    check(f"{k} Check the file keeps nothing: each row with what becomes of it (kept, left out with why), the counts, the terms and the file's fingerprint",
-          ck.get("kind") == "RightPrice template" and ck["counts"]["kept"] >= 3 and len(ck.get("sha256") or "") == 64 and ck["can_keep"]
-          and by_ck.get(held_code, {}).get("status") == "kept" and by_ck.get("MUF2BAD1", {}).get("status") in ("left out", "not costed")
-          and by_ck["MUF2BAD1"]["messages"] and "GST" in ck["terms_words"] and now_n == rows_before, str(ck)[:600])
-    wrong = c.post("/api/calculator/upload", files={"file": ("f2_quotes.xlsx", data)}, data=dict(terms, sha256="0" * 64))
-    up = c.post("/api/calculator/upload", files={"file": ("f2_quotes.xlsx", data)}, data=dict(terms, sha256=ck["sha256"])).json()
-    uid = up.get("upload_id")
-    check(f"{k} a file other than the one checked is refused (409); the checked one is kept with its rows", wrong.status_code == 409
-          and up.get("added", 0) >= 3 and uid is not None, str(up)[:300])
-    d = _ready_costs(c, until=lambda d_: any(r.get("upload_id") == uid for r in d_["rows"]))
-    fl = [r for r in d["rows"] if r["source"] == "Fabric list"]
-    mine = {r["code"]: r for r in fl if r.get("upload_id") == uid}
-    h, n, nw = mine.get(held_code) or {}, mine.get(nr_code) or {}, mine.get("MUF2NEW1") or {}
-    check(f"{k} a code the brain holds is costed as its purchase is: the same should-cost to the paisa, its Fab group as its Items group",
-          h.get("costed_on") == "brain" and h.get("should") is not None and abs(h["should"] - good[0]["should"]) < 0.006
-          and h.get("items_group") == good[0].get("fab_group"), str({x: h.get(x) for x in ("costed_on", "should", "items_group")}) + f" vs {good[0]['should']} {good[0].get('fab_group')}")
-    def _differs(a, b):
-        return (a is None) != (b is None) or (a is not None and abs(a - b) > 0.006)
-    prop = [(r["code"], r["should"], po[r["code"]]["should"]) for r in fl if r.get("costed_on") == "brain" and r["code"] in po
-            and _differs(r["should"], po[r["code"]]["should"])]
-    check(f"{k} (property) every Calculator row of a code the brain holds has the brain's should-cost: no second costing path", not prop, str(prop[:4]))
-    gst_q = round(q_held / 1.05, 2)
-    check(f"{k} the quote is put on GP's terms (delivered, freight in, GST out): 5% GST taken out, the lane's freight added to should-cost, the gap "
-          "against should-cost delivered, the metres times the gap at stake",
-          h.get("quote_written") == q_held and abs((h.get("price") or 0) - gst_q) < 0.011 and h.get("freight_set") is (lane is not None)
-          and abs(h["should_delivered"] - round(h["should"] + h["freight"], 2)) < 0.011 and abs(h["gap"] - round(h["price"] - h["should_delivered"], 2)) < 0.011
-          and h.get("metres") == 4000 and abs((h.get("excess") or 0) - round(h["gap"] * 4000, 2)) < 1 and any("GST" in x for x in h.get("calc_notes") or []),
-          str({x: h.get(x) for x in ("quote_written", "price", "freight", "freight_set", "should_delivered", "gap", "metres", "excess", "calc_notes")}))
-    check(f"{k} a lane with no freight rate says \"Freight not set: the difference includes freight\"; a code the brain does not hold is costed on "
-          "today's rates and given an Items group",
-          nw.get("costed_on") == "today" and nw.get("should") is not None and nw.get("freight_set") is False
-          and any("Freight not set: the difference includes freight" in x for x in nw.get("calc_notes") or []) and nw.get("items_group"),
-          str({x: nw.get(x) for x in ("costed_on", "should", "freight_set", "calc_notes", "items_group")}))
-    check(f"{k} (property) a not-reliable code has no should-cost, freight, gap, Rs at stake or verdict in the table: it says why",
-          n.get("band") == calculator.NOT_RELIABLE and all(n.get(x) is None for x in ("should", "gap", "gap_pct", "excess", "should_delivered", "buckets"))
-          and "Not reliable" in str(n.get("route_note")) and all(r.get("should") is None for r in fl if r.get("band") == calculator.NOT_RELIABLE),
-          str({x: n.get(x) for x in ("band", "should", "gap", "excess")}))
-    again = c.post("/api/calculator/check", files={"file": ("f2_again.xlsx", data)}, data=terms).json()
-    check(f"{k} the same quotes checked again are said to be in Right cost already (nothing added twice)",
-          again["counts"]["kept"] == 0 and again["counts"]["already"] >= 3, str(again["counts"]))
-    # the page: uploads with terms, tiles, Negotiate first, mills
-    v = c.get("/api/calculator").json()
-    u = next((x for x in v["uploads"] if x["id"] == uid), {})
-    nf = [next(r for r in fl if f"Fabric list|{r['id']}" == key_) for key_ in v["negotiate_first"] if any(f"Fabric list|{r['id']}" == key_ for r in fl)]
-    check(f"{k} the page: the upload kept with its terms, who and when; tiles; Negotiate first by Rs gap times metres, biggest first; each mill",
-          u.get("gst_included") is True and u.get("gst_pct") == 5 and u.get("mill") == mill and u.get("rows_now", 0) >= 3 and u.get("has_file")
-          and v["kpis"]["rows"] == len(fl) and v["kpis"]["not_reliable"] >= 1 and all((a["excess"] or 0) >= (b["excess"] or 0) for a, b in zip(nf, nf[1:]))
-          and all((r["excess"] or 0) > 0 for r in nf) and any(b["rows"] >= 3 for b in v["mills"]), str(v["kpis"]) + str(u)[:300])
-    got = c.get(f"/api/calculator/uploads/{uid}/file")
-    tpl = pd.read_excel(io.BytesIO(c.get("/api/calculator/template").content), sheet_name="Fabrics")
-    check(f"{k} the file kept is given back as uploaded; the template asks for the metres and the receiving plant",
-          got.status_code == 200 and got.content == data and "Order quantity (m)" in tpl.columns and "Receiving plant" in tpl.columns)
-    # the Excel files, fixed formats
-    xl = {}
-    for kind in ("range", "negotiate", "mills", "whatif", "desk"):
-        r_ = c.post("/api/calculator/download", json={"kind": kind, "yarn_pct": 10})
-        xl[kind] = pd.read_excel(io.BytesIO(r_.content)) if r_.status_code == 200 and r_.content[:2] == b"PK" else None
-    rg = xl["range"]
-    row_nr = rg[rg["Fabric code"] == nr_code] if rg is not None else None
-    row_h = rg[rg["Fabric code"] == held_code] if rg is not None else None
-    check(f"{k} five Excel files in fixed formats (range with the cost break-up, Negotiate first, mills, what-if, the desk); in the range a "
-          "not-reliable code has its quote and no figure",
-          all(x is not None for x in xl.values()) and list(rg.columns) == [hd for _, hd in calculator.RANGE_COLS]
-          and len(row_nr) >= 1 and row_nr["Should-cost ex-mill Rs/m"].isna().all() and row_nr["Gap Rs/m"].isna().all() and row_nr["Yarn Rs/m"].isna().all()
-          and len(row_h) >= 1 and abs(float(row_h["Should-cost ex-mill Rs/m"].iloc[0]) - h["should"]) < 0.006
-          and c.post("/api/calculator/download", json={"kind": "nonsense"}).status_code == 400, str({k_: None if x is None else list(x.columns)[:3] for k_, x in xl.items()}))
-    # what-if
-    w = c.post("/api/calculator/whatif", json={"yarn_pct": 10, "conv_pct": 5}).json()
-    w0 = {x["code"]: x for x in c.post("/api/calculator/whatif", json={}).json()["rows"]}
-    wh = next((x for x in w["rows"] if x["code"] == held_code), {})
-    rise = c.post("/api/calculator/whatif", json={"yarn_pct": 10, "code": held_code, "price_asked": q_held + 20}).json().get("rise") or {}
-    check(f"{k} what-if: yarn +10% and conversion +5% raise each should-cost; no move gives it unchanged; a not-reliable code is not in it; a move "
-          "out of range refused; the rise test says how much of a rise asked the move explains",
-          wh and wh["after"] > wh["now"] and abs(w0[held_code]["after"] - w0[held_code]["now"]) < 0.006 and nr_code not in {x["code"] for x in w["rows"]}
-          and c.post("/api/calculator/whatif", json={"yarn_pct": 90}).status_code == 400 and rise.get("asked_rise") is not None
-          and abs(rise["not_explained"] - round(rise["asked_rise"] - rise["justified"], 2)) < 0.011, str(wh) + str(rise))
-    # a mill's own layout: a column mapping, remembered for the mill
-    lay = [["Quote of 3 Dec", None, None, None, None, None, None, None, None],
-           ["Article", "Rate Rs/m", "Warp Count", "Weft Count", "Ends", "Picks", "Width cm", "Weave", "Mtrs"],
-           ["MUF2MAP1", 182, 40, 40, 136, 90, 145, "2/1 RHT", 3000], ["MUF2MAP2", 260, "2/80", "2/80", 144, 100, 147, "Plain", 1500]]
-    buf = io.BytesIO()
-    pd.DataFrame(lay).to_excel(buf, index=False, header=False)
-    lay_data, mill2 = buf.getvalue(), made_up.MILLS[3]
-    m1 = c.post("/api/calculator/check", files={"file": ("own.xlsx", lay_data)}, data={"mill": mill2}).json()
-    mp = dict(m1.get("guess") or {}, **{"YD/NYD": {"value": "YD"}})
-    m2 = c.post("/api/calculator/check", files={"file": ("own.xlsx", lay_data)}, data={"mill": mill2, "mapping": json.dumps(mp)}).json()
-    m3 = c.post("/api/calculator/upload", files={"file": ("own.xlsx", lay_data)}, data={"mill": mill2, "mapping": json.dumps(mp)}).json()
-    m4 = c.post("/api/calculator/check", files={"file": ("own2.xlsx", lay_data)}, data={"mill": mill2}).json()
-    m5 = c.post("/api/calculator/check", files={"file": ("own2.xlsx", lay_data)}, data={"mill": mill2, "remap": "true"}).json()
-    badmap = c.post("/api/calculator/check", files={"file": ("own.xlsx", lay_data)}, data={"mill": mill2, "mapping": json.dumps({"YD/NYD": {"value": "Maybe"}})})
-    check(f"{k} a sheet in neither layout asks which column is which (headings found under a title row, the tool's guess), is read through the "
-          "columns chosen (no material column: 100% cotton, said), and the choice is remembered for the mill; Change the columns asks again",
-          m1.get("needs_mapping") is True and "Article" in m1["headings"] and m1["guess"].get("Fab Code") == "Article" and m1["guess"].get("EPI") == "Ends"
-          and m2.get("kind") == "mapped sheet" and m2["counts"]["kept"] == 2 and m2.get("mapping_words") and m3.get("added") == 2
-          and m3.get("mapping_saved_for") == mill2 and m4.get("kind") == "mapped sheet" and m4["counts"]["already"] == 2
-          and m5.get("needs_mapping") is True and m5.get("remembered_for") == mill2 and badmap.status_code == 400
-          and any(x["mill_key"] == mills.mill_key(mill2) for x in c.get("/api/calculator").json()["mappings"]),
-          str([m1.get("guess"), m2.get("counts"), m3, m4.get("kind"), m5.get("needs_mapping")])[:600])
-    # the Negotiation desk
-    dv = c.get("/api/desk").json()
-    key_h = (h.get("items_group"), mills.mill_key(mill))
-    drow = next((x for x in dv["rows"] if (x["items_group"], x["mill_key"]) == key_h), None)
-    nrow = next((x for x in dv["rows"] if nr_code in x["codes_text"]), None)
-    pairs = [(x["items_group"], x["mill_key"]) for x in dv["rows"]]
-    check(f"{k} the Negotiation desk: one row per Items group and mill (never two), Open at Sourcing leads, with its codes and figures",
-          drow is not None and drow["status"] == "Open" and drow["step"] == "Sourcing leads" and held_code in drow["codes_text"]
-          and len(pairs) == len(set(pairs)) and dv["steps"] == desk.STEPS, str(dv["rows"][:2])[:500])
-    if drow is None:
-        return
-    did = drow["id"]
-    ch = lambda **b: c.post("/api/desk/change", json=dict(b, id=did), headers=gp_h)
-    s1, s2, s3 = ch(step="Negotiate"), ch(status="Negotiation completed"), ch(remarks="Mill asked for 2 days")
-    bad = [ch(step="Haggle").status_code, ch(status="Agreed").status_code, ch().status_code,
-           c.post("/api/desk/change", json={"id": 999999, "step": "Negotiate"}).status_code]
-    lg = c.get("/api/desk/log", params={"id": did}).json()["changes"]
-    check(f"{k} a desk row's step, status and remarks change, each kept with who and when; a wrong step, Agreed (an admin's), nothing, or no such "
-          "row refused", all(x.status_code == 200 for x in (s1, s2, s3)) and bad == [400, 403, 400, 404]
-          and {x["what"] for x in lg} >= {"step", "status", "remarks", "added"} and all(x.get("at") for x in lg)
-          and any(x["by_whom"] == "gp@example.com" for x in lg), str(bad) + str(lg[:3])[:300])
-    dr = c.post("/api/desk/draft", json={"id": did, "to": "Ravi Kumar"}).json()
-    dt_ = c.post("/api/desk/draft", json={"id": did}).json()
-    ds = c.post("/api/desk/draft", json={"id": did, "formal": True}).json()
-    check(f"{k} drafts in GP's voice: \"Hi <first name>,\" (or Dear team / Dear sir), the ask first with a time, the figures in a small table, "
-          "\"Regards, Gnanaprakash M\"; the WhatsApp one or two lines with no sign-off",
-          dr["email"].startswith("Hi Ravi,") and dt_["email"].startswith("Dear team,") and ds["email"].startswith("Dear sir,")
-          and dr["email"].rstrip().endswith("Regards,\nGnanaprakash M") and "today itself" in dr["email"].split("\n\n")[1]
-          and held_code in dr["email"] and "Regards" not in dr["whatsapp"] and dr["whatsapp"].count("\n") <= 1 and dr["whatsapp"].startswith("Hi Ravi,")
-          and ("Plz" in dr["email"] or "Kindly" in dr["email"] or "Requesting" in dr["email"]), dr["email"][:400] + " | " + dr["whatsapp"])
-    texts = [json.dumps(c.post("/api/desk/draft", json={"id": x["id"]}).json()) for x in dv["rows"]]
-    nd = c.post("/api/desk/draft", json={"id": nrow["id"]}).json() if nrow else {}
-    sh_txt = None if hidden_should is None else f"{hidden_should:,.2f}"
-    excel_txt = "".join(x.to_csv() for x in xl.values() if x is not None)
-    costs_txt = json.dumps([r for r in fl if r["code"] == nr_code])
-    check(f"{k} (property) a not-reliable code's should-cost is nowhere: not in any draft, the desk, Right cost's rows or any Excel; its draft names "
-          "it as left out",
-          hidden_should is not None and nrow is not None and nr_code in nd.get("left_out", []) and "not reliable" in (nd.get("note") or "")
-          and not any(t_ in x for x in texts + [excel_txt, costs_txt, json.dumps(dv)] for t_ in (sh_txt, f"{hidden_should:.2f}", rules_common.inr(hidden_should, 2)) if t_),
-          f"{nr_code} hidden should {hidden_should}")
-    # Agreed: an admin's only; refused while user roles are off; into Plan purchases
-    off = c.post("/api/desk/agree", json={"id": did}, headers=gp_h)
-    os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
-    try:
-        not_admin = c.post("/api/desk/agree", json={"id": did}, headers={"X-MS-CLIENT-PRINCIPAL-NAME": "someone@example.com"})
-        bad_price = c.post("/api/desk/agree", json={"id": did, "price": "lots"}, headers=gp_h)
-        ag = c.post("/api/desk/agree", json={"id": did}, headers=gp_h).json()
-        twice = c.post("/api/desk/agree", json={"id": did}, headers=gp_h)
-        locked = c.post("/api/desk/change", json={"id": did, "step": "Negotiate"}, headers=gp_h)
-        undo = c.post("/api/desk/agree", json={"id": did, "undo": True}, headers=gp_h).json()
-        ag2 = c.post("/api/desk/agree", json={"id": did, "price": 199.5}, headers=gp_h).json()
-        plan = c.get("/api/plan", headers=gp_h).json()
-        pdl = c.get("/api/plan/download", headers=gp_h)
-    finally:
-        os.environ.pop("RIGHTPRICE_ADMINS", None)
-    prow = [x for x in plan["rows"] if x["fabric_code"] == held_code and x["mill_key"] == mills.mill_key(mill)]
-    check(f"{k} Agreed: refused while user roles are off and to anyone but an admin; an admin agrees (step Confirm), its codes go to Plan purchases "
-          "(one row per fabric code and mill: agreed again, that row changes, with its history); an agreed row's step stays until opened again",
-          off.status_code == 403 and "Turn on user roles" in off.text and not_admin.status_code == 403 and bad_price.status_code == 400
-          and ag.get("agreed") and held_code in ag["planned"] and twice.status_code == 409 and locked.status_code == 409 and undo.get("agreed") is False
-          and ag2.get("price") == 199.5 and len(prow) == 1 and prow[0]["price"] == 199.5 and any(x["what"] == "price" for x in prow[0]["history"])
-          and pdl.content[:2] == b"PK" and "do:agree" in access.FIXED and "do:clear_uploads" in access.FIXED,
-          str((off.status_code, not_admin.status_code, twice.status_code, locked.status_code)) + str(prow)[:300])
-    # a fabric list row from before F2 (no upload): given one at start, once
-    m_ = rules_common.get_masters()
-    old = fabric_list._list_row(dict(masters.EXAMPLE_ROW, **{"Fabric code": "MUF2OLD1"}), m_, mill=None, problems=[], notes=[], n=0)
-    old["Upload"] = "old_sheet.xlsx · 01 Nov 10:00:00"
-    with st.tx(write=dc.LIST) as cur:
-        st._append(cur, [old], "before F2")
-    v1 = c.get("/api/calculator").json()
-    v2 = c.get("/api/calculator").json()
-    moved = [x for x in v1["uploads"] if x["kind"] == calculator.MOVED_KIND and x["label"] == old["Upload"]]
-    with st.tx() as cur:
-        placed_ = dc.rows(cur).get(str(old["Id"]))
-    check(f"{k} a fabric list row from before F2 is given an upload (its file's name, the usual terms) and an Items group, once",
-          len(moved) == 1 and placed_ is not None and placed_["upload_id"] == moved[0]["id"] and placed_["items_group"]
-          and len([x for x in v2["uploads"] if x["label"] == old["Upload"]]) == 1, str(moved) + str(placed_))
-    # Clear: an admin's only, refused while user roles are off; the desk keeps its rows with the figures last seen
-    off_c = c.post("/api/calculator/clear", json={"upload_id": uid}, headers=gp_h)
-    os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
-    try:
-        na_c = c.post("/api/calculator/clear", json={"upload_id": uid}, headers={"X-MS-CLIENT-PRINCIPAL-NAME": "someone@example.com"})
-        cl = c.post("/api/calculator/clear", json={"upload_id": uid}, headers=gp_h).json()
-        cl2 = c.post("/api/calculator/clear", json={"upload_id": uid}, headers=gp_h)
-    finally:
-        os.environ.pop("RIGHTPRICE_ADMINS", None)
-    d = _ready_costs(c, until=lambda d_: not any(r.get("upload_id") == uid for r in d_["rows"]))
-    dv2 = c.get("/api/desk").json()
-    kept_desk = next((x for x in dv2["rows"] if x["id"] == did), None)
-    check(f"{k} Clear: refused while user roles are off and to anyone but an admin; an admin clears an upload, its rows go from Right cost; the "
-          "Negotiation desk keeps its row with the figures last seen, and Plan purchases its rows",
-          off_c.status_code == 403 and "Turn on user roles" in off_c.text and na_c.status_code == 403 and cl.get("uploads") == 1 and cl.get("rows", 0) >= 3
-          and cl2.status_code == 404 and not any(r.get("upload_id") == uid for r in d["rows"]) and kept_desk is not None
-          and held_code in kept_desk["codes_text"] and c.get("/api/plan").json()["count"] >= 1,
-          str((off_c.status_code, na_c.status_code, cl, cl2.status_code)))
-    src = open(os.path.join(HERE, "mcp_server.py"), encoding="utf8").read()
-    check(f"{k} the admin actions have the assistant's tools (upload, clear, the desk's change and agree, Plan purchases)",
-          all(f'mirrors="{r_}"' in src for r_ in ("POST /api/calculator/upload", "POST /api/calculator/clear", "POST /api/desk/change", "POST /api/desk/agree", "GET /api/plan")))
-
 
 def brain_checks(c, check):
     """Part F1 (GP's decisions of 1 Dec 2026), on the made-up purchases stage 2 loaded (checks/fixtures/made_up.py): every
@@ -4491,7 +4244,7 @@ def access_checks():
         # the setting off: everything as before
         r = c.get("/api/me").json()
         off = sweep({})
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree"))}      # (the purge is refused while roles are off, 2 Dec 2026; Clear and Agree too, part F2)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings"))}      # (the purge is refused while roles are off, 2 Dec 2026; Clear and Agree too, part F2)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4956,7 +4709,8 @@ def assistant_checks():
                   "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove",
                   # part F2: the Calculator, the Negotiation desk, Plan purchases
                   "calculator_overview": "GET /api/calculator", "calculator_upload": "POST /api/calculator/upload", "calculator_clear": "POST /api/calculator/clear",
-                  "negotiation_desk": "GET /api/desk", "desk_change": "POST /api/desk/change", "desk_agree": "POST /api/desk/agree", "plan_purchases": "GET /api/plan"}
+                  "negotiation_desk": "GET /api/desk", "desk_change": "POST /api/desk/change", "desk_agree": "POST /api/desk/agree", "plan_purchases": "GET /api/plan",
+                  "calculator_settings": "GET /api/calculator/settings", "change_calculator_settings": "POST /api/calculator/settings"}
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5881,27 +5635,7 @@ def assistant_checks():
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
-        # part F2: the Calculator's and the Negotiation desk's tools, each beside its route
-        q_x = xlsx(pd.DataFrame([dict(masters.EXAMPLE_ROW, **{"Fabric code": "AIF2001", "Supplier": "Check Mills", "Quoted price (Rs/m)": 250, "Order quantity (m)": 1000})]))
-        cu_m = call("calculator_upload", file_base64=b64(q_x), file_name="f2 ai.xlsx", mill="Check Mills", gst_included=True, gst_pct=5)
-        ov_m, ov_w = call("calculator_overview"), web("GET", "/api/calculator").json()
-        dk_m, dk_w = call("negotiation_desk"), web("GET", "/api/desk").json()
-        d_f2 = next((r for r in dk_w["rows"] if "AIF2001" in r["codes_text"]), None)
-        ch_m = call("desk_change", id=d_f2["id"], step="Negotiate", remarks="asked for the break-up") if d_f2 else {}
-        ag_m = call("desk_agree", id=d_f2["id"], price=240) if d_f2 else {}
-        pl_m, pl_w = call("plan_purchases"), web("GET", "/api/plan").json()
-        up_by = sql("SELECT uploaded_by, gst_included FROM calc_upload WHERE label LIKE %s", ("f2 ai.xlsx%",))
-        cl_no = call("calculator_clear", upload_id=cu_m.get("upload_id") or 0)
-        cl_m = call("calculator_clear", upload_id=cu_m.get("upload_id") or 0, confirm="CLEAR")
-        lg_f2 = web("GET", "/api/desk/log", params={"id": d_f2["id"]}).json()["changes"] if d_f2 else []
-        check(tag + "Part F2: calculator_upload keeps a sheet as Upload quotes does (its terms too), calculator_overview, negotiation_desk and "
-                    "plan_purchases give what the pages give, desk_change and desk_agree change the desk and Plan purchases, calculator_clear "
-                    "clears only with confirm=\"CLEAR\"; every change recorded as \"AI assistant\"",
-              cu_m.get("added") == 1 and cu_m.get("recorded_as") == AI and [u["id"] for u in ov_m["uploads"]] == [u["id"] for u in ov_w["uploads"]]
-              and [r["id"] for r in dk_m["rows"]] == [r["id"] for r in dk_w["rows"]] and d_f2 is not None and ch_m.get("changed") == 2
-              and ag_m.get("agreed") and "AIF2001" in ag_m.get("planned", []) and pl_m["count"] == pl_w["count"] >= 1
-              and "error" in cl_no and cl_m.get("uploads") == 1 and all(x["by_whom"] == AI for x in lg_f2 if x["what"] != "added")
-              and up_by and up_by[0][0] == AI and up_by[0][1] == 1, str([cl_m, up_by, [(x["what"], x["by_whom"]) for x in lg_f2], pl_m["count"], pl_w["count"], [u["id"] for u in ov_m["uploads"]], [u["id"] for u in ov_w["uploads"]]])[:900])
+        __import__("checks.calculator_checks").calculator_checks.assistant(call=call, web=web, sql=sql, xlsx=xlsx, b64=b64, check=check, tag=tag, AI=AI)   # part F2
 
         # every tool that only reads, called for real, watched: the store does not move
         fresh_tok = call("intake_file", file_base64=b64(csv), file_name="list.csv")["token"]
@@ -5918,7 +5652,7 @@ def assistant_checks():
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
-                "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}}         # part F2
+                "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}, "calculator_settings": {}}         # part F2
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

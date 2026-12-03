@@ -188,7 +188,8 @@ def _costs():
     cfg = app_settings.values()
     bkey, codes, costs_ = brain.held()
     busy = brain.busy()
-    memo = (common._state_key(), bkey, fab_groups.version(), fab_groups.default_period(), tuple(sorted(cfg.items())), busy)
+    from rules import calculator as _calc               # part F2: the price basis (a setting) moves every gap
+    memo = (common._state_key(), bkey, fab_groups.version(), fab_groups.default_period(), tuple(sorted(cfg.items())), busy, _calc.settings_key())
     if _costs_memo["key"] == memo:
         return _costs_memo["val"]
     out = po_rows(codes, costs_, m, L)
@@ -222,7 +223,9 @@ def _costs():
                  fab_group=calc.get("items_group"), fab_group_name=calc.get("group_name"),
                  upload=calc.get("upload"), upload_id=calc.get("upload_id"), upload_kind=calc.get("upload_kind"), terms=calc.get("terms"),
                  terms_words=calc.get("terms_words"), calc_notes=calc.get("notes") or [], costed_on=calc.get("source"), plant=calc.get("plant"),
-                 buckets=calc.get("buckets"), should_delivered=calc.get("should_delivered"))
+                 buckets=calc.get("buckets"), should_delivered=calc.get("should_delivered"),
+                 c2fo=calc.get("c2fo"), c2fo_how=calc.get("c2fo_how"), ex_mill=calc.get("ex_mill"), basis=calc.get("basis"),
+                 sheet_info=calc.get("sheet_info"), info=calc.get("info") or {})
         if r["should"] is not None and r["price"] is not None and r["gap"] is not None:
             r["excess"] = None if not r["metres"] else round(r["gap"] * r["metres"], 2)
         if calc.get("not_reliable"):

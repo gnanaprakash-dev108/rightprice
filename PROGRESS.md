@@ -35,8 +35,14 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   by row then kept with their terms (delivered, freight in, GST out; any mill layout mapped and remembered per mill), costed
   by the brain (no second costing path), freight by lane, an Items group per row (the Fab grouping), tiles, Negotiate first,
   Mills, What-if, fixed Excel files, `#uploads` (Clear: an admin's); the Negotiation desk (Items group x mill: step, status,
-  remarks, history, drafts in GP's voice; Agreed by an admin) and Purchases > Plan purchases. db/020. Details:
-  [BE-Calculator](docs/blocks/BE-Calculator.md), [BE-NegoDesk](docs/blocks/BE-NegoDesk.md).
+  remarks, history, drafts in GP's voice; Agreed by an admin) and Purchases > Plan purchases. db/020. GP's additions (spec
+  approved 3 Dec 2026): a mill's own price sheet has its sums and rate card checked (the card kept per mill, later sheets set
+  against it), its ex-mill prices given the lane's freight; the price basis is an admin's setting (Ex-mill + freight, or
+  C2FO + freight), the C2FO price its own column; "construction unclear" for a count no one can read; named column-mapping
+  templates (per mill or uploader) with GP's synonyms, unmapped columns kept as information; the sheet's status and comments
+  into the desk's remarks; new constructions in Items groups N0001 ... (the Fab group numbering is the purchase history's);
+  shown to admins first (a feature switch). db/021. Its code joins the shared files by one line each (routes, assistant tools,
+  checks). Details: [BE-Calculator](docs/blocks/BE-Calculator.md), [BE-NegoDesk](docs/blocks/BE-NegoDesk.md).
 - **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.

@@ -11,6 +11,10 @@
 .calc-grid td.wrap { white-space: normal; }
 .calc-up { color: var(--down, #C0392B); font-weight: 700; }
 .calc-why { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.calc-basis { font-size: 12.5px; color: var(--text2); margin: 0 0 6px; }
+.upl-set { display: grid; gap: 8px; max-width: 640px; }
+.upl-set select, .upl-set input { min-height: 36px; font: inherit; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 700px) { .upl-set select, .upl-set input, .upl-set .btn { min-height: 44px; } }
 .calc-crow { padding: 10px 12px; border-top: 1px solid var(--border); display: grid; gap: 4px; }
 .calc-crow:first-child { border-top: 0; }
 .calc-crow[role="button"] { cursor: pointer; }

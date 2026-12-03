@@ -123,12 +123,14 @@ PERMISSIONS = [
      "clear Right cost's uploads", ""),
     ("do:agree", "Mark a Negotiation desk row Agreed, and move it to Plan purchases (an admin's alone, and only with user roles on)",
      "mark a negotiation Agreed", ""),
+    ("do:calculator_settings", "Change the Calculator's settings: the price basis (Ex-mill + freight, or C2FO), the C2FO %, and who sees "
+     "the Negotiation desk and its pages (an admin's alone, and only with user roles on)", "change the Calculator's settings", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
 VERB = {k: verb for k, _, verb, _ in PERMISSIONS}
 ALL = [k for k, _, _, _ in PERMISSIONS]
-FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_uploads", "do:agree"}     # Admin's alone; not given to another role on the admin page
+FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_uploads", "do:agree", "do:calculator_settings"}     # Admin's alone; not given to another role on the admin page
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
@@ -290,6 +292,8 @@ ROUTES = {
     "POST /api/desk/change": "do:record_steps",
     "POST /api/desk/draft": "do:draft",
     "POST /api/desk/agree": "do:agree",                         # an admin's alone, and refused while user roles are off (server.py)
+    "GET /api/calculator/settings": ("page:rightcost", "page:list"),    # the price basis every page states
+    "POST /api/calculator/settings": "do:calculator_settings",  # an admin's alone, and refused while user roles are off
     "GET /api/plan": "page:plan_purchases",
     "GET /api/plan/download": "page:plan_purchases",
 }
@@ -310,7 +314,7 @@ PAGE_USES = {
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
     # part F2: Right cost > Uploads (web/pages/uploads.js): the uploads kept, their files, the template, the rows as uploaded
     "page:list": ["GET /api/meta", "GET /api/calculator", "GET /api/calculator/template", "GET /api/calculator/uploads/{upload_id}/file",
-                  "POST /api/list/download"],
+                  "POST /api/list/download", "GET /api/calculator/settings"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices

@@ -104,7 +104,8 @@ def moved_masters(m, moves):
 def _memo_key():
     """What the list's figures rest on: the list (with its uploads), the rates, the brain, the freight lanes, the Fab groups."""
     from rules import fab_groups
-    return (common._state_key(), store.get().version("freight"), fab_groups.version())
+    from rules import calculator            # part F2: the price basis and C2FO % (settings) move the gaps
+    return (common._state_key(), store.get().version("freight"), fab_groups.version(), calculator.settings_key())
 
 
 def list_view(options: dict = None):

@@ -225,21 +225,24 @@ tracker and the draft to the mill.
 
 **Purpose:** Right cost as the Calculator (part F2, GP 3 Dec 2026): the tiles over Right cost, Upload quotes (a sheet
 checked row by row, then kept with its terms: freight and GST ticked; a sheet in a mill's own layout mapped column by
-column, remembered for the mill), the Download Excel menu, the Mills and What-if tabs, and the Uploads page (every upload
-kept, its file, Clear for an admin). Replaces New cost > Bulk upload (its address opens Upload quotes).
+column, kept as a named template), the Download Excel menu, the Mills and What-if tabs, and the Uploads page (every upload
+kept, its file, Clear for an admin; the mills' rate cards, the templates, and an admin's settings: the price basis, the C2FO %,
+who sees the new tabs). The price basis is stated over the list; the C2FO price and the mill sheet's notes are columns of
+their own. The Negotiation desk, Mills, What-if and Uploads are shown to admins first (the feature switch). Replaces New
+cost > Bulk upload (its address opens Upload quotes).
 
 **Files:**
 - `web/pages/rightcost-calc.js`
 - `web/pages/uploads.js`
 - `web/pages/calculator.css`
 
-**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `POST /api/list/download`.
+**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`.
 
 **Tables:** none.
 
 **Depends on:** FE-Kit, FE-Shell, FE-RightCost-List (the page it draws on), BE-Calculator.
 
-**Checks:** check_browser 1 ("Uploads opens"), 2-calc ("Upload quotes:", "Mills", "What-if", "Uploads on"); check_server calculator_checks.
+**Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Mills", "What-if", "Uploads on", "Right cost: the price basis"); check_server calculator_checks (`checks/calculator_checks.py`).
 
 **Check tags:** check_server: list, rightcost, alerts, calculator, access; check_browser: 1, 2-calc
 
@@ -502,19 +505,25 @@ tracker; each fabric's status and remarks.
 **Purpose:** Right cost as the Calculator (part F2): a quote sheet checked and kept (the RightPrice template, a mill's
 price sheet, or any layout through a column mapping remembered per mill), its rows costed by the brain (no second
 costing path), their quotes put on GP's terms (delivered, freight included, GST excluded) with the lane's freight, each
-row's Items group (the brain's Fab grouping), the tiles, Negotiate first, the mills, what-if, the fixed Excel files, and
-Clear (an admin's).
+row's Items group (the brain's Fab grouping; a construction no purchase has: an Items group of its own, N0001 ...), the
+tiles, Negotiate first, the mills, what-if, the fixed Excel files, and Clear (an admin's). A mill's own price sheet: its
+sums checked, its rate card worked back and kept per mill, later sheets set against it, its ex-mill prices given the lane's
+freight, its C2FO price kept apart; a count no one can read: "construction unclear", no should-cost. The price basis (Ex-mill
++ freight, or C2FO + freight), the C2FO % and the feature switch are an admin's settings. Its routes are in their own module
+(`rules/calculator_routes.py`, put on the app by one line of server.py), its assistant tools too (`mcp_calculator.py`).
 
 **Files:**
 - `rules/calculator.py`
+- `rules/calculator_routes.py`
+- `mcp_calculator.py`
 
-**Requests:** serves `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/clear`, `POST /api/calculator/download`, `POST /api/calculator/whatif`.
+**Requests:** serves `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/clear`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `GET /api/calculator/settings`, `POST /api/calculator/settings`.
 
-**Tables:** DB-Calculator's (calc_upload, calc_row, calc_mapping); the fabric list's rows (DB-RightCost's quote).
+**Tables:** DB-Calculator's (calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group); the fabric list's rows (DB-RightCost's quote); the app's settings table (app_setting: the price basis, the C2FO %, the feature switch).
 
 **Depends on:** BE-Purchases (`rules/brain.py`: `quote_costings`), BE-FabGroups, BE-Rates (freight), BE-Settings (the freight line), BE-RightCost, BE-Engine, DB-Calculator.
 
-**Checks:** check_server calculator_checks ("Part F2, the Calculator:"); check_browser 2-calc.
+**Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`); check_browser 2-calc.
 
 **Check tags:** check_server: list, calculator, assistant; check_browser: 2-calc
 
@@ -780,14 +789,16 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 ### DB-Calculator
 
 **Purpose:** the Calculator's tables (part F2): the uploads kept until an admin clears them (their file, terms, who and
-when), each fabric-list row's upload and Items group, each mill's column mapping, the Negotiation desk with every change,
-and Plan purchases with every change.
+when), each fabric-list row's upload, Items group and the mill sheet's notes on it, the column-mapping templates (a mill's
+or an uploader's, named), each mill's rate card worked back from its sheets, the Items groups of new constructions (N0001
+...), the Negotiation desk with every change, and Plan purchases with every change.
 
 **Files:**
 - `db/020_calculator.sql`
+- `db/021_mill_sheets.sql`
 - `data_calculator.py` (their SQL)
 
-**Tables:** calc_upload, calc_row, calc_mapping, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change.
+**Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change.
 
 **Depends on:** DB-Store, DB-RightCost (the fabric list's rows).
 
@@ -926,6 +937,8 @@ git history.)
 - `check_engine.py`
 - `check_server.py`
 - `check_browser.py`
+- `checks/calculator_checks.py` (part F2's server checks, called by check_server.py's part "calculator" and its assistant part)
+- `checks/calculator_browser.py` (part F2's browser checks, check_browser.py's section 2-calc)
 - `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
@@ -1043,6 +1056,7 @@ holds the same list).
 | `db/013_freight_rates.sql` | freight_rate, supplier_location (DB-Rates); purchase_line.plant (DB-Purchases) |
 | `db/014_plants_read.sql` | upload.plants_read (DB-Purchases) |
 | `db/020_calculator.sql` | calc_upload, calc_row, calc_mapping, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change (DB-Calculator); store_state's 'desk' row (DB-Store) |
+| `db/021_mill_sheets.sql` | calc_row.info, calc_mapping.name and .headings, mill_rate_card, calc_new_group (DB-Calculator) |
 
 ## Changes from the proposal
 

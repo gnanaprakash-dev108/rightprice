@@ -10,6 +10,9 @@
     let d;
     try { d = await getJSON("/api/calculator"); }
     catch (e) { return [...pageHead("Uploads", "The quote sheets kept for Right cost."), h("div", { class: "notice" }, e.message)]; }
+    if (d.feature && !d.feature.shown) return [...pageHead("Uploads", "The quote sheets kept for Right cost."),
+      h("div", { class: "notice info" }, "Uploads, the Negotiation desk, Mills and What-if are shown to admins first. Upload quotes from Right cost as before."),
+      h("p", {}, h("a", { href: "#rightcost" }, "← Right cost"))];
     const clearOne = can("do:clear_uploads");
     const save = async (path, name) => {
       try { const r = await api(path); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
@@ -33,9 +36,45 @@
       h("div", { class: "upl-acts" }, u.has_file ? h("button", { type: "button", class: "btn small", onclick: () => save(`/api/calculator/uploads/${u.id}/file`, u.filename || "upload.xlsx") }, "Download the file") : null,
         clearOne ? h("button", { type: "button", class: "btn small danger", onclick: () => clear({ upload_id: u.id }, u.filename || u.label) }, "Clear") : null))))
       : RP.kit.emptyState({ icon: "inbox", title: "No upload yet", line: "Upload a mill's quote sheet from Right cost: it is checked first, then kept here until an admin clears it." });
+    // each mill's rate card, worked back from its own sheets (GP, 3 Dec 2026): a later sheet is set against it
+    const cards = (d.rate_cards || []).length ? h("div", { class: "card" }, h("h2", {}, "Mills' rate cards"),
+      h("p", { class: "sub" }, "Worked back from each mill's own price sheet: its base price at the standard construction, and what it adds for an extra end and an extra pick. A later sheet is checked against these."),
+      h("div", { class: "upl-list" }, d.rate_cards.map(c => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, c.mill), h("span", { class: "muted" }, ` · ${c.upload || "an upload"}`)),
+        h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(String(c.at).slice(0, 10))}`))))) : null;
+    // the column-mapping templates: a mill's (or an uploader's) layout, used again without asking
+    const tpls = (d.mappings || []).length ? h("div", { class: "card" }, h("h2", {}, "Layouts kept (templates)"),
+      h("p", { class: "sub" }, "A sheet in another layout is read through its columns as chosen once: kept for the mill (or for the person who uploaded it, where no mill was named), and used again without asking."),
+      h("div", { class: "upl-list" }, d.mappings.map(m => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, m.name || m.mill), h("span", { class: "muted" }, m.whose === "uploader" ? ` · ${m.mill}'s own` : ` · for ${m.mill}`)),
+        h("div", { class: "muted" }, Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ")),
+        h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(String(m.saved_at).slice(0, 10))}`))))) : null;
+    // the Calculator's settings: an admin's (the price basis, the C2FO %, who sees the new pages)
+    let settingsCard = null;
+    if (can("do:calculator_settings")) {
+      let st = null;
+      try { st = await getJSON("/api/calculator/settings"); } catch (e) { st = null; }
+      if (st) {
+        const val = k => st.settings.find(x => x.name === k).value;
+        const basis = h("select", { "aria-label": "Price basis" }, st.choices.calc_price_basis.map(([k, w]) => h("option", { value: k }, w)));
+        basis.value = val("calc_price_basis");
+        const pct = h("input", { type: "number", min: "0", max: "10", step: "0.01", inputmode: "decimal", value: String(val("calc_c2fo_pct")), "aria-label": "C2FO %" });
+        const shown = h("select", { "aria-label": "Who sees the new pages" }, st.choices.calc_feature.map(([k, w]) => h("option", { value: k }, w)));
+        shown.value = val("calc_feature");
+        const go = h("button", { type: "button", class: "btn fill", onclick: async () => {
+          go.disabled = true;
+          try { await (await postJSON("/api/calculator/settings", { values: { calc_price_basis: basis.value, calc_c2fo_pct: pct.value, calc_feature: shown.value } })).json(); toast("Settings saved: every gap is on the new basis"); ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
+          catch (e) { toast(e.message, false); go.disabled = false; }
+        } }, "Save the settings");
+        const last = st.log.length ? h("p", { class: "muted" }, `Last changed: ${st.log[0].name} to ${st.log[0].new} by ${st.log[0].by || "someone"}, ${day(String(st.log[0].at).slice(0, 10))}`) : null;
+        settingsCard = h("div", { class: "card" }, h("h2", {}, "Settings (an admin's)"),
+          h("p", { class: "sub" }, st.basis.line),
+          h("div", { class: "upl-set" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Price basis"), basis),
+            h("label", { class: "calc-f" }, h("span", { class: "cl" }, "C2FO % (the mill's payment terms)"), pct),
+            h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Who sees the Negotiation desk, Mills, What-if, Uploads and Plan purchases"), shown), go, last));
+      }
+    }
     return [...pageHead("Uploads", "Every quote sheet kept for Right cost, with the terms its prices were written on. They stay until an admin clears them.",
       "Quotes are put on one footing before they are compared: delivered (freight included) and before GST. A sheet with other terms says so when it is uploaded, and its prices are put on that footing; each row in Right cost says how.",
       "Clear (an admin's, with user roles on) removes an upload's rows for good. The Negotiation desk keeps its rows, with the figures last seen."),
-      h("p", {}, h("a", { href: "#rightcost" }, "← Right cost")), acts, list];
+      h("p", {}, h("a", { href: "#rightcost" }, "← Right cost")), acts, list, cards, tpls, settingsCard].filter(Boolean);
   });
 })();
