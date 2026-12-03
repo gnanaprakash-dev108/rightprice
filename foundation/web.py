@@ -349,6 +349,10 @@ def install(app):
     routes = dict(ROUTES, **{"GET /api/flags": access.MEMBER, "GET /api/health/deep": access.PUBLIC})
     for k, v in routes.items():
         access.ROUTES.setdefault(k, v)
+    # what the admin's foundation pages read (web/pages/admin.js, shown with Users and roles; the drop-down lists every page
+    # loads first included), so the check that PAGE_USES is what each page's code calls holds
+    uses = access.PAGE_USES.setdefault("page:users", [])
+    uses += [a for a in ("GET /api/meta", "GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags") if a not in uses]
     for method, path, fn in router.items:
         app.add_api_route(path, fn, methods=[method])
     app.add_middleware(BodyLimit)
