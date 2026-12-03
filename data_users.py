@@ -63,10 +63,25 @@ def set_override(c, role, permission, allowed, at, who):
 
 
 def log(c, at, who, action, subject, detail):
-    c.run("INSERT INTO audit_log (at, who, action, subject, detail) VALUES (%s, %s, %s, %s, %s)",
-          (at, who, action, subject, json.dumps(detail, default=str)))
+    # part F0 (db/031): audit_log is the one record of admin changes; a person's row is entity "user", a role's "role"
+    entity = "role" if action.startswith("permission") else "user"
+    d = detail if isinstance(detail, dict) else {}
+    if "from" in d or "to" in d:                                  # role changed, name changed
+        before, after = d.get("from"), d.get("to")
+    elif action in ("switched on", "switched off"):
+        before, after = {"active": action == "switched off"}, {"active": action == "switched on"}
+    elif action.startswith("permission"):
+        on = action == "permission given"
+        before, after = {d.get("permission"): not on}, {d.get("permission"): on}
+    else:                                                         # person added
+        before, after = None, d
+    c.run("INSERT INTO audit_log (at, who, action, subject, detail, entity, entity_id, before, after) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+          (at, who, action, subject, json.dumps(detail, default=str), entity, subject,
+           None if before is None else json.dumps(before, default=str), None if after is None else json.dumps(after, default=str)))
 
 
 def audit(c, limit=300):
-    rows = c.all("SELECT id, at, who, action, subject, detail FROM audit_log ORDER BY id DESC LIMIT %s", (int(limit),))
+    """Users and roles' own record: the people's and the roles' rows only (since part F0 audit_log holds every admin change;
+    the whole of it is on Settings and account > Change record)."""
+    rows = c.all("SELECT id, at, who, action, subject, detail FROM audit_log WHERE entity IN ('user', 'role', '') ORDER BY id DESC LIMIT %s", (int(limit),))
     return [{"id": r[0], "at": r[1], "who": r[2], "action": r[3], "subject": r[4], "detail": json.loads(r[5] or "{}")} for r in rows]
