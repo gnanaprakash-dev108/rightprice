@@ -3510,7 +3510,9 @@ def _ready_costs(c, until=lambda d: True):
         if d.get("ready") and not d.get("updating") and not any(r.get("band") == "Working it out" for r in d["rows"]) and until(d):
             return d
         time.sleep(0.5)
-    raise SystemExit("Right cost's verdicts were not ready after five minutes")
+    raise SystemExit("Right cost's verdicts were not ready after five minutes: " + str({
+        "ready": d.get("ready"), "updating": d.get("updating"), "working": sum(r.get("band") == "Working it out" for r in d.get("rows", [])),
+        "rows": len(d.get("rows", [])), "bases": sorted({str(r.get("basis")) for r in d.get("rows", [])})}))
 
 
 def dated_checks(c, check):
