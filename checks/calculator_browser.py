@@ -301,5 +301,5 @@ def v2_desktop(page):
     page.click(".tabs.dtabs .tab:has-text('Costing')")
     page.wait_for_selector(".buckets .bk", timeout=30000)
     listed = [r for r in page.evaluate("() => state.rows.map(r => [r.code, 'buckets' in r, 'terms' in r])") if r[0] == "B-1"]
-    check("Right cost's list carries no quote detail the page never reads (cost lines, terms, sheet notes); a quote's Costing tab still shows its "
+    check("Right cost's list carries no quote detail the page never reads (cost lines, terms, the notes behind the sheet column); a quote's Costing tab still shows its "
           "cost lines", page.locator(".buckets .bk").count() >= 5 and listed and not listed[0][2] and not page.errors, f"{listed} {page.errors[:3]}")

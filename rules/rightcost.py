@@ -303,7 +303,7 @@ def costs_view(source=None, key=None):
 # the page never reads; left out of Right cost's list so 6,000 quotes stay as quick to draw as before (the cold review's
 # check). source "*" and key keep them.
 # The cost lines (buckets) too: a fabric's Costing tab asks for its one row (/api/costs?key=...), which has them.
-LIST_DETAIL = ("terms", "terms_words", "info", "sheet_info", "upload_kind", "calc_notes", "c2fo_how", "freight_how", "items_group_name",
+LIST_DETAIL = ("terms", "terms_words", "info", "upload_kind", "calc_notes", "c2fo_how", "freight_how", "items_group_name",
                "buckets")
 
 
