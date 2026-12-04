@@ -1,124 +1,61 @@
 # RightPrice: status
 
-As of 1 December 2026 (blocks step 3: the clean-ups). Owner: GP. **The aim of the tool is a better negotiation with the
-vendor:** every screen is judged by whether it helps a fabric buyer walk into a meeting with a mill better prepared.
+As of 4 December 2026, 06:30 UTC (`main` at 3d8c4e8, all parts merged and live). Owner: GP. **The aim of the tool is a
+better negotiation with the vendor:** every screen is judged by whether it helps a fabric buyer walk into a meeting with a
+mill better prepared. **A new build session starts with [docs/HANDOVER.md](docs/HANDOVER.md).**
 
-This page is kept short (under 150 lines). How each part got here is in its block's note, `docs/blocks/<BLOCK>.md` (newest
-first), and in [docs/HISTORY.md](docs/HISTORY.md) (the old PROGRESS.md, word for word, with each block's sections moved to
-its note). The map of blocks is [docs/BLOCKS.md](docs/BLOCKS.md); the questions asked of GP and his answers are in
-[docs/QUESTIONS_FOR_GP.md](docs/QUESTIONS_FOR_GP.md).
+This page is kept short. How each part got here is in its block's note, `docs/blocks/<BLOCK>.md` (newest first), and in
+[docs/HISTORY.md](docs/HISTORY.md). The map of blocks is [docs/BLOCKS.md](docs/BLOCKS.md); the questions asked of GP and his
+answers are in [docs/QUESTIONS_FOR_GP.md](docs/QUESTIONS_FOR_GP.md).
 
 ## What is live
 
-The Azure web app `rightprice`, deployed from `main` by `.github/workflows/main_rightprice.yml` on every merge, behind
-Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Store](docs/blocks/DB-Store.md)).
-- **Screens** (one shell; [FE-Shell](docs/blocks/FE-Shell.md)): Home (Dashboard), Right cost (the fabric list until part F2;
-  a fabric's page with its brief and negotiation tracker), Prices (yarn, cotton and exchange rates, Bring in prices, the yarn
-  forecast and Budget, rate tables, mill rate card, mill cost sheets, Freight rates, Calculation settings), Purchases, the
-  brain (Order: Purchase lines, Purchase files; Fabric: Fab library, Fab groups F0001..., Samples vs bulk; Supplier: the
-  supplier list and supplier pages; the price popup), the New cost popup (Create cost, Compare, Negotiation pack; Bulk upload until part F2). Phones: a bottom bar,
-  sheets, offline reading, "Add to Home screen". Admins can show the block names on the screens (user icon).
-- **Data in the live database:** the rate master (every saved version), GP's year of purchase orders (7 uploads, 114,350
-  lines held; ZLOI left out of every figure), the PLM fabric list in the Fab library (418,877 codes), the RBI reference
-  exchange rates, quotes, negotiations, alerts, status and remarks, settings.
-- **The AI assistant** (MCP at `/mcp`, behind the token `RIGHTPRICE_MCP_TOKEN`; [BE-Assistant](docs/blocks/BE-Assistant.md)).
-  `/mcp/health` answers without sign-in and says the code's time, the store and the tools.
-- **Last merged:** pull request 52 (blocks step 1, the map), after 51 (front-end split), 50 (PostgreSQL only), 49 (print
-  patterns costed with printing), 48 (checks side by side), 42 to 47 (UI packages D and E and their follow-ups).
-- **Part F1, the brain** (branch `claude/sleepy-dirac-dknzrp-f1`, not merged): every purchase costed once in the background
-  and kept (`rules/brain.py`, db/011); verdicts, supplier pages, the Dashboard and the fit by fabric type on every purchase
-  (the 1,696 pilot rows and GP's files retired from the repository); group numbers F0001; Purchases' Supplier tab; only the
-  series 331/M33 bulk, 321/M70 sample, 930 return to supplier kept (the others deleted by an admin after a dry run and an
-  Excel backup); freight rates by lane; Samples vs bulk. Details: [BE-Purchases](docs/blocks/BE-Purchases.md).
-- **Blends and linen** (branch `claude/sleepy-dirac-dknzrp-blends`, not merged): PV, PC, cotton-elastane, polyester,
-  viscose, wool, linen and their blends costed from their composition through the one engine (`blends.py`; fibre factors on
-  Rate tables > Fibre factors; blend yarn prices on Prices > Blend yarns, typed or by Excel template, db/040). Until GP's
-  prices every such costing is "Tool unsure: rates not confirmed yet". After the cold review (3 Dec 2026) such a blend sets
-  no bar and is in no sum: it stays out of the fit by fabric type (on the seed copy no cotton verdict, band or range moved,
-  7,224 codes) and counts as not reliable on Fab groups, Suppliers and Home. Details: [BE-Engine](docs/blocks/BE-Engine.md).
-- **Part F0, the foundation** (branch `claude/sleepy-dirac-dknzrp-f0`, not merged): database rules (db/030, added NOT
-  VALID and checked in the background; every one held on the seed), the change record, the error log (Settings and account
-  > Error log; the assistant's `recent_errors`), feature switches, deep health, security headers and limits, JSON request
-  logs, the golden costing set, the lint job, and the decisions in [docs/adr/](docs/adr/README.md). Details:
-  [BE-Platform](docs/blocks/BE-Platform.md), [DB-Platform](docs/blocks/DB-Platform.md).
-- **Part F2 stage two (iFactory v2, GP 3 Dec 2026)**, on the same branch: What-if as iFactory's steps 1-5 (the switch "Overhead and margin stay the same in rupees" on by default, one yarn-move rule everywhere, the claim and its red line, the index-linked clause with reference indexes: only the part beyond the band by default), a fabric's mill break-up, Mills' conversion by construction, a quote's own terms (Rs/kg, GST, freight), the import check before saving, the small-lot upcharge on conversion only. See [BE-Calculator](docs/blocks/BE-Calculator.md#part-f2-stage-two-ifactory-v2-gps-order-of-3-dec-2026-and-the-gap-study).
-- **Part F2, PR 61's reviews (3 Dec 2026)**: the security review (every F2 download writes text as text, never a formula;
-  a quote sheet that opens up past 60 MB or packs a part over 100x is refused before it is read, read once, and Check the
-  file is rate-limited as an upload; Clear has a dry run, keeps a backup of every row (calc_clear_backup) and writes the
-  change record in the same transaction, as do uploads kept, desk changes, Agreed and Plan purchases; index readings and
-  break-ups take only real numbers, and a reading typed wrong can be removed; download names are RFC 5987; GETs write
-  nothing; a desk change carries the row's stamp; Agreed reads its figures under the desk's lock) and the calculation review
-  (the red line counts each code's latest quote once, sure and unsure apart; the switch off is the engine's real re-cost;
-  What-if and Mills cost exactly what the should-cost was costed on, the brain's choices and order month for a held code;
-  the mill card's pick rate by the row's picks; Mills by id and the normalised mill, the unsure never "lowest").
-  After main's Blends: a blend on rates not confirmed yet (rightcost.blend_unsure) is in no F2 sum of should-costs
-  (tiles, Mills, the red line, the desk); each code's latest quote is by the id as a number.
-  PR 61's third review (4 Dec 2026): every typed What-if number is a real number (a price and an index above zero; NaN,
-  infinity refused); a yarn with no rate today moves by + Rs a kilo all the same, one with no rate at all is named "not
-  moved: no rate"; the red line's headline is the sure rupees, the unsure beside it, never added; a blend on unconfirmed
-  rates has its own words on the desk and in the draft; a row above 90 picks is compared with the card's rate above 90
-  picks (db/025), or says there is none; the book read is kept under a lock, a minute at most, let go after an upload;
-  the Calculator's desk remarks set who and when; a start-up placing that fails is logged and tried again on the next
-  upload or brain run; Excel downloads write text as text with no ' (the ' only in CSV), a Clear's backup the raw values.
-  **Follow-up (not F2)**: the purchase-year upload reader needs its own zip guard, ratio only (no total cap: a year's
-  file can open up past 60 MB).
-- **Part F2, the Calculator** (branch `claude/sleepy-dirac-dknzrp-f2`, not merged): Right cost becomes the bulk-upload
-  calculator (Bulk upload and the saved fabric list retired into it, their rows moved in once): Upload quotes checked row
-  by row then kept with their terms (delivered, freight in, GST out; any mill layout mapped and remembered per mill), costed
-  by the brain (no second costing path), freight by lane, an Items group per row (the Fab grouping), tiles, Negotiate first,
-  Mills, What-if, fixed Excel files, `#uploads` (Clear: an admin's); the Negotiation desk (Items group x mill: step, status,
-  remarks, history, drafts in GP's voice; Agreed by an admin) and Purchases > Plan purchases. db/020. GP's additions (spec
-  approved 3 Dec 2026): a mill's own price sheet has its sums and rate card checked (the card kept per mill, later sheets set
-  against it), its ex-mill prices given the lane's freight; the price basis is an admin's setting (Ex-mill + freight, or
-  C2FO + freight), the C2FO price its own column; "construction unclear" for a count no one can read; named column-mapping
-  templates (per mill or uploader) with GP's synonyms, unmapped columns kept as information; the sheet's status and comments
-  into the desk's remarks; new constructions in Items groups N0001 ... (the Fab group numbering is the purchase history's);
-  shown to admins first (a feature switch). db/021. Its code joins the shared files by one line each (routes, assistant tools,
-  checks). Details: [BE-Calculator](docs/blocks/BE-Calculator.md), [BE-NegoDesk](docs/blocks/BE-NegoDesk.md).
-- **Part Home money** (branch `claude/sleepy-dirac-dknzrp-home`, not merged; GP's decision of 3 Dec 2026): Home's money
-  row (above the range, firm; n of m codes above; paid against should-cost; every 1% on price, its base said) and
-  "Negotiate first" with Open the brief and Draft a message. Details: [BE-Dashboard](docs/blocks/BE-Dashboard.md).
-- **Part P2** (branch `claude/sleepy-dirac-dknzrp-p2`, not merged; the gap study's rows 7 to 16): every cost line with how
-  it is worked out and its share, every mill's quote side by side, each mill's gap against its own band (Supplier list,
-  Home), optional cost-group columns, Cost lines and Rate card sheets in Download Excel, spec GSM against worked-out GSM
-  (warning past 5%), who last saved the rates and an admin's Go back to a version, allowance hints, one confirm box, a skip
-  link. No migration. Details: [BE-RightCost](docs/blocks/BE-RightCost.md), [BE-Rates](docs/blocks/BE-Rates.md).
-- **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
-  the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
-  lists no longer being offered to an admin.
-- **Blocks step 2** (pull request 54, `claude/sleepy-dirac-dknzrp-blocks2`, merged with step 3): every check tagged with
-  its blocks; a pull request touching only FE- and BE- blocks runs only their checks and a smoke test (about 6 min instead
-  of 16). Details: [CHECKS](docs/blocks/CHECKS.md).
+The Azure web app `rightprice` (B1, India South Central), deployed from `main` by `.github/workflows/main_rightprice.yml`
+on every merge, on Azure PostgreSQL 16 (the only store). Live on 4 Dec 2026: deep health OK, 23 migrations applied, 128
+assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full re-cost about 47 s), Application Insights on.
+- **Sign-in (GP, 4 Dec 2026):** App Service Authentication (Microsoft), require sign-in, 302 to the login page;
+  `RIGHTPRICE_ADMINS` is set (GP), so **permissions are on**: only addresses an admin adds on Users and roles get in.
+  Two setups were tried on 4 Dec; check which one is in place (web app > Authentication > the Microsoft provider):
+  A. **Invites** (recommended for work e-mails): Issuer URL `https://login.microsoftonline.com/<GP's tenant id>/v2.0`,
+  tenant requirement "issuer tenant only"; each person is invited as a guest in GP's Entra directory (work e-mail or Gmail)
+  and added on Users and roles. B. **Any Microsoft account**: Issuer URL `.../common/v2.0`, tenant requirement "default
+  restrictions based on issuer"; personal Microsoft accounts sign in without an invite, but a work e-mail from GP's company
+  is stopped by that company's admin-consent rule until its IT approves the app (admin consent link with the app's client
+  id). An invite does not help under B. Do not turn sign-in off: with `RIGHTPRICE_ADMINS` set nobody gets in.
+- **Screens** (one shell; [FE-Shell](docs/blocks/FE-Shell.md)): Home (money row, Negotiate first, mills against their
+  band), Right cost (the Calculator: Upload quotes, tiles, Mills, What-if, Uploads; a fabric's page with its brief, cost
+  lines, every mill's quote side by side, counter ladder, tracker, quote history), the Negotiation desk, Meeting sheets per
+  mill, Club orders, Prices (yarn, cotton, exchange rates, blend yarns, forecast and Budget, rate tables with "last saved"
+  and Go back, mill rate card, mill cost sheets, freight), Purchases (lines, files, Fab library, Fab groups, Samples vs
+  bulk, Suppliers, Plan purchases), Settings and account (Users and roles, error log, change record, feature switches).
+  Phones: bottom bar, sheets, offline reading.
+- **Merged this round (3-4 Dec 2026):** PR 57 F0 foundation, 58 requirements pins (Azure's pip resolver), 59 blends and
+  linen, 60 Home money, 61 F2 Calculator (iFactory v2: What-if, index clause beyond the band only, small-lot on
+  conversion only, quote terms, import check), 62 P2 (the gap study's rows 7-16), 63 F2.5 (walk-away price, meeting sheet
+  per mill, quote history and re-quote, club orders). Each had a builder, a cold code review, fixes and green CI.
+- **Rules every figure keeps:** a blend on unconfirmed rates (`rightcost.blend_unsure`) and a route-note code are in no sum
+  of should-costs (`calculator.sure`, `fab_groups.not_reliable`); sure and unsure rupees are shown apart, never added; one
+  rule for which quotes count (`walkaway.rival_test`: sure, costed, not over 30% below should-cost, not stale); a repeat
+  order is the same mill's (`mills.order_keys`); latest quote by numeric id; typed numbers finite and above zero; every
+  change audited in its own transaction; GETs write nothing (one older exception below).
+- **Empty until GP uses it:** no mill quotes are on the live site yet, so the desk, meeting sheets, walk-away, quote
+  history and club orders show empty lists until quotes are uploaded (Right cost > Upload quotes).
 
 ## Open decisions for GP
 
-1. **GP's data files still in GitHub.** Part F1 deletes the purchase file, the PLM extract and the pilot's two workbooks
-   (the checks run on made-up data, `checks/fixtures/made_up.py`). Still in the repository: `inputs/Yarn_Inteliigence_Master.xlsx`
-   and `data/Rate_Master.xlsx` (read by the app). After F1's merge: run the deletion of the series not kept on the live site
-   (Purchases, dry run first: `GET /api/purchases/purge`; the Excel backup is kept), fill the freight template (Prices >
-   Freight rates), and complete the codes the Fab library lacks (Purchases > Fabric, the Excel).
-2. **Git history.** Deleted files stay in the repository's history (every old commit keeps them). Removing them from the
-   history too means rewriting it and force-pushing `main`: every clone and open branch must then be redone. Only on GP's
-   explicit approval, as a separate step.
-3. **Printing:** the Rs 390/kg printing rate looks high for printed plain and twill (GP reviews it); Rotary for the Yarn
-   Dyed prints; the 60 knock-on rows ([BE-Purchases](docs/blocks/BE-Purchases.md)).
-4. **The calibration draft** (stage 5 questions S5-1 to S5-9): the build recommends not applying it (no measurable gain on
-   cloth it was not fitted on; docs/HELD_BACK_SPLITS.md).
-5. **App settings on Azure:** `ANTHROPIC_API_KEY` (real e-mail drafts; without it a fixed template is offered) and
-   `RIGHTPRICE_ADMINS` (switches on users and roles), as last recorded.
-6. **Data to send:** yarn prices for July to November 2026; mill cost sheets back from one or two mills (placeholder
-   wastage, overhead and margin are why most purchase-order costings say "Ask break-up"); real yarn rates for poly cotton
-   and linen (six placeholders); a current quote for Amsler 24s (yarn-dyed plain is over-costed by about 10%); price sheets
-   from mills other than MU Arc.
-7. **Blend yarn prices** (after the blends branch): Prices > Blend yarns lists the fibre yarns to price (polyester spun and
-   filament, viscose, PV, PC, linen, elastane, modal, lyocell, wool, nylon); until then every blend is "Tool unsure". And: cost
-   the dye method "Fibre Dyed" (about 800 PV purchase codes on the seed) as Yarn Dyed?
-8. **Public sources:** CAI and the Textile Commissioner stay off until GP has their permission (Settings says why).
-9. SAP's unit `"` is taken as inches on one sampling line (asked).
-10. **Part F0:** Application Insights (add `requirements-monitoring.txt`'s package to the deploy and set
-   `APPLICATIONINSIGHTS_CONNECTION_STRING`, or keep the in-app error log alone); the strict Content-Security-Policy (switch
-   `security_headers_strict` once the pages' inline script is moved out); the rate limits (600 a minute on `/mcp`, 30
-   uploads a minute); `pg_trgm` for a faster Fab library search (needs Azure's extension allow-list).
+1. **Users:** add yourself as Admin on Users and roles (so a change to the app setting never locks you out), then each
+   buyer (their Microsoft sign-in address and a role).
+2. **Fibre Dyed:** cost the dye method "Fibre Dyed" (about 795 PV codes) as Yarn Dyed, or leave it uncosted?
+3. **Blend yarn prices:** Prices > Blend yarns lists the fibre yarns to price; until then every blend is "Tool unsure" and
+   in no sum.
+4. **Data to send:** yarn prices July-November 2026; mill cost sheets from one or two mills; real poly cotton and linen
+   rates; a current Amsler 24s quote; price sheets from more mills.
+5. **Repository clean-up and history rewrite (approved; do last):** real vendor strings remain in `check_server.py`
+   (about 9), `check_browser.py` (one) and a `rules/brain.py` docstring; data files `inputs/Yarn_Inteliigence_Master.xlsx`
+   and `data/Rate_Master.xlsx`. Show GP the exact file list just before rewriting history and force-pushing `main`.
+6. **Older items still open:** the Rs 390/kg printing rate; the calibration draft (recommend not applying); CAI and Textile
+   Commissioner sources (need permission); `ANTHROPIC_API_KEY` for real e-mail drafts; switching on
+   `security_headers_strict` once inline scripts are moved out; `pg_trgm` for Fab library search; SAP's unit `"`.
 
 ## The rules (all nine hold)
 

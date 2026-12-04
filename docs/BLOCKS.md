@@ -1079,6 +1079,7 @@ git history.)
 - `PROGRESS.md` (the short status page: what is live, GP's open decisions, the nine rules, how to work by blocks)
 - `docs/BLOCKS.md`
 - `docs/HISTORY.md` (the history that belongs to no one block, and the record of the handovers)
+- `docs/HANDOVER.md` (the handover for the next build session: state, next work, how the tracks work, gotchas)
 - `docs/blocks/` (one note per block: what changed and why, newest first)
 - `docs/HELD_BACK_SPLITS.md`
 - `docs/INPUT_FILES.md`
