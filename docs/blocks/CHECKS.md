@@ -4,6 +4,24 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Six browser shards (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed; not merged)
+
+GP approved splitting the browser checks into six shards instead of three, to shorten the run. The three shards took
+about 11.5 min each on GitHub; the longest job of a full run is now the server's `suite` (about 8.7 min).
+`check_browser.py` has a fixed table `SHARDS` used for `RIGHTPRICE_CHECK_SHARD=i/6` (any other n is dealt by time as
+before, so the runs of a few blocks, up to three shards, are unchanged). Each shard is cut from the three that ran green
+on main, keeping their order, so no section has a section before it that it did not have then; only the sections dealt
+last and section 3 (which runs alone for a BE-Access change) moved. Kept: "2-calc" before "2-supplier" (its quote alert),
+"2-packageb" first in its shard. Sections' seconds on GitHub (runs 47303130215 and 47314415181), each shard plus about
+20 s setup and 70 s job start: 1/6 3 (351) | 2/6 1, phones (327) | 3/6 2-create, 2-calc, 2-supplier, 2-prices,
+2-classic, 2-files, f3b (306) | 4/6 smoke, 1b, 1c, 2-fabric, 2-library, package_d (293) | 5/6 package_e, blocks, f25, p2
+(309) | 6/6 2-packageb, 2-forecast, 2-groups, 2-pilot, admin, home_money, f3 (249). `tools/blocks_check.py` fails unless
+the six hold every section of `SECTIONS` exactly once (and check_browser.py refuses to run i/6 otherwise); `--plan`'s
+full run lists 1/6 ... 6/6. The "checks" job still needs every job. Checked: blocks_check ALL OK, ruff, the six shards
+listed (27 sections, none twice), the 3-shard dealing the same as before; shards 3/6, 6/6 and 1/6 run here, each ALL OK
+(3/6: 2-calc then 2-supplier, f3b 252 s; 6/6: 2-packageb first, f3 202 s; 1/6: section 3 alone, 386 s). 2/6, 4/6 and 5/6
+were left to GitHub.
+
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 Part f3b (checks/f3b_checks.py, check_server): the three downloads as shown (the rows as sent, the formula guard, the file name, a bad body refused, the row cap and the 24 MB cap, the permission of each page, a folder that cannot be made). Section f3b (checks/f3b_browser.py, check_browser): each small list on a computer and an iPhone 13 (every row, cards, a sort and a filter made in the browser, CSV and Excel as shown, a column hidden over a reload, a damaged saved view), and the fourth review's findings on Purchase lines (an offline copy of a further page refused, aimed keys and swipes, a 422's words) and the service worker. Updated where the UI changed on purpose: 2-calc's Uploads (rows on a computer), f25's meeting list (the mill's row), 2-forecast's phone price (its card).
