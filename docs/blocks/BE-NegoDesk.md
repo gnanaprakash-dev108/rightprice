@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+Walk-away (`walkaway.py`): `latest` leaves older quotes out (quote_totals.current); a rival itself above its own range (Push, or Ask break-up above the range) caps the walk-away at the top of this fabric's range, with words (`over_range`); a cheaper rival rival_test never counts is said first, "Rival offers Rs X (not counted: why)" (`cheaper_not_counted`), and the uncounted ones listed apart (`not_counted`); with none counted but unsure ones there, "No other quote the tool is sure of; N unsure quotes from M mills below, not counted" in place of "No other mill quotes this construction". rival_test stays the one rule. Desk (`desk.py`): its figures on current quotes; `stake`/`stake_unsure` are now the Rs above should-cost + freight on quotes above the range, sure and unsure apart, as the tiles (was every positive gap), with `rs_above_range` beside; a live row shows the mill's one name. Meeting sheet: its sums are quote_totals' for the mill; the download's column "Rs above the top of the range". Value changes: walk-aways resting on an over-range rival drop to the top of the range (the F2.5 sheets: MU25A1 245.00 to 201.73, MILL_B's MU25A1 240.00 to 195.26); the desk's stake.
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 The coordinator's cold review of PR 63 found nine problems; each is fixed with a check (checks/negotiate_checks.py).

@@ -12,7 +12,7 @@ import threading
 import time
 import traceback
 import pandas as pd
-from rules import common, costing, dashboard, dated, fabric_list, mills
+from rules import common, costing, dashboard, dated, fabric_list, mills, quote_totals
 import data_dated
 import masters
 import mill_sheet
@@ -179,7 +179,16 @@ def trust(r, group=None, cfg=None):
                      "wrong, so check the costing's specification before pushing")
     short = list(dict.fromkeys(short))
     if not short:
-        return {"level": "firm", "label": "Firm", "short": [], "reasons": []}
+        out = {"level": "firm", "label": "Firm", "short": [], "reasons": []}
+        n = len([p for p in str(r.get("placeholders") or "").split(",") if p.strip()])
+        if n:
+            # part P1 (4 Dec 2026): "Firm" beside "Placeholder rates used" says why it is still firm, in the Negotiation tab's
+            # own words (the brief's caveat: so little of the price rests on the placeholder that it would not change the advice)
+            out["note"] = f"{n} placeholder rate{'s' if n > 1 else ''}, does not change the advice"
+            out["note_why"] = r.get("placeholder_why") or (
+                f"A placeholder rate is used for {r.get('placeholders')}, but so little of the price rests on it that even if it were off "
+                "by half the advice would not change (the Negotiation tab gives the figures).")
+        return out
     return {"level": "unsure", "label": "Tool unsure: " + short[0] + (f" (+{len(short) - 1} more)" if len(short) > 1 else ""),
             "short": short, "reasons": long_}
 
@@ -250,6 +259,11 @@ def _costs():
                  cost_choices=calc.get("cost_choices"), cost_month=calc.get("month"))
         if r["should"] is not None and r["price"] is not None and r["gap"] is not None:
             r["excess"] = None if not r["metres"] else round(r["gap"] * r["metres"], 2)
+        # part P1 (4 Dec 2026): the brief's own top of the range and opening (on should-cost + freight), the one pair the card,
+        # the Item tab, the brief, the ladder and the meeting sheet use; a firm verdict with a placeholder rate says why
+        b_ = i.get("brief") or {}
+        r.update(top_of_range=b_.get("settle_up_to"), open_at=b_.get("open_at"),
+                 placeholder_why=next((c for c in (b_.get("caveats") or []) if c.startswith("A placeholder rate is used")), None))
         if calc.get("not_reliable"):
             # the brain's data conflict (recheck 4): no should-cost, gap or verdict leaves the server for it, in any table,
             # draft or Excel; what it is and why, said instead
@@ -266,17 +280,20 @@ def _costs():
         r["mill"] = mills.mill_key(r["supplier"])
         for o in r.get("outliers") or []:  # each ZLOI line's own mill (the Suppliers tab names those, not the row's supplier)
             o["mill_key"] = mills.mill_key(o["mill"])
+    one_name(out)
     # the same order twice in the fabric list (as the negotiation pack decides it): the same mill's, never another mill's
     # quote of the same code and metres (an RFQ to two mills is two quotes, each its own; F2.5 cold review, 4 Dec 2026)
     seen = {}
     for r, i in zip([x for x in out if x["source"] == "Fabric list"], listed):
         keys = mills.order_keys(r["mill"], r["code"], r["metres"], i["mill"] if i["from_mill"] else None)
-        r["duplicate_of"] = next((seen[k] for k in keys if k in seen), None)
+        r["duplicate_of"] = next((seen[k]["code"] for k in keys if k in seen), None)
+        r["replaced_by"] = next((seen[k] for k in keys if k in seen), None)
         for k in keys:
-            seen.setdefault(k, r["code"])
+            seen.setdefault(k, r)
         if r["metres"] is None:
             q = mill_sheet._num(i["mill"].get("Total order qnty")) if i["mill"] else None
             r["metres"] = q if q and q > 0 else None
+    replaced(out)
     for r in out:           # stage 5: which rates each costing is on, in a few words, for the list and the spreadsheet
         r["rates_of"] = "Working it out" if r["band"] == "Working it out" else dated.rates_label(r.get("rates"))
     groups = fab_groups.by_code()
@@ -288,13 +305,81 @@ def _costs():
     for r in out:           # is the tool sure of the verdict? (the row's badge; unsure rows are ranked apart)
         if r["source"] == "Fabric list":     # part F2: a quote's Items group is shown, but its trust is judged as before (no group)
             r["trust"] = trust(dict(r, fab_group=None), None, cfg)
-            continue
-        r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None, cfg)
+        else:
+            r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None, cfg)
+        basis_of(r)
+        r["tally"] = quote_totals.tally(r)      # part P1: where the row stands in the totals (the list's filter "In the totals")
+        if r["source"] == "Fabric list":         # part P1: its Rs above the top of the range, as every total counts it
+            r["above_range_rs"] = round(quote_totals.above_range_rs(r)) or None
     val = {"rows": out, "ready": not busy, "updating": busy,
            "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
                       "Fabric list": sum(1 for r in out if r["source"] == "Fabric list")}}
     _costs_memo.update(key=memo, val=val)
     return val
+
+
+def one_name(rows):
+    """One name per mill (part P1, 4 Dec 2026): a quote's mill is shown by the name its purchases have (the purchase side's
+    spelling), else the spelling its quotes use most, with no SAP vendor number and no runs of spaces (mills.display_name).
+    The row's own spelling stays in `supplier_written`; `mill` (the key) is unchanged."""
+    names = {}
+    for r in rows:
+        if r.get("mill") and r.get("supplier"):
+            n = mills.display_name(r["supplier"])
+            e = names.setdefault(r["mill"], {}).setdefault(n, [False, 0, len(n)])
+            e[0] = e[0] or r["source"] == "Purchase orders"
+            e[1] += 1
+    # the purchase side's spelling first, then the one used most, then the longest (a name cut at 24 characters loses)
+    best = {mk: max(e.items(), key=lambda kv: (kv[1], kv[0]))[0] for mk, e in names.items()}
+    for r in rows:
+        if r["source"] == "Fabric list" and r.get("supplier"):
+            r["supplier_written"] = r["supplier"]
+            r["supplier"] = best.get(r.get("mill")) or mills.display_name(r["supplier"])
+
+
+def replaced(rows):
+    """Older quotes (part P1, 4 Dec 2026): a quote with a newer one of the same mill and code (by numeric id, as every figure
+    takes a mill's latest), or a repeat of a newer row of the same mill (duplicate_of), is in no total. Each such row carries
+    `replaced_by` (the newer row's key, code, price and day) and `replaced_words`: "Older quote, replaced by Rs X on <date>"."""
+    def num(r):
+        try:
+            return int(r.get("id") or 0)
+        except (TypeError, ValueError):
+            return 0
+    latest = {}
+    for r in rows:
+        if r["source"] != "Fabric list" or r.get("code") in (None, "", "(no code)"):
+            continue
+        k = (r.get("mill") or "", r["code"])
+        if k not in latest or num(r) > num(latest[k]):
+            latest[k] = r
+    for r in rows:
+        if r["source"] != "Fabric list":
+            continue
+        new = r.get("replaced_by")
+        if new is None and r.get("code") not in (None, "", "(no code)"):
+            x = latest.get((r.get("mill") or "", r["code"]))
+            new = x if x is not None and x is not r else None
+        if new is None:
+            r["replaced_by"], r["replaced_words"] = None, None
+            continue
+        r["replaced_by"] = {"key": f"Fabric list|{new['id']}", "code": new.get("code"), "price": new.get("price"), "added": new.get("added")}
+        on = f" on {common._day(str(new.get('added'))[:10])}" if new.get("added") else ""
+        price = f"Rs {common._inr(new['price'])}" if new.get("price") is not None else "a newer quote"
+        r["replaced_words"] = f"Older quote, replaced by {price}{on}" + (f" ({new.get('code')})" if new.get("code") != r.get("code") else "")
+
+
+def basis_of(r):
+    """What a row's gap is against (part P1, 4 Dec 2026), the one basis of a fabric on every screen and export: the
+    should-cost plus freight (a price paid and a quote on GP's terms both include freight and leave GST out), labelled.
+    Sets should_delivered (for a purchase too) and basis_label ("should-cost + freight" or, with no freight, "should-cost")."""
+    if r.get("should") is None:
+        r["should_delivered"], r["basis_label"] = None, None
+        return
+    fr = r.get("freight") or 0.0
+    if r.get("should_delivered") is None:
+        r["should_delivered"] = round(r["should"] + fr, 2)
+    r["basis_label"] = "should-cost + freight" if fr else "should-cost"
 
 
 def key_of(r):
@@ -428,9 +513,11 @@ def costs_download(payload: dict = None):
         r["trust_label"] = "; ".join([r["trust"]["label"]] + r["trust"]["reasons"]) if r.get("trust") else None
     cols = [("source", "Source"), ("code", "Fabric code"), ("description", "Description"), ("supplier", "Supplier"), ("fab_group", "Fab group"), ("route", "Route"),
             ("weave", "Weave"), ("finish", "Finish"), ("warp", "Warp yarn"), ("weft", "Weft yarn"), ("epi", "EPI"), ("ppi", "PPI"),
-            ("width", "Finished width (in)"), ("should", "Should-cost Rs/m"), ("price", "Price paid (purchase orders) or quoted (fabric list) Rs/m"),
-            ("gap", "Above should-cost Rs/m"), ("gap_pct", "Above should-cost %"), ("metres", "Metres"),
-            ("excess", "Above should-cost Rs (gap x metres; minus = below)"), ("band", "Verdict: against the range against should-cost"),
+            ("width", "Finished width (in)"), ("should", "Should-cost Rs/m"), ("freight", "Freight Rs/m"),
+            ("should_delivered", "Should-cost + freight Rs/m (the basis)"), ("price", "Price paid (purchase orders) or quoted (fabric list) Rs/m, delivered, before GST"),
+            ("gap", "Above should-cost + freight Rs/m"), ("gap_pct", "Above should-cost + freight %"), ("metres", "Metres"),
+            ("excess", "Above should-cost + freight Rs (gap x metres; minus = below)"), ("band", "Verdict: against the range on should-cost + freight"),
+            ("above_range_rs", "Rs above the top of the range (quotes)"), ("replaced_words", "Older quote (in no total)"), ("tally", "In the totals"),
             ("placeholders", "Placeholder rates used"), ("trust_label", "Is the tool sure"), ("rates_of", "Rates of"), ("status", "Status"), ("remarks", "Remarks")]
     df = pd.DataFrame([{h: r.get(k) for k, h in cols} for r in pick], columns=[h for _, h in cols])
     # part P2 (gap study row 11): beside the rows, each fabric's cost lines and the rate card they used, written by part F2's

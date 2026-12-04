@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`mills.mill_key` strips a leading SAP vendor number ("1290002    TUNGA COTTON MILLS" and "Tunga Cotton Mills" are one key), as the purchase side and freight already did; `plain_name` and `display_name` (no vendor number, no runs of spaces). The supplier list and page count current quotes only (`quote_totals.is_current` in place of `duplicate_of`).
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. `GET /api/suppliers` (server.py) goes through `rules/table_tool.py suppliers_view`: unchanged when the page asks for no window; else one page, searched by name, filtered by `against` (above, inside, below its own band), sorted on the server, with `total`, the bars' shared `span` and `empty_cols`. The figures are `rules/supplier.py`'s, untouched. New `GET /api/suppliers/download` (page:rightcost; BE-Server's table_tool). Checked: check_server part f3.

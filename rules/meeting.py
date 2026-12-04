@@ -21,7 +21,7 @@ import data_calculator as dc
 import data_yarn_claim as dy
 import masters
 import store
-from rules import calculator, common, desk, mills, walkaway, yarn_claim as yc
+from rules import calculator, common, desk, mills, quote_totals, walkaway, yarn_claim as yc
 
 ASK_TOP = 3                 # without the mill's break-up: our largest cost lines, to ask for theirs
 calculator.AUDIT_ENTITIES.setdefault("negotiation_step", "Negotiation tracker steps (the agreed price typed back from the meeting sheet)")
@@ -124,10 +124,11 @@ def _sheet(mill, c=None, pre=None):
     out.sort(key=walkaway.order)
     sure = [x for x in out if x.get("none") is None and x["sure"]]
     unsure = [x for x in out if x.get("none") is None and not x["sure"]]
-    total = lambda xs: round(sum(x["above_range_rs"] or 0 for x in xs))
+    # part P1: the two sums are quote_totals' (the cards', the Mills tab's and Home's one rule), on this mill's current quotes
+    qt = quote_totals.totals(pre["mine"])
     name = sorted({x["mill"] for x in out}, key=lambda n: (-sum(1 for x in out if x["mill"] == n), -len(n)))[0]
     return {"mill_key": mk, "mill": name, "rows": out, "fabrics": len(out),
-            "above_range_sure": total(sure), "above_range_unsure": total(unsure), "sure_fabrics": len(sure), "unsure_fabrics": len(unsure),
+            "above_range_sure": qt["rs_above_range_sure"], "above_range_unsure": qt["rs_above_range_unsure"], "sure_fabrics": len(sure), "unsure_fabrics": len(unsure),
             "no_figures": [{"code": x["code"], "why": x["none"]} for x in out if x.get("none") is not None],
             "desk_ids": sorted({x["desk_id"] for x in out if x["desk_id"]}), "tracker_keys": sorted({x["tracker_key"] for x in out if x["tracker_key"]}),
             "basis": pre["basis"], "how": walkaway.HOW, "today": dt.date.today().isoformat()}
@@ -272,12 +273,12 @@ def download(mill):
     rows = [{"Fabric code": x["code"], "Items group": x.get("items_group"), "Description": x.get("description"),
              "Quoted on": x.get("quoted_on"), "Metres": x.get("metres"), "Quote Rs/m": r2(x.get("quote")),
              "Should-cost + freight Rs/m": r2(x.get("should_delivered")), "Gap Rs/m": r2(x.get("gap")),
-             "Rs above the range": x.get("above_range_rs"), "Tool sure": "yes" if x["sure"] else "no",
+             "Rs above the top of the range": x.get("above_range_rs"), "Tool sure": "yes" if x["sure"] else "no",
              "Opening Rs/m": x.get("opening"), "Aim Rs/m": x.get("aim"), "Walk-away Rs/m": x.get("walk_away"),
              "Walk-away rests on": x.get("words") or x.get("none"), "Asks": " | ".join(a["words"] for a in x.get("asks") or []),
              "Agreed Rs/m": None} for x in s["rows"]]
     about = [f"Meeting sheet: {s['mill']}", (s.get("basis") or {}).get("line") or "",
-             f"Above the range, sure: Rs {common._inr(s['above_range_sure'])} on {s['sure_fabrics']} fabrics; "
+             f"Rs above the top of the range, sure: Rs {common._inr(s['above_range_sure'])} on {s['sure_fabrics']} fabrics; "
              f"unsure (kept apart): Rs {common._inr(s['above_range_unsure'])} on {s['unsure_fabrics']}", walkaway.HOW]
     data = calculator.excel_bytes({"Meeting sheet": pd.DataFrame(rows), "About": pd.DataFrame({"About this sheet": about})})
     name = calculator.clean_name(f"RightPrice_meeting_{s['mill']}_{dt.date.today().isoformat()}.xlsx")

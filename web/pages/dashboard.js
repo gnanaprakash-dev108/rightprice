@@ -74,8 +74,10 @@
         box.hidden = !a.count && !a.seen; box.classList.toggle("quiet", !a.count);
         if (!a.count) { box.replaceChildren(h("p", { class: "sub", style: "margin:0" }, `No quote alerts to look at. ${plural(a.seen, "alert")} marked seen. `, marks ? h("button", { type: "button", class: "linkish", onclick: () => seen({ restore: true }) }, "Bring them back") : null)); return; }
         const kinds = Object.entries(a.by_kind).filter(([, n]) => n).map(([k, n]) => `${n} ${a.kinds[k].toLowerCase()}`).join("; ");
-        const money = [a.above_rows ? `Rs ${fmt(a.above_money, 0)} is quoted above the range against should-cost on ${plural(a.above_rows, "row")} the tool is sure of.` : null,
-          a.above_unsure_rows ? `Apart, and not in that figure: Rs ${fmt(a.above_unsure_money, 0)} above the ranges on ${plural(a.above_unsure_rows, "row")} the tool is unsure of (a placeholder rate could change the advice: ask the mill for its charge first).` : null,
+        // part P1: the money is Right cost's own tiles' figure (rules/quote_totals.py: current quotes, older ones in no total), not a sum of its own
+        const t = a.totals || {};
+        const money = [t.above_sure ? `Right cost: Rs ${fmt(t.rs_above_range_sure, 0)} is quoted above the top of the range on ${plural(t.above_sure, "current quote")} the tool is sure of.` : null,
+          t.above_unsure ? `Apart, and not in that figure: Rs ${fmt(t.rs_above_range_unsure, 0)} above the top of the range on ${plural(t.above_unsure, "quote")} the tool is unsure of.` : null,
           a.sums_rows ? `On ${plural(a.sums_rows, "row")} the mills' own sums come to Rs ${fmt(a.sums_money, 0)} less than they ask` + (a.above_rows ? " (largely the same rupees seen another way: do not add the two)." : ".") : null,
           a.no_quantity ? `${plural(a.no_quantity, "flagged row")} with no quantity ${a.no_quantity === 1 ? "is" : "are"} in neither figure.` : null,
           a.repeat_rows ? `${plural(a.repeat_rows, "row")} repeating another order ${a.repeat_rows === 1 ? "is" : "are"} in neither figure either: if one is a real second order, its rupees are on its own line below.` : null].filter(Boolean).join(" ");

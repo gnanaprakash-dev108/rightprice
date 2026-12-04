@@ -135,3 +135,6 @@
 .rpg-cards.crows { gap: 0; }
 .rpg-cards.crows > .rpg-card { border-radius: 0; }
 .rpg-cards.upl-list { margin: 0; }
+/* part P1 (4 Dec 2026): a tile that opens the rows behind its figure */
+.stile.open { cursor: pointer; }
+.stile.open:hover, .stile.open:focus-visible { outline: 2px solid var(--link, #2563eb); outline-offset: 1px; }

@@ -32,17 +32,21 @@ function fields(r) {
     // money first, as in the list: the price, should-cost, the gap, the verdict and both ranges
     [po ? "Price paid Rs/m" : "Mill's quote Rs/m", po && r.price === null && (r.outliers || []).length ? "None: bought only on letters of intent (ZLOI; listed below)" : po && r.price === null && /^not in the purchase history/.test(r.worked_out_again || "") ? "None: not in the purchase history (see Worked out again)" : n2(r.price)],
     ["Should-cost Rs/m", n2(r.should)],
-    ["Against should-cost", r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""],
+    // part P1 (4 Dec 2026): one basis per fabric, labelled: the gap, the verdict, the brief and the ladder are all against it
+    r.basis_label === "should-cost + freight" ? ["Should-cost + freight Rs/m", `${n2(r.should_delivered)} (freight Rs ${n2(r.freight)})`] : ["", ""],
+    [`Against ${r.basis_label || "should-cost"}`, r.price && r.gap !== null && r.gap !== undefined ? `Rs ${n2(Math.abs(r.gap))} ${r.gap >= 0 ? "above" : "below"} (${pc(r.gap_pct)})` : ""],
+    r.open_at !== null && r.open_at !== undefined && r.band === "Push" ? ["Opening and aim", `Open at Rs ${n2(r.open_at)}; aim Rs ${n2(r.top_of_range)} (the top of the range against ${r.basis_label || "should-cost"}; the counter ladder's)`] : ["", ""],
     ["Verdict (range against should-cost)", r.band === "Working it out" ? "Being worked out" : r.band + (fair ? `: fair from Rs ${n2(fair[0])} to Rs ${n2(fair[1])} (${pc(r.range[0])} to ${pc(r.range[1])} of should-cost, for this fabric type)` + (belowRange(r) ? ". Below range: check the spec or the should-cost" : "") : "")],
     ["Fab group price range", groupRangeCell(r)],
-    ["Is the tool sure", r.trust ? [r.trust.label].concat(r.trust.reasons || []).join(". ") : (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
-    [po ? "Paid against should-cost, Rs (total)" : "Quote against should-cost, Rs (total, not paid)", r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
+    ["Is the tool sure", r.trust ? [r.trust.label + (r.trust.note ? " · " + r.trust.note : "")].concat(r.trust.reasons || [], r.trust.note_why ? [r.trust.note_why] : []).join(". ") : (r.band === "Ask break-up" && r.why_unsure || []).join("; ")], ["Metres", n0(r.metres)],
+    [po ? `Paid against ${r.basis_label || "should-cost"}, Rs (total)` : `Quote against ${r.basis_label || "should-cost"}, Rs (total, not paid)`, r.excess === null || r.excess === undefined ? "" : `${n0(Math.abs(r.excess))} ${r.excess >= 0 ? "above" : "below"}`],
+    [po ? "Paid above the top of the range, Rs (total)" : "Quote above the top of the range, Rs (total)", r.above_range_rs ? n0(r.above_range_rs) : ""],
     ["Supplier", millButton(r)],
     ["Fab group", r.fab_group ? h("span", {}, can("page:groups") ? h("button", { type: "button", class: "code", onclick: () => { location.hash = "#group/" + encodeURIComponent(r.fab_group); } }, r.fab_group) : r.fab_group, `: ${r.fab_group_name || ""}`) : r.fab_group_name ? "Not grouped: " + r.fab_group_name : ""],
     ["Description", r.description], ["Route", r.route_note ? `${r.route}. ${r.route_note}` : r.route], ["Weave", r.weave], ["Weave group", r.weave_group],
     ["Finish", r.finish], ["Pattern", r.pattern_costed && r.pattern && String(r.pattern_costed).toLowerCase() !== String(r.pattern).toLowerCase() ? `${r.pattern} (the PLM's pattern; costed as ${r.pattern_costed}, as it is not on the tool's list of patterns)` : r.pattern], ["Warp yarn", r.warp], ["Weft yarn", r.weft], ["Fibres costed", r.fibres || ""], ["EPI × PPI", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""], ["Finished width (in)", r.width],
     ["Weight (g/m²)", r.gsm ? Number(r.gsm).toFixed(0) : ""], ["Should-cost Rs/kg", r.per_kg ? n0(r.per_kg) : ""],
-    ["Duplicate of", r.duplicate_of || ""], ["Order size", r.qty_band && r.qty_band !== "Not applied" ? `${RP.kit.sizeLabel(r.order_size || "")} (not used: quantity is charged by the band below)` : RP.kit.sizeLabel(r.order_size || "")], ["Quantity band (mill rate card)", r.qty_band && r.qty_band !== "Not applied" ? r.qty_band : "None (quantity charged by the order size)"], ["Placeholder rates used", r.placeholders || "None"], ["Kept aside as a fair test", val(r, "held_back")],
+    [r.replaced_words ? "Older quote" : "Duplicate of", r.replaced_words || r.duplicate_of || ""], ["Order size", r.qty_band && r.qty_band !== "Not applied" ? `${RP.kit.sizeLabel(r.order_size || "")} (not used: quantity is charged by the band below)` : RP.kit.sizeLabel(r.order_size || "")], ["Quantity band (mill rate card)", r.qty_band && r.qty_band !== "Not applied" ? r.qty_band : "None (quantity charged by the order size)"], ["Placeholder rates used", r.placeholders || "None"], ["Kept aside as a fair test", val(r, "held_back")],
     ["Added on", r.added || ""], ["Not costed because", (r.problems || []).join("; ")],
     ["Worked out again", r.worked_out_again ? r.worked_out_again.charAt(0).toUpperCase() + r.worked_out_again.slice(1) : ""], ["Letters of intent (ZLOI)", (r.outliers || []).length ? `${n0(r.outliers.length)}, left out of every figure (listed below)` : ""]].filter(([, v]) => v !== "" && v !== null && v !== undefined);
 }
@@ -177,10 +181,10 @@ function quotesCard(r) {
     const qs = d.quotes || [];
     if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Items group yet. Quotes come in from Right cost > Uploads or Create cost's Add to list."));
     const gapTxt = q => q.gap === null || q.gap === undefined ? "" : `Rs ${n2(Math.abs(q.gap))} ${q.gap >= 0 ? "above" : "below"} (${pc(q.gap_pct)})`;
-    fill(box, h("h3", {}, "Every mill's quote"),
-      h("p", { class: "clsub" }, `${qs.length} ${qs.length === 1 ? "quote" : "quotes"} from ${d.mills} ${d.mills === 1 ? "mill" : "mills"}. ` + d.how),
-      h("div", { class: "qgrid" }, qs.map(q => h("article", { class: "qcard" + (q.lowest ? " low" : "") + (q.this ? " this" : "") + (q.sure ? "" : " unsure") },
-        h("div", { class: "qtop" }, h("b", {}, q.mill), q.lowest ? h("span", { class: "p2tag ok" }, "Lowest") : null, q.this ? h("span", { class: "p2tag" }, "This quote") : null, !q.sure && !q.not_reliable ? h("span", { class: "p2tag warn" }, "Tool unsure") : q.stale ? h("span", { class: "p2tag warn" }, "Stale") : null),
+    // part P1 (4 Dec 2026): the quotes that count first, the ones set aside (unsure, stale) apart under their own heading; the
+    // server's summary says how many of each; "Lowest" only among two or more that count, never on a higher price
+    const card = q => h("article", { class: "qcard" + (q.lowest ? " low" : "") + (q.this ? " this" : "") + (q.sure ? "" : " unsure") },
+        h("div", { class: "qtop" }, h("b", {}, q.mill), q.lowest ? h("span", { class: "p2tag ok", title: q.lowest_words || null }, q.lowest_label || "Lowest") : null, q.this ? h("span", { class: "p2tag" }, "This quote") : null, !q.sure && !q.not_reliable ? h("span", { class: "p2tag warn" }, "Tool unsure") : q.stale ? h("span", { class: "p2tag warn" }, "Stale") : null),
         h("div", { class: "qcode" }, `${q.code}${q.same_code ? "" : " (same Items group)"}${q.added ? " · added " + dayOf(q.added) : ""}`),
         h("dl", { class: "qfig" },
           h("dt", {}, q.price_label || "Quote, delivered, without GST"), h("dd", { class: "big" }, q.price === null || q.price === undefined ? "No price" : "Rs " + n2(q.price)),
@@ -192,7 +196,14 @@ function quotesCard(r) {
             q.above_lowest ? [h("dt", {}, "Above the lowest"), h("dd", {}, "Rs " + n2(q.above_lowest) + " a metre")] : null,
             q.not_compared ? h("dd", { class: "qwhy" }, q.not_compared) : null],
           h("dt", {}, "Verdict"), h("dd", {}, q.band || "")),
-        q.this ? null : h("button", { type: "button", class: "btn line", onclick: () => { const row = rowByKey(q.key); if (row) openDetail(row); else { location.hash = "#item/" + encodeURIComponent(q.key); } } }, "Open this quote")))));
+        q.lowest_words ? h("p", { class: "qwhy" }, q.lowest_words + ".") : null,
+        q.this ? null : h("button", { type: "button", class: "btn line", onclick: () => { const row = rowByKey(q.key); if (row) openDetail(row); else { location.hash = "#item/" + encodeURIComponent(q.key); } } }, "Open this quote"));
+    const counted = qs.filter(q => q.counts || q.this), apart = qs.filter(q => !q.counts && !q.this);
+    fill(box, h("h3", {}, "Every mill's quote"),
+      h("p", { class: "clsub qsummary" }, (d.summary ? d.summary + " " : "") + d.how),
+      h("div", { class: "qgrid" }, counted.map(card)),
+      apart.length ? [h("h4", { class: "qapart" }, `Set aside, not counted: ${apart.length} ${apart.length === 1 ? "quote" : "quotes"} from ${d.set_aside_mills} ${d.set_aside_mills === 1 ? "mill" : "mills"}`),
+        h("div", { class: "qgrid qgrid-apart" }, apart.map(card))] : null);
   }).catch(e => fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "Could not be read: " + e.message)));
   return box;
 }
@@ -223,20 +234,22 @@ async function negotiationTab(r, box) {
   if (!r.choices || !price) { box.textContent = "No price on this row and no mill price in the tracker yet, so there is nothing to judge."; return; }
   const what = tracked === null ? "the price" : s_.status === "Agreed" ? "the agreed price" : "the mill's latest price";
   try {
-    // stage 5: a purchase order is judged on the yarn rates of its order month (GP's decision), a quote on today's
-    const onMonth = r.source === "Purchase orders" && r.rates && r.rates.month ? { _rates_on: r.rates.month } : {};
-    const res = await (await fetch("/api/cost", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({}, r.choices, { "Quoted price (Rs/m)": price }, r.metres ? { "Order quantity (m)": r.metres } : {}, onMonth)) })).json();
-    const ratesWords = res.rates_of && res.rates_of.month ? (res.rates_of.dated ? `On the yarn rates of ${res.rates_of.label} (the order month) and today's other rates` : `On today's rates (there is no dated yarn rate for the order month, ${res.rates_of.label})`) : "On today's rates";
-    if (res.total_per_m) briefShould[keyOf(r)] = res.total_per_m;
-    const b = res.brief; if (!b) { box.textContent = "No brief: the price is not usable."; return; }
+    // part P1 (4 Dec 2026): the brief on the one basis of this fabric, should-cost + freight, worked out on the server
+    // (GET /api/costs/brief): for a quote at its own price the very brief its counter ladder and meeting sheet use; a purchase
+    // order on the yarn rates of its order month (stage 5), a quote on today's
+    const x = await (await fetch("/api/costs/brief?key=" + encodeURIComponent(keyOf(r)) + (tracked !== null ? "&price=" + encodeURIComponent(price) : ""))).json();
+    const ro = x.rates_of || {}, ratesWords = ro.month ? (ro.dated ? `On the yarn rates of ${ro.label} (the order month) and today's other rates` : `On today's rates (there is no dated yarn rate for the order month, ${ro.label})`) : "On today's rates";
+    const b = x.brief; if (!b) { box.textContent = "No brief: " + (x.why || x.detail || "the price is not usable") + "."; return; }
+    briefShould[keyOf(r)] = b.should;
+    const basisWords = x.basis_label === "should-cost + freight" ? `the should-cost + freight (Rs ${n2(x.should)} + Rs ${n2(x.freight)} freight) is Rs ${n2(b.should)}` : `the should-cost is Rs ${n2(b.should)}`;
     const label = { push: ["Push", "#E5484D"], fair: ["Fair", "#2E9E5B"], below: ["Below", "#3D8BFD"], ask: ["Ask for the break-up", "#B98900"] }[b.stance];
     const done = s_ && s_.status === "Agreed";
     fill(box, h("div", {}, h("span", { class: "st", style: { background: label[1] + "22", color: label[1] } }, b.implausible ? "Check the quote first" : done ? { push: "Agreed above the range against should-cost", fair: "Agreed in the range against should-cost", below: "Agreed below the range against should-cost", ask: "Agreed; the tool is unsure of this fabric" }[b.stance] : label[0]),
-        ` ${ratesWords} the should-cost is Rs ${n2(b.should)}; ${what} is Rs ${n2(b.quote)}, Rs ${n2(Math.abs(b.gap))} ${b.gap >= 0 ? "above" : "below"}.`,
+        ` ${ratesWords} ${basisWords}; ${what} is Rs ${n2(b.quote)}, Rs ${n2(Math.abs(b.gap))} ${b.gap >= 0 ? "above" : "below"}.`,
         tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? ` (The ${r.source === "Purchase orders" ? "purchase order" : "fabric list"} has Rs ${n2(r.price)}; this brief follows the tracker below.)` : ""),
-      h("ul", {}, h("li", {}, `Range against should-cost for this fabric: Rs ${n2(b.lower)} to Rs ${n2(b.settle_up_to)} (${b.band.why}).`), b.stance === "push" && !done ? h("li", {}, s_ && s_.counter !== null ? `You have countered at Rs ${n2(s_.counter)}` + (s_.counter <= b.settle_up_to ? `: do not open above it. Aim for Rs ${n2(s_.counter)} to Rs ${n2(b.settle_up_to)}, the top of the range against should-cost.` : `, which is above the top of the range against should-cost (Rs ${n2(b.settle_up_to)}).`) : `Open at Rs ${n2(b.open_at)}; aim for Rs ${n2(b.settle_up_to)}.`) : null,
+      h("ul", {}, h("li", {}, `Range against ${x.basis_label || "should-cost"} for this fabric: Rs ${n2(b.lower)} to Rs ${n2(b.settle_up_to)} (${b.band.why}).`), b.stance === "push" && !done ? h("li", {}, s_ && s_.counter !== null ? `You have countered at Rs ${n2(s_.counter)}` + (s_.counter <= b.settle_up_to ? `: do not open above it. Aim for Rs ${n2(s_.counter)} to Rs ${n2(b.settle_up_to)}, the top of the range against should-cost.` : `, which is above the top of the range against should-cost (Rs ${n2(b.settle_up_to)}).`) : `Open at Rs ${n2(b.open_at)}; aim for Rs ${n2(b.settle_up_to)}.`) : null,
         b.weak.length ? h("li", {}, "Why no target: " + b.weak.join("; ") + ".") : null, (b.caveats || []).map(c => h("li", {}, c)),
-        b.at_stake !== null && b.quantity ? h("li", {}, `On ${n0(b.quantity)} m that is Rs ${n0(Math.abs(b.at_stake))} ${b.gap >= 0 ? "above" : "below"} should-cost.`) : null),
+        x.above_should_rs !== null && x.above_should_rs !== undefined ? h("li", {}, `On ${n0(x.metres)} m that is Rs ${n0(Math.abs(x.above_should_rs))} ${x.above_should_rs >= 0 ? "above" : "below"} ${x.basis_label || "should-cost"}` + (x.above_range_rs > 0 ? `; Rs ${n0(x.above_range_rs)} of it above the top of the range.` : ".")) : null),
       h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, tracked !== null && r.price && Math.abs(tracked - r.price) >= 0.005 ? "Open in Create cost (on the row's own price)" : "Full brief in Create cost"),
         r.supplier && !done && can("do:draft") ? h("button", { type: "button", class: "btn line", onclick: () => draftDialog({ type: "fabric", key: keyOf(r) }, r.supplier, r.mill) }, "Draft a message to the mill") : null));
   } catch (e) { box.textContent = "Could not work it out: " + e.message; }
@@ -253,7 +266,8 @@ const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", 
 const whenOf = iso => { const t = String(iso || ""); if (/(Z|[+-]\d\d:\d\d)$/.test(t)) { const d = new Date(t); if (!isNaN(d)) return `${d.getDate()} ${MONTHS3[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; } return t.length >= 16 ? `${dayOf(t)} at ${t.slice(11, 16)}` : dayOf(t); };
 const dayTime = whenOf;          // package D's name for it
 const dayOf = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${+m[3]} ${MONTHS3[+m[2] - 1]} ${m[1]}` : String(iso || ""); };
-function negoWords(rec, should) {
+function negoWords(rec, should, label) {
+  const basis = label || "should-cost";          // part P1: the one basis of the fabric, said (should-cost + freight)
   const s_ = rec.summary, ref = s_.status === "Agreed" ? s_.agreed : s_.latest, out = [];
   let head = s_.status === "Agreed" ? `Agreed at Rs ${n2(s_.agreed)}` : s_.latest !== null ? `Open: the mill is at Rs ${n2(s_.latest)}` + (s_.counter !== null ? `, our counter Rs ${n2(s_.counter)}` : "")
     : `Open: our counter is Rs ${n2(s_.counter)}; no mill quote recorded yet`;
@@ -265,11 +279,11 @@ function negoWords(rec, should) {
 
   }
   if (s_.status === "Agreed" && s_.first === null) out.push("no mill quote is recorded, so nothing is counted as won: record the mill's first quote, with its date");
-  if (ref !== null && should) { const g = ref - should, w = s_.status === "Agreed" ? "the agreed price is" : "the mill's price is"; out.push(Math.abs(g) < 0.005 ? `${w} today's should-cost of Rs ${n2(should)}` : `${w} Rs ${n2(Math.abs(g))} a metre ${g > 0 ? "above" : "below"} today's should-cost of Rs ${n2(should)}`); }
+  if (ref !== null && should) { const g = ref - should, w = s_.status === "Agreed" ? "the agreed price is" : "the mill's price is"; out.push(Math.abs(g) < 0.005 ? `${w} today's ${basis} of Rs ${n2(should)}` : `${w} Rs ${n2(Math.abs(g))} a metre ${g > 0 ? "above" : "below"} today's ${basis} of Rs ${n2(should)}`); }
   return [head, out];
 }
 function trackerCard(r) {
-  const k = keyOf(r), rec = negoOf(k), s_ = rec && rec.summary, should = briefShould[k] || r.should;
+  const k = keyOf(r), rec = negoOf(k), s_ = rec && rec.summary, should = briefShould[k] || r.should_delivered || r.should;
   const box = h("div", { class: "brief tracker" });
   const steps = rec ? rec.events : [];           // in the server's order: by date, the agreed price last on its day
   const lastKind = steps.length ? steps[steps.length - 1].kind : null, dr = drafts[k] || {};
@@ -305,7 +319,7 @@ function trackerCard(r) {
       state.negos[k] = await res.json(); delete drafts[k]; if (state.detail) state.detail.further = false; toast("Recorded"); render(); loadAlerts();
     } catch (e) { say(e.message); toast(e.message, false); } finally { busy = false; btn.disabled = false; }
   };
-  const words = rec ? negoWords(rec, should) : null;
+  const words = rec ? negoWords(rec, should, briefShould[k] || r.should_delivered ? r.basis_label : null) : null;
   const other = r.duplicate_of ? state.rows.find(x => x.source === r.source && x.code === r.duplicate_of && !x.duplicate_of) : null, otherN = other && negoOf(keyOf(other));
   fill(box, h("h3", { style: "margin:0 0 6px;font-size:15px" }, "Where it stands with the mill"),
     !rec && r.duplicate_of ? null : !rec ? h("p", { style: "margin:4px 0 10px;color:var(--text2)" }, "Nothing recorded yet. Record the mill's quote, then each counter and revision, and the agreed price.")

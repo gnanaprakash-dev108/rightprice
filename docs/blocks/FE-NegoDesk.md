@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+The ladder's walk-away subtitle says when it stops at the top of the range (the rival above its own range) or when no quote is sure; the rival not counted ("Rival offers Rs X (not counted: why)") and the quotes set aside, on the ladder card and the meeting sheet; the desk's columns named for what they are against, Rs above the top of the range beside.
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 The Negotiation desk, the meeting sheets' mills and quotes to re-quote, and a fabric's quote history in the shared table, held in the browser (their answers read as before): sort by a heading, the search, Status, Step, Mill and Against the range on the desk, Columns…, Export as shown (`POST /api/lists/rightcost/download`), a phone's cards (the desk's with its step, status, remarks and buttons, as before), the view kept. The desk's and the history's order is the server's until a heading is clicked. Left as they are: a mill's meeting sheet (a printable A4 page with a box per fabric for the agreed price: a form, not a list), the counter ladder (three figures), and each club's table of its codes (a breakdown inside the club's card, two or three rows). Checked: check_browser sections f3b and f25 (its meeting list's "3 fabrics" read from the mill's row or card).

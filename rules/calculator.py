@@ -1351,20 +1351,22 @@ def _blend_unsure(r):
 
 
 def kpis(rows):
-    """The tiles: fabrics costed (with a quote), quotes above the range (n of m), the Rs at stake on them (firm, and unsure
-    apart), the average gap of the quotes against should-cost (delivered)."""
-    costed = [r for r in rows if r.get("should") is not None]
-    quoted = _latest([r for r in costed if r.get("gap_pct") is not None], lambda r: (r.get("code"),))
-    above = [r for r in quoted if r.get("band") in ("Push", "Ask break-up, above range")]
-    stake = lambda rs: round(sum(r["excess"] for r in rs if r.get("excess") and r["excess"] > 0))
+    """The tiles (part P1, 4 Dec 2026: quote_totals, the one definition every screen counts by): the current quotes (each
+    mill's latest of each code; older quotes in no total), how many are above the range (sure, and unsure apart), the Rs above
+    the top of the range and the Rs above should-cost + freight on them (sure, and unsure apart, never added), the average gap
+    of the current quotes against should-cost + freight; with the list filter that opens the rows behind each tile (tile)."""
+    from rules import quote_totals
+    t = quote_totals.totals(rows)
+    cur = quote_totals.current(rows)
+    quoted = [r for r in cur if r.get("gap_pct") is not None]
     mean_of = [r for r in quoted if not _blend_unsure(r)]       # a blend on rates not confirmed yet: in no average gap
-    return {"rows": len(rows), "costed": len(costed), "quoted": len(quoted), "above": len(above),
-            "stake_firm": stake([r for r in above if sure(r)]), "stake_unsure": stake([r for r in above if not sure(r)]),
-            "above_firm": sum(1 for r in above if sure(r)),
-            "avg_gap_pct": round(statistics.mean(r["gap_pct"] for r in mean_of), 1) if mean_of else None,
-            "not_reliable": sum(1 for r in rows if r.get("band") == NOT_RELIABLE),
-            "not_costed": sum(1 for r in rows if r.get("band") == "Not costed"),
-            "freight_not_set": sum(1 for r in quoted if not r.get("freight_set"))}
+    return dict(t, costed_rows=sum(1 for r in rows if r.get("should") is not None),
+                # the names the page and the assistant read since part F2, on the one definition
+                above_firm=t["above_sure"], stake_firm=t["rs_above_should_sure"], stake_unsure=t["rs_above_should_unsure"],
+                avg_gap_pct=round(statistics.mean(r["gap_pct"] for r in mean_of), 1) if mean_of else None,
+                not_reliable=sum(1 for r in cur if r.get("band") == NOT_RELIABLE),
+                not_costed=sum(1 for r in cur if r.get("band") == "Not costed"),
+                freight_not_set=sum(1 for r in quoted if not r.get("freight_set")), words=quote_totals.WORDS)
 
 
 def id_order(r):
@@ -1388,41 +1390,40 @@ def _latest(rows, key):
 def negotiate_first(rows):
     """The rows to take up first: a quote above should-cost (delivered), the biggest gap in rupees times metres first; the
     rows the tool is sure of before the unsure ones of the same size (a not-reliable row never: it has no figure)."""
-    out = [r for r in rows if r.get("excess") is not None and r["excess"] > 0]
+    from rules import quote_totals          # part P1: an older quote (replaced by a newer one) is in no list to negotiate
+    out = [r for r in rows if r.get("excess") is not None and r["excess"] > 0 and quote_totals.is_current(r)]
     return sorted(out, key=lambda r: (-r["excess"], r["code"]))
 
 
 def by_mill(rows):
-    """Each mill: its rows, the quoted metres, the Rs above should-cost (positive gaps times metres, firm and unsure), the
-    average gap % (over the mill's own latest quote of each fabric, as the blueprint's Mills), how many are above the range."""
+    """Each mill (part P1, 4 Dec 2026: quote_totals, as the tiles): its rows, its current quotes and their metres, how many
+    are above the range (sure and unsure), the Rs above the top of the range and above should-cost + freight on them (sure,
+    and unsure apart), the average gap % of its current quotes. Older quotes (replaced by a newer one of the same mill and
+    code) are counted as rows and in no figure."""
+    from rules import quote_totals
     out = {}
-    latest = {id(r) for r in _latest(rows, lambda r: (r.get("mill") or mills.mill_key(r.get("supplier") or ""), r.get("code")))}
     for r in rows:
         k = r.get("mill") or mills.mill_key(r.get("supplier") or "") or "no mill"
-        b = out.setdefault(k, {"key": k, "names": {}, "rows": 0, "quoted": 0, "metres": 0.0, "above": 0, "stake_firm": 0.0, "stake_unsure": 0.0, "gaps": [], "groups": set()})
+        b = out.setdefault(k, {"key": k, "names": {}, "rows": [], "groups": set()})
         nm = r.get("supplier") or "No mill named"
         b["names"][nm] = b["names"].get(nm, 0) + 1
-        b["rows"] += 1
+        b["rows"].append(r)
         if r.get("items_group"):
             b["groups"].add(r["items_group"])
-        if r.get("gap_pct") is not None:
-            b["quoted"] += 1
-            if id(r) in latest and not _blend_unsure(r):
-                b["gaps"].append(r["gap_pct"])
-            b["metres"] += r.get("metres") or 0
-        if r.get("band") in ("Push", "Ask break-up, above range"):
-            b["above"] += 1
-        if r.get("excess") and r["excess"] > 0:
-            b["stake_firm" if sure(r) else "stake_unsure"] += r["excess"]
     res = []
     for b in out.values():
-        b["mill"] = sorted(b.pop("names").items(), key=lambda kv: (-kv[1], -len(kv[0])))[0][0]
-        gaps = b.pop("gaps")
-        b["avg_gap_pct"] = round(statistics.mean(gaps), 1) if gaps else None
-        b["groups"] = len(b["groups"])
-        b["stake_firm"], b["stake_unsure"], b["metres"] = round(b["stake_firm"]), round(b["stake_unsure"]), round(b["metres"])
+        rs = b.pop("rows")
+        t = quote_totals.totals([dict(r, source="Fabric list") for r in rs])
+        cur = quote_totals.current(rs)
+        gaps = [r["gap_pct"] for r in cur if r.get("gap_pct") is not None and not _blend_unsure(r)]
+        b.update(mill=sorted(b.pop("names").items(), key=lambda kv: (-kv[1], -len(kv[0])))[0][0], rows=len(rs), groups=len(b["groups"]),
+                 quoted=t["quoted"], older=t["older"], metres=round(sum(r.get("metres") or 0 for r in cur if r.get("gap_pct") is not None)),
+                 above=t["above"], above_sure=t["above_sure"], above_unsure=t["above_unsure"],
+                 rs_above_range_sure=t["rs_above_range_sure"], rs_above_range_unsure=t["rs_above_range_unsure"],
+                 stake_firm=t["rs_above_should_sure"], stake_unsure=t["rs_above_should_unsure"],
+                 avg_gap_pct=round(statistics.mean(gaps), 1) if gaps else None)
         res.append(b)
-    return sorted(res, key=lambda b: (-(b["stake_firm"] + b["stake_unsure"]), b["mill"]))
+    return sorted(res, key=lambda b: (-(b["rs_above_range_sure"]), -(b["stake_firm"] + b["stake_unsure"]), b["mill"]))
 
 
 def view():
@@ -1716,9 +1717,11 @@ def download(payload):
             pick = [at[k] for k in p["keys"] if k in at]
         df = pd.DataFrame([_range_row(r) for r in pick], columns=[h for _, h in RANGE_COLS])
     elif kind == "mills":
-        cols = [("mill", "Mill"), ("rows", "Rows"), ("groups", "Items groups"), ("quoted", "Quoted"), ("metres", "Metres quoted"),
-                ("above", "Above the range"), ("avg_gap_pct", "Average gap %"), ("stake_firm", "Rs above should-cost (tool sure)"),
-                ("stake_unsure", "Rs above should-cost (tool unsure)")]
+        cols = [("mill", "Mill"), ("rows", "Rows"), ("groups", "Items groups"), ("quoted", "Current quotes"), ("older", "Older quotes (in no total)"),
+                ("metres", "Metres quoted"), ("above", "Above the range"), ("above_sure", "Above the range (tool sure)"),
+                ("avg_gap_pct", "Average gap %"), ("rs_above_range_sure", "Rs above the top of the range (tool sure)"),
+                ("rs_above_range_unsure", "Rs above the top of the range (tool unsure)"),
+                ("stake_firm", "Rs above should-cost + freight (tool sure)"), ("stake_unsure", "Rs above should-cost + freight (tool unsure)")]
         df = pd.DataFrame([{h: b[k] for k, h in cols} for b in by_mill(rows)], columns=[h for _, h in cols])
     elif kind == "whatif":
         w = whatif(p)

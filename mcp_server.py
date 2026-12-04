@@ -234,6 +234,10 @@ def _row(r):
             "above_should_cost_pct": _r2(r.get("gap_pct")), "metres": r.get("metres"), "verdict_on_that_price": r.get("band"),
             "rupees_above_should_cost": None if r.get("band") == "Check quote" else r.get("excess"),
             "placeholder_rates_used": r.get("placeholders"), "repeats_order_of": r.get("duplicate_of"),
+            # part P1: the one basis (should-cost + freight, against the quote delivered before GST), and where the row stands
+            # in the totals (an older quote, replaced by a newer one of the same mill and code, is in no total)
+            "should_cost_plus_freight_per_m": _r2(r.get("should_delivered")), "basis": r.get("basis_label"),
+            "rupees_above_top_of_range": r.get("above_range_rs"), "older_quote": r.get("replaced_words"), "in_the_totals": r.get("tally"),
             "tracker": _track(key)}
 
 
@@ -571,6 +575,7 @@ def quote_alerts() -> dict:
     a = _s().alerts.alerts()
     return {"count": a["count"], "by_kind": {a["kinds"][k]: n for k, n in a["by_kind"].items()},
             "rupees_quoted_above_ranges": a["above_money"], "rupees_the_mills_own_sums_are_out": a["sums_money"],
+            "right_cost_totals": a.get("totals"),   # part P1: Right cost's own totals (current quotes only), Home's figure
             "note": "The two rupee figures largely overlap: do not add them. ALERTS ARE ON THE PRICES OF THE MILLS' SHEETS, as uploaded: where a fabric has a `tracker` entry the "
                     "mill has moved since, so its rupees here are history; use fabric_brief for where it stands. An alert clears when marked seen, or when the price is agreed.",
             "uploads": [{"mill": g["supplier"], "upload": g["upload"],

@@ -183,8 +183,8 @@ CARDS = """() => { const cs = [...document.querySelectorAll('.cards .card')].sli
 # a phone's compact rows (package E): each row's three lines, its labels, its verdict and trust, figures whole, inside the screen
 CROWS = """() => { const rs = [...document.querySelectorAll('.crows .crow')].slice(0, 30), working = !!document.querySelector('.chips .working');
   const bad = rs.map(r => { const c2 = [...r.querySelectorAll('.c2 .cf small')].map(s => s.textContent.trim()), box = r.getBoundingClientRect();
-      const ok = !!r.querySelector('.c1 .ccode') && ['Paid', 'Quoted'].includes(c2[0]) && c2[1] === 'Should' && (c2[2] === 'Gap' || !r.querySelector('.cf.gap'))
-        && (!!r.querySelector('.c3 .pill') || working || /Duplicate of/.test(r.textContent)) && box.right <= innerWidth && box.left >= 0
+      const ok = !!r.querySelector('.c1 .ccode') && ['Paid', 'Quoted'].includes(c2[0]) && ['Should', 'Should+fr'].includes(c2[1]) && (c2[2] === 'Gap' || !r.querySelector('.cf.gap'))
+        && (!!r.querySelector('.c3 .pill') || working || /Duplicate of|Older quote/.test(r.textContent)) && box.right <= innerWidth && box.left >= 0
         && [...r.querySelectorAll('.cf b, .cf')].every(b => b.getBoundingClientRect().height < parseFloat(getComputedStyle(b).fontSize) * 2.2);
       return ok ? null : r.textContent.slice(0, 80); }).filter(Boolean);
   return { ok: rs.length > 0 && !bad.length, bad: bad.slice(0, 3), n: rs.length,
@@ -1746,12 +1746,13 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "home_money": 45,       # part Home money (checks/home_money_browser.py)
             "f25": 60,              # part F2.5 (checks/negotiate_browser.py)
             "p2": 60,               # part P2 (checks/p2_browser.py)
+            "p1": 60,               # part P1 (checks/p1_browser.py)
             "f3": 90,               # part F3 (checks/f3_browser.py)
             "f3b": 150}             # part F3-B (checks/f3b_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1784,6 +1785,7 @@ CHECK_TAGS = {
     "home_money": ["FE-Dashboard", "BE-Dashboard"],
     "f25": ["FE-NegoDesk", "FE-Fabric-Page", "FE-Suppliers", "BE-NegoDesk"],
     "p2": ["FE-Fabric-Page", "FE-RightCost-List", "FE-Suppliers", "FE-Dashboard", "FE-Prices", "FE-Shell", "FE-Kit", "FE-Users", "BE-RightCost", "BE-Rates"],
+    "p1": ["FE-Fabric-Page", "FE-RightCost-List", "FE-Calculator", "FE-NegoDesk", "FE-Shell", "BE-RightCost", "BE-Calculator", "BE-NegoDesk"],
     "f3": ["FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "BE-Server", "BE-Suppliers", "BE-FabGroups",
            "BE-FabLibrary", "BE-Purchases", "BE-RightCost"],
     "f3b": ["FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast", "FE-Fabric-Page", "FE-Purchases", "FE-Shell", "BE-Server",
@@ -1813,6 +1815,7 @@ import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meet
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
 import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
 import f3b_browser  # noqa: E402    part F3-B: the same table tool on the small lists
+import p1_browser  # noqa: E402     part P1: one mill one record, one basis, totals that open their rows, honest quotes, the side panel
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -2219,7 +2222,7 @@ def main():
                     check(f"Right cost on {dev}: cards first, each with the price, the should-cost, the gap and its verdict, inside the screen, no figure broken over "
                           f"two lines; the toolbar one row (the search and Sort and filter); the page not scrolling sideways",
                           page.locator(".cards .card").count() == app.n_list() and cards["broken"] == 0 and cards["inside"] and bar[0] < 60 and bar[1] >= 60 and bar[2] and bar[3]
-                          and all(c[:2] in (["Paid Rs/m", "Should-cost"], ["Quoted Rs/m", "Should-cost"]) and c[2] == "Gap %" and c[3] in ("Overpaid, Rs total", "Gap Rs, total", "Gap Rs, total (quote)") and c[4] for c in cards["labels"])
+                          and all(c[0] in ("Paid Rs/m", "Quoted Rs/m") and c[1] in ("Should-cost", "Should-cost + freight") and c[2] == "Gap %" and c[3] in ("Overpaid, Rs total", "Gap Rs, total", "Gap Rs, total (quote)") and c[4] for c in cards["labels"])
                           and page.evaluate("document.documentElement.scrollWidth === innerWidth"), f"{cards} {bar}")
                     to_list(page)
                     page.wait_for_selector(".grid tbody tr td .code")
@@ -3627,6 +3630,12 @@ def main():
                 app.stop()          # an app of its own, with user roles on, on the purchases the setup loaded
                 app = None
             p2_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- p1: part P1 (checks/p1_browser.py)
+        if run_section("p1"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded and its own made-up quotes
+                app = None
+            p1_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- f3: part F3 (checks/f3_browser.py)
         if run_section("f3"):
             if app:

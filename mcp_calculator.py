@@ -19,9 +19,10 @@ def register(ms):
 
     @tool(mirrors="GET /api/calculator")
     def calculator_overview() -> dict:
-        """Right cost, the Calculator: the uploads kept (file, mill, terms, who and when, rows), the tiles (fabrics costed, quotes
-        above the range, Rs above should-cost with the tool sure and unsure apart, the average gap over each fabric's latest
-        quote), each mill's figures, the keys of the rows to negotiate first (the biggest gap in rupees times metres first), the
+        """Right cost, the Calculator: the uploads kept (file, mill, terms, who and when, rows), the tiles (part P1, one rule with
+        every screen, rules/quote_totals.py: the current quotes, each mill's latest of each code, older quotes in no total; those
+        above the range; the Rs above the top of the range and the Rs above should-cost + freight on them, the tool sure and unsure
+        apart, never added; the average gap; `words` says each), each mill's figures on the same rule, the keys of the rows to negotiate first (the biggest gap in rupees times metres first), the
         price basis in use (Ex-mill + freight, or C2FO + freight), each mill's rate card worked back from its sheets, and the
         column-mapping templates kept. Changes nothing."""
         v = _calc()[0].view()

@@ -44,9 +44,13 @@ def rows():
 
 
 def latest(rs=None):
-    """Each mill's latest quote of each code: the row added last (calculator._latest, by numeric id)."""
+    """Each mill's latest quote of each code: the row added last (calculator._latest, by numeric id); part P1: never an older
+    quote (quote_totals.current: one replaced by a newer quote of the same mill and code, or a repeat of the same mill's order),
+    the one definition every total uses."""
+    from rules import quote_totals
     rs = rows() if rs is None else rs
-    return calculator._latest([r for r in rs if r.get("code") not in (None, "", "(no code)")], lambda r: (mill_of(r), r.get("code")))
+    return calculator._latest([r for r in quote_totals.current(rs) if r.get("code") not in (None, "", "(no code)")],
+                              lambda r: (mill_of(r), r.get("code")))
 
 
 def briefs():
@@ -123,20 +127,37 @@ class RivalIndex:
     def __init__(self, latest_rows):
         cfg, fl, today = rival_context()
         self.by_code, self.by_group = {}, {}
+        self.out_code, self.out_group = {}, {}          # part P1: the quotes never counted (rival_test "unsure"), with why
         for x in latest_rows:
             mk = mill_of(x)
             if not mk or x.get("price") is None:
                 continue
             why = rival_why(x, cfg, fl, today)
             if why == "":
+                t = rival_test(x, cfg, fl, today)
+                e = (x, t[1] if t else "", mk, key(x), round(x["price"], 2), -calculator.id_order(x))
+                self.out_code.setdefault(x.get("code"), []).append(e)
+                if x.get("items_group"):
+                    self.out_group.setdefault(x["items_group"], []).append(e)
                 continue
             e = (x, why, mk, key(x), round(x["price"], 2), -calculator.id_order(x))
             self.by_code.setdefault(x.get("code"), []).append(e)
             if x.get("items_group"):
                 self.by_group.setdefault(x["items_group"], []).append(e)
-        for d in (self.by_code, self.by_group):     # each list the cheapest first (then the latest added): read in that order
+        for d in (self.by_code, self.by_group, self.out_code, self.out_group):     # each list the cheapest first (then the latest added)
             for ls in d.values():
                 ls.sort(key=lambda e: (e[4], e[5]))
+
+    def not_counted(self, r, mine):
+        """The other mills' quotes of r's code or Items group that rival_test never counts (unsure, not costed, a typing slip):
+        [(row, why)], the cheapest first. Said apart, never used for a figure (part P1, 4 Dec 2026)."""
+        seen, out = set(), []
+        for e in sorted(list(self.out_code.get(r.get("code"), ())) + (list(self.out_group.get(r.get("items_group"), ())) if r.get("items_group") else []),
+                        key=lambda e: (e[4], e[5])):
+            if e[2] != mine and e[3] not in seen:
+                seen.add(e[3])
+                out.append((e[0], e[1]))
+        return out
 
     def ranked(self, r, mine):
         """The other mills' quotes of r's code or Items group, each once, in walk-away order: the cheapest first, the same
@@ -162,7 +183,8 @@ def ladder(r, rivals, brief_of):
     `rivals`: a RivalIndex (or the latest rows, indexed here)."""
     out = {"key": key(r), "id": str(r["id"]), "code": r.get("code"), "mill_key": mill_of(r), "mill": r.get("supplier") or mill_of(r),
            "items_group": r.get("items_group"), "quote": r.get("price"), "should_delivered": r.get("should_delivered"),
-           "quoted_on": r.get("added"), "metres": r.get("metres"), "band": r.get("band"), "sure": calculator.sure(r)}
+           "quoted_on": r.get("added"), "metres": r.get("metres"), "band": r.get("band"), "sure": calculator.sure(r),
+           "basis_label": r.get("basis_label") or "should-cost + freight"}
     if rightcost.blend_unsure(r):
         return dict(out, should_delivered=None, none="it is a blend costed on fibre rates not confirmed yet, so the tool sets no figures on it")
     if left_out(r):
@@ -182,11 +204,21 @@ def ladder(r, rivals, brief_of):
             break
         stale.append((e[0], e[1]))
     words, capped = [], []
+    unsure = idx.not_counted(r, mine)
+    n_mills = len({mill_of(x) for x, _ in unsure})
+    apart = (f"; {len(unsure)} unsure {'quote' if len(unsure) == 1 else 'quotes'} from {n_mills} {'mill' if n_mills == 1 else 'mills'} "
+             "below, not counted") if unsure else ""
     if best is None:
         walk0, src = aim0, {"kind": "usual range"}
-        words.append(("No other mill has a sure, recent quote of this construction" if stale else "No other mill quotes this construction")
-                     + " (the same code or its Items group): walk away above the top of the usual range against should-cost, "
-                     f"{_rs(aim0)}.")
+        if unsure:
+            # part P1: never "No other mill quotes this construction" while unsure quotes of it are there: how many, and below
+            words.append(("No other mill has a sure, recent quote of this construction" if stale else "No other quote the tool is sure of")
+                         + f"{apart} (the same code or its Items group): walk away above the top of the usual range against "
+                         f"should-cost + freight, {_rs(aim0)}.")
+        else:
+            words.append(("No other mill has a sure, recent quote of this construction" if stale else "No other mill quotes this construction")
+                         + " (the same code or its Items group): walk away above the top of the usual range against should-cost + freight, "
+                         f"{_rs(aim0)}.")
     else:
         same = "code" if best.get("code") == r.get("code") else "group"
         src = {"kind": "other mill", "mill_key": mill_of(best), "mill": best.get("supplier") or mill_of(best), "code": best.get("code"),
@@ -199,7 +231,23 @@ def ladder(r, rivals, brief_of):
         if walk0 < should:
             walk0 = should
             src["floored"] = True
-            words.append(f"That is below the should-cost, so the walk-away stops at the should-cost, {_rs(should)}.")
+            words.append(f"That is below the should-cost + freight, so the walk-away stops at it, {_rs(should)}.")
+        if best.get("band") in ("Push", "Ask break-up, above range") and walk0 > aim0:
+            # part P1 (4 Dec 2026): a rival itself priced above its own range is no fair price to walk away to
+            walk0 = aim0
+            src["over_range"] = True
+            words.append(f"That quote is itself above the top of its own range against should-cost + freight (verdict {best.get('band')}), "
+                         f"so the walk-away stops at the top of this fabric's range, {_rs(aim0)}.")
+    cheaper = next(((x, why) for x, why in unsure if round(x["price"], 2) < (round(best["price"], 2) if best is not None else quote)), None)
+    if cheaper is not None:
+        x, why = cheaper
+        src["cheaper_not_counted"] = {"mill": x.get("supplier") or mill_of(x), "code": x.get("code"), "key": key(x), "price": round(x["price"], 2),
+                                      "quoted_on": x.get("added"), "why": why}
+        words.insert(0, f"Rival offers {_rs(x['price'])} (not counted: {why}): {x.get('supplier') or mill_of(x)}, {x.get('code')}.")
+    if unsure:
+        src["not_counted"] = [{"mill": x.get("supplier") or mill_of(x), "code": x.get("code"), "key": key(x), "price": round(x["price"], 2), "why": why}
+                              for x, why in unsure[:5]]
+        src["not_counted_n"], src["not_counted_mills"] = len(unsure), n_mills
     if stale:
         src["left_out"] = [{"mill": x.get("supplier") or mill_of(x), "code": x.get("code"), "key": key(x), "price": round(x["price"], 2),
                             "quoted_on": x.get("added"), "why": why} for x, why in stale[:3]]

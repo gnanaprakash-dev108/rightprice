@@ -99,8 +99,9 @@ def run(c, check, server, ready_costs):
           and ka_old not in {x["key"] for x in q["quotes"]} and by_mill[MILL_A]["this"] and not by_mill[MILL_B]["this"]
           and all(x["should"] == rows[x["key"]]["should"] and x["gap"] == rows[x["key"]]["gap"] and x["price"] == rows[x["key"]]["price"]
                   for x in q["quotes"] if rows.get(x["key"]) and x["should"] is not None)
-          and (q["lowest"] is None if not sure else q["lowest"]["price"] == min(x["price"] for x in sure))
-          and sum(1 for x in q["quotes"] if x["lowest"]) == (1 if sure else 0) and all(x["counts"] and x["sure"] for x in q["quotes"] if x["lowest"]),
+          # part P1 (4 Dec 2026): a lowest only among two or more quotes that count (one alone is the lowest of nothing)
+          and (q["lowest"] is None if len(sure) < 2 else q["lowest"]["price"] == min(x["price"] for x in sure))
+          and sum(1 for x in q["quotes"] if x["lowest"]) == (1 if len(sure) >= 2 else 0) and all(x["counts"] and x["sure"] for x in q["quotes"] if x["lowest"]),
           json.dumps([{y: x.get(y) for y in ("mill", "code", "price", "sure", "lowest", "should")} for x in q["quotes"]])[:500])
     check(f"{k} each quote that counts says by how much it is above the lowest (Rs a metre); any other is not set against it, and says why",
           all(x["above_lowest"] == (None if x["lowest"] or x["price"] is None or not q["lowest"] or not x["counts"] else round(x["price"] - q["lowest"]["price"], 2))
@@ -220,10 +221,11 @@ def side_by_side_checks(check, k):
     finally:
         rightcost.costs, calculator.basis = keep_costs, keep_basis
     a, b = {x["id"]: x for x in q["quotes"]}["901"], {x["id"]: x for x in q["quotes"]}["902"]
-    check(f"{k} quotes side by side, made up: an unsure quote (Rs 195) below the lowest sure one (Rs 199) is not set against it, never "
-          "\"Rs −4.00 above the lowest\", and says why; the sure one is the lowest",
-          a["lowest"] and a["sure"] and not b["sure"] and b["above_lowest"] is None and (b["not_compared"] or "").startswith("Not compared: unsure: the tool is unsure of it")
-          and "placeholder" in b["not_compared"] and a["not_compared"] is None and q["lowest"]["price"] == 199.0, json.dumps([a, b], default=str)[:400])
+    # part P1 (4 Dec 2026, GP's decision): the one sure quote (Rs 199) is above the unsure Rs 195, so it is never called lowest
+    check(f"{k} quotes side by side, made up: an unsure quote (Rs 195) below the only sure one (Rs 199) is not set against it, never "
+          "\"Rs −4.00 above the lowest\", and says why; the sure one, alone and higher, is not called lowest (part P1)",
+          not a["lowest"] and a["sure"] and not b["sure"] and b["above_lowest"] is None and (b["not_compared"] or "").startswith("Not compared: unsure: the tool is unsure of it")
+          and "placeholder" in b["not_compared"] and a["not_compared"] is None and q["lowest"] is None, json.dumps([a, b], default=str)[:400])
     # one rule with the walk-away (walkaway.rival_test): a sure quote older than the re-quote days is never the lowest either
     stale_row = dict(made[0], id="903", supplier=MILL_B, mill="p2 riverbend", price=190.0, gap=4.0, gap_pct=2.2, added="2026-01-01", basis="ex-mill")
     try:
@@ -233,10 +235,10 @@ def side_by_side_checks(check, k):
         rightcost.costs = keep_costs
     a3, s3 = {x["id"]: x for x in q3["quotes"]}["901"], {x["id"]: x for x in q3["quotes"]}["903"]
     check(f"{k} quotes side by side, made up: a sure quote older than the re-quote days (Rs 190 of 1 Jan 2026) is not the lowest and not "
-          "set against it, as the walk-away leaves it out: \"Not compared: stale: ...\"; the recent Rs 199 is the lowest",
-          a3["lowest"] and not s3["lowest"] and s3["sure"] and not s3["counts"] and s3["stale"] and s3["above_lowest"] is None
+          "set against it, as the walk-away leaves it out: \"Not compared: stale: ...\"; the recent Rs 199, the only one that counts, is no \"lowest\" (part P1)",
+          not a3["lowest"] and not s3["lowest"] and s3["sure"] and not s3["counts"] and s3["stale"] and s3["above_lowest"] is None
           and (s3["not_compared"] or "").startswith("Not compared: stale: quoted 1 Jan 2026") and "older than" in s3["not_compared"]
-          and q3["lowest"]["price"] == 199.0, json.dumps([a3, s3], default=str)[:500])
+          and q3["lowest"] is None, json.dumps([a3, s3], default=str)[:500])
     check(f"{k} the quote as the mill wrote it carries its unit and terms (Rs 410 a kg, GST of 5% included; Rs 195 a metre, freight excluded)",
           a["written_words"] == "Rs 410 a kg, GST of 5% included, freight included" and b["written_words"] == "Rs 195 a metre, without GST, freight excluded",
           f"{a['written_words']!r} {b['written_words']!r}")

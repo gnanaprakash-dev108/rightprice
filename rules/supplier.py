@@ -1,7 +1,7 @@
 """The supplier page: one mill, for the meeting with it."""
 import datetime as dt
 import re
-from rules import common, costing, mills, pack, rightcost, tracker
+from rules import common, costing, mills, pack, quote_totals, rightcost, tracker
 import masters
 
 
@@ -38,14 +38,14 @@ def suppliers():
     for k, rows in by.items():
         # a code bought only on ZLOI orders is not counted as bought (GP, 27 Nov 2026: ZLOI in no figure)
         po = [r for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None]
-        fl = [r for r in rows if r["source"] == "Fabric list" and not r.get("duplicate_of")]
+        fl = [r for r in rows if r["source"] == "Fabric list" and quote_totals.is_current(r)]
         t = won.get(k) or {}
         if not po and not fl:
             continue                    # bought only on ZLOI orders: its page still lists them apart, it counts as no purchase
         out.append({"key": k, "name": _mill_names(rows)[0], "bought": len(po), "quoted": len(fl),
-                    "push": sum(1 for r in rows if r["band"] == "Push" and not r.get("duplicate_of")),
+                    "push": sum(1 for r in rows if r["band"] == "Push" and quote_totals.is_current(r)),
                     # the money above the range on Push rows the tool is sure of ranks the mills; the unsure rows' apart
-                    "push_unsure": sum(1 for r in rows if r["band"] == "Push" and not r.get("duplicate_of") and not rightcost.firm(r)),
+                    "push_unsure": sum(1 for r in rows if r["band"] == "Push" and quote_totals.is_current(r) and not rightcost.firm(r)),
                     "above_range": round(sum(_above_range(r) for r in po + fl)),
                     "above_range_unsure": round(sum(_above_range(r, unsure=True) for r in po + fl)),
                     # the purchases alone (the supplier page's "Paid above the range" tile, the Dashboard): firm, and unsure apart
@@ -193,7 +193,7 @@ def _hold_counter(questions, ng, b, code):
 def _side(rows):
     """The figures of one side of the page (bought, or quoted): verdict counts and the money, each kind apart and
     never netted. A fabric agreed in the tracker is closed: it is counted apart, not as money to push on."""
-    live = [r for r in rows if not r.get("duplicate_of")]
+    live = [r for r in rows if quote_totals.is_current(r)]   # older quotes in no total (part P1)
     closed = [r for r in live if r.get("tracked") == "Agreed"]
     live = [r for r in live if r.get("tracked") != "Agreed"]
     cnt = {}
@@ -268,8 +268,8 @@ def supplier(mill: str):
         if ng["status"] != "Agreed":
             live_q.append((r, b, abs(ref - (r["sheet_price"] or ref)) < 0.005))
     for r in rows:
-        r["above_range"] = 0 if r.get("duplicate_of") else round(_above_range(r))
-        r["above_range_unsure"] = 0 if r.get("duplicate_of") else round(_above_range(r, unsure=True))
+        r["above_range"] = 0 if not quote_totals.is_current(r) else round(_above_range(r))
+        r["above_range_unsure"] = 0 if not quote_totals.is_current(r) else round(_above_range(r, unsure=True))
 
     # the quoted side's sums and questions come from the negotiation pack of this mill's list rows
     quoted_q, sums, not_costed, sheets = [], [], [], 0
@@ -362,7 +362,7 @@ def supplier(mill: str):
         if q["also"]:
             q["text"] += f" The same cloth at the same price was bought as {', '.join(q['also'])}; Rs {common._inr(q['above_range'], 0)} above the range on all of them."
     # fabrics that look high but that the tool is unsure of: name the largest, and ask for their break-up
-    high = sorted([r for r in rows if r["band"] == "Ask break-up, above range" and not r.get("duplicate_of") and r.get("tracked") != "Agreed"],
+    high = sorted([r for r in rows if r["band"] == "Ask break-up, above range" and quote_totals.is_current(r) and r.get("tracked") != "Agreed"],
                   key=lambda r: -(r["excess"] or 0))
     unsure_q = []
     if high:
@@ -401,7 +401,7 @@ def supplier(mill: str):
     if unsure:
         types = {}
         for r in rows:
-            if str(r["band"]).startswith("Ask break-up") and not r.get("duplicate_of"):
+            if str(r["band"]).startswith("Ask break-up") and quote_totals.is_current(r):
                 t = f"{(r.get('route') or '').lower()} {(r.get('weave_group') or '').lower()}".strip() or "other"
                 types[t] = types.get(t, 0) + 1
         top = sorted(types.items(), key=lambda kv: -kv[1])[:3]

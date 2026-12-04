@@ -61,8 +61,15 @@ def _calc_rows():
     return [r for r in rightcost.costs()["rows"] if r["source"] == "Fabric list"]
 
 
+def _current_rows():
+    """The current quotes (part P1, quote_totals.current: each mill's latest of each code): the desk's figures are on them,
+    never on an older quote replaced by a newer one."""
+    from rules import quote_totals
+    return quote_totals.current(_calc_rows())
+
+
 def _code_fact(r):
-    from rules import rightcost
+    from rules import quote_totals, rightcost
     bu = rightcost.blend_unsure(r)              # a blend on rates not confirmed yet: in no sum (main's Blends), in its own words
     nr = r.get("band") == NOT_RELIABLE or bu
     return {"key": f"Fabric list|{r['id']}", "code": r.get("code"), "quote": r.get("price"),
@@ -70,7 +77,10 @@ def _code_fact(r):
             "freight": None if nr else r.get("freight"), "freight_set": bool(r.get("freight_set")), "gap": None if nr else r.get("gap"),
             "metres": r.get("metres"), "excess": None if nr else r.get("excess"), "not_reliable": nr and not bu, "blend_unsure": bu,
             "trust": (r.get("trust") or {}).get("level"), "band": r.get("band"), "info": r.get("sheet_info") or "",
-            "c2fo": r.get("c2fo")}
+            "c2fo": r.get("c2fo"),
+            # part P1: where the quote stands in Right cost's totals (quote_totals, the cards' and the Mills tab's one rule)
+            "above_range": quote_totals.above_range(r), "above_range_rs": None if nr else quote_totals.above_range_rs(r),
+            "sure": quote_totals.sure(r)}
 
 
 def _left_out(c):
@@ -87,7 +97,14 @@ def _sum_facts(codes, mill):
     avg = (lambda k: round(sum(c[k] * w(c) for c in good) / total, 2)) if total else (lambda k: round(sum(c[k] for c in good) / len(good), 2) if good else None)
     q, s = avg("quote"), avg("should_delivered")
     return {"mill": mill, "codes": codes, "quote": q, "should_delivered": s, "gap": None if q is None or s is None else round(q - s, 2),
-            "metres": round(sum(c["metres"] or 0 for c in codes)) or None, "stake": round(sum(c["excess"] for c in good if c["excess"])) if good else None,
+            "metres": round(sum(c["metres"] or 0 for c in codes)) or None,
+            # part P1, quote_totals (the cards', the Mills tab's and Home's one rule): on the quotes above the range, the Rs above
+            # should-cost + freight (gap x metres) and the Rs above the top of the range; the codes the tool is sure of, and the
+            # unsure ones apart, never added. A quote inside its range is fair: its gap is no money to ask back.
+            "stake": round(sum(c["excess"] for c in good if c.get("above_range") and c["excess"] and c["excess"] > 0 and c.get("sure"))) if good else None,
+            "stake_unsure": round(sum(c["excess"] for c in good if c.get("above_range") and c["excess"] and c["excess"] > 0 and not c.get("sure"))) if good else None,
+            "rs_above_range": round(sum(c.get("above_range_rs") or 0 for c in good if c.get("sure"))) if good else None,
+            "rs_above_range_unsure": round(sum(c.get("above_range_rs") or 0 for c in good if not c.get("sure"))) if good else None,
             "not_reliable": [c["code"] for c in codes if c["not_reliable"]],
             "blend_unsure": [c["code"] for c in codes if c.get("blend_unsure")], "freight_not_set": [c["code"] for c in good if not c["freight_set"]],
             "unsure": [c["code"] for c in good if c["trust"] == "unsure"], "seen_at": _now()}
@@ -97,7 +114,7 @@ def _live():
     """{(items group, mill key): figures} from Right cost's rows now."""
     by = {}
     names = {}
-    for r in _calc_rows():
+    for r in _current_rows():
         g, k = r.get("items_group"), r.get("mill")
         if not g or not k:
             continue
@@ -205,13 +222,14 @@ def view():
         f = live.get((d["items_group"], d["mill_key"]))
         now = f is not None
         f = f or d["facts"] or {}
+        # part P1: a live row shows the mill's one name (Right cost's), as every other screen
         out.append({"id": d["id"], "items_group": d["items_group"], "group_name": (names.get(d["items_group"]) or {}).get("name"),
-                    "mill_key": d["mill_key"], "mill": d["mill"], "step": d["step"], "status": d["status"], "remarks": d["remarks"],
+                    "mill_key": d["mill_key"], "mill": (f.get("mill") or d["mill"]) if now else d["mill"], "step": d["step"], "status": d["status"], "remarks": d["remarks"],
                     "agreed_price": d["agreed_price"], "updated_at": d["updated_at"], "updated_by": d["updated_by"],
                     "created_at": d["created_at"], "changes": count.get(d["id"], 0), "live": now, "stamp": stamp(d),
                     "codes": f.get("codes") or [], "codes_text": ", ".join(str(c["code"]) for c in f.get("codes") or []),
                     "quote": f.get("quote"), "should_delivered": f.get("should_delivered"), "gap": f.get("gap"), "metres": f.get("metres"),
-                    "stake": f.get("stake"), "not_reliable": f.get("not_reliable") or [], "blend_unsure": f.get("blend_unsure") or [], "freight_not_set": f.get("freight_not_set") or [],
+                    "stake": f.get("stake"), "stake_unsure": f.get("stake_unsure"), "rs_above_range": f.get("rs_above_range"), "rs_above_range_unsure": f.get("rs_above_range_unsure"), "not_reliable": f.get("not_reliable") or [], "blend_unsure": f.get("blend_unsure") or [], "freight_not_set": f.get("freight_not_set") or [],
                     "unsure": f.get("unsure") or [], "seen_at": f.get("seen_at")})
     out.sort(key=lambda x: (x["status"] == AGREED, -(x["stake"] or 0), x["items_group"], x["mill"]))
     return {"rows": out, "steps": STEPS, "statuses": STATUSES + [AGREED],

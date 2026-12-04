@@ -94,6 +94,9 @@ CHECK_TAGS = {
     "club": ["BE-NegoDesk", "FE-NegoDesk", "FE-Purchases", "BE-Assistant"],
     "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-Fabric-Page", "FE-CreateCost",
            "FE-RightCost-List", "FE-Suppliers", "FE-Prices"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
+    # part P1 (checks/p1_checks.py): one mill one record, one cost basis, reconciled totals, an honest quote comparison
+    "p1": ["BE-RightCost", "BE-Calculator", "BE-NegoDesk", "BE-Suppliers", "BE-Dashboard", "BE-Assistant", "DB-Calculator",
+           "FE-Fabric-Page", "FE-RightCost-List", "FE-Calculator", "FE-NegoDesk", "FE-Dashboard"],
     # part F3 (checks/f3_checks.py): the big lists as the one table tool asks them, and their downloads as shown
     "f3": ["BE-Server", "BE-Suppliers", "BE-FabGroups", "BE-FabLibrary", "BE-Purchases", "BE-RightCost", "BE-Access", "FE-Kit",
            "FE-RightCost-List", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary"],
@@ -121,6 +124,7 @@ CHECK_NEEDS = {
     # part F2.5: the purchases' metres (a club's fallback); the rate master as the parts before them leave it (the cost sheet applied), which EXPECT is on
     "walkaway": ["stage2", "costsheets"], "meeting": ["stage2", "costsheets"], "quote_history": ["stage2", "costsheets"], "club": ["stage2", "costsheets"],
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
+    "p1": ["stage2", "costsheets"],  # part P1: F2.5's made-up sheets (on the rate master as costsheets leaves it) beside the made-up purchases
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -932,6 +936,10 @@ def main():
             import p2_checks
             p2_checks.run(c, check, server, _ready_costs)
             lap = _lap("p2_checks", lap)
+        if TAGS.unit("p1"):     # part P1 (4 Dec 2026): one mill one record, one cost basis, reconciled totals, an honest quote comparison
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            __import__("checks.p1_checks").p1_checks.run(c, check, sys.modules[__name__])
+            lap = _lap("p1_checks", lap)
         if TAGS.unit("f3"):     # part F3 (4 Dec 2026): the big lists as the one table tool asks them, their downloads as shown
             sys.path.insert(0, os.path.join(HERE, "checks"))
             import f3_checks
@@ -4816,6 +4824,7 @@ def assistant_checks():
         PINNED.update({"walkaway_prices": "GET /api/walkaway", "meeting_sheet_mills": "GET /api/meeting/mills", "meeting_sheet": "GET /api/meeting",       # part F2.5
                        "meeting_agreed_prices": "POST /api/meeting/agreed", "quote_history_of": "GET /api/quotes/history", "quotes_to_requote": "GET /api/quotes/requote",
                        "club_orders": "GET /api/club"})
+        PINNED.update({"fabric_brief_at_price": "GET /api/costs/brief"})           # part P1: a fabric's brief on should-cost + freight
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5780,6 +5789,7 @@ def assistant_checks():
         READ.update(walkaway_prices={}, meeting_sheet_mills={}, meeting_sheet={"mill": "Check Mills"}, quote_history_of={"code": "AI-3"},     # part F2.5
                     quotes_to_requote={}, club_orders={})
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2
+        READ.update({"fabric_brief_at_price": {"key": key3}})     # part P1
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

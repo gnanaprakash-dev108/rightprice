@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`db/070_one_mill_key.sql`: the stored mill keys of nego_desk, plan_purchase, calc_mapping, mill (where the stripped key is free) and mill_rate_card, quote_history re-keyed without SAP's vendor number, and their names shown cleaned (no vendor number, no runs of spaces). A migration rather than a re-key at read time: the keys are matched on (the desk's UNIQUE (items_group, mill_key) and the rest), so they are put right once where they are kept. Additive and idempotent; a row whose new key is taken is left as it was, nothing deleted.
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part F2.5, quote_history (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 `db/060_quote_history.sql` (additive): quote_history, one row per quote ever in Right cost (quote_id unique; the code,
