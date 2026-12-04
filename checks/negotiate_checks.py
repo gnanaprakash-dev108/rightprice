@@ -308,6 +308,15 @@ def meeting(c, cs, check):
           d_a1.get("duplicate_of") is None and s["old"].get("duplicate_of") == "MU25A1" and a_a1.get("duplicate_of") is None and xd["tracker_key"] == _key(d_a1) and xd["agreed"] is None
           and okd.status_code == 200 and [e["price"] for e in items[_key(d_a1)]["events"]] == [245.0, 239.0]
           and len(items[a1["tracker_key"]]["events"]) == n_a, str([d_a1.get("duplicate_of"), s["old"].get("duplicate_of"), a_a1.get("duplicate_of"), xd["tracker_key"], xd["agreed"], okd.status_code])[:400])
+    # the negotiation pack decides a repeat by the same rule (mills.order_keys): MILL_A's and MILL_D's MU25A1 for 600 m are two
+    from rules import mills as ml_
+    pk = c.post("/api/pack", json={"ids": [str(d_a1["id"]), str(a_a1["id"])]}).json()
+    check(f"{k} the negotiation pack keeps two mills' quotes of the same code and metres, each its own (one rule with Right cost: "
+          "mills.order_keys, the mill in the key)",
+          pk["totals"].get("duplicates") == 0 and sorted(str(r["id"]) for r in pk["rows"]) == sorted([str(d_a1["id"]), str(a_a1["id"])])
+          and ml_.order_keys("mu a", "C1", 600) != ml_.order_keys("mu d", "C1", 600) and ml_.order_keys("mu a", "C1", 600) == [("code", "mu a", "C1", 600)]
+          and ml_.order_keys("mu a", "(no code)", 600) == [] and len(ml_.order_keys("mu a", "C1", None, {"EPI": 1})) == 1,
+          json.dumps({"totals": pk.get("totals"), "ids": [r.get("id") for r in pk.get("rows", [])]}, default=str)[:400])
     # a repeat whose own mill's original is gone: no tracker row of another mill, ever; refused in words when written
     other = [dict(by[("MU25A1", MILL_B)])]
     tk = mt._tracker_key(dict(d_a1, duplicate_of="MU25A1"), other)

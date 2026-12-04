@@ -8,9 +8,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 Main's P2 (3536eb4) merged in. The Negotiation tab, top to bottom: the brief, F2.5's counter ladder (what to say), P2's
 "Every mill's quote" side by side (today's quotes the walk-away is chosen from), the mill's own break-up, the tracker, then
-F2.5's quote history (every quote of the code over time). P2's card marks the lowest of every quote; the ladder says that
-the walk-away rests only on a sure, recent one, so a stale or unsure "Lowest" there is not a contradiction. Checked:
-check_browser f25 and p2.
+F2.5's quote history (every quote of the code over time). One rule for which quotes count (`walkaway.rival_test`): P2's
+"Lowest" and "above the lowest" use it as the walk-away does, so a stale or unsure quote is never Lowest; it carries a
+"Stale" or "Tool unsure" tag and "Not compared: stale: quoted ..., N days ago: older than 90 days" (or "Not compared:
+unsure: ..."). Checked: check_server p2 and walkaway, check_browser f25 and p2.
 
 ## Part F2.5, the counter ladder and quote history (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 

@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, one rule for repeats and for which quotes count (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+The coordinator, before merging PR 63: the negotiation pack decided a repeat without the mill, so it dropped mill B's quote
+when two mills quoted one code and quantity. Right cost and the pack now share `mills.order_keys` (the mill, the code and
+metres; or the mill and the sheet's row). "Every mill's quote" (`fabric_detail.quotes`) marks Lowest and "above the lowest"
+only on a quote that counts for the walk-away (`walkaway.rival_test`, shared, not copied: sure, costed, not more than 30%
+below its should-cost, recent); any other says "Not compared: stale: ..." or "Not compared: unsure: ...". New field
+`counts`; `sure` stays the tool's sureness. Checked: check_server meeting (the pack) and p2 (a made-up stale quote).
+
 ## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 A quote is a duplicate (`duplicate_of`) only of the same mill's order: the key is the mill, the code and the metres (or

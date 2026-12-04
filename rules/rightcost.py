@@ -270,11 +270,7 @@ def _costs():
     # quote of the same code and metres (an RFQ to two mills is two quotes, each its own; F2.5 cold review, 4 Dec 2026)
     seen = {}
     for r, i in zip([x for x in out if x["source"] == "Fabric list"], listed):
-        keys = []
-        if r["metres"] and r["code"] != "(no code)":
-            keys.append(("code", r["mill"], r["code"], r["metres"]))
-        if i["from_mill"]:
-            keys.append(("sheet", r["mill"], json.dumps({k: v for k, v in i["mill"].items() if k != "Fab Code"}, sort_keys=True, default=str)))
+        keys = mills.order_keys(r["mill"], r["code"], r["metres"], i["mill"] if i["from_mill"] else None)
         r["duplicate_of"] = next((seen[k] for k in keys if k in seen), None)
         for k in keys:
             seen.setdefault(k, r["code"])

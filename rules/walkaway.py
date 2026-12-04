@@ -62,25 +62,57 @@ def _rs(v):
 FLOOR = 0.70                # a rival quote more than 30% below its own should-cost is not one to walk away to (a typing slip)
 
 
-def rival_why(x, cfg, fl, today):
-    """None for a rival quote fit to set a walk-away; "" for one that is never used (no sure verdict, should-cost not to be
-    relied on, a blend or route not sure, no price, not costed, or more than 30% below its own should-cost); words for a
-    stale one (older than the re-quote days, or flagged to re-quote), said in the ladder when it would have set it."""
+def rival_context():
+    """What rival_test reads, once a request: (the re-quote settings, the re-quote flags, today)."""
+    from rules import fab_groups, quote_history
+    return quote_history.settings(), quote_history.flags(), fab_groups.today()
+
+
+def rival_test(x, cfg, fl, today):
+    """Which quotes count, one rule for the walk-away and for "Every mill's quote" (rules/fabric_detail.py: its Lowest):
+    None for a quote that counts (sure, costed, not more than 30% below its own should-cost, and recent); else (kind, words):
+    kind "unsure" for one never counted (no price, no should-cost, a should-cost not to be relied on, a blend or route not
+    sure, no sure verdict, or a price more than 30% below its own should-cost: a typing slip), "stale" for one older than the
+    re-quote days or flagged to re-quote."""
     sd = x.get("should_delivered")
-    if (x.get("price") is None or sd is None or left_out(x) or not calculator.sure(x) or x.get("band") in NO_LADDER
-            or x.get("band") == "Working it out" or x["price"] < FLOOR * sd):
-        return ""
+    if x.get("price") is None:
+        return "unsure", "no price"
+    if x.get("band") == NOT_RELIABLE:
+        return "unsure", "its should-cost is not to be relied on (a data conflict)"
+    if x.get("route_note"):
+        return "unsure", "its route is not sure: " + str(x["route_note"])[:160]
+    if rightcost.blend_unsure(x):
+        return "unsure", "a blend costed on rates not confirmed yet"
+    if sd is None or x.get("band") == "Not costed":
+        return "unsure", "its should-cost is not worked out"
+    if x.get("band") == "Working it out":
+        return "unsure", "its should-cost is still being worked out"
+    if x.get("band") in NO_LADDER:
+        return "unsure", NO_LADDER[x["band"]]
+    if not calculator.sure(x):
+        t = x.get("trust") or {}
+        why = "; ".join(str(y) for y in [t.get("label")] + list(t.get("reasons") or []) if y)
+        return "unsure", "the tool is unsure of it" + (f": {why}" if why else "")
+    if x["price"] < FLOOR * sd:
+        return "unsure", f"more than {round((1 - FLOOR) * 100)}% below its own should-cost (check it was typed right)"
     f = fl.get(key(x)) or {}
     if f.get("requote"):
-        return "to re-quote: " + " ".join(y["words"] for y in f.get("reasons") or [])[:200]
+        return "stale", "to re-quote: " + " ".join(y["words"] for y in f.get("reasons") or [])[:200]
     day = str(x.get("added"))[:10]
     try:
         age = (today - dt.date.fromisoformat(day)).days
     except (TypeError, ValueError):
         age = None
     if age is not None and age > cfg["days"]:
-        return f"quoted {common._day(day)}, older than {cfg['days']} days"
+        return "stale", f"quoted {common._day(day)}, {age} days ago: older than {cfg['days']} days"
     return None
+
+
+def rival_why(x, cfg, fl, today):
+    """rival_test for the ladder: None for a rival quote fit to set a walk-away; "" for one never used; words for a stale one
+    (said in the ladder when it would have set it)."""
+    t = rival_test(x, cfg, fl, today)
+    return None if t is None else "" if t[0] == "unsure" else t[1]
 
 
 class RivalIndex:
@@ -89,8 +121,7 @@ class RivalIndex:
     per fabric (the cold review of PR 63: 20,000 quotes)."""
 
     def __init__(self, latest_rows):
-        from rules import fab_groups, quote_history
-        cfg, fl, today = quote_history.settings(), quote_history.flags(), fab_groups.today()
+        cfg, fl, today = rival_context()
         self.by_code, self.by_group = {}, {}
         for x in latest_rows:
             mk = mill_of(x)
