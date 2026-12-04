@@ -7,7 +7,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/pages/dashboard.js`: the three rate-card answers are built from the card the server sends (no figure or mill
-written in the page; the "Rs 164 at 122 x 76" example went). Checked: check_browser dashboard sections.
+written in the page; the worked base-price example went). Checked: check_browser dashboard sections.
 
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 

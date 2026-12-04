@@ -205,11 +205,11 @@ Moved to [docs/blocks/FE-RightCost-List.md](blocks/FE-RightCost-List.md#ui-packa
       `/home/user/po-input/Fabric_Inward_Me2M_1.xlsx`, `_2.xlsx` (a new container will not have them: ask GP to send them
       again). GP asked the build session to load them on the live site once the code is live (through the assistant's
       upload tools: the shipped file first, then file 2, then file 1; the PLM zip once the Fab library is live). A deep
-      analysis of the year was sent to GP (summary: Rs 661.5 crore of domestic bulk per-metre buying; about 43% of bulk
-      spend in USD/EUR/kg; a typing slip PO 3310092944/10 at Rs 71,158.75 a metre = Rs 12.5 crore; a price-slip guard
+      analysis of the year was sent to GP (summary: the year's domestic bulk per-metre buying, the share of bulk spend in
+      USD/EUR/kg, and one typing slip, PO 9999999999/10, priced about a hundred times too high; a price-slip guard
       was given to stage 2).
   - **Update, 13:20 UTC.** Stage 2 pushed at 4e1f6f0 (CI race fixed: freshness per caller; the simplified dating
-    rule; price-slip guard holding exactly PO 3310092944/10 in GP's files, admin can count it; Purchase files upload
+    rule; price-slip guard holding exactly PO 9999999999/10 in GP's files, admin can count it; Purchase files upload
     fixed (file box kept across redraws); ZLOI-only mill page; search by every word; light print of the group chart;
     wording "PO costings follow the rates in use"). Full local check ALL OK (1,164). **GitHub's checks job FAILED on
     4e1f6f0** (log in the scratchpad `ci_4e1f6f0.txt`): Right cost's PO rows "ready False, updating False" for 23 min in
@@ -510,7 +510,7 @@ it helps a fabric buyer walk into a meeting with a mill better prepared.
   Microsoft sign-in. A build session cannot sign in, so the owner confirms the live site by eye.
   The owner last confirmed it working before pull requests 5 to 8.
 - `python check_engine.py` and `python check_server.py` both print ALL OK. The seven V1 qualities
-  match to the paisa (Qlty-1 = Rs 181.40).
+  match to the paisa.
 
 ### What the tool is now
 
@@ -584,7 +584,7 @@ Moved to [docs/blocks/BE-RightCost.md](blocks/BE-RightCost.md#negotiation-tracke
 6. Mill cost sheets for real wastage, overhead and margin (GP will send them, 25 Nov): 67% of the
    purchase-order costings are "ask break-up" mostly because those rates are placeholders.
 7. Price sheets from mills other than MU Arc: `mill_sheet.py` checks sums against MU Arc's
-   Rs 0.60 an end and Rs 0.90 a pick.
+   its per-end and per-pick figures (now data: Mill_Sheet_Terms).
 
 ### Next to build, in the owner's order unless told otherwise
 
@@ -628,7 +628,7 @@ built in as optional upcharges. It is not yet inside the 3–5% accuracy target.
 
 ## What is built
 
-- Costing engine that reproduces all seven V1 qualities exactly (Qlty-1 = Rs 181.40/m).
+- Costing engine that reproduces all seven V1 qualities exactly.
 - Seven-screen app, bulk upload template, cost sheet download.
 - Rate master with 20 sheets; every rate carries its basis. 48 are placeholders, six of them the new blend yarns.
 - PLM link: 19,669 of 19,770 purchase-order material codes have specs.

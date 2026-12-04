@@ -3623,7 +3623,7 @@ def dated_checks(c, check):
     today = c.post("/api/cost", json=ex).json()
     oct_ = c.post("/api/cost", json=dict(ex, _rates_on="2026-10-05")).json()
     check("Dated rates: Create cost says it is on today's rates; asked for a month with no dated rate it gives today's figure and says so",
-          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (earlier checks applied a cost sheet draft: not 181.40 here)
+          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (earlier checks applied a cost sheet draft: not the plain 181.47 here)
           and oct_["rates_of"]["notes"] == ["No dated rate for Cotton 40S in Oct 2026: today's rate used (Rs 340)"]
           and c.post("/api/cost", json=dict(ex, _rates_on="Sept 2026")).status_code == 400)
     # purchase orders: each on its order month; with no dated rate for Aug to Nov 2026, every figure as before, said per row
@@ -6456,6 +6456,40 @@ def made_up_data_checks(check, url, url2):
               "file goes; a file without the mark is not refused; with RIGHTPRICE_MADE_UP_DATA=allow (the checks) it is used",
               all(isinstance(v, tuple) and v[0] == 409 and "made-up" in v[1] and "/home/rightprice-data/inputs/" in v[1] for v in refusals.values())
               and paths.made_up_refusal(plain) is None and not paths.made_up(plain) and allowed is None, str(refusals)[:600])
+        # a server that already holds market data (loaded before from its own file: here the made-up one, allowed once) gives
+        # the same answers with the made-up file in the code as with no file at all; no page or answer is refused
+        import data_yarn
+        import yarn_sources as ys_
+        from rules import forecast as rf
+        os.environ["RIGHTPRICE_MADE_UP_DATA"] = "allow"
+        real_file = rd.MARKET_FILE
+        pts_, meta_ = ys_.read_market_file(real_file, rd._market_month)
+        for p_ in pts_:
+            p_["unit"] = meta_.get(p_["series"], {}).get("unit", "")
+        data_yarn.keep_points("market_file", pts_, meta_, "GP")
+        loaded = rd.market_load("GP")
+        os.environ.pop("RIGHTPRICE_MADE_UP_DATA", None)
+        semi = next(k_ for k_ in meta_ if "semi_combed" in k_)
+
+        def answers():
+            pg_, yd_, fc_ = rd.page(), ryd.page(), rf.page()
+            return json.dumps({"dated": {x: pg_[x] for x in ("entries", "series", "history")}, "table": rd.data_dated.table(),
+                               "yarn_data": [(x["id"], x["held"]) for x in yd_["sources"]], "forecast": fc_["yarns"],
+                               "series": rf.series_detail(semi), "spinner": rf._semi_combed_spinner(data_yarn.series_meta()),
+                               "today": ryd.today_rates()}, sort_keys=True, default=str)
+        try:
+            with_file = answers()
+            file_shown = rd.page()["market_file"]
+            rd.MARKET_FILE = os.path.join(folder, "no-such-file.xlsx")
+            without = answers()
+        finally:
+            rd.MARKET_FILE = real_file
+        check(f"{k} a server that already holds the market history (its dated rates and its yarn-data series, loaded from its own file "
+              "before) answers the same with the made-up file in the code as with no file: dated rates, the forecast, the yarn data and "
+              "today's rates unchanged, nothing refused; the page offers no load of the made-up file; the sure spinner is the one the "
+              "database holds",
+              loaded["added"] == 2 and with_file == without and file_shown is None and rd.sure_spinner() == "mu linen co"
+              and "mu_spin" in rf._semi_combed_spinner(data_yarn.series_meta()), f"{loaded} {file_shown} {rd.sure_spinner()} {len(with_file)} {len(without)}")
     finally:
         for v, x in saved_env.items():
             if x is None:

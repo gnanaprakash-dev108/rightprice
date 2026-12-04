@@ -2124,7 +2124,7 @@ def main():
                                 and rich["code"] in page.inner_text(".main") and not page.errors and wide[0] <= 1 and hue)
                         check(f"Stage 2: a Fab group opens from the list of Fab groups (F0001 ...), its chart drawn and its codes listed ({look})", good,
                               "" if good else f"cell {in_cell!r}, {page.url}, {page.title()!r}, rail {active_rail(page)}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                        page.locator(f".main button.code[title='Price over time for this code']:has-text('{rich['code']}')").first.click()
+                        page.locator(f".main button.code[title='Price over time for this code']:has-text('{rich['code']}') >> visible=true").first.click()
                         page.wait_for_selector(".pdialog .pchart svg circle.dotm")
                         page.wait_for_timeout(400)
                         dots = page.locator(".pdialog .pchart svg circle.dotm").count()
@@ -3154,12 +3154,12 @@ def main():
                         page.wait_for_selector(".stiles .stile .ss")
                         page.wait_for_timeout(600)
                         apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
-                    short = page.evaluate("() => { const e = rsShort(2848166); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
+                    short = page.evaluate("() => { const e = rsShort(1234567); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
                     big = (mill_u or {}).get("bought_above_range_unsure", 0) >= 100000
                     check("Package B, third review: on a phone an unsure row's gap % and rupees are grey and its stripe muted; a fabric's page fits the iPhone SE, its tabs 44 px; "
-                          "the supplier page says the unsure rupees short as it does the firm figure (Rs 28.5 lakh, the full figure a tap away)",
+                          "the supplier page says the unsure rupees short as it does the firm figure (Rs 12.3 lakh, the full figure a tap away)",
                           len(soft["soft"]) == 2 and all(g != soft["price"] for g in soft["gap"]) and soft["bar"] and not fits and min(tabs_b) >= 44
-                          and short == ["Rs 28.5 lakh", "Rs 28,48,166"] and (not mill_u or (apart and apart[1] == big)) and not page.errors,
+                          and short == ["Rs 12.3 lakh", "Rs 12,34,567"] and (not mill_u or (apart and apart[1] == big)) and not page.errors,
                           f"card {soft} overflow {fits} tabs {tabs_b} short {short} apart {apart} ({mill_u and mill_u['bought_above_range_unsure']}) {page.errors[:3]}")
                     page.context.close()
                 # c. a price chart's counts of piled points never sit on a line's label nor on one another (measured, not guessed)

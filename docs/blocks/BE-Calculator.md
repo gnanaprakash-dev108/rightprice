@@ -36,7 +36,7 @@ sync keeps each new quote in quote_history. Checked: check_server quote_history.
 GP sent a mill's price sheet (41 columns, the MU Arc layout) and approved the spec. A mill's own sheet: its sums checked
 (`mill_sheet.check_sums`), the rate card it was priced on worked back from its rows (`implied_card`, `sheet_card`: base at the
 standard EPI x PPI, Rs an extra end and an extra pick) and kept per mill (`mill_rate_card`); each row whose rate differs from
-the rest of the sheet or from the mill's earlier sheets says so ("this row's EPI upcharge uses Rs 0.50 an end vs Rs 0.60 on
+the rest of the sheet or from the mill's earlier sheets says so ("this row's EPI upcharge uses Rs 0.60 an end vs Rs 0.70 on
 earlier sheets"). Its prices are ex-mill: the lane's freight is added. The price basis is an admin's setting (GP decision 1):
 Ex-mill + freight (default) or C2FO (ex-mill x (1 + C2FO %, 2.84 by default)) + freight; the C2FO price is its own column,
 never in the gap under the default; every page states the basis. A count the engine's count reading

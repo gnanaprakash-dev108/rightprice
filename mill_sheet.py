@@ -440,7 +440,7 @@ NOTHING_TO_COMPARE = "to compare it with"           # a note, not a row off its 
 
 def card_differs(row_card, against, whose):
     """What a row's own card does differently from a card (this sheet's, or the mill's earlier sheets'): a list of sentences,
-    such as "this row's EPI upcharge uses Rs 0.60 an end vs Rs 0.50 on earlier sheets"."""
+    such as "this row's EPI upcharge uses Rs 0.70 an end vs Rs 0.60 on earlier sheets"."""
     out = []
     if not row_card or not against:
         return out

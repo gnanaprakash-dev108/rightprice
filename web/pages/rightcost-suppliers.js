@@ -14,7 +14,7 @@ function paisa(v) {
   return neg ? -out : out;
 }
 const isFirm = r => !!r.trust && r.trust.level === "firm";
-// a rupee figure said as phone.js says a tile's big figure (Rs 28.5 lakh on a phone, the full figure a tap away), so a
+// a rupee figure said as phone.js says a tile's big figure (Rs 12.3 lakh on a phone, the full figure a tap away), so a
 // tile's line beside its big figure reads the same way (cold review of 9c19945)
 const rsShort = v => { const full = `Rs ${n0(v)}`, s = phone() && window.RPPhone ? RPPhone.short(full) : null;
   return s ? h("span", { class: "figshort", "data-full": full, "data-abbr": s, title: full + " (tap for the full figure)" }, s) : full; };

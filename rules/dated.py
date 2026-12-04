@@ -54,17 +54,20 @@ RESTS_ON = {"circular": "Market circular", "price list": "Price list (mill or sp
 
 MARKET_FILE = paths.find("Yarn_Inteliigence_Master.xlsx")
 MARKET_SHEET = "Yarn_Master"
-# The only rows of the market history that are loaded: (category, material, blend, count, variant, spinner) -> the yarn
-# key of the yarn master, and why the match is sure. Everything else is left out with the reason in LEFT_OUT.
-SURE = {("linen yarn", "linen", "100% linen", "40 lea", "standard", "mu linen co"):
-        ("Linen 40 Lea", "MU Linen Co 100% linen, 40 lea, standard: the same fibre, blend and count as the yarn master's Linen 40 Lea"),
-        ("linen yarn", "linen", "100% linen", "60 lea", "standard", "mu linen co"):
-        ("Linen 60 Lea", "MU Linen Co 100% linen, 60 lea, standard: the same fibre, blend and count as the yarn master's Linen 60 Lea")}
+# The only rows of the market history that are loaded: (category, material, blend, count, variant) -> the yarn key of the
+# yarn master and why the match is sure, and only from the one spinner of SURE_SPINNER (data, never a name in the code).
+# Everything else is left out with the reason in LEFT_OUT.
+SURE = {("linen yarn", "linen", "100% linen", "40 lea", "standard"):
+        ("Linen 40 Lea", "{spinner} 100% linen, 40 lea, standard: the same fibre, blend and count as the yarn master's Linen 40 Lea"),
+        ("linen yarn", "linen", "100% linen", "60 lea", "standard"):
+        ("Linen 60 Lea", "{spinner} 100% linen, 60 lea, standard: the same fibre, blend and count as the yarn master's Linen 60 Lea")}
+NO_SPINNER = ("No spinner is set for the sure match: no market-history rate is held yet and the file's 100% linen, standard rows "
+              "do not come from exactly one spinner")
 LEFT_OUT = {
     "raw cotton": "Raw cotton (Shankar-6, V-797, MCX), not yarn: it is the cotton price history on Cotton prices",
     "polyester yarn": "Polyester filament in deniers the yarn master does not have (it has Polyester 75D only; the file has 50, 70, 80, "
                       "100, 135, 150 and 300 denier)",
-    "cotton yarn": "Semi-combed cotton yarn (MU Spin A, MU Spin B), priced with freight and, from July 2023, with GST. The yarn master's cotton "
+    "cotton yarn": "Semi-combed cotton yarn (the file's cotton spinners), priced with freight and, from July 2023, with GST. The yarn master's cotton "
                    "yarns do not say which kind they are (combed, combed compact or semi-combed), so the match is not sure. If they "
                    "are semi-combed these rows could be loaded: a question for the owner of the rates",
     "viscose yarn": "Viscose and modal yarns: the yarn master has only Viscose 40/2, and the file's 2/40s comes two ways (ring doubled, "
@@ -302,7 +305,7 @@ def page():
             "entries": [_shown(r) for r in active],
             "history": [_shown(r) for r in sorted((r for r in every if r["removed_at"]), key=lambda r: r["removed_at"], reverse=True)[:40]],
             "orders": orders, "limits": RATE_LIMITS, "first_month": FIRST_MONTH,
-            "market_file": os.path.basename(MARKET_FILE) if os.path.exists(MARKET_FILE) else None}
+            "market_file": os.path.basename(MARKET_FILE) if market_file_usable() else None}
 
 
 def _shown(r):
@@ -521,11 +524,39 @@ def _market_price(r):
     return None, "Its price cannot be read"
 
 
-def market_decide(r, yarns):
-    """One row of the market history: (yarn key, month, price) to use, or (None, why it is left out)."""
-    low_ = lambda k: re.sub(r"\s+", " ", str(r.get(k) or "").strip().lower())
+def _low(v):
+    return re.sub(r"\s+", " ", str(v or "").strip().lower())
+
+
+def sure_spinner(rows=None):
+    """The one spinner whose market prices are surely the yarn master's linen (repo clean-up, GP, 4 Dec 2026: data, never a
+    name in the code): the spinner of the market-history rates the database already holds (what a server loaded before);
+    else, from the file's own sheet, the spinner of its 100% linen, standard rows when they come from exactly one; else None."""
+    held = {_low(p.get("supplier")) for r in data_dated.rows(include_removed=True) if r["source"] == "market history"
+            for p in ((r.get("detail") or {}).get("prices") or []) if p.get("supplier")}
+    if len(held) == 1:
+        return held.pop()
+    if rows is None:
+        return None
+    from_file = {_low(r.get("Supplier / Mill")) for r in rows if (_low(r.get("Yarn Category")), _low(r.get("Material")),
+                 _low(r.get("Blend / Composition")), _low(r.get("Variant"))) == ("linen yarn", "linen", "100% linen", "standard")}
+    return from_file.pop() if len(from_file) == 1 else None
+
+
+def market_decide(r, yarns, spinner=False):
+    """One row of the market history: (yarn key, month, price) to use, or (None, why it is left out). spinner: the sure
+    spinner (sure_spinner); not given, the one the database holds."""
+    low_ = lambda k: _low(r.get(k))
     cat = low_("Yarn Category")
-    sure = SURE.get((cat, low_("Material"), low_("Blend / Composition"), low_("Count"), low_("Variant"), low_("Supplier / Mill")))
+    sure = SURE.get((cat, low_("Material"), low_("Blend / Composition"), low_("Count"), low_("Variant")))
+    if sure is not None:
+        spinner = sure_spinner() if spinner is False else spinner
+        if spinner is None:
+            return None, NO_SPINNER
+        if low_("Supplier / Mill") != spinner:
+            sure = None
+        else:
+            sure = (sure[0], sure[1].format(spinner=str(r.get("Supplier / Mill") or "").strip()))
     if sure is None:
         return None, LEFT_OUT.get(cat, "No yarn of the yarn master matches it surely")
     if sure[0] not in yarns:
@@ -545,9 +576,16 @@ def market_decide(r, yarns):
             "price_basis": str(r.get("Price Basis") or ""), "why_sure": sure[1]}, None
 
 
+def market_file_usable():
+    """The market file this server may read as data: there, and not the made-up copy the code carries (unless
+    RIGHTPRICE_MADE_UP_DATA=allow, the checks). Read only on an admin's explicit action (the preview and Load here, the
+    yarn data's market_file source); what was loaded before is in the database and never needs the file again."""
+    return os.path.exists(MARKET_FILE) and paths.made_up_refusal(MARKET_FILE) is None
+
+
 def _market_read():
     """The market history, every row decided: used (by yarn key and month) or left out (with why)."""
-    if not os.path.exists(MARKET_FILE):
+    if not market_file_usable():
         return None
 
     def load():
@@ -555,8 +593,10 @@ def _market_read():
         return df.iloc[:, :20].astype(object).where(pd.notna(df.iloc[:, :20]), None).to_dict("records")
     yarns = _yarns()
     use, out = {}, {}
-    for r in common.cached(MARKET_FILE + "#" + MARKET_SHEET, load):
-        got, why = market_decide(r, yarns)
+    rows = common.cached(MARKET_FILE + "#" + MARKET_SHEET, load)
+    spinner = sure_spinner(rows)
+    for r in rows:
+        got, why = market_decide(r, yarns, spinner)
         if why:
             out[why] = out.get(why, 0) + 1
             continue
@@ -584,7 +624,8 @@ def _market_plan():
     write), kept (a person entered a rate for that yarn and month) or held (a person removed the rate for it)."""
     got = _market_read()
     if got is None:
-        raise common.Refused(404, "The market history file is not on this server")
+        refused = os.path.exists(MARKET_FILE) and paths.made_up_refusal(MARKET_FILE)
+        raise common.Refused(409 if refused else 404, refused or "The market history file is not on this server")
     use, out = got
     every = data_dated.rows(include_removed=True)
     active = {(r["yarn_key"], r["month"]): r for r in every if not r["removed_at"]}

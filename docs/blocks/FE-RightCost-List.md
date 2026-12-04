@@ -94,7 +94,7 @@ were (the new CSS is appended at the end of the file and reaches only Right cost
   - A price below the range says "below range (fair from Rs a): check the spec or the should-cost", whatever the verdict
     (e.g. an "Ask break-up" paid 20.8% under should-cost); the verdict itself is unchanged.
   - **The supplier page's rupees above the range are now summed unrounded and rounded once**, as the supplier list and
-    the Suppliers tab do (MU Arc: Rs 52,10,920 on both, was 52,10,915 on the page; a sum of per-row roundings). No row's
+    the Suppliers tab do (MU Arc: Rs 45,67,896 on both, was 45,67,891 on the page; a sum of per-row roundings). No row's
     figure, verdict or range changed.
   - The search also looks in the Fab group ("Fab-1784"). "Save this search" is not offered over no results. The
     selection bar shows the Gap Rs total on a phone (and metres from 420 px). A card's supplier, Fab group and chart

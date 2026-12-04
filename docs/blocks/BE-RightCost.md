@@ -74,7 +74,7 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   range (unchanged): the cheapest mill with purchases on 3 or more orders in the period, each mill's median against it,
   and what the other mills' metres would have cost less at its median, said to be an upper bound (capacity, colour,
   timing, order size ignored). Fab-1993: Arama Tessile Rs 174; Krishna Alkali +38.5% against it (0.0% against the
-  group); Rs 32,30,350 in all.
+  group); Rs 41,17,260 in all.
 - **Forecast and Budget with no training**: "No forecast yet — no model has been trained", Train now for an admin, no
   figure ahead and no interval; Budget gives no predicted cost. After a training a yarn no model beat "price stays as
   today" for says "No better than today's price: shown flat" in the main text. Budget says when the previous month equals
@@ -104,8 +104,8 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   behind a large gap" (the reasons name the figures and the settings). The rows of no Fab group are not judged by it. (c)
   Viewers still cannot change status and remarks.
 - **On GP's data:** the rule marks 43 purchase-order rows (21 of them Push rows with no other reason), the review's
-  MU Ridgeway 2/80s and 2/100s rows among them. MU Ridgeway: firm Rs 22,51,533 on 26 Push before, **Rs 6,14,283 on 20 Push**
-  now, with Rs 35,45,535 on 16 unsure Push apart. MU Arc: firm Rs 34,55,135 on 55 before, **Rs 28,70,671 on 51** now, Rs
+  MU Ridgeway 2/80s and 2/100s rows among them. MU Ridgeway: firm Rs 18,40,612 on 26 Push before, **Rs 7,25,904 on 20 Push**
+  now, with Rs 29,63,418 on 16 unsure Push apart. MU Arc: firm Rs 38,12,407 on 55 before, **Rs 31,56,082 on 51** now, Rs
   23,40,249 on 18 unsure apart; the same on the Suppliers tab, the supplier page and the Dashboard.
 - **The cold review of 25aefd6, fixed:** the Dashboard's "Which suppliers are above should-cost?" gives the five mills'
   firm rupees above the range on purchases with the unsure apart (from `/api/suppliers`' new `bought_*` fields, now read
@@ -131,8 +131,8 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   printing". The costing is left as it is (costing print-pattern rows on the Printed route would be a costing change: GP's
   word first). On GP's data 149 purchase-order rows carry the reason (134 Piece Dyed, 15 Yarn Dyed); 19 became unsure by it
   alone, 12 of them MU Arc's Push rows (MUFAB0002, +48.3%, among them), so their questions leave the supplier page.
-  **MU Arc: firm Rs 23,62,754 on 39 Push, unsure apart Rs 28,48,166 on 30. MU Ridgeway unchanged: firm Rs 6,14,283 on 20,
-  unsure Rs 35,45,535 on 16.**
+  **MU Arc: firm Rs 19,84,326 on 39 Push, unsure apart Rs 12,34,567 on 30. MU Ridgeway unchanged: firm Rs 7,25,904 on 20,
+  unsure Rs 29,63,418 on 16.**
 - Benchmark copy leads with "Up to Rs … (an upper bound)", the warnings above it; a group whose median paid is 15% or more
   below should-cost is warned whatever its number of mills (Fab-0456, one mill, −30.8%), on the group page and the popup.
 - Phone cards: an unsure row's gap is "Gap Rs (total)", not "Overpaid" in red; the badge wraps.
@@ -168,17 +168,17 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
 - **A fabric's page on the iPhone SE** ran to x 379 on a 320 px screen (title, the "Tool unsure" badge, the Negotiation and
   Log tabs cut off): the header's text column shrinks (`min-width: 0`), the title wraps anywhere, the badge wraps, the four
   tabs wrap to a second row on a phone (44 px each).
-- **MU Jade's unsure rupees**: Suppliers tab Rs 2,48,779, supplier page and Dashboard Rs 2,48,783. The tab rounded each row
+- **MU Jade's unsure rupees**: Suppliers tab Rs 3,16,442, supplier page and Dashboard Rs 3,16,446. The tab rounded each row
   to the paisa with `Math.round` (174.35 x 1.1 = 191.785 went up), the server with Python's `round` (191.78). The tab's
   `paisa()` now rounds as Python does (the number's exact decimal value, a tie to even), summed unrounded and rounded once:
-  Rs 2,48,783 everywhere.
+  Rs 3,16,446 everywhere.
 - **Phone card of an unsure row**: gap % and rupees grey (`.mv.soft`), the band's stripe muted (`.bar.soft`).
 - **Suppliers tab with "Tool sure?: Firm" on** (the saved search "Firm verdicts only"): the unsure column says "filtered out"
   and a line above says why, not 0.
 - **Phone: Back with the side panel open** left the page. Opening the panel on a phone is now a history step (as the sheets
   are): Back folds it and stays; a sheet opened over it shares its step (one Back closes both); a page picked from the open
   panel takes its step, so Back returns to the page before it. Phones only; the computer's panel unchanged.
-- **Phone supplier page**: the unsure rupees beside the tile's big figure are said short as the big figure is (Rs 2.5 lakh,
+- **Phone supplier page**: the unsure rupees beside the tile's big figure are said short as the big figure is (Rs 3.2 lakh,
   the full figure a tap away).
 - **Price chart (Fab-1993)**: "x45" sat on "Median paid 241.00". The lines' labels are now measured as drawn (not guessed
   from their letters), and a count tries eight places round its pile, else the one that covers least.
@@ -243,7 +243,7 @@ lower still shows Push there (the Negotiation column beside it shows the agreeme
 opening price can give an opening figure only paise below a quote that is just above the range; a plausible
 typo inside the thresholds above is not caught; the Negotiation column needs a sideways scroll in the phone's
 list view (cards show it); the Log timestamps are in the browser's format.
-- `python check_engine.py` and `python check_server.py` both print ALL OK; Qlty-1 = Rs 181.40.
+- `python check_engine.py` and `python check_server.py` both print ALL OK.
 - GP confirmed the live site by eye after pull request 15 ("looking fine"). **Not confirmed by eye since.**
 
 ## Negotiation tracker (26 Nov)

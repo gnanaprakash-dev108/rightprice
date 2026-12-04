@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`check_engine.py`: the seven example fabrics' inputs and targets are made up (the V1 workbook's real ones went;
+same 21 inputs and the same kinds of fabric: piece dyed, 40s and 50s yarn dyed, mixed counts, an extra charge a
+metre); targets are the engine's figures of 4 Dec 2026. New check_server check in made_up_data_checks: forecast and
+yarn-data answers are unchanged with the made-up market file in the code, and `sure_spinner` comes from the database.
+check_browser: the short-figure check uses a made-up sum (Rs 12,34,567 -> Rs 12.3 lakh).
+Checked: check_engine, check_server parts layer and suite (BE-Rates), ruff, tools/blocks_check.py.
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. Expectations moved only where names or rates changed on purpose: check_engine.py (rate card items, blends, Qlty-1 on the
@@ -157,7 +166,7 @@ checks, the workflow and the docs.
   and the smoke test; not set, everything as before. Section 1 then opens only those blocks' pages (all for FE-Shell/Kit).
 - **The smoke test (SMOKE), always run:** check_browser opens every page and popup tab once at 1440 x 900 and on an iPhone
   13 (drawn, no console error, no sideways scroll: 64 checks, about 1.5 min); check_server costs the example fabric
-  (181.40), serves the pages and files, and asks every GET address once (54; none answers 5xx).
+  (Rs 181.47 on the made-up rate master), serves the pages and files, and asks every GET address once (54; none answers 5xx).
 - **`tools/blocks_check.py`** also checks the tables (every block named exists, every FE-/BE-/DB- block has checks, each
   block's "Check tags" line in docs/BLOCKS.md matches) and has `--changed` (the blocks of `git diff origin/main...HEAD`),
   `--plan` (what GitHub runs) and `--tags`.

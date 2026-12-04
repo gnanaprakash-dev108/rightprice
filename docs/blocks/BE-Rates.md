@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`rules/dated.py`: SURE no longer names a spinner. `sure_spinner()` is the one supplier of the market-history dated
+rates the database already holds (live keeps matching its own spinner after a deploy, with nothing to set), else the one
+spinner of the file's 100% linen standard rows, else none (the load says so). `market_file_usable()`: a made-up market
+file is not offered (page `market_file` None) and its load is refused with 409. Live reads the market file only on an
+admin's "See what it holds" / Load (and the assistant's dated_market tools), never at startup or on a page.
+`docs/Mill_Rate_Card.md`: every figure is now the made-up card of rate_card.py and Mill_Sheet_Terms; real rate-card
+figures in other notes went too. Checked: check_server part layer (made_up_data_checks), suite BE-Rates, check_engine.
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `data/Rate_Master.xlsx` is now fully made up (tools/make_up_masters.py, same sheets and columns; its Mill_Sheet_Terms row is
@@ -14,8 +24,8 @@ upcharges). `masters.load`: the rate master that comes with the code reaches a d
 never adds to, changes or replaces a server's rates (live is at rate_master_version 3). `paths.py`: `find` looks first in
 `$RIGHTPRICE_DATA/inputs` (on Azure `/home/rightprice-data/inputs`, where the real market file now goes); `made_up`,
 `made_up_refusal`: a workbook marked "RightPrice made-up data" is refused as data unless RIGHTPRICE_MADE_UP_DATA=allow
-(the checks). `rules/dated.py`: `market_load` refuses the made-up market file (409); the one surely matched spinner
-is now "mu linen co", so GP's real file matches nothing until that is set again (said in the handover).
+(the checks). `rules/dated.py`: `market_load` refuses the made-up market file (409); the surely matched spinner
+is data, not a name in the code (see the follow-up below).
 Checked: check_engine.py (expectations moved to the made-up figures; golden set updated with a reason line), check_server
 part layer (made_up_data_checks), focused suite parts.
 

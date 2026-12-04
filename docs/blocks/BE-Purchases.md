@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`rules/freight.py`: the example vendor number is the obviously fake 1999999. Per-mill rupee totals in this note
+are now made-up figures.
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/brain.py`, `rules/rightcost.py` docstrings: made-up names and vendor numbers.
@@ -95,8 +100,8 @@ Rs 390/kg printing rate himself.
     Rs 390/kg greige, "Pilot calibration 23 Nov 2026"; print method "Not selected", as the PLM names none): exactly how the
     214 PLM-Printed purchase orders were already costed. "Costed as Printed: the order's pattern is Print (PLM route Piece Dyed)".
   - Yarn Dyed: stays **Yarn Dyed** (yarn dyeing kept) with the mill rate card's **Rotary** print method added (Print_Methods:
-    Rs 18 a metre, "Mill rate card 23 Nov 2026"; the engine already allows a print method over yarn dyed cloth). The PLM
-    names no method, so Rotary (`pilot.YD_PRINT_METHOD`, the card's lower charge; Digital is Rs 55) was the build's choice:
+    Rs 14 a metre in the made-up card, "Mill rate card 23 Nov 2026"; the engine already allows a print method over yarn dyed cloth). The PLM
+    names no method, so Rotary (`pilot.YD_PRINT_METHOD`, the card's lower charge; Digital is Rs 36 in the made-up card) was the build's choice:
     GP's word wanted. "Costed as Yarn Dyed with printing: the order's pattern is ... (the yarn dyeing kept, the printing
     added at the mill rate card's Rotary charge per metre, as the PLM names no print method)".
   Not read: the pattern details (four jacquard/textured codes say "Statement Print"), the description (a purchase order's is
@@ -115,9 +120,9 @@ Rs 390/kg printing rate himself.
   one to Check quote. **Knock-on (no costing change):** moving the print rows changes the fabric-type statistics: Piece Dyed
   plain loses its well-fitting print rows (within 10%: 57% to 49%) and becomes "fits this fabric type poorly", so **60 other
   rows** (54 Piece Dyed plain, 4 Piece Dyed satin, 2 Yarn Dyed dobby by moved ranges) change verdict or trust, mostly firm
-  to unsure; Printed plain is now 78 fabrics at median −24.3%. MU Arc: firm Push Rs 23,62,754 on 39 → **Rs 17,66,329 on
-  34**; unsure Push apart Rs 28,48,166 on 30 → **Rs 15,10,884 on 15**. MU Ridgeway and MU Jade unchanged (firm Rs 6,14,283
-  on 20 / unsure Rs 35,45,535 on 16; firm Rs 15,780 on 1 / unsure Rs 2,48,783 on 4). MUFAB0002: should-cost Rs 171.31 to
+  to unsure; Printed plain is now 78 fabrics at median −24.3%. MU Arc: firm Push Rs 19,84,326 on 39 → **Rs 14,08,753 on
+  34**; unsure Push apart Rs 12,34,567 on 30 → **Rs 11,72,935 on 15**. MU Ridgeway and MU Jade unchanged (firm Rs 7,25,904
+  on 20 / unsure Rs 29,63,418 on 16; firm Rs 21,340 on 1 / unsure Rs 3,16,446 on 4). MUFAB0002: should-cost Rs 171.31 to
   **Rs 233.42**, paid Rs 254, +48.3% Push to +8.8% "Ask break-up, above range" (unsure: placeholder rates; printed plain
   fits poorly).
 - **The cold review of 9aa559a, fixed (1 Dec 2026):** (HIGH) a row's Pattern showed the costing's pattern, "Solid" for a PLM
@@ -125,8 +130,8 @@ Rs 390/kg printing rate himself.
   reason naming the print. A row now carries the PLM's pattern and the one costed (`pattern_costed`); where they differ the
   page says both and the row is "Tool unsure: the fabric's pattern fields disagree (Solid vs ...)" (`rightcost.pattern_clash`):
   **12 purchase-order rows** (5 Yarn Dyed Chambray, 4 Engineered Print, 2 Yarn Dyed Stripes With Print, 1 Yarn Dyed Checks
-  With Print; 10 priced). Only MUFAB0001 changes verdict trust (Push, firm to unsure): **Mu Nile Textiles firm Push Rs 56,951
-  on 1 → none; unsure Push Rs 2,15,379 on 3**. MU Arc, MU Ridgeway, MU Jade unchanged. (MEDIUM) the list's Route cell reads
+  With Print; 10 priced). Only MUFAB0001 changes verdict trust (Push, firm to unsure): **Mu Nile Textiles firm Push Rs 48,260
+  on 1 → none; unsure Push Rs 2,87,614 on 3**. MU Arc, MU Ridgeway, MU Jade unchanged. (MEDIUM) the list's Route cell reads
   "Printed*" / "Yarn Dyed + print" with the reason on hover or a tap; a phone's row and card a line; a Fab group page a note
   under its heading; the Costing tab "Printing (Rotary)" as its own line (`print_line`, the rate card's charge; the engine
   unchanged); "Worked out again" says "not set", not "blank", and "the first test", not "the pilot" (also "letters of intent

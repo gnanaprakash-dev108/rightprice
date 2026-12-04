@@ -1,7 +1,9 @@
-"""Checks the engine against the seven qualities in the V1 workbook, then the mill rate card items.
+"""Checks the engine on seven example fabrics, then the mill rate card items.
 
-Targets are the 'With corrections (weft + 4% shrinkage)' row of the hidden
-'Earlier Qualities' sheet. Run: python check_engine.py
+The seven fabrics keep the shape of the V1 workbook's 'Earlier Qualities' examples (a piece-dyed one, yarn-dyed 40s and
+50s, a fine 50s, mixed counts, an extra charge a metre) but every input and target is MADE UP (GP, 4 Dec 2026, "Repo
+clean-up": real costings are data, not code). The targets were worked by the engine on that day, after it had matched the
+workbook's own seven to the paisa, so a change to the engine's arithmetic shows here. Run: python check_engine.py
 """
 import pandas as pd
 
@@ -11,14 +13,14 @@ import masters
 F = ["warp_ne", "weft_ne", "warp_rate", "weft_rate", "warp_dye", "weft_dye", "epi", "ppi", "width_in", "reed_in",
      "warp_crimp", "warp_wastage", "weft_wastage", "weaving_rate", "sizing_rate", "finishing_rate",
      "piece_dye_rate", "extra_per_m", "process_wastage", "overhead", "margin"]
-CASES = {  # values copied from the Earlier Qualities sheet; yarn rate = override where one was typed
-    "Qlty-11AS": ([30, 40, 320, 345, 0, 0, 108, 90, 58, 67, .05, .05, .03, .15, 15, 0, 160, 0, .065, .04, .07], 156.41),
-    "Qlty-1":    ([40, 40, 345, 345, 150, 150, 132, 84, 58, 67, .05, .03, .02, .45, 30, 40, 0, 0, .03, .04, .07], 181.40),
-    "MU Rock-1":   ([40, 40, 390, 390, 150, 150, 132, 90, 59, 68, .05, .03, .02, .32, 30, 40, 0, 0, .03, .04, .07], 188.42),
-    "MU Rock-2":   ([50, 50, 460, 460, 190, 190, 146, 92, 59, 67, .04, .03, .02, .45, 40, 60, 0, 0, .03, .04, .07], 209.58),
-    "Qlty-2":    ([50, 50, 820, 820, 160, 160, 164, 116, 58, 67, .05, .05, .03, .45, 50, 60, 0, 0, .05, .05, .08], 353.09),
-    "Qlty-3":    ([41, 60, 620, 430, 150, 150, 172, 80, 58, 67, .05, .05, .03, .32, 30, 50, 0, 0, .05, .05, .08], 240.49),
-    "Qlty-4":    ([40, 40, 395, 395, 75, 75, 92, 156, 58, 66, .05, .05, .03, .40, 30, 50, 0, 12, .05, .05, .08], 248.94),
+CASES = {  # made-up inputs (see above); target = the engine's figure on 4 Dec 2026
+    "Qlty-7PD": ([30, 40, 300, 330, 0, 0, 104, 88, 58, 66, .05, .05, .03, .18, 14, 0, 150, 0, .06, .04, .07], 145.75),
+    "Qlty-1":   ([40, 40, 340, 340, 140, 140, 132, 84, 58, 67, .05, .03, .02, .40, 21, 35, 0, 0, .03, .04, .07], 170.15),
+    "Qlty-5":   ([40, 40, 370, 370, 145, 145, 128, 92, 59, 68, .05, .03, .02, .30, 24, 38, 0, 0, .03, .04, .07], 177.89),
+    "Qlty-6":   ([50, 50, 440, 440, 180, 180, 150, 94, 59, 67, .04, .03, .02, .42, 36, 55, 0, 0, .03, .04, .07], 202.96),
+    "Qlty-2":   ([50, 50, 780, 780, 170, 170, 160, 112, 58, 67, .05, .05, .03, .42, 45, 55, 0, 0, .05, .05, .08], 328.51),
+    "Qlty-3":   ([41, 60, 600, 450, 140, 140, 168, 84, 58, 67, .05, .05, .03, .30, 28, 45, 0, 0, .05, .05, .08], 231.51),
+    "Qlty-4":   ([40, 40, 380, 380, 80, 80, 96, 150, 58, 66, .05, .05, .03, .38, 28, 45, 0, 10, .05, .05, .08], 234.25),
 }
 QLTY1_MADE_UP = 181.47    # Qlty-1 through the drop-downs on the made-up rate master of tools/make_up_masters.py
 
@@ -261,7 +263,7 @@ def main():
         got = engine.compute(inp)["total_per_m"]
         good = abs(got - target) < 0.01
         ok &= good
-        print(f"{name:10s} engine {got:8.2f}  V1 {target:8.2f}  {'OK' if good else 'MISMATCH'}")
+        print(f"{name:10s} engine {got:8.2f}  expected {target:8.2f}  {'OK' if good else 'MISMATCH'}")
 
     # Same fabric through the drop-downs: every rate comes from the rate master.
     m = masters.load()

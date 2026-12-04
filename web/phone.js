@@ -1,7 +1,7 @@
 /* Phones and touch screens (package C, 30 Nov 2026), for every page; its look is web/phone.css. Loaded after
    web/offline.js and before the pages; it only reads what the pages draw, and never changes a figure:
    - "Rs" and its figure are kept on one line wherever they are written (a span that does not wrap);
-   - on a phone a big figure in a tile is said short in the Indian way (Rs 52.1 lakh, Rs 28.6 cr), the full figure in
+   - on a phone a big figure in a tile is said short in the Indian way (Rs 45.7 lakh, Rs 12.3 cr), the full figure in
      its title and a tap away;
    - on a touch screen a tap anywhere in a row's tick-box cell ticks it (the box itself is 16 px);
    - RPPhone.about(text) and RPPhone.fold(label, body) give a page its "About this page" and "Filters (n)" folds: open
@@ -63,7 +63,7 @@ window.RPPhone = (function () {
       t.replaceWith(frag);
     }
   }
-  // Rs 52,10,915 -> Rs 52.1 lakh; Rs 28,61,68,820 -> Rs 28.6 cr (one decimal; none from 100 up)
+  // Rs 45,67,891 -> Rs 45.7 lakh; Rs 12,34,56,789 -> Rs 12.3 cr (one decimal; none from 100 up)
   function short(text) {
     const m = String(text).trim().match(/^(−|-)?Rs\s?([0-9][0-9,]*)(?:\.[0-9]+)?$/); if (!m) return null;
     const v = Number(m[2].replace(/,/g, "")); if (!(v >= 1e5)) return null;

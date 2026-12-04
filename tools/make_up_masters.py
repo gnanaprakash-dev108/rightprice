@@ -317,8 +317,8 @@ def mill_sheet_terms(rng):
 
 
 # One made-up level for every rupee rate above (yarn, weaving, sizing, dyeing, finishing): set so that the example fabric
-# (masters.EXAMPLE_ROW, Qlty-1) costs about Rs 181.40 a metre (Rs 181.47), the figure check_engine.py's CASES hold for it, so the checks'
-# made-up quotes keep their places against should-cost. Only the level is set; every rate is still made up.
+# (masters.EXAMPLE_ROW, Qlty-1) costs Rs 181.47 a metre, the level the checks' made-up quotes were set against, so they
+# keep their places against should-cost. Only the level is set; every rate is still made up.
 LEVEL = 0.8878
 LEVELLED = {"Yarn_Rates": [("Rate Rs/kg", 1)], "Market_Yarn": [("Low Rs/kg", 1), ("High Rs/kg", 1)], "Weaving_Rates": [("Rs per pick", 0.01)],
             "Sizing_Rates": [("Rs per kg warp", 1)], "Yarn_Dyeing": [("Rs per kg yarn", 1)], "Piece_Dyeing": [("Rs per kg greige", 1)],

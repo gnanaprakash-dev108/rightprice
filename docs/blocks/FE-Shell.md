@@ -179,7 +179,7 @@ menu and the account menu, light and dark, are pixel-identical).
   no item on Purchase lines, Purchase files, the Fab library and Users and roles (was Home). The Dashboard's and Prices
   pages' heading is one compact bar that scrolls away, the section's tabs a drop-down with whole names. Long explanations
   (every `pageHead`, Fab groups, Purchase lines) fold behind "About this page"; Purchase lines' filters behind "Filters (n)"
-  (wording untouched: package D). Big figures in tiles say "Rs 52.1 lakh" / "Rs 28.6 cr" (full figure in the title and on a
+  (wording untouched: package D). Big figures in tiles say "Rs 45.7 lakh" / "Rs 12.3 cr" (full figure in the title and on a
   tap); "Rs" never parts from its figure anywhere; tiles one column under 360 px. The price popup: heading and × pinned,
   a point's value on a tap, piles of points marked "×n", tables scrolling in their own box, closed when the address changes
   (Back too). Create cost: the four tabs one row; "See the cost ↓" once there is a cost; on touch no field takes the focus
@@ -298,7 +298,7 @@ master and every rate are untouched; only the screens changed.
 - Dashboard cards, header search, phone layout, bulk upload, read-only prices, rate tables, mill
   rate card, settings and pilot results.
 - The earlier Streamlit screens run beside it at `/classic`, so rates can still be edited.
-- `check_server.py` confirms the server returns the engine's numbers (Qlty-1 = Rs 181.40).
+- `check_server.py` confirms the server returns the engine's numbers.
 - Reviewed cold by a separate reviewer that saw only the running screens (the "elephant and
   goldfish" method); its findings and what was done about each are in the pull request.
 
@@ -380,9 +380,9 @@ on their own rows.
 
 - **The mill rate card is MU Arc's, and the reading of it is confirmed.** The price sheet sent on
   25 Nov ("MU Sheet A": MU Brand orders with an MU Arc reference) prices 40s yarn-dyed twill at a
-  base of Rs 164 for 122 x 76, plus Rs 0.60 for each extra end and Rs 0.90 for each extra pick. That
+  base price for a standard EPI x PPI, plus a charge for each extra end and each extra pick. That
   is the card's section 1, read as the price change for one end or pick. The sheet also shows no
-  volume discount on 40s quality at 2,255 to 3,244 m, as the card says.
+  volume discount on 40s quality, as the card says.
 - **Bulk upload takes a mill's price sheet as it comes** (41 headings, `mill_sheet.py`), as well as
   the RightPrice template. Each row is turned into the tool's choices and costed. On the six rows
   sent, the mill's price is 4.8% to 7.0% above should-cost.

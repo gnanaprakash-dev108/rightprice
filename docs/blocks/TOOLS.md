@@ -7,7 +7,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. New `tools/make_up_masters.py`: writes the made-up `data/Rate_Master.xlsx` and `inputs/Yarn_Inteliigence_Master.xlsx`
-the same, byte for byte, every time (fixed seed and times; `--check` compares). One made-up level (LEVEL) scales its rupee rates so that the example fabric, Qlty-1, costs Rs 181.47, near the Rs 181.40 check_engine's CASES hold, so the checks' made-up quotes keep their places against should-cost. `tools/build_masters.py` builds from it
+the same, byte for byte, every time (fixed seed and times; `--check` compares). One made-up level (LEVEL) scales its rupee rates so that the example fabric, Qlty-1, costs Rs 181.47, the level the checks' made-up quotes were set against, so the checks' made-up quotes keep their places against should-cost. `tools/build_masters.py` builds from it
 (still only when no rate master exists; never with --force on GP's).
 
 ## Blocks step 3: clean-ups (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks3; GP approved)
