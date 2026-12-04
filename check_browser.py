@@ -1603,12 +1603,12 @@ def package_e(browser, p, app, check):
     page.context.close()
 
 
-# The sections of main(), in the order they run, with the seconds each took (measured in a build container, 1 Dec 2026, on
-# the three shards below; a run prints each section's time, so these can be measured again), so that a shard can be given
-# its share. Every run first starts the app and loads the purchase file and the Fab library (about 2 min), whatever its
-# sections. Three shards: 1b, 2-packageb, 2-groups, 3 | 1, 1c, 2-create, 2-fabric, 2-prices, 2-library, 2-files, phones |
-# smoke, 2-calc, 2-supplier, 2-forecast, 2-classic, 2-pilot, package_d, package_e, blocks: about 610, 609 and 605 s. (The
-# smoke test and section 2's parts measured on 1 Dec 2026 on a loaded machine, each part run without the others.)
+# The sections of main(), in the order they run, with the seconds each took (measured in a build container on 1 Dec 2026;
+# a run prints each section's time, so these can be measured again), so that a run of a few blocks can be dealt its shards
+# by time (DEALT_LAST below). Every run first starts the app and loads the purchase file and the Fab library, whatever its
+# sections. GitHub's full run does not use these weights: it runs the six shards of SHARDS (below), whose times were
+# measured on GitHub. (The smoke test and section 2's parts measured on 1 Dec 2026 on a loaded machine, each part run
+# without the others.)
 def block_labels(data, check):
     """Block names (docs/BLOCKS.md, step 1 of the named blocks, GP 1 Dec 2026), with users and roles on: an admin with "Show
     block names" on sees, on every page of the map's table "Pages and their blocks", the label that table gives (and on the
@@ -1764,18 +1764,27 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
 DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
-# time, so that the order dependencies stay as they were proved: "2-supplier" waits for the quote alert "2-calc" raises
-# (it was "2-bulk"), so both are in one shard, "2-calc" first; "2-packageb" finds no unsure rupees after "1", "2-calc" and
-# "2-prices", so it runs first in its shard; "phones" has only ever run after "1". Each shard is cut from the three shards
-# that ran green on main (0d69aad and eb15d44), keeping their order, so no section has a section before it that it did not
-# have then; only the sections dealt last (which have run in every shard) and section 3 (which runs on its own when only
-# BE-Access changes) moved. Seconds measured on GitHub, 4 Dec 2026 (runs 47303130215, 47314415181), plus about 20 s of
-# setup and about 70 s of the job's own start each: 351 | 327 | 306 | 293 | 309 | 249 s of sections.
+# time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
+# main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
+# 2-prices, 2-classic, 2-files, phones, admin, f3b | smoke, 1b, 1c, 2-fabric, 2-library, package_d, package_e, blocks, f25,
+# p2), keeping their order, so no section has a section before it that it did not have then. Known dependencies, kept:
+# - "2-supplier" waits for the quote alert "2-calc" raises (it was "2-bulk"): 2/6, "2-calc" first;
+# - "2-packageb" finds no unsure rupees after "1", "2-calc" and "2-prices": first in 6/6;
+# - "phones" keeps every section it had before it (1 and all of 2-create .. 2-files): with "1" alone before it (PR 67's
+#   first run, d10a7db), a price chart's counts of piled points on an iPhone SE fell on a line's label: the chart's lines
+#   and piles come from the data the 2- parts leave (rates, quotes, the purchase file loaded again), so its layout there is
+#   the one that was proved.
+# Sections that lost sections before them, and why that is safe as far as traced: "3" (it sends section 2's mill sheet and
+# cost sheets itself when the shard has no section 2, and runs alone for a BE-Access change); "package_e", "blocks", "f25",
+# "p2" (package_e reads the setup's rows and the shell; blocks, f25 and p2 each start their own app, p2 adding its own
+# quotes; all four green in 5/6 on PR 67 and here); "admin", "home_money", "f3" (home_money and f3 start their own app;
+# green in 6/6 on PR 67); "f3b" (starts its own app; green after the 2- parts on PR 67, and alone here). Seconds measured on GitHub, 4 Dec 2026 (runs 47303130215, 47314415181), plus about 20 s of setup and about 70 s of
+# the job's own start each: 351 | 394 | 239 | 293 | 309 | 249 s of sections.
 # A new section goes in SECTIONS, CHECK_TAGS and one of these (the shortest, unless it leans on another section);
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
 SHARDS = (("3",),
-          ("1", "phones"),
-          ("2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "f3b"),
+          ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
+          ("f3b",),
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
           ("package_e", "blocks", "f25", "p2"),
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))

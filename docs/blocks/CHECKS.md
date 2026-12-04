@@ -4,6 +4,20 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Six shards: phones keeps every section before it (4 Dec 2026, PR 67)
+
+PR 67's first run (d10a7db) failed in browser 2/6 ("1, phones"): on an iPhone SE, a price chart's counts of piled points
+fell on a line's label. On main, "phones" ran after "1" and all of 2-create .. 2-files. The chart's lines and piles come
+from the data those parts leave behind: the rates and yarn prices of 2-prices, the quotes of 2-calc, the purchase file
+loaded again by 2-files. The chart's layout on an iPhone SE was only ever proved on that data. So 2/6 is now the old
+shard's whole run up to "phones": 1, 2-create, 2-calc, 2-supplier, 2-prices, 2-classic, 2-files, phones (394 s). "f3b"
+runs alone in 3/6 (239 s). The other sections that lost sections before them are listed in the SHARDS comment, with why
+it is safe: each starts its own app or reads only the setup's data, and each was green on PR 67's run. Not settled: which
+of the 2- parts the chart needs. The chart's own fallback (when every place is taken, the place that covers least) can
+still put a count on a label for some data on a narrow phone; that is a front-end question, not one for the checks.
+check_server's smoke test also has the build header's check (BE-Server, the faster deploy). Checked here, each ALL OK:
+shards 2/6 (phones 252 s), 3/6 (f3b alone, 248 s) and 5/6. PR 67's run also had 1/6, 3/6, 4/6, 5/6 and 6/6 green.
+
 ## package_e's waits held, not slept (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed; not merged)
 
 Main's Checks on 0d69aad failed in "browser 3/3", package_e: `document.querySelector('.boot p')` was null, so the read of
