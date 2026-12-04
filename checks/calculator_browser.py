@@ -195,13 +195,14 @@ def section(ns):
     # Uploads and Plan purchases, a computer and an iPhone 13
     for dev in (None, "iPhone 13"):
         page = tab("light") if dev is None else device(dev)
-        open_at(page, "uploads", ".main .upl-list, .main .empty, .main .estate")
-        page.wait_for_selector(".main .upl-kept .upl", timeout=60000)
-        n_up = page.locator(".main .upl-kept .upl").count()
+        # part F3-B: the uploads in the shared table (a computer: a row each; a phone: a card each, as before)
+        open_at(page, "uploads", ".main .upl-kept, .main .upl-list, .main .empty, .main .estate")
+        page.wait_for_selector(".main .upl-kept tbody tr, .main .upl-kept .upl", timeout=60000)
+        n_up = page.locator(".main .upl-kept tbody tr, .main .upl-kept .upl").count()
         terms = page.locator(".main .upl-terms").first.inner_text()
         wide = page.evaluate(SIDEWAYS, ".main") if dev else [0, ""]
         check(f"Uploads on {dev or 'a computer'}: every upload kept with its terms and its file to download; nothing sideways",
-              n_up == len(app.api("/api/calculator")["uploads"]) and "freight" in terms.lower() and page.locator(".main .upl button:has-text('Download the file')").count() >= 1
+              n_up == len(app.api("/api/calculator")["uploads"]) and "freight" in terms.lower() and page.locator(".main .upl-kept button:has-text('Download the file')").count() >= 1
               and wide[0] <= 1 and not page.errors, f"{n_up} {terms!r} {wide} {page.errors[:3]}")
         open_at(page, "plan", ".main")
         page.wait_for_selector(".main .empty, .main .plan-list", timeout=60000)
@@ -243,7 +244,7 @@ def section(ns):
     page.context.close()
     for dev in (None, "iPhone 13"):
         page = tab("light") if dev is None else device(dev)
-        open_at(page, "uploads", ".main .upl-list, .main .empty, .main .estate")
+        open_at(page, "uploads", ".main .upl-kept, .main .upl-list, .main .empty, .main .estate")
         page.wait_for_selector(".main .card h2:has-text('Settings')", timeout=60000)
         heads = page.locator(".main .card h2").all_inner_texts()
         wide = page.evaluate(SIDEWAYS, ".main") if dev else [0, ""]

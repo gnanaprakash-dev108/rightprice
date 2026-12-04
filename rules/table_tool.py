@@ -22,9 +22,10 @@ import os
 import re
 import stat
 import tempfile
+import threading
 import time
 
-from fastapi import Request
+from fastapi import Body, Request
 
 from foundation.parts import Router
 from rules import common
@@ -36,8 +37,14 @@ MAX_COLS = 100
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
 SHOWN_BODY_MAX = 24 * 1024 * 1024          # POST /api/costs/download {shown}: the most its body may be
 FORMATS = {"csv": "text/csv; charset=utf-8", "xlsx": common.Download.XLSX}
-READS = {"page:rightcost": ["GET /api/suppliers/download"], "page:groups": ["GET /api/groups/download"],
-         "page:fab_library": ["GET /api/fab-library/download"]}
+# part F3-B: the small lists held in the browser (the Negotiation desk, Mills, Uploads, the meeting sheets, Yarn forecast's
+# lists) send what they show to their own page's address, which writes it (shown_file): one per page, its permission the
+# page's own, so no one downloads a list from a page they cannot open, and nothing leaves that the page did not show
+SHOWN_LISTS = {"/api/lists/rightcost/download": "page:rightcost", "/api/lists/uploads/download": "page:list",
+               "/api/lists/forecast/download": "page:forecast"}
+READS = {"page:rightcost": ["GET /api/suppliers/download", "POST /api/lists/rightcost/download"], "page:groups": ["GET /api/groups/download"],
+         "page:fab_library": ["GET /api/fab-library/download"], "page:list": ["POST /api/lists/uploads/download"],
+         "page:forecast": ["POST /api/lists/forecast/download"]}
 
 
 def install(app):
@@ -48,6 +55,8 @@ def install(app):
     # Right cost's download as shown carries the list in its body: refused with 413, in words, before it is read when
     # larger than a list of MAX_ROWS rows takes (foundation/web.py BodyLimit)
     foundation.web.BODY_LIMITS.setdefault("/api/costs/download", SHOWN_BODY_MAX)
+    for path in SHOWN_LISTS:
+        foundation.web.BODY_LIMITS.setdefault(path, SHOWN_BODY_MAX)
     for page, reads in READS.items():
         uses = access.PAGE_USES.setdefault(page, [])
         for r in reads:
@@ -214,30 +223,35 @@ TEMP_PREFIX = "rp-dl-"
 TEMP_STALE = 3600
 
 
+_DIR_LOCK = threading.Lock()          # two downloads at once settle the folder once (the 4th review of F3-A)
+
+
 def _dir():
     """The downloads' folder: <temp>/rightprice-downloads, made for this user only (0700), used only when it is a real
-    folder (not a link) of this user's; else a fresh private folder of this process's own."""
+    folder (not a link) of this user's; else (that, or making it, fails in any way) a fresh private folder of this
+    process's own."""
     global TEMP_DIR
-    shared = os.path.join(tempfile.gettempdir(), "rightprice-downloads")
-    if TEMP_DIR != shared:
-        if os.path.isdir(TEMP_DIR) and not os.path.islink(TEMP_DIR):
-            return TEMP_DIR
-        TEMP_DIR = shared
-    try:
-        os.mkdir(shared, 0o700)
-    except FileExistsError:
-        pass
-    try:
-        st = os.lstat(shared)
-        mine = not hasattr(os, "getuid") or st.st_uid == os.getuid()
-        if stat.S_ISDIR(st.st_mode) and mine:
-            if hasattr(os, "getuid") and st.st_mode & 0o077:
-                os.chmod(shared, 0o700)
-            return shared
-    except OSError:
-        pass
-    TEMP_DIR = tempfile.mkdtemp(prefix="rightprice-downloads-")
-    return TEMP_DIR
+    with _DIR_LOCK:
+        shared = os.path.join(tempfile.gettempdir(), "rightprice-downloads")
+        if TEMP_DIR != shared:
+            if os.path.isdir(TEMP_DIR) and not os.path.islink(TEMP_DIR):
+                return TEMP_DIR
+            TEMP_DIR = shared
+        try:
+            try:
+                os.mkdir(shared, 0o700)
+            except FileExistsError:
+                pass
+            st = os.lstat(shared)
+            mine = not hasattr(os, "getuid") or st.st_uid == os.getuid()
+            if stat.S_ISDIR(st.st_mode) and mine:
+                if hasattr(os, "getuid") and st.st_mode & 0o077:
+                    os.chmod(shared, 0o700)
+                return shared
+        except OSError:
+            pass
+        TEMP_DIR = tempfile.mkdtemp(prefix="rightprice-downloads-")
+        return TEMP_DIR
 
 
 def _temp(fmt):
@@ -296,10 +310,22 @@ def write(heads, rows, fmt, name, sheet="Rows", most=MAX_ROWS):
     .xlsx, written to a file on disk row by row, the formula guard on every text cell; refused above `most` rows."""
     if hasattr(rows, "__len__") and len(rows) > most:
         raise _too_many(len(rows), most)
+    if fmt != "csv":
+        import xlsxwriter
     fd, path = _temp(fmt)
     try:
+        # the file mkstemp made, taken over at once (never opened again by name; closed whatever happens below)
+        f = os.fdopen(fd, "w", encoding="utf-8-sig", newline="") if fmt == "csv" else os.fdopen(fd, "wb")
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        _gone(path)
+        raise
+    try:
         if fmt == "csv":
-            with os.fdopen(fd, "w", encoding="utf-8-sig", newline="") as f:          # the file mkstemp made, never opened again by name
+            with f:
                 w = csv.writer(f, lineterminator="\r\n")
                 w.writerow([safe_text(str(h)) for h in heads])
                 for i, r in enumerate(rows, start=1):
@@ -307,36 +333,38 @@ def write(heads, rows, fmt, name, sheet="Rows", most=MAX_ROWS):
                         raise _too_many(i, most)
                     w.writerow(["" if v is None else safe_text(v) for v in map(_plain, r)])
             return FileDownload(path, name + ".csv", FORMATS["csv"])
-        import xlsxwriter
         # written row by row to the file (constant memory: a million rows do not sit in memory); no text taken for a
         # formula, a link or a number
-        out = os.fdopen(fd, "wb")
-        wb = xlsxwriter.Workbook(out, {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False})
-        try:
-            ws = wb.add_worksheet(re.sub(r"[\[\]:*?/\\]", " ", sheet)[:31] or "Rows")
-            bold = wb.add_format({"bold": True})
-            for j, h in enumerate(heads):
-                ws.write_string(0, j, str(h), bold)
-            for i, r in enumerate(rows, start=1):
-                if i > most:
-                    raise _too_many(i, most)
-                for j, v in enumerate(map(_plain, r)):
-                    if v is None:
-                        continue
-                    if isinstance(v, str):
-                        ws.write_string(i, j, v)
-                    else:
-                        ws.write_number(i, j, v)
-        finally:
+        with f:
+            wb = xlsxwriter.Workbook(f, {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False})
             try:
-                wb.close()          # closed whatever happened, so its file is let go (and removed below if refused)
+                ws = wb.add_worksheet(re.sub(r"[\[\]:*?/\\]", " ", sheet)[:31] or "Rows")
+                bold = wb.add_format({"bold": True})
+                for j, h in enumerate(heads):
+                    ws.write_string(0, j, str(h), bold)
+                for i, r in enumerate(rows, start=1):
+                    if i > most:
+                        raise _too_many(i, most)
+                    for j, v in enumerate(map(_plain, r)):
+                        if v is None:
+                            continue
+                        if isinstance(v, str):
+                            ws.write_string(i, j, v)
+                        else:
+                            ws.write_number(i, j, v)
             finally:
-                out.close()
+                wb.close()          # closed whatever happened, so its file is let go (and removed below if refused)
         return FileDownload(path, name + ".xlsx", FORMATS["xlsx"])
     except BaseException:
-        if os.path.exists(path):
-            os.remove(path)
+        _gone(path)                 # never masks what went wrong
         raise
+
+
+def _gone(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 def file(rows, cols, fmt, name, sheet=None, most=MAX_ROWS):
@@ -346,9 +374,16 @@ def file(rows, cols, fmt, name, sheet=None, most=MAX_ROWS):
     return write([c.head for c in cols], ([c.get(r) for c in cols] for r in rows), fmt, name, sheet or name, most)
 
 
+def file_name(v, default="List"):
+    """A file's name as a page gives it ("Negotiation desk"): letters, figures, spaces and plain marks only, at most 80."""
+    t = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 '().,_-]", " ", str(v or ""))).strip(" .")[:80].strip()
+    return t or default
+
+
 def shown_file(shown, name):
-    """What a list held in the browser shows (Right cost's; the small lists' later), sent by the page: {fmt, heads: [the
-    headings], rows: [[the values, in the headings' order]]}. Checked before it is written: texts, numbers or blanks only."""
+    """What a list held in the browser shows (Right cost's; the small lists', part F3-B), sent by the page: {fmt, heads:
+    [the headings], rows: [[the values, in the headings' order]]}. Checked before it is written: texts, numbers or blanks
+    only; the formula guard and MAX_ROWS as every download."""
     if not isinstance(shown, dict):
         raise common.Refused(400, "shown is {fmt, heads, rows}.")
     fmt = fmt_of({"fmt": shown.get("fmt")})
@@ -364,6 +399,19 @@ def shown_file(shown, name):
         if not isinstance(r, list) or len(r) != len(heads) or not all(ok(v) for v in r):
             raise common.Refused(400, "Each row has one plain value (a text, a number or nothing) for each heading.")
     return write(heads, rows, fmt, name)
+
+
+def _shown_route(path, page):
+    def route(payload: dict = Body(default={})):
+        shown = (payload or {}).get("shown")
+        return _file(shown_file(shown, file_name(shown.get("name") if isinstance(shown, dict) else None)))
+    route.__name__ = "shown_" + path.split("/")[3]
+    route.__doc__ = f"A list of the page ({page}) as it shows it, written as CSV or Excel: POST {{shown: {{fmt, name, heads, rows}}}}."
+    router.post(path, page)(route)
+
+
+for _path, _page in SHOWN_LISTS.items():
+    _shown_route(_path, _page)
 
 
 # ------------------------------------------------------------------ Purchases > Supplier (rules/supplier.py's list)

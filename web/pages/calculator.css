@@ -131,3 +131,7 @@
 .calc-burow input { width: 140px; min-height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
 .calc-conv { margin-top: 16px; }
 @media (max-width: 699.98px), (max-height: 499.98px) { .calc-bu .btn { min-height: 44px; } }
+/* part F3-B: the desk's and Mills' cards in the shared table (grid.js): one panel, a line between cards, as before */
+.rpg-cards.crows { gap: 0; }
+.rpg-cards.crows > .rpg-card { border-radius: 0; }
+.rpg-cards.upl-list { margin: 0; }

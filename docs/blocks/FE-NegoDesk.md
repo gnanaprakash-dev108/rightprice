@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+The Negotiation desk, the meeting sheets' mills and quotes to re-quote, and a fabric's quote history in the shared table, held in the browser (their answers read as before): sort by a heading, the search, Status, Step, Mill and Against the range on the desk, Columns…, Export as shown (`POST /api/lists/rightcost/download`), a phone's cards (the desk's with its step, status, remarks and buttons, as before), the view kept. The desk's and the history's order is the server's until a heading is clicked. Left as they are: a mill's meeting sheet (a printable A4 page with a box per fabric for the agreed price: a form, not a list), the counter ladder (three figures), and each club's table of its codes (a breakdown inside the club's card, two or three rows). Checked: check_browser sections f3b and f25 (its meeting list's "3 fabrics" read from the mill's row or card).
+
+The first cold review of F3-B: the desk's Status filter tests the status itself (an agreed row shows "Agreed at Rs …"); a saved Mill no longer on the desk is dropped from the view.
+
 ## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 The meeting sheet's agreed-price box is off for a row with no tracker row of its own mill, saying why; the quote history's

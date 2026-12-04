@@ -49,3 +49,8 @@ table.grid.rpg-t { table-layout: auto; width: max-content; min-width: 100%; }
   .rpg-bar, .rpg-more, .colpanel { display: none !important; }
   .rpg-scroll { max-height: none !important; overflow: visible !important; border: 0; }
 }
+/* part F3-B: a row that opens something (a list's onRow) */
+.rpg-t tr.click { cursor: pointer; }
+.rpg-t tr.click:hover td, .rpg-t tr.click:focus-visible td { background: var(--selected, rgba(0,0,0,.04)); }
+.rpg-card.click { cursor: pointer; }
+.rpg-moreerr .err { color: var(--danger, #c0392b); }
