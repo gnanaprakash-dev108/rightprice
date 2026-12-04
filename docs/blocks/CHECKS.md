@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
-Part f3's Bought check changes and restores the purchase lines in the purchases' write transaction (`write=data_purchases.KIND`: its lock and version), the restore in `finally`. Section f3: the next page failing once keeps the rows, Try again asks for it only.
+Part f3's Bought check changes and restores the purchase lines in the purchases' write transaction (`write=data_purchases.KIND`: its lock and version), the restore in `finally`. Section f3: the next page failing once keeps the rows, Try again asks for it only. Section f3's browser contexts block the app's service worker (its fetches would pass page.route by).
 
 ## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 

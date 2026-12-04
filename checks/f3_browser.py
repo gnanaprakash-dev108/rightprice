@@ -38,7 +38,7 @@ def run(data, check, cb):
             browser = p.chromium.launch()
             for look, size in (("1366 px", {"viewport": DESK}), ("iPhone 13", p.devices["iPhone 13"])):
                 phone = look == "iPhone 13"
-                ctx = browser.new_context(**size, accept_downloads=True)
+                ctx = browser.new_context(**size, accept_downloads=True, service_workers="block")  # the app's worker would fetch past page.route
                 ctx.add_init_script(INIT)
                 page = ctx.new_page()
                 page.set_default_timeout(60000)
@@ -315,7 +315,8 @@ def next_page(page, app, look, phone, check):
             failed["n"] += 1
             return route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "Made-up failure (F3 check)"}))
         return route.continue_()
-    page.route("**/api/purchases/lines?*", fail_once)
+    at_lines = lambda url: "/api/purchases/lines?" in url  # noqa: E731 - a glob's "?" is not a plain question mark
+    page.route(at_lines, fail_once)
     if not phone:
         page.hover(".rpg[data-grid='purchase-lines'] .rpg-scroll")
     page.mouse.wheel(0, 200000)
@@ -333,7 +334,7 @@ def next_page(page, app, look, phone, check):
             pass
     page.wait_for_timeout(1000)
     retried = [page.locator(rows_at).count(), len(lines()) - before_retry, urllib.parse.urlsplit(lines()[-1]).query]
-    page.unroute("**/api/purchases/lines?*")
+    page.unroute(at_lines)
     check(f"F3 Purchase lines ({look}): the next page failing keeps the 200 rows shown, says so with Try again where the next page goes, and "
           "Try again asks for that page only (rows 201 to 300)",
           after_fail == [200, 1, 1] and retried[0] == 300 and retried[1] == 1 and "offset=200" in retried[2], f"after the failure {after_fail}, retried {retried}")
