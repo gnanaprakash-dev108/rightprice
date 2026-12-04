@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`web/pages/common.js` bandBar, `web/rightcost.css`: a mill's "gap against its own band" words are two whole pieces (the
+gap and where it sits; the band's range), and in the Supplier table they go under the bar when the column is narrow, so
+"+12.3%: above its band (-5.0% to ...)" is never cut short. Checked: check_browser shard 4/6 (Purchases > Supplier at 1280 px).
+
 ## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 The 8-second refresh while the purchases are costed again asks in place (`g.refresh()`): the rows and the scroll stay. Checked: check_browser section f3.

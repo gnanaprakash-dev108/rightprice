@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`rules/dated.py`: the market file's path is found at each preview, load and page (`market_path()`), so a real file
+copied into /home/rightprice-data/inputs is used at once, no restart. `paths.py`: `$RIGHTPRICE_DATA/inputs` is searched
+first even when SHOULD_COST_INPUTS is set (a server's real file always wins); `made_up(path)` is kept per path, size and
+modification time, so a page does not open the zip again. `rules/rate_versions.py`, `masters.up_to_date`,
+`mill_sheet.apply`: going back to a rate version without Mill_Sheet_Terms carries the newest version's table forward
+(and says so), never an empty table. Checked: check_server part layer (made_up_data_checks), suite BE-Rates.
+
 ## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 `rules/dated.py`: SURE no longer names a spinner. `sure_spinner()` is the one supplier of the market-history dated

@@ -6450,7 +6450,7 @@ def made_up_data_checks(check, url, url2):
         with open(plain, "wb") as f:
             f.write(buf.getvalue())
         os.environ["RIGHTPRICE_MADE_UP_DATA"] = "allow"
-        allowed = paths.made_up_refusal(rd.MARKET_FILE)
+        allowed = paths.made_up_refusal(rd.market_path())
         os.environ.pop("RIGHTPRICE_MADE_UP_DATA", None)
         check(f"{k} the made-up market file is refused (409) by the market load and by the yarn-data read, saying where the real "
               "file goes; a file without the mark is not refused; with RIGHTPRICE_MADE_UP_DATA=allow (the checks) it is used",
@@ -6462,7 +6462,7 @@ def made_up_data_checks(check, url, url2):
         import yarn_sources as ys_
         from rules import forecast as rf
         os.environ["RIGHTPRICE_MADE_UP_DATA"] = "allow"
-        real_file = rd.MARKET_FILE
+        real_file = rd.market_path()
         pts_, meta_ = ys_.read_market_file(real_file, rd._market_month)
         for p_ in pts_:
             p_["unit"] = meta_.get(p_["series"], {}).get("unit", "")
@@ -6483,13 +6483,98 @@ def made_up_data_checks(check, url, url2):
             rd.MARKET_FILE = os.path.join(folder, "no-such-file.xlsx")
             without = answers()
         finally:
-            rd.MARKET_FILE = real_file
+            rd.MARKET_FILE = None
         check(f"{k} a server that already holds the market history (its dated rates and its yarn-data series, loaded from its own file "
               "before) answers the same with the made-up file in the code as with no file: dated rates, the forecast, the yarn data and "
               "today's rates unchanged, nothing refused; the page offers no load of the made-up file; the sure spinner is the one the "
               "database holds",
               loaded["added"] == 2 and with_file == without and file_shown is None and rd.sure_spinner() == "mu linen co"
               and "mu_spin" in rf._semi_combed_spinner(data_yarn.series_meta()), f"{loaded} {file_shown} {rd.sure_spinner()} {len(with_file)} {len(without)}")
+        # GP copies his real file into the data folder: used at once, no restart; first even with SHOULD_COST_INPUTS set; the
+        # made-up mark is looked at once per file version (path, size, time), afresh when the file is replaced
+        code_copy = rd.market_path()
+        os.makedirs(os.path.join(empty_folder, "inputs"), exist_ok=True)
+        gp_file = os.path.join(empty_folder, "inputs", "Yarn_Inteliigence_Master.xlsx")
+        with open(plain, "rb") as f_, open(gp_file, "wb") as g_:
+            g_.write(f_.read())
+        saved_inputs = os.environ.get("SHOULD_COST_INPUTS")
+        os.environ["SHOULD_COST_INPUTS"] = os.path.join(HERE, "inputs")
+        try:
+            found_first, usable_now, shown_now = rd.market_path(), rd.market_file_usable(), rd.page()["market_file"]
+        finally:
+            if saved_inputs is None:
+                os.environ.pop("SHOULD_COST_INPUTS", None)
+            else:
+                os.environ["SHOULD_COST_INPUTS"] = saved_inputs
+        seen = len(paths._made_up_seen)
+        for _ in range(3):
+            rd.page()
+        asked_again = len(paths._made_up_seen) == seen
+        with open(code_copy, "rb") as f_, open(gp_file, "wb") as g_:       # replaced by a made-up copy: looked at afresh
+            g_.write(f_.read())
+        swapped = rd.market_file_usable() is False and paths.made_up(gp_file)
+        os.remove(gp_file)
+        check(f"{k} a real market file copied into the data folder's inputs/ is used at once with no restart (the path is found at "
+              "each use, the data folder first even with SHOULD_COST_INPUTS set); pages do not open the file again; a file replaced on "
+              "disk is looked at afresh; with it gone the code's made-up copy is refused again",
+              found_first == gp_file and usable_now and shown_now == "Yarn_Inteliigence_Master.xlsx" and asked_again and swapped
+              and rd.market_path() == code_copy and not rd.market_file_usable(),
+              f"{found_first} {usable_now} {shown_now} {asked_again} {swapped} {rd.market_path()}")
+        # the cotton forecasts' spinner is data: kept as in use when a reading is kept; a reading whose data would pick another
+        # spinner switches nothing (the forecast page says so); only an admin's choice changes it
+        meta0 = data_yarn.series_meta()
+        cs0 = rf.cotton_spinner(meta0)
+        pick0 = cs0["chosen"]
+        mine = sorted({rf._count(m_["count"]) for s_, m_ in meta0.items() if rf._SEMI.match(s_) and s_.endswith("_" + pick0)})
+        tmpl = next(m_ for s_, m_ in meta0.items() if s_.endswith("_" + pick0))
+        new_meta = {f"mkt.cotton_yarn_cotton_{n_}_s_semi_combed_aaa_spin": dict(tmpl, count=f"{n_}S", label=f"AAA SPIN {n_}s")
+                    for n_ in mine + [99]}
+        new_pts = [{"series": s_, "month": "2026-06", "value": 300.0, "unit": tmpl.get("unit", "")} for s_ in new_meta]
+        data_yarn.set_setting("source:market_file", True, "GP")
+        fid_ = data_yarn.new_fetch("market_file", "the server's own data", "GP")
+        data_yarn.set_fetch(fid_, status="review", result={"points": new_pts, "meta": new_meta})
+        saved_start = rf.start
+        rf.start = lambda *a_, **k_: None           # no training process from the check
+        try:
+            ryd.keep({"fetch_id": fid_}, "GP")
+            meta1 = data_yarn.series_meta()
+            cs1, fpage = rf.cotton_spinner(meta1), rf.page()["cotton_spinner"]
+            cands = [c_ for c_, _ in rf.candidates("Cotton 40S", "100% Cotton", "40S", "cotton", 1, "", meta1)]
+            try:
+                ryd.change_settings({"cotton_spinner": "no_such_spinner"}, "GP")
+                bad = "accepted"
+            except rc.Refused as e_:
+                bad = e_.status_code
+            ryd.change_settings({"cotton_spinner": "aaa_spin"}, "GP")
+            cs2 = rf.cotton_spinner(data_yarn.series_meta())
+        finally:
+            rf.start = saved_start
+        check(f"{k} the cotton forecasts' spinner is kept as data: unset, the data's pick ({pick0}); a kept reading in which another "
+              "spinner has more counts switches nothing (it was kept as it was in use) and the forecast page says the data picks "
+              "another; only an admin's choice changes it (a spinner the data does not hold is refused)",
+              cs0["held"] is None and cs1["held"] == pick0 and cs1["chosen"] == pick0 and cs1["data_pick"] == "aaa_spin" and cs1["differs"]
+              and fpage["words"] and "AAA SPIN" in fpage["words"] and any(c_.endswith("_" + pick0) for c_ in cands)
+              and not any("aaa_spin" in c_ for c_ in cands) and bad == 400 and cs2["chosen"] == "aaa_spin" and not cs2["differs"],
+              f"{cs0} {cs1} {fpage} {cands} {bad} {cs2}")
+        # going back to a rate version older than the mill sheet terms carries the newest terms forward, never an empty table
+        from rules import rate_versions as rv
+        import mill_sheet
+        os.environ["DATABASE_URL"], store._store = url, None
+        st_ = store.get()
+        no_terms = {n_: t_ for n_, t_ in own.items() if n_ != mill_sheet.TERMS_SHEET}
+        st_.write_rates(make_up_masters.workbook_bytes(no_terms), reason="An old version without the mill sheet terms", who="GP")
+        old_id = int(st_._read(lambda c_: c_.one("SELECT max(id) FROM rate_version"))[0])
+        st_.write_rates(own_bytes, reason="The terms again", who="GP")
+        cur_id = int(st_._read(lambda c_: c_.one("SELECT max(id) FROM rate_version"))[0])
+        back = rv.restore({"version_id": old_id, "in_use_id": cur_id}, who="GP")
+        wb_ = st_._read(lambda c_: c_.one("SELECT workbook FROM rate_version WHERE id = %s", (back["version"],)))
+        kept_terms = pd.read_excel(_io.BytesIO(bytes(wb_[0])), sheet_name=mill_sheet.TERMS_SHEET)
+        want = own[mill_sheet.TERMS_SHEET]
+        check(f"{k} going back to a rate version without Mill_Sheet_Terms carries the newest version's table forward (every "
+              "mill keeps its sheet terms), and says so",
+              len(kept_terms) == len(want) > 0 and list(kept_terms["Reference column"]) == list(want["Reference column"])
+              and any("Carried sheet Mill_Sheet_Terms forward" in x_ for x_ in back["brought_up_to_date"]),
+              f"{back.get('brought_up_to_date')} {len(kept_terms)} {len(want)}")
     finally:
         for v, x in saved_env.items():
             if x is None:

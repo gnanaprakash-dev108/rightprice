@@ -37,11 +37,17 @@ TERMS_SHEET = "Mill_Sheet_Terms"
 TERMS_COLUMNS = ["Mill", "Reference column", "Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor", "Basis", "Note"]
 
 
-def apply(m):
-    """Give a rate master that has none the (empty) table of per-mill sheet terms, once, for the owner to fill in a row a
-    mill. Returns the changes made. A table already there, with its rows, is left as it is."""
+def apply(m, carried=None):
+    """Give a rate master that has none the table of per-mill sheet terms, once. Returns the changes made. A table already
+    there, with its rows, is left as it is. carried: (table, where it comes from), the newest one a newer rate version holds
+    (going back to a version older than the table: rules/rate_versions.py), carried forward so no mill loses its terms;
+    without one the table starts empty, for the owner to fill in a row a mill."""
     if TERMS_SHEET in m:
         return []
+    if carried is not None and carried[0] is not None and not carried[0].empty:
+        m[TERMS_SHEET] = carried[0].copy()
+        return [f"Carried sheet {TERMS_SHEET} forward from {carried[1]} ({len(carried[0])} "
+                f"{'row' if len(carried[0]) == 1 else 'rows'}: the per-mill sheet terms are kept)"]
     m[TERMS_SHEET] = pd.DataFrame(columns=TERMS_COLUMNS)
     return [f"Added sheet {TERMS_SHEET} (empty: a row a mill, its reference column and per-end and per-pick figures)"]
 

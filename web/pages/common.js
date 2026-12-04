@@ -349,7 +349,9 @@ window.RP = (function () {
         x.band_lo === null || x.band_lo === undefined ? null : h("span", { class: "bb-band", style: `left:${at(x.band_lo)}%;width:${Math.max(0.5, at(x.band_hi) - at(x.band_lo))}%` }),
         h("span", { class: "bb-zero" }),
         h("span", { class: "bb-bar", style: `left:${at(lo)}%;width:${Math.max(0.8, at(hi) - at(lo))}%` })),
-      h("span", { class: "bb-words" }, words_));
+      // the gap and where it sits, then the band: two unbreakable pieces, so a narrow cell puts the band on a second line
+      // whole instead of cutting it short (a mill above its band: "+12.3%: above its band" / "(−5.0% to +3.1%)")
+      h("span", { class: "bb-words" }, h("span", {}, `${sign(x.gap)}: ${where}`), band ? h("span", {}, band) : null));
   }
 
   // a page of rate tables, one shown at a time, chosen by the chips above it (Rate tables, Mill rate card, Settings)

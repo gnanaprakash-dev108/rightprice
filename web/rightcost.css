@@ -744,7 +744,8 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .bb-zero { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text2); }
 .bb-bar { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--link); }
 .bandbar.above .bb-bar { background: var(--above); }
-.bb-words { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bb-words { font-size: 12px; white-space: normal; font-variant-numeric: tabular-nums; }
+.bb-words > span { white-space: nowrap; }       /* the gap and the band each stay whole; the band wraps under it if need be */
 .bandbar.above .bb-words { color: var(--above); font-weight: 700; }
 .bandbar-none { color: var(--text2); font-size: 12px; }
 td.bandcell { white-space: nowrap; }
@@ -759,3 +760,6 @@ td.bandcell { white-space: nowrap; }
   .bandmini .bm-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .bandmini .bandbar { flex-wrap: wrap; } .bandmini .bb-words { white-space: normal; }
 }
+/* the Supplier table: a mill's gap words go under its bar when the column is narrow, never cut short (above its band, the
+   band's range makes the words long) */
+.suptab .bandbar { flex-wrap: wrap; row-gap: 2px; }

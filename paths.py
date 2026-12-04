@@ -1,9 +1,10 @@
 """Where the source workbooks live.
 
-Order of preference:
-  1. the folder named in the environment variable SHOULD_COST_INPUTS
-  2. the folder `inputs` inside the server's data folder (RIGHTPRICE_DATA; on Azure /home/rightprice-data/inputs, which
-     survives redeploys): where a server keeps a real file the repository does not carry
+Order of preference (read from the environment at each look, so a file copied in is found with no restart):
+  1. the folder `inputs` inside the server's data folder (RIGHTPRICE_DATA; on Azure /home/rightprice-data/inputs, which
+     survives redeploys): where a server keeps a real file the repository does not carry. First even when
+     SHOULD_COST_INPUTS is set, so a server's real file always wins over any copy that came with the code
+  2. the folder named in the environment variable SHOULD_COST_INPUTS
   3. an 'inputs' folder inside this project (the layout used in the repository; its files are made up)
   4. the folder above this project (the original desktop layout)
 The app itself needs none of them: it runs from data/Rate_Master.xlsx alone.
@@ -25,8 +26,9 @@ MADE_UP_MARK = "RightPrice made-up data"
 
 def _folders():
     data = os.environ.get("RIGHTPRICE_DATA")
-    kept = [os.path.join(data, "inputs")] if data and not os.environ.get("SHOULD_COST_INPUTS") else []
-    return kept + [INPUT_DIR, os.path.dirname(HERE)]
+    named = os.environ.get("SHOULD_COST_INPUTS")
+    first = ([os.path.join(data, "inputs")] if data else []) + ([named] if named else [])
+    return first + [INPUT_DIR, os.path.dirname(HERE)]
 
 
 def find(name):
@@ -40,13 +42,24 @@ def find(name):
 
 def made_up(path):
     """Whether a workbook is one of the made-up data files (its properties carry MADE_UP_MARK). False for any other file,
-    or one that cannot be read."""
+    or one that cannot be read. The answer is kept per path, size and modification time, so a page asking again does not
+    open the file again; a file replaced on disk is looked at afresh."""
     try:
-        with zipfile.ZipFile(path) as z:
-            core = z.read("docProps/core.xml").decode("utf8", "replace")
-    except (OSError, KeyError, zipfile.BadZipFile):
+        st = os.stat(path)
+    except OSError:
         return False
-    return bool(re.search(r"<cp:keywords>[^<]*" + re.escape(MADE_UP_MARK), core))
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+    if key not in _made_up_seen:
+        try:
+            with zipfile.ZipFile(path) as z:
+                core = z.read("docProps/core.xml").decode("utf8", "replace")
+            _made_up_seen[key] = bool(re.search(r"<cp:keywords>[^<]*" + re.escape(MADE_UP_MARK), core))
+        except (OSError, KeyError, zipfile.BadZipFile):
+            _made_up_seen[key] = False
+    return _made_up_seen[key]
+
+
+_made_up_seen = {}
 
 
 def made_up_allowed():

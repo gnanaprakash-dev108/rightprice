@@ -91,9 +91,15 @@ def settings_view():
             "fibres": [{"fibre": f, "scope": scope_of(f, st)[0], "site": scope_of(f, st)[1], "default": DEFAULT_SCOPE.get(f, 3),
                         "added": f not in ys.FIBRES} for f in fibres(st)],
             "sites": sites(st), "log": data_yarn.setting_log(),
+            "cotton_spinner": _cotton_spinner(st),
             "note": ("These choices decide which yarn prices the Yarn forecast and the Budget view rest on, and today's should-cost "
                      "too: " + TODAY_RULE),
             "today": [{"yarn": k, **v} for k, v in sorted(today_rates().items())]}
+
+
+def _cotton_spinner(st):
+    from rules import forecast
+    return forecast.cotton_spinner(data_yarn.series_meta(), st)
 
 
 def _site_entry(s):
@@ -141,6 +147,14 @@ def change_settings(payload: dict, who: str = ""):
             raise common.Refused(400, "Two price sites have the same name")
         if data_yarn.set_setting("sites", entries, who):
             changed.append("price sites: " + (", ".join(e["name"] for e in entries) or "none"))
+    if "cotton_spinner" in payload:
+        from rules import forecast
+        cs = forecast.cotton_spinner(data_yarn.series_meta())
+        pick = str(payload.get("cotton_spinner") or "").strip()
+        if pick not in cs["choices"]:
+            raise common.Refused(400, "Choose one of the spinners whose semi-combed cotton series the data holds")
+        if data_yarn.set_setting(forecast.SPINNER_SETTING, pick, who):
+            changed.append(f"cotton forecasts' spinner: {pick.replace('_', ' ').upper()}")
     known = fibres(_settings())
     site_names = {e["name"] for e in sites(_settings())}
     for f, v in (payload.get("fibres") or {}).items():
@@ -237,14 +251,15 @@ def _read_local(source):
     from rules import dated
     if source == "market_file":
         import os
-        if not os.path.exists(dated.MARKET_FILE):
+        path = dated.market_path()
+        if not os.path.exists(path):
             raise ValueError("The market file in hand is not on this server")
         import paths
-        refused = paths.made_up_refusal(dated.MARKET_FILE)      # the made-up copy the code carries is never kept as data
+        refused = paths.made_up_refusal(path)      # the made-up copy the code carries is never kept as data
         if refused:
             raise ValueError(refused)
-        pts, meta = ys.read_market_file(dated.MARKET_FILE, dated._market_month)
-        return pts, meta, {"how": "the server's own data", "files": [{"file": os.path.basename(dated.MARKET_FILE)}]}
+        pts, meta = ys.read_market_file(path, dated._market_month)
+        return pts, meta, {"how": "the server's own data", "files": [{"file": os.path.basename(path)}]}
     pts, meta = ys.read_rate_master_cotton(common.get_masters()["Cotton_Prices"])
     return pts, meta, {"how": "the server's own data", "files": [{"file": "the rate master's Cotton_Prices"}]}
 
@@ -283,7 +298,7 @@ def start_fetch(payload: dict, who: str = ""):
     if source == "market_file":
         import paths
         from rules import dated
-        refused = paths.made_up_refusal(dated.MARKET_FILE)      # the made-up copy the code carries is never kept as data
+        refused = paths.made_up_refusal(dated.market_path())      # the made-up copy the code carries is never kept as data
         if refused:
             raise common.Refused(409, refused)
     busy = [f for f in data_yarn.fetches(10) if f["source"] == source and f["status"] == "reading" and not _stale(f)]
@@ -349,12 +364,14 @@ def keep(payload: dict, who: str = ""):
     if not source_on(f["source"]):
         raise common.Refused(409, f"{ys.SOURCES[f['source']]['name']} is off in Settings; nothing was kept")
     res = f["result"]
+    from rules import forecast
+    forecast.pin_cotton_spinner(data_yarn.series_meta(), who)      # the cotton forecasts' spinner stays as it is now
     # marked kept and its figures written in one transaction: a keep that fails leaves the reading waiting for review
     got = data_yarn.keep_points(f["source"], res.get("points") or [], res.get("meta") or {}, who, fetch_id=fid)
     if got is None:
         raise common.Refused(409, "This reading was kept or discarded meanwhile")
     added, replaced, same = got
-    from rules import forecast
+    forecast.pin_cotton_spinner(data_yarn.series_meta(), who)      # a first market reading: its pick, kept from now on
     started = forecast.start("new data", who, quiet=True) if added else None
     return {"kept": added, "replaced": replaced, "unchanged": same, "training": started}
 

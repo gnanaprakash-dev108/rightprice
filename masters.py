@@ -70,7 +70,10 @@ def _add_missing_tables(m):
     rate card tables are added to it here; every other rate, and every edit made in the app,
     stays as it is. A dated copy is kept first (a file beside it, or the earlier version in the database).
     """
-    log, card, terms = up_to_date(m)
+    def newest_terms():         # a rate master in use without the terms table (one gone back to before it): the newest kept
+        from rules import rate_versions
+        return rate_versions.newest_terms(store.get())
+    log, card, terms = up_to_date(m, None if store.missing() else newest_terms)
     if log:
         import datetime as dt
         what = "rate card" if card else ("mill sheet terms" if terms else "blend yarns")
@@ -79,7 +82,7 @@ def _add_missing_tables(m):
     return m
 
 
-def up_to_date(m):
+def up_to_date(m, terms_from=None):
     """Bring a rate master held in memory up to date, saving nothing: (the changes made, those of the rate card, those of the
     mill sheet terms). Each step is done once, so a second call changes nothing. _add_missing_tables saves what it changed;
     going back to an earlier version (rules/rate_versions.py) keeps the version brought up to date as the one it makes."""
@@ -87,7 +90,8 @@ def up_to_date(m):
     card = rate_card.apply(m)
     log = card + yarn_seed.apply(m)       # placeholder yarns for poly cotton and linen, added once
     log += blends.apply(m)                # fibre factors and placeholder fibre yarns for blends (blends.py), added once
-    terms = mill_sheet.apply(m)           # per-mill sheet terms, moved from the code
+    # per-mill sheet terms; an older version taken back carries the newest table forward (terms_from: () -> (table, where))
+    terms = mill_sheet.apply(m, terms_from() if terms_from is not None and mill_sheet.TERMS_SHEET not in m else None)
     log += terms
     return log, card, terms
 

@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+check_server `made_up_data_checks`: a real market file copied into the data folder is used with no restart (the data
+folder first even with SHOULD_COST_INPUTS); the cotton forecasts' spinner is kept as data through a kept reading and
+changed only by an admin; going back to a rate version without Mill_Sheet_Terms carries the newest terms forward.
+Checked: check_server parts layer and suite (BE-Rates), check_browser shards 2/6 and 4/6, ruff, tools/blocks_check.py.
+
 ## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 `check_engine.py`: the seven example fabrics' inputs and targets are made up (the V1 workbook's real ones went;

@@ -90,7 +90,9 @@
     // one plain line; the method and the backtest's limits fold under it ("How this is worked out")
     return [...pageHead("Yarn forecast", "Yarn prices a year ahead, for budgeting. A forecast never changes a rate or a verdict.",
         "Each yarn's history and forecast with its interval, the method used, how it did on past prices against \"price stays as today\", and the data it rests on.", p.note, p.caveats || null),
-      p.trained ? null : emptyState(p, st, ctx), head, h("div", { style: "margin:16px 0" }, chips), body];
+      p.trained ? null : emptyState(p, st, ctx),
+      // the cotton forecasts' spinner is kept as chosen; the data picking another is said here, never switched by itself
+      p.cotton_spinner && p.cotton_spinner.words ? h("div", { class: "notice warn", role: "status", id: "yf-spinner-note" }, p.cotton_spinner.words) : null, head, h("div", { style: "margin:16px 0" }, chips), body];
   });
 
   // no training yet: say so plainly, and show no figure ahead (a flat line shown as a prediction misled: UI review, 30 Nov 2026)
@@ -276,6 +278,7 @@
         h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Fibres" }, h("table", {}, h("thead", {}, h("tr", {}, ["Fibre", "Scope", ""].map(c => h("th", { scope: "col" }, c)))), h("tbody", {}, fibreRows))),
         edit ? h("div", { class: "row-actions" }, h("div", { class: "field", style: "max-width:240px" }, h("label", { for: "yf-add-fibre" }, "Add a fibre"), fibreName),
           h("button", { class: "btn", type: "button", style: "align-self:end", onclick: () => send({ add_fibre: fibreName.value }) }, "Add")) : null),
+      spinnerCard(s, edit, send),
       h("div", { class: "card" }, h("h2", {}, "Today's yarn rates from the scope"),
         h("p", { class: "sub", style: "margin:6px 0 12px" }, "The yarns today's should-cost takes from their fibre's scope instead of the rate master (the rate master itself is not changed). Every other yarn is on the rate master's rate."),
         s.today.length ? dataGrid({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate === null ? "rate master's rate" : t.rate, ml(t.month), t.basis || t.note]) }, { id: "forecast-scope-rates", label: "Today's yarn rates from the scope", unit: ["yarn", "yarns"], export: exp("Today's yarn rates from the scope") })
@@ -285,6 +288,19 @@
         edit ? h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => siteLine({}) }, "Add a site"),
           h("button", { class: "btn primary", type: "button", onclick: () => send({ sites: [...sites.rows].map(tr => { const i = tr.querySelectorAll("input"); return { name: i[0].value, address: i[1].value, api_url: i[2].value, header_name: i[3].value }; }).filter(x => x.name.trim()) }) }, "Save the sites")) : null),
       h("details", { class: "card" }, h("summary", {}, "Changes made"), s.log.length ? dataGrid({ columns: ["When", "Who", "Setting", "Now"], rows: s.log.map(l => [day(l.at), l.by, l.name, JSON.stringify(l.new)]) }, { id: "forecast-changes", label: "Changes", unit: ["change", "changes"], export: exp("Changes made") }) : h("p", { class: "empty" }, "None yet.")));
+  }
+
+  // the spinner whose semi-combed cotton series the cotton yarns' forecasts rest on: kept as chosen, changed only here
+  function spinnerCard(s, edit, send) {
+    const cs = s.cotton_spinner;
+    if (!cs || !cs.choices.length) return null;
+    const up = x => x.replace(/_/g, " ").toUpperCase();
+    const sel = h("select", { id: "yf-spinner", "aria-label": "Spinner for the cotton forecasts", disabled: !edit || null },
+      cs.choices.map(x => h("option", { value: x, selected: x === cs.chosen || null }, up(x) + (x === cs.data_pick ? " (most counts in the data)" : ""))));
+    sel.addEventListener("change", () => send({ cotton_spinner: sel.value }));
+    return h("div", { class: "card" }, h("h2", {}, "Spinner for the cotton forecasts"),
+      h("p", { class: "sub", style: "margin:6px 0 12px" }, "The semi-combed cotton series of the market file the cotton yarns' forecasts rest on. It stays as chosen when new data is kept."),
+      cs.words ? h("div", { class: "notice warn", role: "status" }, cs.words) : null, h("label", { for: "yf-spinner" }, "Spinner "), sel);
   }
 
   // ------------------------------------------------------------------ Budget

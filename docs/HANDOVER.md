@@ -40,7 +40,8 @@ work e-mails need their IT's admin consent). Ask GP which is in place before adv
    (`inputs/Yarn_Inteliigence_Master.xlsx`) only when an admin asks (Prices > Yarn prices "See what it holds" / Load, the
    yarn data source "market_file", or their assistant tools), never at startup or for a forecast or yarn-data page; those
    read the database, which already holds the loaded prices. The code's copy is made up and refused as data (409), so only
-   a new load needs GP's real file in `/home/rightprice-data/inputs/`. The spinner the dated rates surely match is data:
+   a new load needs GP's real file in `/home/rightprice-data/inputs/` (found at each load: no restart). The cotton
+   forecasts' spinner is kept as a yarn setting and changed only by an admin. The spinner the dated rates surely match is data:
    the one supplier of the dated market rates the database holds, else the one linen spinner of the file itself
    (`rules/dated.sure_spinner`), never a name in the code. The live rates are safe: the code's rate master
    is written only into a database with no rate version (`store.begin_rates`).
