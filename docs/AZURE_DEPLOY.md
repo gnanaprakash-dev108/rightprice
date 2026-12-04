@@ -444,27 +444,32 @@ fail until it does.
 Every push to `main` (and Actions > "Build and deploy Python app to Azure Web App - rightprice" > Run workflow) runs
 `.github/workflows/main_rightprice.yml`, one job:
 
-1. GitHub installs `requirements.txt` into a virtual environment `antenv/`, inside the App Service's own Python 3.11
-   image (`mcr.microsoft.com/appsvc/python:3.11_...`, the `BUILD_IMAGE` in the workflow), so the packages fit the web
-   app's Python and Linux exactly. If pip fails (ResolutionTooDeep, a package gone), the run stops here, red, and the
-   site keeps running the code it has.
-2. The app and `antenv/` go into one zip (about 210 MB, 15,700 files), and the app is started from that zip in the same
-   image with `bash startup.sh` and no database; `/mcp/health` must answer. If it does not, the run stops, red, nothing
-   deployed.
+1. GitHub writes this commit's id into the file `BUILD`, then installs `requirements.txt` into a virtual environment
+   `antenv/`, inside the App Service's own Python 3.11 image (`mcr.microsoft.com/appsvc/python:3.11_...`, the
+   `BUILD_IMAGE` in the workflow), so the packages fit the web app's Python and Linux exactly. If the image cannot be
+   pulled or pip fails (ResolutionTooDeep, a package gone), the run stops here, red, and the site keeps running the code
+   it has.
+2. The packages are compiled (`.pyc`) and packed into one archive, `antenv.tar.gz` (about 245 MB). The zip holds the app,
+   `BUILD` and that archive: about 250 MB but only about 400 files. The app is started from the zip in the same image
+   with `bash startup.sh` and no database; `/mcp/health` must answer, naming this build in its header. If it does not, the
+   run stops, red, nothing deployed.
 3. The app setting `SCM_DO_BUILD_DURING_DEPLOYMENT` decides how it goes to Azure:
-   - **`false`** (or not set): the zip with `antenv/` is deployed with "clean" (what was in `/home/site/wwwroot` is
-     removed first, including Azure's earlier build output, which would otherwise still start the old code). Azure
-     installs nothing; it unpacks and restarts. `startup.sh` puts `antenv`'s packages first on `PYTHONPATH`, the way
-     Azure's own start script uses a virtual environment named `antenv`.
-   - **`true`**: as before 4 Dec 2026: the code without `antenv/`, and Azure (Oryx) runs pip on every deploy (5 to 10
-     minutes; on 3 Dec it gave up with ResolutionTooDeep and the old code stayed live).
-   - It cannot be read: as with `true`, with a warning on the run.
+   - **`false`** (or not set): the zip is deployed with "clean" (what was in `/home/site/wwwroot` is removed first,
+     including Azure's earlier build output, which would otherwise still start the old code). Azure installs nothing; it
+     unpacks the zip and restarts. At the start `startup.sh` unpacks `antenv.tar.gz` once to the machine's own disk
+     (`/tmp/rightprice-antenv-<build>`, as Azure unpacks its own build to `/tmp`), not run from the slow network share
+     `/home/site/wwwroot`, and puts its packages first on `PYTHONPATH`. A restart of the same build finds it unpacked.
+     Unpacking took 4 s on the build machine; on the web app, reading the 245 MB from the share first, expect some tens of
+     seconds (the Log stream says how long: "antenv.tar.gz unpacked to ... in N s").
+   - **`true`**: as before 4 Dec 2026: the code without `antenv.tar.gz`, and Azure (Oryx) runs pip on every deploy (5 to
+     10 minutes; on 3 Dec it gave up with ResolutionTooDeep and the old code stayed live).
+   - It cannot be read: nothing is deployed, the run is red (it is not known who would install the packages).
    With `false`, the web app's stack must be `PYTHON|3.11` (Configuration > General settings), the Python `antenv` is
    built for; otherwise the run stops before deploying.
-4. After the deploy the site must answer `/mcp/health` from the app itself (its 401 "A token is needed" is enough; no
-   token is used) three times in a row, within about 10 minutes. A 503, a sign-in redirect or no answer turns the run
-   red: look at the web app's Log stream. The old instance can still answer for a minute or two, which this check
-   cannot tell from the new one; `/mcp/health` with the token shows the new `code` time.
+4. Every answer of the app carries the header `X-RightPrice-Build` with the id in `BUILD` (a laptop has no `BUILD` and
+   sends none). After the deploy the site must answer `/mcp/health` from the app with this commit's id (its token-free
+   401 "A token is needed" is enough) three times in a row, within about 10 minutes. The old instance answers with the
+   old id, so it cannot pass. A 503, a sign-in redirect or no answer turns the run red: look at the web app's Log stream.
 
 **Switching to the faster deploy (GP, once).** Either:
 - GitHub: Actions > "Build and deploy Python app to Azure Web App - rightprice" > **Run workflow** > "Who installs the
@@ -475,10 +480,12 @@ Every push to `main` (and Actions > "Build and deploy Python app to Azure Web Ap
   > Value `false` > Apply > Apply > Confirm (the app restarts on the code it has). The next push to `main`, or a run by
   hand with "as set", deploys the fast way.
 
-Until then every deploy goes as before. Expected times (the earlier deploy: about 8 minutes, of which Azure's build about
-6.5): GitHub's part about 2.5 minutes (image, pip, zip, the start check), the upload and Azure's unpacking of the zip a
-few minutes (not yet measured), then the health check at least 1.5 minutes. The first run will tell; its "Deploy to Azure
-Web App" step shows the upload and unpacking time.
+Until then every deploy goes as before (now with the build check of step 4 as well). Expected times (the earlier deploy:
+about 8 minutes, of which Azure's build about 6.5): GitHub's part about 2.5 minutes (image, pip, compiling, the archive,
+the start check), then the upload of about 250 MB and Azure's unpacking of about 400 files (not yet measured; expected
+well under the earlier build), then the new instance's start with its unpacking, until `/mcp/health` names the new
+build. The first run will tell: its "Deploy to Azure Web App" step shows the upload and unpacking, and the last step how
+long the new build took to answer.
 
 **Going back to Azure's build:** run the workflow by hand with **yes: Azure builds them**, or set the app setting to `true`
 in the portal and push. **Before reverting this workflow** to the earlier one, set it to `true` first: the earlier workflow
@@ -489,7 +496,7 @@ ships the code without packages and needs Azure's build.
 - Web app > **Log stream** shows the start-up messages.
 - "Application Error" straight after deploy usually means the packages are still installing, or the
   startup command is missing. The Log stream's first lines from `startup.sh` say where the packages came from
-  ("packages from .../antenv") or that they are missing.
+  ("antenv.tar.gz unpacked to ... in N s", "packages from ...") or that they are missing.
 - A page that stays on "Loading..." or says "This page could not be loaded": open the browser's
   console (F12) for the reason, and check the Log stream for errors from the server.
 

@@ -188,6 +188,34 @@ def main():
             check("Lists for every drop-down", all(meta["lists"][k] for k in masters.lists(masters.load())))
             r = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
             check("Qlty-1 through the server", abs(r["total_per_m"] - 181.40) < 0.01, f"{r['total_per_m']:.2f}")
+            # the faster deploy (4 Dec 2026): every answer names the build (the file BUILD the deploy writes), the token-free 401
+            # of /mcp/health too, so the deploy's check can tell the new instance from the old; no file, no header
+            kept_build = server.BUILD_ID
+            bdir = tempfile.mkdtemp(prefix="rightprice-build-")
+            with open(os.path.join(bdir, "BUILD"), "w") as f_:
+                f_.write("0d69aad1f00d\n")
+            with open(os.path.join(bdir, "BAD"), "w") as f_:
+                f_.write("x\r\nSet-Cookie: a=b")
+            read_ = [server._read_build_id(os.path.join(bdir, n)) for n in ("BUILD", "BAD", "NONE")]
+            kept_token = os.environ.get("RIGHTPRICE_MCP_TOKEN")
+            os.environ["RIGHTPRICE_MCP_TOKEN"] = "k" * 40          # /mcp switched on, so /mcp/health answers its token-free 401
+            try:
+                server.BUILD_ID = read_[0]
+                r401, r200 = c.get("/mcp/health"), c.get("/api/meta")
+                server.BUILD_ID = None
+                r_none = c.get("/mcp/health")
+            finally:
+                server.BUILD_ID = kept_build
+                if kept_token is None:
+                    os.environ.pop("RIGHTPRICE_MCP_TOKEN", None)
+                else:
+                    os.environ["RIGHTPRICE_MCP_TOKEN"] = kept_token
+                shutil.rmtree(bdir, ignore_errors=True)
+            check("Deploy: with a BUILD file every answer says X-RightPrice-Build (the token-free 401 of /mcp/health, a page's data); "
+                  "no file or a bad one, no header",
+                  read_ == ["0d69aad1f00d", None, None] and r401.status_code == 401 and r401.headers.get("x-rightprice-build") == "0d69aad1f00d"
+                  and r200.headers.get("x-rightprice-build") == "0d69aad1f00d" and "x-rightprice-build" not in r_none.headers,
+                  f"{read_} {r401.status_code} {dict(r401.headers)} {r200.headers.get('x-rightprice-build')} {dict(r_none.headers)}")
             check("Eight cost groups, lines add up to the total",
                   len(r["buckets"]) == 8 and abs(sum(l["amount"] for b in r["buckets"] for l in b["lines"])
                                                  - r["total_per_m"]) < 1e-6)

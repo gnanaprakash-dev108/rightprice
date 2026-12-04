@@ -2,17 +2,20 @@
 # Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
 #
 # Faster deploy (GP, 4 Dec 2026; docs/AZURE_DEPLOY.md, "How a deploy works"). GitHub installs requirements.txt into a
-# virtual environment, antenv/, inside the App Service's own Python 3.11 image, checks that the app starts from the zip,
-# and ships the zip with antenv in it. Azure then only unpacks it and restarts: no pip on Azure (it took 5-10 minutes and
-# once gave up with ResolutionTooDeep, leaving the old code live). That needs the app setting
-# SCM_DO_BUILD_DURING_DEPLOYMENT false. The setting decides, nothing else:
-#   - false (or not set): the zip with antenv, deployed with "clean" (Azure's earlier build output is removed, so it
+# virtual environment, antenv/, inside the App Service's own Python 3.11 image, compiles it, packs it as one archive
+# (antenv.tar.gz, which startup.sh unpacks to the machine's own disk), checks that the app starts from the zip, and ships
+# the zip. Azure then only unpacks it and restarts: no pip on Azure (it took 5-10 minutes and once gave up with
+# ResolutionTooDeep, leaving the old code live). That needs the app setting SCM_DO_BUILD_DURING_DEPLOYMENT false. The
+# setting decides, nothing else:
+#   - false (or not set): the zip with antenv.tar.gz, deployed with "clean" (Azure's earlier build output is removed, so it
 #     cannot start the old code);
-#   - true (as set up on 24 Nov 2026): as before, the code without antenv, and Azure installs the packages;
-#   - it cannot be read: as before, with a warning.
+#   - true (as set up on 24 Nov 2026): as before, the code without antenv.tar.gz, and Azure installs the packages;
+#   - it cannot be read: nothing is deployed, the run is red.
+# Every zip carries the file BUILD (this commit's id); the app sends it as X-RightPrice-Build on every answer, and the
+# check after the deploy waits for it, so the old instance cannot pass for the new one.
 # A run by hand (Actions > this workflow > Run workflow) can change the setting first: "no" sets it false, "yes" true.
-# If pip fails, or the app does not start from the zip, the run fails before anything is deployed. After the deploy the
-# site must answer /mcp/health from the app itself within about 10 minutes, or the run is red.
+# If the image cannot be pulled, pip fails, or the app does not start from the zip, the run fails before anything is
+# deployed. After the deploy the site must answer /mcp/health from the new build within about 10 minutes, or the run is red.
 # Before reverting this file to the earlier workflow, set SCM_DO_BUILD_DURING_DEPLOYMENT back to true (run this one by
 # hand with "yes", or in the portal): the earlier workflow ships the code without packages and relies on Azure's build.
 
@@ -57,9 +60,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false    # the build image mounts the checkout: no token left in .git/config
 
       - name: Install the packages into antenv, in the App Service's Python image (pip failing stops the run)
         run: |
+          echo "$GITHUB_SHA" > BUILD      # which build this is: the app names it in a header (X-RightPrice-Build)
           docker pull --quiet "$BUILD_IMAGE"
           # no environment passed in: nothing pip runs sees the job's tokens
           docker run --rm -v "$PWD:/src" -w /src --entrypoint bash "$BUILD_IMAGE" -c '
@@ -68,29 +74,36 @@ jobs:
             python -c "import sys; sys.exit(sys.version_info[:2] != (3, 11))" || { echo "The image is not Python 3.11"; exit 1; }
             python -m venv antenv
             antenv/bin/python -m pip install --disable-pip-version-check --no-cache-dir --no-input -r requirements.txt
-            antenv/bin/python -m pip check || echo "pip check: see above (report only)"'
+            antenv/bin/python -m pip check || echo "pip check: see above (report only)"
+            # compiled here, so the web app does not compile 25,000 files at its first start (a file 3.11 cannot compile,
+            # such as a package test for another version, is only reported)
+            antenv/bin/python -m compileall -q -j 0 antenv/lib > /dev/null || echo "compileall: some files did not compile (report only)"
+            python -m compileall -q -j 0 -x "(^|/)antenv/" . > /dev/null || echo "compileall: some app files did not compile (report only)"
+            # one archive, which startup.sh unpacks to the local disk (the packages are not run from the network share)
+            tar -czf antenv.tar.gz antenv/lib antenv/pyvenv.cfg
+            ls -l antenv.tar.gz'
 
-      - name: Zip the app with antenv (as the web app gets it)
+      - name: Zip the app with antenv.tar.gz and BUILD (as the web app gets it)
         run: |
           python3 - <<'EOF'
           import os, zipfile
           n = 0
           with zipfile.ZipFile("release.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
               for root, dirs, files in os.walk("."):
-                  if root == ".":           # not .git, .github, .claude and the like (the earlier deploy left them out too)
-                      dirs[:] = [d for d in dirs if not d.startswith(".")]
+                  if root == ".":           # not .git, .github, .claude and the like (the earlier deploy left them out too),
+                      dirs[:] = [d for d in dirs if not d.startswith(".") and d != "antenv"]    # nor antenv/ (in antenv.tar.gz)
                       files = [f for f in files if not f.startswith(".") and f != "release.zip"]
                   dirs.sort()
                   for f in sorted(files):
                       p = os.path.join(root, f)
-                      if os.path.islink(p):     # antenv/bin/python and the like point at the build image's Python
+                      if os.path.islink(p):
                           continue
                       z.write(p, os.path.relpath(p, "."))
                       n += 1
           print(f"release.zip: {n} files, {os.path.getsize('release.zip') / 1048576:.0f} MB")
           EOF
 
-      - name: The app starts from the zip on the App Service's Python, with antenv only (no database)
+      - name: The app starts from the zip on the App Service's Python, with antenv.tar.gz only (no database)
         run: |
           mkdir -p "$RUNNER_TEMP/try"
           cat > "$RUNNER_TEMP/try/probe.py" <<'EOF'
@@ -98,16 +111,18 @@ jobs:
           req = urllib.request.Request("http://127.0.0.1:8123/mcp/health", headers={"Authorization": "Bearer " + os.environ["RIGHTPRICE_MCP_TOKEN"]})
           for i in range(120):
               try:
-                  got = json.load(urllib.request.urlopen(req, timeout=5))
+                  answer = urllib.request.urlopen(req, timeout=5)
+                  got, build = json.load(answer), answer.headers.get("X-RightPrice-Build")
               except OSError:
                   time.sleep(1)
                   continue
-              print(f"after {i} s: {got}")
-              raise SystemExit(0 if got.get("ok") is True and got.get("app") == "RightPrice" and got.get("tools", 0) > 0 else 1)
+              print(f"after {i} s: {got}; build {build}")
+              raise SystemExit(0 if got.get("ok") is True and got.get("app") == "RightPrice" and got.get("tools", 0) > 0
+                               and build == os.environ["BUILD_ID"] else 1)
           print("no answer in 120 s")
           raise SystemExit(1)
           EOF
-          docker run --rm -v "$PWD/release.zip:/release.zip:ro" -v "$RUNNER_TEMP/try:/try" --entrypoint bash "$BUILD_IMAGE" -c '
+          docker run --rm -e BUILD_ID="$GITHUB_SHA" -v "$PWD/release.zip:/release.zip:ro" -v "$RUNNER_TEMP/try:/try" --entrypoint bash "$BUILD_IMAGE" -c '
             set -u
             mkdir -p /try/app /try/data && cd /try/app
             python -c "import zipfile; zipfile.ZipFile(\"/release.zip\").extractall(\".\")" || exit 1
@@ -135,9 +150,8 @@ jobs:
           esac
           if ! value=$(az webapp config appsettings list -g "$RESOURCE_GROUP" -n "$APP_NAME" \
                          --query "[?name=='SCM_DO_BUILD_DURING_DEPLOYMENT'].value | [0]" -o tsv); then
-            echo "::warning::Could not read the app setting SCM_DO_BUILD_DURING_DEPLOYMENT: deploying as before (Azure installs the packages)"
-            echo "mode=azure" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::Could not read the app setting SCM_DO_BUILD_DURING_DEPLOYMENT, so it is not known who installs the packages: nothing deployed"
+            exit 1
           fi
           stack=$(az webapp config show -g "$RESOURCE_GROUP" -n "$APP_NAME" --query linuxFxVersion -o tsv || true)
           echo "SCM_DO_BUILD_DURING_DEPLOYMENT='$value'; stack '$stack'"
@@ -153,15 +167,15 @@ jobs:
               echo "mode=github" >> "$GITHUB_OUTPUT" ;;
           esac
 
-      - name: As before - the code without antenv, for Azure to build
+      - name: As before - the code without antenv.tar.gz, for Azure to build
         if: ${{ steps.how.outputs.mode == 'azure' }}
         run: |
           mkdir "$RUNNER_TEMP/code"
-          unzip -q release.zip -d "$RUNNER_TEMP/code" -x 'antenv/*'
+          unzip -q release.zip -d "$RUNNER_TEMP/code" -x antenv.tar.gz
           echo "PACKAGE=$RUNNER_TEMP/code" >> "$GITHUB_ENV"
           echo "CLEAN=" >> "$GITHUB_ENV"
 
-      - name: Fast - the zip with antenv, nothing built on Azure
+      - name: Fast - the zip with antenv.tar.gz, nothing built on Azure
         if: ${{ steps.how.outputs.mode == 'github' }}
         run: |
           echo "PACKAGE=release.zip" >> "$GITHUB_ENV"
@@ -176,27 +190,27 @@ jobs:
           package: ${{ env.PACKAGE }}
           clean: ${{ env.CLEAN }}
 
-      - name: The site answers from the app (GET /mcp/health)
+      - name: The site answers from the new build (GET /mcp/health, X-RightPrice-Build)
         env:
           SITE: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
         run: |
-          # No token here: the app's own 401 "A token is needed" (or its 200, or its 404 "switched off") shows that the
-          # app started. A 503, a time-out or Azure's sign-in redirect is not the app. The old instance can answer for a
-          # minute or two after a deploy, so wait first, then want three answers in a row.
-          sleep 60
+          # No token here: the app's own answer to /mcp/health (its 401 "A token is needed", its 200 or its 404 "switched
+          # off") with the header X-RightPrice-Build equal to this commit's id shows that the new build started. The old
+          # instance (another id, or none) does not count, nor does a 503, a time-out or Azure's sign-in redirect.
           good=0
-          for _ in $(seq 1 54); do
-            code=$(curl -s -o body.txt -w '%{http_code}' --max-time 20 "$SITE/mcp/health" || true)
-            if { [ "$code" = 401 ] && grep -q "A token is needed" body.txt; } || { [ "$code" = 200 ] && grep -q '"ok": true' body.txt; } \
-               || { [ "$code" = 404 ] && grep -q "switched off" body.txt; }; then
+          for _ in $(seq 1 60); do
+            code=$(curl -s -D head.txt -o body.txt -w '%{http_code}' --max-time 20 "$SITE/mcp/health" || true)
+            build=$(tr -d '\r' < head.txt 2>/dev/null | awk -F': ' 'tolower($1) == "x-rightprice-build" {print $2}' | tail -n 1)
+            if [ "$build" = "$GITHUB_SHA" ] && { { [ "$code" = 401 ] && grep -q "A token is needed" body.txt; } \
+                 || { [ "$code" = 200 ] && grep -q '"ok": true' body.txt; } || { [ "$code" = 404 ] && grep -q "switched off" body.txt; }; }; then
               good=$((good + 1))
-              echo "answer $good from the app ($code)"
-              if [ "$good" -ge 3 ]; then echo "The site answers from the app"; exit 0; fi
+              echo "answer $good from the new build ($code)"
+              if [ "$good" -ge 3 ]; then echo "The site answers from the new build"; exit 0; fi
             else
               good=0
-              echo "not the app yet: ${code:-no answer} $(head -c 200 body.txt 2>/dev/null)"
+              echo "not the new build yet: ${code:-no answer}, build '${build:-none}': $(head -c 160 body.txt 2>/dev/null)"
             fi
             sleep 10
           done
-          echo "::error::$SITE/mcp/health did not answer from the app within about 10 minutes: see the web app's Log stream"
+          echo "::error::$SITE/mcp/health did not answer from build $GITHUB_SHA within about 10 minutes: see the web app's Log stream"
           exit 1

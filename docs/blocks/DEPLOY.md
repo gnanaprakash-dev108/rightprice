@@ -4,6 +4,27 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The faster deploy, the cold review's fixes (4 Dec 2026, PR 67)
+
+- **The packages from the local disk:** the build compiles `antenv` (`compileall`) and packs it as one archive,
+  `antenv.tar.gz` (245 MB; `antenv/lib` and `pyvenv.cfg`). The zip has the app, `BUILD` and the archive: about 250 MB and
+  406 files instead of 15,700, so Azure unpacks few files to its network share. `startup.sh` unpacks the archive once to
+  `/tmp/rightprice-antenv-<build>` (to `.partial`, then moved, marked complete; older ones removed) and puts its
+  site-packages first on `PYTHONPATH`, as Oryx runs its own build from `/tmp`. No archive: unchanged. Timed here:
+  compiling 17 s, the archive about 25 s, unpacking 4 s, the app answering 7 s after `bash startup.sh`; a second start of
+  the same build does not unpack again.
+- **The new build, not the old instance:** `BUILD` holds `$GITHUB_SHA`; the app sends it as `X-RightPrice-Build` on every
+  answer (BE-Server); the start check in the build image and the check after the deploy both want this commit's id (the
+  latter three answers in a row, up to about 10 minutes). On both paths (Azure's build copies `BUILD` too).
+- **Unknown setting:** if `SCM_DO_BUILD_DURING_DEPLOYMENT` cannot be read, nothing is deployed (red), no guess.
+- `actions/checkout` with `persist-credentials: false` (the build image mounts the checkout). The build image's tag
+  `3.11_20261126.1.tuxprod` exists (the registry answered 200 for its manifest, 404 for a made-up tag); a failed pull fails
+  the first step (GitHub's shell is `bash -e`), before the Azure sign-in, so nothing is deployed.
+- Checked here: actionlint (with shellcheck) clean; the workflow's build, zip, start-check and post-deploy steps run
+  locally against a stand-in for Docker on Python 3.11 (pip with the real requirements.txt, 1 min 10 s for the build step;
+  zip 251 MB, 406 files, 6 s; the app from the zip answering with the build's id; the post-deploy step passing for the
+  right id and failing for another).
+
 ## The faster deploy: packages built on GitHub (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed; not merged)
 
 GP approved: build the dependencies on GitHub and deploy without Azure's build, safely. Azure's build (Oryx) ran pip on
