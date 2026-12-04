@@ -4,6 +4,8 @@ date here is invented; nothing is taken from GP's data. Deterministic: the same 
 
     library_csv()      a PLM fabric code list in the Fab library's 26 columns (rules/fab_library.py COLUMNS), as a .csv
     po_xlsx()          a purchase-order export in SAP's shape (the columns rules/purchases.py reads), as an .xlsx
+    mill_sheet_xlsx()  a mill's own price sheet in its 41 columns (mill_sheet.COLUMNS, part F2), as an .xlsx
+    own_layout_xlsx()  a quote sheet in a mill's own layout, read through a column mapping (part F2), as an .xlsx
 
 The purchases (GP's series of 1 Dec 2026): bulk orders (331...), samples (321...), returns to the supplier (930...), and
 rows of series that are not kept (530 stock transfers, 371 letters of intent, 441) which an upload skips and counts.
@@ -164,4 +166,63 @@ def po_xlsx(rows=None):
     import pandas as pd
     buf = io.BytesIO()
     pd.DataFrame(rows if rows is not None else po_rows(), columns=PO_COLUMNS).to_excel(buf, index=False)
+    return buf.getvalue()
+
+
+# ------------------------------------------------------------------ part F2: a mill's own price sheet (GP, 3 Dec 2026)
+# The same 41 columns as the mill price sheet GP showed (mill_sheet.COLUMNS, the "Arvind" layout), every value invented.
+# Rows: a plain one (its status and comments filled in), a mixed warp "40+2/80 (98/2)", one whose sums do not add up and
+# whose EPI upcharge uses another rate an end, one whose warp cannot be read as a count, and one priced at a small lot.
+MILL_SHEET_MILL = "Arvind"          # the column "Arvind Ref" names the mill (mill_sheet.terms_for), as on GP's sheet
+
+
+def _ms_row(code, warp, epi, ppi, std_epi, std_ppi, base, per_end=0.6, per_pick=None, price=None, qty=3000, small=0.0, disc=0.0,
+            status="", quality="", comment="", weft="40", width=58):
+    per_pick = (1.0 if ppi > 90 else 0.9) if per_pick is None else per_pick       # the card: Rs 0.90 a pick up to 90 picks, Rs 1.00 above
+    d_e, d_p = epi - std_epi, ppi - std_ppi
+    e_u, p_u = round(d_e * per_end, 2), round(d_p * per_pick, 2)
+    built = round(base + e_u + p_u, 2)
+    price = built if price is None else price
+    total = round(price + small - disc, 2)
+    return {"Brand": "MU Shirts", "Fab Code": code, "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": warp, "Weft": weft,
+            "EPI": epi, "PPI": ppi, "Variety": "YDS", "Weave": "2/1 RHT", "F.W.": width, "Finish": "Normal", "Sort": "S-" + code[-3:],
+            "Shaft": 4, "Quality comment": quality or None, "Sales order No": "SO-" + code[-3:], "Order Issue Date": "2026-11-20",
+            "Status": status or None, "Arvind Ref": "MU/" + code[-3:], "Total order qnty": qty, "Del Date": "2027-01-15",
+            "Rahul's comment": comment or None, "Base Price": base, "Std EPI": std_epi, "Std PPI": std_ppi, "Actual EPI": epi,
+            "Actual PPI": ppi, "Diff EPI": d_e, "Diff PPI": d_p, "EPI Upch": e_u, "PPI Upch": p_u, "Finish Upch": 0, "Dobby Upch": 0,
+            "Upcharge/Print/Mcount": 0, "Double beam": 0, "Price": price, "Upcharge for less qnty": small, "Discoun>2000 mts": disc,
+            "Total price with qnty disc/upcharge": total, "Ex mill price": total, "C2FO @2.84%": round(total * 1.0284, 2)}
+
+
+def mill_sheet_rows():
+    """Five made-up rows of a mill's price sheet, in its 41 columns."""
+    return [_ms_row("MUAR001", "40", 132, 92, 120, 84, 150.0, status="Approved", quality="Slight shade variation on lot 2",
+                    comment="Plz confirm hand feel before bulk"),
+            _ms_row("MUAR002", "40+2/80 (98/2)", 128, 88, 120, 84, 160.0),
+            _ms_row("MUAR003", "40", 140, 90, 120, 84, 150.0, per_end=0.5, price=175.0),      # 0.50 an end, and a price not built up
+            _ms_row("MUAR004", "40x40", 132, 92, 120, 84, 150.0),                               # a warp no count reads
+            _ms_row("MUAR005", "40", 124, 86, 120, 84, 150.0, qty=600, small=6.0, status="Sample approved")]
+
+
+def mill_sheet_xlsx(rows=None):
+    """The made-up mill price sheet as an .xlsx, its columns in the mill's order."""
+    import pandas as pd
+    import mill_sheet
+    buf = io.BytesIO()
+    pd.DataFrame(rows if rows is not None else mill_sheet_rows(), columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+    return buf.getvalue()
+
+
+def own_layout_xlsx():
+    """A made-up quote sheet in a mill's own layout (not the 41 columns): GP's synonyms for the headings (Article, Ends,
+    Picks, Rate, Qty, Finished width, Del Date), a status and a comment, and a column no field takes (Shade card)."""
+    import pandas as pd
+    rows = [{"Article": "MUOWN01", "Warp": "40", "Weft": "40", "Ends": 132, "Picks": 92, "Finished width": 58, "Weave": "2/1 RHT",
+             "YD/NYD": "YD", "Rate": 182.5, "Qty": 2500, "Del Date": "2027-02-01", "Status": "Offered", "Remark": "Kindly revert today itself",
+             "Shade card": "SC-7"},
+            {"Article": "MUOWN02", "Warp": "2/80", "Weft": "40", "Ends": 144, "Picks": 80, "Finished width": 58, "Weave": "Plain",
+             "YD/NYD": "YD", "Rate": 205.0, "Qty": 1800, "Del Date": "2027-02-10", "Status": "Offered", "Remark": "",
+             "Shade card": "SC-9"}]
+    buf = io.BytesIO()
+    pd.DataFrame(rows).to_excel(buf, index=False)
     return buf.getvalue()

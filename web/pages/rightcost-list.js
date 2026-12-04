@@ -99,8 +99,8 @@ function skeletonRows() {
 // the fabric list's own way in). The look is the shared empty state (RP.kit.emptyState, package E).
 function emptyState() {
   const s = state.search.active, kids = [];
-  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No fabric-list rows yet", line: "The fabric list is made of mills' price sheets.",
-    button: ["New cost \u203A Bulk upload", () => openPopup("bulk")] });
+  if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No quotes yet", line: "Upload a mill's quote sheet: each row is costed by the brain and set against its quote.",
+    button: can("do:upload") ? ["Upload quotes", () => calcUpload()] : null });
   if (s && s.mode === "like") {
     const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));
     const offers = [];
@@ -205,6 +205,7 @@ function cardView(rows) {
         r.trust && !working && !r.duplicate_of ? h("div", { class: "fig trustl" }, trustBadge(r, true, true)) : null,
         r.route_note ? h("div", { class: "fig croute", title: r.route_note }, routeShort(r)) : null,
         fg ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Fab group "), fg) : null,
+        r.source === "Fabric list" && (r.items_group || r.fab_group) ? h("div", { class: "fig fgline", onclick: e => e.stopPropagation() }, h("small", {}, "Items group "), h("span", { class: "fgcell" }, itemsGroupCell(r))) : null,
         val(r, "nego") ? h("div", { class: "fig nego" }, val(r, "nego")) : null),
       tick, h("button", { type: "button", class: "qv", onclick: e => { e.stopPropagation(); quickView(r); } }, "Quick view"));
     return card;
@@ -308,8 +309,10 @@ function saveEdits() {
   putItems(changes).then(ok => { if (ok) { for (const k of Object.keys(changes)) delete state.pending[k]; render(); } });
 }
 function moreAction(a, rows) {
+  if (a === "Upload quotes") return calcUpload();          // part F2: Right cost is the Calculator
+  if (a === "Uploads") { location.hash = "#uploads"; return; }
   if (a === "Download Excel") return download("/api/costs/download", { keys: rows.map(keyOf), extra: extras(rows) }, "RightCost.xlsx").then(() => toast("Excel downloaded")).catch(e => toast(e.message, false));
-  const tab = { "Create cost": "cost", "Bulk upload": "bulk", "Compare": "compare", "Negotiation pack": "pack" }[a];
+  const tab = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" }[a];
   if (tab === "pack") {
     // the pack is made from the fabric list (mill sheets): ticked fabric-list rows go with it
     const ids = state.rows.filter(r => r.source === "Fabric list" && state.selection.has(keyOf(r)) && r.id).map(r => r.id);

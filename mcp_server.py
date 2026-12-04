@@ -94,6 +94,8 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 # the addresses that need an action permission (do:...) and have no tool of their own here, and why. check_server.py
 # fails on any other such address without a tool, so a later stage's new action reaches the assistant too.
 NOT_MIRRORED = {
+    "GET /api/calculator/clear/backups": "the backups of uploads cleared, for an admin to download on the screen; calculator_clear says the backup it kept",
+    "GET /api/calculator/clear/backups/{backup_id}": "a backup (a .zip of CSV files) of the rows cleared, a file for an admin to download",
     "POST /api/save": "the earlier name of POST /api/list/add, which add_fabric_to_list mirrors",
     "DELETE /api/saved/{saved_id}": "removes one list row, as POST /api/list/remove does (remove_fabric_list_rows)",
     "GET /api/forecast/report/download": "the report as Excel, for the screen; yarn_forecast_report gives the same figures",
@@ -1799,6 +1801,7 @@ def remove_yarn_scope_price(price_id: int) -> dict:
     return dict(_fc()[1].remove_price({"id": price_id}, who=ASSISTANT), recorded_as=ASSISTANT)
 
 
+import mcp_calculator; mcp_calculator.register(__import__("sys").modules[__name__])   # noqa: E402,E702  part F2: its tools (mcp_calculator.py)
 __import__("foundation.parts", fromlist=["tools"]).tools(tool, ASSISTANT, "mcp_blends")     # Prices > Blend yarns (3 Dec 2026)
 # part F0: the error log, the change record, the deep health check and the feature switches (foundation/mcp_tools.py)
 from foundation import mcp_tools as _f0_tools  # noqa: E402
