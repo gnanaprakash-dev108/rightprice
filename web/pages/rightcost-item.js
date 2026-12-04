@@ -99,7 +99,7 @@ function renderDetail(main) {
       h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, ((state.alerts.kinds || {})[f.kind] || f.kind) + ": "), f.text))),
       !can("do:mark_seen") ? null : al.state === "live" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id]) }, "Mark seen (for everyone)") : al.state === "seen" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id], true) }, "Bring the alert back") : null) : null;
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
-    content = [flagged, brief, typeof calcBreakup === "function" ? calcBreakup(r) : null, slot];          // part F2 stage two: the mill's own cost break-up
+    content = [flagged, brief, quotesCard(r), typeof calcBreakup === "function" ? calcBreakup(r) : null, slot];     // part P2: every mill's quote          // part F2 stage two: the mill's own cost break-up
   } else {
     // this browser's own record of a status or remarks change, only from before they were kept on the server (each later
     // change is in the server's record, and is marked so in the browser's log, so it is never shown twice)
@@ -130,7 +130,68 @@ function costingTab(r, when) {
     r.price ? h("div", { class: "bk" }, h("span", {}, r.source === "Purchase orders" ? "Price paid" : "Mill's quote"), h("span"), h("span", { style: "text-align:right" }, n2(r.price)), h("span", { style: "text-align:right" }, pc(r.gap_pct))) : null,
     h("p", { style: "color:var(--text2);font-size:11px" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. Create cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
     when !== "today" && r.rates ? h("p", { class: "rates-note", style: "color:var(--text2);font-size:11px" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
-    h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost"));
+    h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost"),
+    costLines(r));
+}
+// part P2 (gap study rows 7 and 12): every cost line under the groups, how it is worked out and its share of the price, then
+// the price a kilo, the weight beside the spec sheet's and the yarn a metre (GET /api/costs/lines, costed as the should-cost was)
+const linesKept = {};
+function costLines(r) {
+  const k = keyOf(r), box = h("section", { class: "clines", "aria-label": "Cost lines" }, h("h3", {}, "Cost lines"), h("p", { class: "clsub" }, "Working out the cost lines…"));
+  const show = d => {
+    if (!d || d.error) return fill(box, h("h3", {}, "Cost lines"), h("p", { class: "clsub" }, "The cost lines could not be read" + (d && d.error ? ": " + d.error : "") + "."));
+    if (!d.lines) return fill(box, h("h3", {}, "Cost lines"), h("p", { class: "clsub" }, "No cost lines: " + (d.why || "not costed") + "."));
+    const how = t => (RP.kit && RP.kit.plainBasis ? RP.kit.plainBasis(t) : t).replace(/ x /g, " × ");
+    const share = v => v === null || v === undefined ? "" : v.toFixed(1).replace("-", "−") + "%";
+    const g = d.gsm_check, yarn = `${(d.warp_kg * 1000).toFixed(1)} g warp + ${(d.weft_kg * 1000).toFixed(1)} g weft = ${(d.yarn_kg * 1000).toFixed(1)} g a metre`;
+    fill(box, h("h3", {}, "Cost lines"),
+      h("p", { class: "clsub" }, "How each part of the should-cost is worked out: Rs a metre and its share of the should-cost (before freight). Lines at Rs 0.00 are left out."),
+      d.note ? h("p", { class: "p2note" }, d.note) : null,
+      d.lines.filter(b => b.lines.length || Math.abs(b.amount) >= 0.005).map(b => h("div", { class: "clg" },
+        h("div", { class: "clh" }, h("span", {}, b.name), h("span", { class: "a" }, n2(b.amount)), h("span", { class: "s" }, share(b.share))),
+        b.lines.map(x => h("div", { class: "cl" + (x.placeholder ? " ph" : "") }, h("span", { class: "nm" }, x.name, x.placeholder ? h("span", { class: "p2tag warn" }, "Placeholder rate") : null),
+          h("span", { class: "a" }, n2(x.amount)), h("span", { class: "s" }, share(x.share)), h("span", { class: "how" }, how(x.basis)))))),
+      h("div", { class: "clh tot" }, h("span", {}, "Should-cost"), h("span", { class: "a" }, n2(d.total)), h("span", { class: "s" }, "100%")),
+      h("dl", { class: "clfacts" },
+        h("dt", {}, "Should-cost a kilo"), h("dd", {}, "Rs " + n2(d.per_kg)),
+        h("dt", {}, "Weight (worked out)"), h("dd", {}, `${Number(d.gsm).toFixed(0)} g/m², ${Number(d.finished_g_per_m).toFixed(0)} g a metre`),
+        g ? [h("dt", {}, g.source === "plm" ? "Weight in the Fab library" : "GSM on the spec sheet"), h("dd", { class: g.warn ? "gsmwarn" : null }, `${Number(g.spec).toFixed(0)} g/m²: worked out ${pc(g.gap_pct)} against it`)] : null,
+        h("dt", {}, "Yarn a metre"), h("dd", {}, yarn)),
+      g && g.warn ? h("p", { class: "p2note gsmnote", role: "note" }, g.words) : null,
+      h("p", { class: "clsub" }, d.rates));
+  };
+  const memo = linesKept[k];
+  if (memo && memo.should === r.should) show(memo.d);
+  else fetch("/api/costs/lines?key=" + encodeURIComponent(k)).then(async x => { const d = await x.json().catch(() => null); return x.ok ? d : { error: (d && d.detail) || x.statusText }; })
+    .then(d => { if (!d.error) linesKept[k] = { should: r.should, d }; show(d); }).catch(e => show({ error: e.message }));
+  return box;
+}
+// part P2 (gap study row 8): every mill's latest quote for this code and its Items group, side by side, on the same terms as
+// the should-cost; the lowest only among those the tool is sure of (GET /api/costs/quotes)
+function quotesCard(r) {
+  const box = h("section", { class: "brief qside", "aria-label": "Every mill's quote" }, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "Working it out…"));
+  fetch("/api/costs/quotes?key=" + encodeURIComponent(keyOf(r))).then(async x => { const d = await x.json().catch(() => null); if (!x.ok) throw new Error((d && d.detail) || x.statusText); return d; }).then(d => {
+    const qs = d.quotes || [];
+    if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Items group yet. Quotes come in from Right cost > Uploads or Create cost's Add to list."));
+    const gapTxt = q => q.gap === null || q.gap === undefined ? "" : `Rs ${n2(Math.abs(q.gap))} ${q.gap >= 0 ? "above" : "below"} (${pc(q.gap_pct)})`;
+    fill(box, h("h3", {}, "Every mill's quote"),
+      h("p", { class: "clsub" }, `${qs.length} ${qs.length === 1 ? "quote" : "quotes"} from ${d.mills} ${d.mills === 1 ? "mill" : "mills"}. ` + d.how),
+      h("div", { class: "qgrid" }, qs.map(q => h("article", { class: "qcard" + (q.lowest ? " low" : "") + (q.this ? " this" : "") + (q.sure ? "" : " unsure") },
+        h("div", { class: "qtop" }, h("b", {}, q.mill), q.lowest ? h("span", { class: "p2tag ok" }, "Lowest") : null, q.this ? h("span", { class: "p2tag" }, "This quote") : null, !q.sure && !q.not_reliable ? h("span", { class: "p2tag warn" }, "Tool unsure") : null),
+        h("div", { class: "qcode" }, `${q.code}${q.same_code ? "" : " (same Items group)"}${q.added ? " · added " + dayOf(q.added) : ""}`),
+        h("dl", { class: "qfig" },
+          h("dt", {}, q.price_label || "Quote, delivered, without GST"), h("dd", { class: "big" }, q.price === null || q.price === undefined ? "No price" : "Rs " + n2(q.price)),
+          q.written_words ? [h("dt", {}, "As the mill wrote it"), h("dd", {}, q.written_words)] : null,
+          q.not_reliable ? [h("dt", {}, "Should-cost"), h("dd", {}, "None: " + q.not_reliable)] : [
+            h("dt", {}, q.freight ? "Should-cost + freight" : "Should-cost"), h("dd", {}, q.should === null || q.should === undefined ? "Not costed" : "Rs " + n2(q.should_delivered ?? q.should)),
+            h("dt", {}, "Against it"), h("dd", { class: q.gap > 0 ? "up" : null }, gapTxt(q) || "—"),
+            q.excess !== null && q.excess !== undefined && q.metres ? [h("dt", {}, `On ${n0(q.metres)} m`), h("dd", {}, `Rs ${n0(Math.abs(q.excess))} ${q.excess >= 0 ? "above" : "below"}`)] : null,
+            q.above_lowest ? [h("dt", {}, "Above the lowest"), h("dd", {}, "Rs " + n2(q.above_lowest) + " a metre")] : null,
+            q.not_compared ? h("dd", { class: "qwhy" }, q.not_compared) : null],
+          h("dt", {}, "Verdict"), h("dd", {}, q.band || "")),
+        q.this ? null : h("button", { type: "button", class: "btn line", onclick: () => { const row = rowByKey(q.key); if (row) openDetail(row); else { location.hash = "#item/" + encodeURIComponent(q.key); } } }, "Open this quote")))));
+  }).catch(e => fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "Could not be read: " + e.message)));
+  return box;
 }
 // part F2: a Calculator row's cost lines are the brain's (as its should-cost); Right cost's list leaves them out (6,000 quotes
 // draw as quickly as before), so the Costing tab asks for the one row, which has them
@@ -249,7 +310,7 @@ function trackerCard(r) {
     rec && s_.warnings.length ? h("ul", { class: "warns" }, s_.warnings.map(w => h("li", {}, w))) : null,
     steps.length ? h("table", { class: "steps" }, h("tbody", {}, steps.map(e => h("tr", {}, h("td", { class: "d" }, dayOf(e.date)), h("td", { class: "k" }, e.kind), h("td", { class: "n" }, "Rs " + n2(e.price)),
       h("td", { class: "note" }, e.note || ""),
-      !can("do:record_steps") ? null : h("td", { class: "x" }, h("button", { type: "button", class: "btn rm", "aria-label": `Remove this step: ${e.kind} Rs ${n2(e.price)}`, title: "Remove this step", onclick: async ev => { const b = ev.currentTarget; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure?"; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ""; b.textContent = "Remove"; } }, 4000); return; }
+      !can("do:record_steps") ? null : h("td", { class: "x" }, h("button", { type: "button", class: "btn rm", "aria-label": `Remove this step: ${e.kind} Rs ${n2(e.price)}`, title: "Remove this step", onclick: async () => { if (!(await confirmBox("Remove this step?", `${e.kind}, Rs ${n2(e.price)}, ${dayOf(e.date)}: taken out of the steps. The Log tab keeps a record of it.`, "Remove", { danger: true }))) return;
         try { const res = await fetch("/api/negotiations/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, id: e.id }) }); if (!res.ok) throw new Error((await res.json()).detail || res.statusText); toast("Removed (the Log tab keeps a record)"); } catch (err) { toast(err.message, false); }
         await loadNegos(true); loadAlerts(); } }, "Remove")))))) : null,
     r.duplicate_of && !rec ? h("p", { style: "margin:4px 0 0" }, `This row repeats the order of ${r.duplicate_of}, so its negotiation is kept there and the order is counted once. `,

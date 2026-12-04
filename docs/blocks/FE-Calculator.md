@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Clear (Right cost > Uploads) asks in the one confirm box, its button red (was a native confirm()).
+
 ## Part F2, GP's additions (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f2)
 
 Upload quotes: "Priced a kilo" tick; on the check, the mill's rate card (and its earlier sheets'), the freight added to ex-mill

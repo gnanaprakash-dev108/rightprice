@@ -87,6 +87,8 @@ CHECK_TAGS = {
     "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard"],     # blends (3 Dec 2026)
     "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "home_money": ["BE-Dashboard", "FE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant"],     # part Home money: checks/home_money_checks.py
+    "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-Fabric-Page", "FE-CreateCost",
+           "FE-RightCost-List", "FE-Suppliers", "FE-Prices"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -106,6 +108,7 @@ CHECK_NEEDS = {
     "blends": ["stage2"],           # blends (3 Dec 2026): the made-up PV fabric of stage 2's purchases
     "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
     "home_money": ["stage2"],       # Home's money row, on the made-up purchases
+    "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
@@ -898,6 +901,11 @@ def main():
             import home_money_checks
             home_money_checks.run(c, check, server)
             lap = _lap("home_money_checks", lap)
+        if TAGS.unit("p2"):     # part P2 (4 Dec 2026): cost lines, quotes side by side, the mills' bands, cost groups, the download, spec GSM, going back
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import p2_checks
+            p2_checks.run(c, check, server, _ready_costs)
+            lap = _lap("p2_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4289,7 +4297,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4764,7 +4772,10 @@ def assistant_checks():
                   "recent_errors": "GET /api/admin/errors", "change_record": "GET /api/admin/audit", "deep_health": "GET /api/admin/errors",
                   "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags",
                   # part Home money: Home's money tiles and Negotiate first (read-only)
-                  "home_money_tiles": "GET /api/home/money"}
+                  "home_money_tiles": "GET /api/home/money",
+                  # part P2: a fabric's cost lines, its quotes side by side, the rates' versions and going back to one
+                  "fabric_cost_lines": "GET /api/costs/lines", "fabric_quotes_side_by_side": "GET /api/costs/quotes",
+                  "rate_versions": "GET /api/rates/versions", "go_back_to_rate_version": "POST /api/rates/restore"}
         PINNED.update({"blend_yarn_rates": "GET /api/blend-yarns", "set_blend_yarn_rate": "POST /api/blend-yarns", "upload_blend_yarn_prices": "POST /api/blend-yarns/upload"})
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
@@ -5692,6 +5703,8 @@ def assistant_checks():
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
         __import__("checks.calculator_checks").calculator_checks.assistant(call=call, web=web, sql=sql, xlsx=xlsx, b64=b64, check=check, tag=tag, AI=AI)   # part F2
+        sys.path.insert(0, os.path.join(HERE, "checks"))
+        __import__("p2_checks").assistant(call=call, web=web, check=check, tag=tag)     # part P2: cost lines, quotes, going back to a rate version
         # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
         fs_off = call("set_feature_switch", name="rate_limits", enabled=False)
         fs_rec = call("change_record", entity="feature_flag", limit=1)
@@ -5724,6 +5737,7 @@ def assistant_checks():
                 "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
                 "home_money_tiles": {"limit": 3}}
         READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
+        READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

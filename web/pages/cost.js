@@ -42,7 +42,8 @@
      (rules/costing.py sanity), else a range a woven fabric's figures sit in (rules/choices.py LIMITS). Outside them the
      field says so in words and the cost waits: nothing out of range is costed here. */
   const DEFAULT_LIMITS = { "EPI": [20, 400], "PPI": [20, 400], "Finished width (in)": [30, 130], "Reed space (in)": [30, 176], "Yarn count (Ne)": [4, 200],
-    "Quoted price (Rs/m)": [1, 5000], "Order quantity (m)": [1, 1000000], "Extra charge (Rs/m)": [-500, 500], "Weaving rate override (Rs/pick)": [0.05, 2] };
+    "Quoted price (Rs/m)": [1, 5000], "Order quantity (m)": [1, 1000000], "Extra charge (Rs/m)": [-500, 500], "Weaving rate override (Rs/pick)": [0.05, 2],
+    "GSM on the spec sheet": [20, 1000] };          // part P2 (gap study row 12): shown beside the worked-out GSM, never costed
   const limitOf = name => ((state.meta && state.meta.cost_limits) || DEFAULT_LIMITS)[name] || DEFAULT_LIMITS[name];
   const sayN = v => fmt(v, Number.isInteger(v) ? 0 : 2);
   const sayRs = v => (v < 0 ? "−Rs " : "Rs ") + sayN(Math.abs(v));
@@ -55,6 +56,7 @@
     "Order quantity (m)": (a, b) => `An order is from ${sayN(a)} to ${sayN(b)} metres`,
     "Extra charge (Rs/m)": (a, b) => `An extra charge is from ${sayRs(a)} to ${sayRs(b)} a metre`,
     "Weaving rate override (Rs/pick)": (a, b) => `A weaving rate is from ${sayRs(a)} to ${sayRs(b)} a pick; leave it blank for the rate table's`,
+    "GSM on the spec sheet": (a, b) => `A spec sheet's weight is from ${sayN(a)} to ${sayN(b)} g/m²; leave it blank if there is none`,
   };
   const LIMITS = new Proxy({}, { get: (t, name) => LIMIT_WORDS[name] ? [...limitOf(name), LIMIT_WORDS[name](...limitOf(name))] : undefined,
     has: (t, name) => name in LIMIT_WORDS, ownKeys: () => Object.keys(LIMIT_WORDS), getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
@@ -102,7 +104,7 @@
     { id: "dye", title: s => ({ "Yarn Dyed": "Yarn dyeing", "Piece Dyed": "Piece dyeing", Printed: "Printing", "RFD / Bleached": "Bleaching" }[s.Route] || "Dyeing"), done: () => true, sum: s => [["Warp yarn dyeing", "warp "], ["Weft (yarn dyed)", "weft "], ["Weft yarn dyeing", "weft shade "], ["Piece shade", ""], ["Print method", "print: "]].filter(([f]) => fieldOn(s, f) && s[f]).map(([f, p]) => p + s[f]).join(" · ") },
     { id: "cons", title: "Weave and construction", need: "Choose the weave and type EPI, PPI and width", done: s => !!s.Weave && s.EPI > 0 && s.PPI > 0 && s["Finished width (in)"] > 0 && !errorsOf(s, ["EPI", "PPI", "Finished width (in)", "Reed space (in)"]).length, sum: s => `${s.Weave} · ${s.EPI} × ${s.PPI} · ${s["Finished width (in)"]} in` },
     { id: "finish", title: "Finish, mill and order", done: () => true, sum: s => [s.Finish, fieldOn(s, "Order size") ? s["Order size"] : s["Rate card quantity"]].filter(Boolean).join(" · ") },
-    { id: "name", title: "Name and compare (optional)", done: s => !errorsOf(s, ["Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)"]).length, sum: s => [s["Fabric code"], s["Quoted price (Rs/m)"] ? "quote Rs " + s["Quoted price (Rs/m)"] : ""].filter(Boolean).join(" · ") },
+    { id: "name", title: "Name and compare (optional)", done: s => !errorsOf(s, ["Quoted price (Rs/m)", "Order quantity (m)", "Extra charge (Rs/m)", "Weaving rate override (Rs/pick)", "GSM on the spec sheet"]).length, sum: s => [s["Fabric code"], s["Quoted price (Rs/m)"] ? "quote Rs " + s["Quoted price (Rs/m)"] : ""].filter(Boolean).join(" · ") },
   ];
   const ready = sel => STEPS.every(st => st.done(sel));
 
@@ -136,7 +138,7 @@
       return false;
     };
     const set = (name, value, repaint = true) => {
-      if (!["Fabric code", "Description", "Supplier", "Quoted price (Rs/m)", "Order quantity (m)"].includes(name)) state.reopened = null;      // once a costed choice changes, it is no longer the costing that was saved
+      if (!["Fabric code", "Description", "Supplier", "Quoted price (Rs/m)", "Order quantity (m)", "GSM on the spec sheet"].includes(name)) state.reopened = null;      // once a costed choice changes, it is no longer the costing that was saved
       const before = doneNow();
       if (name === "Count system") {          // the same yarn, written in the new system: the typed numbers follow
         const from = COUNT_TO_NE[sel["Count system"] || "English count (Ne)"], to = NE_TO_COUNT[value];
@@ -231,7 +233,8 @@
         fieldOn(sel, "Order size") ? pick("Order size", null, { label: "Order size", hint: "Adds overhead for a smaller order", options: L["Order size"].map(v => ({ value: v, text: RP.kit.sizeLabel(v) })) }) : null,
         pick("Rate card quantity", null, { label: "Quantity band (mill rate card)", hint: "Optional: takes the place of the order size", wide: true, options: L["Rate card quantity"].map(v => ({ value: v, text: v === L["Rate card quantity"][0] ? "Not chosen (use the order size)" : v, disabled: sel.Route !== "Yarn Dyed" && M.small_lot_bands.includes(v) })) })],
       name: () => [typed("Fabric code", { text: true }), typed("Supplier", { text: true }), typed("Description", { text: true, wide: true }),
-        typed("Quoted price (Rs/m)", { label: "Supplier's quote (Rs/m)" }), typed("Order quantity (m)", { hint: "Shows the money at stake" }), typed("Extra charge (Rs/m)", { wide: true }), typed("Weaving rate override (Rs/pick)", { step: "0.01", wide: true, hint: "Blank = use the rate table" })],
+        typed("Quoted price (Rs/m)", { label: "Supplier's quote (Rs/m)" }), typed("Order quantity (m)", { hint: "Shows the money at stake" }), typed("Extra charge (Rs/m)", { wide: true }), typed("Weaving rate override (Rs/pick)", { step: "0.01", wide: true, hint: "Blank = use the rate table" }),
+        typed("GSM on the spec sheet", { label: "GSM on the spec sheet (g/m²)", hint: "Optional: set beside the worked-out weight, a warning past 5%" })],
     };
 
     /* One step is open at a time. A finished step folds to a line that says what was chosen;
@@ -400,7 +403,9 @@
           h("button", { class: "btn", onclick: async () => { try { await download(await postJSON("/api/cost-sheet", payload(sel)), `Should cost ${sel["Fabric code"] || "fabric"}.xlsx`); } catch (err) { toast(err.message, false); } } }, "Download cost sheet"),
           h("button", { class: "btn", onclick: printSheet }, "Print"))),
       h("div", { class: "facts" }, h("span", {}, [sel.Content, sel.Route, sel.Weave, `${yarnText(sel, "Warp")} × ${yarnText(sel, "Weft")}`, `${sel.EPI} × ${sel.PPI}`, `${sel["Finished width (in)"]} in wide`].filter(Boolean).join(" · "))),
-      h("div", { class: "facts num" }, h("span", {}, `${rs(res.per_kg, 0)} / kg`), h("span", {}, `about ${fmt(res.gsm, 0)} g/m²`), h("span", {}, `${fmt(res.finished_g_per_m, 0)} g per running metre`)),
+      h("div", { class: "facts num" }, h("span", {}, `${rs(res.per_kg, 0)} / kg`), h("span", {}, `about ${fmt(res.gsm, 0)} g/m²`), h("span", {}, `${fmt(res.finished_g_per_m, 0)} g per running metre`),
+        res.gsm_check ? h("span", { class: "gsmspec" + (res.gsm_check.warn ? " warn" : "") }, `spec sheet ${fmt(res.gsm_check.spec, 0)} g/m² (worked out ${pctSigned(res.gsm_check.gap_pct, 1)})`) : null),
+      res.gsm_check && res.gsm_check.warn ? h("div", { class: "notice warn gsmwarn", role: "note", style: "margin:8px 0 0" }, res.gsm_check.words) : null,      // part P2 (gap study row 12)
       res.rates_of ? h("div", { class: "facts rates-of" }, h("span", {}, res.rates_of.text + (res.rates_of.notes && res.rates_of.notes.length ? ". " + res.rates_of.notes.join("; ") : ""))) : null,      // stage 5: which rates
       quote, h("div", { class: "notice info hero-moved", hidden: true, style: "margin:10px 0 0" }));
 

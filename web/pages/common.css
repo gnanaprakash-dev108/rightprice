@@ -262,3 +262,15 @@
 
 /* Prices > Exchange rates: the rates in force fit at 1280 px (their source and note wrap; second review of UI package B) */
 .pg .table-wrap[aria-label="Rates in force"] td:nth-child(4), .pg .table-wrap[aria-label="Rates in force"] td:nth-child(5) { white-space: normal; min-width: 160px; }
+/* part P2: who last saved the rates, the earlier versions (an admin's), and what each allowance is worked on */
+.pg .ratesaved { margin: -4px 0 12px; }
+.pg .ratesaved .savedby { margin: 0 0 4px; overflow-wrap: anywhere; }
+.pg .verlist { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.pg .verlist li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.pg .verlist li > span { min-width: 0; overflow-wrap: anywhere; }
+.pg .hints { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 12px 0 0; font-size: 12.5px; }
+.pg .hints dt { font-weight: 700; } .pg .hints dd { margin: 0; color: var(--text2); }
+@media (max-width: 699.98px) {
+  .pg .hints { grid-template-columns: minmax(0, 1fr); } .pg .hints dd { margin-bottom: 6px; }
+  .pg .verlist .btn { min-height: 44px; width: 100%; }
+}
