@@ -443,11 +443,13 @@ def security(cs, c, check):
     for kind in ("range", "workbook"):
         got[kind] = cc._download_cells(c.post("/api/calculator/download", json={"kind": kind}).content)
     wcsv = calculator.csv_bytes(__import__("pandas").DataFrame([{"Fabric code": evil, "Mill": "+SUM(1)", "n": -5}])).decode("utf-8-sig")
+    import csv
+    wrow = list(csv.reader(io.StringIO(wcsv)))[1]          # the CSV doubles the quotes inside a cell: read it back as a CSV
     plan_x = cc._download_cells(calculator.excel_bytes({"Sheet1": __import__("pandas").DataFrame([{"Mill": "@cmd", "Rs": 1.0}])}))
     check(f"{k} a text written like a formula (=HYPERLINK(...), +, -, @) comes out of every F2 download as text: the range, the workbook, the "
           "what-if CSV, Plan purchases (no cell Excel would run; numbers as numbers)",
-          all(("'" + evil) in got[x]["values"] and not got[x]["formulas"] for x in got) and ("'" + evil) in wcsv and "'+SUM(1)" in wcsv
-          and ",-5" in wcsv and "'@cmd" in plan_x["values"] and not plan_x["formulas"], str({x: (got[x]["formulas"][:2], [v for v in got[x]["values"] if "HYPERLINK" in v][:2]) for x in got})[:400] + str(up)[:300])
+          all(("'" + evil) in got[x]["values"] and not got[x]["formulas"] for x in got) and wrow[:2] == ["'" + evil, "'+SUM(1)"]
+          and ",-5" in wcsv and "'@cmd" in plan_x["values"] and not plan_x["formulas"], str({x: (got[x]["formulas"][:2], [v for v in got[x]["values"] if "HYPERLINK" in v][:2]) for x in got})[:400] + str((wrow, plan_x))[:300])
     # a file name with quotes, a return and Tamil letters: kept clean, and given back with a header that never breaks
     with __import__("store").get().tx() as cur:
         fn = cur.one("SELECT filename FROM calc_upload WHERE id = %s", (up.get("upload_id"),))[0]
