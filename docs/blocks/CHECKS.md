@@ -4,6 +4,23 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## package_e's waits held, not slept (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed; not merged)
+
+Main's Checks on 0d69aad failed in "browser 3/3", package_e: `document.querySelector('.boot p')` was null, so the read of
+the boot screen threw. The cause: the check slowed the app's scripts with a route handler that slept 3 s and then let the
+request go, then read the boot screen. The release raced the read. In the sync API the handlers run on the check's own
+thread, so a few of them, one after another, used up the window, and on a loaded runner the scripts ran and replaced the
+boot screen before the read arrived. Package E's other "while it waits" reads had the same race: the first load's grey
+outline on Home and a fabric's page, where /api/me, /api/costs and /api/meta were slept, and section 6's outlines on the
+Dashboard, Yarn prices and Right cost, where /api/meta and /api/costs were slept. Now the requests those states wait on
+are held: never answered until the state has been read and the tab is closed. The scripts are held for the boot screen;
+the data requests are held for the outlines. The first-load check waits for the outline (`.main .skelpage`) instead of a
+fixed 1.5 s. What the checks prove is unchanged: the boot screen shows its outline, and its words are only for a screen
+reader; a page that is still waiting shows grey outlines, busy for a screen reader, with no "Loading...". The other reads
+of the form `querySelector(...).getBoundingClientRect()` in the browser checks are of elements that stay: the side
+panel, popups once opened, toolbars, the offline bar. Checked: shard 5/6 (package_e, blocks, f25, p2) ALL OK here,
+`waits {'dashboard': [True, False], 'item': [True, False], 'boot': [True, False]}`.
+
 ## Six browser shards (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed; not merged)
 
 GP approved splitting the browser checks into six shards instead of three, to shorten the run. The three shards took

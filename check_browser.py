@@ -1404,18 +1404,28 @@ def package_e(browser, p, app, check):
     page.context.close()
     check("Package E follow-up with PR 45: when Azure's sign-in answers every request from the first, the page says \"Your sign-in has ended\" with Sign in (not the database, not offline), "
           "and the sign-in bar sits above the bottom bar", lapsed[0] == "Your sign-in has ended" and not lapsed[1] and lapsed[2] == ["Sign in"] and "sign-in has ended" in lapsed[3] and lapsed[4], str(lapsed))
-    def slow_all(route):
-        time.sleep(3); route.continue_()
+    # the requests a state waits on are held (never answered) until it has been read, and the tab is then closed: a handler that
+    # sleeps and then lets the request go raced the read that followed (main 0d69aad, "browser 3/3": the boot screen was gone
+    # by the time it was read, the scripts let through while the check's own thread was still on its way to read it)
+    def hold(held):
+        def keep(route):            # (a function of its own: Playwright cannot wrap a bound method such as list.append)
+            held.append(route)
+        return keep
     waits = {}
     for addr in ("dashboard", "item/" + urllib.parse.quote("Purchase orders|" + next(r["code"] for r in app.costs() if r["source"] == "Purchase orders"))):
         page = ctx_page("iPhone 13")
-        page.route("**/api/me", slow_all); page.route(re.compile(r"/api/costs(\?|$)"), slow_all); page.route("**/api/meta", slow_all)     # (a purchase's page asks /api/costs?key=, part F1)
-        page.goto(f"{app.base}/#{addr}", wait_until="commit"); page.wait_for_timeout(1500)       # (looked at while /api/me is still on its way)
+        held = []
+        page.route("**/api/me", hold(held)); page.route(re.compile(r"/api/costs(\?|$)"), hold(held)); page.route("**/api/meta", hold(held))     # (a purchase's page asks /api/costs?key=, part F1)
+        page.goto(f"{app.base}/#{addr}", wait_until="commit")
+        try:            # looked at while /api/me is still on its way (held): the outline, once the scripts have drawn it
+            page.wait_for_selector(".main .skelpage", state="attached", timeout=20000)
+        except Exception:  # noqa: BLE001 - no outline: the check below says so
+            pass
         waits[addr.split("/")[0]] = page.evaluate("[!!document.querySelector('.main .skelpage'), /Loading/.test(document.querySelector('.main').innerText)]")
         page.context.close()
     # before the scripts run: the boot screen's words are for a screen reader only (the line and the outline for the eye)
     page = ctx_page("iPhone 13")
-    page.route("**/*.js*", slow_all)
+    page.route("**/*.js*", hold([]))           # no script runs while the boot screen is read (held, never answered)
     page.goto(f"{app.base}/#dashboard", wait_until="commit"); page.wait_for_selector(".boot p", state="attached", timeout=10000)      # (".boot" alone: its words not parsed yet on a busy machine)
     waits["boot"] = page.evaluate("[!!document.querySelector('.boot i'), document.querySelector('.boot p').getBoundingClientRect().width > 1]")          # the words: not seen
     page.context.close()
@@ -1525,12 +1535,11 @@ def package_e(browser, p, app, check):
     page.context.close()
 
     # 6. while a page comes: its shape in grey, not "Loading..." (the Dashboard, a Prices page, Right cost); 7. the shared error state
-    def slow(route):
-        time.sleep(2.5); route.continue_()
+    # (the data the pages wait on is held, never answered, until the outline is read: see hold above)
     shapes = {}
     for addr, sel in (("dashboard", ".pgbox .skelpage .sktiles"), ("yarn", ".pgbox .skelpage .skchips"), ("rightcost", ".main .skelpage")):
         page = ctx_page(None, {"width": 1280, "height": 800})
-        page.route("**/api/meta", slow); page.route("**/api/costs", slow)
+        page.route("**/api/meta", hold([])); page.route("**/api/costs", hold([]))
         page.goto(f"{app.base}/?at={time.time()}#{addr}")
         try:
             page.wait_for_selector(sel, timeout=8000); shapes[addr] = page.evaluate("[document.querySelector('.skelpage').getAttribute('aria-busy'), /Loading\\.\\.\\./.test(document.querySelector('.main').innerText)]")
@@ -1538,7 +1547,7 @@ def package_e(browser, p, app, check):
             shapes[addr] = str(e)[:80]
         page.context.close()
     page = ctx_page("iPhone 13")
-    page.route("**/api/costs", slow)
+    page.route("**/api/costs", hold([]))
     page.goto(f"{app.base}/#rightcost")
     page.wait_for_selector(".main .crows.skelpage .crow", timeout=8000)
     shapes["rightcost, phone"] = ["true", False]
