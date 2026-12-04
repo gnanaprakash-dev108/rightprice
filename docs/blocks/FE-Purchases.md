@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, club orders from a group's page (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+A Fab group's page has a "Club orders" button (to `#club/<the group>`) for those who may see Right cost. Checked:
+check_server club (the route behind it).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026): Samples vs bulk
 
 GP: samples (321, M70) never in prices, but shown to learn from. Purchases > Fabric > **Samples vs bulk** (`#samples`, in

@@ -35,6 +35,7 @@ function deskControls(r) {
   const acts = h("span", { class: "desk-acts" },
     can("do:draft") ? h("button", { type: "button", class: "btn small", onclick: () => deskDraft(r) }, "Draft") : null,
     h("button", { type: "button", class: "btn small", onclick: () => deskHistory(r) }, `History (${r.changes})`),
+    typeof negoMeetingLink === "function" ? negoMeetingLink(r) : null,          // part F2.5: the mill's meeting sheet
     can("do:agree") ? (agreed ? h("button", { type: "button", class: "btn small", onclick: () => deskAgree(r, true) }, "Open again") : h("button", { type: "button", class: "btn small fill", onclick: () => deskAgree(r) }, "Agree")) : null);
   return { step, status, remarks, acts };
 }
@@ -54,11 +55,12 @@ function deskBody() {
   const c = DESK.data.counts;
   const head = h("p", { class: "sub desk-sum" }, `${n0(rows.length)} ${rows.length === 1 ? "row" : "rows"}: ${n0(c.Open)} open, ${n0(c["Negotiation completed"])} negotiation completed, ${n0(c.Agreed)} agreed. ` +
     "The quote is delivered, before GST; it is set against should-cost + freight. Only an admin marks a row Agreed; it then moves to Purchases › Plan purchases.");
-  if (phone()) return h("div", {}, head, h("div", { class: "crows" }, rows.map(r => {
+  const bar = typeof negoDeskHead === "function" ? negoDeskHead() : null, lad = r => typeof negoDeskLadders === "function" ? negoDeskLadders(r) : null;     // part F2.5
+  if (phone()) return h("div", {}, head, bar, h("div", { class: "crows" }, rows.map(r => {
     const k = deskControls(r), notes = deskNotes(r);
     return h("div", { class: "calc-crow desk-crow" },
       h("div", {}, h("b", {}, r.items_group), " · ", h("b", {}, r.mill)), r.group_name ? h("div", { class: "muted" }, r.group_name) : null,
-      h("div", { class: "muted" }, r.codes_text),
+      h("div", { class: "muted" }, r.codes_text), lad(r),
       r.quote !== null ? h("div", {}, `Quote Rs ${n2(r.quote)} · should-cost + freight ${r.should_delivered === null ? "not shown" : "Rs " + n2(r.should_delivered)}`) : null,
       r.gap !== null ? h("div", { class: deskAbove(r) ? "calc-up" : "" }, `Gap Rs ${n2(r.gap)}/m` + (r.metres ? ` on ${n0(r.metres)} m` : "") + (r.stake ? ` · ${lakh(r.stake)}` : "")) : null,
       notes.length ? h("div", { class: "calc-why" }, notes.join(". ")) : null,
@@ -66,13 +68,13 @@ function deskBody() {
       h("div", { class: "muted" }, `Changed by ${r.updated_by || "someone"} ${RP.kit.day(String(r.updated_at).slice(0, 10))}`));
   })));
   const cols = ["Items group", "Mill", "Fabric codes", "Quote Rs/m", "Should-cost + freight Rs/m", "Gap Rs/m", "Metres", "Gap Rs", "Step", "Status", "Remarks", "Last changed", ""];
-  return h("div", {}, head, h("div", { class: "gridwrap calc-grid" }, h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": "Negotiation desk" }, h("table", { class: "grid rc desk-table" },
+  return h("div", {}, head, bar, h("div", { class: "gridwrap calc-grid" }, h("div", { class: "gridscroll", tabindex: "0", role: "region", "aria-label": "Negotiation desk" }, h("table", { class: "grid rc desk-table" },
     h("thead", {}, h("tr", {}, cols.map((t, i) => h("th", { class: i >= 3 && i <= 7 ? "n" : null }, t)))),
     h("tbody", {}, rows.map(r => {
       const k = deskControls(r), notes = deskNotes(r);
       return h("tr", { class: r.status === "Agreed" ? "desk-agreed" : null },
         h("td", { title: r.group_name || "" }, h("b", {}, r.items_group), r.group_name ? h("div", { class: "muted desk-gname" }, r.group_name) : null),
-        h("td", {}, r.mill), h("td", { class: "wrap" }, r.codes_text, notes.length ? h("div", { class: "calc-why" }, notes.join(". ")) : null),
+        h("td", {}, r.mill), h("td", { class: "wrap" }, r.codes_text, lad(r), notes.length ? h("div", { class: "calc-why" }, notes.join(". ")) : null),
         h("td", { class: "n" }, deskFig(r.quote)), h("td", { class: "n" }, deskFig(r.should_delivered)),
         h("td", { class: "n" + (deskAbove(r) ? " calc-up" : "") }, deskFig(r.gap)), h("td", { class: "n" }, r.metres ? n0(r.metres) : ""), h("td", { class: "n" }, r.stake ? n0(r.stake) : ""),
         h("td", {}, k.step), h("td", {}, k.status), h("td", {}, k.remarks),

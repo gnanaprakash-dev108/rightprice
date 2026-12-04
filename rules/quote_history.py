@@ -1,0 +1,227 @@
+"""Part F2.5, quote history and expiry (GP, 4 Dec 2026).
+
+Every quote a mill gives for a code is kept (db/060_quote_history.sql): Right cost's rows hold the quotes until an admin
+clears an upload; the history keeps each as it came in, so a fabric's page still shows what each mill quoted after Clear.
+A mill's latest quote of a code is its row added last (by numeric id, as calculator.id_order).
+
+A mill's latest quote is flagged "Re-quote" (ask the mill to quote again) when:
+- it is older than the setting calc_requote_days (90 by default; an admin's, on Uploads > Settings), or
+- the yarn rates it rests on have moved beyond the band since its date: RightPrice's own dated yarn rates of its warp and
+  weft (the What-if's own index for a fabric, an empty basket: whatif._own_value), or a published reference index typed in
+  on What-if step 5 (each one with a reading on or before both days). The band is the setting calc_requote_band_pct (3% by
+  default, as the index clause's), and the index clause's own rule applies (yarn_claim.index_linked): inside the band
+  nothing; beyond it, with the setting calc_index_band "beyond" (GP's default), only the part beyond the band; the rupees a
+  metre it is worth on the should-cost are said, from the yarn's own Rs a metre and its line carry.
+
+Each reason is said in plain words. Read only, except keep() (called by the desk's sync, under its lock)."""
+import datetime as dt
+import threading
+
+import data_quote_history as dqh
+import data_yarn_claim as dy
+import store
+from rules import calculator, common, fab_groups, walkaway, yarn_claim as yc
+
+DAYS_DEFAULT, BAND_DEFAULT = 90, 3.0
+_memo = {"key": None, "val": None}
+_memo_lock = threading.Lock()
+
+
+def settings():
+    s = calculator.settings()
+    return {"days": int(s.get("calc_requote_days", DAYS_DEFAULT)), "band_pct": float(s.get("calc_requote_band_pct", BAND_DEFAULT)),
+            "mode": s.get("calc_index_band", "beyond")}
+
+
+def _now():
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+def snapshot(r):
+    """A quote as it is kept: what it was when it came in."""
+    nr = walkaway.left_out(r)
+    return {"quote_id": str(r["id"]), "code": str(r.get("code")), "mill_key": walkaway.mill_of(r), "mill": r.get("supplier") or "",
+            "items_group": r.get("items_group") or "", "quoted_on": str(r.get("added") or "")[:10], "price": r.get("price"),
+            "price_written": r.get("quote_written"), "metres": r.get("metres"), "upload": r.get("upload") or "",
+            "facts": {"terms_words": r.get("terms_words"), "should_delivered": None if nr else r.get("should_delivered"),
+                      "sure": calculator.sure(r) and not nr, "left_out": nr}}
+
+
+def keep(rows, who=""):
+    """Every quote of Right cost not kept yet, kept (once each). Called by desk.sync: after an upload is kept, after a quote is
+    added, and before Clear. Answers how many were added."""
+    qs = [r for r in rows if r.get("price") is not None and r.get("code") not in (None, "", "(no code)") and r.get("id") is not None]
+    if not qs:
+        return 0
+    st = store.get()
+    with st.tx() as c:
+        have = dqh.kept_ids(c)
+    new = [r for r in qs if str(r["id"]) not in have]
+    if not new:
+        return 0
+    at = _now()
+    with st.tx(write=dqh.KIND) as c:
+        for r in new:
+            dqh.add(c, snapshot(r), who or "the Calculator", at)
+    return len(new)
+
+
+# ------------------------------------------------------------------ the re-quote flag
+def _day(v):
+    try:
+        return dt.date.fromisoformat(str(v)[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def _pct(x):
+    return f"{'+' if x > 0 else '−'}{abs(x) * 100:.1f}%"
+
+
+def _moved_words(what, il, since, band, mode, change):
+    part = "only the part beyond the band" if mode == "beyond" else "the whole move"
+    return (f"{what} moved {_pct(il['move'])} since it was quoted ({common._day(since)}), beyond the ±{band:g}% band: about "
+            f"Rs {common._inr(abs(change))} a metre {'more' if change > 0 else 'less'} on the should-cost ({part}).")
+
+
+def _reasons(rows_, cfg, today):
+    """{row key: [reason]} for these quotes (each a mill's latest): its age, its own yarn rates, each published index."""
+    from rules import whatif
+    import data_dated
+    m = common.get_masters()
+    with store.get().tx() as c:
+        idx = [x for x in dy.indexes(c) if x["kind"] != "own"]
+        rd = dy.readings(c)
+        dated = {}
+        for k, d, v in dy.dated_rates(c):
+            dated.setdefault(k, []).append((d, float(v)))
+    pts = {x["id"]: [(y["on_date"], float(y["value"])) for y in rd if y["index_id"] == x["id"]] for x in idx}
+    table = None
+    out = {}
+    for r in rows_:
+        why = []
+        since = _day(r.get("added"))
+        age = None if since is None else (today - since).days
+        if age is not None and age > cfg["days"]:
+            why.append({"kind": "age", "days": age, "words": f"Quoted {common._day(since.isoformat())}, {age} days ago: older than {cfg['days']} days."})
+        if since is not None and not walkaway.left_out(r) and r.get("should") is not None and (r.get("cost_choices") or r.get("choices")):
+            try:
+                if r.get("cost_month") and table is None:
+                    table = data_dated.table()
+                ch, now = whatif.costed(r, m, table)
+            except Exception:           # a costing the engine refuses today: only its age is checked
+                ch, now = None, None
+            if now is not None:
+                yarn, cry = yc.bucket(now, "Yarn"), yc.carry(now)
+                line = lambda n: sum(x["amount"] for b in now["buckets"] for x in b["lines"] if x["name"] == n)
+                mix = {"warp_key": ch.get("Warp yarn"), "weft_key": ch.get("Weft yarn"), "warp_yarn": line("Warp yarn"), "weft_yarn": line("Weft yarn")}
+                b_, n_ = whatif._own_value({}, mix, dated, since.isoformat()), whatif._own_value({}, mix, dated, today.isoformat())
+                if b_ and n_:
+                    il = yc.index_linked(yarn, cry, r["should"], b_, n_, cfg["band_pct"], cfg["mode"])
+                    if not il["within"]:
+                        names = " and ".join(dict.fromkeys(k for k in (mix["warp_key"], mix["weft_key"]) if k))
+                        why.append({"kind": "yarn", "move_pct": round(il["move"] * 100, 2), "change": round(il["change"], 2),
+                                    "words": _moved_words(f"The yarn rates it rests on ({names})", il, since.isoformat(), cfg["band_pct"], cfg["mode"], il["change"])})
+                for x in idx:
+                    hb, hn = whatif._at(pts[x["id"]], since.isoformat()), whatif._at(pts[x["id"]], today.isoformat())
+                    if not hb or not hn or not hb[1]:
+                        continue
+                    il = yc.index_linked(yarn, cry, r["should"], hb[1], hn[1], cfg["band_pct"], cfg["mode"])
+                    if not il["within"]:
+                        why.append({"kind": "index", "index": x["name"], "index_id": x["id"], "move_pct": round(il["move"] * 100, 2),
+                                    "change": round(il["change"], 2),
+                                    "words": _moved_words(f"The {x['name']}" + ("" if str(x["name"]).lower().endswith("index") else " index"), il, since.isoformat(), cfg["band_pct"], cfg["mode"], il["change"])})
+        out[walkaway.key(r)] = {"age": age, "reasons": why}
+    return out
+
+
+def flags(rows_=None):
+    """{key: {age, reasons, requote}} for every mill's latest quote of each code (or of these rows), kept while nothing it
+    rests on changes (Right cost's figures, the settings, today, the indexes, the dated yarn rates)."""
+    from rules import rightcost
+    cfg, today = settings(), fab_groups.today()
+    st = store.get()
+    memo = None
+    if rows_ is None:
+        memo = (rightcost._costs_memo.get("key"), tuple(sorted(cfg.items())), today, st.version(dy.KIND), st.version("dated"))
+        with _memo_lock:
+            if _memo["key"] == memo and memo[0] is not None:
+                return _memo["val"]
+        rows_ = [r for r in walkaway.latest() if r.get("price") is not None]
+    got = _reasons(rows_, cfg, today)
+    for v in got.values():
+        v["requote"] = bool(v["reasons"])
+    if memo is not None:
+        with _memo_lock:
+            _memo.update(key=memo, val=got)
+    return got
+
+
+def requote_view(mill=""):
+    """GET /api/quotes/requote: each mill's latest quote of each code, the ones to re-quote first, each reason in words."""
+    cfg = settings()
+    lt = [r for r in walkaway.latest() if r.get("price") is not None]
+    if mill:
+        from rules import mills
+        mk = mills.mill_key(mill) or mill
+        lt = [r for r in lt if walkaway.mill_of(r) == mk]
+    fl = flags()
+    out = []
+    for r in lt:
+        f = fl.get(walkaway.key(r)) or {"age": None, "reasons": [], "requote": False}
+        out.append({"key": walkaway.key(r), "code": r.get("code"), "mill": r.get("supplier") or walkaway.mill_of(r), "mill_key": walkaway.mill_of(r),
+                    "items_group": r.get("items_group"), "quoted_on": r.get("added"), "quote": r.get("price"), "age": f["age"],
+                    "requote": f["requote"], "reasons": f["reasons"], "why": " ".join(x["words"] for x in f["reasons"])})
+    out.sort(key=lambda x: (not x["requote"], -(x["age"] or 0), str(x["code"]), x["mill"]))
+    n = sum(1 for x in out if x["requote"])
+    return {"rows": out, "count": n, "quotes": len(out), "days": cfg["days"], "band_pct": cfg["band_pct"], "mode": cfg["mode"],
+            "line": (f"{n} of {len(out)} latest {'quote' if len(out) == 1 else 'quotes'} to re-quote: older than {cfg['days']} days, or the yarn "
+                     f"rates or a published index they rest on moved beyond ±{cfg['band_pct']:g}% since.")}
+
+
+# ------------------------------------------------------------------ a fabric's history
+def history_view(code):
+    """GET /api/quotes/history?code=: every quote of a code, every mill, the newest first; each mill's latest marked, with its
+    re-quote flag. A quote cleared from Right cost is still here, as it came in (its figures then)."""
+    code = str(code or "").strip()
+    if not code:
+        raise common.Refused(400, "Give the fabric code")
+    live = [r for r in walkaway.rows() if str(r.get("code")) == code]
+    with store.get().tx() as c:
+        kept = dqh.of_code(c, code)
+    if not live and not kept:
+        raise common.Refused(404, f"No quote of {code[:40]} is kept")
+    out, seen = [], set()
+    for r in live:
+        nr = walkaway.left_out(r)
+        seen.add(str(r["id"]))
+        out.append({"key": walkaway.key(r), "quote_id": str(r["id"]), "mill_key": walkaway.mill_of(r), "mill": r.get("supplier") or walkaway.mill_of(r),
+                    "items_group": r.get("items_group"), "quoted_on": r.get("added"), "price": r.get("price"), "price_written": r.get("quote_written"),
+                    "metres": r.get("metres"), "upload": r.get("upload"), "terms_words": r.get("terms_words"),
+                    "should_delivered": None if nr else r.get("should_delivered"), "gap": None if nr else r.get("gap"),
+                    "sure": calculator.sure(r) and not nr, "left_out": nr, "in_right_cost": True})
+    for k in kept:
+        if k["quote_id"] in seen:
+            continue
+        f = k["facts"] or {}
+        sd = f.get("should_delivered")
+        out.append({"key": None, "quote_id": k["quote_id"], "mill_key": k["mill_key"], "mill": k["mill"] or k["mill_key"], "items_group": k["items_group"] or None,
+                    "quoted_on": k["quoted_on"] or None, "price": k["price"], "price_written": k["price_written"], "metres": k["metres"],
+                    "upload": k["upload"] or None, "terms_words": f.get("terms_words"), "should_delivered": sd,
+                    "gap": None if sd is None or k["price"] is None else round(k["price"] - sd, 2), "sure": bool(f.get("sure")),
+                    "left_out": bool(f.get("left_out")), "in_right_cost": False})
+    order = lambda x: calculator.id_order({"id": x["quote_id"]})
+    out.sort(key=lambda x: -order(x))
+    latest = {}
+    for x in out:
+        latest.setdefault(x["mill_key"], x["quote_id"])
+    live_latest = [r for r in live if latest.get(walkaway.mill_of(r)) == str(r["id"]) and r.get("price") is not None]
+    fl = flags(live_latest) if live_latest else {}
+    for x in out:
+        x["latest"] = latest.get(x["mill_key"]) == x["quote_id"]
+        f = fl.get(x["key"]) if x["key"] else None
+        x["requote"] = bool(f and f["requote"])
+        x["reasons"] = f["reasons"] if f else []
+        x["age"] = f["age"] if f else None
+    cfg = settings()
+    return {"code": code, "rows": out, "mills": len(latest), "days": cfg["days"], "band_pct": cfg["band_pct"], "mode": cfg["mode"]}

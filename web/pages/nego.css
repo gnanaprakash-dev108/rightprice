@@ -1,0 +1,60 @@
+/* Part F2.5 (web/pages/rightcost-nego.js): the counter ladder and quote history on a fabric's Negotiation tab, the Negotiation
+   desk's links and ladders, the meeting sheet per mill (#meeting/<mill>, printed on A4) and club orders (#club/<group>). */
+.ng-card h3 { margin: 0 0 6px; font-size: 15px; }
+.ng-ladder { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 6px 0; }
+.ng-step { display: grid; gap: 1px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel2); min-width: 0; }
+.ng-step b { font-size: 16px; }
+.ng-step small { font-size: 11.5px; }
+.ng-l { font-size: 11.5px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .03em; }
+.ng-arrow { align-self: center; color: var(--text2); }
+.ng-words { font-size: 13px; margin: 4px 0; }
+.ng-htable tr.on td { background: var(--selected); }
+.ng-hist { display: grid; gap: 6px; } .ng-hrow { padding: 6px 0; border-top: 1px solid var(--border); } .ng-hrow.on { background: var(--selected); }
+.ng-deskbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.ng-deskbar .btn { text-decoration: none; }
+.ng-requote { font-weight: 700; font-size: 13px; } .ng-requote.warn { color: var(--above); }
+.ng-dl { font-size: 12.5px; margin-top: 3px; color: var(--muted); }
+.desk-acts a.btn { text-decoration: none; }
+/* the meeting sheets */
+.ng-mills { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 8px 0 16px; }
+.ng-mill { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); text-decoration: none; color: var(--text); }
+.ng-h2 { font-size: 16px; margin: 14px 0 4px; }
+.ng-reqs { display: grid; gap: 6px; } .ng-req { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.ng-sheet { max-width: 1000px; }
+.ng-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.ng-mill-h { margin: 0; font-size: 20px; }
+.ng-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ng-acts .btn { text-decoration: none; }
+.ng-tots { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 4px; }
+.ng-tots > div { display: grid; }
+.ng-basis { font-size: 12px; }
+.ng-fab { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: var(--panel); }
+.ng-fab.unsure { border-style: dashed; }
+.ng-fab header { margin-bottom: 6px; }
+.ng-code { font-size: 16px; }
+.ng-figs { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0; }
+.ng-figs > div { display: grid; }
+.ng-asks ol { margin: 4px 0 0; padding-left: 20px; font-size: 13px; }
+.ng-agree { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ng-agree label { display: flex; align-items: center; gap: 8px; }
+.ng-agreed { width: 130px; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; background: var(--panel2); color: var(--text); font: inherit; }
+.ng-save { margin: 14px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 8px; max-width: 640px; }
+.ng-clubs { display: grid; gap: 10px; }
+.ng-club { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--panel); }
+@media (max-width: 700px) {
+  .ng-step { flex: 1 1 100%; } .ng-arrow { display: none; }
+  .ng-agreed { min-height: 44px; width: 100%; } .ng-agree label { flex: 1 1 100%; }
+  .ng-ctable thead { display: none; } .ng-ctable, .ng-ctable tbody, .ng-ctable tr, .ng-ctable td { display: block; width: 100%; }
+  .ng-ctable tr { border-top: 1px solid var(--border); padding: 6px 0; }
+  .ng-ctable td { text-align: left !important; border: 0 !important; padding: 2px 0 !important; }
+  .ng-ctable td::before { content: attr(data-l) ": "; color: var(--text2); font-size: 12px; }
+}
+/* the sheet on paper: A4, one fabric never split across two pages, the boxes for the agreed price left blank */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .ng-sheet { max-width: none; font-size: 11px; }
+  .ng-fab { break-inside: avoid; border-color: #999; padding: 6px 8px; margin: 6px 0; background: #fff !important; }
+  .ng-step { border-color: #999; background: #fff !important; }
+  .ng-agreed { border: 0; border-bottom: 1px solid #000; border-radius: 0; background: #fff !important; width: 160px; }
+  .ng-agreed::-webkit-outer-spin-button, .ng-agreed::-webkit-inner-spin-button { display: none; }
+}

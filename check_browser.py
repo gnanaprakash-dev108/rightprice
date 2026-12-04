@@ -1741,11 +1741,12 @@ def block_labels(data, check):
 SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
             "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
             "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60,
-            "home_money": 45}       # part Home money (checks/home_money_browser.py)
+            "home_money": 45,       # part Home money (checks/home_money_browser.py)
+            "f25": 60}              # part F2.5 (checks/negotiate_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money",)
+DEALT_LAST = ("home_money", "f25")
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1776,6 +1777,7 @@ CHECK_TAGS = {
     "3": ["FE-Users", "BE-Access", "FE-Shell"],
     "admin": ["FE-Admin", "BE-Platform", "FE-Users"],
     "home_money": ["FE-Dashboard", "BE-Dashboard"],
+    "f25": ["FE-NegoDesk", "FE-Fabric-Page", "FE-Suppliers", "BE-NegoDesk"],
     "blocks": ["FE-Shell"],
 }
 CHECK_NEEDS = {}
@@ -1789,6 +1791,7 @@ PAGE_BLOCK = {"dashboard": "FE-Dashboard", "suppliers": "FE-Suppliers", "yarn": 
               "fab-library": "FE-FabLibrary", "users": "FE-Users",
               "audit": "FE-Admin", "errors": "FE-Admin", "switches": "FE-Admin", "health": "FE-Admin"}       # part F0: web/pages/admin.js
 PAGE_BLOCK["blendyarns"] = "FE-Prices"         # Prices > Blend yarns (3 Dec 2026)
+PAGE_BLOCK.update(meeting="FE-NegoDesk", club="FE-NegoDesk")      # part F2.5: web/pages/rightcost-nego.js
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
@@ -1796,6 +1799,7 @@ import made_up  # noqa: E402     the made-up purchases and PLM list (part F1)
 sys.path.insert(0, os.path.join(HERE, "checks"))
 import foundation_browser  # noqa: E402     part F0's pages (a later part adds its own module the same way)
 import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
+import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meeting sheets, quote history, club orders
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -3587,6 +3591,13 @@ def main():
                 app.stop()          # an app of its own, on the purchases the setup loaded
                 app = None
             home_money_browser.run(data, check, sys.modules[__name__])
+
+        # ---------------------------------------------------------------- f25: part F2.5 (web/pages/rightcost-nego.js)
+        if run_section("f25"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded and its own made-up quotes
+                app = None
+            negotiate_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

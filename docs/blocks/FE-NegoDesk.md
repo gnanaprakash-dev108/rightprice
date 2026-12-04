@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the desk's ladders, meeting sheets and club orders (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+`web/pages/rightcost-nego.js` and `web/pages/nego.css` (loaded by rightcost.html after rightcost-desk.js). The Negotiation
+desk gets a bar (Meeting sheets, Club orders, the count of quotes to re-quote), each row's ladder under its codes, and a
+Meeting sheet button. New pages: `#meeting` (each mill, and the quotes to re-quote with their reason) and `#meeting/<mill>`
+(the sheet: Print on A4, Download Excel, the agreed prices typed and saved with the meeting's date), `#club` and
+`#club/<Items group>`. On a phone the sheet is one fabric under another, the boxes a finger high, the club table as cards.
+Checked: check_browser f25.
+
 ## Part F2, the Calculator (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f2)
 
 One row per Items group and mill, kept for good and shared: step (Sourcing leads, Negotiate, Confirm), status (Open, Negotiation completed; Agreed by an admin), remarks, History (who and when), Draft (a mail and a WhatsApp in GP's voice, nothing sent), Agree / Open again for an admin. A table on a computer, cards on a phone (controls 44 px). Plan purchases under Purchases: one row per fabric code and mill, with its history and a download. Checked: check_browser 1 and 2-calc.

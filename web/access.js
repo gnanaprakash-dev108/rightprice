@@ -19,7 +19,7 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
   "cost-checks": "do:edit_rates",
-  uploads: "page:list", plan: "page:plan_purchases",                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  uploads: "page:list", plan: "page:plan_purchases", meeting: "page:rightcost", club: "page:rightcost",   // part F2.5: web/pages/rightcost-nego.js                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
   audit: "page:users", errors: "page:users", switches: "page:users", health: "page:users" };   // part F0: web/pages/admin.js                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" };

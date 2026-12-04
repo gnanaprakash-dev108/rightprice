@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, negotiate_checks.py and negotiate_browser.py (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+check_server.py's parts walkaway, meeting, quote_history and club (checks/negotiate_checks.py: made-up mills and codes,
+exact expected figures) and the assistant's tools; check_browser.py's section f25 (checks/negotiate_browser.py), dealt
+last (DEALT_LAST) like home_money.
+
 ## Blends (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 `checks/check_blends.py`: check_server's new part `blends` (needs `stage2`; the made-up PV fabric) and the assistant's blend

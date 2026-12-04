@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, two new pages (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+`web/access.js` (PAGE_NEEDS: `meeting` and `club` need page:rightcost) and `web/pages/blocks.js` (both drawn by
+FE-NegoDesk); rightcost.html loads rightcost-nego.js and nego.css. Checked: check_browser smoke, blocks.
+
 ## Blocks step 3: clean-ups (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks3; GP approved)
 
 GP: delete the eight setup lists the costing never read (Rating scale types, Rating scales, Cost sheet

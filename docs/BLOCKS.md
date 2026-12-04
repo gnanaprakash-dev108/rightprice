@@ -184,7 +184,7 @@ the supplier, questions for the next meeting).
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25
 
 ### FE-Fabric-Page
 
@@ -202,7 +202,7 @@ tracker and the draft to the mill.
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:").
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, walkaway, quote_history, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e, f25
 
 ### FE-CreateCost
 
@@ -250,7 +250,7 @@ price by construction, and the import check before saving (what the file holds, 
 
 **Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Mills", "What-if", "Uploads on", "Right cost: the price basis"); check_server calculator_checks (`checks/calculator_checks.py`).
 
-**Check tags:** check_server: list, rightcost, alerts, calculator, access; check_browser: 1, 2-calc
+**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, access; check_browser: 1, 2-calc
 
 ### FE-NegoDesk
 
@@ -260,16 +260,18 @@ draft mail and WhatsApp, Agree for an admin) and Purchases > Plan purchases.
 **Files:**
 - `web/pages/rightcost-desk.js`
 - `web/pages/plan.js`
+- `web/pages/rightcost-nego.js` (part F2.5: the counter ladder and quote history on a fabric's Negotiation tab, the desk's links, ladders and re-quote count, the pages `#meeting` and `#club`)
+- `web/pages/nego.css` (part F2.5: its look, and the meeting sheet on paper, A4)
 
-**Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`.
+**Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`, `GET /api/walkaway`, `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`, `POST /api/meeting/agreed`, `GET /api/quotes/history`, `GET /api/quotes/requote`, `GET /api/club`.
 
 **Tables:** none.
 
 **Depends on:** FE-Kit, FE-Shell, FE-Calculator (`calcJSON`), BE-NegoDesk.
 
-**Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Negotiation desk", "Plan purchases on"); check_server calculator_checks.
+**Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Negotiation desk", "Plan purchases on"), f25 ("F2.5 ..."); check_server calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, calculator, access; check_browser: 1, 2-calc
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, access; check_browser: 1, 2-calc, f25
 
 ### FE-Compare
 
@@ -373,7 +375,7 @@ time for a code) opened from anywhere.
 
 **Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d
 
 ### FE-FabLibrary
 
@@ -526,7 +528,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb
 
 ### BE-Calculator
 
@@ -562,7 +564,7 @@ before saving (what the file holds, each row new, update, repeat or error, with 
 
 **Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`; stage two "Part F2 stage two" in `checks/calculator_v2_checks.py`: iFactory's verify.js ported); check_browser 2-calc.
 
-**Check tags:** check_server: list, calculator, assistant; check_browser: 2-calc
+**Check tags:** check_server: list, calculator, quote_history, assistant; check_browser: 2-calc
 
 ### BE-NegoDesk
 
@@ -572,16 +574,21 @@ purchases (one row per fabric code and mill, with its history).
 
 **Files:**
 - `rules/desk.py`
+- `rules/walkaway.py` (part F2.5: the counter ladder, opening, aim and walk-away, of each fabric)
+- `rules/meeting.py` (part F2.5: the meeting sheet per mill, its download, and the agreed prices typed back)
+- `rules/quote_history.py` (part F2.5: every quote kept, and which to re-quote and why)
+- `rules/club.py` (part F2.5: fabrics of one Items group and mill to order together for a better band)
+- `rules/negotiate_routes.py` (part F2.5: their addresses and assistant tools; plugs in through `foundation/parts.py`)
 
-**Requests:** serves `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`.
+**Requests:** serves `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`, `GET /api/walkaway`, `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`, `POST /api/meeting/agreed`, `GET /api/quotes/history`, `GET /api/quotes/requote`, `GET /api/club`.
 
-**Tables:** DB-Calculator's (nego_desk, nego_desk_change, plan_purchase, plan_purchase_change).
+**Tables:** DB-Calculator's (nego_desk, nego_desk_change, plan_purchase, plan_purchase_change, quote_history); DB-RightCost's negotiation and negotiation_step (an agreed price typed back on a meeting sheet).
 
 **Depends on:** BE-Calculator, BE-RightCost (the tracker moved in once), DB-Calculator.
 
-**Checks:** check_server calculator_checks ("the Negotiation desk", "Agreed", "drafts"); check_browser 2-calc.
+**Checks:** check_server calculator_checks ("the Negotiation desk", "Agreed", "drafts"), negotiate_checks (parts walkaway, meeting, quote_history, club); check_browser 2-calc, f25.
 
-**Check tags:** check_server: calculator, assistant; check_browser: 2-calc
+**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, assistant; check_browser: 2-calc, f25
 
 ### BE-Pack
 
@@ -776,7 +783,7 @@ laptop.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
 
-**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, access, assistant
+**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, walkaway, meeting, quote_history, club, access, assistant
 
 ### BE-Platform
 
@@ -861,14 +868,16 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `db/025_card_pick90.sql`
 - `data_calculator.py` (their SQL)
 - `data_yarn_claim.py` (the reference indexes, their readings and the mills' break-ups: their SQL)
+- `db/060_quote_history.sql` (part F2.5: every quote kept, with the figures it was made on)
+- `data_quote_history.py` (its SQL)
 
-**Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change, yarn_index, yarn_index_reading, mill_breakup, calc_clear_backup.
+**Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change, yarn_index, yarn_index_reading, mill_breakup, calc_clear_backup, quote_history.
 
 **Depends on:** DB-Store, DB-RightCost (the fabric list's rows).
 
 **Checks:** check_server calculator_checks; layer and move parts.
 
-**Check tags:** check_server: list, calculator, move, layer; a change here runs every check
+**Check tags:** check_server: list, calculator, quote_history, move, layer; a change here runs every check
 
 ### DB-Rates
 
@@ -1032,6 +1041,8 @@ git history.)
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
 - `checks/home_money_browser.py` (check_browser.py's section "home_money", part Home money)
+- `checks/negotiate_checks.py` (check_server.py's parts "walkaway", "meeting", "quote_history" and "club", part F2.5)
+- `checks/negotiate_browser.py` (check_browser.py's section "f25", part F2.5)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
@@ -1102,6 +1113,8 @@ holds the same list).
 | `#rightcost`, its Mills and What-if tabs | Right cost > Mills, What-if | FE-Calculator |
 | `#uploads` | Right cost's uploads | FE-Calculator |
 | `#plan` | Purchases > Plan purchases | FE-NegoDesk |
+| `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-NegoDesk |
+| `#club`, `#club/<an Items group>` | Club orders | FE-NegoDesk |
 | `#suppliers` | Purchases > Supplier: the supplier list | FE-Suppliers |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
 | `#supplier/<a mill>` | a supplier's page | FE-Suppliers |
@@ -1163,6 +1176,7 @@ holds the same list).
 | `db/025_card_pick90.sql` | mill_rate_card.per_pick90 (DB-Calculator) |
 | `db/030_integrity.sql` | no table: rules (f0_...) and indexes on DB-Purchases', DB-Library's, DB-Rates', DB-Forecast's and DB-Users' tables (DB-Platform) |
 | `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
+| `db/060_quote_history.sql` | quote_history (DB-Calculator) |
 
 ## Changes from the proposal
 

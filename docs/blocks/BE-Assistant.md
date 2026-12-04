@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, seven tools (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+`walkaway_prices`, `meeting_sheet_mills`, `meeting_sheet`, `meeting_agreed_prices` (writes, as the meeting sheet's Save),
+`quote_history_of`, `quotes_to_requote`, `club_orders`, registered from mcp_server.py with one line; each pinned to its
+route. `GET /api/meeting/download` is not mirrored (a file: `meeting_sheet` gives the same rows). Checked: check_server's
+F2.5 parts and assistant.
+
 ## Blend yarn price tools (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 `mcp_blends.py`, registered from `mcp_server.py` with one line (`foundation.parts.tools(tool, ASSISTANT, "mcp_blends")`), so each tool goes

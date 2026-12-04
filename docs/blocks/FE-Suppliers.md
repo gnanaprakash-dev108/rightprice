@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the meeting sheet link (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+A supplier's page has a "Meeting sheet" button (to `#meeting/<mill>`) while the Calculator's parts are shown. Checked:
+check_browser f25.
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 The Suppliers tab moved to **Purchases > Supplier** (`#suppliers`, a page in RP_PAGES): the server's figures (no counting in
