@@ -10,6 +10,8 @@ Yarn forecast's lists in the shared table, held in the browser (`RP.kit.dataGrid
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+The first cold review of F3-B: Every yarn has two ids, forecast-yarns (trained, 9 columns) and forecast-yarns-untrained (6), as Budget's; Every series' columns are keyed by the method (gain-<model>), so a saved view survives a method added; months and days said in words sort in time order and figures said in words by their number (RP.kit.sortKey); a phone's cards leave off Number and any column hidden.
+
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Removing a mill's or price site's figure, turning a source on and changing a fibre's scope ask in the one confirm box (were native confirm()).

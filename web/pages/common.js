@@ -251,18 +251,42 @@ window.RP = (function () {
      table (RP.grid, web/pages/grid.js) held in the browser: sort by a heading, the search, Columns…, Export as shown (to the
      page's own address, opts.export: {url, method: "POST", name}), a phone's cards, the view kept (opts.id). The cells as
      dataTable says them; a row's click (opts.onRow) as dataTable's; opts.hide: the columns (by place) hidden at first. */
+  // a cell's sort value (the 1st review of F3-B): a day or a month said in words ("4 Dec 2026", "Jan 2026") or written
+  // as ISO, in time order; a figure said in words ("−3.2", "1,23,456", "+1.2 [−0.3, 2.1]", "12%") as its number; a
+  // dash as a blank; else its text (after the numbers, whichever way: RP.grid)
+  const MONTH_NO = Object.fromEntries(MON.map((m, i) => [m.toLowerCase(), i + 1]));
+  function sortKey(v) {
+    if (blank(v)) return null;
+    if (typeof v === "number") return Number.isFinite(v) ? v : null;
+    const t = String(v).trim();
+    if (!t || /^[—–-]$/.test(t)) return null;
+    let m = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?![\d])/.exec(t);
+    if (m) return +m[1] * 10000 + +m[2] * 100 + (+m[3] || 0);
+    m = /^(?:(\d{1,2})\s+)?([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$/.exec(t);
+    if (m && MONTH_NO[m[2].toLowerCase()]) return +m[3] * 10000 + MONTH_NO[m[2].toLowerCase()] * 100 + (+m[1] || 0);
+    m = /^([+\-\u2212]?)\s?(\d[\d,]*(?:\.\d+)?)(?=$|%|\s)/.exec(t);
+    if (m) { const n = Number(m[2].replace(/,/g, "")); if (Number.isFinite(n)) return m[1] && m[1] !== "+" ? -n : n; }
+    return t;
+  }
   function dataGrid(data, opts = {}) {
     const { columns, rows } = data;
     if (!rows.length) return h("p", { class: "empty" }, opts.empty || "No rows.");
     const numeric = columns.map((c, i) => rows.every(r => blank(r[i]) || typeof r[i] === "number"));
-    const cols = columns.map((c, i) => ({ id: "c" + i, head: c || "—", num: numeric[i], pin: i === 0, hidden: (opts.hide || []).includes(i) || null, wide: !numeric[i] && rows.some(r => typeof r[i] === "string" && r[i].length > 60),
+    // opts.ids: the columns' own ids (kept in a saved view), where their places can change (a method added); else c0, c1…
+    const ids = columns.map((c, i) => (opts.ids && opts.ids[i]) || "c" + i);
+    const cols = columns.map((c, i) => ({ id: ids[i], at: i, head: c || "—", num: numeric[i], pin: i === 0, hidden: (opts.hide || []).includes(i) || null, wide: !numeric[i] && rows.some(r => typeof r[i] === "string" && r[i].length > 60),
       value: r => blank(r[i]) ? null : typeof r[i] === "number" ? r[i] : /basis/i.test(c) ? plainBasis(r[i]) : cellText(c, r[i]),
+      sortBy: r => sortKey(r[i]),
       cell: r => /basis/i.test(c) && !blank(r[i]) ? basisTag(r[i]) : cellText(c, r[i]) }));
+    // a phone's card: the columns shown (Columns… and the ones hidden at first kept off it), in their order
+    const card = (r, shown) => {
+      const on = (shown || cols).filter(c => c.at > 0);
+      return { title: cellText(columns[0], r[0]), sub: on.map(c => c.num || blank(r[c.at]) ? null : `${columns[c.at]}: ${cellText(columns[c.at], r[c.at])}`).filter(Boolean).join(" · "),
+        figs: on.map(c => c.num ? [columns[c.at], cellText(columns[c.at], r[c.at])] : null).filter(Boolean) };
+    };
     const g = RP.grid({ id: opts.id, label: opts.label || "Table", unit: opts.unit, local: { rows: () => rows }, export: opts.export,
       search: opts.filter ? { placeholder: "Filter rows…", label: "Filter rows" } : null, onRow: opts.onRow, sort: opts.sort,
-      columns: cols, empty: () => "No row matches the filter.",
-      card: r => ({ title: cellText(columns[0], r[0]), sub: columns.slice(1).map((c, j) => numeric[j + 1] || blank(r[j + 1]) ? null : `${c}: ${cellText(c, r[j + 1])}`).filter(Boolean).join(" · "),
-        figs: columns.slice(1).map((c, j) => numeric[j + 1] ? [c, cellText(c, r[j + 1])] : null).filter(Boolean) }) });
+      columns: cols, empty: () => "No row matches the filter.", card });
     return g.node();
   }
 
@@ -441,5 +465,5 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, dataGrid, editTable, tableCard, tabbed, GROUP_COLOR, bandBar } };
+      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, tabbed, GROUP_COLOR, bandBar } };
 })();

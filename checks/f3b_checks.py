@@ -101,3 +101,16 @@ def run(c, check, server):
         shutil.rmtree(tmp, ignore_errors=True)
     check(f"{k} the downloads' folder: where it cannot be made (a file in its place), a private folder of the process's own is used instead",
           fine, f"{where}")
+    # the service worker counts only the big lists' answers as lists (the latest kept, the older dropped): its addresses
+    # are those of every RP.grid.server in the pages (the 1st review of F3-B: an answer with a limit is not a list)
+    import glob
+    import re
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sw = open(os.path.join(here, "web", "sw.js"), encoding="utf-8").read()
+    m = re.search(r"const LIST_PATHS = \[([^\]]*)\]", sw)
+    kept = set(re.findall(r'"([^"]+)"', m.group(1))) if m else set()
+    used = set()
+    for f in glob.glob(os.path.join(here, "web", "**", "*.js"), recursive=True):
+        used |= set(re.findall(r'RP\.grid\.server\("([^"?]+)', open(f, encoding="utf-8").read()))
+    check(f"{k} the service worker's list addresses (LIST_PATHS, web/sw.js) are every big list's (RP.grid.server in the pages), and no other",
+          bool(used) and kept == used, f"{sorted(kept)} vs {sorted(used)}")

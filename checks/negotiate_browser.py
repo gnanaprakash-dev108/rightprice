@@ -134,10 +134,12 @@ def run(data, check, cb):
             check("F2.5 meeting: the supplier page links to the mill's meeting sheet", not page.errors, str(page.errors[:3]))
             go(page, "meeting", ".ng-mills")
             mtxt = page.inner_text(".ng-mills")
+            # part F3-B: a row each (RP.grid), the mill's own exactly once
+            mrow = page.locator(".ng-mills tbody tr").filter(has=page.locator("a.ng-mill b", has_text=re.compile("^" + re.escape(MILL_A) + "$")))
             check("F2.5 meeting: Meeting sheets lists each mill with its fabrics, and the quotes to re-quote with their reason in words",
-                  MILL_A in mtxt and "3 fabrics" in page.locator(".ng-mills tr, .ng-mills .rpg-card", has_text=MILL_A).first.inner_text()          # part F3-B: a row (or card) each
-                  and f"Quotes to re-quote ({_in(req['count'], 0)})" in page.inner_text(".main") and not page.errors, mtxt[:200])
-            page.locator(".ng-mill", has_text=MILL_A).first.click()
+                  MILL_A in mtxt and mrow.count() == 1 and "3 fabrics" in mrow.inner_text()
+                  and f"Quotes to re-quote ({_in(req['count'], 0)})" in page.inner_text(".main") and not page.errors, f"{mrow.count()} {mtxt[:200]}")
+            mrow.locator("a.ng-mill").click()
             page.wait_for_selector(".ng-fab")
             codes = [page.locator(".ng-fab .ng-code").nth(i).inner_text() for i in range(page.locator(".ng-fab").count())]
             tots = page.text_content(".ng-tots")

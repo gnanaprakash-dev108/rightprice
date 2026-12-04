@@ -52,7 +52,11 @@ self.addEventListener("activate", event => {
 
 const MAX_LISTS = 40;
 const offsetOf = url => Number(url.searchParams.get("offset") || 0);
-const isList = url => url.searchParams.has("limit") || url.searchParams.has("offset");
+// the big lists' addresses (RP.grid.server in web/purchases.js, web/library.js, web/pages/rightcost-suppliers.js; a check
+// keeps this in step): only their answers count as lists, kept the latest MAX_LISTS (another answer with a limit, the
+// change record's say, is kept as any other)
+const LIST_PATHS = ["/api/groups", "/api/purchases/lines", "/api/suppliers", "/api/fab-library/search"];
+const isList = url => LIST_PATHS.includes(url.pathname);
 
 const keepable = res => res && res.ok && res.status === 200 && res.type === "basic" && !res.redirected
   && !/no-store/i.test(res.headers.get("Cache-Control") || "");

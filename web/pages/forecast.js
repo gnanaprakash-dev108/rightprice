@@ -138,7 +138,7 @@
       { id: "forecast-yarns", label: "Every yarn", unit: ["yarn", "yarns"], export: exp("Every yarn"), filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } })
       : dataGrid({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Today Rs/kg", "Months ahead"],
       rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", y.today, "No forecast yet"]) },
-      { id: "forecast-yarns", label: "Every yarn", unit: ["yarn", "yarns"], export: exp("Every yarn"), filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } });
+      { id: "forecast-yarns-untrained", label: "Every yarn", unit: ["yarn", "yarns"], export: exp("Every yarn"), filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } });
     fill(body, h("div", { class: "card" }, h("div", { class: "field", style: "max-width:360px" }, h("label", { for: "yf-yarn" }, "Yarn"), pick)), detail,
       h("div", { class: "card" }, h("h2", {}, "Every yarn of the yarn master"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a row to see it above."), all));
     return show();
@@ -240,7 +240,7 @@
       h("div", { class: "card" }, h("h2", {}, "Every series: each method against “price stays as today”"),
         dataGrid({ columns: ["Series", "Unit", "Through", "Origins", "Typical error of “price stays as today”, %", ...Object.values(models).map(m => m + ": gain [95%]"), "Used"],
           rows: r.series.map(s => [s.label, s.unit, s.last, s.models.naive.origins, s.models.naive.mape, ...Object.keys(models).map(k => s.models[k].gain === null ? "" : `${sgn(s.models[k].gain)} [${sgn(s.models[k].ci[0])}, ${sgn(s.models[k].ci[1])}]`), s.chosen === "naive" ? "Price stays as today" : s.chosen_label]) },
-          { id: "forecast-series", label: "Every series", unit: ["series", "series"], export: exp("Every series"), filter: true })));
+          { id: "forecast-series", ids: ["series", "unit", "through", "origins", "naive-error", ...Object.keys(models).map(k => "gain-" + k), "used"], label: "Every series", unit: ["series", "series"], export: exp("Every series"), filter: true })));
   }
 
   // ------------------------------------------------------------------ Settings

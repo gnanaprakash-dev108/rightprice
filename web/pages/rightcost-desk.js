@@ -73,7 +73,7 @@ function deskGrid() {
     classes: { table: "rc desk-table", scroll: "calc-grid", cards: "crows" },
     search: { placeholder: "Search Items group, mill, code, remarks", label: "Search the Negotiation desk" },
     filters: [
-      { id: "status", label: "Status", options: [["Open", "Open"], ["Negotiation completed", "Negotiation completed"], ["Agreed", "Agreed"]] },
+      { id: "status", label: "Status", options: [["Open", "Open"], ["Negotiation completed", "Negotiation completed"], ["Agreed", "Agreed"]], test: (r, v) => r.status === v },          // the status itself, not "Agreed at Rs …" shown
       { id: "step", label: "Step", options: () => ((DESK.data && DESK.data.steps) || []).map(x => [x, x]) },
       { id: "mill", label: "Mill", options: g_ => [...new Set(g_.all.map(r => r.mill))].sort().map(x => [x, x]) },
       { id: "above", label: "Against the range", options: [["above", "Above the range"], ["not", "Not above"]], test: (r, v) => deskAbove(r) === (v === "above") }],

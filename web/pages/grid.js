@@ -18,8 +18,9 @@
      columns   [{ id, head (as shown, and the download's heading), num (a figure: right-aligned, largest first at the first
                click), pin (the first column, kept in view sideways), hidden (not shown at first), sort: false (not
                sortable), cell: row => text or node, value: row => its plain value (a number, a text or null: the
-               sort, the search and the export; default the row's own field, else the cell's text), can: () => whether
-               this person sees it, export: false (a column of buttons: not in a download) }]
+               sort, the search and the export; default the row's own field, else the cell's text), sortBy: row => the
+               value a local list sorts by instead (a month as a number in time order), can: () => whether this person
+               sees it, export: false (a column of buttons: not in a download) }]
      source    { load: async query => ({ rows, total, data }) }: query is { q, sort, dir, offset, limit, filters }.
                The big lists: RP.grid.server(url, { rows: "groups", params: () => ({...}) }) asks url with the query.
      local     (instead of source; part F3-B, the small lists) { rows: () => the rows (or a promise of them), match:
@@ -29,14 +30,16 @@
                g.reload() reads the rows again (the page's answer changed), in place
      export    (a local list) { url, method: "POST", name }: the list's own page's download address, which writes what the
                table shows (POST {shown: {fmt, name, heads, rows}}: rules/table_tool.py shown_file)
-     card      row => { title, sub, figs: [[label, value]...], foot } (or the page's own card, a node): a phone's card
+     card      (row, columns shown) => { title, sub, figs: [[label, value]...], foot } (or the page's own card, a node): a
+               phone's card
      classes   { table, scroll, cards, card }: the page's own classes beside the table tool's (its look, its checks)
                (a column may add thClass and tdClass)
      sort      { id, dir }: the first sort
      search    { placeholder, label } (null: no search box)
      filters   [{ id, label, options: [[value, words]...] (or g => them, a local list's from its rows), test: (row,
-               value) => whether it stays (a local list; default: the column of the same id's value is the value) }]:
-               drop-downs in the toolbar, kept in the view
+               value) => whether it stays (a local list; default: the row's own field of the same id is the value, else
+               that column's value) }]: drop-downs in the toolbar, kept in the view; a kept value the drop-down no
+               longer offers is dropped when a local list's rows are read
      onRow     row => what a click (or Enter) on a row does; rowClass: row => the row's own class
      unit      ["mill", "mills"]: the count's word (default row, rows); a local list filtered says "3 of 12 mills"
      extra     g => node: the page's own controls under the toolbar (Purchase lines' filters)
@@ -216,21 +219,38 @@
       for (const [id, v] of Object.entries(view.filters)) {
         const f = (o.filters || []).find(x => x.id === id), c = all.find(x => x.id === id);
         if (!f) continue;
-        out = out.filter(r => f.test ? f.test(r, v) : c ? String(valueOf(r, c) ?? "") === v : String(r[id] ?? "") === v);
+        // a filter's value is the row's own field (the drop-down's values are), not the words a column shows for it
+        // ("Agreed" against "Agreed at Rs 41.50": the 1st review of F3-B); a field the row has not: the column's value
+        out = out.filter(r => f.test ? f.test(r, v) : r[id] !== undefined && r[id] !== null ? String(r[id]) === v : c ? String(valueOf(r, c) ?? "") === v : false);
       }
       const q = g.q.toLowerCase().split(/\s+/).filter(Boolean);
       if (q.length) out = out.filter(r => o.local.match ? o.local.match(r, g.q) : (t => q.every(w => t.includes(w)))(textOf(r)));
       const c = all.find(x => x.id === view.sort.id && x.sort !== false);
       if (c) {
-        const sign = view.sort.dir === "asc" ? 1 : -1, keyed = out.map((r, i) => [valueOf(r, c), i, r]);
+        // c.sortBy: a sort value of its own (a month in time order, a number said in words); a blank last, then words
+        // after the numbers, whichever way
+        const by = r => { if (!c.sortBy) return valueOf(r, c); try { const v = c.sortBy(r); return v === undefined || v === "" || (typeof v === "number" && !Number.isFinite(v)) ? null : v; } catch (e) { return null; } };
+        const sign = view.sort.dir === "asc" ? 1 : -1, keyed = out.map((r, i) => [by(r), i, r]);
         keyed.sort((a, b) => {
           if (a[0] === null || b[0] === null) return a[0] === b[0] ? a[1] - b[1] : a[0] === null ? 1 : -1;
+          if ((typeof a[0] === "number") !== (typeof b[0] === "number")) return typeof a[0] === "number" ? -1 : 1;
           const d = typeof a[0] === "number" && typeof b[0] === "number" ? a[0] - b[0] : String(a[0]).localeCompare(String(b[0]), "en", { numeric: true, sensitivity: "base" });
           return d ? d * sign : a[1] - b[1];
         });
         out = keyed.map(x => x[2]);
       }
       return out;
+    }
+    // a filter's value kept in the view that its drop-down no longer offers (a mill gone from the rows): dropped, so no
+    // filter works unseen behind "Mill: all" (the 1st review of F3-B)
+    function prune() {
+      let gone = false;
+      for (const f of o.filters || []) {
+        if (!(f.id in view.filters) || !f.options) continue;
+        let opts; try { opts = optionsOf(f); } catch (e) { continue; }
+        if (!opts.some(x => String(x[0]) === view.filters[f.id])) { delete view.filters[f.id]; gone = true; }
+      }
+      if (gone) keep();
     }
     const reshape = () => { g.rows = shape(g.all); g.total = g.rows.length; g.seq++; paint(); };
     async function loadLocal() {
@@ -239,7 +259,7 @@
       try {
         let rows = o.local.rows();
         if (rows && typeof rows.then === "function") { g.loading = true; if (!g.loaded) paint(); rows = await rows; if (my !== g.seq) return; }
-        g.all = Array.isArray(rows) ? rows : []; g.rows = shape(g.all); g.total = g.rows.length; g.loaded = true; g.loading = false;
+        g.all = Array.isArray(rows) ? rows : []; prune(); g.rows = shape(g.all); g.total = g.rows.length; g.loaded = true; g.loading = false;
         paint();
       } catch (e) {
         if (my !== g.seq) return;
@@ -421,7 +441,7 @@
     }
     function cardsOf(rows) {
       return rows.map(r => {
-        const c = o.card(r) || {};
+        const c = o.card(r, shownCols()) || {};
         if (c instanceof Node) { c.classList.add("rpg-card"); c.setAttribute("role", "listitem"); return clickable(c, r); }
         return clickable(h("div", { class: "card rpg-card" + (k.card ? " " + k.card : "") + (o.rowClass && o.rowClass(r) ? " " + o.rowClass(r) : ""), role: "listitem" }, h("div", { class: "rpg-ct" }, c.title || ""), c.sub ? h("div", { class: "rpg-cs" }, c.sub) : null,
           (c.figs || []).length ? h("div", { class: "rpg-cf" }, c.figs.filter(Boolean).map(([l, v]) => h("span", { class: "mv" }, h("small", {}, l), h("b", {}, v === null || v === undefined || v === "" ? "—" : v)))) : null,

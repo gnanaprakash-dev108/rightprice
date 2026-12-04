@@ -284,6 +284,128 @@ def one_small(page, app, lst, look, phone, check):
     page.evaluate("k => localStorage.removeItem(k)", f"rp-grid:{gid}:v1")
 
 
+# ---------------------------------------------------------------- the first review of F3-B
+def review_b1(page, app, look, phone, check):
+    """A filter's value against the row's own field (Status: Agreed keeps a row agreed at a price, shown as "Agreed at
+    Rs …"); a saved filter value its drop-down no longer offers dropped (not filtering unseen behind "all"); a month column
+    in time order and a figure said in words by its number; a phone's card without the columns hidden."""
+    errors0 = len(page.errors)
+    # ---- 1. Status: Agreed. The desk's answer as the page reads it, one made-up mill's row agreed at a price (nothing saved)
+    real = app.api("/api/desk")
+    mine = [r for r in real["rows"] if r["mill"] == MILL_A]
+    agreed_id = mine[0]["id"]
+
+    def desk_answer(route):
+        d = json.loads(json.dumps(real))
+        for r in d["rows"]:
+            if r["id"] == agreed_id:
+                r.update(status="Agreed", agreed_price=250.5)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
+    page.route(re.compile(r".*/api/desk(\?.*)?$"), desk_answer)
+    page.goto(f"{app.base}/?at={time.time()}#dashboard")
+    page.evaluate("() => { for (const k of Object.keys(localStorage)) if (k.startsWith('rp-grid:')) localStorage.removeItem(k); }")
+
+    def desk():
+        page.goto(f"{app.base}/?at={time.time()}#rightcost")
+        page.wait_for_selector(".main .tabs", timeout=60000)
+        page.click(".main .tabs .tab:has-text('Negotiation desk')")
+        drawn(page, "desk", phone)
+
+    def pick(fid, v):
+        if phone:
+            sheet(page, "desk")
+            page.select_option(f".bsheet .rpg-sheet select[data-filter='{fid}']", v)
+            page.wait_for_timeout(200)
+            close_sheet(page)
+        else:
+            page.select_option(f".rpg[data-grid='desk'] .rpg-bar select[data-filter='{fid}']", v)
+        page.wait_for_timeout(400)
+    desk()
+    pick("status", "Agreed")
+    rows_at = ".rpg[data-grid='desk'] " + (".rpg-card" if phone else "table.rpg-t tbody tr")
+    n = page.locator(rows_at).count()
+    shown = " ".join(page.evaluate("s => [...document.querySelectorAll(s)].map(r => r.textContent)", rows_at))
+    want = sum(r["status"] == "Agreed" for r in real["rows"]) + (mine[0]["status"] != "Agreed")
+    check(f"F3-B review ({look}): the desk's Status: Agreed keeps a row agreed at a price (shown as \"Agreed at Rs …\"), filtered by its status itself",
+          n == want >= 1 and MILL_A in shown and "250.50" in shown and len(page.errors) == errors0, f"{n} vs {want} {shown[:160]!r} {page.errors[errors0:][:3]}")
+    page.unroute(re.compile(r".*/api/desk(\?.*)?$"))
+
+    # ---- 3. a saved filter value no longer offered: dropped (every row, the drop-down at all, the view kept without it)
+    page.evaluate("k => localStorage.setItem(k, JSON.stringify({ v: 1, filters: { mill: 'MU Gone Mill', status: 'Open' } }))", "rp-grid:desk:v1")
+    desk()
+    opens = sum(r["status"] == "Open" for r in real["rows"])
+    n = page.evaluate(ROWS, ["desk", phone])
+    if phone:
+        sheet(page, "desk")
+    at = ".bsheet .rpg-sheet" if phone else ".rpg[data-grid='desk'] .rpg-bar"
+    sel = page.evaluate("s => [...document.querySelectorAll(s + ' select[data-filter]')].map(x => [x.dataset.filter, x.value])", at)
+    if phone:
+        close_sheet(page)
+    kept = json.loads(page.evaluate("k => localStorage.getItem(k)", "rp-grid:desk:v1") or "{}")
+    check(f"F3-B review ({look}): a saved filter value its drop-down no longer offers (a mill gone) is dropped, not filtering unseen behind \"Mill: all\"; "
+          "one still offered (Status: Open) kept",
+          n == opens and dict(sel).get("mill") == "" and dict(sel).get("status") == "Open" and kept.get("filters") == {"status": "Open"} and len(page.errors) == errors0,
+          f"{n} vs {opens} {sel} {kept} {page.errors[errors0:][:3]}")
+    page.evaluate("k => localStorage.removeItem(k)", "rp-grid:desk:v1")
+
+    # ---- 2. a month column in time order (Our mills' prices, Month: "Sep 2026" before "Oct 2026", not as text)
+    page.goto(f"{app.base}/?at={time.time()}#forecast/mills")
+    drawn(page, "forecast-mill-prices", phone)
+    if phone:
+        sheet(page, "forecast-mill-prices")
+        page.select_option(".bsheet .rpg-sheet select[aria-label='Sort by']", "c1")
+        page.wait_for_timeout(200)
+        page.click(".bsheet .rpg-sheet button:has-text('Ascending')")
+        page.wait_for_timeout(200)
+        page.click(".bsheet .rpg-sheet button:has-text('Table')")
+        close_sheet(page)
+    else:
+        head = ".rpg[data-grid='forecast-mill-prices'] table.rpg-t thead th[data-col='c1']"
+        page.click(head + " .rpg-sh")
+        page.wait_for_timeout(200)
+        if page.get_attribute(head, "aria-sort") != "ascending":
+            page.click(head + " .rpg-sh")
+    page.wait_for_timeout(300)
+    months = page.evaluate(CELLS, ["forecast-mill-prices", "c1"])
+    mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    at_ = [int(m.split()[1]) * 100 + mon.index(m.split()[0]) + 1 for m in months if re.fullmatch(r"[A-Z][a-z]{2} \d{4}", m)]
+    check(f"F3-B review ({look}): Our mills' prices sorted by Month ascending is in time order (Sep 2026 before Oct 2026), not as text",
+          len(at_) == len(months) >= 2 and at_ == sorted(at_) and "Sep 2026" in months and "Oct 2026" in months and len(page.errors) == errors0,
+          f"{months[:12]} {page.errors[errors0:][:3]}")
+
+    # ---- 4. a phone's cards: the columns hidden at first (Number) and those hidden under Columns… left off
+    if phone:
+        page.evaluate("k => localStorage.setItem(k, JSON.stringify({ v: 1, hidden: ['c2'], mode: 'cards' }))", "rp-grid:forecast-mill-prices:v1")
+        page.goto(f"{app.base}/?at={time.time()}#forecast/mills")
+        drawn(page, "forecast-mill-prices", phone)
+        smalls = page.evaluate("""() => [...document.querySelectorAll('.rpg[data-grid="forecast-mill-prices"] .rpg-card')].map(c => [...c.querySelectorAll('small')].map(s => s.textContent).join('|') + '#' + c.textContent)""")
+        page.evaluate("k => localStorage.removeItem(k)", "rp-grid:forecast-mill-prices:v1")
+        page.goto(f"{app.base}/?at={time.time()}#forecast/mills")
+        drawn(page, "forecast-mill-prices", phone)
+        dflt = page.evaluate("""() => [...document.querySelectorAll('.rpg[data-grid="forecast-mill-prices"] .rpg-card')].map(c => [...c.querySelectorAll('small')].map(s => s.textContent).join('|'))""")
+        check("F3-B review (iPhone 13): a list's cards leave off the columns hidden: Number (hidden at first) on none, and Rs/kg once hidden under Columns…",
+              bool(smalls) and bool(dflt) and all("Number" not in x.split("#")[0] and "Rs/kg" not in x.split("#")[0] for x in smalls) and all("Number" not in x and "Rs/kg" in x for x in dflt)
+              and len(page.errors) == errors0, f"{smalls[:2]} {dflt[:2]} {page.errors[errors0:][:3]}")
+    else:
+        # a figure said in words sorts by its number (U+2212, Indian grouping), a month or a day in time order, a dash and words last
+        got = page.evaluate("""() => {
+            const box = document.createElement('div'); document.querySelector('.main').append(box);
+            box.append(RP.kit.dataGrid({ columns: ['Name', 'When', 'Change'], rows: [['a', 'Mar 2026', '1'], ['b', '4 Dec 2025', '−3.2'], ['c', 'Jan 2026', '1,23,456.5'],
+                ['d', '—', 'not clear'], ['e', '2026-02-01', '+0.5 [−1.0, 2.0]'], ['f', 'Jan 2025', '']] }, { id: 'f3b-probe', label: 'Probe' }));
+            const g = box.querySelector('.rpg'), col = c => [...g.querySelectorAll(`tbody td[data-col="${c}"]`)].map(t => t.textContent.trim());
+            const click = c => g.querySelector(`thead th[data-col="${c}"] .rpg-sh`).click();
+            const out = {};
+            click('c2'); if (g.querySelector('th[data-col="c2"]').getAttribute('aria-sort') !== 'ascending') click('c2'); out.up = col('c2');
+            click('c2'); out.down = col('c2');
+            click('c1'); if (g.querySelector('th[data-col="c1"]').getAttribute('aria-sort') !== 'ascending') click('c1'); out.when = col('c1');
+            box.remove(); localStorage.removeItem('rp-grid:f3b-probe:v1'); return out; }""")
+        check("F3-B review (1366 px): a list's figures said in words sort by their number (−3.2 below 1, 1,23,456.5 highest, a sign and a range read), words "
+              "and blanks last either way; months and days said in words in time order",
+              got["up"] == ["−3.2", "+0.5 [−1.0, 2.0]", "1", "1,23,456.5", "not clear", ""] and got["down"] == ["1,23,456.5", "1", "+0.5 [−1.0, 2.0]", "−3.2", "not clear", ""]
+              and got["when"] == ["Jan 2025", "4 Dec 2025", "Jan 2026", "1 Feb 2026", "Mar 2026", "—"] and len(page.errors) == errors0, f"{got} {page.errors[errors0:][:3]}")
+    page.goto(f"{app.base}/?at={time.time()}#dashboard")
+
+
 # ---------------------------------------------------------------- the fourth review's findings, on Purchase lines (a server list)
 def lines_page(page, app, phone):
     page.goto(f"{app.base}/?at={time.time()}#purchase-lines/all")
@@ -445,6 +567,7 @@ def run(data, check, cb):
                 page.on("request", lambda r: page.asked.append(r.url))
                 for lst in small:
                     one_small(page, app, lst, look, phone, check)
+                review_b1(page, app, look, phone, check)
                 review4(page, app, look, phone, check)
                 ctx.close()
             worker(browser, app, INIT, check)

@@ -8,6 +8,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 The service worker (the fourth review of F3-A): a list's further page (offset above 0) goes to the network only: never kept, never answered from a kept copy (an older page added under fresh rows would repeat or skip rows); of a list's first pages only the latest 40 are kept. Checked: check_browser section f3b (offline: the further page fails, the first page answers from the copy, marked).
 
+The first cold review of F3-B: the service worker counts as lists only the big lists' answers (LIST_PATHS: /api/groups, /api/purchases/lines, /api/suppliers, /api/fab-library/search, the addresses of every RP.grid.server; check_server part f3b keeps them in step), so another answer with a limit (the change record's) is kept as any other and not trimmed with them; a further page (offset above 0) is still the network's alone.
+
 ## Part F2.5, two new pages (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 `web/access.js` (PAGE_NEEDS: `meeting` and `club` need page:rightcost) and `web/pages/blocks.js` (both drawn by
