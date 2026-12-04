@@ -95,7 +95,7 @@ def tables(name):
     part: seconds), read from the file without running it."""
     with open(os.path.join(HERE, name), encoding="utf8") as f:
         tree = ast.parse(f.read())
-    out = {"CHECK_TAGS": {}, "CHECK_NEEDS": {}, "SECTIONS": {}, "PARTS": ()}
+    out = {"CHECK_TAGS": {}, "CHECK_NEEDS": {}, "SECTIONS": {}, "PARTS": (), "SHARDS": ()}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and getattr(node.targets[0], "id", None) in out:
             out[node.targets[0].id] = ast.literal_eval(node.value)
@@ -214,9 +214,10 @@ def plan(files, event="pull_request", labels=()):
         elif len([n for n in names if n != "DOCS"]) > MOST_BLOCKS:
             why = f"it touches {len(names)} blocks (more than {MOST_BLOCKS})"
     full_server = [{"parts": "suite", "engine": True}, {"parts": "assistant"}, {"parts": "access,move,layer"}]
-    if why:
+    if why:         # every browser section, in check_browser.py's fixed shards (six since 4 Dec 2026)
+        n = len(tables("check_browser.py")["SHARDS"]) or 3
         return {"mode": "full", "why": why, "blocks": "", "changed": names, "server": full_server,
-                "shards": ["1/3", "2/3", "3/3"], "screens": False, "parts": {}}
+                "shards": [f"{i}/{n}" for i in range(1, n + 1)], "screens": False, "parts": {}}
     chosen = {n for n in names if n != "DOCS"} or {SMOKE}
     s, b = tables("check_server.py"), tables("check_browser.py")
     srv = run_parts(s["CHECK_TAGS"], s["CHECK_NEEDS"], chosen)
@@ -264,6 +265,18 @@ def tag_problems(mapped):
                     problems.append(f"{f}: CHECK_NEEDS names {x}, which is not in its CHECK_TAGS")
         if f == "check_browser.py" and set(t["SECTIONS"]) | {"setup"} != set(t["CHECK_TAGS"]):
             problems.append(f"{f}: SECTIONS (and setup) and CHECK_TAGS name different sections: {sorted((set(t['SECTIONS']) | {'setup'}) ^ set(t['CHECK_TAGS']))}")
+        if f == "check_browser.py":         # GitHub's full run: the shards together run every section exactly once
+            seen = [x for sh in t["SHARDS"] for x in sh]
+            if not t["SHARDS"]:
+                problems.append(f"{f} has no SHARDS table")
+            for x in sorted(set(seen)):
+                if seen.count(x) > 1:
+                    problems.append(f"{f}: SHARDS has the section {x} in {seen.count(x)} shards (each runs once)")
+                if x not in t["SECTIONS"]:
+                    problems.append(f"{f}: SHARDS names {x}, which is not in SECTIONS")
+            for x in t["SECTIONS"]:
+                if x not in seen:
+                    problems.append(f"{f}: the section {x} is in no shard of SHARDS (GitHub's full run would skip it)")
         with open(os.path.join(HERE, f), encoding="utf8") as fh:
             used = set(re.findall(r"""TAGS\.unit\(["']([^"']+)["']\)|run_section\(["']([^"']+)["']\)""", fh.read()))
         used = {a or b for a, b in used} | set(t["PARTS"])          # check_server.py's parts are set by name from PARTS

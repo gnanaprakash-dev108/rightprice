@@ -94,7 +94,7 @@ Each must print `ALL OK`. Run as above, each runs everything. One part at a time
 
 ```
 RIGHTPRICE_CHECK_PARTS=suite python check_server.py               # parts: suite, access, assistant, move, layer
-RIGHTPRICE_CHECK_SHARD=1/3 python check_browser.py                # the first of three shares of the browser checks (2/3, 3/3)
+RIGHTPRICE_CHECK_SHARD=1/6 python check_browser.py                # the first of GitHub's six browser shards (2/6 ... 6/6)
 ```
 
 One block or the smoke test only (named blocks, step 2): every check of `check_server.py` and `check_browser.py` is
@@ -120,8 +120,10 @@ On GitHub (`.github/workflows/checks.yml`), each with a throwaway PostgreSQL 16:
   between two runs of the same code). About 5 minutes for most FE- blocks, 8 for BE-RightCost.
 - **Everything else runs everything, as before** (about 16 minutes): a DB- block, CHECKS, DEPLOY (`requirements.txt`),
   DATA, TOOLS, `docs/BLOCKS.md` itself, a file in no block, more than six blocks, the label `full-checks` on the pull
-  request, every push to main, the nightly run (02:11 in India) and a run by hand. A full run is six jobs: the server in
-  three (`suite` with the engine, the map and the scripts; `assistant`; `access,move,layer`) and the browser in three shards.
+  request, every push to main, the nightly run (02:11 in India) and a run by hand. A full run is nine jobs: the server in
+  three (`suite` with the engine, the map and the scripts; `assistant`; `access,move,layer`) and the browser in six shards
+  (`SHARDS` in check_browser.py, since 4 Dec 2026; the longest about 6 min of checks, so the server's `suite` is now the
+  longest job).
 
 A short job, **lint**, runs on every run (part F0): `ruff check .` (pyflakes level only: names never defined, imports and
 variables never used; `ruff.toml`; never style), `node --check` on every front-end script, the golden costing set

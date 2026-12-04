@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The build header (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed, PR 67; the faster deploy)
+
+`server.py` reads the file `BUILD` beside it once at start (the deploy writes the commit's id there; only letters, digits,
+`.`, `-` and `_`, at most 64; anything else, or no file, gives no header). A new outermost layer, `BuildHeader`, adds
+`X-RightPrice-Build: <id>` to every answer, the token-free 401 of `/mcp/health` and the 503 of a missing database
+included. The deploy's last step waits for its own commit's id there, so the old instance cannot pass for the new one
+(docs/AZURE_DEPLOY.md, "How a deploy works"). Nothing else changes; a laptop has no `BUILD` and sends no header. Checked:
+check_server's smoke test "Deploy: with a BUILD file every answer says X-RightPrice-Build ..." (OK here).
+
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 The small lists' downloads as shown (part F3-B), one per page and with that page's permission: `POST /api/lists/rightcost/download` (page:rightcost), `POST /api/lists/uploads/download` (page:list), `POST /api/lists/forecast/download` (page:forecast); each writes what the page sends (shown_file: the formula guard, at most 200,000 rows, the body at most 24 MB), the file named in plain words; nothing leaves that the page did not show. In PAGE_USES of those pages; NOT_MIRRORED (files for the screen). And the fourth review: write() takes over mkstemp's descriptor at once, opens the workbook inside its try, and removing the file never hides what went wrong; the downloads' folder settled under a lock, any failure making it (not only one already there) giving a private folder instead. Checked: check_server part f3b.

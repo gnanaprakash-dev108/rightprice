@@ -1,6 +1,23 @@
+# Deploys main to the Azure web app "rightprice" (Linux, Python 3.11) on every push to main, and by hand.
 # Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
-# More GitHub Actions for Azure: https://github.com/Azure/actions
-# More info on Python, GitHub Actions, and Azure App Service: https://aka.ms/python-webapps-actions
+#
+# Faster deploy (GP, 4 Dec 2026; docs/AZURE_DEPLOY.md, "How a deploy works"). GitHub installs requirements.txt into a
+# virtual environment, antenv/, inside the App Service's own Python 3.11 image, compiles it, packs it as one archive
+# (antenv.tar.gz, which startup.sh unpacks to the machine's own disk), checks that the app starts from the zip, and ships
+# the zip. Azure then only unpacks it and restarts: no pip on Azure (it took 5-10 minutes and once gave up with
+# ResolutionTooDeep, leaving the old code live). That needs the app setting SCM_DO_BUILD_DURING_DEPLOYMENT false. The
+# setting decides, nothing else:
+#   - false (or not set): the zip with antenv.tar.gz, deployed with "clean" (Azure's earlier build output is removed, so it
+#     cannot start the old code);
+#   - true (as set up on 24 Nov 2026): as before, the code without antenv.tar.gz, and Azure installs the packages;
+#   - it cannot be read: nothing is deployed, the run is red.
+# Every zip carries the file BUILD (this commit's id); the app sends it as X-RightPrice-Build on every answer, and the
+# check after the deploy waits for it, so the old instance cannot pass for the new one.
+# A run by hand (Actions > this workflow > Run workflow) can change the setting first: "no" sets it false, "yes" true.
+# If the image cannot be pulled, pip fails, or the app does not start from the zip, the run fails before anything is
+# deployed. After the deploy the site must answer /mcp/health from the new build within about 10 minutes, or the run is red.
+# Before reverting this file to the earlier workflow, set SCM_DO_BUILD_DURING_DEPLOYMENT back to true (run this one by
+# hand with "yes", or in the portal): the earlier workflow ships the code without packages and relies on Azure's build.
 
 name: Build and deploy Python app to Azure Web App - rightprice
 
@@ -9,57 +26,112 @@ on:
     branches:
       - 'main'
   workflow_dispatch:
+    inputs:
+      build_on_azure:
+        description: "Who installs the packages (sets the app setting SCM_DO_BUILD_DURING_DEPLOYMENT first)"
+        type: choice
+        default: "as set"
+        options:
+          - "as set"
+          - "no: GitHub builds them (fast)"
+          - "yes: Azure builds them (as before 4 Dec 2026)"
+
+# one deploy at a time; a newer push waits for the one running
+concurrency:
+  group: deploy-rightprice
+  cancel-in-progress: false
+
+env:
+  APP_NAME: rightprice
+  RESOURCE_GROUP: rightprice-rg
+  # the App Service's own Python 3.11 image (Debian bookworm, Python 3.11.18 on 26 Nov 2026): packages built in it run on
+  # the web app. Newer tags: https://mcr.microsoft.com/v2/appsvc/python/tags/list (3.11_...). Keep 3.11 while the web
+  # app's stack is PYTHON|3.11 (checked below before a deploy with antenv).
+  BUILD_IMAGE: mcr.microsoft.com/appsvc/python:3.11_20261126.1.tuxprod
 
 jobs:
-  build:
+  build-and-deploy:
+    # one job, so the 200 MB zip never goes through GitHub's artifact storage
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     permissions:
-      contents: read #This is required for actions/checkout
+      id-token: write   # azure/login (OpenID Connect)
+      contents: read    # actions/checkout
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python version
-        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          persist-credentials: false    # the build image mounts the checkout: no token left in .git/config
 
-      # 🛠️ Local Build Section (Optional)
-      # The following section in your workflow is designed to catch build issues early on the client side, before deployment. This can be helpful for debugging and validation. However, if this step significantly increases deployment time and early detection is not critical for your workflow, you may remove this section to streamline the deployment process.
-      - name: Create and Start virtual environment and Install dependencies
+      - name: Install the packages into antenv, in the App Service's Python image (pip failing stops the run)
         run: |
-          python -m venv antenv
-          source antenv/bin/activate
-          pip install -r requirements.txt
-                
-      # By default, when you enable GitHub CI/CD integration through the Azure portal, the platform automatically sets the SCM_DO_BUILD_DURING_DEPLOYMENT application setting to true. This triggers the use of Oryx, a build engine that handles application compilation and dependency installation (e.g., pip install) directly on the platform during deployment. Hence, we exclude the antenv virtual environment directory from the deployment artifact to reduce the payload size. 
-      - name: Upload artifact for deployment jobs
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-app
-          path: |
-            .
-            !antenv/
+          echo "$GITHUB_SHA" > BUILD      # which build this is: the app names it in a header (X-RightPrice-Build)
+          docker pull --quiet "$BUILD_IMAGE"
+          # no environment passed in: nothing pip runs sees the job's tokens
+          docker run --rm -v "$PWD:/src" -w /src --entrypoint bash "$BUILD_IMAGE" -c '
+            set -euo pipefail
+            python --version
+            python -c "import sys; sys.exit(sys.version_info[:2] != (3, 11))" || { echo "The image is not Python 3.11"; exit 1; }
+            python -m venv antenv
+            antenv/bin/python -m pip install --disable-pip-version-check --no-cache-dir --no-input -r requirements.txt
+            antenv/bin/python -m pip check || echo "pip check: see above (report only)"
+            # compiled here, so the web app does not compile 25,000 files at its first start (a file 3.11 cannot compile,
+            # such as a package test for another version, is only reported)
+            antenv/bin/python -m compileall -q -j 0 antenv/lib > /dev/null || echo "compileall: some files did not compile (report only)"
+            python -m compileall -q -j 0 -x "(^|/)antenv/" . > /dev/null || echo "compileall: some app files did not compile (report only)"
+            # one archive, which startup.sh unpacks to the local disk (the packages are not run from the network share)
+            tar -czf antenv.tar.gz antenv/lib antenv/pyvenv.cfg
+            ls -l antenv.tar.gz'
 
-      # 🚫 Opting Out of Oryx Build
-      # If you prefer to disable the Oryx build process during deployment, follow these steps:
-      # 1. Remove the SCM_DO_BUILD_DURING_DEPLOYMENT app setting from your Azure App Service Environment variables.
-      # 2. Refer to sample workflows for alternative deployment strategies: https://github.com/Azure/actions-workflow-samples/tree/master/AppService
-      
+      - name: Zip the app with antenv.tar.gz and BUILD (as the web app gets it)
+        run: |
+          python3 - <<'EOF'
+          import os, zipfile
+          n = 0
+          with zipfile.ZipFile("release.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+              for root, dirs, files in os.walk("."):
+                  if root == ".":           # not .git, .github, .claude and the like (the earlier deploy left them out too),
+                      dirs[:] = [d for d in dirs if not d.startswith(".") and d != "antenv"]    # nor antenv/ (in antenv.tar.gz)
+                      files = [f for f in files if not f.startswith(".") and f != "release.zip"]
+                  dirs.sort()
+                  for f in sorted(files):
+                      p = os.path.join(root, f)
+                      if os.path.islink(p):
+                          continue
+                      z.write(p, os.path.relpath(p, "."))
+                      n += 1
+          print(f"release.zip: {n} files, {os.path.getsize('release.zip') / 1048576:.0f} MB")
+          EOF
 
-  deploy:
-    runs-on: ubuntu-latest
-    needs: build
-    permissions:
-      id-token: write #This is required for requesting the JWT
-      contents: read #This is required for actions/checkout
+      - name: The app starts from the zip on the App Service's Python, with antenv.tar.gz only (no database)
+        run: |
+          mkdir -p "$RUNNER_TEMP/try"
+          cat > "$RUNNER_TEMP/try/probe.py" <<'EOF'
+          import json, os, time, urllib.request
+          req = urllib.request.Request("http://127.0.0.1:8123/mcp/health", headers={"Authorization": "Bearer " + os.environ["RIGHTPRICE_MCP_TOKEN"]})
+          for i in range(120):
+              try:
+                  answer = urllib.request.urlopen(req, timeout=5)
+                  got, build = json.load(answer), answer.headers.get("X-RightPrice-Build")
+              except OSError:
+                  time.sleep(1)
+                  continue
+              print(f"after {i} s: {got}; build {build}")
+              raise SystemExit(0 if got.get("ok") is True and got.get("app") == "RightPrice" and got.get("tools", 0) > 0
+                               and build == os.environ["BUILD_ID"] else 1)
+          print("no answer in 120 s")
+          raise SystemExit(1)
+          EOF
+          docker run --rm -e BUILD_ID="$GITHUB_SHA" -v "$PWD/release.zip:/release.zip:ro" -v "$RUNNER_TEMP/try:/try" --entrypoint bash "$BUILD_IMAGE" -c '
+            set -u
+            mkdir -p /try/app /try/data && cd /try/app
+            python -c "import zipfile; zipfile.ZipFile(\"/release.zip\").extractall(\".\")" || exit 1
+            export PORT=8123 RIGHTPRICE_DATA=/try/data RIGHTPRICE_MCP_TOKEN=$(python -c "import secrets; print(secrets.token_hex(24))")
+            bash startup.sh > /try/app.log 2>&1 &
+            python /try/probe.py; rc=$?
+            cat /try/app.log
+            exit $rc'
 
-    steps:
-      - name: Download artifact from build job
-        uses: actions/download-artifact@v4
-        with:
-          name: python-app
-      
       - name: Login to Azure
         uses: azure/login@v2
         with:
@@ -67,10 +139,78 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_C30BB394B6D9407AAFE833D702F3BE3D }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_FAB82763B0B24B77B44C5F4023ED5651 }}
 
+      - name: Who installs the packages (the app setting SCM_DO_BUILD_DURING_DEPLOYMENT)
+        id: how
+        env:
+          WANT: ${{ github.event.inputs.build_on_azure || 'as set' }}
+        run: |
+          case "$WANT" in
+            no*)  az webapp config appsettings set -g "$RESOURCE_GROUP" -n "$APP_NAME" --settings SCM_DO_BUILD_DURING_DEPLOYMENT=false -o none ;;
+            yes*) az webapp config appsettings set -g "$RESOURCE_GROUP" -n "$APP_NAME" --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true -o none ;;
+          esac
+          if ! value=$(az webapp config appsettings list -g "$RESOURCE_GROUP" -n "$APP_NAME" \
+                         --query "[?name=='SCM_DO_BUILD_DURING_DEPLOYMENT'].value | [0]" -o tsv); then
+            echo "::error::Could not read the app setting SCM_DO_BUILD_DURING_DEPLOYMENT, so it is not known who installs the packages: nothing deployed"
+            exit 1
+          fi
+          stack=$(az webapp config show -g "$RESOURCE_GROUP" -n "$APP_NAME" --query linuxFxVersion -o tsv || true)
+          echo "SCM_DO_BUILD_DURING_DEPLOYMENT='$value'; stack '$stack'"
+          case "$(echo "$value" | tr '[:upper:]' '[:lower:]')" in
+            true|1)
+              echo "::notice::Azure installs the packages (SCM_DO_BUILD_DURING_DEPLOYMENT is true). For the faster deploy set it to false (docs/AZURE_DEPLOY.md, How a deploy works)."
+              echo "mode=azure" >> "$GITHUB_OUTPUT" ;;
+            *)
+              if [ -n "$stack" ] && [ "$(echo "$stack" | tr '[:lower:]' '[:upper:]')" != "PYTHON|3.11" ]; then
+                echo "::error::The web app runs $stack and antenv is built for PYTHON|3.11: nothing deployed. Change BUILD_IMAGE, or set SCM_DO_BUILD_DURING_DEPLOYMENT to true."
+                exit 1
+              fi
+              echo "mode=github" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: As before - the code without antenv.tar.gz, for Azure to build
+        if: ${{ steps.how.outputs.mode == 'azure' }}
+        run: |
+          mkdir "$RUNNER_TEMP/code"
+          unzip -q release.zip -d "$RUNNER_TEMP/code" -x antenv.tar.gz
+          echo "PACKAGE=$RUNNER_TEMP/code" >> "$GITHUB_ENV"
+          echo "CLEAN=" >> "$GITHUB_ENV"
+
+      - name: Fast - the zip with antenv.tar.gz, nothing built on Azure
+        if: ${{ steps.how.outputs.mode == 'github' }}
+        run: |
+          echo "PACKAGE=release.zip" >> "$GITHUB_ENV"
+          echo "CLEAN=true" >> "$GITHUB_ENV"
+
       - name: 'Deploy to Azure Web App'
         uses: azure/webapps-deploy@v3
         id: deploy-to-webapp
         with:
-          app-name: 'rightprice'
+          app-name: ${{ env.APP_NAME }}
           slot-name: 'Production'
-          
+          package: ${{ env.PACKAGE }}
+          clean: ${{ env.CLEAN }}
+
+      - name: The site answers from the new build (GET /mcp/health, X-RightPrice-Build)
+        env:
+          SITE: ${{ steps.deploy-to-webapp.outputs.webapp-url }}
+        run: |
+          # No token here: the app's own answer to /mcp/health (its 401 "A token is needed", its 200 or its 404 "switched
+          # off") with the header X-RightPrice-Build equal to this commit's id shows that the new build started. The old
+          # instance (another id, or none) does not count, nor does a 503, a time-out or Azure's sign-in redirect.
+          good=0
+          for _ in $(seq 1 60); do
+            code=$(curl -s -D head.txt -o body.txt -w '%{http_code}' --max-time 20 "$SITE/mcp/health" || true)
+            build=$(tr -d '\r' < head.txt 2>/dev/null | awk -F': ' 'tolower($1) == "x-rightprice-build" {print $2}' | tail -n 1)
+            if [ "$build" = "$GITHUB_SHA" ] && { { [ "$code" = 401 ] && grep -q "A token is needed" body.txt; } \
+                 || { [ "$code" = 200 ] && grep -q '"ok": true' body.txt; } || { [ "$code" = 404 ] && grep -q "switched off" body.txt; }; }; then
+              good=$((good + 1))
+              echo "answer $good from the new build ($code)"
+              if [ "$good" -ge 3 ]; then echo "The site answers from the new build"; exit 0; fi
+            else
+              good=0
+              echo "not the new build yet: ${code:-no answer}, build '${build:-none}': $(head -c 160 body.txt 2>/dev/null)"
+            fi
+            sleep 10
+          done
+          echo "::error::$SITE/mcp/health did not answer from build $GITHUB_SHA within about 10 minutes: see the web app's Log stream"
+          exit 1
