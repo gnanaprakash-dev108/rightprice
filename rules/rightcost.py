@@ -407,8 +407,13 @@ def po_rows(codes, costs_, m, L):
 
 
 def costs_download(payload: dict = None):
-    """The Right cost rows asked for (codes), or all of one source, as Excel."""
+    """The Right cost rows asked for (codes), or all of one source, as Excel. Part F3 (GP, 4 Dec 2026): `shown`, the list as
+    the page shows it (its headings and rows, every row the search and filters keep, in its order; rules/table_tool.py
+    shown_file), as CSV or Excel."""
     payload = payload or {}
+    if "shown" in payload:
+        from rules import table_tool
+        return table_tool.shown_file(payload["shown"], "RightCost")
     rows = [dict(r) for r in costs()["rows"]]
     src, order, extra = payload.get("source"), payload.get("keys") or [], payload.get("extra") or {}
     key = lambda r: f"{r['source']}|{r.get('id') or r['code']}"

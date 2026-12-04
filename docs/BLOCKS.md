@@ -113,10 +113,12 @@ and error state, the grey outline while a page comes, the date box, the requests
 **Files:**
 - `web/pages/common.js` (RP.page, RP.kit)
 - `web/pages/common.css`
+- `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
+- `web/pages/grid.css` (part F3: the table tool's look)
 - `web/fonts.css`
 - `web/fonts/` (Manrope and its licence: 3 files)
 
-**Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads).
+**Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads); RP.grid asks the address each page gives it (its list and its download), never one of its own.
 
 **Tables:** none.
 
@@ -124,7 +126,7 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, access; check_browser: 1, phones, package_d, package_e, p2
+**Check tags:** check_server: smoke, rightcost, package_d, f3, access; check_browser: 1, phones, package_d, package_e, p2, f3
 
 ### FE-Dashboard
 
@@ -165,7 +167,7 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, p2, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2
+**Check tags:** check_server: rightcost, package_b_before, p2, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, f3
 
 ### FE-Suppliers
 
@@ -176,7 +178,7 @@ the supplier, questions for the next meeting).
 **Files:**
 - `web/pages/rightcost-suppliers.js`
 
-**Requests:** calls `GET /api/suppliers` (the list), `GET /api/supplier` (a supplier's page).
+**Requests:** calls `GET /api/suppliers` (the list; part F3: a page at a time, searched, filtered and sorted), `GET /api/suppliers/download` (part F3: the list as shown, CSV or Excel), `GET /api/supplier` (a supplier's page).
 
 **Tables:** none.
 
@@ -184,7 +186,7 @@ the supplier, questions for the next meeting).
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25, p2
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25, p2, f3
 
 ### FE-Fabric-Page
 
@@ -367,7 +369,7 @@ time for a code) opened from anywhere.
 - `web/purchases.js`
 - `web/purchases.css`
 
-**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/download` (part F3: the Fab groups as shown), `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
 
 **Tables:** none.
 
@@ -375,7 +377,7 @@ time for a code) opened from anywhere.
 
 **Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3
 
 ### FE-FabLibrary
 
@@ -385,7 +387,7 @@ purchases; a new list uploaded.
 **Files:**
 - `web/library.js`
 
-**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
+**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/download` (part F3: the codes as shown), `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
 
 **Tables:** none.
 
@@ -393,7 +395,7 @@ purchases; a new list uploaded.
 
 **Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"); check_server library_checks.
 
-**Check tags:** check_server: rightcost, library, brain, access; check_browser: 1, 2-library
+**Check tags:** check_server: rightcost, library, brain, f3, access; check_browser: 1, 2-library, f3
 
 ### FE-Users
 
@@ -444,6 +446,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 - `server.py`
 - `rules/__init__.py`
 - `rules/common.py`
+- `rules/table_tool.py` (part F3: the big lists' paging, sort, filters and downloads as shown, CSV or Excel with the formula guard; a part's Router: `GET /api/suppliers/download`, `GET /api/groups/download`, `GET /api/fab-library/download`)
 
 **Requests:** serves `GET /` (the shell), `GET /rightcost` and `GET /classic` (old addresses), `GET /api/store` (from DB-Store), the static files of `web/`, and every `/api/...` below on behalf of its block (the gate before each: BE-Access).
 
@@ -453,7 +456,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, smoke_gets, access; check_browser: 2-classic
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, smoke_gets, access; check_browser: 2-classic, f3
 
 ### BE-Engine
 
@@ -530,7 +533,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, f3, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, f3
 
 ### BE-Calculator
 
@@ -639,7 +642,7 @@ e-mail and WhatsApp drafts to a mill.
 - `rules/drafts.py`
 - `draft.py`
 
-**Requests:** serves `GET /api/suppliers`, `GET /api/supplier`, `POST /api/draft`.
+**Requests:** serves `GET /api/suppliers`, `GET /api/supplier`, `POST /api/draft` (the list's paging and its download, `GET /api/suppliers/download`: BE-Server's `rules/table_tool.py`, part F3).
 
 **Tables:** none (mill and mill_alias are DB-Purchases').
 
@@ -647,7 +650,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, assistant; check_browser: 2-supplier, 2-packageb
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, f3, assistant; check_browser: 2-supplier, 2-packageb, f3
 
 ### BE-Purchases
 
@@ -671,7 +674,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, assistant; check_browser: setup, 2-prices, 2-groups, 2-files
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3
 
 ### BE-FabGroups
 
@@ -682,7 +685,7 @@ and "Paid for similar cloth".
 - `rules/fab_groups.py`
 - `grouping.py` (blend and weave groups; also used by TOOLS' `tools/refresh_groups.py`)
 
-**Requests:** serves `GET /api/groups`, `GET /api/groups/similar`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+**Requests:** serves `GET /api/groups`, `GET /api/groups/similar`, `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge` (the list's paging and its download, `GET /api/groups/download`: BE-Server's `rules/table_tool.py`, part F3).
 
 **Tables:** DB-Purchases' fab_group, fabric_regroup, fab_group_change.
 
@@ -690,7 +693,7 @@ and "Paid for similar cloth".
 
 **Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
 
-**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, calculator, blends, home_money, assistant; check_browser: 2-packageb, 2-groups
+**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, calculator, blends, home_money, f3, assistant; check_browser: 2-packageb, 2-groups, f3
 
 ### BE-FabLibrary
 
@@ -700,7 +703,7 @@ construction.
 **Files:**
 - `rules/fab_library.py`
 
-**Requests:** serves `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`.
+**Requests:** serves `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload` (the codes' download, `GET /api/fab-library/download`: BE-Server's `rules/table_tool.py`, part F3).
 
 **Tables:** DB-Library's.
 
@@ -708,7 +711,7 @@ construction.
 
 **Checks:** check_server library_checks; check_browser 2 ("The Fab library:").
 
-**Check tags:** check_server: library, brain, assistant; check_browser: setup, 2-library
+**Check tags:** check_server: library, brain, f3, assistant; check_browser: setup, 2-library, f3
 
 ### BE-Forecast
 
@@ -747,7 +750,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, access, assistant; check_browser: 3
+**Check tags:** check_server: calculator, p2, f3, access, assistant; check_browser: 3
 
 ### BE-Settings
 
@@ -1047,6 +1050,8 @@ git history.)
 - `checks/negotiate_browser.py` (check_browser.py's section "f25", part F2.5)
 - `checks/p2_checks.py` (check_server.py's part "p2" and its assistant part's P2 tools, part P2)
 - `checks/p2_browser.py` (check_browser.py's section "p2", part P2)
+- `checks/f3_checks.py` (check_server.py's part "f3": the big lists' paging, sort, filters and downloads as shown, part F3)
+- `checks/f3_browser.py` (check_browser.py's section "f3": the table tool on the five big lists, a computer and an iPhone 13, part F3)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

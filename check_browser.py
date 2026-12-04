@@ -975,10 +975,11 @@ def package_d(browser, p, app, check):
     # Purchase lines: the lines that count first, all lines one click away
     page = page_at()
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
-    first = [page.inner_text(".plshown"), page.inner_text(".main .toolbar .count")]
+    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '')")      # part F3: the table's count once its rows came
+    first = [page.inner_text(".plshown"), page.inner_text(".main .rpg .count")]
     page.click(".plshown button:has-text('All lines')")
-    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && (document.querySelector('.main .toolbar .count') || {}).textContent !== t", arg=first[1])
-    after = [page.inner_text(".main .toolbar .count"), page.url.split("#")[1]]
+    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '') && (document.querySelector('.main .rpg .count') || {}).textContent !== t", arg=first[1])
+    after = [page.inner_text(".main .rpg .count"), page.url.split("#")[1]]
     nums = lambda t: [int(x.replace(",", "")) for x in re.findall(r"[\d,]+", t)[:2]]
     a, b = nums(first[1]), nums(after[0])
     check("Package D: Purchase lines opens on the lines that count (domestic bulk per metre), says so above the list, and \"All lines\" shows every line",
@@ -1022,7 +1023,8 @@ def package_d(browser, p, app, check):
     page.goto(f"{app.base}/#purchase-files"); page.wait_for_selector(".stile")
     counted = page.evaluate("[...document.querySelectorAll('.stile')].find(t => /Purchase lines that count/.test(t.textContent)).querySelector('.sb').textContent")
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
-    lines_count = page.inner_text(".main .toolbar .count").split(" ")[0]
+    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '')")      # part F3: the table's count once its rows came
+    lines_count = page.inner_text(".main .rpg .count").split(" ")[0]
     page.goto(f"{app.base}/#users"); page.wait_for_timeout(1500)
     av = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
     page.goto(f"{app.base}/#rates"); page.wait_for_selector(".framehead .tab")
@@ -1743,11 +1745,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60,
             "home_money": 45,       # part Home money (checks/home_money_browser.py)
             "f25": 60,              # part F2.5 (checks/negotiate_browser.py)
-            "p2": 60}               # part P2 (checks/p2_browser.py)
+            "p2": 60,               # part P2 (checks/p2_browser.py)
+            "f3": 90}               # part F3 (checks/f3_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2")
+DEALT_LAST = ("home_money", "f25", "p2", "f3")
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1780,6 +1783,8 @@ CHECK_TAGS = {
     "home_money": ["FE-Dashboard", "BE-Dashboard"],
     "f25": ["FE-NegoDesk", "FE-Fabric-Page", "FE-Suppliers", "BE-NegoDesk"],
     "p2": ["FE-Fabric-Page", "FE-RightCost-List", "FE-Suppliers", "FE-Dashboard", "FE-Prices", "FE-Shell", "FE-Kit", "FE-Users", "BE-RightCost", "BE-Rates"],
+    "f3": ["FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "BE-Server", "BE-Suppliers", "BE-FabGroups",
+           "BE-FabLibrary", "BE-Purchases", "BE-RightCost"],
     "blocks": ["FE-Shell"],
 }
 CHECK_NEEDS = {}
@@ -1803,6 +1808,7 @@ import foundation_browser  # noqa: E402     part F0's pages (a later part adds i
 import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
 import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meeting sheets, quote history, club orders
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
+import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -2044,7 +2050,7 @@ def main():
                         page.wait_for_selector(".main .toolbar input.search")
                         page.fill(".main .toolbar input.search", rich["group"])
                         page.press(".main .toolbar input.search", "Enter")
-                        link = page.locator(f".main .grid tbody tr button.code:has-text('{rich['group']}')").first
+                        link = page.locator(f".main .grid tbody tr button.code:has-text('{rich['group']}'), .main .rpg-card button.code:has-text('{rich['group']}')").first      # part F3: cards on a phone
                         link.wait_for()
                         in_cell = link.inner_text()
                         link.click()
@@ -2078,23 +2084,24 @@ def main():
                         page = tab(theme, size)
                         open_at(page, "fab-library", None)
                         page.wait_for_selector(".main .rp-lib .stiles")
+                        hits = ".main .libfound .rpg-card" if size is PHONE else ".main .libfound .grid tbody tr"     # part F3: cards on a phone
                         for attempt in range(3):            # (a busy machine can drop the first search's answer, as in section 2-fabric)
                             page.fill(".main .toolbar input.search", rich["code"])
                             page.press(".main .toolbar input.search", "Enter")
                             try:
-                                page.wait_for_selector(".main .libfound .grid tbody tr button.code", timeout=20000 if attempt < 2 else 30000)
+                                page.wait_for_selector(f"{hits} button.code", timeout=20000 if attempt < 2 else 30000)
                                 break
                             except Exception:
                                 if attempt == 2:
                                     raise
-                        first_hit = page.locator(".main .libfound .grid tbody tr").first.inner_text()
+                        first_hit = page.locator(hits).first.inner_text()
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile")
                         good = (page.inner_text(".main .ptitle") == "Fab library" and page.title() == "Fab library - RightPrice" and first_hit.startswith(rich["code"])
                                 and rich["group"] in first_hit and f"{len(made_up.library_rows()):,}" in page.inner_text(".main .stiles") and not page.errors and wide[0] <= 1 and hue)
                         check(f"The Fab library opens, and finds a code with its construction, Fab group and purchases ({look})", good,
                               "" if good else f"{page.title()!r} {first_hit[:200]!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                        page.click(f".main .libfound .grid tbody tr button.code:has-text('{rich['code']}')")
+                        page.click(f"{hits} button.code:has-text('{rich['code']}')")
                         page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
                         page.wait_for_timeout(300)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
@@ -2111,13 +2118,15 @@ def main():
                         page = tab(theme, size)
                         open_at(page, addr, None)
                         page.wait_for_selector(sel, state="attached")       # on a phone the filters are folded behind "Filters (n)"
-                        page.wait_for_selector(".main .grid tbody tr")
+                        rows_at = ".main .rpg-card" if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3: cards on a phone
+                        page.wait_for_selector(rows_at)
                         page.wait_for_timeout(400)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile" if addr != "groups" else None)
+                        count_at = ".main .rpg .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3: the table's count (a phone: under its toolbar)
                         good = (page.inner_text(".main .ptitle") == title and page.title() == title + " - RightPrice" and not page.errors and wide[0] <= 1 and hue
-                                and (page.inner_text(".main .toolbar .count") == f"{n_groups:,} groups" if addr == "groups"
-                                     else " lines of " in page.inner_text(".main .toolbar .count") and page.locator(".main .grid tbody tr").count() >= 10 if addr == "purchase-lines"
+                                and (page.inner_text(count_at) == f"{n_groups:,} groups" if addr == "groups"
+                                     else " lines of " in page.inner_text(count_at) and page.locator(rows_at).count() >= 10 if addr == "purchase-lines"
                                      else page.locator(".main .grid .upst.done").count() >= 1))
                         check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
@@ -3496,10 +3505,10 @@ def main():
                     page.goto(f"{app.base}/?at={time.time()}#intake")
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
                     seen["intake page"] = page.locator(".main .ua-nopage", has_text="not open to your role").count() == 0
-                    seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=..").locator(".mergerow").count() > 0          # stage 2
+                    seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
                     seen["purchase upload"] = at("purchase-files", ".main .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0
                     seen["library upload"] = at("fab-library", ".main .rp-lib .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
-                    seen["order types"] = at("purchase-lines", ".main .plfilters").locator("xpath=..").locator("select[aria-label^='Order type of']").count() > 0
+                    seen["order types"] = at("purchase-lines", ".main .plfilters").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
                     seen["exchange rate entry"] = at("fx").locator("#fx-rate").count() > 0
                     page.context.close()
                     return seen, page.refused + page.errors
@@ -3614,6 +3623,12 @@ def main():
                 app.stop()          # an app of its own, with user roles on, on the purchases the setup loaded
                 app = None
             p2_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- f3: part F3 (checks/f3_browser.py)
+        if run_section("f3"):
+            if app:
+                app.stop()          # an app of its own, on the purchases, the Fab library and the fabric list the setup loaded
+                app = None
+            f3_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

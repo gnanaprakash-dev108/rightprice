@@ -48,11 +48,39 @@
   // END TOO BIG
 
   // ---------------------------------------------------------------- #fab-library: search, and the uploads
-  const lib = { data: null, error: null, q: "", found: null, searching: false, open: null, detail: null, timer: null };
+  // part F3 (GP, 4 Dec 2026): the codes in the shared table (web/pages/grid.js): every code from the start, searched,
+  // filtered (bought or not) and sorted on the server a page at a time, the columns chosen and kept, Export as shown
+  const lib = { data: null, error: null, grid: null, open: null, detail: null, timer: null };
+  const libGrid = () => lib.grid || (lib.grid = RP.grid({
+    id: "fab-library", label: "Fab library codes",
+    columns: [
+      { id: "code", head: "Fabric code", pin: true, firstDir: "asc", cell: r => codeLink(r.code) },
+      { id: "construction", head: "Construction", wide: true, sort: false, cell: r => r.construction || h("span", { class: "muted" }, "blank in the PLM") },
+      { id: "product", head: "Product", wide: true, sort: false, cell: r => h("span", { class: "muted" }, r.product) },
+      { id: "group", head: "Fab group", wide: true, sort: false, cell: r => groupCell(r.group) },
+      { id: "bought", head: "Purchases", wide: true, firstDir: "desc", cell: r => boughtCell(r.code, r.bought) },
+      { id: "lines", head: "Lines bought", num: true, hidden: true, sort: false, cell: r => r.bought ? n0(r.bought.lines) : "" },
+      { id: "bought_metres", head: "Metres bought", num: true, hidden: true, sort: false, cell: r => r.bought ? n0(r.bought.metres) : "" },
+      { id: "last_price", head: "Last price Rs/m", num: true, hidden: true, sort: false, cell: r => r.bought && r.bought.last_price !== null ? n2(r.bought.last_price) : "" },
+      { id: "last", head: "Last bought", hidden: true, sort: false, cell: r => r.bought ? day(r.bought.last) : "" },
+    ],
+    sort: { id: "bought", dir: "desc" },
+    search: { placeholder: "A code, or words of its construction (twill 40s, 136 x 90)", label: "Search the Fab library" },
+    filters: [{ id: "bought", label: "Bought", all: "Bought or not", options: [["yes", "Bought"], ["no", "Not bought"]] }],
+    classes: { scroll: "sup pgt" },
+    source: RP.grid.server("/api/fab-library/search", { rows: "results" }),
+    download: (q, p) => "/api/fab-library/download?" + p,
+    count: g => `${n0(g.total)} ${g.total === 1 ? "code" : "codes"}`,
+    empty: g => g.q ? `No code of the library matches “${g.q}”.` : g.filtersOn() ? "No code matches." : "No code in the library yet.",
+    card: r => ({ title: [codeLink(r.code), r.product ? h("span", { class: "muted" }, r.product) : null], sub: r.construction || "Construction blank in the PLM",
+      figs: [["Fab group", groupCell(r.group)], ["Purchases", boughtCell(r.code, r.bought)]] }),
+    onLoad: () => { if (state.page && state.page.id === "fab-library" && !state.page.arg) render(); },
+  }));
   async function enterLibrary(p) {
     clearTimeout(lib.timer);
     await known(); if (!may("page:fab_library")) return;
     if (p && p.arg) return enterCode(p);
+    const first = !lib.data;
     try { lib.data = await api("/api/fab-library"); lib.error = null; } catch (e) { lib.error = e.message; }
     if (!(state.page && state.page.id === "fab-library" && !state.page.arg)) return;
     const busy = (lib.data && lib.data.uploads || []).some(u => u.status === "queued" || u.status === "working" || (u.status === "done" && !(u.summary || {}).regroup));
@@ -60,17 +88,10 @@
       const u = lib.data.uploads.find(x => x.id === lib.open);
       if (u && (!lib.detail || lib.detail.id !== u.id || lib.detail.status !== u.status || busy)) { try { lib.detail = await api("/api/fab-library/uploads/" + u.id); } catch (e) { lib.detail = null; } }
     }
-    if (busy) lib.timer = setTimeout(() => { if (state.page && state.page.id === "fab-library" && !state.page.arg) enterLibrary({}); }, 2000);
-    else if (lib.wasBusy) { lib.found = null; try { if (lib.q) await find(lib.q, true); } catch (e) { /* the next search says */ } }
+    if (busy) lib.timer = setTimeout(() => { if (state.page && state.page.id === "fab-library" && !state.page.arg) enterLibrary({ poll: true }); }, 2000);
+    if (lib.data && lib.data.available && (first || !p || !p.poll || (lib.wasBusy && !busy))) libGrid().reload();
     lib.wasBusy = busy;
     render();
-  }
-  async function find(q, quiet) {
-    lib.q = q; lib.searching = true; if (!quiet) render();
-    try { lib.found = await api("/api/fab-library/search?q=" + encodeURIComponent(q) + "&limit=50"); lib.found.error = null; }
-    catch (e) { lib.found = { error: e.message, results: [] }; }
-    lib.searching = false;
-    if (!quiet) render();
   }
   const mb = b => b === null || b === undefined ? "" : b < 1048576 ? `${n0(Math.ceil(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`;
   const STATUS_WORDS = { queued: "Waiting to be read", working: "Being read", done: "Read", failed: "Failed" };
@@ -84,12 +105,6 @@
     const d = lib.data;
     if (!d.available) return fillP(main, top, title, h("p", { class: "note" }, d.why));
     const latest = d.uploads.find(u => u.id === d.latest);
-    const search = h("input", { type: "search", class: "search", placeholder: "A code, or words of its construction (twill 40s, 136 x 90)", value: lib.q, "aria-label": "Search the Fab library" });
-    search.addEventListener("keydown", e => { if (e.key === "Enter") find(search.value.trim()); });
-    const f = lib.found;
-    const results = !f ? null : f.error ? h("p", { class: "err" }, f.error) : !f.results.length ? h("div", { class: "empty" }, lib.q ? `No code of the library matches “${lib.q}”.` : "Type a code or words of a construction.")
-      : [h("div", { class: "libfound" }, table(["Fabric code", "Construction", "Product", "Fab group", "Purchases"], f.results.map(r => [codeLink(r.code), wide(h("span", {}, r.construction || h("span", { class: "muted" }, "blank in the PLM"))), wide(h("span", { class: "muted" }, r.product)), wide(groupCell(r.group)), wide(boughtCell(r.code, r.bought))]), [])),
-        f.more ? h("p", { class: "muted" }, `The first ${f.limit} are shown: more codes match. Add a word to narrow it.`) : null];
     fillP(main, top, title,
       aboutP(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every fabric code of the PLM, with what the cloth is made of and what was bought of it."),
         typeof RPPhone !== "undefined" ? RPPhone.how("The PLM fabric code list: every code with its construction, its Fab group and its purchases. Once a list is uploaded, the purchase history takes each code's PLM specification from here (in place of the list that came with RightPrice), and a code whose specification a later list corrects is moved to its Fab group and costed again at once.") : null)),
@@ -101,10 +116,7 @@
       h("section", { class: "sec plmmissing" }, h("h2", {}, "Purchase codes to complete"),
         h("p", { class: "muted" }, "Every fabric code bought (bulk) or sampled that the Fab library does not have, or has without a construction field the costing needs (which ones are said), and the other codes not costed with why. Such a code is left un-costed until the library gives its construction."),
         h("a", { class: "btn line", href: "/api/purchases/plm-missing", download: "" }, "Download the list (Excel)")),
-      h("section", { class: "sec" }, h("h2", {}, "Find a code"),
-        h("div", { class: "toolbar" }, search, h("button", { type: "button", class: "btn line", onclick: () => find(search.value.trim()) }, lib.searching ? "Searching…" : "Search"),
-          f && f.results && f.results.length ? h("span", { class: "count" }, `${f.results.length}${f.more ? "+" : ""} ${f.results.length === 1 ? "code" : "codes"}`) : null),
-        results),
+      h("section", { class: "sec" }, h("h2", {}, "Find a code"), h("div", { class: "libfound" }, libGrid().node())),
       may("do:upload_fab_library") ? uploadBox(d) : h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the library but not upload a list: that is an admin action.`),
       h("section", { class: "sec" }, h("h2", {}, "Uploads"),
         d.uploads.length ? h("div", { class: "gridscroll sup pgt libups" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(uploadRow))))

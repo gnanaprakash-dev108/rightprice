@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Part f3's Bought check changes and restores the purchase lines in the purchases' write transaction (`write=data_purchases.KIND`: its lock and version), the restore in `finally`. Section f3: the next page failing once keeps the rows, Try again asks for it only. Section f3's browser contexts block the app's service worker (its fetches would pass page.route by).
+
+## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Part f3: a Range header (bad, past the end, fine) leaves no download file behind and a stale one is swept; the Bought filter follows lines removed or moved at once; the narrower minus rule. Section f3: no full redraw on the next page; a scroll made by the page asks for nothing.
+
+## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+check_server stage2's "one group in the singular" reads the table's count (`g.total === 1`) and check_browser section f3 sees "1 group" on the page; part f3 adds the 24 MB body cap, the narrower minus rule and `code=`; section f3 adds the next page only on a scroll (377 made-up lines).
+
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. New `checks/f3_checks.py` (check_server part "f3", tagged with the blocks it covers): the big lists' paging, search, sort and filters on the server, and their downloads as shown (the columns as asked, the rows filtered, CSV and Excel, the formula guard on a made-up mill named to start with =, refused with words for a role without the page). New `checks/f3_browser.py` (check_browser section "f3", dealt last): on a computer and an iPhone 13, for each of the five lists, a sort, a filter, a column hidden and kept over a reload, Export CSV and Excel against what is shown, a phone's cards, a damaged saved view falling back. Existing browser checks changed only where the UI changed on purpose: the Fab library's search results on a phone are cards (section 1), and the others listed in the change's report.
+
 ## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 negotiate_checks.py: two more made-up mills (MU Fresh Weaves, MU Slip Fabrics) for the cold review's fixes, a check

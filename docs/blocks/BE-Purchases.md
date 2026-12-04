@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Purchase lines' download as shown is written to a file and sent from it; above 1,048,575 lines (what an Excel sheet holds, for a CSV too) a 413 that says so. Checked: check_server part f3.
+
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. `rules/purchase_lines.py`: the lines sorted on the server by any sortable column (`sort`, `dir`; blanks last, then the old order), paged by `offset` and `limit` as well as page and size. `GET /api/purchases/lines/download` with `cols`, `fmt` or `sort` writes the lines as shown (every line the filters keep, the columns chosen, CSV or Excel, the formula guard) through `rules/table_tool.py`; without them the workbook as before, now with formulas off. Checked: check_server part f3, every_line.
+
 ## Blends: the cold review of PR 59 (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends)
 
 A blend on rates not confirmed yet (a fibre on a placeholder yarn, or a fibre factor still a placeholder: `blends.unconfirmed`)

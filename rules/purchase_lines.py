@@ -84,13 +84,33 @@ COLS = ("l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_po, l.unit, l.
         f"CASE WHEN {dp._OUTLIER} THEN 1 ELSE 0 END AS zloi, CASE WHEN {dp._HELD} THEN 1 ELSE 0 END AS held")
 
 
-def _rows(c, where, args, limit=None, offset=0, after=None):
+# part F3 (GP, 4 Dec 2026): the columns the table sorts on, on the server (a blank last either way); the columns worked out
+# after the query (the order type, the rupees, whether it counts, the group) are not sortable
+SORTS = {"date": "l.doc_date", "order": "l.po_number {d}, l.item", "code": "(SELECT f.code FROM fabric f WHERE f.id = l.fabric_id)",
+         "mill": "(SELECT m.name FROM mill m WHERE m.id = l.mill_id)", "sap_type": "l.doc_type",
+         "sourcing": "CASE WHEN l.currency IS NULL OR upper(l.currency) IN ('', 'INR') THEN 0 ELSE 1 END",
+         "qty": "coalesce(l.qty_po, l.qty_m)", "unit": "l.unit", "price": "coalesce(l.price_po, l.price)", "currency": "l.currency"}
+
+
+def _order(sort="", desc=True):
+    """ORDER BY for a sort asked for: the column, then (as before) the newest order first."""
+    if not sort:
+        return "l.doc_date DESC, l.po_number DESC, l.item, l.id"
+    if sort not in SORTS:
+        raise common.Refused(400, f"Purchase lines cannot be sorted by {sort!r}.")
+    d = "DESC" if desc else "ASC"
+    expr = SORTS[sort]
+    first = expr.format(d=d) + " NULLS LAST" if "{d}" in expr else f"{expr} {d} NULLS LAST"
+    return first + ", l.doc_date DESC, l.po_number DESC, l.item, l.id"
+
+
+def _rows(c, where, args, limit=None, offset=0, after=None, order=None):
     q = f"SELECT {COLS} FROM purchase_line l WHERE {where}"
     if after is not None:
         q += " AND l.id > %s ORDER BY l.id"
         args = list(args) + [after]
     else:
-        q += " ORDER BY l.doc_date DESC, l.po_number DESC, l.item"
+        q += " ORDER BY " + (order or _order())
     if limit:
         q += f" LIMIT {int(limit)} OFFSET {int(offset)}"
     cur = c.run(q, args).cur
@@ -166,25 +186,41 @@ def facets():
     return _facets["val"]
 
 
+def _sort(p):
+    from rules import table_tool
+    q = table_tool.query({k: p.get(k) for k in ("sort", "dir")}, sort="", dir="desc")
+    if q["sort"] and q["sort"] not in SORTS:
+        raise common.Refused(400, f"Purchase lines cannot be sorted by {q['sort']!r}.")
+    return _order(q["sort"], q["dir"] == "desc")
+
+
 def listing(params):
-    """One page of the purchase lines, filtered; with the count of every line the filters keep and what each filter can be."""
+    """One page of the purchase lines, filtered; with the count of every line the filters keep and what each filter can be.
+    A page is page and size (as before), or offset and limit (the table tool, part F3); sort and dir sort on the server."""
     st = fab_groups.need_db()
     p = dict(params or {})
     try:
         page = max(1, int(p.get("page") or 1))
         size = max(10, min(MAX_PAGE, int(p.get("size") or PAGE)))
+        if p.get("offset") not in (None, "") or p.get("limit") not in (None, ""):
+            size = max(1, min(MAX_PAGE, int(p.get("limit") or PAGE)))
+            offset = max(0, int(p.get("offset") or 0))
+            page = offset // size + 1
+        else:
+            offset = (page - 1) * size
     except (TypeError, ValueError):
-        raise common.Refused(400, "page and size are whole numbers.")
+        raise common.Refused(400, "page, size, offset and limit are whole numbers.")
+    order = _sort(p)
     rates = fx.table()
     with st.tx() as c:
         types = purchases.order_types(c)
         where, args = _where(p, types)
         total = c.one(f"SELECT count(*) FROM purchase_line l WHERE {where}", args)[0]
-        rows = _rows(c, where, args, limit=size, offset=(page - 1) * size)
+        rows = _rows(c, where, args, limit=size, offset=offset, order=order)
         groups = dp.groups(c)
         fabs, mills = _gather(c, rows)
     shaped = _shape(rows, fabs, mills, types, rates, groups)
-    return {"rows": shaped, "total": total, "page": page, "size": size, "pages": max(1, -(-total // size)), "filters": {k: p.get(k) for k in FILTERS if p.get(k)},
+    return {"rows": shaped, "total": total, "page": page, "size": size, "offset": offset, "pages": max(1, -(-total // size)), "filters": {k: p.get(k) for k in FILTERS if p.get(k)},
             "facets": facets(), "excel_max": EXCEL_MAX,
             "note": "Only domestic bulk orders per metre count in prices, ranges and verdicts; letters of intent (ZLOI) are kept apart; imports are shown in rupees on "
                     "their month's exchange rate (blank, with why, where none is entered); lines per kg have their own per-kg figures."}
@@ -196,23 +232,56 @@ HEADS = [("po", "Purchasing Document"), ("item", "Item"), ("date", "Document Dat
          ("counts", "Counts in the figures"), ("why", "Why not"), ("group", "Fab group"), ("construction", "Construction (Fab library)"), ("rate_why", "Rupees blank because")]
 
 
+# the table's columns (part F3): their ids, as web/purchases.js names them; a download is these columns, chosen and ordered
+def _line_cols():
+    from rules import table_tool as tt
+    Col = tt.Col
+    return {c.id: c for c in [
+        Col("date", "Date", lambda r: r["date"]), Col("order", "Order", lambda r: f"{r['po']}/{r['item']}"),
+        Col("code", "Fabric code", lambda r: r["code"]), Col("mill", "Mill", lambda r: r["mill"]), Col("sap_type", "SAP type", lambda r: r["sap_type"]),
+        Col("order_type", "Order type", lambda r: r["order_type"]), Col("sourcing", "Sourcing", lambda r: r["sourcing"]),
+        Col("qty", "Quantity", lambda r: r["qty"]), Col("unit", "Unit", lambda r: r["unit"]), Col("price", "Price", lambda r: r["price"]),
+        Col("currency", "Currency", lambda r: r["currency"]), Col("rate", "Rate", lambda r: r["rate"]), Col("price_rs", "Price Rs", lambda r: r["price_rs"]),
+        Col("value_rs", "Value Rs", lambda r: r["value_rs"]), Col("counts", "Counts", lambda r: "yes" if r["counts"] else "no"),
+        Col("why", "Why not", lambda r: r["why"]), Col("group", "Fab group", lambda r: r["group"]), Col("construction", "Construction", lambda r: r["construction"])]}
+
+
 def download(params):
-    """The lines the filters keep, as an Excel workbook (written as it is read, a few thousand lines at a time)."""
-    import xlsxwriter
+    """The lines the filters keep, as an Excel workbook (written as it is read, a few thousand lines at a time). Part F3:
+    with `cols` (the columns shown, in their order), `fmt` (csv or xlsx) and `sort`/`dir`, the lines as the table shows
+    them; without, the workbook as before (every column, oldest line first)."""
+    from rules import table_tool as tt
     st = fab_groups.need_db()
     p = dict(params or {})
+    shown = any(p.get(k) for k in ("cols", "fmt", "sort"))
+    if shown:
+        cols = tt.chosen(p, _line_cols())
+        fmt, order = tt.fmt_of(p), _sort(p)
     with st.tx() as c:
         types = purchases.order_types(c)
         where, args = _where(p, types)
         total = c.one(f"SELECT count(*) FROM purchase_line l WHERE {where}", args)[0]
         groups = dp.groups(c)
-    if total > EXCEL_MAX:
-        raise common.Refused(413, f"{total:,} lines are more than an Excel sheet holds ({EXCEL_MAX:,}): filter by month or by order type first.")
+        ids = [r[0] for r in c.all(f"SELECT l.id FROM purchase_line l WHERE {where} ORDER BY {order}", args)] if shown and total <= EXCEL_MAX else None
+    if total > EXCEL_MAX:          # a CSV too: one download holds what one Excel sheet does (both written to a file row by row)
+        raise common.Refused(413, f"{total:,} lines are more than one download holds ({EXCEL_MAX:,}, what an Excel sheet holds): filter by month or by order type first.")
     rates = fx.table()
+    if shown:
+        def every():
+            for i in range(0, len(ids), 5000):
+                part = ids[i:i + 5000]
+                with st.tx() as c:
+                    got = {r["id"]: r for r in _rows(c, "l.id IN " + store._in(len(part)), part)}
+                    rows = [got[x] for x in part if x in got]
+                    fabs, mills = _gather(c, rows) if rows else ({}, {})
+                yield from _shape(rows, fabs, mills, types, rates, groups)
+        return tt.file(every(), cols, fmt, "Purchase lines", most=EXCEL_MAX)
+    import xlsxwriter
     fd, path = tempfile.mkstemp(suffix=".xlsx")
     os.close(fd)
     try:
-        wb = xlsxwriter.Workbook(path, {"constant_memory": True})
+        # a text is never taken for a formula or a link (part F3: a code or a mill's name starting with = stays text)
+        wb = xlsxwriter.Workbook(path, {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False})
         ws = wb.add_worksheet("Purchase lines")
         for j, (_, h) in enumerate(HEADS):
             ws.write(0, j, h)

@@ -4,11 +4,36 @@
 "use strict";
 const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })),
   state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
+  // part F3: the shared table's Export, as shown: every row the search and filters keep, sorted as shown, the columns
+  // shown in their order (the server writes the file: POST /api/costs/download {shown}, rules/table_tool.py shown_file)
+  state.tab === "items" && state.rows.length ? "-" : null,
+  state.tab === "items" && state.rows.length ? { label: "Export CSV, as shown", run: () => exportShown("csv") } : null,
+  state.tab === "items" && state.rows.length ? { label: "Export Excel, as shown", run: () => exportShown("xlsx") } : null,
   // a phone's rows: compact (three lines, Mailhub-like) or detailed (the cards as they were); kept in this browser
   // a phone's one control for how the rows look (package E): compact rows, the detailed cards, or the table
   ...(phone() && state.tab === "items" ? ["-", { head: "Rows" }, { label: "Compact", on: state.view === "card" && density() === "compact", run: () => { store.set("density", "compact"); setView("card"); } },
     { label: "Detailed", on: state.view === "card" && density() === "detailed", run: () => { store.set("density", "detailed"); setView("card"); } },
     { label: "Table", on: state.view === "list", run: () => setView("list") }] : [])].filter(Boolean), { right: true, title: "More" });
+// the list as shown, for Export: the headings and each row's cells as the table shows them (a figure as its number)
+function shownTable(rows) {
+  const cols = columns(rows).filter(c => !["select", "status", "thumb"].includes(c.type));
+  const cellText = (r, c) => {
+    if (c.type === "num") { const v = c.value ? c.value(r) : r[c.id]; return v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v); }
+    if (c.type === "edit-dd" || c.type === "edit-text") return String(val(r, c.id) || "");
+    const td = cellFor(r, c, () => "", () => null, null);
+    return (td.textContent || "").replace(/\s+/g, " ").trim();
+  };
+  return { heads: cols.map(c => headOf(c) || c.header || c.id), rows: rows.map(r => cols.map(c => cellText(r, c))) };
+}
+async function exportShown(fmt) {
+  try {
+    toast("Preparing the download…");
+    const t = shownTable(filtered());
+    const r = await fetch("/api/costs/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shown: Object.assign({ fmt }, t) }) });
+    const name = await RP.grid.save(r, `RightCost.${fmt}`);
+    toast(`Downloaded ${name}`);
+  } catch (e) { toast(e.message || String(e), false); }
+}
 /* a phone's Right cost rows (package E): "compact" (default) or "detailed" (package A's cards), per browser */
 const density = () => { const d = store.get("density", "compact"); return d === "detailed" ? "detailed" : "compact"; };
 function toolbar(rows) {

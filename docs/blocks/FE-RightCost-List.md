@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. Right cost keeps its rows, sort and filters in the page (all its rows are loaded), its table and its side panel as they were. New: Export CSV and Export Excel, as shown, in the More menu (a computer and a phone): every row the search and filters keep, in the order shown, the columns shown in their order, posted to `POST /api/costs/download` as `{shown: {fmt, heads, rows}}` (the server writes the file with the formula guard). Its columns stay kept under the keys it already used (`rc-colOrder`, `rc-colHidden`, `rc-colShown`, `rc-colWidth`, so no one loses the columns they set), now read as written or not at all: a damaged value (it used to stop the page) gives the default without a word (`web/shell-base.js keptIds`, `keptWidths`). Checked: check_browser section f3 (sort, a filter, a column kept over a reload, both exports against the list shown, the phone's cards, damaged stored columns), and the sections 1, 1b, 1c, package_e as before.
+
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Eight optional cost-group columns (Yarn Rs/m ... Upcharges Rs/m), hidden at first; `GET /api/costs/groups` is asked for only once one is ticked and again after the list is read again (`costGroup` in web/shell-base.js), so the list loads as quickly as before. Download Excel gains the sheets Cost lines, Rate card and Notes (BE-RightCost). Checked: check_browser section p2.
