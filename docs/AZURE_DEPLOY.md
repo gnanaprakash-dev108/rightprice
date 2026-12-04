@@ -63,7 +63,7 @@ Web app > **Settings** > **Environment variables** > App settings. Add:
 |---|---|---|
 | `DATABASE_URL` | `postgresql://rpadmin:YOUR-PASSWORD@rightprice-db.postgres.database.azure.com:5432/postgres?sslmode=require` | The PostgreSQL database that keeps everything (see "The database" below). Without it every page says "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)" |
 | `RIGHTPRICE_DATA` | `/home/rightprice-data` | Imported price files are kept here and survive redeploys and restarts; a new install's first start copies the data files found here into an empty database |
-| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` | Installs the packages in `requirements.txt` |
+| `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` (since 4 Dec 2026; `true` before) | Who installs the packages in `requirements.txt`: `false`, GitHub (the faster deploy); `true`, Azure, on every deploy. See "How a deploy works" below |
 
 Web app > **Settings** > **Configuration** > General settings:
 
@@ -439,11 +439,64 @@ on the screen. Downloads (the template, the list as Excel, cost sheets) stay on 
 When a later stage adds an action to the app, it adds the matching tool (mcp_server.py, "Adding a tool"); the checks
 fail until it does.
 
+## How a deploy works
+
+Every push to `main` (and Actions > "Build and deploy Python app to Azure Web App - rightprice" > Run workflow) runs
+`.github/workflows/main_rightprice.yml`, one job:
+
+1. GitHub writes this commit's id into the file `BUILD`, then installs `requirements.txt` into a virtual environment
+   `antenv/`, inside the App Service's own Python 3.11 image (`mcr.microsoft.com/appsvc/python:3.11_...`, the
+   `BUILD_IMAGE` in the workflow), so the packages fit the web app's Python and Linux exactly. If the image cannot be
+   pulled or pip fails (ResolutionTooDeep, a package gone), the run stops here, red, and the site keeps running the code
+   it has.
+2. The packages are compiled (`.pyc`) and packed into one archive, `antenv.tar.gz` (about 245 MB). The zip holds the app,
+   `BUILD` and that archive: about 250 MB but only about 400 files. The app is started from the zip in the same image
+   with `bash startup.sh` and no database; `/mcp/health` must answer, naming this build in its header. If it does not, the
+   run stops, red, nothing deployed.
+3. The app setting `SCM_DO_BUILD_DURING_DEPLOYMENT` decides how it goes to Azure:
+   - **`false`** (or not set): the zip is deployed with "clean" (what was in `/home/site/wwwroot` is removed first,
+     including Azure's earlier build output, which would otherwise still start the old code). Azure installs nothing; it
+     unpacks the zip and restarts. At the start `startup.sh` unpacks `antenv.tar.gz` once to the machine's own disk
+     (`/tmp/rightprice-antenv-<build>`, as Azure unpacks its own build to `/tmp`), not run from the slow network share
+     `/home/site/wwwroot`, and puts its packages first on `PYTHONPATH`. A restart of the same build finds it unpacked.
+     Unpacking took 4 s on the build machine; on the web app, reading the 245 MB from the share first, expect some tens of
+     seconds (the Log stream says how long: "antenv.tar.gz unpacked to ... in N s").
+   - **`true`**: as before 4 Dec 2026: the code without `antenv.tar.gz`, and Azure (Oryx) runs pip on every deploy (5 to
+     10 minutes; on 3 Dec it gave up with ResolutionTooDeep and the old code stayed live).
+   - It cannot be read: nothing is deployed, the run is red (it is not known who would install the packages).
+   With `false`, the web app's stack must be `PYTHON|3.11` (Configuration > General settings), the Python `antenv` is
+   built for; otherwise the run stops before deploying.
+4. Every answer of the app carries the header `X-RightPrice-Build` with the id in `BUILD` (a laptop has no `BUILD` and
+   sends none). After the deploy the site must answer `/mcp/health` from the app with this commit's id (its token-free
+   401 "A token is needed" is enough) three times in a row, within about 10 minutes. The old instance answers with the
+   old id, so it cannot pass. A 503, a sign-in redirect or no answer turns the run red: look at the web app's Log stream.
+
+**Switching to the faster deploy (GP, once).** Either:
+- GitHub: Actions > "Build and deploy Python app to Azure Web App - rightprice" > **Run workflow** > "Who installs the
+  packages": **no: GitHub builds them (fast)** > Run. The run sets the app setting to `false` and deploys. This uses the
+  deploy's own Azure sign-in (set up by Deployment Center); if Azure refuses it, the run fails at "Who installs the
+  packages" before deploying, and the portal is the way:
+- Portal: web app `rightprice` > **Settings** > **Environment variables** > App settings > `SCM_DO_BUILD_DURING_DEPLOYMENT`
+  > Value `false` > Apply > Apply > Confirm (the app restarts on the code it has). The next push to `main`, or a run by
+  hand with "as set", deploys the fast way.
+
+Until then every deploy goes as before (now with the build check of step 4 as well). Expected times (the earlier deploy:
+about 8 minutes, of which Azure's build about 6.5): GitHub's part about 2.5 minutes (image, pip, compiling, the archive,
+the start check), then the upload of about 250 MB and Azure's unpacking of about 400 files (not yet measured; expected
+well under the earlier build), then the new instance's start with its unpacking, until `/mcp/health` names the new
+build. The first run will tell: its "Deploy to Azure Web App" step shows the upload and unpacking, and the last step how
+long the new build took to answer.
+
+**Going back to Azure's build:** run the workflow by hand with **yes: Azure builds them**, or set the app setting to `true`
+in the portal and push. **Before reverting this workflow** to the earlier one, set it to `true` first: the earlier workflow
+ships the code without packages and needs Azure's build.
+
 ## If the page does not load
 
 - Web app > **Log stream** shows the start-up messages.
 - "Application Error" straight after deploy usually means the packages are still installing, or the
-  startup command is missing.
+  startup command is missing. The Log stream's first lines from `startup.sh` say where the packages came from
+  ("antenv.tar.gz unpacked to ... in N s", "packages from ...") or that they are missing.
 - A page that stays on "Loading..." or says "This page could not be loaded": open the browser's
   console (F12) for the reason, and check the Log stream for errors from the server.
 

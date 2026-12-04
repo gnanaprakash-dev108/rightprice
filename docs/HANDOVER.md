@@ -71,10 +71,17 @@ Right after a deploy the old instance may answer for a minute or two, so check a
 - It is wired with one line each in server.py, mcp_server.py and check_server.py.
 - Every route gets a pinned assistant tool in check_server's `PINNED`, or a `NOT_MIRRORED` entry with a reason.
 
-**CI.** `.github/workflows/checks.yml` runs lint, the server suite in three groups and the browser checks in three shards.
-- A new browser section goes in `DEALT_LAST` in check_browser.py. It currently holds home_money, f25 and p2.
-- If the shards are re-dealt, some sections that depend on what an earlier one did will move. "2-supplier" needs "2-bulk"
-  to run first, for example.
+**CI.** `.github/workflows/checks.yml` runs lint, the server suite in three groups and the browser checks in six shards
+(4 Dec 2026; a run of a few blocks uses up to three).
+- The six shards are a fixed table, `SHARDS` in check_browser.py; `tools/blocks_check.py` fails unless they hold every
+  section exactly once. A new browser section goes in `SECTIONS`, `CHECK_TAGS`, `DEALT_LAST` (for the runs of a few
+  blocks, dealt by time) and the shortest shard of `SHARDS`.
+- Some sections depend on what an earlier one in their shard did: "2-supplier" needs "2-calc" (once "2-bulk") first, and
+  "2-packageb" must not come after "1", "2-calc" or "2-prices". `SHARDS` keeps both; keep them when you move a section.
+
+**Deploy.** Since 4 Dec 2026 GitHub builds the packages (antenv, in the App Service's own Python image) once the app setting
+`SCM_DO_BUILD_DURING_DEPLOYMENT` is false; while it is true Azure builds them as before. docs/AZURE_DEPLOY.md, "How a
+deploy works".
 
 **Local setup.**
 - Python: `/home/user/.venv311/bin/python`. Install packages with `VIRTUAL_ENV=/home/user/.venv311 uv pip install X`.

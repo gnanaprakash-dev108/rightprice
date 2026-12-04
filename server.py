@@ -18,6 +18,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -363,6 +364,42 @@ class NeedsDatabase:
 
 
 app.add_middleware(NeedsDatabase)   # the outermost: with no PostgreSQL named, nothing else runs
+
+
+def _read_build_id(path=os.path.join(HERE, "BUILD")):
+    """The build this code came from: the file BUILD the deploy writes (GitHub's commit id), or None (no file: a laptop, the
+    checks). Only letters, digits, dot, dash and underscore, at most 64, so it is safe in a header."""
+    try:
+        with open(path, encoding="utf8") as f:
+            got = f.read().strip()
+    except OSError:
+        return None
+    return got if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", got) else None
+
+
+BUILD_ID = _read_build_id()          # read once, at start
+
+
+class BuildHeader:
+    """Every answer says which build is running (X-RightPrice-Build), so the deploy's check after a deploy (the token-free 401
+    of /mcp/health included) can tell the new instance from the old one. No BUILD file: no header."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        build = BUILD_ID
+        if scope["type"] != "http" or not build:
+            return await self.inner(scope, receive, send)
+
+        async def send_marked(message):
+            if message["type"] == "http.response.start":
+                message = dict(message, headers=[*message.get("headers", []), (b"x-rightprice-build", build.encode())])
+            await send(message)
+        return await self.inner(scope, receive, send_marked)
+
+
+app.add_middleware(BuildHeader)     # outside even NeedsDatabase: every answer of this process carries it
 
 # part F0 (foundation/): request ids and the JSON log, the error log, security headers, rate and size limits (outside the
 # layers above), and its addresses (the change record, the error log, feature switches, /api/health/deep)
