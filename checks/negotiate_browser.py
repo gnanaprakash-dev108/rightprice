@@ -9,6 +9,7 @@ never meet): three sheets of the example fabric in two constructions, uploaded t
 figure the pages show is checked against what the server gives for the same thing."""
 import io
 import json
+import re
 import time
 import urllib.request
 import uuid
@@ -154,11 +155,13 @@ def run(data, check, cb):
             on_paper = page.evaluate("""() => ({acts: getComputedStyle(document.querySelector('.ng-acts')).display, save: getComputedStyle(document.querySelector('.ng-save')).display,
                 rail: (document.querySelector('#rail') || {offsetParent: null}).offsetParent === null, split: getComputedStyle(document.querySelector('.ng-fab')).breakInside,
                 box: getComputedStyle(document.querySelector('.ng-agreed')).borderBottomStyle})""")
-            pdf = page.pdf(format="A4")
-            check("F2.5 meeting: printed, the sheet fits A4 (the buttons, the rail and the save box left off paper, no fabric split across two "
-                  "pages, the agreed-price boxes as lines to write on)",
+            pdf = page.pdf(format="Letter", prefer_css_page_size=True)      # the sheet's own A4 wins over the Letter asked for
+            sizes = {tuple(round(float(v), 1) for v in m) for m in re.findall(rb"/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]", pdf)}
+            a4 = bool(sizes) and all(abs(w - 595.3) < 2 and abs(h_ - 841.9) < 2 for w, h_ in sizes)     # A4, 210 x 297 mm (Letter is 612 x 792 pt)
+            check("F2.5 meeting: printed, the sheet is on A4 (its own page size, set on this sheet alone; the buttons, the rail and the save "
+                  "box left off paper, no fabric split across two pages, the agreed-price boxes as lines to write on)",
                   on_paper["acts"] == "none" and on_paper["save"] == "none" and on_paper["rail"] and on_paper["split"] == "avoid"
-                  and on_paper["box"] == "solid" and pdf[:4] == b"%PDF", str(on_paper))
+                  and on_paper["box"] == "solid" and a4, f"{on_paper} {sizes}")
             page.emulate_media(media="screen")
             page.fill(f".ng-agreed[aria-label='Agreed price of MUB1, Rs a metre']", "0")
             page.click(".ng-save button:has-text('Save the agreed prices')")
@@ -180,6 +183,7 @@ def run(data, check, cb):
             page.wait_for_timeout(300)
             mine = next((c for c in club["clubs"] if c["mill"] == MILL_A), None)
             ctext = page.inner_text(".main")
+            check("F2.5 meeting: the sheet's A4 page size leaves with it (no other page gets a print page size)", not page.evaluate(cb.PAGE_RULES))
             check("F2.5 club: Club orders lists the fabrics to order together with the Rs a metre and the total saved, as the server gives",
                   mine is not None and page.locator(".ng-club").count() == len(club["clubs"]) and "MUB1" in ctext and "MUB2" in ctext
                   and f"Rs {_in(mine['saving_sure'], 0)} the tool is sure of" in ctext and not page.errors, f"{mine} {page.errors[:3]}")

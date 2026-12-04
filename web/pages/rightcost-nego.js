@@ -140,7 +140,7 @@ const negoSupplierLink = key => negoWhenShown(() => h("a", { class: "btn line", 
       catch (e) { say.textContent = e.message; say.hidden = false; save.disabled = false; }
     } }, "Save the agreed prices");
     const nf = s.no_figures.length;
-    return [h("div", { class: "ng-sheet" },
+    return [h("div", { class: "ng-sheet" }, h("style", {}, "@media print { @page { size: A4; margin: 12mm; } }"),      // A4 for this sheet only: it goes when the page does
       h("div", { class: "ng-top" }, h("div", {}, h("h2", { class: "ng-mill-h" }, s.mill), h("p", { class: "muted" }, `Meeting sheet · ${day(s.today)} · ${s.fabrics} ${s.fabrics === 1 ? "fabric" : "fabrics"}, the most rupees above the range first`)),
         h("div", { class: "ng-acts noprint" }, h("button", { type: "button", class: "btn line", onclick: () => print() }, "Print"),
           h("button", { type: "button", class: "btn line", onclick: async () => { try { await RP.kit.download(await RP.kit.api("/api/meeting/download?mill=" + encodeURIComponent(s.mill_key)), `RightPrice_meeting_${s.mill}.xlsx`); } catch (e) { toast(e.message, false); } } }, "Download Excel"),

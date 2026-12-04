@@ -49,9 +49,9 @@
   .ng-ctable td { text-align: left !important; border: 0 !important; padding: 2px 0 !important; }
   .ng-ctable td::before { content: attr(data-l) ": "; color: var(--text2); font-size: 12px; }
 }
-/* the sheet on paper: A4, one fabric never split across two pages, the boxes for the agreed price left blank */
+/* the sheet on paper: one fabric never split across two pages, the boxes for the agreed price left blank (A4 is set by the
+   sheet itself, in a style of its own that goes with it: no other page gets a print page size) */
 @media print {
-  @page { size: A4; margin: 12mm; }
   .ng-sheet { max-width: none; font-size: 11px; }
   .ng-fab { break-inside: avoid; border-color: #999; padding: 6px 8px; margin: 6px 0; background: #fff !important; }
   .ng-step { border-color: #999; background: #fff !important; }
