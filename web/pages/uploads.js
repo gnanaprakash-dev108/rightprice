@@ -28,25 +28,57 @@
       h("button", { type: "button", class: "btn", onclick: () => save("/api/calculator/template", "RightPrice_quote_template.xlsx") }, "Download the template"),
       h("button", { type: "button", class: "btn", onclick: async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } } }, "Download the rows as uploaded"),
       clearOne && d.uploads.length ? h("button", { type: "button", class: "btn danger", onclick: () => clear({ all: true }, `all ${d.uploads.length} uploads`) }, "Clear all") : null);
-    const list = d.uploads.length ? h("div", { class: "upl-list upl-kept" }, d.uploads.map(u => h("div", { class: "upl" },
+    // part F3-B (GP, 4 Dec 2026: every list the same table tool): the uploads, the rate cards and the layouts kept, each in
+    // RP.grid held in the browser (this page's answer, read as before): sort, search, Columns…, Export as shown (POST
+    // /api/lists/uploads/download), a phone's cards, the view kept
+    const when = (at) => `${day(String(at).slice(0, 10))} ${String(at).slice(11, 16)}`;
+    const exp = name => ({ url: "/api/lists/uploads/download", method: "POST", name });
+    const uplCard = u => h("div", { class: "upl" },
       h("div", { class: "upl-top" }, h("b", {}, u.filename || u.label), h("span", { class: "muted" }, ` ${u.kind}`)),
       h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "row" : "rows"} now` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
-        `by ${u.uploaded_by || "someone"}, ${day(String(u.uploaded_at).slice(0, 10))} ${String(u.uploaded_at).slice(11, 16)}`].filter(Boolean).join(" · ")),
-      h("div", { class: "upl-terms" }, u.terms_words),
-      h("div", { class: "upl-acts" }, u.has_file ? h("button", { type: "button", class: "btn small", onclick: () => save(`/api/calculator/uploads/${u.id}/file`, u.filename || "upload.xlsx") }, "Download the file") : null,
-        clearOne ? h("button", { type: "button", class: "btn small danger", onclick: () => clear({ upload_id: u.id }, u.filename || u.label) }, "Clear") : null))))
+        `by ${u.uploaded_by || "someone"}, ${when(u.uploaded_at)}`].filter(Boolean).join(" · ")),
+      h("div", { class: "upl-terms" }, u.terms_words), uplActs(u));
+    const uplActs = u => h("div", { class: "upl-acts" }, u.has_file ? h("button", { type: "button", class: "btn small", onclick: () => save(`/api/calculator/uploads/${u.id}/file`, u.filename || "upload.xlsx") }, "Download the file") : null,
+      clearOne ? h("button", { type: "button", class: "btn small danger", onclick: () => clear({ upload_id: u.id }, u.filename || u.label) }, "Clear") : null);
+    const list = d.uploads.length ? h("div", { class: "upl-kept" }, RP.grid({ id: "uploads", label: "Uploads", unit: ["upload", "uploads"],
+      local: { rows: () => d.uploads }, export: exp("Uploads"), classes: { cards: "upl-list" },
+      search: { placeholder: "Search a file, mill or person", label: "Search the uploads" },
+      filters: [{ id: "mill", label: "Mill", options: g => [...new Set(g.all.map(u => u.mill).filter(Boolean))].sort().map(x => [x, x]) },
+        { id: "kind", label: "Kind", options: g => [...new Set(g.all.map(u => u.kind).filter(Boolean))].sort().map(x => [x, x]) }],
+      columns: [
+        { id: "file", head: "File", pin: true, value: u => u.filename || u.label, cell: u => h("b", {}, u.filename || u.label) },
+        { id: "kind", head: "Kind" }, { id: "mill", head: "Mill" }, { id: "plant", head: "Plant", hidden: !d.uploads.some(u => u.plant) },
+        { id: "rows_now", head: "Rows now", num: true, cell: u => fmt(u.rows_now, 0) },
+        { id: "rows_total", head: "Rows in the file", num: true, cell: u => u.rows_total ? fmt(u.rows_total, 0) : "" },
+        { id: "terms_words", head: "Terms", wide: true, tdClass: "upl-terms" },
+        { id: "uploaded_by", head: "Uploaded by", value: u => u.uploaded_by || "someone" },
+        { id: "uploaded_at", head: "Uploaded", value: u => String(u.uploaded_at || "") || null, cell: u => when(u.uploaded_at) },
+        { id: "acts", head: "Actions", sort: false, export: false, cell: uplActs }],
+      card: uplCard, empty: () => "No upload matches: clear the search or a filter." }).node())
       : RP.kit.emptyState({ icon: "inbox", title: "No upload yet", line: "Upload a mill's quote sheet from Right cost: it is checked first, then kept here until an admin clears it." });
     // each mill's rate card, worked back from its own sheets (GP, 3 Dec 2026): a later sheet is set against it
     const cards = (d.rate_cards || []).length ? h("div", { class: "card" }, h("h2", {}, "Mills' rate cards"),
       h("p", { class: "sub" }, "Worked back from each mill's own price sheet: its base price at the standard construction, and what it adds for an extra end and an extra pick. A later sheet is checked against these."),
-      h("div", { class: "upl-list" }, d.rate_cards.map(c => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, c.mill), h("span", { class: "muted" }, ` · ${c.upload || "an upload"}`)),
-        h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(String(c.at).slice(0, 10))}`))))) : null;
+      RP.grid({ id: "rate-cards", label: "Mills' rate cards", unit: ["mill", "mills"], local: { rows: () => d.rate_cards }, export: exp("Mills' rate cards"), classes: { cards: "upl-list" },
+        search: { placeholder: "Search a mill", label: "Search the rate cards" },
+        columns: [{ id: "mill", head: "Mill", pin: true, cell: c => h("b", {}, c.mill) }, { id: "upload", head: "From", value: c => c.upload || "an upload" },
+          { id: "words", head: "Rate card", wide: true, value: c => c.words || "no rate worked out" },
+          { id: "rows_used", head: "Rows used", num: true, cell: c => fmt(c.rows_used, 0) }, { id: "rows_off", head: "Rows off the card", num: true, value: c => c.rows_off || 0, cell: c => fmt(c.rows_off || 0, 0) },
+          { id: "at", head: "Worked out", value: c => String(c.at || "") || null, cell: c => day(String(c.at).slice(0, 10)) }],
+        card: c => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, c.mill), h("span", { class: "muted" }, ` · ${c.upload || "an upload"}`)),
+          h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(String(c.at).slice(0, 10))}`)) }).node()) : null;
     // the column-mapping templates: a mill's (or an uploader's) layout, used again without asking
+    const mapWords = m => Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ");
     const tpls = (d.mappings || []).length ? h("div", { class: "card" }, h("h2", {}, "Layouts kept (templates)"),
       h("p", { class: "sub" }, "A sheet in another layout is read through its columns as chosen once: kept for the mill (or for the person who uploaded it, where no mill was named), and used again without asking."),
-      h("div", { class: "upl-list" }, d.mappings.map(m => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, m.name || m.mill), h("span", { class: "muted" }, m.whose === "uploader" ? ` · ${m.mill}'s own` : ` · for ${m.mill}`)),
-        h("div", { class: "muted" }, Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ")),
-        h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(String(m.saved_at).slice(0, 10))}`))))) : null;
+      RP.grid({ id: "layouts", label: "Layouts kept", unit: ["layout", "layouts"], local: { rows: () => d.mappings }, export: exp("Layouts kept"), classes: { cards: "upl-list" },
+        search: { placeholder: "Search a layout or mill", label: "Search the layouts" },
+        columns: [{ id: "name", head: "Layout", pin: true, value: m => m.name || m.mill, cell: m => h("b", {}, m.name || m.mill) },
+          { id: "mill", head: "Mill" }, { id: "whose", head: "Kept for", value: m => m.whose === "uploader" ? `${m.mill}'s own` : `the mill` },
+          { id: "mapping", head: "Columns read", wide: true, value: mapWords },
+          { id: "saved_by", head: "Saved by", value: m => m.saved_by || "someone" }, { id: "saved_at", head: "Saved", value: m => String(m.saved_at || "") || null, cell: m => day(String(m.saved_at).slice(0, 10)) }],
+        card: m => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, m.name || m.mill), h("span", { class: "muted" }, m.whose === "uploader" ? ` · ${m.mill}'s own` : ` · for ${m.mill}`)),
+          h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(String(m.saved_at).slice(0, 10))}`)) }).node()) : null;
     // the Calculator's settings: an admin's (the price basis, the C2FO %, who sees the new pages)
     let settingsCard = null;
     if (can("do:calculator_settings")) {

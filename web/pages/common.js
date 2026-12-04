@@ -247,6 +247,25 @@ window.RP = (function () {
     return h("div", {}, h("div", { class: "card-head" }, input, count), table);
   }
 
+  /* Part F3-B (GP, 4 Dec 2026: every list the same table tool): dataTable's list ({columns, rows: [[values]]}) in the shared
+     table (RP.grid, web/pages/grid.js) held in the browser: sort by a heading, the search, Columns…, Export as shown (to the
+     page's own address, opts.export: {url, method: "POST", name}), a phone's cards, the view kept (opts.id). The cells as
+     dataTable says them; a row's click (opts.onRow) as dataTable's; opts.hide: the columns (by place) hidden at first. */
+  function dataGrid(data, opts = {}) {
+    const { columns, rows } = data;
+    if (!rows.length) return h("p", { class: "empty" }, opts.empty || "No rows.");
+    const numeric = columns.map((c, i) => rows.every(r => blank(r[i]) || typeof r[i] === "number"));
+    const cols = columns.map((c, i) => ({ id: "c" + i, head: c || "—", num: numeric[i], pin: i === 0, hidden: (opts.hide || []).includes(i) || null, wide: !numeric[i] && rows.some(r => typeof r[i] === "string" && r[i].length > 60),
+      value: r => blank(r[i]) ? null : typeof r[i] === "number" ? r[i] : /basis/i.test(c) ? plainBasis(r[i]) : cellText(c, r[i]),
+      cell: r => /basis/i.test(c) && !blank(r[i]) ? basisTag(r[i]) : cellText(c, r[i]) }));
+    const g = RP.grid({ id: opts.id, label: opts.label || "Table", unit: opts.unit, local: { rows: () => rows }, export: opts.export,
+      search: opts.filter ? { placeholder: "Filter rows…", label: "Filter rows" } : null, onRow: opts.onRow, sort: opts.sort,
+      columns: cols, empty: () => "No row matches the filter.",
+      card: r => ({ title: cellText(columns[0], r[0]), sub: columns.slice(1).map((c, j) => numeric[j + 1] || blank(r[j + 1]) ? null : `${c}: ${cellText(c, r[j + 1])}`).filter(Boolean).join(" · "),
+        figs: columns.slice(1).map((c, j) => numeric[j + 1] ? [c, cellText(c, r[j + 1])] : null).filter(Boolean) }) });
+    return g.node();
+  }
+
   /* A table as inputs: change cells, add or remove rows, save the whole sheet back to the rate master.
      The server checks it (numbers where numbers belong, no duplicate keys, the example still costs). */
   function editTable(t, sheet, done) {
@@ -422,5 +441,5 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR, bandBar } };
+      cellText, basisTag, dataTable, dataGrid, editTable, tableCard, tabbed, GROUP_COLOR, bandBar } };
 })();

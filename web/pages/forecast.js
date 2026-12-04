@@ -9,7 +9,11 @@
    price site's data. */
 (function () {
   "use strict";
-  const { $, h, fill, fmt, rs, day, getJSON, postJSON, api, download, toast, dataTable, pageHead, can, showTip, hideTip } = RP.kit;
+  const { $, h, fill, fmt, rs, day, getJSON, postJSON, api, download, toast, dataTable, dataGrid, pageHead, can, showTip, hideTip } = RP.kit;
+  // part F3-B (GP, 4 Dec 2026: every list the same table tool): the lists here (every yarn, our mills' and the price sites'
+  // prices, the report's lists, Budget's fabrics) in the shared table, held in the browser; Export as shown writes them on
+  // this page's own address
+  const exp = name => ({ url: "/api/lists/forecast/download", method: "POST", name });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const ml = m => m ? `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : "—";
   const sgn = v => v === null || v === undefined ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), 1);
@@ -129,12 +133,12 @@
         dataTable({ columns: ["Series", "Why it is close", "Used", "Why not"], rows: y.candidates.map(c => [c.series, c.why, c.used ? "yes" : "", c.note]) }, { label: "Candidates" })) : null);
     };
     pick.addEventListener("change", show);
-    const all = p.trained ? dataTable({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Data through", "Used", "Today Rs/kg", "In 6 months", "In 12 months"],
+    const all = p.trained ? dataGrid({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Data through", "Used", "Today Rs/kg", "In 6 months", "In 12 months"],
       rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", ml(y.data_through), y.flat ? y.flat_label : y.model_label, y.today, (y.forecast[5] || {}).rate ?? null, (y.forecast[11] || {}).rate ?? null]) },
-      { label: "Every yarn", filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } })
-      : dataTable({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Today Rs/kg", "Months ahead"],
+      { id: "forecast-yarns", label: "Every yarn", unit: ["yarn", "yarns"], export: exp("Every yarn"), filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } })
+      : dataGrid({ columns: ["Yarn", "Fibre", "Scope", "Rests on", "Today Rs/kg", "Months ahead"],
       rows: yarns.map(y => [y.yarn, y.fibre, y.scope_name, y.ref_label || "no series", y.today, "No forecast yet"]) },
-      { label: "Every yarn", filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } });
+      { id: "forecast-yarns", label: "Every yarn", unit: ["yarn", "yarns"], export: exp("Every yarn"), filter: true, onRow: r => { pick.value = r[0]; show(); pick.scrollIntoView({ block: "center" }); } });
     fill(body, h("div", { class: "card" }, h("div", { class: "field", style: "max-width:360px" }, h("label", { for: "yf-yarn" }, "Yarn"), pick)), detail,
       h("div", { class: "card" }, h("h2", {}, "Every yarn of the yarn master"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a row to see it above."), all));
     return show();
@@ -163,9 +167,9 @@
       fill(review, h("div", { class: "card" }, h("h2", {}, `Review: ${f.source_name} (reading ${f.id}, ${f.how})`),
         h("p", { class: "sub", style: "margin:6px 0 12px" }, `${f.status === "review" ? "Waiting for review" : "This reading was " + f.status}. ${f.points} monthly figures in ${f.series.length} series: ${f.counts.new} new, ${f.counts.changed} changed, ${f.counts.same} the same as held. ` +
           ((f.about && f.about.files) || []).map(x => `the copy saved${x.taken ? " on " + day(x.taken) : ""}`).join("; ")),
-        dataTable({ columns: ["Series", "Unit", "Months", "From", "Through", "New", "Changed", "Same", "Note"], rows: f.series.map(s => [s.label, s.unit, s.months, ml(s.first), ml(s.last), s.new, s.changed, s.same, s.note || ""]) }, { label: "Series read" }),
+        dataGrid({ columns: ["Series", "Unit", "Months", "From", "Through", "New", "Changed", "Same", "Note"], rows: f.series.map(s => [s.label, s.unit, s.months, ml(s.first), ml(s.last), s.new, s.changed, s.same, s.note || ""]) }, { id: "forecast-read-series", label: "Series read", unit: ["series", "series"], export: exp("Series read") }),
         h("details", { style: "margin-top:12px" }, h("summary", {}, `The figures (first ${f.rows_shown}, changed first)`),
-          dataTable({ columns: ["Series", "Month", "Figure", "Held now", "State"], rows: f.rows.map(r => [r.label, r.month, r.value, r.held, r.state]) }, { label: "Figures read", filter: true })),
+          dataGrid({ columns: ["Series", "Month", "Figure", "Held now", "State"], rows: f.rows.map(r => [r.label, r.month, r.value, r.held, r.state]) }, { id: "forecast-read-figures", label: "Figures read", unit: ["figure", "figures"], export: exp("Figures read"), filter: true })),
         acts));
       review.scrollIntoView({ block: "start" });
     };
@@ -180,8 +184,8 @@
       s.on && can("do:yarn_data") ? h("div", { class: "row-actions" }, s.local ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "web") }, "Read") :
         [h("button", { class: "btn", type: "button", onclick: () => read(s.id, "web") }, "Read from the web"),
           s.saved_copy.length ? h("button", { class: "btn", type: "button", onclick: () => read(s.id, "saved copy") }, `Read the saved copy (${day(s.saved_copy[0].taken)})`) : null]) : null));
-    const fl = d.fetches.length ? dataTable({ columns: ["Reading", "Source", "From", "State", "Asked", "By", "Note"], rows: d.fetches.map(f => [f.id, f.source_name, f.how, f.stale ? "stopped" : f.status, day(f.asked_at), f.asked_by, f.error || f.progress || ""]) },
-      { label: "Readings", onRow: r => watch(r[0]) }) : h("p", { class: "empty" }, "Nothing read yet.");
+    const fl = d.fetches.length ? dataGrid({ columns: ["Reading", "Source", "From", "State", "Asked", "By", "Note"], rows: d.fetches.map(f => [f.id, f.source_name, f.how, f.stale ? "stopped" : f.status, day(f.asked_at), f.asked_by, f.error || f.progress || ""]) },
+      { id: "forecast-readings", label: "Readings", unit: ["reading", "readings"], export: exp("Readings lately"), onRow: r => watch(r[0]) }) : h("p", { class: "empty" }, "Nothing read yet.");
     fill(body, note("Each source is read on the server into a review table; nothing is kept until you keep it. Keeping works the forecast out again. A source that is off is not read, and what is kept from it is left out of the forecast.", "info"),
       h("div", { class: "grid g2 yf-grid" }, cards), h("div", { class: "card" }, h("h2", {}, "Readings lately"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "Click a reading to see it."), fl), review);
   }
@@ -212,9 +216,9 @@
           try { const r = await (await postJSON("/api/yarn-data/prices", { scope: whose.value ? "site" : "mills", site: whose.value, rows })).json(); toast(`${r.added} prices added`); ctx.reload(); }
           catch (e) { err(msg, e); }
         } }, "Add"))) : null;
-    const table = (d, title) => h("div", { class: "card" }, h("h2", {}, title), d.rows.length ? dataTable({ columns: ["Yarn", "Month", "Rs/kg", d.scope === "site" ? "Site" : "Mill", "GST", "Note", "Entered", ""],
+    const table = (d, title) => h("div", { class: "card" }, h("h2", {}, title), d.rows.length ? dataGrid({ columns: ["Yarn", "Month", "Rs/kg", d.scope === "site" ? "Site" : "Mill", "GST", "Note", "Entered", "Number"],
       rows: d.rows.map(r => [r.yarn_key, ml(r.month), r.rate, d.scope === "site" ? r.site : r.mill, r.gst ? "with GST" : "", r.note + (r.via !== "typed" ? ` (${r.via})` : ""), `${day(r.entered_at)} ${r.entered_by}`, r.id]) },
-      { label: title, filter: d.rows.length > 12, onRow: can("do:edit_rates") ? async r => { if (!(await confirmBox("Remove this price?", `Remove ${r[0]}, ${r[1]}, Rs ${r[2]}? It is kept, marked removed, and the forecast is worked out again.`, "Remove", { danger: true }))) return; try { await postJSON("/api/yarn-data/prices/remove", { id: r[7] }); toast("Removed"); ctx.reload(); } catch (e) { toast(e.message, false); } } : null })
+      { id: d.scope === "site" ? "forecast-site-prices" : "forecast-mill-prices", label: title, unit: ["price", "prices"], export: exp(title), hide: [7], filter: d.rows.length > 12, onRow: can("do:edit_rates") ? async r => { if (!(await confirmBox("Remove this price?", `Remove ${r[0]}, ${r[1]}, Rs ${r[2]}? It is kept, marked removed, and the forecast is worked out again.`, "Remove", { danger: true }))) return; try { await postJSON("/api/yarn-data/prices/remove", { id: r[7] }); toast("Removed"); ctx.reload(); } catch (e) { toast(e.message, false); } } : null })
       : h("p", { class: "empty" }, "None yet."), d.rows.length && can("do:edit_rates") ? h("p", { class: "sub", style: "margin:8px 0 0" }, "Click a row to remove it (it is kept, marked removed).") : null);
     fill(body, form, table(mills, "Our mills' prices"), table(site, "Price sites' data"),
       h("p", { class: "sub" }, "A price site's PDF or Excel comes in through Prices > Bring in prices: review the rows there, then \"Add as a price site's data\". A site's API is called there too, with its key typed on the screen for that one call (never kept, never through the chat)."));
@@ -228,15 +232,15 @@
     fill(body, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Disagreement and backtest report"),
       h("button", { class: "btn", type: "button", onclick: async () => { try { await download(await api("/api/forecast/report/download"), "RightPrice yarn forecast backtest.xlsx"); } catch (e) { toast(e.message, false); } } }, "Download as Excel")),
       h("p", { class: "sub", style: "margin:6px 0 0" }, r.summary), h("p", { class: "sub", style: "margin:6px 0 0" }, r.rule)),
-      h("div", { class: "card" }, h("h2", {}, "Which methods are good enough to use"), r.passing.length ? dataTable({ columns: ["Series", "Method used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { label: "Passing" })
+      h("div", { class: "card" }, h("h2", {}, "Which methods are good enough to use"), r.passing.length ? dataGrid({ columns: ["Series", "Method used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { id: "forecast-passing", label: "Passing", unit: ["series", "series"], export: exp("Methods good enough to use") })
         : h("p", { class: "empty" }, "None: every series' forecast is \"price stays as today\".")),
       h("div", { class: "card" }, h("h2", {}, "Where a method and “price stays as today” disagree about the year ahead (5% or more)"),
-        r.disagree.length ? dataTable({ columns: ["Series", "Method", "Says in 12 months (%)", "Used", "Its gain (points)", "95% interval"], rows: r.disagree.map(x => [x.label, x.model_label, x.change_12m, x.used ? "yes" : "no: not clearly better", x.gain, x.ci ? `${sgn(x.ci[0])} to ${sgn(x.ci[1])}` : ""]) }, { label: "Disagreements", filter: r.disagree.length > 12 })
+        r.disagree.length ? dataGrid({ columns: ["Series", "Method", "Says in 12 months (%)", "Used", "Its gain (points)", "95% interval"], rows: r.disagree.map(x => [x.label, x.model_label, x.change_12m, x.used ? "yes" : "no: not clearly better", x.gain, x.ci ? `${sgn(x.ci[0])} to ${sgn(x.ci[1])}` : ""]) }, { id: "forecast-disagree", label: "Disagreements", unit: ["series", "series"], export: exp("Disagreements"), filter: r.disagree.length > 12 })
           : h("p", { class: "empty" }, "No method disagrees with “price stays as today” by 5% or more.")),
       h("div", { class: "card" }, h("h2", {}, "Every series: each method against “price stays as today”"),
-        dataTable({ columns: ["Series", "Unit", "Through", "Origins", "Typical error of “price stays as today”, %", ...Object.values(models).map(m => m + ": gain [95%]"), "Used"],
+        dataGrid({ columns: ["Series", "Unit", "Through", "Origins", "Typical error of “price stays as today”, %", ...Object.values(models).map(m => m + ": gain [95%]"), "Used"],
           rows: r.series.map(s => [s.label, s.unit, s.last, s.models.naive.origins, s.models.naive.mape, ...Object.keys(models).map(k => s.models[k].gain === null ? "" : `${sgn(s.models[k].gain)} [${sgn(s.models[k].ci[0])}, ${sgn(s.models[k].ci[1])}]`), s.chosen === "naive" ? "Price stays as today" : s.chosen_label]) },
-          { label: "Every series", filter: true })));
+          { id: "forecast-series", label: "Every series", unit: ["series", "series"], export: exp("Every series"), filter: true })));
   }
 
   // ------------------------------------------------------------------ Settings
@@ -274,13 +278,13 @@
           h("button", { class: "btn", type: "button", style: "align-self:end", onclick: () => send({ add_fibre: fibreName.value }) }, "Add")) : null),
       h("div", { class: "card" }, h("h2", {}, "Today's yarn rates from the scope"),
         h("p", { class: "sub", style: "margin:6px 0 12px" }, "The yarns today's should-cost takes from their fibre's scope instead of the rate master (the rate master itself is not changed). Every other yarn is on the rate master's rate."),
-        s.today.length ? dataTable({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate === null ? "rate master's rate" : t.rate, ml(t.month), t.basis || t.note]) }, { label: "Today's yarn rates from the scope" })
+        s.today.length ? dataGrid({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate === null ? "rate master's rate" : t.rate, ml(t.month), t.basis || t.note]) }, { id: "forecast-scope-rates", label: "Today's yarn rates from the scope", unit: ["yarn", "yarns"], export: exp("Today's yarn rates from the scope") })
           : h("p", { class: "empty" }, "None: every yarn is on the rate master's rate.")),
       h("div", { class: "card" }, h("h2", {}, "Price sites"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "A site's name, its address, and if you subscribe, its API's address and the header its key goes in. The key itself is never kept: type it on Bring in prices each time you call the API."),
         h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Price sites" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Name", "Address", "API address", "Key header", ""].map(c => h("th", { scope: "col" }, c)))), sites)),
         edit ? h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => siteLine({}) }, "Add a site"),
           h("button", { class: "btn primary", type: "button", onclick: () => send({ sites: [...sites.rows].map(tr => { const i = tr.querySelectorAll("input"); return { name: i[0].value, address: i[1].value, api_url: i[2].value, header_name: i[3].value }; }).filter(x => x.name.trim()) }) }, "Save the sites")) : null),
-      h("details", { class: "card" }, h("summary", {}, "Changes made"), s.log.length ? dataTable({ columns: ["When", "Who", "Setting", "Now"], rows: s.log.map(l => [day(l.at), l.by, l.name, JSON.stringify(l.new)]) }, { label: "Changes" }) : h("p", { class: "empty" }, "None yet.")));
+      h("details", { class: "card" }, h("summary", {}, "Changes made"), s.log.length ? dataGrid({ columns: ["When", "Who", "Setting", "Now"], rows: s.log.map(l => [day(l.at), l.by, l.name, JSON.stringify(l.new)]) }, { id: "forecast-changes", label: "Changes", unit: ["change", "changes"], export: exp("Changes made") }) : h("p", { class: "empty" }, "None yet.")));
   }
 
   // ------------------------------------------------------------------ Budget
@@ -314,13 +318,13 @@
           !none && t.flat ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.flat_label}: `), allFlat ? `no model beat "price stays as today" for the yarns of these fabrics, so the predicted cost is today's cost. It is not a prediction that prices will hold.` : `${t.flat} of these ${r.rows.length} fabrics rest only on yarns for which no model beat "price stays as today"; their predicted cost is today's (marked flat in the table).`) : null,
           note(r.note, "info"), note(r.sheets_note, "info"),
           h("div", { class: "card" }, h("h2", {}, `${r.rows.length} fabrics`),
-            none ? dataTable({ columns: ["Code", "Source", "Supplier", "Warp", "Weft", "Metres", `Previous (${r.previous_label})`, "Current", "Change from previous %"],
-              rows: r.rows.map(x => [x.code, x.source, x.supplier, x.warp, x.weft, x.metres, x.previous, x.current, x.previous_is_today ? "the same: no dated rate" : x.from_previous_pct]) }, { label: "Budget", filter: r.rows.length > 12, onRow: row => { const x = r.rows.find(y => y.code === row[0]); if (x) fill(rests, restsOn(x, r)); rests.scrollIntoView({ block: "nearest" }); } }) :
-            dataTable({ columns: ["Code", "Source", "Supplier", "Warp", "Weft", "Metres", `Previous (${r.previous_label})`, "Current", `Predicted (${r.month_label})`, "Change %", "Of which yarn Rs/m", "With mill cost sheets", "Its change %"],
+            none ? dataGrid({ columns: ["Code", "Source", "Supplier", "Warp", "Weft", "Metres", `Previous (${r.previous_label})`, "Current", "Change from previous %"],
+              rows: r.rows.map(x => [x.code, x.source, x.supplier, x.warp, x.weft, x.metres, x.previous, x.current, x.previous_is_today ? "the same: no dated rate" : x.from_previous_pct]) }, { id: none ? "budget-untrained" : "budget", label: "Budget", unit: ["fabric", "fabrics"], export: exp("Budget"), filter: r.rows.length > 12, onRow: row => { const x = r.rows.find(y => y.code === row[0]); if (x) fill(rests, restsOn(x, r)); rests.scrollIntoView({ block: "nearest" }); } }) :
+            dataGrid({ columns: ["Code", "Source", "Supplier", "Warp", "Weft", "Metres", `Previous (${r.previous_label})`, "Current", `Predicted (${r.month_label})`, "Change %", "Of which yarn Rs/m", "With mill cost sheets", "Its change %"],
               rows: r.rows.map(x => [x.code, x.source, x.supplier, x.warp, x.weft, x.metres, x.previous, x.current, x.flat ? `${fmt(x.predicted, 2)} (flat)` : x.predicted, x.change_pct, x.yarn_part, x.with_sheets ?? null, x.with_sheets_pct ?? null]) },
-              { label: "Budget", filter: r.rows.length > 12, onRow: row => { const x = r.rows.find(y => y.code === row[0]); if (x) fill(rests, restsOn(x, r)); rests.scrollIntoView({ block: "nearest" }); } }),
+              { id: none ? "budget-untrained" : "budget", label: "Budget", unit: ["fabric", "fabrics"], export: exp("Budget"), filter: r.rows.length > 12, onRow: row => { const x = r.rows.find(y => y.code === row[0]); if (x) fill(rests, restsOn(x, r)); rests.scrollIntoView({ block: "nearest" }); } }),
             h("p", { class: "sub", style: "margin:8px 0 0" }, "Click a fabric to see the yarn prices each of its figures rests on."), rests),
-          r.skipped.length ? h("details", { class: "card" }, h("summary", {}, `${r.skipped.length} not costed`), dataTable({ columns: ["Code", "Why"], rows: r.skipped.map(s => [s.code, s.why]) }, { label: "Not costed" })) : null);
+          r.skipped.length ? h("details", { class: "card" }, h("summary", {}, `${r.skipped.length} not costed`), dataGrid({ columns: ["Code", "Why"], rows: r.skipped.map(s => [s.code, s.why]) }, { id: "budget-not-costed", label: "Not costed", unit: ["fabric", "fabrics"], export: exp("Not costed") })) : null);
         if (r.rows[0]) fill(rests, restsOn(r.rows[0], r));
       } catch (e) { err(out, e); }
     };

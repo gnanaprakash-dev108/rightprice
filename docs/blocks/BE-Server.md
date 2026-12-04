@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+The small lists' downloads as shown (part F3-B), one per page and with that page's permission: `POST /api/lists/rightcost/download` (page:rightcost), `POST /api/lists/uploads/download` (page:list), `POST /api/lists/forecast/download` (page:forecast); each writes what the page sends (shown_file: the formula guard, at most 200,000 rows, the body at most 24 MB), the file named in plain words; nothing leaves that the page did not show. In PAGE_USES of those pages; NOT_MIRRORED (files for the screen). And the fourth review: write() takes over mkstemp's descriptor at once, opens the workbook inside its try, and removing the file never hides what went wrong; the downloads' folder settled under a lock, any failure making it (not only one already there) giving a private folder instead. Checked: check_server part f3b.
+
 ## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 The downloads' folder is made for this user only (0700) and used only when it is a real folder of this user's (not a link), else a private folder of the process's own; each file is written through the descriptor mkstemp gives, never opened again by name. Checked: check_server part f3.

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Part f3b (checks/f3b_checks.py, check_server): the three downloads as shown (the rows as sent, the formula guard, the file name, a bad body refused, the row cap and the 24 MB cap, the permission of each page, a folder that cannot be made). Section f3b (checks/f3b_browser.py, check_browser): each small list on a computer and an iPhone 13 (every row, cards, a sort and a filter made in the browser, CSV and Excel as shown, a column hidden over a reload, a damaged saved view), and the fourth review's findings on Purchase lines (an offline copy of a further page refused, aimed keys and swipes, a 422's words) and the service worker. Updated where the UI changed on purpose: 2-calc's Uploads (rows on a computer), f25's meeting list (the mill's row), 2-forecast's phone price (its card).
+
 ## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 Part f3's Bought check changes and restores the purchase lines in the purchases' write transaction (`write=data_purchases.KIND`: its lock and version), the restore in `finally`. Section f3: the next page failing once keeps the rows, Try again asks for it only. Section f3's browser contexts block the app's service worker (its fetches would pass page.route by).

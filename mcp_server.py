@@ -110,6 +110,12 @@ NOT_MIRRORED = {
     "GET /api/suppliers/download": "the Supplier list as shown, a CSV or Excel file for the screen; list_suppliers gives the same rows",
     "GET /api/groups/download": "the Fab groups as shown, a CSV or Excel file for the screen; GET /api/groups (the page's list) gives the same rows",
     "GET /api/fab-library/download": "the Fab library as shown, a CSV or Excel file for the screen; find_in_fab_library gives the same codes",
+    # part F3-B: the small lists' downloads as shown: the page sends the rows it shows and gets them back as a file; the
+    # lists' own tools (negotiation_desk, calculator_overview, meeting_sheet_mills, quote_history_of, yarn_forecast, yarn_scope_prices ...) give the same rows
+    "POST /api/lists/rightcost/download": "a Right cost list as the screen shows it (the Negotiation desk, Mills, meeting sheets, quote history), "
+                                          "sent by the page and given back as a CSV or Excel file; nothing in it the page did not have",
+    "POST /api/lists/uploads/download": "the Uploads page's lists as the screen shows them, sent by the page and given back as a CSV or Excel file",
+    "POST /api/lists/forecast/download": "a Yarn forecast list as the screen shows it, sent by the page and given back as a CSV or Excel file",
 }
 
 

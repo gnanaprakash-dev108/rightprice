@@ -51,13 +51,24 @@ function negoHistory(r) {
     const flag = x => x.requote ? h("span", { class: "tag warn", title: x.reasons.map(y => y.words).join(" ") }, "Re-quote") : x.latest ? h("span", { class: "tag" }, "Latest") : !x.in_right_cost ? h("span", { class: "muted" }, "cleared") : null;
     const why = x => [x.requote ? h("div", { class: "calc-why" }, x.reasons.map(y => y.words).join(" ")) : null, (x.notes || []).length ? h("div", { class: "muted" }, x.notes.map(y => y.words).join(" ")) : null];
     const fig = (x, k) => x[k] === null || x[k] === undefined ? "" : n2(x[k]);
-    const list = phone() ? h("div", { class: "ng-hist" }, v.rows.map(x => h("div", { class: "ng-hrow" + (x.key === keyOf(r) ? " on" : "") },
-      h("div", {}, h("b", {}, x.mill), " · ", x.quoted_on ? RP.kit.day(x.quoted_on) : "no date", " ", flag(x)),
-      h("div", {}, `Rs ${n2(x.price)}` + (x.should_delivered !== null ? ` · should-cost + freight Rs ${n2(x.should_delivered)} · gap Rs ${n2(x.gap)}` : "") + (x.metres ? ` · ${n0(x.metres)} m` : "")), why(x))))
-      : h("div", { class: "calc-tablebox" }, h("table", { class: "grid rc ng-htable" }, h("thead", {}, h("tr", {}, ["Mill", "Quoted on", "Quote Rs/m", "Should-cost + freight Rs/m", "Gap Rs/m", "Metres", "Upload", ""].map((c, i) => h("th", { class: i >= 2 && i <= 5 ? "n" : null }, c)))),
-        h("tbody", {}, v.rows.map(x => h("tr", { class: x.key === keyOf(r) ? "on" : null }, h("td", {}, x.mill), h("td", {}, x.quoted_on ? RP.kit.day(x.quoted_on) : ""),
-          h("td", { class: "n" }, fig(x, "price")), h("td", { class: "n" }, fig(x, "should_delivered")), h("td", { class: "n" }, fig(x, "gap")), h("td", { class: "n" }, x.metres ? n0(x.metres) : ""),
-          h("td", { class: "muted" }, x.upload || ""), h("td", {}, flag(x), why(x)))))));
+    // part F3-B: the quotes in RP.grid held in the browser (this answer): sort, Columns…, Export as shown, a phone's rows
+    const list = RP.grid({ id: "quote-history", label: "Quote history", unit: ["quote", "quotes"], local: { rows: () => v.rows },
+      export: { url: "/api/lists/rightcost/download", method: "POST", name: `Quote history ${v.code}` },
+      classes: { table: "rc ng-htable", cards: "ng-hist" },
+      filters: [{ id: "mill", label: "Mill", options: g => [...new Set(g.all.map(x => x.mill))].sort().map(x => [x, x]) }],
+      columns: [
+        { id: "mill", head: "Mill", pin: true },
+        { id: "quoted_on", head: "Quoted on", cell: x => x.quoted_on ? RP.kit.day(x.quoted_on) : "" },
+        { id: "price", head: "Quote Rs/m", num: true, cell: x => fig(x, "price") },
+        { id: "should_delivered", head: "Should-cost + freight Rs/m", num: true, cell: x => fig(x, "should_delivered") },
+        { id: "gap", head: "Gap Rs/m", num: true, cell: x => fig(x, "gap") },
+        { id: "metres", head: "Metres", num: true, value: x => x.metres || null, cell: x => x.metres ? n0(x.metres) : "" },
+        { id: "upload", head: "Upload", cell: x => h("span", { class: "muted" }, x.upload || "") },
+        { id: "flag", head: "Flag", value: x => x.requote ? "Re-quote" : x.latest ? "Latest" : !x.in_right_cost ? "cleared" : null, cell: x => [flag(x), why(x)] }],
+      rowClass: x => x.key === keyOf(r) ? "on" : null,
+      card: x => h("div", { class: "ng-hrow" + (x.key === keyOf(r) ? " on" : "") },
+        h("div", {}, h("b", {}, x.mill), " · ", x.quoted_on ? RP.kit.day(x.quoted_on) : "no date", " ", flag(x)),
+        h("div", {}, `Rs ${n2(x.price)}` + (x.should_delivered !== null ? ` · should-cost + freight Rs ${n2(x.should_delivered)} · gap Rs ${n2(x.gap)}` : "") + (x.metres ? ` · ${n0(x.metres)} m` : "")), why(x)) }).node();
     fill(box, h("h3", {}, "Quote history"), h("p", { class: "muted" }, `Every quote of ${v.code} from ${v.mills} ${v.mills === 1 ? "mill" : "mills"}, the newest first; a quote cleared from Right cost stays here with its figures then. ` +
       `A mill's latest quote is flagged Re-quote when it is older than ${v.days} days, or the yarn rates or an index it rests on moved beyond ±${v.band_pct}% since.`), list);
   }).catch(e => fill(box, h("h3", {}, "Quote history"), h("p", { class: "muted" }, e.message)));
@@ -100,10 +111,25 @@ const negoSupplierLink = key => negoWhenShown(() => h("a", { class: "btn line", 
     const reqs = q.rows.filter(x => x.requote);
     return [...pageHead("Meeting sheets", "One page per mill to take into the meeting: each fabric's quote, should-cost, the counter ladder and what to ask, with a blank for the price agreed.",
       "The fabrics are in the order of the rupees above the range against should-cost. Print it (A4) or download it; after the meeting, type the agreed prices back on the sheet and save them: each goes to the negotiation tracker and the Negotiation desk."),
+    // part F3-B: the mills and the quotes to re-quote in RP.grid held in the browser (these answers): sort, search,
+    // Columns…, Export as shown (POST /api/lists/rightcost/download), a phone's cards, the view kept
     !m.mills.length ? emptyState({ icon: "inbox", title: "No quotes yet", line: "A mill's sheet comes once its quotes are uploaded to Right cost." })
-      : h("div", { class: "ng-mills" }, m.mills.map(x => h("a", { class: "ng-mill", href: "#meeting/" + encodeURIComponent(x.mill_key) }, h("b", {}, x.mill), h("span", { class: "muted" }, ` ${fmt(x.fabrics, 0)} ${x.fabrics === 1 ? "fabric" : "fabrics"}`)))),
+      : RP.grid({ id: "meeting-mills", label: "Meeting sheets", unit: ["mill", "mills"], local: { rows: () => m.mills },
+        export: { url: "/api/lists/rightcost/download", method: "POST", name: "Meeting sheets" }, classes: { scroll: "ng-mills", cards: "ng-mills" },
+        search: { placeholder: "Search a mill", label: "Search the mills" },
+        columns: [{ id: "mill", head: "Mill", pin: true, cell: x => h("a", { class: "ng-mill", href: "#meeting/" + encodeURIComponent(x.mill_key) }, h("b", {}, x.mill)) },
+          { id: "fabrics", head: "Fabrics", num: true, cell: x => `${fmt(x.fabrics, 0)} ${x.fabrics === 1 ? "fabric" : "fabrics"}` }],
+        onRow: x => { location.hash = "#meeting/" + encodeURIComponent(x.mill_key); },
+        card: x => h("a", { class: "ng-mill", href: "#meeting/" + encodeURIComponent(x.mill_key) }, h("b", {}, x.mill), h("span", { class: "muted" }, ` ${fmt(x.fabrics, 0)} ${x.fabrics === 1 ? "fabric" : "fabrics"}`)) }).node(),
     h("h2", { class: "ng-h2" }, `Quotes to re-quote (${fmt(q.count, 0)})`), h("p", { class: "sub" }, q.line),
-    reqs.length ? h("div", { class: "ng-reqs" }, reqs.map(x => h("div", { class: "ng-req" }, h("div", {}, h("b", {}, x.code), ` · ${x.mill} · quoted ${x.quoted_on ? day(x.quoted_on) : "on no date"} · Rs ${fmt(x.quote)}`), h("div", { class: "muted" }, x.why))))
+    reqs.length ? RP.grid({ id: "requote", label: "Quotes to re-quote", unit: ["quote", "quotes"], local: { rows: () => reqs },
+        export: { url: "/api/lists/rightcost/download", method: "POST", name: "Quotes to re-quote" }, classes: { cards: "ng-reqs" },
+        search: { placeholder: "Search a code or mill", label: "Search the quotes to re-quote" },
+        filters: [{ id: "mill", label: "Mill", options: g => [...new Set(g.all.map(x => x.mill))].sort().map(x => [x, x]) }],
+        columns: [{ id: "code", head: "Fabric code", pin: true, cell: x => h("b", {}, x.code) }, { id: "mill", head: "Mill" },
+          { id: "quoted_on", head: "Quoted on", cell: x => x.quoted_on ? day(x.quoted_on) : "no date" },
+          { id: "quote", head: "Quote Rs/m", num: true, cell: x => fmt(x.quote) }, { id: "why", head: "Why", wide: true }],
+        card: x => h("div", { class: "ng-req" }, h("div", {}, h("b", {}, x.code), ` · ${x.mill} · quoted ${x.quoted_on ? day(x.quoted_on) : "on no date"} · Rs ${fmt(x.quote)}`), h("div", { class: "muted" }, x.why)) }).node()
       : h("p", { class: "muted" }, "None: every mill's latest quote is recent and its yarn has not moved beyond the band.")];
   }
 

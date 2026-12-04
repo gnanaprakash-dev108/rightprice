@@ -17,17 +17,28 @@
      label     the table's name, for a screen reader ("Fab groups")
      columns   [{ id, head (as shown, and the download's heading), num (a figure: right-aligned, largest first at the first
                click), pin (the first column, kept in view sideways), hidden (not shown at first), sort: false (not
-               sortable), cell: row => text or node, can: () => whether this person sees it }]
+               sortable), cell: row => text or node, value: row => its plain value (a number, a text or null: the
+               sort, the search and the export; default the row's own field, else the cell's text), can: () => whether
+               this person sees it, export: false (a column of buttons: not in a download) }]
      source    { load: async query => ({ rows, total, data }) }: query is { q, sort, dir, offset, limit, filters }.
                The big lists: RP.grid.server(url, { rows: "groups", params: () => ({...}) }) asks url with the query.
-               A list held in the browser (a later part's small lists) gives its own load over its rows: nothing else
-               in the table changes.
+     local     (instead of source; part F3-B, the small lists) { rows: () => the rows (or a promise of them), match:
+               (row, q) => whether a search keeps it }: the rows read once (the page's own answer, as before), then
+               searched, filtered and sorted in the browser, every row shown at once: no request for a sort, a filter or
+               a search, and no paging. A column's value (below) is what it sorts, searches and exports by.
+               g.reload() reads the rows again (the page's answer changed), in place
+     export    (a local list) { url, method: "POST", name }: the list's own page's download address, which writes what the
+               table shows (POST {shown: {fmt, name, heads, rows}}: rules/table_tool.py shown_file)
      card      row => { title, sub, figs: [[label, value]...], foot } (or the page's own card, a node): a phone's card
      classes   { table, scroll, cards, card }: the page's own classes beside the table tool's (its look, its checks)
                (a column may add thClass and tdClass)
      sort      { id, dir }: the first sort
      search    { placeholder, label } (null: no search box)
-     filters   [{ id, label, options: [[value, words]...] }]: drop-downs in the toolbar, kept in the view
+     filters   [{ id, label, options: [[value, words]...] (or g => them, a local list's from its rows), test: (row,
+               value) => whether it stays (a local list; default: the column of the same id's value is the value) }]:
+               drop-downs in the toolbar, kept in the view
+     onRow     row => what a click (or Enter) on a row does; rowClass: row => the row's own class
+     unit      ["mill", "mills"]: the count's word (default row, rows); a local list filtered says "3 of 12 mills"
      extra     g => node: the page's own controls under the toolbar (Purchase lines' filters)
      download  query => the page's download address with the query (the table adds cols and fmt); or exportFile(fmt, cols,
                query) => promise, for a list that sends what it shows (POST {shown: {fmt, heads, rows}})
@@ -44,6 +55,14 @@
   const key = id => `rp-grid:${id}:v${VERSION}`;
   const isPhone = () => typeof phone === "function" && phone();
   const words = n => Number(n || 0).toLocaleString("en-IN");
+  // the server's refusal in words: its detail as said, or a list of what is wrong (FastAPI's 422: [{loc, msg}]), never
+  // "[object Object]"
+  function said(d, fallback) {
+    if (typeof d === "string" && d) return d;
+    if (Array.isArray(d) && d.length) return d.map(x => x && typeof x === "object" ? [x.msg || "", Array.isArray(x.loc) ? x.loc.filter(l => l !== "body" && l !== "query").join(" ") : ""].filter(Boolean).join(": ") : String(x)).join("; ");
+    if (d && typeof d === "object" && typeof d.message === "string") return d.message;
+    return fallback;
+  }
 
   // ---------------------------------------------------------------- the view kept in this browser, per page
   // spec: { cols: [ids], sortable: [ids], filters: { id: [values] | true (any text) } }. Anything not as written here is
@@ -118,7 +137,7 @@
   }
   // a file from the server, saved under the name it gives (its words shown when it refuses)
   async function save(resp, fallback) {
-    if (!resp.ok) { let d = ""; try { d = (await resp.json()).detail; } catch (e) { /* not JSON */ } throw new Error(d || resp.statusText || "The download failed"); }
+    if (!resp.ok) { let d = ""; try { d = (await resp.json()).detail; } catch (e) { /* not JSON */ } throw new Error(said(d, resp.statusText || "The download failed")); }
     const cd = resp.headers.get("Content-Disposition") || "", m = /filename="?([^";]+)"?/.exec(cd);
     const name = m ? m[1] : fallback, url = URL.createObjectURL(await resp.blob()), a = h("a", { href: url, download: name });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000);
@@ -141,9 +160,12 @@
         return p;
       },
       async load(q) {
-        const r = await fetch(url + "?" + this.query(q).toString());
+        const r = await fetch(url + "?" + this.query(q).toString(), q.offset ? { cache: "no-store" } : undefined);
         let d = null; try { d = await r.json(); } catch (e) { /* not JSON */ }
-        if (!r.ok) throw new Error((d && d.detail) || r.statusText || "The list could not be loaded");
+        if (!r.ok) throw new Error(said(d && d.detail, r.statusText || "The list could not be loaded"));
+        // a further page answered from the copy kept for offline use (web/sw.js) may not follow the rows shown: refused,
+        // so Try again asks the network (the 4th review of F3-A)
+        if (q.offset && r.headers.get("X-RP-Saved")) throw new Error("No connection: the next rows were not loaded");
         return { rows: (o.rows ? d[o.rows] : d.rows) || [], total: o.total ? o.total(d) : d.total, data: d };
       },
     };
@@ -153,13 +175,13 @@
   function grid(o) {
     const pageSize = o.pageSize || 100, all = o.columns, k = o.classes || {};
     const spec = { cols: all.map(c => c.id), sortable: all.filter(c => c.sort !== false).map(c => c.id),
-      filters: Object.fromEntries((o.filters || []).map(f => [f.id, f.options ? f.options.map(x => String(x[0])) : true]).concat((o.keep || []).map(k => [k, "any"]))) };
+      filters: Object.fromEntries((o.filters || []).map(f => [f.id, typeof f.options === "function" ? "any" : f.options ? f.options.map(x => String(x[0])) : true]).concat((o.keep || []).map(k => [k, "any"]))) };
     const store_ = saved(o.id, spec);
     const fresh = () => ({ v: VERSION, order: [], hidden: [], shown: [], widths: {}, sort: Object.assign({}, o.sort || {}), filters: {}, mode: null });
     const kept = store_.get();
     const view = Object.assign(fresh(), kept || {});
     if (!view.sort || !view.sort.id) view.sort = Object.assign({}, o.sort || {});
-    const g = { id: o.id, rows: [], total: null, data: null, error: null, loading: false, loaded: false, q: "", view, seq: 0,
+    const g = { id: o.id, rows: [], all: [], total: null, data: null, error: null, loading: false, loaded: false, q: "", view, seq: 0, local: !!o.local,
       el: h("div", { class: "rpg", "data-grid": o.id }) };
     const keep = () => store_.set({ order: view.order, hidden: view.hidden, shown: view.shown, widths: view.widths, sort: view.sort, filters: view.filters, mode: view.mode });
     const usable = () => all.filter(c => !c.can || c.can());
@@ -174,6 +196,57 @@
     const query = offset => ({ q: g.q, sort: view.sort.id || "", dir: view.sort.dir || "desc", offset, limit: pageSize, filters: Object.assign({}, view.filters) });
     g.columns = shownCols;
     g.query = () => query(0);
+
+    // ---------------------------------------------------------------- a list held in the browser (part F3-B)
+    // a column's plain value: what it sorts, searches and exports by
+    const valueOf = (r, c) => {
+      let v;
+      try { v = c.value ? c.value(r) : r[c.id] !== undefined ? r[c.id] : cellOf(r, c); } catch (e) { v = null; }
+      if (v instanceof Node) v = (v.textContent || "").replace(/\s+/g, " ").trim();
+      if (typeof v === "number") return Number.isFinite(v) ? v : null;
+      if (typeof v === "boolean") return v ? "yes" : "no";
+      return v === null || v === undefined || v === "" ? null : String(v);
+    };
+    g.valueOf = valueOf;
+    const optionsOf = f => (typeof f.options === "function" ? f.options(g) : f.options) || [];
+    const textOf = r => usable().map(c => valueOf(r, c)).filter(v => v !== null).join(" ").toLowerCase();
+    // the rows the search and the filters keep, in the order asked (a blank last, whichever way; ties as they came)
+    function shape(rows) {
+      let out = rows;
+      for (const [id, v] of Object.entries(view.filters)) {
+        const f = (o.filters || []).find(x => x.id === id), c = all.find(x => x.id === id);
+        if (!f) continue;
+        out = out.filter(r => f.test ? f.test(r, v) : c ? String(valueOf(r, c) ?? "") === v : String(r[id] ?? "") === v);
+      }
+      const q = g.q.toLowerCase().split(/\s+/).filter(Boolean);
+      if (q.length) out = out.filter(r => o.local.match ? o.local.match(r, g.q) : (t => q.every(w => t.includes(w)))(textOf(r)));
+      const c = all.find(x => x.id === view.sort.id && x.sort !== false);
+      if (c) {
+        const sign = view.sort.dir === "asc" ? 1 : -1, keyed = out.map((r, i) => [valueOf(r, c), i, r]);
+        keyed.sort((a, b) => {
+          if (a[0] === null || b[0] === null) return a[0] === b[0] ? a[1] - b[1] : a[0] === null ? 1 : -1;
+          const d = typeof a[0] === "number" && typeof b[0] === "number" ? a[0] - b[0] : String(a[0]).localeCompare(String(b[0]), "en", { numeric: true, sensitivity: "base" });
+          return d ? d * sign : a[1] - b[1];
+        });
+        out = keyed.map(x => x[2]);
+      }
+      return out;
+    }
+    const reshape = () => { g.rows = shape(g.all); g.total = g.rows.length; g.seq++; paint(); };
+    async function loadLocal() {
+      const my = ++g.seq;
+      g.error = null; g.moreError = null;
+      try {
+        let rows = o.local.rows();
+        if (rows && typeof rows.then === "function") { g.loading = true; if (!g.loaded) paint(); rows = await rows; if (my !== g.seq) return; }
+        g.all = Array.isArray(rows) ? rows : []; g.rows = shape(g.all); g.total = g.rows.length; g.loaded = true; g.loading = false;
+        paint();
+      } catch (e) {
+        if (my !== g.seq) return;
+        g.loading = false; g.error = e.message || String(e); paint();
+      }
+      if (o.onLoad) o.onLoad(g);
+    }
 
     // more: the next page added under the rows shown (nothing else redrawn, the scroll kept); fresh: the rows shown asked
     // again in place (a list being worked out again: the rows and the scroll stay while it asks); else the first page
@@ -212,13 +285,15 @@
       }
       if (o.onLoad) o.onLoad(g);
     }
-    g.reload = () => load(false);
-    g.refresh = () => { if (!g.loaded || g.error) return load(false); return load(false, true); };          // in place: the rows and the scroll kept
-    g.more = () => { if (!g.loading && g.total !== null && g.rows.length < g.total) load(true); };
-    g.setSort = (id, dir) => { view.sort = { id, dir }; keep(); load(false); };
-    g.setFilter = (id, v) => { if (v === "" || v === null || v === undefined) delete view.filters[id]; else view.filters[id] = v; keep(); load(false); };
-    g.setFilters = f => { view.filters = Object.assign({}, f); keep(); load(false); };
-    g.search = q => { g.q = String(q || "").trim(); if (g.input) g.input.value = g.q; load(false); };
+    // a sort, a filter or a search: a local list's rows shaped again here (no request), a server list's asked again
+    const relist = () => o.local ? (g.loaded ? reshape() : loadLocal()) : load(false);
+    g.reload = () => o.local ? loadLocal() : load(false);
+    g.refresh = () => { if (o.local) return loadLocal(); if (!g.loaded || g.error) return load(false); return load(false, true); };          // in place: the rows and the scroll kept
+    g.more = () => { if (!o.local && !g.loading && g.total !== null && g.rows.length < g.total) load(true); };
+    g.setSort = (id, dir) => { view.sort = { id, dir }; keep(); relist(); };
+    g.setFilter = (id, v) => { if (v === "" || v === null || v === undefined) delete view.filters[id]; else view.filters[id] = v; keep(); relist(); };
+    g.setFilters = f => { view.filters = Object.assign({}, f); keep(); relist(); };
+    g.search = q => { g.q = String(q || "").trim(); if (g.input && g.input.value.trim() !== g.q) g.input.value = g.q; relist(); };
     g.keep = keep;
     g.filtersOn = () => Object.keys(view.filters).length > 0;
 
@@ -226,6 +301,9 @@
     if (o.search) {
       g.input = h("input", { type: "search", class: "search", enterkeyhint: "search", placeholder: o.search.placeholder || "Search", "aria-label": o.search.label || "Search" });
       g.input.addEventListener("keydown", e => { if (e.key === "Enter") g.search(g.input.value); });
+      // a local list: the rows kept as it is typed (nothing asked of the server)
+      let typing = null;
+      if (o.local) g.input.addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(() => { const at = g.input.selectionStart; g.search(g.input.value); if (document.activeElement !== g.input) { g.input.focus(); try { g.input.setSelectionRange(at, at); } catch (e) { /* not a text box */ } } }, 120); });
     }
 
     function headClick(c) {
@@ -236,7 +314,7 @@
     function filterSelects() {
       return (o.filters || []).map(f => {
         const sel = h("select", { "aria-label": f.label, "data-filter": f.id, onchange: e => g.setFilter(f.id, e.target.value) },
-          h("option", { value: "" }, f.all || `${f.label}: all`), f.options.map(([v, w]) => h("option", { value: v }, w)));
+          h("option", { value: "" }, f.all || `${f.label}: all`), optionsOf(f).map(([v, w]) => h("option", { value: v }, w)));
         sel.value = view.filters[f.id] || "";
         return h("label", { class: "rpg-f" }, sel);
       });
@@ -262,6 +340,12 @@
         toast("Preparing the download…");
         let name;
         if (o.exportFile) name = await o.exportFile(fmt, cols, q, shownCols());
+        else if (o.local) {
+          // what the table shows: every row the search and filters keep, in its order, the columns shown in theirs; the
+          // list's own page's address writes the file (the formula guard, the cap: rules/table_tool.py shown_file)
+          const sc = shownCols().filter(c => c.export !== false), shown = { fmt, name: o.export.name || o.label, heads: sc.map(c => c.head), rows: g.rows.map(r => sc.map(c => valueOf(r, c))) };
+          name = await save(await fetch(o.export.url, { method: o.export.method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shown }) }), `${shown.name}.${fmt}`);
+        }
         else {
           const url = o.download(q, o.source.query ? o.source.query(Object.assign({}, q, { offset: undefined, limit: undefined })) : new URLSearchParams());
           const sep = url.includes("?") ? "&" : "?";
@@ -296,7 +380,9 @@
     g.sortSheet = sortSheet;
 
     function toolbar() {
-      const count = h("span", { class: "count", "aria-live": "polite" }, g.error ? "" : g.total === null ? (g.loading ? "Loading…" : "") : (o.count ? o.count(g) : `${words(g.total)} ${g.total === 1 ? "row" : "rows"}`));
+      const unit = o.unit || ["row", "rows"];
+      const counted = () => `${words(g.total)}${o.local && g.total !== g.all.length ? " of " + words(g.all.length) : ""} ${(o.local ? g.all.length : g.total) === 1 ? unit[0] : unit[1]}`;
+      const count = h("span", { class: "count", "aria-live": "polite" }, g.error ? "" : g.total === null ? (g.loading ? "Loading…" : "") : (o.count ? o.count(g) : counted()));
       if (isPhone()) {
         const sf = h("button", { type: "button", class: "selbtn sfbtn rpg-sf", "aria-haspopup": "dialog", "aria-label": "Sort and filter", onclick: sortSheet },
           h("span", { html: svg("filter") }), h("span", { class: "sft" }, "Sort and filter"), g.filtersOn() ? h("span", { class: "dot" }) : null);
@@ -328,7 +414,7 @@
     function rowsOf(rows, cols) {
       const pin = cols.find(c => c.pin);
       const cls = c => [c.num ? "n" : "", c === pin ? "pin" : "", c.wide ? "w" : "", c.tdClass || ""].join(" ").trim() || null;
-      return rows.map(r => h("tr", {}, cols.map(c => h("td", { class: cls(c), "data-col": c.id }, cellOf(r, c)))));
+      return rows.map(r => clickable(h("tr", { class: o.rowClass ? o.rowClass(r) || null : null }, cols.map(c => h("td", { class: cls(c), "data-col": c.id }, cellOf(r, c)))), r));
     }
     function cards() {
       return h("div", { class: "rpg-cards" + (k.cards ? " " + k.cards : ""), role: "list", "aria-label": o.label }, cardsOf(g.rows));
@@ -336,11 +422,20 @@
     function cardsOf(rows) {
       return rows.map(r => {
         const c = o.card(r) || {};
-        if (c instanceof Node) { c.classList.add("rpg-card"); c.setAttribute("role", "listitem"); return c; }
-        return h("div", { class: "card rpg-card" + (k.card ? " " + k.card : ""), role: "listitem" }, h("div", { class: "rpg-ct" }, c.title || ""), c.sub ? h("div", { class: "rpg-cs" }, c.sub) : null,
+        if (c instanceof Node) { c.classList.add("rpg-card"); c.setAttribute("role", "listitem"); return clickable(c, r); }
+        return clickable(h("div", { class: "card rpg-card" + (k.card ? " " + k.card : "") + (o.rowClass && o.rowClass(r) ? " " + o.rowClass(r) : ""), role: "listitem" }, h("div", { class: "rpg-ct" }, c.title || ""), c.sub ? h("div", { class: "rpg-cs" }, c.sub) : null,
           (c.figs || []).length ? h("div", { class: "rpg-cf" }, c.figs.filter(Boolean).map(([l, v]) => h("span", { class: "mv" }, h("small", {}, l), h("b", {}, v === null || v === undefined || v === "" ? "—" : v)))) : null,
-          c.foot ? h("div", { class: "rpg-cs" }, c.foot) : null);
+          c.foot ? h("div", { class: "rpg-cs" }, c.foot) : null), r);
       });
+    }
+    // a row (or card) that does something when clicked: by a click, or Enter on it (a control inside it keeps its own)
+    function clickable(el, r) {
+      if (!o.onRow) return el;
+      el.classList.add("click"); el.tabIndex = 0;
+      const mine = e => !e.target.closest("button, a, input, select, textarea, label") || e.target === el;
+      el.addEventListener("click", e => { if (mine(e)) o.onRow(r); });
+      el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === el) o.onRow(r); });
+      return el;
     }
     // the next page comes when the reader scrolls to the end of the rows: a mark after the last row, watched inside the
     // table's own scroll box (a computer) or the page (a phone's cards). Only a scroll of the reader's own (a wheel, a
@@ -352,13 +447,28 @@
     let watch = null, armed = false, endIn = false, scroller, userAt = 0, firedAt = 0;          // scroller: undefined until the first watch
     // a wheel, a swipe or a key towards the end with the end already in view (no scroll left to make) asks too
     const DOWN = new Set(["PageDown", "End", "ArrowDown", " "]);
+    // a key, a wheel or a swipe aimed at a control (a search box, a drop-down, a button, a sheet) is not a scroll of the
+    // list; a swipe counts only when it moves towards the end (the finger going up); times by performance.now(), which a
+    // clock set back does not move (the 4th review of F3-A)
+    // (a wheel over a button still scrolls what is under it: only a key counts as aimed at a button)
+    const aimed = e => e.target instanceof Element && !!e.target.closest((e.type === "keydown" ? "button, a, " : "") + "input, select, textarea, [contenteditable], .bsheet, .colpanel, [role=dialog], [role=menu]");
+    let touchY = null;
     const touched = e => {
-      userAt = Date.now();
-      if (endIn && (e.type === "wheel" ? e.deltaY > 0 : e.type === "touchmove" || (e.type === "keydown" && DOWN.has(e.key)))) { armed = true; setTimeout(fire, 0); }
+      if (e.type === "touchstart") touchY = e.touches && e.touches[0] ? e.touches[0].clientY : null;
+      if (aimed(e)) return;
+      let towards = false;
+      if (e.type === "touchmove") {
+        const y = e.touches && e.touches[0] ? e.touches[0].clientY : null;
+        if (y === null || touchY === null) return;
+        towards = y < touchY; touchY = y;
+        if (!towards) return;
+      }
+      userAt = performance.now();
+      if (endIn && (e.type === "wheel" ? e.deltaY > 0 : e.type === "touchmove" ? towards : e.type === "keydown" && DOWN.has(e.key))) { armed = true; setTimeout(fire, 0); }
     };
-    for (const t of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) window.addEventListener(t, touched, { passive: true, capture: true });
-    const fire = () => { if (!armed || !endIn || g.loading || g.moreError || userAt <= firedAt) return; armed = false; firedAt = Date.now(); g.more(); };
-    const scrolled = () => { if (Date.now() - userAt > 1500 || userAt <= firedAt) return; armed = true; fire(); };
+    if (!o.local) for (const t of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) window.addEventListener(t, touched, { passive: true, capture: true });
+    const fire = () => { if (!armed || !endIn || g.loading || g.moreError || userAt <= firedAt) return; armed = false; firedAt = performance.now(); g.more(); };
+    const scrolled = () => { if (performance.now() - userAt > 1500 || userAt <= firedAt) return; armed = true; fire(); };
     function moreButton() {
       const left = g.total === null ? 0 : g.total - g.rows.length;
       if (!(left > 0) || g.error) return null;
@@ -386,7 +496,7 @@
     function watchEnd() {
       if (watch) { watch.disconnect(); watch = null; }
       endIn = false;
-      if (!("IntersectionObserver" in window) || g.loading || g.error || g.total === null || g.rows.length >= g.total) return;
+      if (o.local || !("IntersectionObserver" in window) || g.loading || g.error || g.total === null || g.rows.length >= g.total) return;
       const sc = mode() === "cards" ? null : g.el.querySelector(".rpg-scroll");
       const inner = sc && getComputedStyle(sc).maxHeight !== "none";
       const end = inner ? sc.querySelector("table.rpg-t tbody tr:last-child") : g.el.querySelector(".rpg-more");
@@ -430,6 +540,7 @@
     // the table as it stands, for the page to put where it draws: drawn again only when something changed since; the
     // table box's scroll kept when the page draws itself again around it
     g.node = () => {
+      if (o.local && !g.loaded && !g.loading && !g.error && g.seq === 0) loadLocal();
       const sc = g.el.querySelector(".rpg-scroll"), top = sc ? sc.scrollTop : 0, left = sc ? sc.scrollLeft : 0;
       if (g.painted !== g.seq || g.dirtyMode !== mode()) { g.dirtyMode = mode(); paint(); }
       requestAnimationFrame(() => { const s2 = g.el.querySelector(".rpg-scroll"); if (s2 && (top || left)) { s2.scrollTop = top; s2.scrollLeft = left; } watchEnd(); });
@@ -439,5 +550,5 @@
   }
 
   window.RP = window.RP || {};
-  RP.grid = Object.assign(grid, { saved, clean, picker, exportButton, save, server, VERSION });
+  RP.grid = Object.assign(grid, { saved, clean, picker, exportButton, save, server, said, VERSION });
 })();

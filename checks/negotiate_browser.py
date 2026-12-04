@@ -135,9 +135,9 @@ def run(data, check, cb):
             go(page, "meeting", ".ng-mills")
             mtxt = page.inner_text(".ng-mills")
             check("F2.5 meeting: Meeting sheets lists each mill with its fabrics, and the quotes to re-quote with their reason in words",
-                  MILL_A in mtxt and "3 fabrics" in page.locator(".ng-mill", has_text=MILL_A).inner_text()
+                  MILL_A in mtxt and "3 fabrics" in page.locator(".ng-mills tr, .ng-mills .rpg-card", has_text=MILL_A).first.inner_text()          # part F3-B: a row (or card) each
                   and f"Quotes to re-quote ({_in(req['count'], 0)})" in page.inner_text(".main") and not page.errors, mtxt[:200])
-            page.locator(".ng-mill", has_text=MILL_A).click()
+            page.locator(".ng-mill", has_text=MILL_A).first.click()
             page.wait_for_selector(".ng-fab")
             codes = [page.locator(".ng-fab .ng-code").nth(i).inner_text() for i in range(page.locator(".ng-fab").count())]
             tots = page.text_content(".ng-tots")
