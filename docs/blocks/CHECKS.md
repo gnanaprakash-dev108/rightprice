@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the re-check of f83ea1c (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`checks/p1_checks.py`: the vendor-number check covers one space, a no-break space, a tab and two spaces, with made-up names only ("786 MU Weaves", "555 MU Mills Ltd" ...); a new check that the re-key keeps the Agreed desk row with its price over a fresh Open one.
+Checked: check_server BE-NegoDesk's parts (25 P1 checks OK).
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `checks/p1_checks.py`: the migration check replaced by rules/mill_rekey.py's (two vendor-numbered spellings and the plain one merged across nego_desk, plan_purchase, calc_mapping, quote_history, mill_rate_card with history and audit rows; punctuation and leading-number names left; a rerun changing nothing; a forced error changing nothing with the app up); new checks for SAP's shape ("786 Textiles", "999 Textiles", "555 Mills Ltd", "1200094    786 TEXTILES" both sides, a tab), a blend in no sum, the meeting sheet adding up, the brief's one rule and a blank price. `checks/p1_browser.py`: "Rival offers" once on the card. Changed on purpose: `check_browser.py` section 1b's money-first default now has should_delivered after should (part P1 shows the basis the gap is against; still money first), and `checks/calculator_v2_checks.py`'s blends check expects the blend's rupees in no unsure sum (0, was 20000).

@@ -53,17 +53,22 @@ def run(c, check, cs):
           mills.mill_key(sap) == mk == mills.mill_key("TUNGA  COTTON MILLS") and mills.display_name(sap) == "Tunga Cotton Mills"
           and mills.plain_name("  1290002   X") == "X", json.dumps([mills.mill_key(sap), mk, mills.display_name(sap)]))
     from rules import freight
-    sp = freight.split_supplier("1200094    786 TEXTILES")
-    check(f"{k} only SAP's shape is a vendor number (five digits or more, then two spaces or more or a tab), stripped once on every side: "
-          "'786 Textiles' and '999 Textiles' are two mills, '555 Mills Ltd' keeps its number, '1200094    786 TEXTILES' is '786 textile' "
-          "on the purchase side and on a quote alike, and stripping again changes nothing",
-          mills.mill_key("786 Textiles") != mills.mill_key("999 Textiles") and mills.mill_key("786 Textiles") == "786 textile"
-          and mills.mill_key("555 Mills Ltd") == "555" and mills.mill_key("4-Star Fabrics") == "4 star fabric"
+    sp = freight.split_supplier("1200094    786 MU WEAVES")
+    gaps = {"one space": " ", "a no-break space": "\u00a0", "a tab": "\t", "two spaces": "  "}
+    split = {w: mills.split_vendor(f"1200094{g}MU ONE LOOMS") for w, g in gaps.items()}
+    check(f"{k} a vendor number is five digits or more then whitespace (one space, a no-break space, a tab, two spaces: each "
+          "stripped, once, on every side); a name starting with a shorter number keeps it: '786 MU Weaves' and '999 MU Weaves' are "
+          "two mills, '555 MU Mills Ltd' keeps its number, '1200094    786 MU WEAVES' is '786 mu weave' on the purchase side and on a "
+          "quote alike, and stripping again changes nothing",
+          all(v == ("1200094", "MU ONE LOOMS") for v in split.values())
+          and len({mills.mill_key(f"1200094{g}MU ONE LOOMS") for g in gaps.values()} | {mills.mill_key("MU One Looms")}) == 1
+          and mills.mill_key("786 MU Weaves") != mills.mill_key("999 MU Weaves") and mills.mill_key("786 MU Weaves") == "786 mu weave"
+          and mills.mill_key("555 MU Mills Ltd") == "555 mu" and mills.mill_key("4-MU Star Fabrics") == "4 mu star fabric"
           and mills.mill_key("1291088-MU KELLEY") == "1291088 mu kelley"
-          and mills.mill_key("1200094    786 TEXTILES") == mills.mill_key("1200094\t786 TEXTILES") == sp[2] == "786 textile" == mills.mill_key(sp[1])
-          and sp[:2] == ("1200094", "786 Textiles") and mills.plain_name(mills.plain_name("1200094    786 TEXTILES")) == "786 TEXTILES"
-          and mills.split_vendor("12345 MU ONE SPACE") == ("", "12345 MU ONE SPACE"),
-          json.dumps([mills.mill_key(n_) for n_ in ("786 Textiles", "999 Textiles", "555 Mills Ltd", "1200094    786 TEXTILES")] + list(sp)))
+          and mills.mill_key("1200094    786 MU WEAVES") == sp[2] == "786 mu weave" == mills.mill_key(sp[1])
+          and sp[:2] == ("1200094", "786 Mu Weaves") and mills.plain_name(mills.plain_name("1200094    786 MU WEAVES")) == "786 MU WEAVES",
+          json.dumps({"split": split, "keys": [mills.mill_key(n_) for n_ in ("786 MU Weaves", "999 MU Weaves", "555 MU Mills Ltd", "1200094    786 MU WEAVES")],
+                      "freight": list(sp)}))
     check(f"{k} a quote whose supplier is written SAP's way joins its purchase mill: one key, and the purchase side's name on screen",
           q.get("mill") == mk and po and q.get("supplier") == po[0]["supplier"] and "1290002" not in str(q.get("supplier")) and "  " not in str(q.get("supplier"))
           and q.get("supplier_written") == sap,
@@ -102,15 +107,21 @@ def run(c, check, cs):
     old, new_ = "2026-12-01T00:00:00", "2026-12-03T00:00:00"
     ids = {}
     with st.tx(write="migrate") as cur:
-        def desk(g_, name, at, remarks=""):
-            cur.run("INSERT INTO nego_desk (items_group, mill_key, mill, remarks, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)",
-                    (g_, mills._mill_base(name, strip=False), name, remarks, at, at))
+        def desk(g_, name, at, remarks="", status="Open", step="Sourcing leads", price=None):
+            cur.run("INSERT INTO nego_desk (items_group, mill_key, mill, remarks, status, step, agreed_price, created_at, updated_at) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)", (g_, mills._mill_base(name, strip=False), name, remarks, status, step, price, at, at))
             return cur.one("SELECT id FROM nego_desk WHERE items_group = %s AND mill = %s", (g_, name))[0]
         ids["migr"] = desk("P1-MIG", "1290099    MU MIGR", old)
         ids["twin_a"] = desk("P1-MIG2", "1290098    MU TWIN", old, "asked for the break-up")      # older, with a note
         ids["twin_b"] = desk("P1-MIG2", "1290097\tMU TWIN", new_)                                  # newest: kept
         ids["twin_p"] = desk("P1-MIG2", "MU TWIN", "2026-11-30T00:00:00")                          # already under the new key
-        for n_ in ("1291088-MU KELLEY", "4-Star Fabrics", "786 Textiles", "999 Textiles"):
+        # an Agreed row under the old key, and a fresh Open row under the new key (as desk.sync makes one after a first run that
+        # failed): the merged row is the Agreed one, with its price
+        ids["agreed"] = desk("P1-MIG5", "1290095    MU AGREE", old, status="Agreed", step="Confirm", price=222.5)
+        ids["fresh"] = desk("P1-MIG5", "Mu Agree", new_)
+        for d_ in ("agreed", "fresh"):
+            cur.run("INSERT INTO nego_desk_change (desk_id, at, by_whom, what, old, new) VALUES (%s, %s, 'p1 check', 'status', '', %s)", (ids[d_], old, d_))
+        for n_ in ("1291088-MU KELLEY", "4-MU Star Fabrics", "786 MU Weaves", "999 MU Weaves"):
             ids[n_] = desk("P1-MIG3", n_, old)
         for d_ in ("twin_a", "twin_b", "twin_p"):
             cur.run("INSERT INTO nego_desk_change (desk_id, at, by_whom, what, old, new) VALUES (%s, %s, 'p1 check', 'status', 'Open', %s)", (ids[d_], old, d_))
@@ -140,9 +151,18 @@ def run(c, check, cs):
         audit0 = cur.one("SELECT COALESCE(MAX(id), 0) FROM audit_log")[0]
         done1 = mill_rekey.rekey(cur)
         after1 = snap(cur)
+        agreed = [tuple(x) for x in cur.all("SELECT id, mill_key, status, step, agreed_price FROM nego_desk WHERE items_group = 'P1-MIG5'")]
+        agreed_hist = sorted(x[0] for x in cur.all("SELECT new FROM nego_desk_change WHERE desk_id = %s AND what = 'status'", (ids["agreed"],)))
+        merged_at = [x[0] for x in cur.all("SELECT at FROM nego_desk_change WHERE desk_id = %s AND what = 'merged'", (ids["agreed"],))]
         audit = [tuple(x) for x in cur.all("SELECT entity, entity_id, action FROM audit_log WHERE id > %s AND who = %s", (audit0, mill_rekey.WHO))]
         done2 = mill_rekey.rekey(cur)
         after2 = snap(cur)
+    check(f"{k} the re-key keeps the desk row that got furthest: an Agreed row under the old key and a fresh Open row under the new key "
+          "(as the desk makes after a first run that failed) merge into the Agreed row, with its step and agreed price, and both rows' "
+          "history; the 'merged' line timed as the app writes times",
+          agreed == [(ids["agreed"], mills.mill_key("Mu Agree"), "Agreed", "Confirm", 222.5)] and agreed_hist == ["agreed", "fresh"]
+          and len(merged_at) == 1 and len(merged_at[0]) == 19 and merged_at[0][10] == "T",
+          json.dumps({"agreed": agreed, "history": agreed_hist, "merged_at": merged_at}, default=str))
     kept = [d for d in after1["desk"] if d[1] == "P1-MIG2"]
     others = {d[3]: d[2] for d in after1["desk"] if d[1] == "P1-MIG3"}
     check(f"{k} the one-time re-key (rules/mill_rekey.py) re-keys a key stored with SAP's vendor number by mills.mill_key itself; one mill "
@@ -152,7 +172,7 @@ def run(c, check, cs):
           "(who = 'system: one mill key')",
           [d[2:] for d in after1["desk"] if d[1] == "P1-MIG"] == [(mills.mill_key("1290099    MU MIGR"), "Mu Migr", "")]
           and len(kept) == 1 and kept[0][0] == ids["twin_b"] and kept[0][2:] == (twin, "Mu Twin", "asked for the break-up")
-          and sorted(x[3] for x in after1["desk_changes"] if x[2] == "status") == ["twin_a", "twin_b", "twin_p"]
+          and sorted(x[3] for x in after1["desk_changes"] if x[2] == "status" and x[3].startswith("twin")) == ["twin_a", "twin_b", "twin_p"]
           and all(x[0] == ids["twin_b"] for x in after1["desk_changes"] if x[3] in ("twin_a", "twin_b", "twin_p"))
           and sum(1 for x in after1["desk_changes"] if x[0] == ids["twin_b"] and x[2] == "merged" and x[1] == mill_rekey.WHO) == 2
           and len(after1["plan"]) == 1 and after1["plan"][0][1:] == (twin, "Mu Twin", ids["twin_b"])
@@ -163,9 +183,9 @@ def run(c, check, cs):
           <= {(a[0], a[1]) for a in audit} and sum(1 for a in audit if a[0] in ("plan_purchase", "calc_mapping", "quote_history", "mill_rate_card")) >= 7,
           json.dumps({"after": after1, "audit": audit[:20], "done": done1}, default=str)[:900])
     check(f"{k} the re-key leaves a name that merely starts with a number, or has punctuation after its digits, as it was "
-          "('1291088-MU KELLEY', '4-Star Fabrics', '786 Textiles', '999 Textiles': four mills, keyed as mill_key keys them), and run "
+          "('1291088-MU KELLEY', '4-MU Star Fabrics', '786 MU Weaves', '999 MU Weaves': four mills, keyed as mill_key keys them), and run "
           "again on its own result it changes nothing",
-          others == {n_: mills.mill_key(n_) for n_ in ("1291088-MU KELLEY", "4-Star Fabrics", "786 Textiles", "999 Textiles")}
+          others == {n_: mills.mill_key(n_) for n_ in ("1291088-MU KELLEY", "4-MU Star Fabrics", "786 MU Weaves", "999 MU Weaves")}
           and len(set(others.values())) == 4 and after2 == after1 and not any(done2.values()),
           json.dumps({"others": others, "done2": done2}, default=str)[:600])
 

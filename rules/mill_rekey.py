@@ -6,8 +6,9 @@ that way with the very same function (never a SQL pattern of its own), once, at 
 - Which rows: a row whose stored key is exactly what the old rule gave for its stored name (mills._mill_base(name,
   strip=False)) and whose key by mills.mill_key differs: only rows keyed from a name in SAP's shape. A key learned from a
   name cut short, a mapping's "by:<who>", a name merely starting with a number: left as they are.
-- Collisions (one mill under two vendor numbers, or a row already under the new key) merge into one row: the row with the
-  latest change is kept (updated_at / saved_at, then the highest id). On the Negotiation desk the others' change history
+- Collisions (one mill under two vendor numbers, or a row already under the new key) merge into one row. On the desk the
+  row that got furthest is kept (Agreed, then its step Confirm > Negotiate > Sourcing leads, then Negotiation completed >
+  Open), then the latest change (updated_at, then the highest id); elsewhere the latest change (updated_at / saved_at). On the Negotiation desk the others' change history
   moves to it, their plan purchases point at it, an empty status note or agreed price is taken from the newest other that
   has one, and a "merged" line is written in its history; plan purchases merge the same way (their change history moves
   to the row kept); a mill's column mapping keeps the latest. The quote history and the rate cards are re-keyed (no rule
@@ -16,7 +17,8 @@ that way with the very same function (never a SQL pattern of its own), once, at 
 - Every change is in the change record (audit_log), who = "system: one mill key".
 - Versioned like the SQL files: recorded in schema_migration as STEP once done, so it runs once; run again on its own
   result it changes nothing.
-- All in one transaction: on any error nothing is changed, the error is in the error log, and the app starts on the old
+- All in one transaction, under the desk's lock and the lock of adding tables (the desk's version moves: cached desk
+  pages are worked out again): on any error nothing is changed, the error is in the error log, and the app starts on the old
   keys (it is tried again at the next start). Never takes the store down."""
 import json
 
@@ -42,6 +44,19 @@ def _rank(r, at):
     return (str(r.get(at) or ""), int(r["id"]) if str(r.get("id") or "").isdigit() else 0)
 
 
+def _progress(d):
+    """How far a desk row got, in the desk's own order (rules/desk.py): Agreed, then the step (Confirm > Negotiate >
+    Sourcing leads), then the status (Negotiation completed > Open)."""
+    from rules import desk
+    return (d.get("status") == desk.AGREED, desk.STEPS.index(d["step"]) if d.get("step") in desk.STEPS else -1,
+            desk.STATUSES.index(d["status"]) if d.get("status") in desk.STATUSES else -1)
+
+
+def _desk_rank(d):
+    """The desk row kept of a merge: the one that got furthest, then the latest change (then the highest id)."""
+    return (_progress(d),) + _rank(d, "updated_at")
+
+
 def _dicts(c, table, cols):
     return [dict(zip(cols, r)) for r in c.all(f"SELECT {', '.join(cols)} FROM {table}")]
 
@@ -51,22 +66,25 @@ def rekey(c, who=WHO):
     from foundation import audit
     done = {"nego_desk": [], "plan_purchase": [], "calc_mapping": [], "quote_history": [], "mill_rate_card": []}
     log = lambda table, rid, action, before, after: audit.record(table, str(rid), action, before=before, after=after, who=who, c=c)
-    now = c.one("SELECT to_char(now(), 'YYYY-MM-DD\"T\"HH24:MI:SS')")[0]
+    import store
+    now = store._now()                              # the time as the app writes it (rules/desk.py's _now)
 
     # ---- the Negotiation desk: one row per Items group and mill
-    desk = _dicts(c, "nego_desk", ["id", "items_group", "mill_key", "mill", "status", "remarks", "agreed_price", "updated_at"])
+    desk = _dicts(c, "nego_desk", ["id", "items_group", "mill_key", "mill", "step", "status", "remarks", "agreed_price", "updated_at"])
     moving = {d["id"]: _target(d["mill_key"], d["mill"]) for d in desk}
     for g, new in {(d["items_group"], t) for d in desk for t in [moving[d["id"]]] if t}:
         group = [d for d in desk if d["items_group"] == g and (moving[d["id"]] == new or (d["mill_key"] == new and not moving[d["id"]]))]
-        keep = max(group, key=lambda d: _rank(d, "updated_at"))
-        for d in sorted(group, key=lambda d: _rank(d, "updated_at"), reverse=True):
+        keep = max(group, key=_desk_rank)
+        for d in sorted(group, key=_desk_rank, reverse=True):
             if d is keep:
                 continue
             fill = {}
             if not (keep["remarks"] or "").strip() and (d["remarks"] or "").strip():
                 fill["remarks"] = keep["remarks"] = d["remarks"]
-            if keep["agreed_price"] is None and d["agreed_price"] is not None:
-                fill["agreed_price"] = keep["agreed_price"] = d["agreed_price"]
+            if keep["agreed_price"] is None and d["agreed_price"] is not None and _progress(d) >= _progress(keep):
+                # an agreed price comes with the status and step it was agreed at: never an Open row with an agreed price
+                for f_ in ("agreed_price", "status", "step"):
+                    fill[f_] = keep[f_] = d[f_]
             for k_, v in fill.items():
                 c.run(f"UPDATE nego_desk SET {k_} = %s WHERE id = %s", (v, keep["id"]))
             c.run("UPDATE nego_desk_change SET desk_id = %s WHERE desk_id = %s", (keep["id"], d["id"]))
@@ -137,7 +155,11 @@ def run_once(who=WHO):
     error is logged and the app goes on with the old keys. Returns what changed, None when already done, or the error."""
     import store
     try:
-        with store.get().tx(write="migrate") as c:
+        st = store.get()
+        # the desk's lock (as every desk writer takes it: its version moves, so cached desk pages are worked out again) and
+        # then the lock of adding tables (store.migrate's), which no desk writer takes: no two writers wait for each other
+        with st.tx(write="desk") as c:
+            c.run("SELECT pg_advisory_xact_lock(%s)", (st.LOCK_KEY,))
             if c.one("SELECT name FROM schema_migration WHERE name = %s", (STEP,)):
                 return None
             done = rekey(c, who)

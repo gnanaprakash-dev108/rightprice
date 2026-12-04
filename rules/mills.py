@@ -3,11 +3,12 @@ import re
 
 
 MILL_WORDS = {"ltd", "limited", "mills", "mill", "pvt", "private", "co", "company", "the", "p"}
-# a supplier written SAP's way, "1291088    MU KELLEY LOOMS": a vendor number of five digits or more, then two spaces or
-# more (or a tab), then the name (part P1, 4 Dec 2026; the cold review of PR 68). The one rule for the purchase side
-# (purchases, brain), freight.split_supplier and mill_key: left out of the mill's key and of the name shown, exactly once.
-# A name that merely starts with a number ("786 Textiles", "555 Mills Ltd", "4-Star Fabrics") keeps it.
-VENDOR_NO = re.compile(r"^\s*(\d{5,})(?:[ ]{2,}|\t)\s*(?=\S)")
+# a supplier written SAP's way, "1291088    MU KELLEY LOOMS": a vendor number of five digits or more, then any whitespace (one
+# space or more, a tab, a no-break space), then the name (part P1, 4 Dec 2026; the cold reviews of PR 68). The one rule for
+# the purchase side (purchases, brain), freight.split_supplier and mill_key: left out of the mill's key and of the name
+# shown, exactly once. A name that merely starts with a shorter number ("786 Textiles", "555 Mills Ltd") keeps it, and so
+# does one with punctuation after its digits ("1291088-MU KELLEY").
+VENDOR_NO = re.compile(r"^\s*(\d{5,})\s+(?=\S)")
 
 
 _mill_alias = {}        # a name cut short in the purchase-order data -> the full name it is the start of (set in costs())
