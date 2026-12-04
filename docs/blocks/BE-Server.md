@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Downloads are streamed from their file and the file removed as the sending ends (no Range honoured: a bad Range header can no longer leave a file behind); they are written in their own folder (`rightprice-downloads` in the temp folder) and any left over an hour (a send that never finished) is removed by the next download. The formula guard's minus: left as it is only for a plain number, or a number and % then words with no operator (+ - * / ^ & = @ ( | ! tab CR); "-1 -2", "-1 *A1", "-5 / 2" get the '. Checked: check_server part f3.
+
 ## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 `rules/table_tool.py`: downloads are written to a file row by row and sent from it (`FileDownload`, `respond`; server.py `_file` too), never held whole in memory; an Excel workbook is closed even when refused midway. The formula guard: = + @, a tab or a carriage return always get a ' in a CSV; a minus only when what follows is not a figure, or the text holds something a formula needs ("-3.2% against ..." stays as it is; "-2+3" does not). `POST /api/costs/download` takes at most 24 MB (BodyLimit, 413 in words before it is read). `GET /api/groups?code=` finds one group exactly. Checked: check_server part f3.

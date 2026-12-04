@@ -8,6 +8,7 @@ Every mill and fabric here is made up (checks/fixtures/made_up.py, and the quote
 import csv
 import io
 import os
+import time
 
 GP = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
 VIEWER = {"X-MS-CLIENT-PRINCIPAL-NAME": "f3-viewer@example.com"}      # a made-up Viewer, its role's pages unticked for a moment
@@ -115,6 +116,38 @@ def run(c, check, server):
           lib["total"] == lib["codes"] == by_code["total"] and len(lib["results"]) == 4 and not {r["code"] for r in lib["results"]} & {r["code"] for r in lib2["results"]}
           and codes == sorted(codes) and all(r["bought"] for r in bought["results"]) and 0 < bought["total"] < lib["total"]
           and all(r["bought"] for r in lib["results"]), f"{lib.get('total')} {codes[:4]} bought {bought.get('total')}")
+    # whether a code is bought is asked afresh (never kept): a code's lines moved to another code, or removed by a newer
+    # file, show in the Bought filter at once; put back, at once again (the second cold review of F3-A)
+    from rules import fab_groups
+    st = fab_groups.need_db()
+    in_bought = lambda code: code in {r["code"] for r in c.get("/api/fab-library/search", params={"limit": 500, "bought": "yes", "sort": "code"}).json()["results"]}
+    with st.tx() as cur:
+        a_code, a_fid = cur.one("SELECT f.code, f.id FROM fabric f JOIN fab_code x ON x.code = f.code WHERE EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id "
+                                "AND l.removed_upload_id IS NULL) ORDER BY f.code LIMIT 1")
+        b_row = cur.one("SELECT f.code, f.id FROM fabric f JOIN fab_code x ON x.code = f.code WHERE NOT EXISTS (SELECT 1 FROM purchase_line l WHERE l.fabric_id = f.id "
+                        "AND l.removed_upload_id IS NULL) ORDER BY f.code LIMIT 1")
+        live = [r[0] for r in cur.all("SELECT id FROM purchase_line WHERE fabric_id = %s AND removed_upload_id IS NULL", [a_fid])]
+        upload = cur.one("SELECT max(id) FROM upload")[0]
+    before = [in_bought(a_code), in_bought(b_row[0]) if b_row else None]
+    try:
+        with st.tx() as cur:
+            cur.run(f"UPDATE purchase_line SET removed_upload_id = %s WHERE id IN ({','.join(['%s'] * len(live))})", [upload] + live)
+        removed = in_bought(a_code)
+        moved = None
+        with st.tx() as cur:
+            cur.run(f"UPDATE purchase_line SET removed_upload_id = NULL WHERE id IN ({','.join(['%s'] * len(live))})", live)
+            if b_row:
+                cur.run(f"UPDATE purchase_line SET fabric_id = %s WHERE id IN ({','.join(['%s'] * len(live))})", [b_row[1]] + live)
+        if b_row:
+            moved = [in_bought(a_code), in_bought(b_row[0])]
+    finally:
+        with st.tx() as cur:
+            cur.run(f"UPDATE purchase_line SET fabric_id = %s, removed_upload_id = NULL WHERE id IN ({','.join(['%s'] * len(live))})", [a_fid] + live)
+    after = in_bought(a_code)
+    check(f"{k} the Fab library's Bought filter follows the purchase lines at once: a code's lines removed by a newer file, it is not bought; "
+          "its lines moved to another code, that code is bought and it is not; put back, bought again",
+          live and before[0] and removed is False and after and (moved is None or (before[1] is False and moved == [False, True])),
+          f"{a_code} before {before} removed {removed} moved {moved} after {after}")
     one = by_code["results"][0]["code"]
     hit = c.get("/api/fab-library/search", params={"q": one.lower(), "limit": 50}).json()
     check(f"{k} the Fab library's search still puts the code typed first (in small letters too)",
@@ -151,19 +184,35 @@ def run(c, check, server):
           and _xlsx(c.get("/api/purchases/lines/download", params=base))[0][0][0] == "Purchasing Document", f"{lc[:3]}")
 
     # ---------------------------------------------------------------- a formula never run, a bad request refused in words
-    cells = ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "\tTab", "\rCR", "Plain", 12.5, None, "-3.2% against 1.0% to 4.0%", "-12.5", "-x", "-1+cmd|' /C calc'!A0"]
+    cells = ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "\tTab", "\rCR", "Plain", 12.5, None, "-3.2% against 1.0% to 4.0%", "-12.5", "-x", "-1+cmd|' /C calc'!A0", "-1,234.5", "-1 -2", "-1 *A1", "-5 / 2", "-3% to -1%"]
     heads = ["F" + str(i) for i in range(len(cells))]
     rc = _csv(c.post("/api/costs/download", json={"shown": {"fmt": "csv", "heads": heads, "rows": [cells]}}))
     rx, ws = _xlsx(c.post("/api/costs/download", json={"shown": {"fmt": "xlsx", "heads": heads, "rows": [cells]}}))
     bad = [c.post("/api/costs/download", json={"shown": s}).status_code for s in
            ({"fmt": "pdf", "heads": ["a"], "rows": []}, {"fmt": "csv", "heads": ["a", "b"], "rows": [["x"]]}, {"fmt": "csv", "heads": ["a"], "rows": [[{"x": 1}]]}, "x")]
     check(f"{k} Right cost's download as shown (its headings and rows from the page): a CSV cell starting with = + @ tab or CR gets a ' before it, "
-          "and one starting with - unless it reads as a figure with nothing a formula needs (\"-3.2% against ...\" stays as it is), "
+          "and one starting with - unless a plain number or a number and % then words with no operator (\"-3.2% against ...\" stays; \"-1 -2\" does not), "
           "Excel keeps it as text (never a formula); numbers stay numbers; a wrong format, row or cell is refused (400)",
           rc[1][:7] == ["'=1+1", "'+SUM(A1)", "'-2+3", "'@cmd", "'\tTab", "'\rCR", "Plain"] and rc[1][7] == "12.5" and rc[1][8] == ""
-          and rc[1][9:] == ["-3.2% against 1.0% to 4.0%", "-12.5", "'-x", "'-1+cmd|' /C calc'!A0"]
+          and rc[1][9:] == ["-3.2% against 1.0% to 4.0%", "-12.5", "'-x", "'-1+cmd|' /C calc'!A0", "-1,234.5", "'-1 -2", "'-1 *A1", "'-5 / 2", "'-3% to -1%"]
           and [str(v).replace("_x000D_", "\r") for v in rx[1][:7]] == cells[:7] and all(ws.cell(row=2, column=j + 1).data_type == "s" for j in range(7)) and rx[1][7] == 12.5
           and bad == [400, 400, 400, 400], f"{rc[1:2]} {rx[1:2]} {bad}")
+    # a download's file is gone once sent, whatever the Range header says (none is honoured); one left behind by a send
+    # that never finished is removed by the next download once an hour old (the second cold review of F3-A)
+    from rules import table_tool
+    os.makedirs(table_tool.TEMP_DIR, exist_ok=True)
+    stale = os.path.join(table_tool.TEMP_DIR, table_tool.TEMP_PREFIX + "left-behind.csv")
+    open(stale, "w").close()
+    os.utime(stale, (time.time() - 7200, time.time() - 7200))
+    files = lambda: sorted(n for n in os.listdir(table_tool.TEMP_DIR) if n.startswith(table_tool.TEMP_PREFIX))
+    had = [n for n in files() if n != os.path.basename(stale)]
+    ranged = [c.get("/api/groups/download", params={"fmt": f}, headers={"Range": r}) for f, r in (("csv", "bytes=abc"), ("xlsx", "bytes=999999999-"), ("csv", "bytes=0-10"))]
+    shown_r = c.post("/api/costs/download", json={"shown": {"fmt": "xlsx", "heads": ["a"], "rows": [["b"]]}}, headers={"Range": "bytes=-x"})
+    left = [n for n in files() if n not in had]
+    check(f"{k} a download's file is removed once sent, a Range header (bad, past the end or fine) changing nothing (the whole file, 200), and "
+          "a file left behind over an hour ago is removed by the next download",
+          [r.status_code for r in ranged] == [200, 200, 200] and shown_r.status_code == 200 and not left and not os.path.exists(stale)
+          and ranged[0].content.startswith(b"\xef\xbb\xbf") and ranged[1].content[:2] == b"PK", f"{[r.status_code for r in ranged]} {shown_r.status_code} left {left}")
     # a list sent larger than the address takes: refused before it is read, in words
     big = c.post("/api/costs/download", content=b'{"shown": {"fmt": "csv", "heads": ["a"], "rows": [["' + b"x" * (25 * 1024 * 1024) + b'"]]}}',
                  headers={"Content-Type": "application/json"})

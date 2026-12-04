@@ -40,6 +40,7 @@
 "use strict";
 (function () {
   const VERSION = 1;
+  const MOST = 500;          // the most rows a list's server gives in one answer (rules/table_tool.py MAX_PAGE)
   const key = id => `rp-grid:${id}:v${VERSION}`;
   const isPhone = () => typeof phone === "function" && phone();
   const words = n => Number(n || 0).toLocaleString("en-IN");
@@ -180,14 +181,16 @@
       const my = ++g.seq;
       g.loading = true; g.error = null;
       if (!more && !fresh) { g.rows = []; g.total = null; }
-      if (more) moreState(); else if (!fresh) paint();
+      if (more) { moreState(); g.painted = g.seq; } else if (!fresh) paint();
       try {
         let rows, d;
         if (fresh) {
+          // the rows shown in one request where the server gives that many at once (500), so a list changing meanwhile
+          // is read at one moment; more than that, in as few as it takes
           const want = Math.max(pageSize, g.rows.length);
           rows = [];
           do {
-            d = await o.source.load(Object.assign(query(rows.length), { limit: Math.min(pageSize, want - rows.length) }));
+            d = await o.source.load(Object.assign(query(rows.length), { limit: Math.min(MOST, want - rows.length) }));
             if (my !== g.seq) return;
             rows = rows.concat(d.rows);
           } while (d.rows.length && rows.length < want && rows.length < d.total);
@@ -199,7 +202,7 @@
         const added = more ? rows : null;
         g.rows = more ? g.rows.concat(rows) : rows; g.total = d.total; g.data = d.data; g.loaded = true;
         g.loading = false;
-        if (more && appendRows(added)) moreState(); else paint();
+        if (more && appendRows(added)) { moreState(); g.painted = g.seq; } else paint();
       } catch (e) {
         if (my !== g.seq) return;
         g.error = e.message || String(e); g.loading = false; paint();
@@ -337,10 +340,15 @@
       });
     }
     // the next page comes when the reader scrolls to the end of the rows: a mark after the last row, watched inside the
-    // table's own scroll box (a computer) or the page (a phone's cards); only after a scroll of theirs since the last page
-    // came, so a list that fits, or a page left alone, never asks again by itself (cold review of F3-A)
-    let watch = null, armed = false, scroller = null;
-    const arm = () => { armed = true; };
+    // table's own scroll box (a computer) or the page (a phone's cards). Only a scroll of the reader's own (a wheel, a
+    // touch, a key or a pointer just before it) counts, never one made by the page (a redraw putting the scroll back), and
+    // each such scroll asks for one page at most: a page left alone, or a list that fits, never asks by itself (the cold
+    // reviews of F3-A). Once a page has come, the end is looked at again: still in view after a scroll of theirs, the next.
+    let watch = null, armed = false, endIn = false, scroller, userAt = 0;          // scroller: undefined until the first watch
+    const touched = () => { userAt = Date.now(); };
+    for (const t of ["wheel", "touchmove", "keydown", "pointerdown"]) window.addEventListener(t, touched, { passive: true, capture: true });
+    const fire = () => { if (!armed || !endIn || g.loading) return; armed = false; g.more(); };
+    const scrolled = () => { if (Date.now() - userAt > 1500) return; armed = true; fire(); };
     function moreButton() {
       const left = g.total === null ? 0 : g.total - g.rows.length;
       if (!(left > 0) || g.error) return null;
@@ -365,7 +373,7 @@
     }
     function watchEnd() {
       if (watch) { watch.disconnect(); watch = null; }
-      armed = false;
+      endIn = false;
       if (!("IntersectionObserver" in window) || g.loading || g.error || g.total === null || g.rows.length >= g.total) return;
       const sc = mode() === "cards" ? null : g.el.querySelector(".rpg-scroll");
       const inner = sc && getComputedStyle(sc).maxHeight !== "none";
@@ -373,10 +381,17 @@
       if (!end) return;
       const root = inner ? sc : null;
       if (scroller !== root) {
-        (scroller || window).removeEventListener("scroll", arm);
-        scroller = root; (root || window).addEventListener("scroll", arm, { passive: true });
+        if (scroller !== undefined) (scroller || window).removeEventListener("scroll", scrolled);
+        scroller = root; (root || window).addEventListener("scroll", scrolled, { passive: true });
       }
-      watch = new IntersectionObserver(es => { if (armed && es.some(e => e.isIntersecting)) { armed = false; g.more(); } }, { root, rootMargin: "200px" });
+      // its first report (just after a page came): the end out of view, a scroll the reader made before it counts no more
+      let firstReport = true;
+      watch = new IntersectionObserver(es => {
+        endIn = es[es.length - 1].isIntersecting;
+        if (firstReport && !endIn) armed = false;
+        firstReport = false;
+        fire();
+      }, { root, rootMargin: "200px" });
       watch.observe(end);
     }
     function paint() {

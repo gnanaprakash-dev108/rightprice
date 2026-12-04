@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+RP.grid: only the reader's own scroll (a wheel, a touch, a key or a pointer just before it) can ask for the next page, never a scroll the page makes (a redraw putting the scroll back), each at most one page; once a page has come the end is looked at again (still in view after their scroll: the next). A page added under the rows counts as drawn, so the page drawing itself around the table no longer draws it again. `g.refresh()` asks for the rows shown in one request (up to 500). Checked: check_browser section f3 (the first row's element survives the next page; a scroll made by the page asks nothing).
+
 ## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 RP.grid: the next page comes only when the reader scrolls to the end of the rows (the last row watched inside the table's own scroll box on a computer, the page on a phone) and only after a scroll of theirs since the last page; before, the end was watched in the page while the table scrolled in its own box, so every page was asked for by itself. A further page is added under the rows shown (nothing redrawn, the scroll kept); a page drawn again around the table keeps the table's scroll; `g.refresh()` asks again in place. The kept filters are texts only (a damaged value cannot be sent); when the server refuses the list with a search or a filter on, "Clear filters" is offered. Checked: check_browser section f3 (a page left alone asks once; a scroll to the end asks once more).

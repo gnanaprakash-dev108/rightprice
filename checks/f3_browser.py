@@ -283,6 +283,8 @@ def next_page(page, app, look, phone, check):
     page.wait_for_timeout(2500)
     total = app.api(api + "?all=1&limit=1")["total"]
     first = [len(lines()), page.locator(".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")).count()]
+    rows_at = ".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")
+    page.evaluate("s => { document.querySelector(s).dataset.f3mark = 'kept'; }", rows_at)          # the next page is added, nothing redrawn
     if phone:
         page.mouse.wheel(0, 200000)
     else:
@@ -294,9 +296,16 @@ def next_page(page, app, look, phone, check):
         pass
     page.wait_for_timeout(2500)
     second = [len(lines()), page.locator(".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")).count()]
+    kept = page.evaluate("s => (document.querySelector(s) || {dataset: {}}).dataset.f3mark === 'kept'", rows_at)
+    # a scroll made by the page (as a redraw putting the scroll back does), not the reader: no page asked for
+    page.evaluate("ph => { const sc = document.querySelector(\".rpg[data-grid='purchase-lines'] .rpg-scroll\"); if (ph || !sc) scrollTo(0, 1e9); else sc.scrollTop = 1e9; }", phone)
+    page.wait_for_timeout(2500)
+    third = len(lines())
     check(f"F3 Purchase lines ({look}): opened and left alone, only the first page is asked for (100 of {total} lines); scrolled to the end, "
-          "one page more; left alone again, no more",
-          total > 300 and first == [1, 100] and second == [2, 200], f"first {first}, after the scroll {second}, of {total}")
+          "one page more, added under the rows shown (the first row's element kept: nothing redrawn); left alone again, or scrolled by the page "
+          "itself, no more",
+          total > 300 and first == [1, 100] and second == [2, 200] and kept and third == 2,
+          f"first {first}, after the scroll {second}, the first row kept {kept}, after the page's own scroll {third} requests, of {total}")
 
 
 def one_group(page, app, look, phone, check):

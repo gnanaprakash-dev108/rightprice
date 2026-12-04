@@ -18,7 +18,10 @@ address here reads only."""
 import csv
 import datetime as dt
 import math
+import os
 import re
+import tempfile
+import time
 
 from fastapi import Request
 
@@ -141,19 +144,24 @@ def fmt_of(params):
     return f
 
 
-# a text that starts with a minus but reads as a figure ("-3.2", "-3.2% against its band"), with nothing a formula needs
-_MINUS_FIGURE = re.compile(r"-[0-9.][0-9.,]*%?(\s.*)?", re.S)
-_FORMULA_PARTS = re.compile(r"[=+@|!(\t\r]")
+# a text starting with a minus that is safe as it is: a plain number ("-12.5", "-1,234.5"), or a number and a % followed
+# by words holding nothing a formula is made of ("-3.2% against 1.0% to 4.0%"); "-1 -2", "-1 *A1", "-5 / 2" are not
+_MINUS_NUMBER = re.compile(r"-(?:[0-9][0-9,]*(?:\.[0-9]+)?|\.[0-9]+)")
+_MINUS_PERCENT = re.compile(r"-(?:[0-9][0-9,]*(?:\.[0-9]+)?|\.[0-9]+)%(.*)", re.S)
+_OPERATORS = re.compile(r"[-+*/^&=@(|!\t\r]")
 
 
 def risky(v):
     """Whether a spreadsheet could take this text for a formula: it starts with = + @, a tab or a carriage return; or with
-    a minus, unless what follows is a figure (and the rest holds nothing a formula is made of)."""
+    a minus, unless it is a plain number, or a number and a % followed by words with no operator in them."""
     if not isinstance(v, str) or not v.startswith(FORMULA_START):
         return False
     if v[0] != "-":
         return True
-    return not (_MINUS_FIGURE.fullmatch(v) and not _FORMULA_PARTS.search(v))
+    if _MINUS_NUMBER.fullmatch(v):
+        return False
+    m = _MINUS_PERCENT.fullmatch(v)
+    return not (m and not _OPERATORS.search(m.group(1)))
 
 
 def safe_text(v):
@@ -198,26 +206,71 @@ class FileDownload(common.Download):
         pass
 
 
+# downloads are written here, each under its own name, and removed once sent; any left behind (a worker stopped while
+# sending one, a caller gone midway) are removed by the next download once an hour old
+TEMP_DIR = os.path.join(tempfile.gettempdir(), "rightprice-downloads")
+TEMP_PREFIX = "rp-dl-"
+TEMP_STALE = 3600
+
+
+def _temp(fmt):
+    """A new file for a download, in TEMP_DIR; the stale ones swept first."""
+    os.makedirs(TEMP_DIR, exist_ok=True)
+    sweep()
+    fd, path = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix="." + fmt, dir=TEMP_DIR)
+    os.close(fd)
+    return path
+
+
+def sweep(older=TEMP_STALE):
+    """Remove the download files older than `older` seconds (left by a send that never finished)."""
+    now = time.time()
+    try:
+        names = os.listdir(TEMP_DIR)
+    except OSError:
+        return
+    for n in names:
+        p = os.path.join(TEMP_DIR, n)
+        try:
+            if n.startswith(TEMP_PREFIX) and now - os.path.getmtime(p) > older:
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def _chunks(path, size=1 << 16):
+    """A file's bytes, a piece at a time; the file removed when they are all sent, or the sending stops."""
+    try:
+        with open(path, "rb") as f:
+            while True:
+                b = f.read(size)
+                if not b:
+                    break
+                yield b
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def respond(d):
-    """A download as the browser receives it: from its file (removed once sent) or from its bytes."""
-    import os
-    from fastapi.responses import FileResponse, Response
-    from starlette.background import BackgroundTask
+    """A download as the browser receives it: from its file, streamed (no ranges: a Range header changes nothing) and
+    the file removed as the sending ends; or from its bytes."""
+    from fastapi.responses import Response, StreamingResponse
     head = {"Content-Disposition": f'attachment; filename="{d.filename}"'}
     if getattr(d, "path", None):
-        return FileResponse(d.path, media_type=d.media_type, headers=head, background=BackgroundTask(os.remove, d.path))
+        head["Content-Length"] = str(os.path.getsize(d.path))
+        return StreamingResponse(_chunks(d.path), media_type=d.media_type, headers=head)
     return Response(d.data, media_type=d.media_type, headers=head)
 
 
 def write(heads, rows, fmt, name, sheet="Rows", most=MAX_ROWS):
     """A download: `heads` (the headings) and `rows` (lists of plain values, any iterable: written as it is read) as CSV or
     .xlsx, written to a file on disk row by row, the formula guard on every text cell; refused above `most` rows."""
-    import os
-    import tempfile
     if hasattr(rows, "__len__") and len(rows) > most:
         raise _too_many(len(rows), most)
-    fd, path = tempfile.mkstemp(suffix="." + fmt)
-    os.close(fd)
+    path = _temp(fmt)
     try:
         if fmt == "csv":
             with open(path, "w", encoding="utf-8-sig", newline="") as f:

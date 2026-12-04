@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+The bought-codes cache is gone (its key missed lines moved to another code, removed and put back in one upload, and others). Whether a code is bought is asked afresh each time, exactly as before part F3 (a line of it not removed), as each fabric's own lines (a correlated EXISTS), joined only when the list is sorted or filtered by it: about 60 ms over 100,000 lines and 100,000 codes in a made-up test (the EXISTS written inside the list's ORDER BY was costed so high that PostgreSQL compiled it first: 2 s). Checked: check_server part f3 (a code's lines removed, then moved to another code: the Bought filter follows at once).
+
 ## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 `search`: the codes bought are read once and kept in this process until the purchase lines change (the newest line, the lines removed and the fabrics counted from indexes), then joined as a list: a page scrolled to no longer reads every purchase line twice. Nothing is written. Checked: check_server part f3, library.

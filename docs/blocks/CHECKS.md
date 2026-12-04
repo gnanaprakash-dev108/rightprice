@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Part f3: a Range header (bad, past the end, fine) leaves no download file behind and a stale one is swept; the Bought filter follows lines removed or moved at once; the narrower minus rule. Section f3: no full redraw on the next page; a scroll made by the page asks for nothing.
+
 ## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 check_server stage2's "one group in the singular" reads the table's count (`g.total === 1`) and check_browser section f3 sees "1 group" on the page; part f3 adds the 24 MB body cap, the narrower minus rule and `code=`; section f3 adds the next page only on a scroll (377 made-up lines).
