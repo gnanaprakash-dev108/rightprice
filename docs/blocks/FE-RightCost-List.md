@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/pages/rightcost-filters.js`: the placeholder example names no mill.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 Cards and compact rows show the basis (Should-cost + freight / Should+fr); an older quote says "Older quote, replaced by Rs X on <date>"; Firm beside a placeholder says "Firm · 1 placeholder rate, does not change the advice". New column Should-cost + freight Rs/m and the filter "In the totals".

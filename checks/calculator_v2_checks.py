@@ -218,17 +218,21 @@ def blends_and_order(check):
 
 def mill_card(check):
     """The calculation review of 3 Dec 2026: a mill sheet's pick upcharge is tested at the card's one rate for its picks."""
+    import masters
     import mill_sheet
     k = "Part F2 (the calculation review), the mill's rate card:"
-    row = {"MU Arc Ref": "AR-1", "Base Price": 150, "Std EPI": 120, "Actual EPI": 130, "Diff EPI": 10, "EPI Upch": 6.0, "EPI": 130,
-           "Std PPI": 76, "Actual PPI": 80, "Diff PPI": 4, "PPI Upch": 4.0, "PPI": 80, "Price": 160, "Ex mill price": 160}
-    off = mill_sheet.check_sums(row)
-    _, gap = mill_sheet.own_sums(row)
-    ok = dict(row, **{"PPI Upch": 3.6, "Price": 159.6, "Ex mill price": 159.6})
-    hi = dict(row, **{"Std PPI": 88, "Actual PPI": 92, "PPI": 92, "PPI Upch": 4.0})
-    check(f"{k} 130 x 80 written with a Rs 4.00 PPI upcharge (4 picks) is flagged (the card's Rs 0.90 a pick up to 90 picks), its own gap Rs 0.40; "
-          "at Rs 3.60 nothing is flagged; above 90 picks Rs 1.00 a pick is the one rate", any("PPI Upch" in x and "0.90" in x for x in off) and gap == 0.40
-          and not mill_sheet.check_sums(ok) and not [x for x in mill_sheet.check_sums(hi) if "PPI Upch" in x], f"{off} {gap}")
+    m = masters.load()          # the made-up rate master: the mill MU Arc at Rs 0.70 an end, Rs 1.05 a pick, Rs 1.15 above 90 picks
+    row = {"MU Arc Ref": "AR-1", "Base Price": 150, "Std EPI": 120, "Actual EPI": 130, "Diff EPI": 10, "EPI Upch": 7.0, "EPI": 130,
+           "Std PPI": 76, "Actual PPI": 80, "Diff PPI": 4, "PPI Upch": 4.4, "PPI": 80, "Price": 161.4, "Ex mill price": 161.4}
+    off = mill_sheet.check_sums(row, m)
+    _, gap = mill_sheet.own_sums(row, m)
+    ok = dict(row, **{"PPI Upch": 4.2, "Price": 161.2, "Ex mill price": 161.2})
+    hi = dict(row, **{"Std PPI": 88, "Actual PPI": 92, "PPI": 92, "PPI Upch": 4.6})
+    check(f"{k} 130 x 80 written with a Rs 4.40 PPI upcharge (4 picks) is flagged (the card's Rs 1.05 a pick up to 90 picks), its own gap Rs 0.20; "
+          "at Rs 4.20 nothing is flagged; above 90 picks Rs 1.15 a pick is the one rate; with no rate master the mill is not known and only "
+          "the additions are checked", any("PPI Upch" in x and "1.05" in x for x in off) and gap == 0.20
+          and not mill_sheet.check_sums(ok, m) and not [x for x in mill_sheet.check_sums(hi, m) if "PPI Upch" in x]
+          and not [x for x in mill_sheet.check_sums(row) if "Upch" in x], f"{off} {gap}")
     # PR 61's third review: a row above 90 picks is compared with the card's rate above 90 picks, never skipped in silence
     from checks.fixtures import made_up as mu
     from rules import calculator
@@ -237,12 +241,12 @@ def mill_card(check):
     big = mu._ms_row("MUPK009", "40", 124, 100, 120, 84, 150.0, per_pick=9.0)          # + Rs 9 a pick on 16 picks above the standard
     alone = sheet(low + [big])
     calculator.rate_card_check(alone, None, mill="")
-    peer = sheet(low + [big, mu._ms_row("MUPK010", "40", 124, 96, 120, 84, 150.0)])     # another row above 90 picks, at the card's Rs 1.00
+    peer = sheet(low + [big, mu._ms_row("MUPK010", "40", 124, 96, 120, 84, 150.0)])     # another row above 90 picks, at the card's Rs 1.15
     pc = calculator.rate_card_check(peer, None, mill="")
     m_alone, m_peer = alone[2]["card_msgs"], peer[2]["card_msgs"]
-    check(f"{k} a 100-pick row priced at Rs 9.00 a pick is compared with the card's rate above 90 picks (Rs 1.00 on the sheet's other row "
+    check(f"{k} a 100-pick row priced at Rs 9.00 a pick is compared with the card's rate above 90 picks (Rs 1.15 on the sheet's other row "
           "above 90 picks: flagged); with no other row above 90 picks the row says there is no rate to compare it with; the card's words "
-          "give the rate above 90 picks", any("Rs 9.00 a pick above 90 picks vs Rs 1.00" in x for x in m_peer)
+          "give the rate above 90 picks", any("Rs 9.00 a pick above 90 picks vs Rs 1.15" in x for x in m_peer)
           and any("no rate above 90 picks" in x for x in m_alone)
           and "above 90 picks" in pc["words"] and not alone[0]["card_msgs"], str((m_alone, m_peer, pc["words"])))
 

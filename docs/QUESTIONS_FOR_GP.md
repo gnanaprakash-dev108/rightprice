@@ -134,8 +134,8 @@
   ten times, or under a tenth of, the median of its code's other counted lines (with fewer than two others, with its Fab
   group's lines too) is held apart: stored, counted nowhere (as ZLOI), listed on the upload, beside the fabric (price
   popup) and beside the mill (supplier page); an admin can count it after checking SAP, or hold it apart again. In GP's
-  one-year file it holds exactly one line: PO 9999999999/10, Rs 6,500.00 a metre on 1,751 m, where the same order was
-  raised again at Rs 755 (two lines a tenfold apart with nothing else to tell: the higher is held).
+  one-year file it holds exactly one line: PO 9999999999/10, Rs 6,500.00 a metre on 1,000 m (made-up figures), where the same order was
+  raised again at Rs 650 (two lines a tenfold apart with nothing else to tell: the higher is held).
 - **Width tolerance: chain, as built.** Codes alike in the other eight fields whose widths are within half an inch of
   each other, directly or through other codes, are one group, so a group can run over more than half an inch from end
   to end (57, 57.4 and 57.8 in are one group). Kept; no change.
@@ -158,7 +158,7 @@ S5-1. **Which kind are the yarn master's cotton yarns (Cotton 16S to 40S)?** The
       MU Spin A and MU Spin B *semi-combed* prices for 16s, 20s, 24s, 30s, 34s and 40s (613 prices, July 2022 to June 2026). The yarn
       master does not say combed, combed compact or semi-combed, so they were **not** loaded (only a sure match is).
       1. Semi-combed: load them as dated rates. 2. Combed or combed compact: leave them out (as now). 3. Not sure: leave them out.
-S5-2. **A price given as a range** (Rs 1,500 to 1,550): built as **the midpoint**. 1. Midpoint (as now). 2. The low end
+S5-2. **A price given as a range** (Rs 1,500 to 1,550, made-up): built as **the midpoint**. 1. Midpoint (as now). 2. The low end
       (what a mill buying well pays). 3. The high end.
 S5-3. **Prices that include GST.** The only market prices loaded (MU Linen Co linen 40 and 60 lea, June 2026) include GST and
       freight, as the file says; they are kept as they are, and the basis says so. 1. Keep as they are (as now).
@@ -169,8 +169,8 @@ S5-5. **Viscose 40/2 in the yarn master**: 2/40s TFO doubled or ring doubled? Th
       loaded. 1. TFO doubled. 2. Ring doubled. 3. Leave it out.
 S5-6. **A place in the side panel?** Dated yarn rates sit on Prices > Yarn prices (under the yarn master), and Bring in
       prices has "Add as dated yarn rates". Nothing was added to the side panel. 1. Fine where it is. 2. Wanted in the panel.
-S5-7. **The linen placeholders look far too low.** MU Linen Co's June 2026 linen is Rs 1,500 to 1,550 a kilo (40 lea) and
-      Rs ***REMOVED*** (60 lea), with GST and freight; the yarn master has placeholders of Rs 900 and Rs 1,200. Nothing
+S5-7. **The linen placeholders look far too low.** MU Linen Co's June 2026 linen prices (40 and 60 lea, with GST and freight) are
+      well above the yarn master's placeholders. Nothing
       was changed (rule 2). A real linen quote would settle it.
 S5-8. **The calibration draft, tested fairly.** On cloth it was not fitted on, and on later months, the draft shows no
       measurable gain (about +1 point within 10%, with a 95% interval from about −5 to +8; November alone +5.9, but from
@@ -212,7 +212,7 @@ S5-9. **A typed dated rate with no source** is kept as a Placeholder, like a rat
 
 - **ZLOI order lines: kept out of every calculation, everywhere** ("Yes, everywhere"). 402 of the 1,377 priced ZLOI lines
   are at exactly Rs 550; 661 are followed by a regular BO order for the same code and mill (239 with the same metres); they
-  made Rs ***REMOVED*** crore of the Rs ***REMOVED*** crore "above the range". They stay in the database and are shown apart as "Outliers
+  made most of the rupees "above the range". They stay in the database and are shown apart as "Outliers
   (ZLOI)", with date, metres and price: beside the fabric (the price popup, Right cost's fabric page) and beside the mill
   (the supplier page, the group page's by-mill table). Left out of: price paid, metres, medians, ranges, "above the range",
   a should-cost's quantity band, and Right cost's purchase-order rows (price paid, metres, should-cost, verdict), so also the

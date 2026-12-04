@@ -4,6 +4,40 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`rules/dated.py`: the market file's path is found at each preview, load and page (`market_path()`), so a real file
+copied into /home/rightprice-data/inputs is used at once, no restart. `paths.py`: `$RIGHTPRICE_DATA/inputs` is searched
+first even when SHOULD_COST_INPUTS is set (a server's real file always wins); `made_up(path)` is kept per path, size and
+modification time, so a page does not open the zip again. `rules/rate_versions.py`, `masters.up_to_date`,
+`mill_sheet.apply`: going back to a rate version without Mill_Sheet_Terms carries the newest version's table forward
+(and says so), never an empty table. Checked: check_server part layer (made_up_data_checks), suite BE-Rates.
+
+## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`rules/dated.py`: SURE no longer names a spinner. `sure_spinner()` is the one supplier of the market-history dated
+rates the database already holds (live keeps matching its own spinner after a deploy, with nothing to set), else the one
+spinner of the file's 100% linen standard rows, else none (the load says so). `market_file_usable()`: a made-up market
+file is not offered (page `market_file` None) and its load is refused with 409. Live reads the market file only on an
+admin's "See what it holds" / Load (and the assistant's dated_market tools), never at startup or on a page.
+`docs/Mill_Rate_Card.md`: every figure is now the made-up card of rate_card.py and Mill_Sheet_Terms; real rate-card
+figures in other notes went too. Checked: check_server part layer (made_up_data_checks), suite BE-Rates, check_engine.
+
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `data/Rate_Master.xlsx` is now fully made up (tools/make_up_masters.py, same sheets and columns; its Mill_Sheet_Terms row is
+the made-up mill "MU Arc" at Rs 0.70 an end, Rs 1.05 a pick, Rs 1.15 above 90 picks). `rate_card.py`: the card's figures are
+made up (Rotary 14, Digital 36, dobby 6/9, top beam 12, chambray 8, small lot 9/6/3 %, discounts 3/4/5, made-up finish
+upcharges). `masters.load`: the rate master that comes with the code reaches a database only through the new
+`store.begin_rates`, which writes inside one transaction only when the database has no rate version at all, so a deploy
+never adds to, changes or replaces a server's rates (live is at rate_master_version 3). `paths.py`: `find` looks first in
+`$RIGHTPRICE_DATA/inputs` (on Azure `/home/rightprice-data/inputs`, where the real market file now goes); `made_up`,
+`made_up_refusal`: a workbook marked "RightPrice made-up data" is refused as data unless RIGHTPRICE_MADE_UP_DATA=allow
+(the checks). `rules/dated.py`: `market_load` refuses the made-up market file (409); the surely matched spinner
+is data, not a name in the code (see the follow-up below).
+Checked: check_engine.py (expectations moved to the made-up figures; golden set updated with a reason line), check_server
+part layer (made_up_data_checks), focused suite parts.
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/freight.py`: split_supplier uses mills.split_vendor (SAP's shape only, stripped once; one rule with mill_key).

@@ -8,9 +8,9 @@ checks read (GP's clean-up, blocks step 3); the others were deleted from the rep
 
 | File | What it is | Read by |
 |---|---|---|
-| `inputs/Yarn_Inteliigence_Master.xlsx` | Sourcing platform's yarn and cotton price file | The app (`rules/dated.py`, the assistant: the market history offered as dated yarn rates), `tools/build_masters.py` (Shankar-6 cotton history) |
+| `inputs/Yarn_Inteliigence_Master.xlsx` | MADE UP since 4 Dec 2026 (`tools/make_up_masters.py`): the shape of the sourcing platform's yarn and cotton price file, marked "RightPrice made-up data". GP's real file goes in the server's data folder, `/home/rightprice-data/inputs/` (`paths.find` looks there first), never in the repository | The app (`rules/dated.py`, `rules/yarn_data.py`, the assistant: the market history offered as dated yarn rates; a made-up file is refused as data), the checks |
 | `inputs/public_sources/` | Saved copies of the public price sources (World Bank, WPI, Textile Commissioner, CAI), 29 Nov 2026 | The app (`yarn_sources.py`, when a server cannot reach a source); check_server |
-| `data/Rate_Master.xlsx` | The seed rate master | A fresh database's first rate version; the offline scripts; check_engine |
+| `data/Rate_Master.xlsx` | The seed rate master, MADE UP since 4 Dec 2026 (`tools/make_up_masters.py`) | An empty database's first rate version only (`store.begin_rates`: never written to a database that has a rate version); the offline scripts; check_engine |
 
 ## Retired on 1 Dec 2026 (part F1: the pilot retired, the checks on made-up data in `checks/fixtures/made_up.py`; in git history)
 

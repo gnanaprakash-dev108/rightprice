@@ -159,7 +159,60 @@ def _nearest(c, options):
     return min(options, key=lambda o: (abs(o - c), o)) if c is not None and options else None
 
 
-def candidates(key, blend, count, fibre, scope, site, meta):
+
+_SEMI = re.compile(r"^mkt\.cotton_yarn_cotton_\d+_s_semi_combed_([a-z0-9_]+)$")
+
+
+def _semi_combed_spinner(meta):
+    """The spinner whose semi-combed cotton series in the market file a cotton yarn rests on: the one with the most counts,
+    the first by name on a tie (no spinner is named in the code: GP, 4 Dec 2026, "Repo clean-up"). None without such series."""
+    counts = {}
+    for s, m in meta.items():
+        hit = _SEMI.match(s)
+        if hit:
+            counts.setdefault(hit.group(1), set()).add(_count(m.get("count")))
+    return min(counts, key=lambda k: (-len(counts[k]), k)) if counts else None
+
+
+SPINNER_SETTING = "cotton_spinner"      # a yarn setting (data_yarn): the spinner the cotton forecasts rest on, kept as chosen
+
+
+def _spinners(meta):
+    return sorted({hit.group(1) for hit in (_SEMI.match(s) for s in meta) if hit})
+
+
+def cotton_spinner(meta, st=None):
+    """The semi-combed spinner the cotton yarns' forecasts rest on, and whether the data would now pick another.
+    Kept as data (the yarn setting cotton_spinner): first set to the data's pick before a reading is kept, so a later market
+    load never moves every cotton forecast by itself; only an admin changes it (Yarn forecast > Settings). Until it is set
+    (a server whose data has not changed since) the data's pick is used, which is the same. {chosen, data_pick, held,
+    choices, differs, missing, words}."""
+    st = data_yarn.settings() if st is None else st
+    pick, held, choices = _semi_combed_spinner(meta), st.get(SPINNER_SETTING), _spinners(meta)
+    chosen = held or pick
+    differs = bool(held and pick and held != pick)
+    missing = bool(held and held not in choices)
+    name = lambda x: str(x).replace("_", " ").upper()
+    words = None
+    if missing:
+        words = (f"The cotton forecasts rest on {name(held)}'s semi-combed series, which the data no longer holds: they use the "
+                 "other cotton series until an admin chooses a spinner in Settings.")
+    elif differs:
+        words = (f"The cotton forecasts rest on {name(held)} (as chosen); the data now has more counts from {name(pick)}. "
+                 "Nothing was switched: an admin can choose it in Settings.")
+    return {"chosen": chosen, "data_pick": pick, "held": held, "choices": choices, "differs": differs, "missing": missing,
+            "words": words}
+
+
+def pin_cotton_spinner(meta, who):
+    """Keep the spinner in use as data before new data is kept (once: never over an admin's choice). True when written."""
+    if SPINNER_SETTING in data_yarn.settings():
+        return False
+    pick = _semi_combed_spinner(meta)
+    return bool(pick) and data_yarn.set_setting(SPINNER_SETTING, pick, (who or "") + " (kept as in use before new data)")
+
+
+def candidates(key, blend, count, fibre, scope, site, meta, st=None):
     """The series a yarn may take its movement from, closest first: [(series, why it is close)]."""
     if scope == 3:
         return [(f"mills.{key}", "our mills' prices for this yarn")]
@@ -174,10 +227,12 @@ def candidates(key, blend, count, fibre, scope, site, meta):
             n = _nearest(c, have)
             if n:
                 out.append((f"txc.cone.{centre}.{n}s", f"cone combed cotton yarn {n}s, {centre.title()}, the nearest count to {count}"))
-        mu_spin_a = sorted({_count(m.get("count")) for s, m in meta.items() if s.startswith("mkt.cotton_yarn_cotton_") and "_mu_spin_a" in s})
-        n = _nearest(c, [k for k in mu_spin_a if k])
+        spinner = cotton_spinner(meta, st)["chosen"]
+        counts = sorted({_count(m.get("count")) for s, m in meta.items() if s.startswith("mkt.cotton_yarn_cotton_") and s.endswith("_semi_combed_" + spinner)}) if spinner else []
+        n = _nearest(c, [k for k in counts if k])
         if n and c and c <= 50:
-            out.append((f"mkt.cotton_yarn_cotton_{n}_s_semi_combed_mu_spin_a", f"MU Spin A semi-combed {n}s (market file), the nearest count to {count}"))
+            out.append((f"mkt.cotton_yarn_cotton_{n}_s_semi_combed_{spinner}",
+                        f"{spinner.replace('_', ' ').upper()} semi-combed {n}s (market file), the nearest count to {count}"))
         out.append(("wpi.cotton_yarn", "the wholesale price index of cotton yarn (every count)"))
     elif "poly" in b and "cotton" in b:
         out += [("wpi.pc_yarn", "the wholesale price index of polyester cotton blended yarn"),
@@ -270,7 +325,7 @@ def yarn_view(run=None):
     for _, r in yr.iterrows():
         key, fibre = str(r["Yarn key"]), yarn_data.fibre_of(r["Blend"])
         scope, site = yarn_data.scope_of(fibre, st)
-        cands = candidates(key, r["Blend"], r["Count"], fibre, scope, site, meta)
+        cands = candidates(key, r["Blend"], r["Count"], fibre, scope, site, meta, st)
         hit = scoped.get(key) if (scoped.get(key) or {}).get("rate") is not None else None
         pairs.append((key, hit["rate"] if hit else float(r["Rate Rs/kg"]), hit["basis"] if hit else str(r["Basis"]), fibre, scope, site, cands))
     pairs.append((RAW_COTTON, None, "", "cotton", yarn_data.scope_of("cotton", st)[0], "", raw_cotton_candidates()))
@@ -330,6 +385,7 @@ def page():
     return {"run": run and {k: run[k] for k in ("id", "finished_at", "started_at", "data_through", "why", "asked_by", "settings")},
             "status": st, "rule": fc.RULE, "ref_rule": REF_RULE, "models": fc.MODEL_LABEL, "this_month": _this_month(),
             "trained": bool(run), "no_forecast": None if run else NO_FORECAST, "flat_label": FLAT_LABEL,
+            "cotton_spinner": cotton_spinner(data_yarn.series_meta()),
             "yarns": yarn_view(run) if run else yarn_view({}), "series": sorted(series, key=lambda s: s["label"]),
             "too_short": res.get("too_short") or [], "origins": res.get("origins"), "backtest_from": res.get("backtest_from"),
             "drivers": res.get("drivers"), "features": res.get("features"), "seconds": res.get("seconds"),

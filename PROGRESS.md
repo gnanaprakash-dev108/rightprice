@@ -50,9 +50,11 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
    in no sum.
 4. **Data to send:** yarn prices July-November 2026; mill cost sheets from one or two mills; real poly cotton and linen
    rates; a current Amsler 24s quote; price sheets from more mills.
-5. **Repository clean-up and history rewrite (approved; do last):** real vendor strings remain in `check_server.py`
-   (about 9), `check_browser.py` (one) and a `rules/brain.py` docstring; data files `inputs/Yarn_Inteliigence_Master.xlsx`
-   and `data/Rate_Master.xlsx`. Show GP the exact file list just before rewriting history and force-pushing `main`.
+5. **Repository clean-up and history rewrite (approved; do last):** the current tree is clean (4 Dec 2026, branch
+   claude/bold-goldberg-0v4g5t: made-up names, made-up `data/Rate_Master.xlsx` and `inputs/Yarn_Inteliigence_Master.xlsx`
+   from `tools/make_up_masters.py`; a deploy never writes them over the live rates). Before deploying it, put the real market
+   file in `/home/rightprice-data/inputs/`. Still to do: rewrite history (the replacement list is kept outside the
+   repository; the old .xlsx/.pdf blobs need removing by path) and force-push `main`, after showing GP the exact file list.
 6. **Faster deploy (built 4 Dec 2026):** to switch it on, run the deploy workflow by hand with "no: GitHub builds them",
    or set the app setting `SCM_DO_BUILD_DURING_DEPLOYMENT` to `false` (docs/AZURE_DEPLOY.md, "How a deploy works").
 7. **Older items still open:** the Rs 390/kg printing rate; the calibration draft (recommend not applying); CAI and Textile

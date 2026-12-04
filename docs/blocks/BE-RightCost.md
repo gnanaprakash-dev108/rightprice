@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `mill_sheet.py` names no mill: the reference column is the slot "Mill Ref" filled from the rate master's
+Mill_Sheet_Terms (`columns(m)`, `groups(m)`, `ref_columns(m)`); the per-end and per-pick rates come only from that table
+(the code constants PER_END, PER_PICK, C2FO and DEFAULT_TERMS are gone; with no table, no mill is known and only the
+additions are checked). `rules/fabric_list.py` gives the table's columns. Checked: check_server calculator parts, calculator_v2_checks.
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/rightcost.py`: one "newest" rule (calculator.id_order, the highest numeric id) in the duplicate loop and in replaced(); a quote with no mill is never another's repeat or older quote. `rules/fabric_detail.py`: the brief's Rs above the top of the range by one rule at the row's own price and a typed one (the stance: Push, or Ask break-up above the range; quote_totals.above_range_rs); a blank price (spaces) 400 in words. `rules/alerts.py`: the totals carry above_sure_no_metres, above_unsure_no_metres and blend_unsure for Home's caveats.
@@ -171,7 +178,7 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
 - **Phone: Back with the side panel open** left the page. Opening the panel on a phone is now a history step (as the sheets
   are): Back folds it and stays; a sheet opened over it shares its step (one Back closes both); a page picked from the open
   panel takes its step, so Back returns to the page before it. Phones only; the computer's panel unchanged.
-- **Phone supplier page**: the unsure rupees beside the tile's big figure are said short as the big figure is (Rs 2.5 lakh,
+- **Phone supplier page**: the unsure rupees beside the tile's big figure are said short as the big figure is (Rs 3.2 lakh,
   the full figure a tap away).
 - **Price chart (Fab-1993)**: "x45" sat on "Median paid 241.00". The lines' labels are now measured as drawn (not guessed
   from their letters), and a count tries eight places round its pile, else the one that covers least.
@@ -236,7 +243,7 @@ lower still shows Push there (the Negotiation column beside it shows the agreeme
 opening price can give an opening figure only paise below a quote that is just above the range; a plausible
 typo inside the thresholds above is not caught; the Negotiation column needs a sideways scroll in the phone's
 list view (cards show it); the Log timestamps are in the browser's format.
-- `python check_engine.py` and `python check_server.py` both print ALL OK; Qlty-1 = Rs 181.40.
+- `python check_engine.py` and `python check_server.py` both print ALL OK.
 - GP confirmed the live site by eye after pull request 15 ("looking fine"). **Not confirmed by eye since.**
 
 ## Negotiation tracker (26 Nov)

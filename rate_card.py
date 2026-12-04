@@ -1,4 +1,8 @@
-"""Builds the mill rate card (docs/Mill_Rate_Card.md) into the rate master.
+"""Builds the mill rate card tables into a rate master that has none.
+
+The figures below are MADE UP (GP, 4 Dec 2026, "Repo clean-up": a mill's card is data, kept in the rate master, not in the
+code). They are the starting tables of a rate master that lacks them: the made-up one the repository carries
+(tools/make_up_masters.py) and the checks. A server's rate master has its own tables, which this never changes.
 
 Adds the tables behind the rate card drop-downs and leaves every other rate as it is:
   * Print_Methods    print method, Rs per metre. Optional: a printed fabric keeps the calibrated
@@ -26,16 +30,16 @@ NO_PRINT_METHOD = "Not selected"
 
 def print_methods():
     rows = [(NO_PRINT_METHOD, 0, NS, "A printed fabric is costed on the printing rate per kg in Piece_Dyeing"),
-            ("Rotary", 18, CARD, "In place of the printing rate per kg; the cloth carries preparation at the RFD rate"),
-            ("Digital", 55, CARD, "In place of the printing rate per kg; the cloth carries preparation at the RFD rate")]
+            ("Rotary", 14, CARD, "In place of the printing rate per kg; the cloth carries preparation at the RFD rate"),
+            ("Digital", 36, CARD, "In place of the printing rate per kg; the cloth carries preparation at the RFD rate")]
     return pd.DataFrame(rows, columns=["Print method", "Rs per metre", "Basis", "Note"])
 
 
 def dobby_charges():
-    # The card's six figures are these two lists added together: top beam is Rs 10 at every shaft count.
-    return pd.DataFrame([("Dobby shafts", "Up to 8", 0, CARD), ("Dobby shafts", "9 to 12", 8, CARD),
-                         ("Dobby shafts", "13 and above", 10, CARD),
-                         ("Top beam", "No", 0, CARD), ("Top beam", "Yes", 10, CARD)],
+    # The card's six figures are these two lists added together: top beam is the same at every shaft count.
+    return pd.DataFrame([("Dobby shafts", "Up to 8", 0, CARD), ("Dobby shafts", "9 to 12", 6, CARD),
+                         ("Dobby shafts", "13 and above", 9, CARD),
+                         ("Top beam", "No", 0, CARD), ("Top beam", "Yes", 12, CARD)],
                         columns=["Type", "Value", "Rs per metre", "Basis"])
 
 
@@ -43,19 +47,19 @@ def weft_options():
     return pd.DataFrame([
         ("Dyed", "Yes", 0, V1, "Weft yarn dyeing at the Rs per kg rate of its shade, as in the V1 workbook"),
         ("Undyed", "No", 0, CARD, "No weft yarn dyeing"),
-        ("Chambray, dyed weft", "No", 10, CARD, "Rs per metre on the price in place of the Rs per kg rate"),
+        ("Chambray, dyed weft", "No", 8, CARD, "Rs per metre on the price in place of the Rs per kg rate"),
     ], columns=["Weft (yarn dyed)", "Rs per kg weft dyeing applies", "Rs per metre", "Basis", "Note"])
 
 
 def quantity_terms():
     rows = [(NO_QTY, 0, 0, NS, "The order size slab is used instead"),
-            ("500 to 599 m", 8, 0, CARD, "Yarn dyed only; the card takes no print or piece-dyed order this small"),
-            ("600 to 699 m", 7, 0, CARD, "Yarn dyed only"),
-            ("700 to 799 m", 4, 0, CARD, "Yarn dyed only"),
+            ("500 to 599 m", 9, 0, CARD, "Yarn dyed only; the card takes no print or piece-dyed order this small"),
+            ("600 to 699 m", 6, 0, CARD, "Yarn dyed only"),
+            ("700 to 799 m", 3, 0, CARD, "Yarn dyed only"),
             ("800 to 1,999 m", 0, 0, CARD, "At or above the minimum, below the first discount"),
-            ("2,000 to 3,999 m", 0, 2, CARD, "No discount when warp and weft are both 40s"),
-            ("4,000 to 6,000 m", 0, 3, CARD, "No discount when warp and weft are both 40s"),
-            ("Above 6,000 m", 0, 4, CARD, "No discount when warp and weft are both 40s")]
+            ("2,000 to 3,999 m", 0, 3, CARD, "No discount when warp and weft are both 40s"),
+            ("4,000 to 6,000 m", 0, 4, CARD, "No discount when warp and weft are both 40s"),
+            ("Above 6,000 m", 0, 5, CARD, "No discount when warp and weft are both 40s")]
     return pd.DataFrame(rows, columns=["Quantity band", "Small-lot upcharge %", "Volume discount Rs per metre",
                                        "Basis", "Note"])
 
@@ -67,17 +71,17 @@ def _sum(text):
 
 
 CARD_FINISHES = [
-    ("F- Easy Care", 4, CARD), ("F- ETI Easy to Iron", 4, CARD), ("F- LA Liquid Ammonia", 10, CARD),
-    ("F- LA + ETI", 14, _sum("LA 10 + ETI 4")), ("F- LA+Easy Care", 14, _sum("LA 10 + Easy Care 4")),
-    ("F- LAMC Liquid Ammonia Moist Cure", 30, CARD), ("F- LA + MXL", 30, CARD),
-    ("F- LA+MOIST CURE+Silk Protein", 35, _sum("LA + MC 30 + Silk Protein 5")),
-    ("F- LA + MU Silk", 15, _sum("LA 10 + MU Silk 5")), ("F- LA + Silk Protein", 15, _sum("LA 10 + Silk Protein 5")),
-    ("F- LA + Peach", 15, _sum("LA 10 + Peach 5")),
-    ("F- Immaculate", 35, CARD), ("F- PEACH", 5, CARD), ("F- Aero", 5, CARD), ("F- Carbonium", 5, CARD),
-    ("F- Diamond Peach", 5, CARD), ("F- Diamer", 5, CARD), ("F- Apricot Touch", 5, CARD),
-    ("F- Emerised", 5, CARD), ("F- Cool Touch", 15, CARD), ("F- MU Silk", 5, CARD),
-    ("F- Silk Protein / Silk Touch", 5, CARD), ("F- Evershine", 9, CARD), ("F- Prepress", 32, CARD),
-    ("F- Liquid Cotton", 5, CARD), ("F- Teflon", 30, CARD),
+    ("F- Easy Care", 5, CARD), ("F- ETI Easy to Iron", 6, CARD), ("F- LA Liquid Ammonia", 12, CARD),
+    ("F- LA + ETI", 18, _sum("LA 12 + ETI 6")), ("F- LA+Easy Care", 17, _sum("LA 12 + Easy Care 5")),
+    ("F- LAMC Liquid Ammonia Moist Cure", 26, CARD), ("F- LA + MXL", 28, CARD),
+    ("F- LA+MOIST CURE+Silk Protein", 33, _sum("LA + MC 26 + Silk Protein 7")),
+    ("F- LA + MU Silk", 18, _sum("LA 12 + MU Silk 6")), ("F- LA + Silk Protein", 19, _sum("LA 12 + Silk Protein 7")),
+    ("F- LA + Peach", 18, _sum("LA 12 + Peach 6")),
+    ("F- Immaculate", 30, CARD), ("F- PEACH", 6, CARD), ("F- Aero", 4, CARD), ("F- Carbonium", 7, CARD),
+    ("F- Diamond Peach", 6, CARD), ("F- Diamer", 4, CARD), ("F- Apricot Touch", 7, CARD),
+    ("F- Emerised", 6, CARD), ("F- Cool Touch", 12, CARD), ("F- MU Silk", 6, CARD),
+    ("F- Silk Protein / Silk Touch", 7, CARD), ("F- Evershine", 8, CARD), ("F- Prepress", 28, CARD),
+    ("F- Liquid Cotton", 6, CARD), ("F- Teflon", 25, CARD),
 ]
 
 

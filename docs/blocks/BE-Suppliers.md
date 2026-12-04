@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/mills.py`: comments and examples only (made-up names); mill_key unchanged.
+
 ## Part P1, the re-check of f83ea1c (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/mills.py`: a vendor number is five digits or more followed by any whitespace (one space, a no-break space, a tab, two spaces), as the purchase side and freight stripped before ("1290201 MU ARC LTD"-style one space was no longer stripped in f83ea1c); a name starting with a shorter number keeps it.

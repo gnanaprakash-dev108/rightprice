@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`web/pages/forecast.js`: a notice on the Yarn forecast page when the data would pick another spinner for the cotton
+forecasts than the one kept; Settings has "Spinner for the cotton forecasts" (a choice among the spinners the data holds).
+
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 Yarn forecast's lists in the shared table, held in the browser (`RP.kit.dataGrid`): every yarn (a click shows it above, as before), the readings, the series and figures read, our mills' and the price sites' prices (a click removes one, as before; the number column hidden at first), today's rates from the scope, the changes made, the report's lists, and Budget's fabrics and those not costed; Export as shown on `POST /api/lists/forecast/download`. Left as they are: a yarn's 12 months ahead (one yarn's fixed schedule), its backtest (the methods side by side), the series it could rest on (a few, with why), and the forms (prices to add, sources, fibres, price sites, rows brought in). Checked: check_browser sections f3b and 2-forecast (a phone's typed price found in its card).

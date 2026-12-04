@@ -98,7 +98,7 @@ function deleteSaved() {
   const d = dialog("Delete a saved search", sel, [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: () => { state.userSearches = state.userSearches.filter(s => s.name !== sel.value); store.set("searches", state.userSearches); if (state.saved === sel.value) state.saved = "Default"; d.remove(); toast("Deleted"); render(); } }, "Delete")]);
 }
 function saveSearchPrompt() {
-  const name = h("input", { type: "text", placeholder: "For example: MU Arc twills above range" });
+  const name = h("input", { type: "text", placeholder: "For example: twills above range" });
   const d = dialog("Save search", [h("p", { class: "sub" }, "Keep these filters and the search under a name, to choose again from the saved search list."), name],
     [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Not now"), h("button", { type: "button", class: "btn fill", onclick: () => {
       const n = name.value.trim(); if (!n) return name.focus();

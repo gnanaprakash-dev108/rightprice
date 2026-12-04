@@ -144,8 +144,17 @@ def insights():
     ref = masters.cost(masters.EXAMPLE_ROW, m)
     ys = costing.yarn_sensitivity(ref)
     slab = m["Order_Slab"].set_index("Order size")["Overhead add (points)"].to_dict()
+    import mill_sheet
+    import rate_card
+    fin = m["Finishing_Rates"].set_index("Finish")
+    up = fin[rate_card.FIN_UP].to_dict() if rate_card.FIN_UP in fin.columns else {}
+    terms = mill_sheet._terms_rows(m)       # the mill's per-end and per-pick figures (Mill_Sheet_Terms): data, never named in the code
     card = {"print": m["Print_Methods"].set_index("Print method")["Rs per metre"].to_dict(),
-            "quantity": common.records(m["Quantity_Terms"][["Quantity band", "Small-lot upcharge %", "Volume discount Rs per metre"]])}
+            "quantity": common.records(m["Quantity_Terms"][["Quantity band", "Small-lot upcharge %", "Volume discount Rs per metre"]]),
+            "dobby": {f"{t} {v}": common.clean(rs) for t, v, rs in m["Dobby_Charges"][["Type", "Value", "Rs per metre"]].itertuples(index=False)},
+            "finish": {k: common.clean(up.get(k)) for k in ("F- ETI Easy to Iron", "F- Easy Care", "F- LA Liquid Ammonia")},
+            "sheet": None if not terms else {"mill": str(terms[0]["Mill"]), "end": common.clean(terms[0]["Per end Rs"]),
+                                             "pick": common.clean(terms[0]["Per pick up to 90 Rs"]), "pick90": common.clean(terms[0]["Per pick above 90 Rs"])}}
     from rules import dated          # stage 5: which rates panels 1, 2 and 4 are on, beside Right cost's
     from rules import app_settings
     return {"fit": p, "fit_rates": dated.fit_rates_note() if p else None, "freight": app_settings.freight(), "accuracy": accuracy(p), "costing": _costing_now(),

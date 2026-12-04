@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+Real business figures went from the docs: per-mill rupee totals (BE-RightCost, BE-Purchases, FE-RightCost-List),
+the year's buying totals and a real PO number (HISTORY, QUESTIONS_FOR_GP), the linen market prices, the real rate-card
+figures (Mill_Rate_Card.md now holds the made-up card), Qlty-1's real cost; README and comments in web/phone.js use
+made-up sums. HANDOVER: deploying needs no manual step.
+
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. Docs, PROGRESS.md and HANDOVER.md carry the made-up names; docs/INPUT_FILES.md says the two data files are made up.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 docs/BLOCKS.md: rules/quote_totals.py (BE-Calculator), rules/mill_rekey.py (DB-Calculator; it replaced db/070_one_mill_key.sql after the cold review of PR 68), checks/p1_checks.py and checks/p1_browser.py (CHECKS), `GET /api/costs/brief` (BE-RightCost, FE-Fabric-Page), and the Check tags lines for p1.

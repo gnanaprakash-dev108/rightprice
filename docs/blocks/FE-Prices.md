@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/pages/ratecard.js`: "the mill rate card in the rate master" in place of a mill's name.
+
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Mill cost sheets: applying drafts asks in the one confirm box ("Change N rates in the rate master?"; it was a press-twice button). The rates' earlier versions say "the AI assistant can list them all" (no tool name). Checked: check_browser (Mill cost sheets: Escape keeps the draft, the box's button applies it; section p2).

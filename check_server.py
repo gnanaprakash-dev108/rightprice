@@ -45,6 +45,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STORE = os.environ.get("RIGHTPRICE_CHECK_STORE")       # set for one run, by the run that starts it
+QLTY1 = 181.47      # the example fabric (Qlty-1) on the made-up rate master (tools/make_up_masters.py; check_engine.QLTY1_MADE_UP)
 
 # Named blocks, step 2 (GP, 1 Dec 2026): each part of these checks and the blocks of docs/BLOCKS.md it covers. Every check
 # belongs to the part it is made in (TAGS.unit below; a check outside any part fails the run), so to those blocks.
@@ -109,7 +110,8 @@ CHECK_TAGS = {
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk"],
     "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
-    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
+    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform",
+              "BE-Rates", "BE-Forecast", "BE-Platform"],      # with made_up_data_checks (repo clean-up, 4 Dec 2026)
 }
 # the parts whose data another part's checks rest on: run with it whenever it runs
 CHECK_NEEDS = {
@@ -141,6 +143,9 @@ if STORE:
     # are checked in checks/foundation_checks.py (which lowers them for its own check)
     os.environ.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
     os.environ.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
+    # the repository's market file is made up: a server refuses to load it into its database (paths.made_up_refusal); the
+    # checks' throwaway databases may (the refusal itself is checked in made_up_data_checks)
+    os.environ["RIGHTPRICE_MADE_UP_DATA"] = "allow"
     # everything runs on a copy of the rate master in a temporary folder, so the edits it tries never touch
     # data/Rate_Master.xlsx
     if not os.environ.get("RIGHTPRICE_DATA"):
@@ -181,8 +186,8 @@ def main():
         import mill_sheet
         base_row = {"Brand": "AS", "Fab Code": "T-1", "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": 40, "Weft": 40,
                     "EPI": 136, "PPI": 90, "Variety": "YDS", "Weave": "2/1 RHT", "F.W.": 145, "Finish": "Normal",
-                    "MU Arc Ref": "x/1", "Total order qnty": 2255, "Base Price": 164, "Std EPI": 122, "Std PPI": 76,
-                    "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 14, "Diff PPI": 14, "EPI Upch": 8.4, "PPI Upch": 12.6,
+                    "MU Arc Ref": "x/1", "Total order qnty": 2255, "Base Price": 164, "Std EPI": 124, "Std PPI": 78,
+                    "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 12, "Diff PPI": 12, "EPI Upch": 8.4, "PPI Upch": 12.6,
                     "Finish Upch": 0, "Dobby Upch": 0, "Upcharge/Print/Mcount": 0, "Double beam": 0, "Price": 185,
                     "Upcharge for less qnty": 0, "Discoun>2000 mts": 0, "Total price with qnty disc/upcharge": 185,
                     "Ex mill price": 185, "C2FO @2.84%": 190.254}
@@ -191,7 +196,7 @@ def main():
             meta = c.get("/api/meta").json()
             check("Lists for every drop-down", all(meta["lists"][k] for k in masters.lists(masters.load())))
             r = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
-            check("Qlty-1 through the server", abs(r["total_per_m"] - 181.40) < 0.01, f"{r['total_per_m']:.2f}")
+            check("Qlty-1 through the server", abs(r["total_per_m"] - QLTY1) < 0.01, f"{r['total_per_m']:.2f}")
             # the faster deploy (4 Dec 2026): every answer names the build (the file BUILD the deploy writes), the token-free 401
             # of /mcp/health too, so the deploy's check can tell the new instance from the old; no file, no header
             kept_build = server.BUILD_ID
@@ -224,12 +229,12 @@ def main():
                   len(r["buckets"]) == 8 and abs(sum(l["amount"] for b in r["buckets"] for l in b["lines"])
                                                  - r["total_per_m"]) < 1e-6)
             up = dict(masters.EXAMPLE_ROW, **{"Dobby shafts": "9 to 12", "Top beam": "Yes"})
-            check("Rate card upcharge through the server", abs(c.post("/api/cost", json=up).json()["total_per_m"] - 199.40) < 0.01)
+            check("Rate card upcharge through the server", abs(c.post("/api/cost", json=up).json()["total_per_m"] - (QLTY1 + 18)) < 0.01)     # dobby 9 to 12 Rs 6, top beam Rs 12
             bad = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, Weave="Not a weave"))
             check("Value not on a list refused", bad.status_code == 400 and "not on the list" in bad.json()["detail"])
             check("Blank choices fall back to defaults",
                   abs(c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Top beam": "", "Print method": None})
-                             ).json()["total_per_m"] - 181.40) < 0.01)
+                             ).json()["total_per_m"] - QLTY1) < 0.01)
             for path in ["/", "/rightcost.js", "/pages/common.js", "/pages/common.css", "/api/dashboard", "/api/cotton", "/api/template"] + \
                     ["/api/table/" + s for s in meta["tables"]]:
                 check(f"GET {path}", c.get(path).status_code == 200)
@@ -272,7 +277,7 @@ def main():
             cols = b["results"]["columns"]
             check("Template round trip through the server",
                   len(b["results"]["rows"]) == 1 and b["rejected"] == 0
-                  and abs(b["results"]["rows"][0][cols.index("Should-cost Rs/m")] - 181.40) < 0.01)
+                  and abs(b["results"]["rows"][0][cols.index("Should-cost Rs/m")] - QLTY1) < 0.01)
             check("Cost sheet download", c.post("/api/cost-sheet", json=masters.EXAMPLE_ROW).content[:2] == b"PK")
             check("No warning on the example fabric", r["warnings"] == [])
             odd = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Finished width (in)": 5, "Reed space (in)": 4})).json()
@@ -287,10 +292,10 @@ def main():
                   and "Inputs" not in d["saved"]["columns"])
             then = d["saved_items"][0]["then"]
             check("Saved costing keeps its cost and the rates it used",
-                  abs(then["total_per_m"] - 181.40) < 0.01 and len(then["buckets"]) == 8
-                  and any(u["Item"] == "Warp yarn" and u["Value"] == 345 for u in then["rates"]))
+                  abs(then["total_per_m"] - QLTY1) < 0.01 and len(then["buckets"]) == 8
+                  and any(u["Item"] == "Warp yarn" and u["Value"] == 340 for u in then["rates"]))
             lea = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Count system": "Lea (linen)", "Warp count": 112, "Weft count": 112})).json()
-            check("Count typed in lea through the server (112 lea = Ne 40)", abs(lea["total_per_m"] - 181.40) < 0.01, f"{lea['total_per_m']:.2f}")
+            check("Count typed in lea through the server (112 lea = Ne 40)", abs(lea["total_per_m"] - QLTY1) < 0.01, f"{lea['total_per_m']:.2f}")
             check("Saved costing deleted", c.delete(f"/api/saved/{sid}").status_code == 200
                   and c.get("/api/dashboard").json()["saved_count"] == 0)
             check("Deleting it twice refused", c.delete(f"/api/saved/{sid}").status_code == 404)
@@ -301,12 +306,12 @@ def main():
                           dict(base_row, **{"Fab Code": "T-3", "YD/NYD": "NYD"}),                      # not guessed
                           dict(base_row, **{"Fab Code": "T-4", "Warp": "40+2/80 (98/2)"})]
             buf = io.BytesIO()
-            pd.DataFrame(sheet_rows, columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+            pd.DataFrame(sheet_rows, columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
             up = c.post("/api/list/upload", files={"file": ("mill.xlsx", io.BytesIO(buf.getvalue()))}).json()
             check("Mill sheet read as it comes", up.get("kind") == "mill sheet" and up["added"] == 4 and up["not_costed"] == 1, str(up))
             lst = c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()
             by = {r["mill"]["Fab Code"]: r for r in lst["rows"]}
-            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 174.80) < 0.01 and abs(by["T-1"]["gap"] - 10.20) < 0.01,
+            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 172.43) < 0.01 and abs(by["T-1"]["gap"] - 12.57) < 0.01,
                   f"{by['T-1']['should_cost']:.2f}")
             check("Mill's own sums checked", by["T-1"]["sums"] == [] and len(by["T-2"]["sums"]) >= 1 and "188" in by["T-2"]["sums"][0])
             check("NYD row listed, not costed, not guessed", by["T-3"]["should_cost"] is None and "NYD" in by["T-3"]["problems"][0])
@@ -366,13 +371,13 @@ def main():
             check("Dashboard insights from own data", "fit" in ins and "pilot" not in ins and (ins["fit"] is None or abs(sum(s["share"] for s in ins["fit"]["split"][0]["shares"]) - 1) < 0.01)
                   and ins["cotton_years"][0]["year"] <= 2022 and 0.3 < ins["reference"]["yarn_share"] < 0.6)
             r2 = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
-            up10 = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 355})).json()
+            up10 = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 350})).json()
             # one yarn-move rule everywhere (gap study, 3 Dec 2026): Home's "If yarn prices move", the Ask card, Create cost and
             # What-if give the same rupees: overhead and margin the same in rupees by default; a full re-cost with the switch off
             from rules import costing as _costing, yarn_claim as _yc
             _m = rules_common.get_masters()
             e0 = masters.cost(dict(masters.EXAMPLE_ROW), _m)
-            e10 = masters.cost(dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 355}), _m)
+            e10 = masters.cost(dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 350}), _m)
             ys_keep, ys_full = _costing.yarn_sensitivity(e0), _costing.yarn_sensitivity(e0, keep=False)
             check("Rs 10 a kilo on the warp moves the price as stated: the same figure on Home, the Ask card, Create cost and What-if "
                   "(overhead and margin the same in rupees, by default), and a full re-cost with the switch off",
@@ -388,10 +393,10 @@ def main():
             ki, ri = yr["columns"].index("Yarn key"), yr["columns"].index("Rate Rs/kg")
             rows = [list(r) for r in yr["rows"]]
             row40 = next(r for r in rows if r[ki] == "Cotton 40S")
-            row40[ri] = 355
+            row40[ri] = 350
             put = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows})
             after = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"]
-            check("Yarn rate edit saved and used", put.status_code == 200 and after > 181.41, f"{after:.2f}")
+            check("Yarn rate edit saved and used", put.status_code == 200 and after > QLTY1 + 0.01, f"{after:.2f}")
             st = c.get("/api/store").json()
             # the database keeps every version: the one before the edit is still there, and no file is written
             import store as _store
@@ -400,12 +405,12 @@ def main():
                                tx_.all("SELECT workbook FROM rate_version ORDER BY id DESC LIMIT 2")][::-1]
             rate_ = lambda df: float(df.set_index("Yarn key").loc["Cotton 40S", "Rate Rs/kg"])
             check("Dated copy kept on the first change of the day (the earlier version, in the database, as it was)",
-                  st["rate_master_in_use"]["reason"].startswith("Table edited: Yarn_Rates") and rate_(kept_) != 355 and rate_(now_) == 355
+                  st["rate_master_in_use"]["reason"].startswith("Table edited: Yarn_Rates") and rate_(kept_) != 350 and rate_(now_) == 350
                   and not any(f.startswith("Rate_Master") for f in os.listdir(os.environ["RIGHTPRICE_DATA"])))
             row40[ri] = "abc"
             bad = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows})
             check("Text in a number column refused", bad.status_code == 400 and "needs a number" in bad.json()["detail"])
-            row40[ri] = 345
+            row40[ri] = 340
             rows.append(list(row40))
             bad = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows})
             check("Duplicate yarn key refused", bad.status_code == 400 and "twice" in bad.json()["detail"])
@@ -414,8 +419,8 @@ def main():
             bad = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": gone})
             check("Edit that breaks the example fabric refused", bad.status_code == 400 and "can no longer be costed" in bad.json()["detail"])
             c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows})
-            check("Rate restored, Qlty-1 back to 181.40",
-                  abs(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] - 181.40) < 0.01)
+            check("Rate restored, Qlty-1 back to its figure on the made-up rate master",
+                  abs(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] - QLTY1) < 0.01)
             check("Read-only table refused", c.put("/api/table/Cotton_Prices", json={"columns": [], "rows": []}).status_code == 404)
             n0 = len(c.get("/api/cotton").json()["points"])
             ok_add = c.post("/api/cotton", json={"date": "2026-11-24", "price": 61000, "source": "check"}).status_code == 200
@@ -473,7 +478,7 @@ def main():
             check("Cost sheet: rows read, a disagreement becomes a draft", up.get("added") == 3
                   and d is not None and abs(d["proposed"] - 0.07) < 1e-9 and d["sheets"] == 2)
             check("Cost sheet: nothing applied without a tick", c.post("/api/costsheet/apply", json={"ids": []}).status_code == 400
-                  and abs(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] - 181.40) < 0.01)
+                  and abs(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] - QLTY1) < 0.01)
             ap = c.post("/api/costsheet/apply", json={"ids": [d["id"]], "expect": {d["id"]: {"now": d["now"], "proposed": d["proposed"]}}}).json()
             cd = c.get("/api/table/Class_Defaults").json()
             row = next(r for r in cd["rows"] if r[0] == "Dobby/Matt" and r[1] == "Yarn Dyed")
@@ -575,7 +580,7 @@ def main():
             # a list row that repeats another order: no second negotiation
             buf = io.BytesIO()
             pd.DataFrame([dict(base_row, **{"Fab Code": "D-1", "Total order qnty": 3100}), dict(base_row, **{"Fab Code": "D-2", "Total order qnty": 3100})],
-                         columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+                         columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
             c.post("/api/list/upload", files={"file": ("dup.xlsx", io.BytesIO(buf.getvalue()))})
             lst_rows = [r for r in c.get("/api/costs", params={"source": "*"}).json()["rows"] if r["source"] == "Fabric list" and r["code"] in ("D-1", "D-2")]
             dup = next((r for r in lst_rows if r.get("duplicate_of")), None)
@@ -586,7 +591,7 @@ def main():
             # supplier page: one mill, however it is written
             buf = io.BytesIO()
             pd.DataFrame([dict(base_row, **{"Fab Code": "S-1", "Price": 240, "Ex mill price": 240, "Total price with qnty disc/upcharge": 240, "Total order qnty": 5000}),
-                          dict(base_row, **{"Fab Code": "S-2", "Total order qnty": 4100})], columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+                          dict(base_row, **{"Fab Code": "S-2", "Total order qnty": 4100})], columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
             c.post("/api/list/upload", files={"file": ("sup.xlsx", io.BytesIO(buf.getvalue()))})
             s_rows = [r for r in c.get("/api/costs", params={"source": "*"}).json()["rows"] if r["source"] == "Fabric list" and r["code"] in ("S-1", "S-2")]
             mill = s_rows[0]["mill"]
@@ -695,7 +700,7 @@ def main():
             pd.DataFrame([dict(hi, **{"Fab Code": "Q-1"}), dict(hi, **{"Fab Code": "Q-2"}),                        # above range, sums off; Q-2 repeats Q-1
                           dict(base_row, **{"Fab Code": "Q-3", "Price": 70, "Ex mill price": 70, "Total price with qnty disc/upcharge": 70, "Total order qnty": 3300}),
                           dict(base_row, **{"Fab Code": "Q-4", "Total order qnty": 3700, "Base Price": 154, "Price": 175, "Ex mill price": 175,       # at should-cost, its sums right
-                                            "Total price with qnty disc/upcharge": 175, "C2FO @2.84%": round(175 * 1.0284, 3)})], columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+                                            "Total price with qnty disc/upcharge": 175, "C2FO @2.84%": round(175 * 1.0284, 3)})], columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
             before = c.get("/api/alerts").json()["count"]
             upq = c.post("/api/list/upload", files={"file": ("quotes.xlsx", io.BytesIO(buf.getvalue()))}).json()
             got = {a["code"]: a["kinds"] for a in upq["alerts"]}
@@ -720,7 +725,7 @@ def main():
             gone = c.get("/api/alerts").json()
             check("Quote alerts: agreeing the price clears it, and the fabric's page still has the flags", gone["count"] == before + 2 and gone["all"][a1["id"]]["state"] == "agreed")
             buf = io.BytesIO()
-            pd.DataFrame([dict(base_row, **{"Fab Code": dupe, "Total order qnty": 5000})], columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+            pd.DataFrame([dict(base_row, **{"Fab Code": dupe, "Total order qnty": 5000})], columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
             c.post("/api/list/upload", files={"file": ("corrected.xlsx", io.BytesIO(buf.getvalue()))})
             old_row = next(a for a in c.get("/api/alerts").json()["all"].values() if any("An older row for " + dupe in f["text"] for f in a["flags"]))
             check("Quote alerts: a corrected sheet makes the older row say so, with both prices", any("240.00" in f["text"] and "185.00" in f["text"] for f in old_row["flags"]) and len(old_row["flags"]) == 1)
@@ -866,7 +871,7 @@ def main():
             def br(**kw):
                 return c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **kw)).json()["brief"]
             b0 = br(**{"Quoted price (Rs/m)": 192.3})
-            up_ = round(181.40 * (1 + b0["band"]["hi"]), 2)          # the top of the type's range (part F1: from the made-up purchases' fit)
+            up_ = round(QLTY1 * (1 + b0["band"]["hi"]), 2)          # the top of the type's range (part F1: from the made-up purchases' fit)
             check("Brief: a quote at the type's usual premium is Fair, not Push", br(**{"Quoted price (Rs/m)": up_})["stance"] == "fair" and b0["band"]["hi"] >= 0.05
                   and b0["fit"] is not None, str(b0["band"]))
             check("Brief: no brief for a quote of zero", br(**{"Quoted price (Rs/m)": 0}) is None)
@@ -1939,7 +1944,7 @@ def _stage2_file(rows, saved=None, extra=()):
     return out.getvalue()
 
 
-def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nsl):
+def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nile):
     """The second reviews of stage 2 (27 and 28 Nov 2026) and GP's decisions of 28 Nov: every order line keeps the word of
     the newest file that covered it, so an older file read after a newer one brings nothing back, one after the other and
     both at once; which file is newer is read first from what it covers (its latest document date, a report date it
@@ -1988,7 +1993,7 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nsl):
           other.returncode == 0 and all(x["status"] == "done" for x in both) and counted(3319000040) == {"20": (112.0, "BO"), "30": (113.0, "BO")},
           f"{err_[-300:]} {held(3319000040)}")
     # an older file's deletion never overrides a newer file's figures (GP, 28 Nov 2026)
-    tri = lambda po, item, day, price, **kw: row(po, item, b1, day, nsl, 100, price, **kw)
+    tri = lambda po, item, day, price, **kw: row(po, item, b1, day, nile, 100, price, **kw)
     up("order 3319000080, live at 999 (saved 6 Nov).xlsx", _stage2_file([tri(3319000080, 10, "2026-11-05", 145), tri(3319000080, 20, "2026-11-05", 999)],
                                                                         saved="2026-11-06T08:00:00"))
     up("order 3319000080, deleted (saved 2 Nov).xlsx", _stage2_file([tri(3319000080, 10, "2026-11-01", 140), tri(3319000080, 20, "2026-11-01", 140, **{"Deletion Indicator": "L"})],
@@ -1998,7 +2003,7 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nsl):
     # N2, GP's decision of 28 Nov 2026 ("saved later wins"): a correction covering the same orders as the file it corrects
     # (what they cover cannot tell which is newer) wins because it was saved later, and so does the first file saved
     # again after it; the one saved earlier, read after, brings nothing back
-    q = lambda po, price, item=10, **kw: row(po, item, b1, "2026-11-15", nsl, 282, price, **kw)
+    q = lambda po, price, item=10, **kw: row(po, item, b1, "2026-11-15", nile, 282, price, **kw)
     base_rows = [q(3319000050, 282), q(3319000051, 300), q(3319000052, 310, **{"Purchasing Doc. Type": "ZLOI"}), q(3319000053, 280), q(3319000053, 281, item=20)]
     u_f = up("first.xlsx", _stage2_file(base_rows, saved="2026-11-16T08:00:00"))["id"]
     corr = _stage2_file([q(3319000050, 292), q(3319000051, 300, **{"Deletion Indicator": "L"}), q(3319000052, 310), q(3319000053, 280)], saved="2026-11-26T08:00:00")
@@ -2063,8 +2068,8 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nsl):
           early["covers_saved"] == "2026-11-10T08:00:00" and early["rows_loaded"] == 0 and early_d["summary"]["future_count"] == 1
           and [x["kind"] for x in early_d["skipped"]] == ["Dated after the file was saved"] and "check it in SAP" in early_d["skipped"][0]["why"]
           and counted(3319000052) == {"10": (310.0, "ZLOI")}, str({x: early[x] for x in early if x.startswith(("rows", "file", "covers"))}))
-    nosave = _stage2_file([row(3319000060, 10, b1, "2026-08-21", nsl, 100, 150), row(3319000061, 10, b1, "2026-08-20", nsl, 100, 151),
-                           row(3319000050, 10, b1, "2026-08-21", nsl, 282, 295)], saved="none")
+    nosave = _stage2_file([row(3319000060, 10, b1, "2026-08-21", nile, 100, 150), row(3319000061, 10, b1, "2026-08-20", nile, 100, 151),
+                           row(3319000050, 10, b1, "2026-08-21", nile, 282, 295)], saved="none")
     u_n = up("no saved date.xlsx", nosave)
     check(f"{k} a file with no saved date is taken by its upload at the latest and never wins by a saved date: its new lines are taken, and where "
           "it differs from the history nothing is lost or guessed: listed for an admin",
@@ -2149,7 +2154,7 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nsl):
           and any(x["kind"] == "Dated after the file was saved" and ahead in x["why"] for x in det_ty["skipped"]) and "30" not in held(3319000082),
           f"{held(3319000082)} {({x: u_ty[x] for x in u_ty if x.startswith(('covers', 'file'))})}")
     # saved later wins also when the two are read at the very same moment in two server processes (the later-saved one in the other)
-    sv = lambda po, item, price, **kw: row(po, item, b1, "2026-11-15", nsl, 200, price, **kw)
+    sv = lambda po, item, price, **kw: row(po, item, b1, "2026-11-15", nile, 200, price, **kw)
     late_saved = _stage2_file([sv(3319000056, 10, 100, **{"Deletion Indicator": "L"}), sv(3319000056, 30, 120), sv(3319000057, 10, 130)], saved="2026-11-26T08:00:00")
     early_saved = _stage2_file([sv(3319000056, 10, 100), sv(3319000056, 20, 110), sv(3319000056, 30, 99), sv(3319000057, 10, 125)], saved="2026-11-20T08:00:00")
     for _ in range(200):
@@ -2172,7 +2177,7 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nsl):
           and s56["10"] == s56["30"] == state_of(3319000057)["10"] == (u_late, "2026-11-26T08:00:00") and s56["20"] == (u_early, "2026-11-20T08:00:00"),
           f"{err_[-300:]} {held(3319000056)} {held(3319000057)} {s56}")
     # GP, 28 Nov 2026: an earlier file (Aug to date), then a later download covering a longer span (Jul to date) that includes it
-    ov = lambda po, day, price: row(po, 10, b1, day, nsl, 300, price)
+    ov = lambda po, day, price: row(po, 10, b1, day, nile, 300, price)
     before_ov = c.get("/api/purchases/status").json()["counts"]["lines"]
     up("August to date.xlsx", _stage2_file([ov(3319000075, "2026-08-05", 100), ov(3319000076, "2026-09-05", 110), ov(3319000077, "2026-10-05", 120)], saved="2026-11-20T08:00:00"))
     u_jul = up("July to date.xlsx", _stage2_file([ov(3319000074, "2026-07-05", 90), ov(3319000075, "2026-08-05", 100), ov(3319000076, "2026-09-05", 115),
@@ -2335,7 +2340,7 @@ def stage2_checks(c, check):
           s0["available"] is True and s0["counts"]["lines"] == 0 and s0["counts"]["groups"] == 0 and "shipped" not in up0
           and c.post("/api/purchases/load-shipped").status_code in (404, 405), str(s0))
     arv, arv2 = "1290201    MU ARC LTD", "1290201    MU Arc Limited"
-    raj, raj2, nsl = "1290202    MU RIDGEWAY MILLS LIMITE", "1290202    MU Ridgeway Mills Limited", "1290203    MU NILE TEXTILES LIMITED"
+    raj, raj2, nile = "1290202    MU RIDGEWAY MILLS LIMITE", "1290202    MU Ridgeway Mills Limited", "1290203    MU NILE TEXTILES LIMITED"
     row = lambda po, item, code, day, sup, qty, price, **kw: dict({"Purchasing Document": float(po), "Item": float(item), "Material": code, "Plant": "F007",
                                                                "Document Date": pd.Timestamp(day) if re.fullmatch(r"\d{4}-\d\d-\d\d", day) else day,
                                                                "Name of Supplier": sup, "Order Quantity": qty, "Net Price": price,
@@ -2345,8 +2350,8 @@ def stage2_checks(c, check):
             row(3319000004, 10, a1, "2026-10-05", arv, 2000, 140), row(3319000013, 10, a2, "2026-10-10", arv2, 700, 101),
             row(3319000014, 10, a1, "2026-10-20", raj, 600, 104),
             row(3319000015, 10, a1, "x", arv, 500, 101, **{"Document Date": "2026-04-03"}),        # a date written as text: 3 April, the earliest line
-            row(3319000005, 10, b1, "2026-08-01", nsl, 3000, 150), row(3319000016, 10, b1, "x", nsl, 1000, 151, **{"Document Date": "05.09.2026"}),
-            row(3319000006, 10, inc, "2026-08-05", nsl, 500, 90), row(3319000007, 10, "ZZCHECK001", "2026-08-06", nsl, 600, 95),
+            row(3319000005, 10, b1, "2026-08-01", nile, 3000, 150), row(3319000016, 10, b1, "x", nile, 1000, 151, **{"Document Date": "05.09.2026"}),
+            row(3319000006, 10, inc, "2026-08-05", nile, 500, 90), row(3319000007, 10, "ZZCHECK001", "2026-08-06", nile, 600, 95),
             # left out, each for its own reason
             row(3319000008, 10, a1, "2026-08-07", arv, 100, 100, **{"Deletion Indicator": "L"}), row(3219000009, 10, a1, "2026-08-07", arv, 100, 100, **{"Purchasing Doc. Type": "BA"}),
             row(3319000010, 10, a1, "2026-08-07", arv, 100, 1.2, Currency="USD"), row(3319000011, 10, a1, "2026-08-07", arv, 100, 100, **{"Order Unit": "KG"}),
@@ -2418,7 +2423,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
     h2 = c.get("/api/purchases/history", params={"code": a2}).json()
     gA, gB = hist["group"]["code"], c.get("/api/purchases/history", params={"code": b1}).json()["group"]["code"]
     check(f"{k} Fab-0001 onward in order of first appearance (the earliest line, a date written as text); two codes of one construction are one group, across mills",
-          gA == "F0001" and gB == "F0002" and h2["group"]["code"] == gA and {m["name"] for m in hist["group"]["mills"]} == {"MU Arc Limited", "MU Ridgeway Mills Limited"}, f"{gA} {gB}")
+          gA == "F0001" and gB == "F0002" and h2["group"]["code"] == gA and {m["name"] for m in hist["group"]["mills"]} == {"Mu Arc Limited", "Mu Ridgeway Mills Limited"}, f"{gA} {gB}")
     ng1, ng2 = (c.get("/api/purchases/history", params={"code": x}).json() for x in (inc, "ZZCHECK001"))
     ngs = dict(det["summary"]["not_grouped"])
     check(f"{k} a code whose specification is incomplete, or missing, is not grouped and says why (never guessed); its lines are loaded and "
@@ -2433,9 +2438,9 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
     with st.tx() as cur:
         stored = {code: json.loads(ch) for code, ch in cur.all("SELECT code, choices FROM fabric WHERE code IN (%s, %s)", (a1, a2))}
     check(f"{k} price over time for a code: each purchase with date, mill, metres and price, and its should-cost on today's rates",
-          [(x["date"], x["mill"], x["metres"], x["price"]) for x in hist["lines"]] == [("2026-04-03", "MU Arc Limited", 500.0, 101.0), ("2026-08-03", "MU Arc Limited", 1000.0, 100.0),
-                                                                                    ("2026-09-01", "MU Ridgeway Mills Limited", 800.0, 102.0), ("2026-10-05", "MU Arc Limited", 2000.0, 140.0),
-                                                                                    ("2026-10-20", "MU Ridgeway Mills Limited", 600.0, 104.0)]
+          [(x["date"], x["mill"], x["metres"], x["price"]) for x in hist["lines"]] == [("2026-04-03", "Mu Arc Limited", 500.0, 101.0), ("2026-08-03", "Mu Arc Limited", 1000.0, 100.0),
+                                                                                    ("2026-09-01", "Mu Ridgeway Mills Limited", 800.0, 102.0), ("2026-10-05", "Mu Arc Limited", 2000.0, 140.0),
+                                                                                    ("2026-10-20", "Mu Ridgeway Mills Limited", 600.0, 104.0)]
           and hist["should"] == round(c.post("/api/cost", json=stored[a1]).json()["total_per_m"], 2) and loose(stored[a1]) == loose(po_row["choices"]), str(hist["lines"])[:300])
     page = c.get(f"/api/groups/{gA}").json()
     prices = sorted([101, 100, 102, 103, 140, 101, 104])
@@ -2546,9 +2551,9 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           and u4["rows_new"] + u4["rows_changed"] + u4["rows_same"] + u4["rows_older"] + u4["rows_disagree"] == 12
           and c.get("/api/purchases/status").json()["counts"] == counts3, str({x: u4[x] for x in u4 if x.startswith("rows")}))
     # two uploads read at once, one of them by another server process: the newer file wins either way
-    late_rows = [row(3319000020, 10, b1, "2026-11-01", nsl, 1000, 160)]
+    late_rows = [row(3319000020, 10, b1, "2026-11-01", nile, 1000, 160)]
     old_f = _stage2_file(late_rows, saved="2026-11-21T00:00:00")
-    new_f = _stage2_file([dict(late_rows[0], **{"Net Price": 170}), row(3319000021, 10, b1, "2026-11-23", nsl, 100, 165)], saved="2026-11-26T00:00:00")
+    new_f = _stage2_file([dict(late_rows[0], **{"Net Price": 170}), row(3319000021, 10, b1, "2026-11-23", nile, 100, 165)], saved="2026-11-26T00:00:00")
     for _ in range(200):                                # the worker of this process idle, so the other process reads one of the two
         if purchases._jobs["thread"] is None:
             break
@@ -2574,7 +2579,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
     again = [wait(u_dead), wait(u_wait)]
     check(f"{k} an upload a restart left half-read is read again from the start at once, and uploads left waiting are picked up",
           all(x["status"] == "done" for x in again) and c.get("/api/purchases/status").json()["counts"]["lines"] == counts3["lines"] + 2, str(again)[:300])
-    _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nsl)
+    _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nile)
     bad2 = wait(c.post("/api/purchases/upload", files={"file": ("not orders.xlsx", io.BytesIO(b"PK, but not a workbook"))}).json()["id"])
     buf = io.BytesIO()
     pd.DataFrame([{"Fabric": "x", "Price": 1}]).to_excel(buf, index=False)
@@ -2762,10 +2767,10 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
         specs[code] = wide(w)
     try:
         wait(c.post("/api/purchases/upload", files={"file": ("two widths.xlsx", io.BytesIO(_stage2_file(
-            [row(3319000071, 10, "ZZW1A", "2026-11-27", nsl, 100, 150), row(3319000072, 10, "ZZW1B", "2026-11-27", nsl, 100, 151)], saved="2026-11-27T09:00:00")))}).json()["id"])
+            [row(3319000071, 10, "ZZW1A", "2026-11-27", nile, 100, 150), row(3319000072, 10, "ZZW1B", "2026-11-27", nile, 100, 151)], saved="2026-11-27T09:00:00")))}).json()["id"])
         apart = {x: hist_of(x)["group"]["code"] for x in ("ZZW1A", "ZZW1B")}
         wait(c.post("/api/purchases/upload", files={"file": ("a width between.xlsx", io.BytesIO(_stage2_file(
-            [row(3319000073, 10, "ZZW1D", "2026-11-27", nsl, 100, 152)], saved="2026-11-27T10:00:00")))}).json()["id"])
+            [row(3319000073, 10, "ZZW1D", "2026-11-27", nile, 100, 152)], saved="2026-11-27T10:00:00")))}).json()["id"])
         joined = {x: hist_of(x) for x in ("ZZW1A", "ZZW1B", "ZZW1D")}
     finally:
         for code in ("ZZW1A", "ZZW1B", "ZZW1D"):
@@ -3618,8 +3623,8 @@ def dated_checks(c, check):
     today = c.post("/api/cost", json=ex).json()
     oct_ = c.post("/api/cost", json=dict(ex, _rates_on="2026-10-05")).json()
     check("Dated rates: Create cost says it is on today's rates; asked for a month with no dated rate it gives today's figure and says so",
-          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (earlier checks applied a cost sheet draft: not 181.40 here)
-          and oct_["rates_of"]["notes"] == ["No dated rate for Cotton 40S in Oct 2026: today's rate used (Rs 345)"]
+          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (earlier checks applied a cost sheet draft: not the plain 181.47 here)
+          and oct_["rates_of"]["notes"] == ["No dated rate for Cotton 40S in Oct 2026: today's rate used (Rs 340)"]
           and c.post("/api/cost", json=dict(ex, _rates_on="Sept 2026")).status_code == 400)
     # purchase orders: each on its order month; with no dated rate for Aug to Nov 2026, every figure as before, said per row
     d = _ready_costs(c)
@@ -3757,7 +3762,7 @@ def dated_checks(c, check):
     # no should-cost and no placeholder column (the cold review saw 117 verdicts flip here before it was fixed)
     # (Oct 2026: with ZLOI orders in no month, stage 2, the Slub 20S codes once ordered in Sep 2026 are bought only on ZLOI or in Oct)
     slub = {r["code"] for r in po if r["rates"]["month"] == "2026-10" and "Cotton Slub 20S" in (r["choices"]["Warp yarn"], r["choices"]["Weft yarn"])}
-    ph = add(yarn_key="Cotton Slub 20S", month="2026-10", rate=338, rests_on="none").json()
+    ph = add(yarn_key="Cotton Slub 20S", month="2026-10", rate=290, rests_on="none").json()
     d3 = _ready_costs(c, until=lambda x: any((r.get("rates") or {}).get("dated") for r in x["rows"]))
     po3 = {r["code"]: r for r in d3["rows"] if r["source"] == "Purchase orders"}
     m = rules_common.get_masters()
@@ -3773,7 +3778,7 @@ def dated_checks(c, check):
         ph["placeholder"] and len(slub) > 0 and {k for k, r in po3.items() if r["rates"]["dated"]} == slub and len(same) == len(po)
         and all("a placeholder, entered with no source" in po3[k]["rates"]["note"] for k in slub), f"{len(same)} of {len(po)} the same")
     sl = dict(ex, **{"Warp yarn": "Cotton Slub 20S", "Weft yarn": "Cotton Slub 20S"})
-    add(yarn_key="Cotton Slub 20S", month="2026-09", rate=338, rests_on="quote", note="spinner's quote")
+    add(yarn_key="Cotton Slub 20S", month="2026-09", rate=290, rests_on="quote", note="spinner's quote")
     src = c.post("/api/cost", json=dict(sl, _rates_on="2026-09")).json()
     chk("Dated rates: the same yarn and month with a source (a quote) is no longer a placeholder in the costing",
         "Warp yarn" in c.post("/api/cost", json=sl).json()["placeholders"] and "Warp yarn" not in src["placeholders"] and "Weft yarn" not in src["placeholders"])
@@ -3784,7 +3789,7 @@ def dated_checks(c, check):
     chk("Dated rates: the market history gives only the linen it surely matches (MU Linen Co 100% linen 40 and 60 lea, standard, Jun 2026, range midpoints) "
         "and says why every other row is left out",
         mk["rows"] == 5275 and mk["used_rows"] == 2 and [(r["yarn_key"], r["month"], r["rate"], r["status"]) for r in mk["rates"]] ==
-        [("Linen 40 Lea", "2026-06", 1625, "new"), ("Linen 60 Lea", "2026-06", 2225, "new")] and mk["to_load"] == 2
+        [("Linen 40 Lea", "2026-06", 1525, "new"), ("Linen 60 Lea", "2026-06", 2075, "new")] and mk["to_load"] == 2
         and sum(x["rows"] for x in mk["left_out"]) == 5273 and any("Semi-combed cotton" in x["why"] and x["rows"] == 613 for x in mk["left_out"]), str(mk["left_out"])[:300])
     add(yarn_key="Linen 40 Lea", month="2026-06", rate=1500, rests_on="quote", note="a person's rate")
     l1 = c.post("/api/dated-rates/market", json={}).json()
@@ -5257,11 +5262,11 @@ def assistant_checks():
         # the fabric list: a mill's sheet uploaded, a fabric added, rows removed
         base = {"Brand": "AS", "Fab Code": "AI-1", "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": 40, "Weft": 40, "EPI": 136, "PPI": 90,
                 "Variety": "YDS", "Weave": "2/1 RHT", "F.W.": 145, "Finish": "Normal", "MU Arc Ref": "x/1", "Total order qnty": 2255, "Base Price": 164,
-                "Std EPI": 122, "Std PPI": 76, "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 14, "Diff PPI": 14, "EPI Upch": 8.4, "PPI Upch": 12.6,
+                "Std EPI": 124, "Std PPI": 78, "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 12, "Diff PPI": 12, "EPI Upch": 8.4, "PPI Upch": 12.6,
                 "Finish Upch": 0, "Dobby Upch": 0, "Upcharge/Print/Mcount": 0, "Double beam": 0, "Price": 185, "Upcharge for less qnty": 0,
                 "Discoun>2000 mts": 0, "Total price with qnty disc/upcharge": 185, "Ex mill price": 185, "C2FO @2.84%": 190.254}
         hi = dict(base, **{"Fab Code": "AI-2", "Price": 240, "Ex mill price": 240, "Total price with qnty disc/upcharge": 240, "Total order qnty": 5000})
-        sheet_x = xlsx(pd.DataFrame([base, hi], columns=mill_sheet.COLUMNS))
+        sheet_x = xlsx(pd.DataFrame([base, hi], columns=made_up.mill_sheet_columns()))
         live = lambda: {r["id"]: r for r in web("POST", "/api/list", json={}).json()["rows"]}
         who = lambda: {r[0]: (r[1], r[2]) for r in sql("SELECT legacy_id, added_by, removed_by FROM quote")}
         strip = lambda rows: sorted((json.dumps(dict({k: v for k, v in r.items() if k not in ("id", "added", "upload", "calc")},      # (part F2: each upload kept apart)
@@ -5369,7 +5374,7 @@ def assistant_checks():
         gone = call("remove_mill_cost_sheet_rows", upload=left_web["rows"][0]["upload"])
         cs4 = cs.copy()
         cs4["Mill"] = "Mill D"
-        cs4.loc[0, "Overhead %"] = 12
+        cs4.loc[0, "Overhead %"] = 14         # more than twice the (made-up) rate master's 6%
         upload("/api/costsheet/upload", "fourth.xlsx", xlsx(cs4, sheet="Cost sheet"))
         big_d = next(x for x in web("GET", "/api/costsheet").json()["drafts"] if x["id"] == d["id"])
         told_big = {"id": big_d["id"], "now": big_d["now"], "proposed": big_d["proposed"]}
@@ -5860,8 +5865,8 @@ def build(c):
     day = lambda n: (today - _dt.timedelta(days=n)).isoformat()
     base = {"Brand": "AS", "Fab Code": "P-1", "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": 40, "Weft": 40,
             "EPI": 136, "PPI": 90, "Variety": "YDS", "Weave": "2/1 RHT", "F.W.": 145, "Finish": "Normal",
-            "MU Arc Ref": "x/1", "Total order qnty": 2255, "Base Price": 164, "Std EPI": 122, "Std PPI": 76,
-            "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 14, "Diff PPI": 14, "EPI Upch": 8.4, "PPI Upch": 12.6,
+            "MU Arc Ref": "x/1", "Total order qnty": 2255, "Base Price": 164, "Std EPI": 124, "Std PPI": 78,
+            "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 12, "Diff PPI": 12, "EPI Upch": 8.4, "PPI Upch": 12.6,
             "Finish Upch": 0, "Dobby Upch": 0, "Upcharge/Print/Mcount": 0, "Double beam": 0, "Price": 185,
             "Upcharge for less qnty": 0, "Discoun>2000 mts": 0, "Total price with qnty disc/upcharge": 185,
             "Ex mill price": 185, "C2FO @2.84%": 190.254}
@@ -5873,7 +5878,7 @@ def build(c):
               [dict(base, **{"Fab Code": "R-1", "Total order qnty": 4100, "Weave": "Plain"}), dict(hi, **{"Fab Code": "R-2", "EPI": 144})]]
     for n, rows in enumerate(sheets):
         buf = io.BytesIO()
-        pd.DataFrame(rows, columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+        pd.DataFrame(rows, columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
         assert c.post("/api/list/upload", files={"file": (f"mill sheet {n + 1}.xlsx", io.BytesIO(buf.getvalue()))}).status_code == 200
     for sup, price, code in (("MU Arc Limited", 200, "S-1"), ("MU Ridgeway Mills Ltd", 171.5, "S-2"), ("MU Oak Industrial Enterprises", 150, "S-3")):
         assert c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": code, "Supplier": sup, "Quoted price (Rs/m)": price,
@@ -6364,6 +6369,223 @@ def store_checks(check, url, fresh, pg_url):
 
 
 
+def made_up_data_checks(check, url, url2):
+    """Repo clean-up (GP, 4 Dec 2026): the rate master and the market file the code carries are made up. A deploy never adds
+    to, changes or replaces the rates of a database that has any (rate_master_version 3 on the live server), and the made-up
+    market file is never loaded as market prices. On two throwaway databases; the data folder a temporary one."""
+    import io as _io
+    import pandas as pd
+    import masters
+    import paths
+    import store
+    import make_up_masters
+    k = "Made-up data (repo clean-up):"
+    shipped = masters.SHIPPED_MASTER
+    with open(shipped, "rb") as f:
+        shipped_bytes = f.read()
+    check(f"{k} the rate master and the market file the code carries are marked made up, and are what tools/make_up_masters.py writes",
+          paths.made_up(shipped) and paths.made_up(os.path.join(HERE, "inputs", "Yarn_Inteliigence_Master.xlsx"))
+          and subprocess.run([sys.executable, os.path.join(HERE, "tools", "make_up_masters.py"), "--check"], capture_output=True).returncode == 0)
+    # a server's own rates: another made-up workbook, its Cotton 40S changed (so any write of the shipped file would show)
+    own = make_up_masters.rate_master()
+    own["Yarn_Rates"].loc[own["Yarn_Rates"]["Yarn key"] == "Cotton 40S", "Rate Rs/kg"] = 401
+    own_bytes = make_up_masters.workbook_bytes(own)
+    folder = tempfile.mkdtemp(prefix="rightprice-madeup-")
+    saved_env = {v: os.environ.get(v) for v in ("DATABASE_URL", "RIGHTPRICE_DATA", "RIGHTPRICE_MADE_UP_DATA")}
+    saved_store, saved_shipped = store._store, masters.SHIPPED_MASTER
+
+    def versions(u):
+        with store.SqlStore(u, start=False).tx() as c:
+            n, top = c.one("SELECT count(*), max(id) FROM rate_version")
+            sha = c.one("SELECT sha256 FROM rate_version WHERE id = %s", (top,)) if top else None
+        return n, top, sha and sha[0]
+    try:
+        os.environ["RIGHTPRICE_DATA"] = folder
+        os.environ.pop("RIGHTPRICE_MADE_UP_DATA", None)
+        s = store.SqlStore(url, folder=folder)            # a first start: the made-up rate master begins the database
+        s.write_rates(own_bytes, reason="The server's own rates (made up for the check)", who="GP")
+        s.write_rates(own_bytes, reason="Another version", who="GP")      # three versions, as on the live server
+        before = versions(url)
+        began = s.begin_rates(shipped_bytes, reason="a deploy")
+        copied = s.copy_files_in()
+        with open(os.path.join(folder, "Rate_Master.xlsx"), "wb") as f:     # a made-up rate master in the data folder too
+            f.write(shipped_bytes)
+        restart = store.SqlStore(url, folder=folder)       # the app started again on the same database
+        changed = make_up_masters.rate_master()            # the code's rate master changed by a later deploy
+        changed["Yarn_Rates"]["Rate Rs/kg"] = changed["Yarn_Rates"]["Rate Rs/kg"] + 7
+        other = os.path.join(folder, "Rate_Master_shipped.xlsx")
+        with open(other, "wb") as f:
+            f.write(make_up_masters.workbook_bytes(changed))
+        os.environ["DATABASE_URL"], store._store, masters.SHIPPED_MASTER = url, None, other
+        m = masters.load()
+        after = versions(url)
+        rate40 = float(m["Yarn_Rates"].set_index("Yarn key").loc["Cotton 40S", "Rate Rs/kg"])
+        check(f"{k} a database with rate versions (three, as live) never takes the rate master that comes with the code: begin_rates "
+              "writes nothing, copy_files_in does nothing, a restart with a rate master in the data folder adds nothing, and masters.load "
+              "with a changed rate master in the code reads the database's own rates; the versions and the newest one's sha256 unchanged",
+              before[0] == 3 and began is False and copied is None and restart.error is None and after == before and rate40 == 401,
+              f"{before} {after} {began} {copied} {rate40} {restart.error}")
+        # an empty database: begun once from the code's rate master, and only once
+        os.environ["DATABASE_URL"], store._store, masters.SHIPPED_MASTER = url2, None, saved_shipped
+        empty_folder = tempfile.mkdtemp(prefix="rightprice-madeup-empty-")
+        os.environ["RIGHTPRICE_DATA"] = empty_folder
+        e = store.SqlStore(url2, folder=empty_folder)
+        first = versions(url2)
+        again = e.begin_rates(shipped_bytes, reason="a second worker")
+        masters.load()
+        check(f"{k} an empty database is begun once from the rate master that comes with the code, and a second start or worker "
+              "adds nothing", first[0] == 1 and again is False and versions(url2) == first, f"{first} {versions(url2)} {again}")
+        # the made-up market file: never loaded as market prices without RIGHTPRICE_MADE_UP_DATA=allow
+        from rules import common as rc, dated as rd, yarn_data as ryd
+        refusals = {}
+        for name, fn_ in (("market_load", lambda: rd.market_load("GP")), ("market_file fetch", lambda: ryd.start_fetch({"source": "market_file"}, "GP"))):
+            try:
+                fn_()
+                refusals[name] = "loaded"
+            except rc.Refused as e_:
+                refusals[name] = (e_.status_code, e_.detail)
+        plain = os.path.join(folder, "Yarn_Inteliigence_Master.xlsx")      # a file with no made-up mark: as GP's real one
+        buf = _io.BytesIO()
+        pd.DataFrame({"a": [1]}).to_excel(buf, index=False)
+        with open(plain, "wb") as f:
+            f.write(buf.getvalue())
+        os.environ["RIGHTPRICE_MADE_UP_DATA"] = "allow"
+        allowed = paths.made_up_refusal(rd.market_path())
+        os.environ.pop("RIGHTPRICE_MADE_UP_DATA", None)
+        check(f"{k} the made-up market file is refused (409) by the market load and by the yarn-data read, saying where the real "
+              "file goes; a file without the mark is not refused; with RIGHTPRICE_MADE_UP_DATA=allow (the checks) it is used",
+              all(isinstance(v, tuple) and v[0] == 409 and "made-up" in v[1] and "/home/rightprice-data/inputs/" in v[1] for v in refusals.values())
+              and paths.made_up_refusal(plain) is None and not paths.made_up(plain) and allowed is None, str(refusals)[:600])
+        # a server that already holds market data (loaded before from its own file: here the made-up one, allowed once) gives
+        # the same answers with the made-up file in the code as with no file at all; no page or answer is refused
+        import data_yarn
+        import yarn_sources as ys_
+        from rules import forecast as rf
+        os.environ["RIGHTPRICE_MADE_UP_DATA"] = "allow"
+        real_file = rd.market_path()
+        pts_, meta_ = ys_.read_market_file(real_file, rd._market_month)
+        for p_ in pts_:
+            p_["unit"] = meta_.get(p_["series"], {}).get("unit", "")
+        data_yarn.keep_points("market_file", pts_, meta_, "GP")
+        loaded = rd.market_load("GP")
+        os.environ.pop("RIGHTPRICE_MADE_UP_DATA", None)
+        semi = next(k_ for k_ in meta_ if "semi_combed" in k_)
+
+        def answers():
+            pg_, yd_, fc_ = rd.page(), ryd.page(), rf.page()
+            return json.dumps({"dated": {x: pg_[x] for x in ("entries", "series", "history")}, "table": rd.data_dated.table(),
+                               "yarn_data": [(x["id"], x["held"]) for x in yd_["sources"]], "forecast": fc_["yarns"],
+                               "series": rf.series_detail(semi), "spinner": rf._semi_combed_spinner(data_yarn.series_meta()),
+                               "today": ryd.today_rates()}, sort_keys=True, default=str)
+        try:
+            with_file = answers()
+            file_shown = rd.page()["market_file"]
+            rd.MARKET_FILE = os.path.join(folder, "no-such-file.xlsx")
+            without = answers()
+        finally:
+            rd.MARKET_FILE = None
+        check(f"{k} a server that already holds the market history (its dated rates and its yarn-data series, loaded from its own file "
+              "before) answers the same with the made-up file in the code as with no file: dated rates, the forecast, the yarn data and "
+              "today's rates unchanged, nothing refused; the page offers no load of the made-up file; the sure spinner is the one the "
+              "database holds",
+              loaded["added"] == 2 and with_file == without and file_shown is None and rd.sure_spinner() == "mu linen co"
+              and "mu_spin" in rf._semi_combed_spinner(data_yarn.series_meta()), f"{loaded} {file_shown} {rd.sure_spinner()} {len(with_file)} {len(without)}")
+        # GP copies his real file into the data folder: used at once, no restart; first even with SHOULD_COST_INPUTS set; the
+        # made-up mark is looked at once per file version (path, size, time), afresh when the file is replaced
+        code_copy = rd.market_path()
+        os.makedirs(os.path.join(empty_folder, "inputs"), exist_ok=True)
+        gp_file = os.path.join(empty_folder, "inputs", "Yarn_Inteliigence_Master.xlsx")
+        with open(plain, "rb") as f_, open(gp_file, "wb") as g_:
+            g_.write(f_.read())
+        saved_inputs = os.environ.get("SHOULD_COST_INPUTS")
+        os.environ["SHOULD_COST_INPUTS"] = os.path.join(HERE, "inputs")
+        try:
+            found_first, usable_now, shown_now = rd.market_path(), rd.market_file_usable(), rd.page()["market_file"]
+        finally:
+            if saved_inputs is None:
+                os.environ.pop("SHOULD_COST_INPUTS", None)
+            else:
+                os.environ["SHOULD_COST_INPUTS"] = saved_inputs
+        seen = len(paths._made_up_seen)
+        for _ in range(3):
+            rd.page()
+        asked_again = len(paths._made_up_seen) == seen
+        with open(code_copy, "rb") as f_, open(gp_file, "wb") as g_:       # replaced by a made-up copy: looked at afresh
+            g_.write(f_.read())
+        swapped = rd.market_file_usable() is False and paths.made_up(gp_file)
+        os.remove(gp_file)
+        check(f"{k} a real market file copied into the data folder's inputs/ is used at once with no restart (the path is found at "
+              "each use, the data folder first even with SHOULD_COST_INPUTS set); pages do not open the file again; a file replaced on "
+              "disk is looked at afresh; with it gone the code's made-up copy is refused again",
+              found_first == gp_file and usable_now and shown_now == "Yarn_Inteliigence_Master.xlsx" and asked_again and swapped
+              and rd.market_path() == code_copy and not rd.market_file_usable(),
+              f"{found_first} {usable_now} {shown_now} {asked_again} {swapped} {rd.market_path()}")
+        # the cotton forecasts' spinner is data: kept as in use when a reading is kept; a reading whose data would pick another
+        # spinner switches nothing (the forecast page says so); only an admin's choice changes it
+        meta0 = data_yarn.series_meta()
+        cs0 = rf.cotton_spinner(meta0)
+        pick0 = cs0["chosen"]
+        mine = sorted({rf._count(m_["count"]) for s_, m_ in meta0.items() if rf._SEMI.match(s_) and s_.endswith("_" + pick0)})
+        tmpl = next(m_ for s_, m_ in meta0.items() if s_.endswith("_" + pick0))
+        new_meta = {f"mkt.cotton_yarn_cotton_{n_}_s_semi_combed_aaa_spin": dict(tmpl, count=f"{n_}S", label=f"AAA SPIN {n_}s")
+                    for n_ in mine + [99]}
+        new_pts = [{"series": s_, "month": "2026-06", "value": 300.0, "unit": tmpl.get("unit", "")} for s_ in new_meta]
+        data_yarn.set_setting("source:market_file", True, "GP")
+        fid_ = data_yarn.new_fetch("market_file", "the server's own data", "GP")
+        data_yarn.set_fetch(fid_, status="review", result={"points": new_pts, "meta": new_meta})
+        saved_start = rf.start
+        rf.start = lambda *a_, **k_: None           # no training process from the check
+        try:
+            ryd.keep({"fetch_id": fid_}, "GP")
+            meta1 = data_yarn.series_meta()
+            cs1, fpage = rf.cotton_spinner(meta1), rf.page()["cotton_spinner"]
+            cands = [c_ for c_, _ in rf.candidates("Cotton 40S", "100% Cotton", "40S", "cotton", 1, "", meta1)]
+            try:
+                ryd.change_settings({"cotton_spinner": "no_such_spinner"}, "GP")
+                bad = "accepted"
+            except rc.Refused as e_:
+                bad = e_.status_code
+            ryd.change_settings({"cotton_spinner": "aaa_spin"}, "GP")
+            cs2 = rf.cotton_spinner(data_yarn.series_meta())
+        finally:
+            rf.start = saved_start
+        check(f"{k} the cotton forecasts' spinner is kept as data: unset, the data's pick ({pick0}); a kept reading in which another "
+              "spinner has more counts switches nothing (it was kept as it was in use) and the forecast page says the data picks "
+              "another; only an admin's choice changes it (a spinner the data does not hold is refused)",
+              cs0["held"] is None and cs1["held"] == pick0 and cs1["chosen"] == pick0 and cs1["data_pick"] == "aaa_spin" and cs1["differs"]
+              and fpage["words"] and "AAA SPIN" in fpage["words"] and any(c_.endswith("_" + pick0) for c_ in cands)
+              and not any("aaa_spin" in c_ for c_ in cands) and bad == 400 and cs2["chosen"] == "aaa_spin" and not cs2["differs"],
+              f"{cs0} {cs1} {fpage} {cands} {bad} {cs2}")
+        # going back to a rate version older than the mill sheet terms carries the newest terms forward, never an empty table
+        from rules import rate_versions as rv
+        import mill_sheet
+        os.environ["DATABASE_URL"], store._store = url, None
+        st_ = store.get()
+        no_terms = {n_: t_ for n_, t_ in own.items() if n_ != mill_sheet.TERMS_SHEET}
+        st_.write_rates(make_up_masters.workbook_bytes(no_terms), reason="An old version without the mill sheet terms", who="GP")
+        old_id = int(st_._read(lambda c_: c_.one("SELECT max(id) FROM rate_version"))[0])
+        st_.write_rates(own_bytes, reason="The terms again", who="GP")
+        cur_id = int(st_._read(lambda c_: c_.one("SELECT max(id) FROM rate_version"))[0])
+        back = rv.restore({"version_id": old_id, "in_use_id": cur_id}, who="GP")
+        wb_ = st_._read(lambda c_: c_.one("SELECT workbook FROM rate_version WHERE id = %s", (back["version"],)))
+        kept_terms = pd.read_excel(_io.BytesIO(bytes(wb_[0])), sheet_name=mill_sheet.TERMS_SHEET)
+        want = own[mill_sheet.TERMS_SHEET]
+        check(f"{k} going back to a rate version without Mill_Sheet_Terms carries the newest version's table forward (every "
+              "mill keeps its sheet terms), and says so",
+              len(kept_terms) == len(want) > 0 and list(kept_terms["Reference column"]) == list(want["Reference column"])
+              and any("Carried sheet Mill_Sheet_Terms forward" in x_ for x_ in back["brought_up_to_date"]),
+              f"{back.get('brought_up_to_date')} {len(kept_terms)} {len(want)}")
+    finally:
+        for v, x in saved_env.items():
+            if x is None:
+                os.environ.pop(v, None)
+            else:
+                os.environ[v] = x
+        store._store, masters.SHIPPED_MASTER = saved_store, saved_shipped
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+
 PARTS = ("suite", "access", "assistant", "move", "layer")
 NEEDS_TEST_DB = ("check_server.py runs on PostgreSQL only: set RIGHTPRICE_TEST_DATABASE_URL to a test server (never the live "
                  "one), e.g. RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres (README, \"The checks\")")
@@ -6437,6 +6659,7 @@ def _parent(pg):
     if "layer" in parts:        # the data layer on its own
         TAGS.unit("layer")
         store_checks(check, pg.new(), pg.new, pg.new())
+        made_up_data_checks(check, pg.new(), pg.new())        # repo clean-up (4 Dec 2026): the made-up files never reach live data
     TAGS.report(check)
     if os.environ.get("RIGHTPRICE_CHECK_KEEP") == "1":
         print("Kept:", sp)

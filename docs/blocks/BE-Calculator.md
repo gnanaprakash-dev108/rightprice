@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/calculator.py`: the mill-sheet columns are `mill_sheet.columns(m)` (the rate master's reference column), and
+`clean_row` is given the rate master. Checked: checks/calculator_checks.py and calculator_v2_checks.py (made-up card: Rs 0.70, 1.05, 1.15).
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/quote_totals.py`: a blend costed on rates not confirmed yet (rightcost.blend_unsure) is in no sum, sure or unsure: tally "Blend on rates not confirmed yet (in no total)", counted apart as blend_unsure (it was in the unsure sums). The quotes above the range with no metres counted apart too (above_sure_no_metres, above_unsure_no_metres).
@@ -31,7 +36,7 @@ sync keeps each new quote in quote_history. Checked: check_server quote_history.
 GP sent a mill's price sheet (41 columns, the MU Arc layout) and approved the spec. A mill's own sheet: its sums checked
 (`mill_sheet.check_sums`), the rate card it was priced on worked back from its rows (`implied_card`, `sheet_card`: base at the
 standard EPI x PPI, Rs an extra end and an extra pick) and kept per mill (`mill_rate_card`); each row whose rate differs from
-the rest of the sheet or from the mill's earlier sheets says so ("this row's EPI upcharge uses Rs 0.50 an end vs Rs 0.60 on
+the rest of the sheet or from the mill's earlier sheets says so ("this row's EPI upcharge uses Rs 0.60 an end vs Rs 0.70 on
 earlier sheets"). Its prices are ex-mill: the lane's freight is added. The price basis is an admin's setting (GP decision 1):
 Ex-mill + freight (default) or C2FO (ex-mill x (1 + C2FO %, 2.84 by default)) + freight; the C2FO price is its own column,
 never in the gap under the default; every page states the basis. A count the engine's count reading

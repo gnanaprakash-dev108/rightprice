@@ -1,4 +1,4 @@
-"""The mill's own price sheet (the 'MU Sheet A' layout): read it, cost each row, check its sums.
+"""The mill's own price sheet (the 41-column layout a mill sent): read it, cost each row, check its sums.
 
 A mill prices a fabric as a base price for a standard construction plus upcharges:
     Price = Base Price + EPI Upch + PPI Upch + Finish Upch + Dobby Upch
@@ -8,9 +8,11 @@ A mill prices a fabric as a base price for a standard construction plus upcharge
 This module turns such a row into the choices RightPrice costs from, so the mill's price can sit
 beside the should-cost, and it checks that the mill's own arithmetic adds up.
 
-Nothing here is a costing rate. The per-end and per-pick figures a mill prices its sheet with are kept
-per mill in the rate master, sheet "Mill_Sheet_Terms" (MU Arc's from its rate card,
-docs/Mill_Rate_Card.md, section 1), and are used only to check the sheet.
+Nothing here is a costing rate, and no mill is named here (GP, 4 Dec 2026, "Repo clean-up": a mill's layout and figures
+are data). Each mill whose sheets are checked is a row of the rate master's sheet "Mill_Sheet_Terms": its name, the
+reference column that marks a row as that mill's (its sheet's column 19, such as "<mill> Ref"), and the per-end and
+per-pick figures it prices its sheet with, used only to check the sheet. A row whose reference column no row of the table
+names is checked on its additions only, and says so.
 """
 import math
 import re
@@ -19,46 +21,76 @@ import pandas as pd
 
 import yarn_seed
 
-# The 41 headings, in the mill's order. The list page shows these, then RightPrice's own columns.
+# The 41 headings, in the mill's order. The list page shows these, then RightPrice's own columns. Heading 19 is the mill's
+# own reference column: its name is data (Mill_Sheet_Terms, "Reference column"); REF_SLOT stands in for it where no table
+# names one (columns(m)).
+REF_SLOT = "Mill Ref"
 COLUMNS = ["Brand", "Fab Code", "YD/NYD", "Material Type", "Warp", "Weft", "EPI", "PPI", "Variety", "Weave", "F.W.",
-           "Finish", "Sort", "Shaft", "Quality comment", "Sales order No", "Order Issue Date", "Status", "MU Arc Ref",
+           "Finish", "Sort", "Shaft", "Quality comment", "Sales order No", "Order Issue Date", "Status", REF_SLOT,
            "Total order qnty", "Del Date", "Rahul's comment", "Base Price", "Std EPI", "Std PPI", "Actual EPI",
            "Actual PPI", "Diff EPI", "Diff PPI", "EPI Upch", "PPI Upch", "Finish Upch", "Dobby Upch",
            "Upcharge/Print/Mcount", "Double beam", "Price", "Upcharge for less qnty", "Discoun>2000 mts",
            "Total price with qnty disc/upcharge", "Ex mill price", "C2FO @2.84%"]
+_SLOT = COLUMNS.index(REF_SLOT)
 GROUPS = {"Fabric": COLUMNS[:15], "Order": COLUMNS[15:22], "Mill's price build-up": COLUMNS[22:]}
-# MU Arc's figures, the first row of the "Mill_Sheet_Terms" table; used when no table is given
-PER_END, PER_PICK, PER_PICK_ABOVE_90 = 0.60, 0.90, 1.00
-C2FO = 1.0284
 TERMS_SHEET = "Mill_Sheet_Terms"
 TERMS_COLUMNS = ["Mill", "Reference column", "Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor", "Basis", "Note"]
-DEFAULT_TERMS = {"mill": "MU Arc", "end": PER_END, "pick": PER_PICK, "pick90": PER_PICK_ABOVE_90, "c2fo": C2FO}
 
 
-def apply(m):
-    """Add the per-mill sheet terms to a rate master that has none (once). Returns the changes made."""
+def apply(m, carried=None):
+    """Give a rate master that has none the table of per-mill sheet terms, once. Returns the changes made. A table already
+    there, with its rows, is left as it is. carried: (table, where it comes from), the newest one a newer rate version holds
+    (going back to a version older than the table: rules/rate_versions.py), carried forward so no mill loses its terms;
+    without one the table starts empty, for the owner to fill in a row a mill."""
     if TERMS_SHEET in m:
         return []
-    m[TERMS_SHEET] = pd.DataFrame([["MU Arc", "MU Arc Ref", PER_END, PER_PICK, PER_PICK_ABOVE_90, C2FO,
-                                    "Mill rate card 23 Nov 2026",
-                                    "Price change for one end or pick over the standard construction (confirmed 25 Nov 2026 by the "
-                                    "MU Sheet A sheet). C2FO factor from the same sheet. Used only to check a mill's sheet."]],
-                                  columns=TERMS_COLUMNS)
-    return [f"Added sheet {TERMS_SHEET} (MU Arc's per-end and per-pick figures, moved from the code)"]
+    if carried is not None and carried[0] is not None and not carried[0].empty:
+        m[TERMS_SHEET] = carried[0].copy()
+        return [f"Carried sheet {TERMS_SHEET} forward from {carried[1]} ({len(carried[0])} "
+                f"{'row' if len(carried[0]) == 1 else 'rows'}: the per-mill sheet terms are kept)"]
+    m[TERMS_SHEET] = pd.DataFrame(columns=TERMS_COLUMNS)
+    return [f"Added sheet {TERMS_SHEET} (empty: a row a mill, its reference column and per-end and per-pick figures)"]
+
+
+def _terms_rows(m):
+    table = None if m is None else m.get(TERMS_SHEET)
+    if table is None or table.empty:
+        return []
+    return [t for _, t in table.iterrows() if not _blank(t.get("Reference column"))]
+
+
+def ref_columns(m=None):
+    """The mills' reference columns the rate master names (Mill_Sheet_Terms), in its order, each once."""
+    out = []
+    for t in _terms_rows(m):
+        col = str(t["Reference column"]).strip()
+        if col not in out:
+            out.append(col)
+    return out
+
+
+def columns(m=None):
+    """The 41 headings with heading 19 the reference column(s) the rate master names (REF_SLOT where it names none)."""
+    return COLUMNS[:_SLOT] + (ref_columns(m) or [REF_SLOT]) + COLUMNS[_SLOT + 1:]
+
+
+def groups(m=None):
+    """GROUPS, with the reference column(s) the rate master names in the Order group."""
+    cols, k = columns(m), len(ref_columns(m) or [REF_SLOT])
+    return {"Fabric": cols[:15], "Order": cols[15:21 + k], "Mill's price build-up": cols[21 + k:]}
 
 
 def terms_for(row, m=None):
     """The per-end and per-pick figures for the mill a sheet row comes from: the mill whose reference
-    column is filled in. None when the row names no mill the table knows."""
-    table = None if m is None else m.get(TERMS_SHEET)
-    if table is None or table.empty:
-        return dict(DEFAULT_TERMS) if not _blank(row.get("MU Arc Ref")) else None
-    for _, t in table.iterrows():
+    column is filled in. None when the row names no mill the table knows (or there is no table)."""
+    for t in _terms_rows(m):
         col = str(t["Reference column"]).strip()
-        if col and not _blank(row.get(col)):
+        if not _blank(row.get(col)):
             return {"mill": str(t["Mill"]), "end": float(t["Per end Rs"]), "pick": float(t["Per pick up to 90 Rs"]),
                     "pick90": float(t["Per pick above 90 Rs"]), "c2fo": float(t["C2FO factor"])}
     return None
+
+
 QUANTITY_BANDS = [(500, 600, "500 to 599 m"), (600, 700, "600 to 699 m"), (700, 800, "700 to 799 m"),
                   (800, 2000, "800 to 1,999 m"), (2000, 4000, "2,000 to 3,999 m"),
                   (4000, 6000.5, "4,000 to 6,000 m"), (6000.5, 1e12, "Above 6,000 m")]
@@ -79,10 +111,11 @@ def _num(v):
         return None
 
 
-def clean_row(row):
-    """A sheet row as plain values JSON can hold, keyed by the 41 headings."""
+def clean_row(row, m=None):
+    """A sheet row as plain values JSON can hold, keyed by the 41 headings (heading 19: the reference columns the rate
+    master names, columns(m))."""
     out = {}
-    for c in COLUMNS:
+    for c in columns(m):
         v = row.get(c)
         if _blank(v):
             continue
@@ -169,8 +202,9 @@ def to_inputs(row, m):
     sel["Fabric code"] = "" if _blank(row.get("Fab Code")) else str(row.get("Fab Code")).strip()
     sel["Description"] = " ".join(str(row.get(c)).strip() for c in ("Brand", "Material Type", "Variety", "Weave")
                                   if not _blank(row.get(c)))
-    if not _blank(row.get("MU Arc Ref")):
-        sel["Supplier"] = "MU Arc"
+    t = terms_for(row, m)               # the mill the sheet's reference column names (Mill_Sheet_Terms)
+    if t:
+        sel["Supplier"] = t["mill"]
 
     kind = "" if _blank(row.get("YD/NYD")) else str(row.get("YD/NYD")).strip().upper()
     if kind == "YD":
@@ -412,7 +446,7 @@ NOTHING_TO_COMPARE = "to compare it with"           # a note, not a row off its 
 
 def card_differs(row_card, against, whose):
     """What a row's own card does differently from a card (this sheet's, or the mill's earlier sheets'): a list of sentences,
-    such as "this row's EPI upcharge uses Rs 0.60 an end vs Rs 0.50 on earlier sheets"."""
+    such as "this row's EPI upcharge uses Rs 0.70 an end vs Rs 0.60 on earlier sheets"."""
     out = []
     if not row_card or not against:
         return out

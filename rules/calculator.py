@@ -720,7 +720,7 @@ def read_book(filename, data, m, payload=None, who=""):
         for name, df in book.items():
             df = df.rename(columns=lambda c: str(c).strip())
             if mill_sheet.is_mill_sheet(df):
-                rows = []
+                rows, sheet_cols = [], mill_sheet.columns(m)
                 for i, r in df.iterrows():
                     r = r.to_dict()
                     if all(_blank(v) for v in r.values()) or all(_blank(r.get(c)) for c in ("Fab Code", "EPI", "PPI", "Warp")):
@@ -728,11 +728,11 @@ def read_book(filename, data, m, payload=None, who=""):
                     sel, problems, notes = mill_sheet.to_inputs(r, m)
                     sel.update({k: str(r[k]).strip() for k in ROW_TERMS if not _blank(r.get(k))})        # a quote's own terms
                     info = mill_sheet.info_of(r)
-                    extra = {str(k): common.clean(v) for k, v in r.items() if k not in mill_sheet.COLUMNS and not _blank(v)
+                    extra = {str(k): common.clean(v) for k, v in r.items() if k not in sheet_cols and not _blank(v)
                              and k not in ("Receiving plant", "Plant", "Delivery plant") + ROW_TERMS and not str(k).startswith("Unnamed")}
                     if extra:
                         info["extra"] = {k: (v.isoformat()[:10] if hasattr(v, "isoformat") else v) for k, v in extra.items()}
-                    rows.append({"n": int(i) + 2, "sel": sel, "mill": mill_sheet.clean_row(r), "problems": problems, "notes": notes, "plant": _plant_of(r), "info": info})
+                    rows.append({"n": int(i) + 2, "sel": sel, "mill": mill_sheet.clean_row(r, m), "problems": problems, "notes": notes, "plant": _plant_of(r), "info": info})
                 return "mill sheet", rows, name, None
             if {"Fabric code", "Route", "EPI", "PPI"} <= set(df.columns):
                 rows = []
@@ -874,7 +874,7 @@ def _check_rows(rows, m, known, mill=""):
         if qty is None and not errors:
             msgs.append("no metres: the gap is shown a metre only, with no Rs at stake")
         r["price"], r["metres"] = price, qty
-        text = json.dumps(mill_sheet.clean_row(r["mill"]) if r["mill"] else None, sort_keys=True, default=str) if r["mill"] else None
+        text = json.dumps(mill_sheet.clean_row(r["mill"], m) if r["mill"] else None, sort_keys=True, default=str) if r["mill"] else None
         r["_key"] = text or json.dumps({k: (v if isinstance(v, str) else common.clean(v)) for k, v in sel.items()}, sort_keys=True, default=str)
         if errors:
             r["status"], r["messages"] = "left out", errors + msgs

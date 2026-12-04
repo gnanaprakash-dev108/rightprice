@@ -578,7 +578,7 @@ def counts(c):
             "fabrics": one("SELECT count(*) FROM fabric"), "fabrics_grouped": one("SELECT count(*) FROM fabric WHERE fab_group_id IS NOT NULL"),
             "groups": one("SELECT count(*) FROM fab_group g WHERE g.merged_into IS NULL AND EXISTS (SELECT 1 FROM fabric f WHERE f.fab_group_id = g.id)"),
             "groups_merged": one("SELECT count(*) FROM fab_group WHERE merged_into IS NOT NULL"),
-            # the mills, apart from the company's own plants (F006 GP's company Lifestyle Brands ...: stock transfers between
+            # the mills, apart from the company's own plants (F006, the company's own brands ...: stock transfers between
             # plants, stored since every line is: GP, 28 Nov 2026)
             **_mills_and_plants(c),
             # every line stored (those that count, ZLOI, and those in no figure), beside those that count

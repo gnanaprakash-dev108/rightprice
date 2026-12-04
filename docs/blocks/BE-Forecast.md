@@ -4,6 +4,28 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+`rules/forecast.py`: the cotton forecasts' semi-combed spinner is a yarn setting (`cotton_spinner`), kept as it is in
+use before any reading is kept (`pin_cotton_spinner`, in `yarn_data.keep`), so a new market load never moves the cotton
+forecasts by itself; until set, the data's pick (the same on a server whose data has not changed). When the data would
+pick another spinner the forecast page says so; only an admin changes it (Yarn forecast > Settings, `cotton_spinner` in
+POST /api/yarn-data/settings, a spinner the data holds). Checked: check_server part layer (made_up_data_checks).
+
+## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+Checked that a deploy changes nothing: on a database that holds loaded market prices, the forecast page and a
+spinner series, the semi-combed spinner, the yarn-data sources' held counts, today's rates, the dated rates page and
+table answer the same with the made-up market file in the code as with no file at all, and nothing is refused (409).
+Checked: check_server part layer (made_up_data_checks).
+
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/forecast.py`: the semi-combed cotton reference is the spinner with the most counts in the market history
+(alphabetical on a tie), not a named spinner. `rules/yarn_data.py`: the market_file source refuses the made-up market file
+(409) unless RIGHTPRICE_MADE_UP_DATA=allow. Live reads the market file only on an admin's load, so the forecast and yarn data
+keep answering from the database after a deploy; a new load needs the real file in /home/rightprice-data/inputs/. Checked: check_server part layer (made_up_data_checks), forecast part.
+
 ## Stage 6 as built (29 Nov, branch claude/sleepy-dirac-dknzrp-stage6)
 
 GP's decision (29 Nov 2026): stage 6 is **yarn price prediction with real machine learning, a year ahead, for budgeting**,
