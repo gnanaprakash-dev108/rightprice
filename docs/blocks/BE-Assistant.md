@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`mcp_server.py` quote_alerts: leads with Right cost's reconciled totals (right_cost_totals, and right_cost_in_words: "N quotes (M without metres, not in the Rs)"); the alert rows' own rupees follow, renamed alert_rows_rupees_above_ranges.
+Checked: check_server's assistant part (BE-Assistant) and BE-NegoDesk's parts; the tool's name, route and permission are unchanged.
+
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`find_fabrics` rows give `should_cost_plus_freight_per_m`, `basis`, `rupees_above_top_of_range`, `older_quote` and `in_the_totals`; `quote_alerts` gives Right cost's own totals; `calculator_overview` documents the one rule; new `fabric_brief_at_price` mirrors `GET /api/costs/brief` (PINNED, and called in the read-only watch).
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 NOT_MIRRORED: the small lists' downloads as shown (`POST /api/lists/rightcost/download`, `/uploads/download`, `/forecast/download`): files of what the screen shows, which the lists' own tools give the same rows of.

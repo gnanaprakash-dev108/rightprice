@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`rules/purchases.py`, `rules/brain.py`: the vendor number taken off by mills.plain_name (SAP's shape only, once), so a purchase's mill key is the quote side's.
+Checked: check_server BE-NegoDesk's parts (stage2, brain).
+
 ## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 Purchase lines' download as shown is written to a file and sent from it; above 1,048,575 lines (what an Excel sheet holds, for a CSV too) a 413 that says so. Checked: check_server part f3.

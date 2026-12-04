@@ -203,11 +203,12 @@ def blends_and_order(check):
     check(f"{k} a blend on rates not confirmed yet is named on the desk and in the draft's note in its own words (\"{desk.BLEND_WORDS}\"), "
           "never as a data conflict; a data conflict keeps its words", s3["blend_unsure"] == ["MUBL1"] and s3["not_reliable"] == ["MUNR1"]
           and s3["stake"] == 20000 and "Blend: fibre rates not confirmed yet, no should-cost shown" in view_js, str(s3))
-    check(f"{k} a blend on rates not confirmed yet (rightcost.blend_unsure) counts in no sure rupees, no average gap and no desk figure "
+    # part P1 (the cold review of PR 68): in no sum at all, sure or unsure (it was counted with the unsure rupees before)
+    check(f"{k} a blend on rates not confirmed yet (rightcost.blend_unsure) counts in no rupees, sure or unsure, no average gap and no desk figure "
           "(named in its own words), while a cotton row of the same figures does", rightcost.blend_unsure(bl)
           and not rightcost.blend_unsure(cot) and not calculator.sure(bl) and calculator.sure(cot) and kp["stake_firm"] == 20000
-          and kp["stake_unsure"] == 20000 and kp["above_firm"] == 1 and kp["avg_gap_pct"] == 20.0 and bm["stake_firm"] == 20000
-          and bm["stake_unsure"] == 20000 and f_bl["blend_unsure"] and not f_bl["not_reliable"] and f_bl["excess"] is None and s["stake"] == 20000
+          and kp["stake_unsure"] == 0 and kp["blend_unsure"] == 1 and kp["above_firm"] == 1 and kp["avg_gap_pct"] == 20.0 and bm["stake_firm"] == 20000
+          and bm["stake_unsure"] == 0 and f_bl["blend_unsure"] and not f_bl["not_reliable"] and f_bl["excess"] is None and s["stake"] == 20000
           and s["blend_unsure"] == ["MUBL1"] and s["not_reliable"] == [], str((kp, bm["stake_firm"], bm["stake_unsure"], s)))
     a, b = dict(base, id=9, price=130.0), dict(base, id=10, price=125.0)
     got = calculator._latest([b, a], lambda r: (r.get("code"),))

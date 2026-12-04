@@ -20,7 +20,9 @@ _setup = {}
 # the exact figures on the sheets below (Rs a metre unless said), as the engine costs them on the rate master the checks
 # leave by then (the part "costsheets" applies a mill's cost sheet to it; CHECK_NEEDS runs it before these parts in a run of
 # some blocks only, so the figures are the same in every run)
-EXPECT = {"a1": (192.12, 201.73, 245.0), "ba1": (185.96, 195.26, 240.0), "c1": (201.32, 201.32, 201.32), "d1": (161.81, 169.9, 169.9),
+# part P1 (4 Dec 2026): MILL_D's 245, the rival both ladders rest on, is itself above its own range (Push), so their walk-aways
+# stop at the top of their range (a1 was 245.0, ba1 240.0)
+EXPECT = {"a1": (192.12, 201.73, 201.73), "ba1": (185.96, 195.26, 195.26), "c1": (201.32, 201.32, 201.32), "d1": (161.81, 169.9, 169.9),
           "sheet_a": [("MU25A1", 31962), ("MU25A2", 24135), ("MU25C2", None)], "sheet_a_sure": (56097, 0),
           "club_a": (192.12, 185.96, 6.16, 6776, 0), "index_change": 2.29}
 
@@ -141,9 +143,11 @@ def walkaway(c, cs, check):
     # MU25A1 from MILL_A at 255: MILL_D quotes the same code at 245 (15 Nov); MILL_B's 240 and 236 (MU25B1, same group) are of
     # 1 Jul, 150 days before 28 Nov: stale (F2.5 cold review); MILL_E's MU25E1 at Rs 24 is a typing slip: never used
     d_a1, e1 = by[("MU25A1", MILL_D)], by[("MU25E1", MILL_E)]
-    check(f"{k} the walk-away is the best sure, recent price another mill quotes for the same code or Items group (MILL_D's MU25A1 at "
-          "Rs 245.00), naming the mill, the code and the quote's day; the aim is the top of the range against should-cost; opening the brief's",
-          x["walk_away"] == 245.0 and x["walk_from"]["kind"] == "other mill" and x["walk_from"]["mill"] == MILL_D and x["walk_from"]["code"] == "MU25A1"
+    # part P1: MILL_D's 245 is itself above its own range (Push): the walk-away stops at the top of this fabric's range, and says why
+    check(f"{k} the walk-away rests on the best sure, recent price another mill quotes for the same code or Items group (MILL_D's MU25A1 at "
+          "Rs 245.00), naming the mill, the code and the quote's day; that rival above its own range, the walk-away stops at the top of "
+          "the range (part P1); the aim is the top of the range against should-cost + freight; opening the brief's",
+          x["walk_away"] == x["aim"] == top(a1) and x["walk_from"].get("over_range") is True and x["walk_from"]["price"] == 245.0 and x["walk_from"]["kind"] == "other mill" and x["walk_from"]["mill"] == MILL_D and x["walk_from"]["code"] == "MU25A1"
           and x["walk_from"]["same"] == "code" and x["walk_from"]["key"] == _key(d_a1) and x["walk_from"]["quoted_on"] == "2026-11-15"
           and x["aim"] == top(a1) and x["opening"] <= x["aim"] <= x["walk_away"] <= x["quote"] == 255.0 and MILL_D in x["words"] and _exp("a1", lad(x)),
           json.dumps({kk: x.get(kk) for kk in ("opening", "aim", "walk_away", "should_delivered", "walk_from", "words")}, default=str))
@@ -152,12 +156,17 @@ def walkaway(c, cs, check):
           "does, and the stale ones are named as left out, with why",
           left == [(MILL_B, "MU25B1", 236.0), (MILL_B, "MU25A1", 240.0)] and "Left out, as stale" in x["words"] and "older than 90 days" in x["words"],
           json.dumps(x["walk_from"], default=str)[:500])
-    check(f"{k} a rival quote typed wrong (MILL_E's MU25E1 at Rs 24, more than 30% below its should-cost) sets no walk-away and is not named",
-          e1["price"] == 24.0 and MILL_E not in x["words"] and all(MILL_E not in (v.get("words") or "") for v in w.values()), x["words"])
+    # part P1: a cheaper rival not counted is shown as "Rival offers Rs X (not counted: why)", never used for a figure
+    check(f"{k} a rival quote typed wrong (MILL_E's MU25E1 at Rs 24, more than 30% below its should-cost) sets no walk-away; it is named "
+          "only as a rival not counted, with why (part P1)",
+          e1["price"] == 24.0 and x["words"].startswith("Rival offers Rs 24.00 (not counted: ") and x["walk_from"]["cheaper_not_counted"]["mill"] == MILL_E
+          and all(v.get("walk_from", {}).get("mill") != MILL_E and (MILL_E not in (v.get("words") or "") or (v["words"].startswith("Rival offers Rs 24.00 (not counted: ")
+                  and v["words"].count(MILL_E) == 1)) for v in w.values()), x["words"])
     y = w[_key(ba1)]
-    check(f"{k} a quote already below the best other mill's: the walk-away is the mill's own quote (MILL_B's MU25A1 at Rs 240.00; MILL_D is "
-          "at 245, MILL_A at 250 and 255), and none of the three is above it",
-          y["walk_away"] == 240.0 and "walk_away" in y["capped"] and y["walk_from"]["price"] == 245.0 and y["walk_from"]["mill"] == MILL_D
+    # part P1: MILL_D's 245 is above its own range, so the walk-away is the top of the range (below the mill's own 240), not the quote
+    check(f"{k} a quote below the best other mill's (MILL_B's MU25A1 at Rs 240.00; MILL_D is at 245, MILL_A at 250 and 255): that rival "
+          "above its own range, the walk-away stops at the top of the range, below the mill's own quote, and none of the three is above it",
+          y["walk_away"] == y["aim"] == top(ba1) < 240.0 and y["walk_from"].get("over_range") is True and y["walk_from"]["price"] == 245.0 and y["walk_from"]["mill"] == MILL_D
           and y["aim"] == min(top(ba1), 240.0) and y["opening"] <= y["aim"] and _exp("ba1", lad(y)),
           json.dumps({kk: y.get(kk) for kk in ("opening", "aim", "walk_away", "capped", "words")}))
     # every rival quote but a sure, costed, recent one is never used (walkaway.rival_why): one row of each kind, made from MILL_D's

@@ -9,6 +9,13 @@ const CALC = { data: null, error: null, asked: 0, indexes: null,
 const CALC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const calcDay = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${Number(m[3])} ${CALC_MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso || ""); };
 const calcTile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : ""), title: sub || null }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
+// part P1 (4 Dec 2026): a tile opens the rows behind its figure: the list filtered on "In the totals" (the server's own words
+// for where each row stands, rules/quote_totals.py), so the figure is the sum over the rows listed
+const calcOpenTally = (words, name) => { state.cls = "Fabric list"; store.set("cls", state.cls); state.filters = { tally: words.slice() }; state.search.active = null; state.search.text = ""; state.costedOnly = false; state.saved = "Default"; state.tab = "items";
+  if (decodeURIComponent(location.hash.slice(1)).split("?")[0] !== "rightcost") location.hash = "#rightcost"; else rerunWithSkeleton(); toast(`${name}: the rows behind the figure`); };
+const calcTileOpen = (label, big, sub, cls, words) => { const t = calcTile(label, big, sub, cls); if (!words) return t;
+  t.classList.add("open"); t.setAttribute("role", "button"); t.tabIndex = 0; t.setAttribute("aria-label", `${label}: ${big}. Show the rows behind it`);
+  const go = () => calcOpenTally(words, label); t.addEventListener("click", go); t.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); return t; };
 const calcJSON = async (path, opts) => {
   const r = await fetch(path, opts);
   if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch (e) { /* not JSON */ } throw new Error(m); }
@@ -35,9 +42,11 @@ function calcHead() {
     h("button", { type: "button", class: "btn", "aria-haspopup": "menu", onclick: e => calcDownloadMenu(e.currentTarget) }, "Download Excel ▾"));
   if (!k) return h("div", { class: "calc-head" }, CALC.error ? h("p", { class: "note" }, "The Calculator's figures could not be loaded: " + CALC.error) : null, acts);
   const tiles = h("div", { class: "stiles calc-tiles" + (state.tab === "items" ? " compact" : "") },          // a phone's list: the figures alone, so the list comes up
-    calcTile("Fabrics costed", `${n0(k.costed)} of ${n0(k.rows)}`, `${n0(k.quoted)} with a quote` + (k.not_reliable ? ` · ${n0(k.not_reliable)} not reliable (no should-cost shown)` : "") + (k.not_costed ? ` · ${n0(k.not_costed)} not costed` : "")),
-    calcTile("Quotes above the range", `${n0(k.above)} of ${n0(k.quoted)}`, k.above ? `${n0(k.above_firm)} the tool is sure of` : "none above its range against should-cost", k.above_firm ? "red" : ""),
-    calcTile("Rs above should-cost", lakh(k.stake_firm), `on the quotes the tool is sure of (gap × metres)` + (k.stake_unsure ? ` · apart: ${lakh(k.stake_unsure)} the tool is unsure of` : ""), k.stake_firm ? "red" : ""),
+    // part P1 (4 Dec 2026): one definition each (rules/quote_totals.py): current quotes only (each mill's latest of a code), sure
+    // and unsure apart; each tile opens its rows
+    calcTileOpen("Current quotes", n0(k.quoted), `costed, of ${n0(k.fabrics)} fabric codes` + (k.older ? ` · ${n0(k.older)} older quotes in no total` : "") + (k.not_reliable ? ` · ${n0(k.not_reliable)} not reliable (no should-cost shown)` : "") + (k.not_costed ? ` · ${n0(k.not_costed)} not costed` : ""), "", k.tile && k.tile.quoted),
+    calcTileOpen("Quotes above the range", `${n0(k.above)} of ${n0(k.quoted)}`, k.above ? `${n0(k.above_sure)} the tool is sure of · ${n0(k.above_unsure)} unsure, apart` : "none above its range against should-cost + freight", k.above_sure ? "red" : "", k.tile && k.tile.above),
+    calcTileOpen("Rs above the top of the range", lakh(k.rs_above_range_sure), `on the ${n0(k.above_sure)} quotes the tool is sure of ((quote − top of the range) × metres)` + (k.rs_above_range_unsure ? ` · apart: ${lakh(k.rs_above_range_unsure)} the tool is unsure of` : "") + ` · above should-cost + freight on them: ${lakh(k.stake_firm)}` + (k.stake_unsure ? ` (unsure ${lakh(k.stake_unsure)}, apart)` : ""), k.rs_above_range_sure ? "red" : "", k.tile && k.tile.above_sure),
     calcTile("Average gap", k.avg_gap_pct === null ? "No quote" : pc(k.avg_gap_pct), "quote (delivered, before GST) against should-cost + freight" + (k.freight_not_set ? ` · freight not set on ${n0(k.freight_not_set)}: their difference includes freight` : "")));
   // the price basis in use (a setting, GP 3 Dec 2026): every gap, tile, draft and Excel is on it
   const basis = d.basis ? h("p", { class: "calc-basis" }, d.basis.line) : null;
@@ -180,14 +189,17 @@ function calcMillsGrid() {
     search: { placeholder: "Search a mill", label: "Search the mills" },
     columns: [
       { id: "mill", head: "Mill", pin: true, cell: m => h("button", { type: "button", class: "code", title: "Show its rows on the Items tab", onclick: () => calcMillPick(m) }, m.mill) },
-      Object.assign(fig("rows"), { head: "Rows" }), Object.assign(fig("groups"), { head: "Items groups" }), Object.assign(fig("quoted"), { head: "Quoted" }),
-      Object.assign(fig("metres"), { head: "Metres quoted" }), Object.assign(fig("above"), { head: "Above the range" }),
+      Object.assign(fig("rows"), { head: "Rows" }), Object.assign(fig("groups"), { head: "Items groups" }), Object.assign(fig("quoted"), { head: "Current quotes" }),
+      Object.assign(fig("older"), { head: "Older quotes (in no total)" }),
+      Object.assign(fig("metres"), { head: "Metres quoted" }), Object.assign(fig("above"), { head: "Above the range" }), Object.assign(fig("above_sure"), { head: "Above the range (tool sure)" }),
       { id: "avg_gap_pct", head: "Average gap %", num: true, cell: m => m.avg_gap_pct === null ? "" : pc(m.avg_gap_pct) },
-      Object.assign(fig("stake_firm"), { head: "Rs above should-cost (tool sure)" }), Object.assign(fig("stake_unsure"), { head: "Rs above should-cost (tool unsure)" })],
+      Object.assign(fig("rs_above_range_sure"), { head: "Rs above the top of the range (tool sure)" }), Object.assign(fig("rs_above_range_unsure"), { head: "Rs above the top of the range (tool unsure)" }),
+      Object.assign(fig("stake_firm"), { head: "Rs above should-cost + freight (tool sure)" }), Object.assign(fig("stake_unsure"), { head: "Rs above should-cost + freight (tool unsure)" })],
     onRow: calcMillPick,
     card: m => h("div", { class: "calc-crow" },
-      h("div", {}, h("b", {}, m.mill)), h("div", { class: "muted" }, `${n0(m.rows)} rows · ${n0(m.groups)} Items groups · ${n0(m.above)} above the range · average gap ${m.avg_gap_pct === null ? "none" : pc(m.avg_gap_pct)}`),
-      h("div", {}, h("b", { class: m.stake_firm ? "calc-up" : "" }, lakh(m.stake_firm)), " above should-cost (tool sure)" + (m.stake_unsure ? ` · ${lakh(m.stake_unsure)} unsure` : ""))),
+      h("div", {}, h("b", {}, m.mill)), h("div", { class: "muted" }, `${n0(m.quoted)} current quotes` + (m.older ? ` (${n0(m.older)} older, in no total)` : "") + ` · ${n0(m.groups)} Items groups · ${n0(m.above)} above the range · average gap ${m.avg_gap_pct === null ? "none" : pc(m.avg_gap_pct)}`),
+      h("div", {}, h("b", { class: m.rs_above_range_sure ? "calc-up" : "" }, lakh(m.rs_above_range_sure)), " above the top of the range (tool sure)" + (m.rs_above_range_unsure ? ` · ${lakh(m.rs_above_range_unsure)} unsure, apart` : "")),
+      h("div", { class: "muted" }, `${lakh(m.stake_firm)} above should-cost + freight (tool sure)` + (m.stake_unsure ? ` · ${lakh(m.stake_unsure)} unsure, apart` : ""))),
     empty: () => "No mill matches the search." });
   return CALC_GRIDS.mills;
 }

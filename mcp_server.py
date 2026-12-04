@@ -234,6 +234,10 @@ def _row(r):
             "above_should_cost_pct": _r2(r.get("gap_pct")), "metres": r.get("metres"), "verdict_on_that_price": r.get("band"),
             "rupees_above_should_cost": None if r.get("band") == "Check quote" else r.get("excess"),
             "placeholder_rates_used": r.get("placeholders"), "repeats_order_of": r.get("duplicate_of"),
+            # part P1: the one basis (should-cost + freight, against the quote delivered before GST), and where the row stands
+            # in the totals (an older quote, replaced by a newer one of the same mill and code, is in no total)
+            "should_cost_plus_freight_per_m": _r2(r.get("should_delivered")), "basis": r.get("basis_label"),
+            "rupees_above_top_of_range": r.get("above_range_rs"), "older_quote": r.get("replaced_words"), "in_the_totals": r.get("tally"),
             "tracker": _track(key)}
 
 
@@ -569,9 +573,18 @@ def quote_alerts() -> dict:
     """Newly quoted fabrics that need a look before their price is accepted: above the range against should-cost, the mill's own sums
     off, repeating an order already on the list, or far below should-cost. Newest upload first."""
     a = _s().alerts.alerts()
-    return {"count": a["count"], "by_kind": {a["kinds"][k]: n for k, n in a["by_kind"].items()},
-            "rupees_quoted_above_ranges": a["above_money"], "rupees_the_mills_own_sums_are_out": a["sums_money"],
-            "note": "The two rupee figures largely overlap: do not add them. ALERTS ARE ON THE PRICES OF THE MILLS' SHEETS, as uploaded: where a fabric has a `tracker` entry the "
+    t = a.get("totals") or {}
+    nm = lambda n: f" ({n} without metres, not in the Rs)" if n else ""
+    # part P1 (the cold review of PR 68): led by Right cost's reconciled totals (rules/quote_totals.py: current quotes only), Home's
+    # and the cards' figure; the alerts' own rupees (on the alert rows, older quotes included) come after, named as such
+    return {"right_cost_totals": t,
+            "right_cost_in_words": (f"Rs {t.get('rs_above_range_sure', 0):,} above the top of the range on {t.get('above_sure', 0)} current quotes the tool is sure of"
+                                    f"{nm(t.get('above_sure_no_metres'))}; apart, Rs {t.get('rs_above_range_unsure', 0):,} on {t.get('above_unsure', 0)} it is unsure of"
+                                    f"{nm(t.get('above_unsure_no_metres'))}. Older quotes ({t.get('older', 0)}) are in no figure."),
+            "count": a["count"], "by_kind": {a["kinds"][k]: n for k, n in a["by_kind"].items()},
+            "alert_rows_rupees_above_ranges": a["above_money"], "rupees_the_mills_own_sums_are_out": a["sums_money"],
+            "note": "Quote the right_cost_totals: they are the figure on Right cost's cards and Home. The alert rows' rupees are on the unseen alert "
+                    "rows only, and they and the mills' own sums largely overlap: do not add them. ALERTS ARE ON THE PRICES OF THE MILLS' SHEETS, as uploaded: where a fabric has a `tracker` entry the "
                     "mill has moved since, so its rupees here are history; use fabric_brief for where it stands. An alert clears when marked seen, or when the price is agreed.",
             "uploads": [{"mill": g["supplier"], "upload": g["upload"],
                          "fabrics": [{"key": r["key"], "code": r["code"], "flags": [f["text"] for f in r["flags"]], "tracker": _track(r["key"])} for r in g["rows"]]} for g in a["groups"]]}

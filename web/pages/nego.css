@@ -62,3 +62,9 @@
 .rpg-scroll.ng-mills { display: block; margin: 0; }
 .rpg-t .ng-mill { display: inline; padding: 0; border: 0; background: none; }
 .rpg-cards.ng-mills { margin: 0; }
+/* part P1 (4 Dec 2026): a cheaper rival not counted, said above the ladder; the quotes set aside, listed apart */
+.ng-rival { font-size: 13px; margin: 4px 0; padding: 6px 8px; border-left: 3px solid #B07A00; background: #B07A0012; }
+.ng-apart { font-size: 12px; margin: 2px 0 6px; }
+/* part P1: every mill's quote on a fabric's page: the quotes set aside under their own heading */
+.qside .qapart { margin: 12px 0 6px; font-size: 13px; color: var(--text2); }
+.qside .qgrid-apart .qcard { border-style: dashed; }

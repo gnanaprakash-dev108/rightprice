@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+The tiles (`rightcost-calc.js`): Current quotes, Quotes above the range, Rs above the top of the range (with the Rs above should-cost + freight beside), each one definition from the server, and each opens the rows behind it (the list's filter "In the totals", as the alerts' link). Mills: older quotes, above the range sure, Rs above the top of the range, Rs above should-cost + freight, labelled for what each is against.
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 Right cost's Mills tab (the mills, and the conversion price by construction) and the Uploads page (the uploads, the mills' rate cards and the layouts kept) in the shared table, held in the browser: sort, search, Columns…, Export as shown (`POST /api/lists/rightcost/download` and `POST /api/lists/uploads/download`), a phone's cards as before, the view kept; a mill's row opens its rows on the Items tab as its name did. The settings card is a form and stays one. Checked: check_browser sections f3b and 2-calc (Uploads on a computer: a row each, the check reading rows or cards).

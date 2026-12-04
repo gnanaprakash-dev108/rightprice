@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`rules/quote_totals.py`: a blend costed on rates not confirmed yet (rightcost.blend_unsure) is in no sum, sure or unsure: tally "Blend on rates not confirmed yet (in no total)", counted apart as blend_unsure (it was in the unsure sums). The quotes above the range with no metres counted apart too (above_sure_no_metres, above_unsure_no_metres).
+Checked: check_server part p1 and calculator_v2's blends check (its wording changed deliberately: the blend's rupees were in the unsure sum, now in none).
+
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+New `rules/quote_totals.py`: one definition each for Right cost's totals of quotes (current quotes, above the range sure and unsure, Rs above the top of the range and Rs above should-cost + freight on them, older quotes in none). `kpis` and `by_mill` count from it (so the tiles, Mills, Home, the desk and the meeting sheet agree), with `words` and each tile's "In the totals" filter; Negotiate first leaves older quotes out; the Mills download's columns named for what they are against. Values that change: "Current quotes" counts each mill's latest quote of each code (was one per code across mills); the stake on the tiles and Mills is on current quotes only.
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 Clear keeps the quote history of the quotes it removes in its own transaction (`quote_history.keep_in`): a keep that

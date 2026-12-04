@@ -10,7 +10,9 @@
 function railActive(id) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
   // a page says which item it is under (RP_PAGES' rail: Purchases for the purchase history); Users and roles lights none: it is the account's
-  const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail : undefined;
+  // part P1 (GP approved): a shell page (RP.page) names its item too: Meeting sheet and Club orders light Right cost
+  const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail
+    : typeof RP !== "undefined" && RP.pages && RP.pages[first] && RP.pages[first].rail ? RP.pages[first].rail : undefined;
   const now = id || (own !== undefined ? own : first === "users" ? null : first === "item" && /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : first === "supplier" || first === "suppliers" ? "purchases" : first === "rightcost" || first === "item" ? "costs" : (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : (CONFIG.frames[first] || [])[0] === "Purchases" ? "purchases" : (CONFIG.frames[first] || [])[0] === "Right cost" ? "costs" : "home");
   // on a phone New cost's popup leaves the bar in view, its tab marked (package E)
   const popupOpen = onPhone() && !!document.querySelector(".scrim[data-popup]");

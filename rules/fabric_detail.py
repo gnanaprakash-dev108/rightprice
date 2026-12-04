@@ -216,7 +216,7 @@ def quotes(key):
     if me is None:
         raise common.Refused(404, "This fabric is no longer in Right cost (removed, or its purchases are older than the last 12 months)")
     code, grp = _code(me), me.get("items_group") or me.get("fab_group")
-    same = [r for r in rows if r["source"] == "Fabric list" and not r.get("duplicate_of")
+    same = [r for r in rows if r["source"] == "Fabric list" and not r.get("replaced_by")       # part P1: older quotes in no comparison
             and ((code and r.get("code") == code) or (grp and r.get("items_group") == grp))]
     latest = {}
     for r in same:
@@ -251,21 +251,95 @@ def quotes(key):
     rest = sorted([q for q in out if q not in firm], key=lambda q: (q["price"] is None, q["price"] or 0, q["mill"]))
     ordered = firm + rest
     low = firm[0] if firm else None
+    # part P1 (4 Dec 2026): never call a higher price the lowest. With only one quote that counts there is nothing it is the
+    # lowest of: no badge. With two or more, the cheapest is "Lowest", or "Lowest that counts" when a quote set aside is cheaper
+    cheaper = [q for q in rest if q["price"] is not None and low is not None and q["price"] < low["price"]]
+    badge = None if low is None or len(firm) < 2 else ("Lowest that counts" if cheaper else "Lowest")
+    others = [q for q in ordered if not q["this"]]
+    apart = [q for q in others if not q["counts"]]
     for q in ordered:
-        q["lowest"] = q is low
+        q["lowest"] = q is low and badge is not None
+        q["lowest_label"] = badge if q["lowest"] else None
+        q["lowest_words"] = (f"Lowest of the {len(firm)} quotes that count; {len(cheaper)} cheaper {'quote is' if len(cheaper) == 1 else 'quotes are'} "
+                             "set aside below (not counted, with why)") if q["lowest"] and cheaper else None
         # only a quote that counts is set against the lowest (which is one too); any other says why not (stale, or unsure)
         q["above_lowest"] = round(q["price"] - low["price"], 2) if low and q["counts"] and q is not low and q["price"] is not None else None
         q["not_compared"] = None if q["counts"] else not_compared(q)
         q["price_label"] = PRICE_LABEL.get(q["basis"], PRICE_LABEL[calculator.BASIS_EXMILL])
     used = {q["basis"] for q in ordered} or {bs["key"]}
+    sure_others = [q for q in others if q["counts"]]
+    apart_mills = len({q["mill_key"] or q["mill"] for q in apart})
+    if not others:
+        summary = "No other mill has quoted this fabric or its Items group yet."
+    elif not sure_others:
+        summary = (f"No other quote the tool is sure of; {len(apart)} unsure {'quote' if len(apart) == 1 else 'quotes'} from {apart_mills} "
+                   f"{'mill' if apart_mills == 1 else 'mills'} below, not counted (each says why).")
+    else:
+        summary = (f"{len(sure_others)} other {'quote' if len(sure_others) == 1 else 'quotes'} the tool is sure of"
+                   + (f"; {len(apart)} unsure {'quote' if len(apart) == 1 else 'quotes'} from {apart_mills} {'mill' if apart_mills == 1 else 'mills'} below, not counted." if apart else "."))
     return {"key": key, "code": code, "items_group": grp, "quotes": ordered, "mills": len({q["mill_key"] or q["mill"] for q in ordered}),
-            "lowest": None if not low else {"mill": low["mill"], "price": low["price"], "code": low["code"]},
+            "counted": len(firm), "set_aside": len(apart), "set_aside_mills": apart_mills, "summary": summary,
+            "lowest": None if not low or badge is None else {"mill": low["mill"], "price": low["price"], "code": low["code"], "label": badge},
             "basis": bs["key"] if len(used) != 1 else next(iter(used)),
             "how": ("Each mill's latest quote for this fabric code, and for the other codes of its Items group (the same construction in "
                     f"another colour), each put on the same terms as the should-cost: {' or '.join(PRICE_HOW[b] for b in sorted(used) if b in PRICE_HOW) or PRICE_HOW[calculator.BASIS_EXMILL]}. "
-                    "The lowest is the lowest of the quotes that count, as for the walk-away: sure, costed, not more than 30% below "
+                    "The lowest is the lowest of the quotes that count (marked only when two or more count), as for the walk-away: sure, costed, not more than 30% below "
                     "its own should-cost, and recent (not older than the re-quote days nor flagged to re-quote). Only those are set "
                     "against it; any other is listed after them with why, never called lowest.")}
+
+
+# ------------------------------------------------------------------ one basis per fabric (part P1, 4 Dec 2026)
+def brief(key, price=None):
+    """GET /api/costs/brief?key=...&price=...: the fabric's negotiation brief on the one basis its gap, verdict and counter
+    ladder use: the price (a metre, delivered, without GST) against should-cost + freight. Without a price, the row's own: for a
+    quote the very brief the list, the ladder and the meeting sheet use (rules/calculator.py price_items), so the brief's
+    "open at" and "aim" are the ladder's opening and aim before any cap. With a price (the tracker's latest or agreed price),
+    the same costing set against that price. {key, code, source, basis_label, should, freight, should_delivered, price, brief,
+    rates_of, above_should_rs (Rs above should-cost + freight on the metres), above_range_rs (Rs above the top of the range on
+    them, a Push only), why}."""
+    from rules import costing, walkaway
+    r = _row(key)
+    fr = float(r.get("freight") or 0.0)
+    base = {"key": key, "code": r.get("code"), "source": r.get("source"), "should": r.get("should"), "freight": round(fr, 2),
+            "should_delivered": r.get("should_delivered"), "basis_label": r.get("basis_label"), "price": r.get("price"),
+            "metres": r.get("metres"), "brief": None, "rates_of": None, "why": None}
+    if r.get("band") == NOT_RELIABLE:
+        return dict(base, should=None, should_delivered=None, why=r.get("worked_out_again") or NOT_RELIABLE)
+    if r.get("should") is None:
+        return dict(base, why="; ".join(r.get("problems") or []) or r.get("worked_out_again") or "not costed yet")
+    if isinstance(price, str) and price and not price.strip():
+        raise common.Refused(400, "The price is blank: type it in figures (Rs a metre, delivered, without GST), or leave it out for the fabric's own")
+    p = number_or_400(price, "The price") if price not in (None, "") else r.get("price")
+    if p is None:
+        return dict(base, why="no price on this fabric yet")
+    base["price"] = round(float(p), 2)
+    if r.get("source") == "Fabric list" and r.get("price") is not None and abs(float(p) - float(r["price"])) < 0.005:
+        b = walkaway.briefs().get(str(r["id"]))
+        if b is not None:
+            return dict(base, brief=b, rates_of={"month": None, "label": "today", "dated": False, "text": "Today's rates: the rate master in use"},
+                        above_should_rs=round(r["excess"]) if r.get("excess") is not None else None,
+                        above_range_rs=_above_range_rs(r, b, float(p)))
+    res, why = costing_of([r])[key]
+    if res is None:
+        return dict(base, why=why)
+    rr = dict(res, quote=float(p), total_per_m=res["total_per_m"] + fr)
+    try:
+        b = costing.brief(rr, common.get_masters(), r.get("metres") or None, (), dict(r.get("choices") or {}))
+    except Exception as e:          # a choice no longer on today's lists
+        return dict(base, why=f"no brief: {e}")
+    q = r.get("metres") or None
+    return dict(base, brief=b, rates_of=res.get("rates_of"), above_should_rs=None if b is None or not q else round(b["gap"] * q),
+                above_range_rs=0 if b is None else _above_range_rs(r, b, float(p)))
+
+
+def _above_range_rs(r, b, price):
+    """Rs above the top of the range on the row's metres, at the row's own price or a typed one: one rule (the cold review of
+    PR 68), by the brief's stance: Push, or Ask break-up with the price above the top of the range (the verdict
+    "Ask break-up, above range"), the price less the top of the range (settle_up_to) times the metres; quote_totals' own
+    figure (rules/quote_totals.above_range_rs), so at the row's price it is what every total counts."""
+    from rules import quote_totals
+    above = b.get("stance") == "push" or (b.get("stance") == "ask" and (b.get("above_band") or 0) > 0)
+    return round(quote_totals.above_range_rs(dict(r, price=price, band=quote_totals.ABOVE[0] if above else None, top_of_range=b.get("settle_up_to"))))
 
 
 # the quote's figure on the terms it was set against should-cost, by the price basis used (rules/calculator.py, Settings)
@@ -399,6 +473,11 @@ def costs_quotes_route(key: str, request: Request = None):
     return quotes(key)
 
 
+@router.get("/api/costs/brief", "page:rightcost")
+def costs_brief_route(key: str, price: str = "", request: Request = None):
+    return brief(key, price or None)
+
+
 @router.get("/api/costs/groups", "page:rightcost")
 def costs_groups_route(request: Request = None):
     return cost_groups()
@@ -431,4 +510,13 @@ def tools(tool, assistant):
         fabric_cost_lines. Read only."""
         return quotes(key)
 
-    return [fabric_cost_lines, fabric_quotes_side_by_side]
+    @tool(mirrors="GET /api/costs/brief")
+    def fabric_brief_at_price(key: str, price: str = "") -> dict:
+        """One Right cost fabric's negotiation brief on the one basis its gap, verdict and counter ladder use (part P1): the
+        price (a metre, delivered, without GST) against should-cost + freight (basis_label says which; freight may be 0).
+        Without a price, the row's own price: for a quote, the same brief the list, the ladder and the meeting sheet use, so
+        its open_at and settle_up_to (the aim) are the ladder's opening and aim before any cap. price: another price to judge
+        (for example the mill's latest in the tracker). key as in fabric_cost_lines. Read only."""
+        return brief(key, price or None)
+
+    return [fabric_cost_lines, fabric_quotes_side_by_side, fabric_brief_at_price]
