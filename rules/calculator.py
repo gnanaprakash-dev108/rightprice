@@ -116,6 +116,11 @@ SETTINGS = {
                      lambda v: v if v in FEATURE_STATES else None),
     "calc_index_band": ("beyond", "An index-linked price clause, outside its band: only the part of the move beyond the band, or the whole move",
                         lambda v: v if v in BAND_RULES else None),
+    # part F2.5 (rules/quote_history.py): when a mill's latest quote is flagged Re-quote
+    "calc_requote_days": (90, "A quote older than this many days is flagged Re-quote",
+                          lambda v: int(float(v)) if 1 <= float(v) <= 3650 and float(v) == int(float(v)) else None),
+    "calc_requote_band_pct": (3.0, "A quote whose yarn rates or index moved beyond this band (%) since its date is flagged Re-quote",
+                              lambda v: round(float(v), 2) if 0.5 <= float(v) <= 25 else None),
 }
 
 
@@ -203,7 +208,9 @@ def settings_change(payload, who=""):
         if x is None:
             raise common.Refused(400, {"calc_price_basis": "The price basis is ex-mill or c2fo", "calc_c2fo_pct": "C2FO % is from 0 to 10",
                                        "calc_feature": "Show it to admins or everyone",
-                                       "calc_index_band": "The band rule is beyond or whole"}[k])
+                                       "calc_index_band": "The band rule is beyond or whole",
+                                       "calc_requote_days": "Re-quote after a whole number of days, from 1 to 3,650",
+                                       "calc_requote_band_pct": "The re-quote band is from 0.5% to 25%"}[k])
         clean[k] = x
     store.get().change_settings(clean, who=who)
     return settings_view()
@@ -1509,8 +1516,12 @@ def clear(payload, who=""):
     except Exception:
         pass
     import zipfile
+    from rules import quote_history
+    going = [r for r in _rows() if r.get("upload_id") in set(ids)]      # part F2.5: their quotes, kept in the history below
     at = _now()
     with store.get().tx(write=dc.LIST) as c:
+        # every quote cleared is kept in the quote history in this same transaction: if that fails, nothing is cleared
+        quote_history.keep_in(c, going, who)
         counts = dc.clear_counts(c, ids)
         tables, files = dc.clear_backup_tables(c, ids)
         buf = io.BytesIO()

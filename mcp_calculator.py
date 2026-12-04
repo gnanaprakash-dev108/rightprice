@@ -72,12 +72,16 @@ def register(ms):
         return _calc()[0].settings_view()
 
     @tool(mirrors="POST /api/calculator/settings", writes=True)
-    def change_calculator_settings(price_basis: str = "", c2fo_pct: float | None = None, shown_to: str = "", index_band: str = "") -> dict:
+    def change_calculator_settings(price_basis: str = "", c2fo_pct: float | None = None, shown_to: str = "", index_band: str = "",
+                                   requote_days: int | None = None, requote_band_pct: float | None = None) -> dict:
         """Change the Calculator's settings (an admin's): price_basis "ex-mill" or "c2fo", c2fo_pct (0 to 10), shown_to "admins" or
         "everyone", index_band "beyond" (an index clause moves the price by only the part of the move beyond its band, the
-        default) or "whole" (the whole move, iFactory's). THIS CHANGES EVERY GAP in Right cost, the tiles, the drafts and the Excel files for everyone (the basis), or who
+        default) or "whole" (the whole move, iFactory's), requote_days (a quote older than this is flagged Re-quote: 1 to 3,650,
+        90 by default) and requote_band_pct (a quote whose yarn rates or index moved beyond this band since its date is flagged
+        Re-quote: 0.5 to 25, 3 by default; part F2.5). THIS CHANGES EVERY GAP in Right cost, the tiles, the drafts and the Excel files for everyone (the basis), or who
         sees the new pages; the person must confirm. Recorded as "AI assistant"."""
-        vals = {k: v for k, v in (("calc_price_basis", price_basis or None), ("calc_c2fo_pct", c2fo_pct), ("calc_feature", shown_to or None), ("calc_index_band", index_band or None)) if v is not None}
+        vals = {k: v for k, v in (("calc_price_basis", price_basis or None), ("calc_c2fo_pct", c2fo_pct), ("calc_feature", shown_to or None), ("calc_index_band", index_band or None),
+                                                 ("calc_requote_days", requote_days), ("calc_requote_band_pct", requote_band_pct)) if v is not None}
         return dict(_calc()[0].settings_change({"values": vals}, who=ASSISTANT), recorded_as=ASSISTANT)
 
     @tool(mirrors="GET /api/desk")

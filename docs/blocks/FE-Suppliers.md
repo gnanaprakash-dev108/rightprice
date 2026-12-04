@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the meeting sheet link (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+A supplier's page has a "Meeting sheet" button (to `#meeting/<mill>`) while the Calculator's parts are shown. Checked:
+check_browser f25.
+
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 The Supplier list has a column "Gap against its own band": a bar about 0 with the mill's own band shaded (the metres-weighted range against should-cost of the purchases its gap is over), red above it and green otherwise, the same in words beside it; sortable by how far above the band; on a phone the bar is in the mill's card (`RP.kit.bandBar`). Checked: check_server part p2 (every mill's band against Right cost's own rows), check_browser section p2.

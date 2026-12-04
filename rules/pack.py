@@ -1,6 +1,6 @@
 """The negotiation pack: one printable page for a mill sheet, an upload, or the rows ticked, with the questions to ask."""
 import json
-from rules import common, fabric_list
+from rules import common, fabric_list, mills
 import mill_sheet
 
 
@@ -109,14 +109,9 @@ def pack(options: dict = None):
                "own_at_stake": None if own_gap is None or qty is None else round(own_gap * qty),
                "notes": r["notes"], "mill": r["mill"], "inputs": r["inputs"], "from_mill": r["from_mill"]}
         row["above_range_money"] = round(row["above_band"] * qty) if stance == "push" and qty else 0
-        # the same order twice, counted once (the newest row is kept: the list runs newest first):
-        # the same fabric code and quantity (a revised sheet sent again), or every column of the mill's
-        # sheet the same apart from the fabric code
-        keys = []
-        if qty and code != "(no code)":
-            keys.append(("code", code, qty))
-        if r["from_mill"]:
-            keys.append(("sheet", json.dumps({k: v for k, v in r["mill"].items() if k != "Fab Code"}, sort_keys=True, default=str)))
+        # the same order twice, counted once (the newest row is kept: the list runs newest first): the same mill's same
+        # code and quantity, or its sheet row the same but the code; never another mill's quote (mills.order_keys, as Right cost)
+        keys = mills.order_keys(mills.mill_key(r["supplier"] or ""), code, qty, r["mill"] if r["from_mill"] else None)
         row["duplicate_of"] = next((seen[k] for k in keys if k in seen), None)
         for k in keys:
             seen.setdefault(k, code)

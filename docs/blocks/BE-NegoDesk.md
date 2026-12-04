@@ -4,6 +4,61 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+The coordinator's cold review of PR 63 found nine problems; each is fixed with a check (checks/negotiate_checks.py).
+- **Wrong-mill writes**: a duplicate is the same mill's order typed twice (rightcost.py keys on the mill); the meeting
+  sheet's `_tracker_key` never falls back to another mill's row: with no row of the same mill it is refused in words
+  ("record it on the fabric's own page") and the sheet's box is off.
+- **Rival quotes** (`walkaway.rival_why`): only a sure, costed quote, not more than 30% below its own should-cost (`FLOOR`),
+  never a blend or route not sure, sets a walk-away. One older than calc_requote_days or flagged to re-quote never does:
+  the next sure rival or the top of the usual range does, and the stale ones that would have are named ("Left out, as
+  stale").
+- **Own index** (`quote_history.own_move`): every yarn of the mix needs a dated rate on or before both days; else no flag, and
+  a note "Can't tell whether its yarn rates moved: no rate for X on <day>".
+- **Speed**: a rival index by code and Items group built once a request, each list sorted, each ladder reading only up to its
+  first usable rival; the engine's costings kept across requests while Right cost's figures and the dated rates stay (re-quote
+  flags and club orders). Measured on a synthetic set (20,000 quotes, 10,000 codes, 40 mills, 400 groups): the desk load
+  (`/api/walkaway` 0.7 s and `/api/quotes/requote` 0.1 s with the flags kept; the flags cold 2.7 s, after a settings or index
+  change 0.3 s); club orders 8.5 s cold, 0.6 s after; the old scan of every row per fabric about 86 s.
+- **Meeting stamp**: a hash of the desk rows' stamps and the tracker's steps (ids, step ids, removed) of the sheet's keys, read
+  in the same transaction as the sheet's figures.
+- **Quote history**: the quotes from before it kept once at start (`backfill`, idempotent; a failure in the error log);
+  Clear keeps the history of the quotes it removes in its own transaction (`keep_in`), so a failed keep refuses the Clear.
+- **Club orders**: the same mill's order typed twice under two codes counts once (`club.same_order`).
+Checked: check_server (full), check_engine, check_browser's three shards.
+
+## Part F2.5, the walk-away price, meeting sheets, quote history, club orders (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+GP's brief of 4 Dec 2026, built as parts (`rules/negotiate_routes.py`, plugged in through `foundation/parts.py`: one line in
+server.py and one in mcp_server.py). Every figure leaves out the rows whose should-cost is not to be relied on, or whose
+blend or route is unsure; sure and unsure rupees are added apart.
+
+- **Walk-away** (`rules/walkaway.py`, `GET /api/walkaway`, tool `walkaway_prices`): three figures a fabric. Opening is the
+  brief's counter (`open_at`), aim the brief's "settle up to", walk-away the best other mill's latest quote of the same code
+  or Items group (the same footing: delivered, before GST, a metre), never below should-cost, naming the mill and the quote;
+  with no other mill, said so, and the top of the usual range. None is above the mill's own quote (aim held at the walk-away,
+  opening at the aim).
+- **Meeting sheet** (`rules/meeting.py`, `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`,
+  `POST /api/meeting/agreed`; tools `meeting_sheet_mills`, `meeting_sheet`, `meeting_agreed_prices`): a mill's fabrics in the
+  order of the rupees above the range; quote, should-cost, gap, the ladder, the asks (the saved break-up's lines above ours,
+  else our three biggest lines), a blank for the agreed price. The agreed prices typed back are saved in one transaction
+  (do:record_steps, `whatif.positive`, Rs 1 to 50,000, a date not ahead of today): the tracker's Agreed step (the mill's
+  quote as its first step when none is recorded), a line on the desk row whose step moves to Confirm; audited; a stale
+  sheet (the desk rows or the tracker changed since it was read) is refused with 409 and nothing changes. Marking a desk
+  row Agreed stays an admin's.
+- **Quote history** (`rules/quote_history.py`, `GET /api/quotes/history`, `GET /api/quotes/requote`; tools
+  `quote_history_of`, `quotes_to_requote`): every quote kept in quote_history when the desk syncs (a quote cleared from Right
+  cost keeps its figures); a mill's latest (by id) is flagged Re-quote when older than the setting calc_requote_days (90),
+  or when the yarn rates it rests on (RightPrice's own index) or a published index moved beyond the band since (the index
+  clause's band rule, calc_index_band; calc_requote_band_pct, 3%), each reason in words.
+- **Club orders** (`rules/club.py`, `GET /api/club`, tool `club_orders`): fabrics of one Items group from one mill, each
+  costed alone at its own metres' band and together at all their metres' band (the rate master's order size, or the
+  mill's rate card band when every fabric has one); the upcharge on conversion only. Shown only where some code saves.
+
+Checked: check_server's parts walkaway, meeting, quote_history and club (checks/negotiate_checks.py, exact figures on
+made-up sheets); check_browser's section f25.
+
 ## Part F2, GP's additions (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f2)
 
 The mill sheet's status, quality comment and merchandiser's comment go into a desk row's remarks (when the row is made, or

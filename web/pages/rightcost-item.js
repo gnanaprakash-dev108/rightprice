@@ -99,7 +99,10 @@ function renderDetail(main) {
       h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, ((state.alerts.kinds || {})[f.kind] || f.kind) + ": "), f.text))),
       !can("do:mark_seen") ? null : al.state === "live" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id]) }, "Mark seen (for everyone)") : al.state === "seen" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id], true) }, "Bring the alert back") : null) : null;
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
-    content = [flagged, brief, quotesCard(r), typeof calcBreakup === "function" ? calcBreakup(r) : null, slot];     // part P2: every mill's quote          // part F2 stage two: the mill's own cost break-up
+    content = [flagged, brief, typeof negoLadderCard === "function" ? negoLadderCard(r) : null,          // part F2.5: the counter ladder
+      quotesCard(r),                                                            // part P2: every mill's quote, side by side
+      typeof calcBreakup === "function" ? calcBreakup(r) : null, slot,          // part F2 stage two: the mill's own cost break-up
+      typeof negoHistoryCard === "function" ? negoHistoryCard(r) : null];       // part F2.5: every quote of the code, every mill, over time
   } else {
     // this browser's own record of a status or remarks change, only from before they were kept on the server (each later
     // change is in the server's record, and is marked so in the browser's log, so it is never shown twice)
@@ -177,7 +180,7 @@ function quotesCard(r) {
     fill(box, h("h3", {}, "Every mill's quote"),
       h("p", { class: "clsub" }, `${qs.length} ${qs.length === 1 ? "quote" : "quotes"} from ${d.mills} ${d.mills === 1 ? "mill" : "mills"}. ` + d.how),
       h("div", { class: "qgrid" }, qs.map(q => h("article", { class: "qcard" + (q.lowest ? " low" : "") + (q.this ? " this" : "") + (q.sure ? "" : " unsure") },
-        h("div", { class: "qtop" }, h("b", {}, q.mill), q.lowest ? h("span", { class: "p2tag ok" }, "Lowest") : null, q.this ? h("span", { class: "p2tag" }, "This quote") : null, !q.sure && !q.not_reliable ? h("span", { class: "p2tag warn" }, "Tool unsure") : null),
+        h("div", { class: "qtop" }, h("b", {}, q.mill), q.lowest ? h("span", { class: "p2tag ok" }, "Lowest") : null, q.this ? h("span", { class: "p2tag" }, "This quote") : null, !q.sure && !q.not_reliable ? h("span", { class: "p2tag warn" }, "Tool unsure") : q.stale ? h("span", { class: "p2tag warn" }, "Stale") : null),
         h("div", { class: "qcode" }, `${q.code}${q.same_code ? "" : " (same Items group)"}${q.added ? " · added " + dayOf(q.added) : ""}`),
         h("dl", { class: "qfig" },
           h("dt", {}, q.price_label || "Quote, delivered, without GST"), h("dd", { class: "big" }, q.price === null || q.price === undefined ? "No price" : "Rs " + n2(q.price)),

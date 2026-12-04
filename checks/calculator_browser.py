@@ -13,6 +13,7 @@ def section(ns):
     page = tab("dark")
     open_at(page, "rightcost", None)
     page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
+    page.wait_for_selector(".calc-tiles .stile", timeout=60000)      # the tiles come with /api/calculator, which can answer after the button is drawn
     tiles = page.locator(".calc-tiles .stile").count()
     page.click(".calc-acts button:has-text('Upload quotes')")
     page.wait_for_selector(".calc-dlg .dialog")

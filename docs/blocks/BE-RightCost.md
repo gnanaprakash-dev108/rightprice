@@ -4,6 +4,21 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, one rule for repeats and for which quotes count (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+The coordinator, before merging PR 63: the negotiation pack decided a repeat without the mill, so it dropped mill B's quote
+when two mills quoted one code and quantity. Right cost and the pack now share `mills.order_keys` (the mill, the code and
+metres; or the mill and the sheet's row). "Every mill's quote" (`fabric_detail.quotes`) marks Lowest and "above the lowest"
+only on a quote that counts for the walk-away (`walkaway.rival_test`, shared, not copied: sure, costed, not more than 30%
+below its should-cost, recent); any other says "Not compared: stale: ..." or "Not compared: unsure: ...". New field
+`counts`; `sure` stays the tool's sureness. Checked: check_server meeting (the pack) and p2 (a made-up stale quote).
+
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+A quote is a duplicate (`duplicate_of`) only of the same mill's order: the key is the mill, the code and the metres (or
+the mill and the sheet's choices). Two mills quoting one code at the same metres are two quotes, each in the sums; the mill
+key is worked out before the duplicates. Checked: check_server (full).
+
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Every mill's quote: "above the lowest" for a quote the tool is sure of only (an unsure Rs 195 against a sure Rs 199 was "Rs −4.00 above"); an unsure one says why it is not set against it (`not_compared`). The quote as the mill wrote it has its unit and terms (`written_words`: "Rs 410 a kg, GST of 5% included, freight included"). The quote's label and how follow the price basis used: ex-mill + freight ("delivered") or C2FO + freight ("payment terms"). Download Excel's Cost lines cost again at most 200 fabrics within 2 s of costing (1,000 took 6 to 10 s), Notes saying how many they cover. The note no longer claims an upload template column for the spec GSM (there is none, by decision). Checked: check_server part p2 (made-up rows for the quotes; the budget at 0 s; every purchase downloaded under 15 s; the template's columns).

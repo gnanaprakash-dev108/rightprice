@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, quote_history (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+`db/060_quote_history.sql` (additive): quote_history, one row per quote ever in Right cost (quote_id unique; the code,
+mill, Items group, quoted on, price as typed, metres, upload, and the figures it was made on as JSON; who and when). Its SQL
+in `data_quote_history.py`. Checked: check_server quote_history, move, layer.
+
 ## Part F2, GP's additions (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f2)
 
 `db/021_mill_sheets.sql` (additive and idempotent: ADD COLUMN IF NOT EXISTS, CREATE TABLE IF NOT EXISTS; the previous code runs
