@@ -118,6 +118,7 @@ def run(c, check, server):
           and all(r["bought"] for r in lib["results"]), f"{lib.get('total')} {codes[:4]} bought {bought.get('total')}")
     # whether a code is bought is asked afresh (never kept): a code's lines moved to another code, or removed by a newer
     # file, show in the Bought filter at once; put back, at once again (the second cold review of F3-A)
+    import data_purchases as dp
     from rules import fab_groups
     st = fab_groups.need_db()
     in_bought = lambda code: code in {r["code"] for r in c.get("/api/fab-library/search", params={"limit": 500, "bought": "yes", "sort": "code"}).json()["results"]}
@@ -130,18 +131,18 @@ def run(c, check, server):
         upload = cur.one("SELECT max(id) FROM upload")[0]
     before = [in_bought(a_code), in_bought(b_row[0]) if b_row else None]
     try:
-        with st.tx() as cur:
+        with st.tx(write=dp.KIND) as cur:          # the purchases' writer lock and version, as any change of them
             cur.run(f"UPDATE purchase_line SET removed_upload_id = %s WHERE id IN ({','.join(['%s'] * len(live))})", [upload] + live)
         removed = in_bought(a_code)
         moved = None
-        with st.tx() as cur:
+        with st.tx(write=dp.KIND) as cur:          # the purchases' writer lock and version, as any change of them
             cur.run(f"UPDATE purchase_line SET removed_upload_id = NULL WHERE id IN ({','.join(['%s'] * len(live))})", live)
             if b_row:
                 cur.run(f"UPDATE purchase_line SET fabric_id = %s WHERE id IN ({','.join(['%s'] * len(live))})", [b_row[1]] + live)
         if b_row:
             moved = [in_bought(a_code), in_bought(b_row[0])]
     finally:
-        with st.tx() as cur:
+        with st.tx(write=dp.KIND) as cur:          # the purchases' writer lock and version, as any change of them
             cur.run(f"UPDATE purchase_line SET fabric_id = %s, removed_upload_id = NULL WHERE id IN ({','.join(['%s'] * len(live))})", [a_fid] + live)
     after = in_bought(a_code)
     check(f"{k} the Fab library's Bought filter follows the purchase lines at once: a code's lines removed by a newer file, it is not bought; "

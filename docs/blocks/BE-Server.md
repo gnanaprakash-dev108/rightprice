@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+The downloads' folder is made for this user only (0700) and used only when it is a real folder of this user's (not a link), else a private folder of the process's own; each file is written through the descriptor mkstemp gives, never opened again by name. Checked: check_server part f3.
+
 ## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 Downloads are streamed from their file and the file removed as the sending ends (no Range honoured: a bad Range header can no longer leave a file behind); they are written in their own folder (`rightprice-downloads` in the temp folder) and any left over an hour (a send that never finished) is removed by the next download. The formula guard's minus: left as it is only for a plain number, or a number and % then words with no operator (+ - * / ^ & = @ ( | ! tab CR); "-1 -2", "-1 *A1", "-5 / 2" get the '. Checked: check_server part f3.

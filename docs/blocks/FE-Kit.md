@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+RP.grid: one input of the reader's (a wheel, a swipe, a key) asks for one page at most: a page needs an input made after the one that asked for the last (on a phone a single scroll ran on and asked for every page); a wheel, swipe or key towards the end with the end already in view asks too. A further page that fails keeps the rows shown and says so where the next page goes, with Try again for that page only. Checked: check_browser section f3 (one scroll: [2 requests, 200 rows] on a computer and an iPhone 13; the third page failing once, then Try again).
+
 ## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 RP.grid: only the reader's own scroll (a wheel, a touch, a key or a pointer just before it) can ask for the next page, never a scroll the page makes (a redraw putting the scroll back), each at most one page; once a page has come the end is looked at again (still in view after their scroll: the next). A page added under the rows counts as drawn, so the page drawing itself around the table no longer draws it again. `g.refresh()` asks for the rows shown in one request (up to 500). Checked: check_browser section f3 (the first row's element survives the next page; a scroll made by the page asks nothing).

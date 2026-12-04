@@ -306,6 +306,37 @@ def next_page(page, app, look, phone, check):
           "itself, no more",
           total > 300 and first == [1, 100] and second == [2, 200] and kept and third == 2,
           f"first {first}, after the scroll {second}, the first row kept {kept}, after the page's own scroll {third} requests, of {total}")
+    # the next page failing (once): the rows shown stay, the error and Try again where the next page goes; Try again
+    # asks for that page only
+    failed = {"n": 0}
+
+    def fail_once(route):
+        if failed["n"] == 0 and "offset=200" in route.request.url:
+            failed["n"] += 1
+            return route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "Made-up failure (F3 check)"}))
+        return route.continue_()
+    page.route("**/api/purchases/lines?*", fail_once)
+    if not phone:
+        page.hover(".rpg[data-grid='purchase-lines'] .rpg-scroll")
+    page.mouse.wheel(0, 200000)
+    try:
+        page.wait_for_selector(".rpg[data-grid='purchase-lines'] .rpg-moreerr button", timeout=30000)
+    except Exception:  # noqa: BLE001 - said by the check
+        pass
+    after_fail = [page.locator(rows_at).count(), page.locator(".rpg[data-grid='purchase-lines'] .rpg-moreerr").count(), failed["n"]]
+    before_retry = len(lines())
+    if after_fail[1]:
+        page.click(".rpg[data-grid='purchase-lines'] .rpg-moreerr button")
+        try:
+            page.wait_for_function("n => document.querySelectorAll(n).length >= 300", arg=rows_at, timeout=30000)
+        except Exception:  # noqa: BLE001 - said by the check
+            pass
+    page.wait_for_timeout(1000)
+    retried = [page.locator(rows_at).count(), len(lines()) - before_retry, urllib.parse.urlsplit(lines()[-1]).query]
+    page.unroute("**/api/purchases/lines?*")
+    check(f"F3 Purchase lines ({look}): the next page failing keeps the 200 rows shown, says so with Try again where the next page goes, and "
+          "Try again asks for that page only (rows 201 to 300)",
+          after_fail == [200, 1, 1] and retried[0] == 300 and retried[1] == 1 and "offset=200" in retried[2], f"after the failure {after_fail}, retried {retried}")
 
 
 def one_group(page, app, look, phone, check):

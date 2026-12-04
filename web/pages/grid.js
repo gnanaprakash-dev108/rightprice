@@ -179,7 +179,7 @@
     // again in place (a list being worked out again: the rows and the scroll stay while it asks); else the first page
     async function load(more, fresh) {
       const my = ++g.seq;
-      g.loading = true; g.error = null;
+      g.loading = true; g.error = null; g.moreError = null;
       if (!more && !fresh) { g.rows = []; g.total = null; }
       if (more) { moreState(); g.painted = g.seq; } else if (!fresh) paint();
       try {
@@ -205,7 +205,10 @@
         if (more && appendRows(added)) { moreState(); g.painted = g.seq; } else paint();
       } catch (e) {
         if (my !== g.seq) return;
-        g.error = e.message || String(e); g.loading = false; paint();
+        g.loading = false;
+        // a further page that failed: the rows shown stay, the error and Try again are where the next page goes
+        if (more) { g.moreError = e.message || String(e); moreState(); g.painted = g.seq; }
+        else { g.error = e.message || String(e); paint(); }
       }
       if (o.onLoad) o.onLoad(g);
     }
@@ -344,14 +347,23 @@
     // touch, a key or a pointer just before it) counts, never one made by the page (a redraw putting the scroll back), and
     // each such scroll asks for one page at most: a page left alone, or a list that fits, never asks by itself (the cold
     // reviews of F3-A). Once a page has come, the end is looked at again: still in view after a scroll of theirs, the next.
-    let watch = null, armed = false, endIn = false, scroller, userAt = 0;          // scroller: undefined until the first watch
-    const touched = () => { userAt = Date.now(); };
-    for (const t of ["wheel", "touchmove", "keydown", "pointerdown"]) window.addEventListener(t, touched, { passive: true, capture: true });
-    const fire = () => { if (!armed || !endIn || g.loading) return; armed = false; g.more(); };
-    const scrolled = () => { if (Date.now() - userAt > 1500) return; armed = true; fire(); };
+    // one input of the reader's, one page at most: a page asked for needs an input made after the one that asked for the
+    // last (a phone's scroll still running on, or the page growing under it, asks for nothing more)
+    let watch = null, armed = false, endIn = false, scroller, userAt = 0, firedAt = 0;          // scroller: undefined until the first watch
+    // a wheel, a swipe or a key towards the end with the end already in view (no scroll left to make) asks too
+    const DOWN = new Set(["PageDown", "End", "ArrowDown", " "]);
+    const touched = e => {
+      userAt = Date.now();
+      if (endIn && (e.type === "wheel" ? e.deltaY > 0 : e.type === "touchmove" || (e.type === "keydown" && DOWN.has(e.key)))) { armed = true; setTimeout(fire, 0); }
+    };
+    for (const t of ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"]) window.addEventListener(t, touched, { passive: true, capture: true });
+    const fire = () => { if (!armed || !endIn || g.loading || g.moreError || userAt <= firedAt) return; armed = false; firedAt = Date.now(); g.more(); };
+    const scrolled = () => { if (Date.now() - userAt > 1500 || userAt <= firedAt) return; armed = true; fire(); };
     function moreButton() {
       const left = g.total === null ? 0 : g.total - g.rows.length;
       if (!(left > 0) || g.error) return null;
+      if (g.moreError) return h("div", { class: "more rpg-more rpg-moreerr", role: "alert" }, h("span", { class: "err" }, `The next ${words(Math.min(pageSize, left))} could not be loaded: ${g.moreError} `),
+        h("button", { type: "button", class: "btn line", onclick: () => g.more() }, "Try again"));
       return h("div", { class: "more rpg-more" }, h("button", { type: "button", class: "btn line", disabled: g.loading ? true : null, onclick: () => g.more() },
         g.loading ? "Loading…" : `Show the next ${words(Math.min(pageSize, left))} (${words(left)} more)`));
     }

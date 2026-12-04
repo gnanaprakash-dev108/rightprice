@@ -20,6 +20,7 @@ import datetime as dt
 import math
 import os
 import re
+import stat
 import tempfile
 import time
 
@@ -213,13 +214,38 @@ TEMP_PREFIX = "rp-dl-"
 TEMP_STALE = 3600
 
 
+def _dir():
+    """The downloads' folder: <temp>/rightprice-downloads, made for this user only (0700), used only when it is a real
+    folder (not a link) of this user's; else a fresh private folder of this process's own."""
+    global TEMP_DIR
+    shared = os.path.join(tempfile.gettempdir(), "rightprice-downloads")
+    if TEMP_DIR != shared:
+        if os.path.isdir(TEMP_DIR) and not os.path.islink(TEMP_DIR):
+            return TEMP_DIR
+        TEMP_DIR = shared
+    try:
+        os.mkdir(shared, 0o700)
+    except FileExistsError:
+        pass
+    try:
+        st = os.lstat(shared)
+        mine = not hasattr(os, "getuid") or st.st_uid == os.getuid()
+        if stat.S_ISDIR(st.st_mode) and mine:
+            if hasattr(os, "getuid") and st.st_mode & 0o077:
+                os.chmod(shared, 0o700)
+            return shared
+    except OSError:
+        pass
+    TEMP_DIR = tempfile.mkdtemp(prefix="rightprice-downloads-")
+    return TEMP_DIR
+
+
 def _temp(fmt):
-    """A new file for a download, in TEMP_DIR; the stale ones swept first."""
-    os.makedirs(TEMP_DIR, exist_ok=True)
+    """A new file for a download, in the downloads' folder, open for writing (the stale ones swept first): (file, path)."""
+    folder = _dir()
     sweep()
-    fd, path = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix="." + fmt, dir=TEMP_DIR)
-    os.close(fd)
-    return path
+    fd, path = tempfile.mkstemp(prefix=TEMP_PREFIX, suffix="." + fmt, dir=folder)
+    return fd, path
 
 
 def sweep(older=TEMP_STALE):
@@ -270,10 +296,10 @@ def write(heads, rows, fmt, name, sheet="Rows", most=MAX_ROWS):
     .xlsx, written to a file on disk row by row, the formula guard on every text cell; refused above `most` rows."""
     if hasattr(rows, "__len__") and len(rows) > most:
         raise _too_many(len(rows), most)
-    path = _temp(fmt)
+    fd, path = _temp(fmt)
     try:
         if fmt == "csv":
-            with open(path, "w", encoding="utf-8-sig", newline="") as f:
+            with os.fdopen(fd, "w", encoding="utf-8-sig", newline="") as f:          # the file mkstemp made, never opened again by name
                 w = csv.writer(f, lineterminator="\r\n")
                 w.writerow([safe_text(str(h)) for h in heads])
                 for i, r in enumerate(rows, start=1):
@@ -284,7 +310,8 @@ def write(heads, rows, fmt, name, sheet="Rows", most=MAX_ROWS):
         import xlsxwriter
         # written row by row to the file (constant memory: a million rows do not sit in memory); no text taken for a
         # formula, a link or a number
-        wb = xlsxwriter.Workbook(path, {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False})
+        out = os.fdopen(fd, "wb")
+        wb = xlsxwriter.Workbook(out, {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False})
         try:
             ws = wb.add_worksheet(re.sub(r"[\[\]:*?/\\]", " ", sheet)[:31] or "Rows")
             bold = wb.add_format({"bold": True})
@@ -301,7 +328,10 @@ def write(heads, rows, fmt, name, sheet="Rows", most=MAX_ROWS):
                     else:
                         ws.write_number(i, j, v)
         finally:
-            wb.close()          # closed whatever happened, so its file is let go (and removed below if refused)
+            try:
+                wb.close()          # closed whatever happened, so its file is let go (and removed below if refused)
+            finally:
+                out.close()
         return FileDownload(path, name + ".xlsx", FORMATS["xlsx"])
     except BaseException:
         if os.path.exists(path):

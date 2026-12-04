@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Part f3's Bought check changes and restores the purchase lines in the purchases' write transaction (`write=data_purchases.KIND`: its lock and version), the restore in `finally`. Section f3: the next page failing once keeps the rows, Try again asks for it only.
+
 ## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 Part f3: a Range header (bad, past the end, fine) leaves no download file behind and a stale one is swept; the Bought filter follows lines removed or moved at once; the narrower minus rule. Section f3: no full redraw on the next page; a scroll made by the page asks for nothing.
