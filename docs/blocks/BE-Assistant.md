@@ -11,6 +11,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 route. `GET /api/meeting/download` is not mirrored (a file: `meeting_sheet` gives the same rows). Checked: check_server's
 F2.5 parts and assistant.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Four tools from part P2 (`foundation.parts.tools`, one line each in mcp_server.py): `fabric_cost_lines`, `fabric_quotes_side_by_side`, `rate_versions` (read only) and `go_back_to_rate_version` (writes; the person confirms, then confirm="GO BACK"); `GET /api/costs/groups` is in NOT_MIRRORED (the same figures as fabric_cost_lines). Checked: the assistant part (pinned mirrors, read-only tools called, the writer seen writing).
+
 ## Blend yarn price tools (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 `mcp_blends.py`, registered from `mcp_server.py` with one line (`foundation.parts.tools(tool, ASSISTANT, "mcp_blends")`), so each tool goes

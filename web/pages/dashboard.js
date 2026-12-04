@@ -63,6 +63,7 @@
     const p = ins.fit, nodes = [...pageHead("Dashboard", "What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
       "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""))];          // stage 5: and beside Right cost's rates
     if (RP.homeMoney) nodes.push(RP.homeMoney.card(getJSON("/api/home/money")));        // part Home money: the money tiles and Negotiate first (home-money.js)
+    nodes.push(bandCard());         // part P2 (gap study row 9): the mills furthest above their own band
     // first: newly quoted fabrics that need a look before their price is accepted
     try {
       const box = h("div", { class: "card alerts", hidden: true });
@@ -183,6 +184,35 @@
     return nodes;
   });
 
+  /* part P2 (gap study row 9): the five mills paid furthest above their own band (each mill's average gap to should-cost
+     against the range of the fabrics bought from it, rules/supplier.py), as bars about 0; the Supplier list has every mill */
+  function bandCard() {
+    const list = h("div", { class: "bandmini" }, h("p", { class: "sub", style: "margin:0" }, "Working it out…"));
+    const box = h("div", { class: "card bandcard" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Mills against their own band"),
+      h("div", { class: "sub", style: "margin:2px 0 0" }, "Each mill's average gap to should-cost over the metres bought, against its own band: the range against should-cost of the fabrics bought from it. Red: above its band."))), list);
+    // asked again every 3 s while the verdicts are worked out, and only while Home is open: once the card has left the page
+    // (another page opened), it stops, as the alerts' timer does
+    const fillIt = async (tries = 0) => {
+      if (tries && !box.isConnected) return;
+      try {
+        const d = await getJSON("/api/suppliers");
+        if (tries && !box.isConnected) return;
+        if (!d.ready && tries < 60) { setTimeout(() => fillIt(tries + 1), 3000); return; }
+        const how = x => x.gap - x.band_hi;
+        const ok = d.suppliers.filter(x => x.gap !== null && x.gap !== undefined && x.band_hi !== null && x.band_hi !== undefined).sort((a, b) => how(b) - how(a));
+        const top = ok.slice(0, 5), span = Math.min(40, Math.max(5, ...top.flatMap(x => [x.gap, x.band_lo, x.band_hi]).map(Math.abs)));
+        const all = can("page:rightcost") ? h("a", { href: "#suppliers" }, "All mills") : null;
+        if (!top.length) { list.replaceChildren(h("p", { class: "sub", style: "margin:0" }, "No mill has costed purchases yet."), all || ""); return; }
+        list.replaceChildren(...top.map(x => h("div", { class: "bm-row" },
+          h("div", {}, can("page:rightcost") ? h("a", { href: "#supplier/" + encodeURIComponent(x.key) }, x.name) : h("b", {}, x.name),
+            h("div", { class: "bm-rs" }, x.bought_above_range ? `Rs ${fmt(x.bought_above_range, 0)} paid above range` : "Nothing paid above range on firm verdicts", x.gap_unsure ? "; tool unsure of most metres" : "")),
+          RP.kit.bandBar(x, span))), all ? h("p", { style: "margin:4px 0 0" }, all) : "");
+      } catch (e) { list.replaceChildren(h("p", { class: "sub", style: "margin:0" }, "Could not be read (" + e.message + ").")); }
+    };
+    fillIt();
+    return box;
+  }
+
   /* What to ask before a negotiation, from the buyer's chair. The answers quote the buyer's own figures. */
   function askCard(ins) {
     const p = ins.fit, ref = ins.reference, q = ins.card.quantity, col = n => q.columns.indexOf(n);
@@ -196,6 +226,7 @@
     // the firm rupees above the range by supplier, purchases only (rules/supplier.py), the unsure ones apart
     const firmSlot = h("span", { class: "firm-sup" }, "working them out\u2026");
     const fillFirm = async (tries = 0) => {
+      if (tries && !firmSlot.isConnected) return;         // Home left: no more asking (part P2's review)
       try {
         const d = await getJSON("/api/suppliers");
         if (!d.ready && tries < 60) {

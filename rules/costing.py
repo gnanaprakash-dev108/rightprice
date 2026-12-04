@@ -369,6 +369,8 @@ def cost(sel: dict):
                                                "text": "Today's rates: the rate master in use"}
     if res.get("fibres"):           # a blend (blends.py): each fibre on a confirmed rate or one not confirmed yet
         out["fibres"] = res["fibres"]
+    from rules import fabric_detail          # part P2 (gap study row 12): the spec sheet's GSM beside the worked-out one
+    out["gsm_check"] = fabric_detail.gsm_check(sel.get(fabric_detail.SPEC_GSM), res["gsm"])
     q = common._num_or_none(sel.get("Quoted price (Rs/m)"))
     if q is not None and q <= 0:
         out["warnings"].append(f"A quote of Rs {q:g} is not a price, so it is ignored: no negotiation brief is given.")

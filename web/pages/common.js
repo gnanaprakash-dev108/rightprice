@@ -288,7 +288,73 @@ window.RP = (function () {
     const card = h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, title), h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, opts.extra, editBtn)), box);
     return view().then(() => card);
   }
+  /* part P2 (gap study row 9): a mill's average gap against its own band, as a bar about 0: the band (the range against
+     should-cost of the same fabrics its gap is over, weighted as the gap is, rules/supplier.py _bought_line) shaded, the bar red when the gap is
+     above the band and green otherwise, and the same in words beside it. span: the per cent either side the bars of one list
+     share, so they compare. x: {gap, band_lo, band_hi, against}. */
+  function bandBar(x, span) {
+    if (x.gap === null || x.gap === undefined) return h("span", { class: "bandbar-none" }, "not costed");
+    const s = Math.max(span || 0, Math.abs(x.gap), Math.abs(x.band_lo || 0), Math.abs(x.band_hi || 0), 5);
+    const at = v => 50 + Math.max(-50, Math.min(50, v / s * 50));
+    const sign = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + "%";
+    const where = x.against === "above" ? "above its band" : x.against === "below" ? "below its band" : x.against === "inside" ? "inside its band" : x.band_note ? "band still being worked out" : "no band yet";
+    const band = x.band_lo === null || x.band_lo === undefined ? "" : ` (${sign(x.band_lo)} to ${sign(x.band_hi)})`;
+    const words_ = `${sign(x.gap)}: ${where}${band}`;
+    const lo = Math.min(0, x.gap), hi = Math.max(0, x.gap);
+    return h("span", { class: "bandbar " + (x.against || "none"), title: x.band_note || "Average gap to should-cost against this mill's own band: the range against should-cost of the same fabrics, weighted as the gap is (by the rupees of their should-cost)" },
+      h("span", { class: "bb-track", role: "img", "aria-label": words_ },
+        x.band_lo === null || x.band_lo === undefined ? null : h("span", { class: "bb-band", style: `left:${at(x.band_lo)}%;width:${Math.max(0.5, at(x.band_hi) - at(x.band_lo))}%` }),
+        h("span", { class: "bb-zero" }),
+        h("span", { class: "bb-bar", style: `left:${at(lo)}%;width:${Math.max(0.8, at(hi) - at(lo))}%` })),
+      h("span", { class: "bb-words" }, words_));
+  }
+
   // a page of rate tables, one shown at a time, chosen by the chips above it (Rate tables, Mill rate card, Settings)
+  /* part P2 (gap study row 13): who saved the rates in use and when, under the page's title; for an admin (with user roles on)
+     the versions before it, each with "Go back to this version", asked in the one confirm box and kept in the change record
+     (rules/rate_versions.py). reopen: draws the table shown again once the rates have changed. */
+  async function savedLine(el, reopen) {
+    let d;
+    try { d = await getJSON("/api/rates/versions?limit=10"); } catch (e) { fill(el, h("p", { class: "sub" }, "Who last saved the rates could not be read: " + e.message)); return; }
+    if (!d.in_use) { fill(el); return; }
+    const said = v => String(v.reason || "").replace(/^Table edited: (\w+)$/, (_, s) => "Table edited: " + ((state.meta && state.meta.tables && state.meta.tables[s]) || s.replace(/_/g, " ")));
+    const u = d.in_use;
+    const goBack = async v => {
+      const yes = await window.confirmBox("Go back to this version?", `The rates saved ${v.saved_words} ${v.by_words} (${said(v)}) become the rates in use again, as a new version. `
+        + `The rates in use now (saved ${u.saved_words} ${u.by_words}) are kept, so you can come back to them the same way. Every should-cost is worked out again on them, for everyone.`, "Go back to this version", { danger: true });
+      if (!yes) return;
+      try {
+        const r = await (await postJSON("/api/rates/restore", { version_id: v.id, in_use_id: u.id })).json();
+        state.meta = await getJSON("/api/meta"); state.dash = null; toast(r.words);
+        await reopen(); savedLine(el, reopen);
+      } catch (e) { toast(e.message, false); savedLine(el, reopen); }
+    };
+    fill(el, h("p", { class: "sub savedby" }, `Last saved ${u.saved_words} ${u.by_words}`, u.reason ? h("span", { class: "muted" }, ` · ${said(u)}`) : null),
+      d.can_go_back && d.earlier.length ? h("details", { class: "howfold versions" }, h("summary", {}, "Earlier versions of the rates (an admin's)"),
+        h("p", { class: "sub" }, d.note),
+        h("ul", { class: "verlist" }, d.earlier.map(v => h("li", { "data-version": String(v.id) }, h("span", {}, h("b", {}, v.saved_words), ` ${v.by_words}`, h("span", { class: "muted" }, ` · ${said(v)}`),
+          v.same_as_in_use ? h("span", { class: "tag ok" }, "the same as the rates in use") : null),
+          v.same_as_in_use ? null : h("button", { class: "btn", type: "button", onclick: () => goBack(v) }, "Go back to this version")))),
+        d.more ? h("p", { class: "sub" }, "Older versions are kept too: the AI assistant can list them all.") : null) : null);
+  }
+
+  /* part P2 (gap study row 14): what each allowance is worked on, in a line each, under its table (engine.py) */
+  const HINTS = {
+    Class_Defaults: [["Warp crimp", "On the warp yarn's weight: × (1 + crimp)."], ["Warp wastage", "On the warp yarn's weight after crimp: × (1 + wastage)."],
+      ["Weft crimp (old method only)", "Used only when the Weft method (Calculation settings) is Old."], ["Weft wastage", "On the weft yarn's weight, on the reed space: × (1 + wastage)."],
+      ["Process wastage", "On the cost after shrinkage (yarn, dyeing, sizing, weaving and finishing, divided by 1 − shrinkage)."],
+      ["Overhead", "On the same cost after shrinkage, beside process wastage (not on top of it)."],
+      ["Margin", "On the cost after shrinkage, process wastage and overhead."]],
+    Settings: [["Finishing shrinkage", "The cost is divided by (1 − shrinkage): 4% adds about 4.2% to it."], ["Reed space factor", "Reed space = finished width × this, where the reed space is left blank."],
+      ["Yarn weight constant K", "Kilos of yarn for one end a metre long at count 1: the warp's weight is this × ends an inch × width in inches ÷ count."]],
+    Order_Slab: [["Overhead add (points)", "Added to the overhead on the conversion lines only (dyeing, sizing, weaving, finishing), never on the yarn."]],
+    Mill_Tier: [["Overhead add (points)", "Added to the overhead per cent of the mill's tier."], ["Margin add (points)", "Added to the margin per cent of the mill's tier."]],
+  };
+  function allowanceHints(sheet, t) {
+    const hs = (HINTS[sheet] || []).filter(([name]) => t.columns.includes(name) || (sheet === "Settings" && t.rows.some(r => r[0] === name)));
+    return hs.length ? h("dl", { class: "hints", "aria-label": "What each figure is worked on" }, hs.map(([name, line]) => [h("dt", {}, name), h("dd", {}, line)])) : null;
+  }
+
   function tabbed(title, sub, sheets, first) {
     return async (want) => {
       const box = h("div");
@@ -305,16 +371,19 @@ window.RP = (function () {
           const own = sheet === "Settings" && k >= 0 ? t.rows.filter(r => SWITCHES.includes(r[k])) : [];
           const shown = own.length ? Object.assign({}, t, { rows: t.rows.filter(r => !own.includes(r)) }) : t;
           fill(box, dataTable(shown, { filter: shown.rows.length > 12, label: t.label }),
+            allowanceHints(sheet, t),
             own.length && allowed("do:edit_rates") ? h("details", { class: "howfold" }, h("summary", {}, "Details for an admin"),
               h("p", {}, "Switches the app keeps for itself in this table (not settings of the costing):"), dataTable(Object.assign({}, t, { rows: own }), { label: "Switches the app keeps" })) : null);
         }
         catch (e) { fill(box, h("div", { class: "notice err" }, e.message)); }
       };
       let current;
-      const editBtn = h("button", { class: "btn", type: "button", onclick: async () => { editBtn.hidden = true; const sheet = current; fill(box, editTable(await getJSON("/api/table/" + sheet), sheet, () => open(sheet))); } }, "Edit this table");
+      const saved = h("div", { class: "ratesaved", "aria-live": "polite" });
+      const editBtn = h("button", { class: "btn", type: "button", onclick: async () => { editBtn.hidden = true; const sheet = current; fill(box, editTable(await getJSON("/api/table/" + sheet), sheet, async () => { await open(sheet); savedLine(saved, () => open(current)); })); } }, "Edit this table");
       for (const s of sheets) chips.append(h("button", { class: "chip", role: "tab", "data-sheet": s, onclick: () => open(s) }, state.meta.tables[s]));
       await open(sheets.includes(want) ? want : first || sheets[0]);
-      return [...pageHead(title, sub),
+      savedLine(saved, () => open(current));
+      return [...pageHead(title, sub), saved,
         h("div", { class: "card" }, h("div", { class: "card-head" }, chips, editBtn), box,
           h("div", { class: "notice info" }, "Basis shows where each number came from. ", h("span", { class: "tag warn" }, "⚠ Placeholder"), " marks a starting guess with no data behind it; the cost view warns whenever one is used."))];
     };
@@ -353,5 +422,5 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR } };
+      cellText, basisTag, dataTable, editTable, tableCard, tabbed, GROUP_COLOR, bandBar } };
 })();

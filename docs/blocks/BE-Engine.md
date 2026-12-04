@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+`rules/costing.py` `cost` answers `gsm_check` (the spec sheet's GSM, "GSM on the spec sheet", beside the worked-out one; a warning past 5% either way; NaN, infinity, zero and below refused). Nothing in the costing changed. Checked: check_server part p2.
+
 ## Blends: the cold review of PR 59 (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends)
 
 - Ply metric counts read either way round ('48/2 Nm', '60/2 NM', '100/4 Nm': two-, two- and four-ply), not as Nm 2 or 4.

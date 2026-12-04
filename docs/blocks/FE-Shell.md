@@ -9,6 +9,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 `web/access.js` (PAGE_NEEDS: `meeting` and `club` need page:rightcost) and `web/pages/blocks.js` (both drawn by
 FE-NegoDesk); rightcost.html loads rightcost-nego.js and nego.css. Checked: check_browser smoke, blocks.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+One confirm box for every action that removes, clears or changes for everyone: `confirmBox(title, body, yes, {danger})` in web/shell-base.js, a promise of true or false; Cancel has the focus (Enter does not confirm by accident), Escape and a tap beside it cancel; the action's button red when it removes; 44 px on a phone. A skip link, "Skip to the page", is the first thing Tab reaches; it puts the keyboard on the page (`#main`) and leaves the address alone. The cost-group columns' definitions (FE-RightCost-List). Checked: check_browser section p2.
+
 ## Blocks step 3: clean-ups (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks3; GP approved)
 
 GP: delete the eight setup lists the costing never read (Rating scale types, Rating scales, Cost sheet

@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+The mills' band card (and the firm rupees by supplier in What to ask) stop asking for /api/suppliers once Home is left (they asked every 3 s for up to 3 minutes). Checked: check_browser section p2 (the suppliers' answer held "not ready": asked again on Home, nothing after another page opened).
+
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Home has a card "Mills against their own band": the five mills furthest above their own band as bars (`RP.kit.bandBar`), each with the rupees paid above range, and All mills (the Supplier list). The side panel is as it was. Checked: check_browser section p2.
+
 ## Part Home money (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-home; GP's decision of 3 Dec 2026)
 
 `web/pages/home-money.js` and `.css`: the first card on Home, "Money at stake": four tiles (Above the range, firm; Codes

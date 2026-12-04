@@ -432,6 +432,7 @@ def costs_download(payload: dict = None):
             ("excess", "Above should-cost Rs (gap x metres; minus = below)"), ("band", "Verdict: against the range against should-cost"),
             ("placeholders", "Placeholder rates used"), ("trust_label", "Is the tool sure"), ("rates_of", "Rates of"), ("status", "Status"), ("remarks", "Remarks")]
     df = pd.DataFrame([{h: r.get(k) for k, h in cols} for r in pick], columns=[h for _, h in cols])
-    buf = io.BytesIO()
-    df.to_excel(buf, index=False)
-    return common.Download(buf.getvalue(), "RightCost.xlsx")
+    # part P2 (gap study row 11): beside the rows, each fabric's cost lines and the rate card they used, written by part F2's
+    # writer that takes no text for a formula (rules/calculator.py excel_bytes)
+    from rules import calculator, fabric_detail
+    return common.Download(calculator.excel_bytes({"Right cost": df, **fabric_detail.workbook_sheets(pick)}), "RightCost.xlsx")

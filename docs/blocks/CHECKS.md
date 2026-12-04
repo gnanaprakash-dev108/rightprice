@@ -17,6 +17,14 @@ check_server.py's parts walkaway, meeting, quote_history and club (checks/negoti
 exact expected figures) and the assistant's tools; check_browser.py's section f25 (checks/negotiate_browser.py), dealt
 last (DEALT_LAST) like home_money.
 
+## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Part p2's checks for the review of 3394deb: a version older than the code gone back to (no read saves a version after), the same rates refused, quotes side by side on made-up rows (unsure not compared, unit and terms, basis labels), the band weighted as the gap, the Cost lines' budget, the template's columns; check_browser: the quote card's words, Home's polling stopping, the rates' words, Mill cost sheets' confirm box.
+
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+check_server.py part "p2" (needs stage2; `checks/p2_checks.py`) and its assistant part's P2 tools; check_browser.py section "p2" (`checks/p2_browser.py`), in DEALT_LAST so no other section moves shard.
+
 ## Blends (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 `checks/check_blends.py`: check_server's new part `blends` (needs `stage2`; the made-up PV fabric) and the assistant's blend

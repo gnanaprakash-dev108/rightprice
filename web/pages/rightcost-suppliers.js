@@ -29,6 +29,8 @@ const SUP_COLS = [
   { id: "paid", label: () => "Paid Rs/m, on those metres", sort: "Paid Rs/m", n: true, show: x => x.paid === null ? "" : n2(x.paid) },
   { id: "should", label: () => "Should-cost Rs/m, same metres", sort: "Should-cost Rs/m", n: true, show: x => x.should === null ? h("span", { class: "muted" }, "not costed") : n2(x.should) },
   { id: "gap", label: () => "Average gap %", n: true, show: x => x.gap === null ? h("span", { class: "muted" }, "not costed") : x.gap_unsure ? h("span", { class: "nw", title: "The tool is unsure of most of these metres' verdicts: not a figure to push on" }, pc(x.gap), " ", h("span", { class: "tag warn" }, "tool unsure")) : pc(x.gap) },
+  // part P2 (gap study row 9): the gap against the mill's own band, as a bar about 0 (web/pages/common.js bandBar)
+  { id: "band", label: () => "Gap against its own band", sort: "Gap against its own band", show: (x, span) => RP.kit.bandBar(x, span) },
   { id: "metres_uncosted", label: () => "Not costed: metres, paid Rs/m", n: true, show: x => x.metres_uncosted ? h("span", { class: "nw" }, `${n0(x.metres_uncosted)} m · ${n2(x.paid_uncosted)}`) : "0" },
   { id: "bought_above_range", label: () => "Rs paid above range (Push, firm)", n: true, show: x => n0(x.bought_above_range) },
   { id: "bought_push", label: () => "Push, firm", sort: "Push, firm (fabrics)", n: true, show: x => n0(x.bought_push) },
@@ -58,13 +60,16 @@ function renderSuppliers(main) {
   if (!supList.data) return fill(main, h("div", { class: "rp-purch" }, head, RP.kit.skeleton("page")));
   const d = supList.data, list = d.suppliers.filter(x => x.bought || x.quoted).slice();
   const { field, dir } = state.supSort, sgn = dir === "asc" ? 1 : -1, f = field === "s" || field === "n" ? (field === "s" ? "name" : "bought") : field;
-  list.sort((a, b) => { const x = a[f], y = b[f]; if (x === null || x === undefined) return 1; if (y === null || y === undefined) return -1; return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * sgn || b.bought - a.bought; });
+  const sortKey = o => f === "band" ? (o.gap === null || o.gap === undefined || o.band_hi === null || o.band_hi === undefined ? null : o.gap - o.band_hi) : o[f];      // part P2: how far above its band
+  list.sort((a, b) => { const x = sortKey(a), y = sortKey(b); if (x === null || x === undefined) return 1; if (y === null || y === undefined) return -1; return (typeof x === "string" ? x.localeCompare(y, "en", { numeric: true }) : x - y) * sgn || b.bought - a.bought; });
   const millLink = x => h("button", { type: "button", class: "code", onclick: () => { location.hash = "#supplier/" + encodeURIComponent(x.key); } }, millName(x.name));
   const zNote = x => x.zloi ? h("div", { class: "muted znote" }, `+ ${n0(x.zloi)} bought only on letters of intent, not counted`) : null;
   const sortBy = id => { if (!id) return; state.supSort = { field: id, dir: state.supSort.field === id ? (state.supSort.dir === "asc" ? "desc" : "asc") : id === "name" ? "asc" : "desc" }; render(); };
   const fig = (label, v) => h("div", {}, h("div", { class: "muted", style: "font-size:12px" }, label), h("b", {}, v));
   // a column empty for every mill (no quote in the fabric list) is left out, so the table fits a 1280 screen (recheck 2)
   const cols_ = SUP_COLS.filter(c => !["quoted", "returned", "metres_uncosted"].includes(c.id) || list.some(x => x[c.id]));
+  // part P2: the bars of the list share one scale (the largest gap or band edge, at most 40%), so they compare
+  const span = Math.min(40, Math.max(5, ...list.flatMap(x => [x.gap, x.band_lo, x.band_hi]).filter(v => v !== null && v !== undefined).map(Math.abs)));
   let shown;
   if (!list.length) shown = h("div", { class: "empty" }, "No fabric bought (with a price paid) or quoted yet");
   else if (phone()) {
@@ -72,6 +77,7 @@ function renderSuppliers(main) {
       h("div", { class: "ctop" }, millLink(x)), zNote(x),
       h("div", { class: "fig" }, h("span", { class: "nw" }, `${n0(x.bought)} ${x.bought === 1 ? "fabric" : "fabrics"}`), " · ", h("span", { class: "nw" }, `${n0(x.metres_all ?? x.metres)} m`)),
       h("div", { class: "figs" }, fig("Paid Rs/m", n2(x.paid)), fig("Should-cost", n2(x.should)), fig("Average gap %", x.gap === null ? "" : pc(x.gap))),
+      x.gap === null ? null : h("div", { class: "fig" }, RP.kit.bandBar(x, span)),
       h("div", { class: "fig" }, h("span", { class: "nw" }, h("b", {}, `Push, firm ${n0(x.bought_push)}`)), x.bought_above_range ? [" · ", h("span", { class: "nw" }, `Rs ${n0(x.bought_above_range)} above range`)] : null),
       x.bought_push_unsure ? h("div", { class: "fig" }, h("span", { class: "nw" }, `Push, tool unsure ${n0(x.bought_push_unsure)}`), " · ", h("span", { class: "nw" }, `Rs ${n0(x.bought_above_range_unsure)} apart`)) : null,
       h("div", { class: "fig" }, h("span", { class: "nw" }, `Ask break-up, above range ${n0(x.bought_high)}`), " · ", h("span", { class: "nw" }, `Ask break-up ${n0(x.bought_unsure)}`)),
@@ -82,7 +88,7 @@ function renderSuppliers(main) {
       return h("th", { class: (c.n ? "n" : "") + (c.id === "name" ? " name" : ""), scope: "col", "aria-sort": on ? (state.supSort.dir === "asc" ? "ascending" : "descending") : null, onclick: () => sortBy(c.id) },
         c.label(), on ? h("span", { class: "sorted" }, state.supSort.dir === "asc" ? "▲" : "▼") : null);
     }))),
-      h("tbody", {}, list.map(x => h("tr", {}, cols_.map(c => c.id === "name" ? h("td", { class: "name" }, millLink(x), zNote(x)) : h("td", { class: "n" }, c.show(x))))))));
+      h("tbody", {}, list.map(x => h("tr", {}, cols_.map(c => c.id === "name" ? h("td", { class: "name" }, millLink(x), zNote(x)) : h("td", { class: c.id === "band" ? "bandcell" : "n" }, c.show(x, span))))))));
   }
   const zOnly = d.zloi_only || [];
   fill(main, h("div", { class: "rp-purch suppage" }, head,

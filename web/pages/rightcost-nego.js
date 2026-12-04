@@ -35,7 +35,7 @@ function negoLadder(r) {
   calcJSON("/api/walkaway?key=" + encodeURIComponent(keyOf(r))).then(v => {
     const x = v.rows[0];
     fill(box, h("h3", {}, "Counter ladder"), x.none ? h("p", { class: "muted" }, `No ladder: ${x.none}.`) : [negoLadderFigs(x), h("p", { class: "ng-words" }, x.words),
-      h("p", { class: "muted" }, "Rs a metre, delivered, before GST, as the quote. " + (x.sure ? "" : "The tool is unsure of this fabric's verdict: its rupees are kept apart from the sure ones."))]);
+      h("p", { class: "muted" }, "Rs a metre, delivered, before GST, as the quote. Every mill's quote, below, shows them all; the walk-away rests only on a sure, recent one. " + (x.sure ? "" : "The tool is unsure of this fabric's verdict: its rupees are kept apart from the sure ones."))]);
   }).catch(e => fill(box, h("h3", {}, "Counter ladder"), h("p", { class: "muted" }, e.message)));
   return box;
 }

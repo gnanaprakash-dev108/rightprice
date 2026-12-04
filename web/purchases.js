@@ -523,11 +523,8 @@
       d.merged.length ? h("section", { class: "sec" }, h("h3", {}, "Merged so far"), table(["Fab group", "Construction", "Counts in", "When", "By", ""], d.merged.map(m => [m.code, wide(m.name), groupLink(m.into), day(m.merged_at), m.merged_by || "",
         may("do:merge_groups") ? h("button", { type: "button", class: "btn line", onclick: () => undo(m.code) }, "Undo") : ""]), [])) : null);
   }
-  function confirmBox(title, body, yes) {
-    return new Promise(done => {
-      const s = dialog(title, h("div", { class: "rp-purch" }, body), [h("button", { type: "button", class: "btn", onclick: () => { s.remove(); done(false); } }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: () => { s.remove(); done(true); } }, yes)]);
-    });
-  }
+  // part P2: the shell's one confirm box (web/shell-base.js), its words in this file's styles
+  const confirmBox = (title, body, yes, opts) => window.confirmBox(title, body, yes, Object.assign({ wrap: "rp-purch" }, opts || {}));
   // stage 2's pages draw inside a wrapper of their own, so this file's styles (.note, .err ...) never reach other pages
   const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch" }, ...kids));
   const reloadCosts = () => { try { load(); } catch (e) { /* the list reloads at its next look */ } };
@@ -697,7 +694,7 @@
   function disagreeView(u) {
     if (!u.disagree_count) return null;
     const settle = async take => {
-      if (!confirm(take === "file" ? `Take this file's figures for the ${u.disagree_open} lines still open? Each line the history still holds as it did then takes this file's word.` : `Keep the history's figures for the ${u.disagree_open} lines still open?`)) return;
+      if (!(await confirmBox(take === "file" ? "Take this file's figures?" : "Keep the history's figures?", take === "file" ? `Take this file's figures for the ${u.disagree_open} lines still open? Each line the history still holds as it did then takes this file's word.` : `Keep the history's figures for the ${u.disagree_open} lines still open?`, take === "file" ? "Take this file's" : "Keep the history's"))) return;
       try { const r = await api("/api/purchases/disagreements", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upload_id: u.id, take }) }); toast(`Settled ${r.settled}: ${r.took} kept` + (r.left_as_they_are ? `; ${r.left_as_they_are} left as they are (decided since)` : "")); files.detail = null; enterFiles(); }
       catch (e) { toast(e.message, false); }
     };

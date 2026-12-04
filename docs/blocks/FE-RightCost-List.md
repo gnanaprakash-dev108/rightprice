@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Eight optional cost-group columns (Yarn Rs/m ... Upcharges Rs/m), hidden at first; `GET /api/costs/groups` is asked for only once one is ticked and again after the list is read again (`costGroup` in web/shell-base.js), so the list loads as quickly as before. Download Excel gains the sheets Cost lines, Rate card and Notes (BE-RightCost). Checked: check_browser section p2.
+
 ## UI package A: Right cost made readable (30 Nov, branch claude/sleepy-dirac-dknzrp-uiA)
 
 From two cold UI reviews of the running app on GP's real data (114k purchase lines). **No costing number changed; the side

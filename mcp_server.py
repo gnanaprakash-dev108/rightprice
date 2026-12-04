@@ -1809,6 +1809,8 @@ from foundation import mcp_tools as _f0_tools  # noqa: E402
 _f0_tools.register(tool, ASSISTANT)
 import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.home_money")  # noqa: E402,E702  part Home money: home_money_tiles
 import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.negotiate_routes")  # noqa: E402,E702  part F2.5: walk-away, meeting sheet, quote history, club orders
+import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.fabric_detail")  # noqa: E402,E702  part P2: fabric_cost_lines, fabric_quotes_side_by_side
+import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.rate_versions")  # noqa: E402,E702  part P2: rate_versions, go_back_to_rate_version
 
 
 if __name__ == "__main__":

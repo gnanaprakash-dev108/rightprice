@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Removing a mill's or price site's figure, turning a source on and changing a fibre's scope ask in the one confirm box (were native confirm()).
+
 ## Also in other notes and the history
 
 Sections that mention this block's files (`forecast.js`, `forecast.css`):

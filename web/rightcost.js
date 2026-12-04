@@ -352,6 +352,10 @@ addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !state.detail && !state.frame && !state.supplier && !state.users && !document.querySelector(".scrim")) {
     const s = $("#search"); if (s && s.offsetParent) { e.preventDefault(); s.focus(); } }
 });
+// part P2 (gap study row 16): the skip link, the first thing Tab reaches, puts the keyboard on the page past the rail. The
+// address is the page's own (#list, #item/...), so it moves the focus and leaves the address alone
+{ const sk = document.getElementById("skip");
+  if (sk) sk.addEventListener("click", e => { e.preventDefault(); const m = $("#main"); m.setAttribute("tabindex", "-1"); m.focus({ preventScroll: false }); m.scrollIntoView({ block: "start" }); }); }
 // the address follows the page: #item/<source|code> is a fabric's detail page; Back returns to the list
 addEventListener("hashchange", route);
 const catchUp = () => { if (!document.hidden && !state.frame && !state.supplier && state.rows.length && !document.querySelector(".scrim")) { loadNegos(); if (!Object.keys(state.pending).length) loadItems(); } };
