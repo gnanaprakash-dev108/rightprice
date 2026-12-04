@@ -740,22 +740,45 @@ def search(q, limit=50, offset=0, sort="", dir="desc", bought=None, whole=False)
             "more": offset + len(rows) < matching, "limit": limit, "offset": offset, "sort": sort or "bought", "dir": dir}
 
 
+# the codes bought (a purchase line not removed), kept in this process until the purchase lines change: each page of the
+# list joins them (not a scan of every purchase line for each page scrolled to). Only read, never written.
+_BOUGHT = {"key": None, "codes": []}
+_BOUGHT_LOCK = threading.Lock()
+
+
+def _bought_codes(c):
+    """The codes with a purchase line not removed. Asked again only when the lines changed: the newest line, and how many
+    are removed (both from an index)."""
+    key = tuple(c.one("SELECT (SELECT max(id) FROM purchase_line), "
+                      "(SELECT count(*) FROM purchase_line WHERE removed_upload_id IS NOT NULL), (SELECT count(*) FROM fabric)"))
+    with _BOUGHT_LOCK:
+        if _BOUGHT["key"] == key:
+            return _BOUGHT["codes"]
+    codes = [r[0] for r in c.all("SELECT f.code FROM fabric f WHERE EXISTS (SELECT 1 FROM purchase_line l "
+                                 "WHERE l.fabric_id = f.id AND l.removed_upload_id IS NULL)")]
+    with _BOUGHT_LOCK:
+        _BOUGHT.update(key=key, codes=codes)
+    return codes
+
+
 def _find(c, words, typed, offset, limit, sort, dir, bought):
     """The codes matching every word, with the code typed first when it is one (the first page only), then sorted; and
-    how many match. The codes bought are read once, joined (not asked for code by code)."""
+    how many match. The codes bought are read once and joined (as a list; not asked for code by code, nor read from
+    every purchase line for each page)."""
     pats = ["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words]
     where = ["fab_code.search LIKE %s ESCAPE '\\'"] * len(pats)
     if bought:
         where.append("b.code IS " + ("NOT NULL" if bought == "yes" else "NULL"))
     w = " AND ".join(where) or "1 = 1"
-    joined = ("FROM fab_code LEFT JOIN (SELECT DISTINCT f.code FROM fabric f JOIN purchase_line l ON l.fabric_id = f.id "
-              "WHERE l.removed_upload_id IS NULL) b ON b.code = fab_code.code")
+    bought_list = _bought_codes(c)
+    joined = "FROM fab_code LEFT JOIN unnest(%s::text[]) AS b(code) ON b.code = fab_code.code"
+    pats = [bought_list] + pats
     matching = c.one(f"SELECT count(*) {joined} WHERE {w}", pats)[0]
     exact = []
     if typed and words:
         for t in dict.fromkeys([typed.strip(), typed.strip().upper()]):
             if t and not exact:
-                exact = [r for r in dl._dicts(c, f"SELECT {_CODE_COLS} {joined} WHERE fab_code.code = %s AND {w}", [t] + pats)]
+                exact = [r for r in dl._dicts(c, f"SELECT {_CODE_COLS} {joined} WHERE fab_code.code = %s AND {w}", [pats[0], t] + pats[1:])]
     order = (f"CASE WHEN b.code IS NULL THEN 1 ELSE 0 END {'ASC' if dir == 'desc' else 'DESC'}, fab_code.code" if sort == "bought"
              else f"fab_code.code {'DESC' if dir == 'desc' else 'ASC'}")
     skip = " AND fab_code.code <> %s" if exact else ""

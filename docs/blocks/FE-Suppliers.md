@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+The 8-second refresh while the purchases are costed again asks in place (`g.refresh()`): the rows and the scroll stay. Checked: check_browser section f3.
+
 ## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. The Supplier list is the shared table (`web/pages/rightcost-suppliers.js`): asked of the server a page at a time, searched by name, filtered by where each mill's gap sits against its own band (above, inside, below), sorted on the server by any heading, Columns… and Export as shown (`GET /api/suppliers/download`). Its classes (`.suptab`, `.supscroll`, `.supcards`, `.supcard`) and its phone card are as they were; the bars share the server's scale over every mill (`span`), and a column empty for every mill is still left out (`empty_cols`). Checked: check_browser section f3 and sections 1b, 1c, 2-supplier, p2.

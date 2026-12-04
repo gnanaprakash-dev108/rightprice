@@ -17,7 +17,6 @@ addresses stay in server.py, reading `query()` here. Nothing here changes a figu
 address here reads only."""
 import csv
 import datetime as dt
-import io
 import math
 import re
 
@@ -31,6 +30,7 @@ PAGE, MAX_PAGE = 100, 500
 MAX_ROWS = 200_000                  # a download's rows at most (Excel holds 1,048,575; a CSV of this many is about 40 MB)
 MAX_COLS = 100
 FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+SHOWN_BODY_MAX = 24 * 1024 * 1024          # POST /api/costs/download {shown}: the most its body may be
 FORMATS = {"csv": "text/csv; charset=utf-8", "xlsx": common.Download.XLSX}
 READS = {"page:rightcost": ["GET /api/suppliers/download"], "page:groups": ["GET /api/groups/download"],
          "page:fab_library": ["GET /api/fab-library/download"]}
@@ -39,7 +39,11 @@ READS = {"page:rightcost": ["GET /api/suppliers/download"], "page:groups": ["GET
 def install(app):
     """The pages that read the new downloads (web/pages/rightcost-suppliers.js, web/purchases.js, web/library.js), so the
     check that access.PAGE_USES is what each page's code calls holds."""
+    import foundation.web
     from rules import access
+    # Right cost's download as shown carries the list in its body: refused with 413, in words, before it is read when
+    # larger than a list of MAX_ROWS rows takes (foundation/web.py BodyLimit)
+    foundation.web.BODY_LIMITS.setdefault("/api/costs/download", SHOWN_BODY_MAX)
     for page, reads in READS.items():
         uses = access.PAGE_USES.setdefault(page, [])
         for r in reads:
@@ -137,9 +141,25 @@ def fmt_of(params):
     return f
 
 
+# a text that starts with a minus but reads as a figure ("-3.2", "-3.2% against its band"), with nothing a formula needs
+_MINUS_FIGURE = re.compile(r"-[0-9.][0-9.,]*%?(\s.*)?", re.S)
+_FORMULA_PARTS = re.compile(r"[=+@|!(\t\r]")
+
+
+def risky(v):
+    """Whether a spreadsheet could take this text for a formula: it starts with = + @, a tab or a carriage return; or with
+    a minus, unless what follows is a figure (and the rest holds nothing a formula is made of)."""
+    if not isinstance(v, str) or not v.startswith(FORMULA_START):
+        return False
+    if v[0] != "-":
+        return True
+    return not (_MINUS_FIGURE.fullmatch(v) and not _FORMULA_PARTS.search(v))
+
+
 def safe_text(v):
-    """A text cell as a CSV takes it: one starting like a formula gets a ' before it, so it is shown as typed, never run."""
-    return "'" + v if isinstance(v, str) and v.startswith(FORMULA_START) else v
+    """A text cell as a CSV takes it: one a spreadsheet could take for a formula gets a ' before it, so it is shown as
+    typed, never run."""
+    return "'" + v if risky(v) else v
 
 
 def _plain(v):
@@ -160,49 +180,80 @@ def _too_many(n, most):
     return common.Refused(413, f"{n:,} rows are more than one download holds ({most:,}): filter the list first.")
 
 
+class FileDownload(common.Download):
+    """A download written to a file on disk (CSV or Excel, row by row: a large one never sits in memory whole), sent from
+    the file and the file removed once sent (`respond`)."""
+
+    def __init__(self, path, filename, media_type):
+        super().__init__(None, filename, media_type)
+        self.path = path
+
+    @property
+    def data(self):
+        with open(self.path, "rb") as f:
+            return f.read()
+
+    @data.setter
+    def data(self, _):
+        pass
+
+
+def respond(d):
+    """A download as the browser receives it: from its file (removed once sent) or from its bytes."""
+    import os
+    from fastapi.responses import FileResponse, Response
+    from starlette.background import BackgroundTask
+    head = {"Content-Disposition": f'attachment; filename="{d.filename}"'}
+    if getattr(d, "path", None):
+        return FileResponse(d.path, media_type=d.media_type, headers=head, background=BackgroundTask(os.remove, d.path))
+    return Response(d.data, media_type=d.media_type, headers=head)
+
+
 def write(heads, rows, fmt, name, sheet="Rows", most=MAX_ROWS):
     """A download: `heads` (the headings) and `rows` (lists of plain values, any iterable: written as it is read) as CSV or
-    .xlsx, the formula guard on every text cell; refused above `most` rows."""
-    if hasattr(rows, "__len__") and len(rows) > most:
-        raise _too_many(len(rows), most)
-    if fmt == "csv":
-        buf = io.StringIO()
-        w = csv.writer(buf, lineterminator="\r\n")
-        w.writerow([safe_text(str(h)) for h in heads])
-        for i, r in enumerate(rows, start=1):
-            if i > most:
-                raise _too_many(i, most)
-            w.writerow(["" if v is None else safe_text(v) for v in map(_plain, r)])
-        return common.Download(buf.getvalue().encode("utf-8-sig"), name + ".csv", FORMATS["csv"])
+    .xlsx, written to a file on disk row by row, the formula guard on every text cell; refused above `most` rows."""
     import os
     import tempfile
-    import xlsxwriter
-    fd, path = tempfile.mkstemp(suffix=".xlsx")
+    if hasattr(rows, "__len__") and len(rows) > most:
+        raise _too_many(len(rows), most)
+    fd, path = tempfile.mkstemp(suffix="." + fmt)
     os.close(fd)
     try:
-        # written row by row to a file (constant memory: a million rows do not sit in memory); no text taken for a formula,
-        # a link or a number
+        if fmt == "csv":
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.writer(f, lineterminator="\r\n")
+                w.writerow([safe_text(str(h)) for h in heads])
+                for i, r in enumerate(rows, start=1):
+                    if i > most:
+                        raise _too_many(i, most)
+                    w.writerow(["" if v is None else safe_text(v) for v in map(_plain, r)])
+            return FileDownload(path, name + ".csv", FORMATS["csv"])
+        import xlsxwriter
+        # written row by row to the file (constant memory: a million rows do not sit in memory); no text taken for a
+        # formula, a link or a number
         wb = xlsxwriter.Workbook(path, {"constant_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False})
-        ws = wb.add_worksheet(re.sub(r"[\[\]:*?/\\]", " ", sheet)[:31] or "Rows")
-        bold = wb.add_format({"bold": True})
-        for j, h in enumerate(heads):
-            ws.write_string(0, j, str(h), bold)
-        for i, r in enumerate(rows, start=1):
-            if i > most:
-                raise _too_many(i, most)
-            for j, v in enumerate(map(_plain, r)):
-                if v is None:
-                    continue
-                if isinstance(v, str):
-                    ws.write_string(i, j, v)
-                else:
-                    ws.write_number(i, j, v)
-        wb.close()
-        with open(path, "rb") as f:
-            data = f.read()
-    finally:
-        os.remove(path)
-    return common.Download(data, name + ".xlsx")
+        try:
+            ws = wb.add_worksheet(re.sub(r"[\[\]:*?/\\]", " ", sheet)[:31] or "Rows")
+            bold = wb.add_format({"bold": True})
+            for j, h in enumerate(heads):
+                ws.write_string(0, j, str(h), bold)
+            for i, r in enumerate(rows, start=1):
+                if i > most:
+                    raise _too_many(i, most)
+                for j, v in enumerate(map(_plain, r)):
+                    if v is None:
+                        continue
+                    if isinstance(v, str):
+                        ws.write_string(i, j, v)
+                    else:
+                        ws.write_number(i, j, v)
+        finally:
+            wb.close()          # closed whatever happened, so its file is let go (and removed below if refused)
+        return FileDownload(path, name + ".xlsx", FORMATS["xlsx"])
+    except BaseException:
+        if os.path.exists(path):
+            os.remove(path)
+        raise
 
 
 def file(rows, cols, fmt, name, sheet=None, most=MAX_ROWS):
@@ -345,6 +396,9 @@ def _groups(params):
         if recent not in ("yes", "no"):
             raise common.Refused(400, "recent is yes or no.")
         rows = [g for g in rows if (g.get("median") is not None) == (recent == "yes")]
+    code = str((params or {}).get("code") or "").strip().lower()
+    if code:                                # one group by its code exactly (the merge box's names), F12 as F0012
+        rows = [g for g in rows if str(g.get("code") or "").lower() == group_word(code)]
     if q["sort"] == "purchases":            # as before: the most bought first, then by code
         rows = sorted(rows, key=lambda g: _key(g.get("code")))
     page, every, total = window(rows, q, GROUP_COLS, group_matches)
@@ -355,7 +409,7 @@ def groups_view(params):
     """GET /api/groups: as before (every group), or as the table tool asks (a page, searched, filtered by bought in the last
     12 months, sorted on the server), with `total`."""
     from rules import fab_groups
-    if not asked(params) and not (params or {}).get("recent"):
+    if not asked(params) and not (params or {}).get("recent") and not (params or {}).get("code"):
         return fab_groups.listing()
     d, q, page, _, total = _groups(params)
     return dict(d, groups=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"])
@@ -414,5 +468,4 @@ def library_download(request: Request):
 
 
 def _file(d):
-    from fastapi.responses import Response
-    return Response(d.data, media_type=d.media_type, headers={"Content-Disposition": f'attachment; filename="{d.filename}"'})
+    return respond(d)

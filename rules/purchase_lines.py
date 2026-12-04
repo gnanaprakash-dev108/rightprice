@@ -263,8 +263,8 @@ def download(params):
         total = c.one(f"SELECT count(*) FROM purchase_line l WHERE {where}", args)[0]
         groups = dp.groups(c)
         ids = [r[0] for r in c.all(f"SELECT l.id FROM purchase_line l WHERE {where} ORDER BY {order}", args)] if shown and total <= EXCEL_MAX else None
-    if total > EXCEL_MAX:
-        raise common.Refused(413, f"{total:,} lines are more than an Excel sheet holds ({EXCEL_MAX:,}): filter by month or by order type first.")
+    if total > EXCEL_MAX:          # a CSV too: one download holds what one Excel sheet does (both written to a file row by row)
+        raise common.Refused(413, f"{total:,} lines are more than one download holds ({EXCEL_MAX:,}, what an Excel sheet holds): filter by month or by order type first.")
     rates = fx.table()
     if shown:
         def every():

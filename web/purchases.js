@@ -498,7 +498,7 @@
   }
   // a group's name for the merge box: asked for (the list holds only the page in view)
   const groupNamed = async code => {
-    try { const d = await api("/api/groups?" + new URLSearchParams({ q: code, limit: "20" })); return d.groups.find(g => g.code.toLowerCase() === groupWord(code.toLowerCase())) || null; }
+    try { const d = await api("/api/groups?" + new URLSearchParams({ code, limit: "1" })); return d.groups[0] || null; }
     catch (e) { return null; }
   };
   function renderGroups(main) {
@@ -810,6 +810,8 @@
     download: (q, p) => "/api/purchases/lines/download?" + p,
     count: g => g.data ? `${n0(g.total)} ${g.total === 1 ? "line" : "lines"} of ${n0(g.data.facets.total)}` : "",
     empty: () => "No line matches.",
+    filtered: () => Object.values(pl.f).some(v => v),
+    clear: () => { pl.f = {}; pl.draft = {}; plGo(); },
     extra: g => g.data ? lineFilters(g.data.facets) : null,
     card: r => ({ title: [r.code ? codeLink(r.code) : h("span", { class: "muted" }, "no code"), h("span", { class: "muted" }, day(r.date))], sub: [r.mill || "", " \u00B7 ", r.order_type, " \u00B7 ", `${r.po}/${r.item}`],
       figs: [["Quantity", qtyWords(r)], ["Price", noPrice(r) || priceWords(r)], ["Price Rs", lineRs(r)], ["Counts", r.counts ? "yes" : "no"]] }),
@@ -820,10 +822,10 @@
     const g = linesGrid();
     const arg = (state.page && state.page.arg) || "";
     if (arg !== pl.arg || !pl.ready) {     // the address's filters (the route has decoded it once: what is left is the query)
-      pl.arg = arg;
+      pl.arg = arg; pl.draft = {};
       const q = new URLSearchParams(arg), was = g.view.filters || {};
       pl.f = arg ? {} : Object.keys(was).length ? Object.fromEntries(Object.entries(was).filter(([k]) => k !== "all")) : Object.assign({}, PL_DEFAULT);
-      for (const [k, v] of q) if (k !== "page" && k !== "all") pl.f[k] = v;
+      for (const [k, v] of q) if (k !== "page" && k !== "all" && v.length <= 200) pl.f[k] = v;
     }
     pl.ready = true;
     // the table asks with the filters as its view's (kept in this browser); "all" marks every line chosen (no filter)
@@ -838,13 +840,16 @@
     const opts = (k) => k === "order_type" ? fc.order_types : k === "sourcing" ? [["Domestic", null], ["Import", null]] : k === "unit" ? fc.units : k === "currency" ? fc.currencies
       : k === "month" ? fc.months : k === "mill" ? fc.mills : [["counts", "Counts in the figures"], ["apart", "Kept apart (in no rupees-per-metre figure)"]];
     const sel = {}, text = {};
+    // what is chosen or typed but not yet applied (Filter) is kept while the table draws itself again
+    pl.draft = pl.draft || {};
+    const cur = k => k in pl.draft ? pl.draft[k] : pl.f[k];
     const bar = h("div", { class: "plfilters" }, LINE_FILTERS.map(([k, label]) => {
-      sel[k] = h("select", { "aria-label": label }, h("option", { value: "" }, `${label}: all`), opts(k).map(([v, n]) => h("option", { value: v, selected: pl.f[k] === v ? true : null },
+      sel[k] = h("select", { "aria-label": label, onchange: e => { pl.draft[k] = e.target.value; } }, h("option", { value: "" }, `${label}: all`), opts(k).map(([v, n]) => h("option", { value: v, selected: cur(k) === v ? true : null },
         k === "counts" ? n : `${k === "month" ? monthWords(v) : k === "unit" ? unitLabel(v) : v || "(blank)"}${n !== null && n !== undefined && k !== "counts" ? ` (${n0(n)})` : ""}`)));
       return h("label", {}, sel[k]);
-    }), [["group", "Fab group", "F0012"], ["code", "Fabric code", "a code"]].map(([k, label, ph]) => { text[k] = h("input", { type: "text", "aria-label": label, placeholder: `${label}: ${ph}`, value: pl.f[k] || "" }); return h("label", {}, text[k]); }),
-      h("button", { type: "button", class: "btn fill", onclick: () => { pl.f = {}; for (const k in sel) pl.f[k] = sel[k].value; for (const k in text) pl.f[k] = text[k].value.trim(); plGo(); } }, "Filter"),
-      h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; plGo(); } }, "Clear filters"));
+    }), [["group", "Fab group", "F0012"], ["code", "Fabric code", "a code"]].map(([k, label, ph]) => { text[k] = h("input", { type: "text", "aria-label": label, placeholder: `${label}: ${ph}`, value: cur(k) || "", oninput: e => { pl.draft[k] = e.target.value; } }); return h("label", {}, text[k]); }),
+      h("button", { type: "button", class: "btn fill", onclick: () => { pl.f = {}; for (const k in sel) pl.f[k] = sel[k].value; for (const k in text) pl.f[k] = text[k].value.trim(); pl.draft = {}; plGo(); } }, "Filter"),
+      h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.draft = {}; plGo(); } }, "Clear filters"));
     const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
     return folded(`Filters (${active})`, bar);
   }

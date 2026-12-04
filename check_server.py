@@ -2784,7 +2784,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
     css_ = open(os.path.join(HERE, "web", "purchases.css"), encoding="utf8").read()
     check(f"{k} the page's words and print: one price for every purchase said once (never 'Rs 208.00 to 208.00'); one group in the singular; a "
           "printed chart in light colours whatever the theme",
-          "(every purchase)" in page_js and 'rows.length === 1 ? "group" : "groups"' in page_js and "@media print" in css_
+          "(every purchase)" in page_js and 'g.total === 1 ? "group" : "groups"' in page_js and "@media print" in css_          # part F3: the table's count (and checks/f3_browser.py sees "1 group")
           and css_.index("@media print") < css_.rindex("--pgrid: #ECE8DD"))
     check(f"{k} the page's words: no stray separator on a group of ZLOI lines only, one letter of intent in the singular, the PLM extract said to be "
           "the fabric list that came with RightPrice (no file path)",

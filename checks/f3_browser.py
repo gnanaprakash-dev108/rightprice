@@ -48,6 +48,8 @@ def run(data, check, cb):
                 page.on("request", lambda r: page.asked.append(r.url))
                 for lst in LISTS:
                     one_list(page, app, lst, look, phone, check, openpyxl)
+                one_group(page, app, look, phone, check)
+                next_page(page, app, look, phone, check)
                 right_cost(page, app, look, phone, check, openpyxl)
                 ctx.close()
             browser.close()
@@ -171,7 +173,7 @@ def one_list(page, app, lst, look, phone, check, openpyxl):
     fid, fval = lst["filter"]
     before = n_asked(page, lst)
     if gid == "purchase-lines":
-        fold = page.locator(".rpg .rpg-extra summary, .rpg .rpg-extra button.foldbtn, .rpg .rpg-extra .fold > button").first
+        fold = page.locator(".rpg .rpg-extra button.fold-btn").first          # a phone: "Filters (n)" folded
         if fold.count() and not page.locator(".plfilters").is_visible():
             fold.click()
         page.select_option(".plfilters select[aria-label='Counts']", fval)
@@ -266,6 +268,51 @@ def one_list(page, app, lst, look, phone, check, openpyxl):
         if not ok:
             break
     page.evaluate("k => localStorage.removeItem(k)", f"rp-grid:{gid}:v1")
+
+
+def next_page(page, app, look, phone, check):
+    """The next page comes when the reader scrolls to the end, and only then: every purchase line (377 made-up lines, four
+    pages of 100) opened and left alone asks for the first page only; scrolled to the end, one page more; left alone again,
+    no more (the cold review of F3-A: the end of the list watched in the page, not the table's own scroll box, asked for
+    every page by itself)."""
+    api = "/api/purchases/lines"
+    lines = lambda: [u for u in page.asked if urllib.parse.urlsplit(u).path == api]
+    page.asked.clear()
+    page.goto(f"{app.base}/?at={time.time()}#purchase-lines/all")
+    drawn(page, "purchase-lines", phone)
+    page.wait_for_timeout(2500)
+    total = app.api(api + "?all=1&limit=1")["total"]
+    first = [len(lines()), page.locator(".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")).count()]
+    if phone:
+        page.mouse.wheel(0, 200000)
+    else:
+        page.hover(".rpg[data-grid='purchase-lines'] .rpg-scroll")
+        page.mouse.wheel(0, 200000)
+    try:
+        page.wait_for_function("n => document.querySelectorAll(n).length >= 200", arg=".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr"), timeout=30000)
+    except Exception:  # noqa: BLE001 - said by the check
+        pass
+    page.wait_for_timeout(2500)
+    second = [len(lines()), page.locator(".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")).count()]
+    check(f"F3 Purchase lines ({look}): opened and left alone, only the first page is asked for (100 of {total} lines); scrolled to the end, "
+          "one page more; left alone again, no more",
+          total > 300 and first == [1, 100] and second == [2, 200], f"first {first}, after the scroll {second}, of {total}")
+
+
+def one_group(page, app, look, phone, check):
+    """The Fab groups' count in the singular for one group, and the plural for more (the table's count)."""
+    page.goto(f"{app.base}/?at={time.time()}#groups")
+    drawn(page, "groups", phone)
+    many = page.inner_text(".rpg[data-grid='groups'] .count")
+    page.fill(".rpg[data-grid='groups'] input.search", "F0001")
+    page.press(".rpg[data-grid='groups'] input.search", "Enter")
+    try:
+        page.wait_for_function("() => /^1 group$/.test(((document.querySelector('.rpg[data-grid=groups] .count') || {}).textContent || '').trim())", timeout=30000)
+        one = "1 group"
+    except Exception:  # noqa: BLE001 - said by the check
+        one = page.inner_text(".rpg[data-grid='groups'] .count")
+    check(f"F3 Fab groups ({look}): the count says \"1 group\" for one group and \"N groups\" for more",
+          one == "1 group" and re.fullmatch(r"[\d,]+ groups", many.strip()) is not None, f"{one!r} {many!r}")
 
 
 def right_cost(page, app, look, phone, check, openpyxl):

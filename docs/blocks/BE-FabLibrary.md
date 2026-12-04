@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+`search`: the codes bought are read once and kept in this process until the purchase lines change (the newest line, the lines removed and the fabrics counted from indexes), then joined as a list: a page scrolled to no longer reads every purchase line twice. Nothing is written. Checked: check_server part f3, library.
+
 ## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. `rules/fab_library.py search` takes `offset`, `sort` (bought, the default, or code), `dir` and `bought` (yes or no), answers `total` (the codes matching), and reads the codes bought once with a join (not code by code); no words: every code. The exact code typed still comes first (the first page). New `GET /api/fab-library/download` (page:fab_library; BE-Server's table_tool) with `whole`. Checked: check_server part f3, library.

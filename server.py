@@ -425,8 +425,9 @@ async def _refused(_request, e):
 
 
 def _file(d):
-    """A download from the rules, as the browser receives it."""
-    return Response(d.data, media_type=d.media_type, headers={"Content-Disposition": f'attachment; filename="{d.filename}"'})
+    """A download from the rules, as the browser receives it (part F3: one written to a file is sent from the file)."""
+    from rules import table_tool
+    return table_tool.respond(d)
 
 
 def _plain(o):

@@ -151,17 +151,28 @@ def run(c, check, server):
           and _xlsx(c.get("/api/purchases/lines/download", params=base))[0][0][0] == "Purchasing Document", f"{lc[:3]}")
 
     # ---------------------------------------------------------------- a formula never run, a bad request refused in words
-    cells = ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "\tTab", "\rCR", "Plain", 12.5, None]
+    cells = ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "\tTab", "\rCR", "Plain", 12.5, None, "-3.2% against 1.0% to 4.0%", "-12.5", "-x", "-1+cmd|' /C calc'!A0"]
     heads = ["F" + str(i) for i in range(len(cells))]
     rc = _csv(c.post("/api/costs/download", json={"shown": {"fmt": "csv", "heads": heads, "rows": [cells]}}))
     rx, ws = _xlsx(c.post("/api/costs/download", json={"shown": {"fmt": "xlsx", "heads": heads, "rows": [cells]}}))
     bad = [c.post("/api/costs/download", json={"shown": s}).status_code for s in
            ({"fmt": "pdf", "heads": ["a"], "rows": []}, {"fmt": "csv", "heads": ["a", "b"], "rows": [["x"]]}, {"fmt": "csv", "heads": ["a"], "rows": [[{"x": 1}]]}, "x")]
-    check(f"{k} Right cost's download as shown (its headings and rows from the page): a CSV cell starting with = + - @ tab or CR gets a ' before it, "
+    check(f"{k} Right cost's download as shown (its headings and rows from the page): a CSV cell starting with = + @ tab or CR gets a ' before it, "
+          "and one starting with - unless it reads as a figure with nothing a formula needs (\"-3.2% against ...\" stays as it is), "
           "Excel keeps it as text (never a formula); numbers stay numbers; a wrong format, row or cell is refused (400)",
           rc[1][:7] == ["'=1+1", "'+SUM(A1)", "'-2+3", "'@cmd", "'\tTab", "'\rCR", "Plain"] and rc[1][7] == "12.5" and rc[1][8] == ""
+          and rc[1][9:] == ["-3.2% against 1.0% to 4.0%", "-12.5", "'-x", "'-1+cmd|' /C calc'!A0"]
           and [str(v).replace("_x000D_", "\r") for v in rx[1][:7]] == cells[:7] and all(ws.cell(row=2, column=j + 1).data_type == "s" for j in range(7)) and rx[1][7] == 12.5
           and bad == [400, 400, 400, 400], f"{rc[1:2]} {rx[1:2]} {bad}")
+    # a list sent larger than the address takes: refused before it is read, in words
+    big = c.post("/api/costs/download", content=b'{"shown": {"fmt": "csv", "heads": ["a"], "rows": [["' + b"x" * (25 * 1024 * 1024) + b'"]]}}',
+                 headers={"Content-Type": "application/json"})
+    check(f"{k} Right cost's download as shown: a body larger than the address takes (24 MB) is refused (413) in words, before it is read",
+          big.status_code == 413 and "larger than this address takes" in big.json().get("detail", ""), f"{big.status_code} {big.text[:200]}")
+    # one Fab group by its code exactly (the merge box's names): F1 is F0001, and only it
+    one = c.get("/api/groups", params={"code": "F1", "limit": 1}).json()
+    check(f"{k} Fab groups: code= finds one group by its code exactly (F1 as F0001), for the merge box's names",
+          [g["code"] for g in one["groups"]] == ["F0001"] and one["total"] == 1, str(one.get("groups"))[:200])
     import masters
     added = c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "F3-FORMULA-01", "Supplier": EVIL, "Quoted price (Rs/m)": 200})).json()
     try:

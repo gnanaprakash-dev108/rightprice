@@ -34,6 +34,7 @@
      count     g => the words beside the toolbar ("120 groups")
      empty     g => the words when nothing matches
      onLoad    g => after each answer (the page draws its own parts from g.data)
+     clear     g => what "Clear filters" does when the server refuses the list (default: the search and the filters cleared)
    Shared pieces Right cost's own table uses too: RP.grid.saved (the versioned view in this browser), RP.grid.picker (the
    Columns panel), RP.grid.exportButton and RP.grid.save (a file from the server saved). */
 "use strict";
@@ -55,7 +56,7 @@
     if (raw.filters && typeof raw.filters === "object" && !Array.isArray(raw.filters)) {
       for (const [k, v] of Object.entries(raw.filters)) {
         const ok = spec.filters[k];
-        if (ok && ((typeof v === "string" && (ok === true || ok.includes(v))) || (ok === "any" && v !== null && v !== undefined))) out.filters[k] = v;
+        if (ok && ((typeof v === "string" && (ok === true || ok.includes(v))) || (ok === "any" && typeof v === "string" && v.length <= 200))) out.filters[k] = v;
       }
     }
     if (raw.mode === "cards" || raw.mode === "table") out.mode = raw.mode;
@@ -173,21 +174,40 @@
     g.columns = shownCols;
     g.query = () => query(0);
 
-    async function load(more) {
+    // more: the next page added under the rows shown (nothing else redrawn, the scroll kept); fresh: the rows shown asked
+    // again in place (a list being worked out again: the rows and the scroll stay while it asks); else the first page
+    async function load(more, fresh) {
       const my = ++g.seq;
       g.loading = true; g.error = null;
-      if (!more) { g.rows = []; g.total = null; }
-      paint();
+      if (!more && !fresh) { g.rows = []; g.total = null; }
+      if (more) moreState(); else if (!fresh) paint();
       try {
-        const d = await o.source.load(query(more ? g.rows.length : 0));
+        let rows, d;
+        if (fresh) {
+          const want = Math.max(pageSize, g.rows.length);
+          rows = [];
+          do {
+            d = await o.source.load(Object.assign(query(rows.length), { limit: Math.min(pageSize, want - rows.length) }));
+            if (my !== g.seq) return;
+            rows = rows.concat(d.rows);
+          } while (d.rows.length && rows.length < want && rows.length < d.total);
+        } else {
+          d = await o.source.load(query(more ? g.rows.length : 0));
+          if (my !== g.seq) return;
+          rows = d.rows;
+        }
+        const added = more ? rows : null;
+        g.rows = more ? g.rows.concat(rows) : rows; g.total = d.total; g.data = d.data; g.loaded = true;
+        g.loading = false;
+        if (more && appendRows(added)) moreState(); else paint();
+      } catch (e) {
         if (my !== g.seq) return;
-        g.rows = more ? g.rows.concat(d.rows) : d.rows; g.total = d.total; g.data = d.data; g.loaded = true;
-      } catch (e) { if (my !== g.seq) return; g.error = e.message || String(e); }
-      g.loading = false;
-      paint();
+        g.error = e.message || String(e); g.loading = false; paint();
+      }
       if (o.onLoad) o.onLoad(g);
     }
     g.reload = () => load(false);
+    g.refresh = () => { if (!g.loaded || g.error) return load(false); return load(false, true); };          // in place: the rows and the scroll kept
     g.more = () => { if (!g.loading && g.total !== null && g.rows.length < g.total) load(true); };
     g.setSort = (id, dir) => { view.sort = { id, dir }; keep(); load(false); };
     g.setFilter = (id, v) => { if (v === "" || v === null || v === undefined) delete view.filters[id]; else view.filters[id] = v; keep(); load(false); };
@@ -296,41 +316,98 @@
           sortable ? h("button", { type: "button", class: "rpg-sh", title: "Sort by " + c.head }, c.head, on ? h("span", { class: "sorted", "aria-hidden": "true" }, view.sort.dir === "asc" ? "▲" : "▼") : null)
             : h("span", { class: "rpg-nh" }, c.head));
       }));
-      const body = g.rows.map(r => h("tr", {}, cols.map(c => h("td", { class: [cls(c), c.tdClass].filter(Boolean).join(" ") || null, "data-col": c.id }, cellOf(r, c)))));
+      const body = rowsOf(g.rows, cols);
       return h("div", { class: "gridscroll rpg-scroll" + (k.scroll ? " " + k.scroll : ""), tabindex: "0", role: "region", "aria-label": o.label }, h("table", { class: "grid rpg-t" + (k.table ? " " + k.table : "") }, h("thead", {}, head), h("tbody", {}, body)));
     }
+    function rowsOf(rows, cols) {
+      const pin = cols.find(c => c.pin);
+      const cls = c => [c.num ? "n" : "", c === pin ? "pin" : "", c.wide ? "w" : "", c.tdClass || ""].join(" ").trim() || null;
+      return rows.map(r => h("tr", {}, cols.map(c => h("td", { class: cls(c), "data-col": c.id }, cellOf(r, c)))));
+    }
     function cards() {
-      return h("div", { class: "rpg-cards" + (k.cards ? " " + k.cards : ""), role: "list", "aria-label": o.label }, g.rows.map(r => {
+      return h("div", { class: "rpg-cards" + (k.cards ? " " + k.cards : ""), role: "list", "aria-label": o.label }, cardsOf(g.rows));
+    }
+    function cardsOf(rows) {
+      return rows.map(r => {
         const c = o.card(r) || {};
         if (c instanceof Node) { c.classList.add("rpg-card"); c.setAttribute("role", "listitem"); return c; }
         return h("div", { class: "card rpg-card" + (k.card ? " " + k.card : ""), role: "listitem" }, h("div", { class: "rpg-ct" }, c.title || ""), c.sub ? h("div", { class: "rpg-cs" }, c.sub) : null,
           (c.figs || []).length ? h("div", { class: "rpg-cf" }, c.figs.filter(Boolean).map(([l, v]) => h("span", { class: "mv" }, h("small", {}, l), h("b", {}, v === null || v === undefined || v === "" ? "—" : v)))) : null,
           c.foot ? h("div", { class: "rpg-cs" }, c.foot) : null);
-      }));
+      });
     }
-    let watch = null;
-    function paint() {
+    // the next page comes when the reader scrolls to the end of the rows: a mark after the last row, watched inside the
+    // table's own scroll box (a computer) or the page (a phone's cards); only after a scroll of theirs since the last page
+    // came, so a list that fits, or a page left alone, never asks again by itself (cold review of F3-A)
+    let watch = null, armed = false, scroller = null;
+    const arm = () => { armed = true; };
+    function moreButton() {
+      const left = g.total === null ? 0 : g.total - g.rows.length;
+      if (!(left > 0) || g.error) return null;
+      return h("div", { class: "more rpg-more" }, h("button", { type: "button", class: "btn line", disabled: g.loading ? true : null, onclick: () => g.more() },
+        g.loading ? "Loading…" : `Show the next ${words(Math.min(pageSize, left))} (${words(left)} more)`));
+    }
+    function moreState() {
+      const was = g.el.querySelector(".rpg-more"), now = moreButton();
+      if (was && now) was.replaceWith(now); else if (was) was.remove(); else if (now) g.el.append(now);
+      const c = g.el.querySelector(".count");
+      if (c && o.count && g.total !== null) c.textContent = o.count(g);
+      watchEnd();
+    }
+    // the rows of a further page added where they belong; false when the table must be drawn again (none drawn yet)
+    function appendRows(rows) {
+      if (mode() === "cards") {
+        const box = g.el.querySelector(".rpg-cards"); if (!box) return false;
+        box.append(...cardsOf(rows)); return true;
+      }
+      const body = g.el.querySelector("table.rpg-t tbody"); if (!body) return false;
+      body.append(...rowsOf(rows, shownCols())); return true;
+    }
+    function watchEnd() {
       if (watch) { watch.disconnect(); watch = null; }
+      armed = false;
+      if (!("IntersectionObserver" in window) || g.loading || g.error || g.total === null || g.rows.length >= g.total) return;
+      const sc = mode() === "cards" ? null : g.el.querySelector(".rpg-scroll");
+      const inner = sc && getComputedStyle(sc).maxHeight !== "none";
+      const end = inner ? sc.querySelector("table.rpg-t tbody tr:last-child") : g.el.querySelector(".rpg-more");
+      if (!end) return;
+      const root = inner ? sc : null;
+      if (scroller !== root) {
+        (scroller || window).removeEventListener("scroll", arm);
+        scroller = root; (root || window).addEventListener("scroll", arm, { passive: true });
+      }
+      watch = new IntersectionObserver(es => { if (armed && es.some(e => e.isIntersecting)) { armed = false; g.more(); } }, { root, rootMargin: "200px" });
+      watch.observe(end);
+    }
+    function paint() {
       const open = g.el.querySelector(".colpanel");
       let body;
-      if (g.error) body = RP.kit.emptyState({ error: true, icon: "alert", title: "The list could not be loaded", line: "Try again; if it keeps happening, the detail below says why.", button: ["Try again", () => g.reload()], detail: g.error });
+      if (g.error) {
+        // the server refused what was asked (a filter or a search it does not take): the way back is one click
+        const asked = g.q || g.filtersOn() || (o.filtered && o.filtered(g));
+        const clear = () => { if (o.clear) return o.clear(g); g.q = ""; if (g.input) g.input.value = ""; g.setFilters({}); };
+        body = RP.kit.emptyState({ error: true, icon: "alert", title: "The list could not be loaded", line: asked ? "The search or a filter may be what the server refused: clear them, or try again." : "Try again; if it keeps happening, the detail below says why.",
+          button: ["Try again", () => g.reload()], detail: g.error, extra: asked ? h("button", { type: "button", class: "btn line rpg-clear", onclick: clear }, "Clear filters") : null });
+      }
       else if (!g.loaded && !g.rows.length) body = RP.kit.skeleton("table");
       else if (!g.rows.length && !g.loading) body = h("div", { class: "empty rpg-empty" }, o.empty ? o.empty(g) : "Nothing matches.");
       else body = mode() === "cards" ? cards() : table(shownCols());
-      const left = g.total === null ? 0 : g.total - g.rows.length;
-      const more = left > 0 && !g.error ? h("div", { class: "more rpg-more" }, h("button", { type: "button", class: "btn line", disabled: g.loading ? true : null, onclick: () => g.more() },
-        g.loading ? "Loading…" : `Show the next ${words(Math.min(pageSize, left))} (${words(left)} more)`)) : null;
-      const sc = g.el.querySelector(".rpg-scroll"), sx = sc ? sc.scrollLeft : 0;
-      fill(g.el, toolbar(), o.extra ? h("div", { class: "rpg-extra" }, o.extra(g)) : null, body, more);
-      const sc2 = g.el.querySelector(".rpg-scroll"); if (sc2) sc2.scrollLeft = sx;
+      const sc = g.el.querySelector(".rpg-scroll"), sx = sc ? sc.scrollLeft : 0, sy = sc ? sc.scrollTop : 0;
+      fill(g.el, toolbar(), o.extra ? h("div", { class: "rpg-extra" }, o.extra(g)) : null, body, moreButton());
+      const sc2 = g.el.querySelector(".rpg-scroll"); if (sc2) { sc2.scrollLeft = sx; if (g.rows.length) sc2.scrollTop = sy; }
       if (open && !isPhone()) { g.el.append(open); if (open.repaint) open.repaint(); }
-      if (more && "IntersectionObserver" in window && !g.loading) {
-        watch = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) g.more(); }, { rootMargin: "200px" });
-        watch.observe(more);
-      }
+      g.painted = g.seq;
+      watchEnd();
     }
     g.paint = paint;
-    g.node = () => { paint(); return g.el; };          // drawn as it stands; the page asks for the rows (g.reload) when it opens
+    // the table as it stands, for the page to put where it draws: drawn again only when something changed since; the
+    // table box's scroll kept when the page draws itself again around it
+    g.node = () => {
+      const sc = g.el.querySelector(".rpg-scroll"), top = sc ? sc.scrollTop : 0, left = sc ? sc.scrollLeft : 0;
+      if (g.painted !== g.seq || g.dirtyMode !== mode()) { g.dirtyMode = mode(); paint(); }
+      requestAnimationFrame(() => { const s2 = g.el.querySelector(".rpg-scroll"); if (s2 && (top || left)) { s2.scrollTop = top; s2.scrollLeft = left; } watchEnd(); });
+      return g.el;
+    };
     return g;
   }
 

@@ -79,7 +79,7 @@ const suppliersGrid = () => supList.grid || (supList.grid = RP.grid({
   card: supCard,
   onLoad: g => {
     clearTimeout(enterSuppliers.t);
-    if (g.data && g.data.updating) enterSuppliers.t = setTimeout(() => { if (state.page && state.page.id === "suppliers") g.reload(); }, 8000);
+    if (g.data && g.data.updating) enterSuppliers.t = setTimeout(() => { if (state.page && state.page.id === "suppliers") g.refresh(); }, 8000);          // in place: the rows and the scroll stay
     if (state.page && state.page.id === "suppliers") render();
   },
 }));

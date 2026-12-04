@@ -1514,7 +1514,11 @@ def fab_library_code(code: str) -> dict:
 def find_in_fab_library(search: str, limit: int = 20) -> dict:
     """Find codes in the Fab library: every word must match the code or its construction ('twill 40s', '136 x 90',
     'yarn dyed oxford'); each with its construction, its Fab group and its purchases. Changes nothing."""
-    return _library().search(search, limit)
+    # as before part F3: nothing searched finds nothing (not every code), and at most 200 codes
+    if not str(search or "").strip():
+        lib = _library().search("", 1)
+        return dict(lib, results=[], total=0, more=False, limit=max(1, min(int(limit or 20), 200)))
+    return _library().search(search, max(1, min(int(limit or 20), 200)))
 
 
 @tool(mirrors="GET /api/fab-library/uploads/{upload_id}")
