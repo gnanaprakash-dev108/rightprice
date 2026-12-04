@@ -717,20 +717,57 @@ def status():
             "who_may": "Uploading is an admin action (Admin and Rates editor: do:upload_fab_library, rules/access.py)."}
 
 
-def search(q, limit=50):
+def search(q, limit=50, offset=0, sort="", dir="desc", bought=None, whole=False):
     """Codes of the library matching every word typed (the code, or any part of its construction: 'twill 40s', '136 x 90'),
-    each with its construction, its Fab group and its purchases."""
+    each with its construction, its Fab group and its purchases. As the table tool asks (part F3, 4 Dec 2026): from
+    `offset`, sorted by `sort` ("bought": the codes bought first, as before; "code"), `bought` "yes" or "no" for the codes
+    bought or not, and `total`, the codes that match. No words: every code. `whole`: a download's rows (up to `limit`)."""
     st = need_db()
-    limit = max(1, min(int(limit or 50), 200))
+    limit = max(1, int(limit or 50)) if whole else max(1, min(int(limit or 50), 500))
+    offset = max(0, int(offset or 0))
+    if sort not in ("", "bought", "code") or dir not in ("asc", "desc"):
+        raise common.Refused(400, "The Fab library is sorted by bought or code, asc or desc.")
+    if bought not in (None, "", "yes", "no"):
+        raise common.Refused(400, "bought is yes or no.")
     text = str(q or "").strip()
     words = [w for w in re.split(r"\s+", text.lower()) if w][:8]
     with st.tx() as c:
-        rows = dl.search(c, words, limit, typed=text) if words else []
+        rows, matching = _find(c, words, text, offset, limit, sort or "bought", dir, bought or None)
         total = dl.total(c)
-        b = dl.bought(c, [r["code"] for r in rows[:limit + 1]])
+        b = dl.bought(c, [r["code"] for r in rows])
         groups, by_rest = _groups_index(c)
-    more = len(rows) > limit
-    return {"q": text, "codes": total, "results": [_card(r, b.get(r["code"]), groups, by_rest) for r in rows[:limit]], "more": more, "limit": limit}
+    return {"q": text, "codes": total, "total": matching, "results": [_card(r, b.get(r["code"]), groups, by_rest) for r in rows],
+            "more": offset + len(rows) < matching, "limit": limit, "offset": offset, "sort": sort or "bought", "dir": dir}
+
+
+def _find(c, words, typed, offset, limit, sort, dir, bought):
+    """The codes matching every word, with the code typed first when it is one (the first page only), then sorted; and
+    how many match. The codes bought are read once, joined (not asked for code by code)."""
+    pats = ["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words]
+    where = ["fab_code.search LIKE %s ESCAPE '\\'"] * len(pats)
+    if bought:
+        where.append("b.code IS " + ("NOT NULL" if bought == "yes" else "NULL"))
+    w = " AND ".join(where) or "1 = 1"
+    joined = ("FROM fab_code LEFT JOIN (SELECT DISTINCT f.code FROM fabric f JOIN purchase_line l ON l.fabric_id = f.id "
+              "WHERE l.removed_upload_id IS NULL) b ON b.code = fab_code.code")
+    matching = c.one(f"SELECT count(*) {joined} WHERE {w}", pats)[0]
+    exact = []
+    if typed and words:
+        for t in dict.fromkeys([typed.strip(), typed.strip().upper()]):
+            if t and not exact:
+                exact = [r for r in dl._dicts(c, f"SELECT {_CODE_COLS} {joined} WHERE fab_code.code = %s AND {w}", [t] + pats)]
+    order = (f"CASE WHEN b.code IS NULL THEN 1 ELSE 0 END {'ASC' if dir == 'desc' else 'DESC'}, fab_code.code" if sort == "bought"
+             else f"fab_code.code {'DESC' if dir == 'desc' else 'ASC'}")
+    skip = " AND fab_code.code <> %s" if exact else ""
+    args = pats + ([exact[0]["code"]] if exact else [])
+    take, start = limit, offset
+    if exact:                    # the code typed is the first row of the first page; the rest follow it
+        take, start = (limit - 1, 0) if offset == 0 else (limit, offset - 1)
+    rows = dl._dicts(c, f"SELECT {_CODE_COLS} {joined} WHERE {w}{skip} ORDER BY {order} LIMIT {int(take)} OFFSET {int(start)}", args) if take > 0 else []
+    return [dl._code(r) for r in (exact if offset == 0 else []) + rows], matching
+
+
+_CODE_COLS = ", ".join("fab_code." + x.strip() for x in dl.CODE.split(","))
 
 
 def code_page(code):

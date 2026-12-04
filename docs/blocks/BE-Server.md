@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. New part `rules/table_tool.py` (a part's Router, one `foundation.parts.include` line in server.py): what the big lists share on the server: the query (q, sort, dir, offset, limit; a bad sort or order is a 400 in words), natural sorting with blanks last, the window, the columns chosen (`cols`, an unknown one a 400), and the file as shown, CSV (UTF-8 with its mark) or Excel, written with the formula guard (a cell starting with = + - @, a tab or a carriage return is written as text: a `'` before it in a CSV; Excel's own text cells, formulas off) and a cap (200,000 rows; Purchase lines up to an Excel sheet's own 1,048,575; over it a 413 in words). Its routes, each with its page's permission, added to the page's reads (`install`): `GET /api/suppliers/download` (page:rightcost), `GET /api/groups/download` (page:groups), `GET /api/fab-library/download` (page:fab_library); they write nothing. `GET /api/suppliers` and `GET /api/groups` answer as before when not asked for a page, else a page with `total`; `GET /api/fab-library/search` takes offset, sort, dir and bought. Checked: check_server part f3 (checks/f3_checks.py), suite (front_end_calls, every GET), access.
+
 No section of the old PROGRESS.md was about this block alone, and none names its files; see [docs/HISTORY.md](../HISTORY.md).
 
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)

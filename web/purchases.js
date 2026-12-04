@@ -465,28 +465,54 @@
   }
 
   // ---------------------------------------------------------------- #groups: every Fab group, and the admin merge
-  const list = { data: null, error: null, q: "", shown: 100 };
-  async function enterGroups(force) {
+  // part F3 (GP, 4 Dec 2026): the list is the one table tool (web/pages/grid.js): searched, filtered, sorted and paged on the
+  // server (GET /api/groups), columns chosen, exported as shown (GET /api/groups/download), cards on a phone
+  const list = { ready: false };
+  const groupsGrid = () => list.grid || (list.grid = RP.grid({
+    id: "groups", label: "Fab groups",
+    columns: [
+      { id: "code", head: "Fab group", pin: true, cell: g => groupLink(g.code) },
+      { id: "name", head: "Construction", wide: true, cell: g => g.name },
+      { id: "codes", head: "Codes", num: true, cell: g => n0(g.codes) },
+      { id: "purchases", head: "Purchases (all dates)", num: true, cell: g => n0(g.purchases) },
+      { id: "metres", head: "Metres (all dates)", num: true, cell: g => n0(g.metres) },
+      { id: "median", head: "Median Rs/m, last 12 months", num: true, cell: g => g.median === null ? h("span", { class: "muted" }, "none in 12 months") : n2(g.median) },
+      { id: "last", head: "Last bought", firstDir: "desc", cell: g => day(g.last) },
+      { id: "orders", head: "Orders (all dates)", num: true, hidden: true, cell: g => n0(g.orders) },
+    ],
+    sort: { id: "purchases", dir: "desc" },
+    search: { placeholder: "Search a code or the construction (e.g. Twill 40s)", label: "Search the Fab groups" },
+    filters: [{ id: "recent", label: "Bought in the last 12 months", all: "Bought: any time", options: [["yes", "Bought in the last 12 months"], ["no", "Not bought in the last 12 months"]] }],
+    source: RP.grid.server("/api/groups", { rows: "groups" }),
+    download: (q, p) => "/api/groups/download?" + p,
+    count: g => `${n0(g.total)} ${g.total === 1 ? "group" : "groups"}`,
+    empty: g => g.q || g.filtersOn() || (g.data && g.data.counts && g.data.counts.groups) ? "No group matches." : "No Fab groups yet: load a purchase file first.",
+    card: g => ({ title: [groupLink(g.code), h("span", { class: "muted" }, `${n0(g.codes)} ${g.codes === 1 ? "code" : "codes"}`)], sub: g.name,
+      figs: [["Purchases", n0(g.purchases)], ["Metres", n0(g.metres)], ["Median Rs/m, 12 months", g.median === null ? "none" : n2(g.median)], ["Last bought", day(g.last)]] }),
+    onLoad: () => { if (state.page && state.page.id === "groups") render(); },
+  }));
+  async function enterGroups() {
     await known(); if (!may("page:groups")) return;
-    if (list.data && !force) return;
-    try { list.data = await api("/api/groups"); list.error = null; } catch (e) { list.error = e.message; }
-    if (state.page && state.page.id === "groups") render();
+    list.ready = true;
+    groupsGrid().reload();
   }
+  // a group's name for the merge box: asked for (the list holds only the page in view)
+  const groupNamed = async code => {
+    try { const d = await api("/api/groups?" + new URLSearchParams({ q: code, limit: "20" })); return d.groups.find(g => g.code.toLowerCase() === groupWord(code.toLowerCase())) || null; }
+    catch (e) { return null; }
+  };
   function renderGroups(main) {
     tip.hidden = true;
     const top = crumbs("Fab groups");
     $("#selbar").hidden = true;
-    if (list.error) return fillP(main, top, h("h1", { class: "ptitle" }, "Fab groups"), h("p", { class: needsDb(list.error) ? "note" : "err" }, list.error));
-    if (!list.data) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
-    const d = list.data, q = list.q.trim().toLowerCase();
-    const rows = d.groups.filter(g => groupMatches(g, q)).sort((a, b) => b.purchases - a.purchases || a.code.localeCompare(b.code));
-    const search = h("input", { type: "search", class: "search", placeholder: "Search a code or the construction (e.g. Twill 40s)", value: list.q, "aria-label": "Search the Fab groups" });
-    search.addEventListener("keydown", e => { if (e.key === "Enter") { list.q = search.value; list.shown = 100; render(); } });
+    const g = groupsGrid(), d = g.data;
+    if (g.error && !d) return fillP(main, top, h("h1", { class: "ptitle" }, "Fab groups"), h("p", { class: needsDb(g.error) ? "note" : "err" }, g.error));
+    if (!list.ready) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
     const a = h("input", { type: "text", placeholder: "F0012", "aria-label": "The group to merge" }), b = h("input", { type: "text", placeholder: "F0003", "aria-label": "The group to merge it into" });
     const merge = async () => {
       const from = a.value.trim(), into = b.value.trim();
       if (!from || !into) return toast("Give both Fab group codes", false);
-      const ga = d.groups.find(g => g.code.toLowerCase() === groupWord(from.toLowerCase())), gb = d.groups.find(g => g.code.toLowerCase() === groupWord(into.toLowerCase()));
+      const [ga, gb] = await Promise.all([groupNamed(from), groupNamed(into)]);
       const ok = await confirmBox(`Merge ${from} into ${into}?`, [h("p", {}, `${from}: ${ga ? ga.name : "?"}`), h("p", {}, `into ${into}: ${gb ? gb.name : "?"}`),
         h("p", { class: "muted" }, `From now on the codes of ${from} count in ${into}, and its page says so. The code ${from} is kept and never given to another group. It can be undone below.`)], "Merge");
       if (!ok) return;
@@ -500,27 +526,24 @@
           if (!sure) return;
           res = await send({ code: from, into, confirm: true });
         }
-        toast(`${res.merged} merged into ${res.into}`); page.group = null; reloadCosts(); await enterGroups(true);
+        toast(`${res.merged} merged into ${res.into}`); page.group = null; reloadCosts(); await enterGroups();
       } catch (e) { toast(e.message, false); }
     };
     const undo = async code => {
       if (!await confirmBox(`Undo the merge of ${code}?`, [h("p", {}, `${code} counts on its own again.`)], "Undo the merge")) return;
-      try { await api("/api/groups/unmerge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }); toast(`${code} is on its own again`); page.group = null; reloadCosts(); await enterGroups(true); }
+      try { await api("/api/groups/unmerge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) }); toast(`${code} is on its own again`); page.group = null; reloadCosts(); await enterGroups(); }
       catch (e) { toast(e.message, false); }
     };
-    const c = d.counts;
+    const c = d ? d.counts : null;
     fillP(main, top, h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Fab groups")),
-      about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, `Each Fab group is one cloth: the same construction in any colour, from any mill. ${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`),
+      c ? about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, `Each Fab group is one cloth: the same construction in any colour, from any mill. ${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`),
         how(h("p", {}, `From ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ". A group is the nine fields of the PLM specification: content, route, weave, warp and weft count, EPI, PPI, finished width (within half an inch) and finish.",
-          " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)))),
-      h("div", { class: "toolbar" }, search, h("button", { type: "button", class: "btn line", onclick: () => { list.q = search.value; list.shown = 100; render(); } }, "Search"), h("span", { class: "count" }, `${n0(rows.length)} ${rows.length === 1 ? "group" : "groups"}`)),
-      rows.length ? table(["Fab group", "Construction", "Codes", "Purchases (all dates)", "Metres (all dates)", "Median Rs/m, last 12 months", "Last bought"],
-        rows.slice(0, list.shown).map(g => [groupLink(g.code), wide(g.name), n0(g.codes), n0(g.purchases), n0(g.metres), g.median === null ? h("span", { class: "muted" }, "none in 12 months") : n2(g.median), day(g.last)]), [2, 3, 4, 5]) : h("div", { class: "empty" }, c.groups ? "No group matches." : "No Fab groups yet: load a purchase file first."),
-      rows.length > list.shown ? h("p", {}, h("button", { type: "button", class: "btn line", onclick: () => { list.shown += 200; render(); } }, `Show more (${n0(rows.length - list.shown)} more)`)) : null,
+          " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)))) : null,
+      g.node(),
       may("do:merge_groups") ? h("section", { class: "sec noprint" }, h("h2", {}, "Admin: merge two Fab groups"),
         h("p", { class: "muted" }, "When two groups are really one cloth (a finish or a count written two ways), merge one into the other. When they differ in more than width or finish you are asked twice."),
         h("div", { class: "mergerow" }, h("label", {}, "Merge ", a), h("label", {}, " into ", b), h("button", { type: "button", class: "btn fill", onclick: merge }, "Merge…"))) : null,
-      d.merged.length ? h("section", { class: "sec" }, h("h3", {}, "Merged so far"), table(["Fab group", "Construction", "Counts in", "When", "By", ""], d.merged.map(m => [m.code, wide(m.name), groupLink(m.into), day(m.merged_at), m.merged_by || "",
+      d && d.merged.length ? h("section", { class: "sec" }, h("h3", {}, "Merged so far"), table(["Fab group", "Construction", "Counts in", "When", "By", ""], d.merged.map(m => [m.code, wide(m.name), groupLink(m.into), day(m.merged_at), m.merged_by || "",
         may("do:merge_groups") ? h("button", { type: "button", class: "btn line", onclick: () => undo(m.code) }, "Undo") : ""]), [])) : null);
   }
   // part P2: the shell's one confirm box (web/shell-base.js), its words in this file's styles
@@ -542,7 +565,7 @@
       if (u && (!files.detail || files.detail.id !== u.id || files.detail.status !== u.status)) { try { files.detail = await api("/api/purchases/uploads/" + u.id); } catch (e) { files.detail = null; } }
     }
     if (busy) files.timer = setTimeout(() => { if (state.page && state.page.id === "purchase-files") enterFiles(); }, 2000);
-    else if (files.wasBusy) { reloadCosts(); list.data = null; page.group = null; }
+    else if (files.wasBusy) { reloadCosts(); page.group = null; }
     files.wasBusy = busy;
     render();
   }
@@ -737,43 +760,81 @@
   // ---------------------------------------------------------------- #purchase-lines: every stored line, filtered (GP, 28 Nov 2026)
   // Filtered and paged on the server (it stays quick with a million lines); the Excel download has what is filtered. The
   // table of order types is on this page too: a rates editor or an admin corrects it, and the lines are counted again.
-  const pl = { data: null, error: null, f: {}, page: 1, types: null, busy: false };
+  const pl = { f: {}, types: null, ready: false };
   const LINE_FILTERS = [["order_type", "Order type"], ["sourcing", "Mode of sourcing"], ["unit", "Unit"], ["currency", "Currency"], ["month", "Month"], ["mill", "Mill"], ["counts", "Counts"]];
   const plQuery = (extra) => Object.entries(Object.assign({}, pl.f, extra || {})).filter(([, v]) => v !== "" && v !== null && v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
-  // the filters and the page are kept in the address (#purchase-lines/<filters>), so a reload, a bookmark or Back keeps them
+  // the filters are kept in the address (#purchase-lines/<filters>), so a reload, a bookmark or Back keeps them, and in the
+  // table's saved view (part F3), so the page opens again on the filters last used;
   // it opens on the lines that count (domestic bulk orders per metre, priced: what prices, ranges and verdicts rest on);
   // "All lines" is one click away and its own address (#purchase-lines/all)
   const PL_DEFAULT = { counts: "counts" };
   const plIsDefault = () => Object.keys(pl.f).filter(k => pl.f[k]).join() === "counts" && pl.f.counts === "counts";
   const plAddress = () => {
     const none = !Object.values(pl.f).some(v => v !== "" && v !== null && v !== undefined);
-    if (plIsDefault() && pl.page <= 1) return "#purchase-lines";
-    const q = plQuery(pl.page > 1 ? { page: pl.page } : {});
-    return "#purchase-lines/" + (none ? "all" + (q ? "&" + q : "") : encodeURIComponent(q));
+    if (plIsDefault()) return "#purchase-lines";
+    const q = plQuery();
+    return "#purchase-lines/" + (none ? "all" : encodeURIComponent(q));
   };
   const plGo = () => { const to = plAddress(); if (location.hash !== to) location.hash = to; else enterLines(); };
+  // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
+  const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
+  const lineRs = r => noPrice(r) ? "" : r.price_rs === null ? h("span", { class: "muted", title: r.rate_why || "" }, r.rate_why ? "no rate yet" : "") : n2(r.price_rs);
+  // part F3 (GP, 4 Dec 2026): the lines are the one table tool (web/pages/grid.js): sorted and paged on the server, the columns
+  // chosen, exported as shown (GET /api/purchases/lines/download with the columns and the sort), cards on a phone
+  const linesGrid = () => pl.grid || (pl.grid = RP.grid({
+    id: "purchase-lines", label: "Purchase lines",
+    columns: [
+      { id: "date", head: "Date", pin: true, firstDir: "desc", cell: r => day(r.date) },
+      { id: "order", head: "Order", firstDir: "desc", cell: r => `${r.po}/${r.item}` },
+      { id: "code", head: "Fabric code", cell: r => r.code ? codeLink(r.code) : "" },
+      { id: "mill", head: "Mill", wide: true, cell: r => r.mill || "" },
+      // round 7: SAP's own document type is for the admin who maps it (Order types, below); everyone else reads the order type
+      { id: "sap_type", head: "SAP type", can: () => may("do:edit_rates"), cell: r => r.sap_type },
+      { id: "order_type", head: "Order type", sort: false, cell: r => r.order_type },
+      { id: "sourcing", head: "Sourcing", cell: r => r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : "") },
+      { id: "qty", head: "Quantity", num: true, cell: r => qtyWords(r) },
+      { id: "unit", head: "Unit", hidden: true, cell: r => r.unit },
+      { id: "price", head: "Price", num: true, cell: r => noPrice(r) || priceWords(r) },
+      { id: "currency", head: "Currency", hidden: true, cell: r => r.currency },
+      { id: "rate", head: "Rate", num: true, sort: false, cell: r => r.rate === null ? "" : n2(r.rate) },
+      { id: "price_rs", head: "Price Rs", num: true, sort: false, cell: r => lineRs(r) },
+      { id: "value_rs", head: "Value Rs", num: true, sort: false, cell: r => r.value_rs === null || noPrice(r) ? "" : n0(r.value_rs) },
+      { id: "counts", head: "Counts", sort: false, cell: r => r.counts ? "yes" : h("span", { class: "muted", title: r.why || "" }, "no: " + (r.why || "")) },
+      { id: "why", head: "Why not", hidden: true, sort: false, cell: r => r.why || "" },
+      { id: "group", head: "Fab group", sort: false, cell: r => r.group ? groupLink(r.group) : "" },
+      { id: "construction", head: "Construction", wide: true, sort: false, cell: r => h("span", { class: "muted" }, r.construction || "") },
+    ],
+    sort: { id: "date", dir: "desc" },
+    keep: LINE_FILTERS.map(f => f[0]).concat(["group", "code", "all"]),
+    source: RP.grid.server("/api/purchases/lines", { rows: "rows" }),
+    download: (q, p) => "/api/purchases/lines/download?" + p,
+    count: g => g.data ? `${n0(g.total)} ${g.total === 1 ? "line" : "lines"} of ${n0(g.data.facets.total)}` : "",
+    empty: () => "No line matches.",
+    extra: g => g.data ? lineFilters(g.data.facets) : null,
+    card: r => ({ title: [r.code ? codeLink(r.code) : h("span", { class: "muted" }, "no code"), h("span", { class: "muted" }, day(r.date))], sub: [r.mill || "", " \u00B7 ", r.order_type, " \u00B7 ", `${r.po}/${r.item}`],
+      figs: [["Quantity", qtyWords(r)], ["Price", noPrice(r) || priceWords(r)], ["Price Rs", lineRs(r)], ["Counts", r.counts ? "yes" : "no"]] }),
+    onLoad: () => { if (state.page && state.page.id === "purchase-lines") render(); },
+  }));
   async function enterLines() {
     await known(); if (!may("page:purchase_lines")) return;
+    const g = linesGrid();
     const arg = (state.page && state.page.arg) || "";
-    if (arg !== pl.arg) {               // the address's filters (the route has decoded it once: what is left is the query)
+    if (arg !== pl.arg || !pl.ready) {     // the address's filters (the route has decoded it once: what is left is the query)
       pl.arg = arg;
-      const q = new URLSearchParams(arg);
-      pl.f = arg ? {} : Object.assign({}, PL_DEFAULT);
+      const q = new URLSearchParams(arg), was = g.view.filters || {};
+      pl.f = arg ? {} : Object.keys(was).length ? Object.fromEntries(Object.entries(was).filter(([k]) => k !== "all")) : Object.assign({}, PL_DEFAULT);
       for (const [k, v] of q) if (k !== "page" && k !== "all") pl.f[k] = v;
-      pl.page = Math.max(1, parseInt(q.get("page") || "1", 10) || 1);
     }
-    pl.busy = true;
-    try { [pl.data, pl.types] = await Promise.all([api("/api/purchases/lines?" + plQuery({ page: pl.page })), api("/api/purchases/order-types")]); pl.error = null; } catch (e) { pl.error = e.message; }
-    pl.busy = false;
-    if (state.page && state.page.id === "purchase-lines") render();
+    pl.ready = true;
+    // the table asks with the filters as its view's (kept in this browser); "all" marks every line chosen (no filter)
+    const f = Object.fromEntries(Object.entries(pl.f).filter(([, v]) => v !== "" && v !== null && v !== undefined));
+    g.view.filters = Object.keys(f).length ? f : { all: "1" };
+    g.keep();
+    if (location.hash === "#purchase-lines" && !plIsDefault()) { location.hash = plAddress(); return; }      // the filters last used, in the address
+    api("/api/purchases/order-types").then(t => { pl.types = t; if (state.page && state.page.id === "purchase-lines") render(); }).catch(() => { /* the table says */ });
+    g.reload();
   }
-  function renderLines(main) {
-    tip.hidden = true;
-    $("#selbar").hidden = true;
-    const top = crumbs("Purchase lines"), title = h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Purchase lines"));
-    if (pl.error) return fillP(main, top, title, h("p", { class: needsDb(pl.error) ? "note" : "err" }, pl.error));
-    if (!pl.data) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
-    const d = pl.data, fc = d.facets;
+  function lineFilters(fc) {
     const opts = (k) => k === "order_type" ? fc.order_types : k === "sourcing" ? [["Domestic", null], ["Import", null]] : k === "unit" ? fc.units : k === "currency" ? fc.currencies
       : k === "month" ? fc.months : k === "mill" ? fc.mills : [["counts", "Counts in the figures"], ["apart", "Kept apart (in no rupees-per-metre figure)"]];
     const sel = {}, text = {};
@@ -782,32 +843,27 @@
         k === "counts" ? n : `${k === "month" ? monthWords(v) : k === "unit" ? unitLabel(v) : v || "(blank)"}${n !== null && n !== undefined && k !== "counts" ? ` (${n0(n)})` : ""}`)));
       return h("label", {}, sel[k]);
     }), [["group", "Fab group", "F0012"], ["code", "Fabric code", "a code"]].map(([k, label, ph]) => { text[k] = h("input", { type: "text", "aria-label": label, placeholder: `${label}: ${ph}`, value: pl.f[k] || "" }); return h("label", {}, text[k]); }),
-      h("button", { type: "button", class: "btn fill", onclick: () => { pl.f = {}; for (const k in sel) pl.f[k] = sel[k].value; for (const k in text) pl.f[k] = text[k].value.trim(); pl.page = 1; plGo(); } }, "Filter"),
-      h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "Clear filters"));
-    const go = n => { pl.page = n; plGo(); };
-    // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
-    const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
-    const rs = r => noPrice(r) ? "" : r.price_rs === null ? h("span", { class: "muted", title: r.rate_why || "" }, r.rate_why ? "no rate yet" : "") : n2(r.price_rs);
+      h("button", { type: "button", class: "btn fill", onclick: () => { pl.f = {}; for (const k in sel) pl.f[k] = sel[k].value; for (const k in text) pl.f[k] = text[k].value.trim(); plGo(); } }, "Filter"),
+      h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; plGo(); } }, "Clear filters"));
+    const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
+    return folded(`Filters (${active})`, bar);
+  }
+  function renderLines(main) {
+    tip.hidden = true;
+    $("#selbar").hidden = true;
+    const top = crumbs("Purchase lines"), title = h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Purchase lines"));
+    const g = linesGrid(), d = g.data;
+    if (g.error && !d) return fillP(main, top, title, h("p", { class: needsDb(g.error) ? "note" : "err" }, g.error));
+    if (!pl.ready) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
     const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
     // what is shown, said plainly above the list, with the way to the rest
-    const allBtn = h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.page = 1; plGo(); } }, "All lines");
+    const allBtn = h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; plGo(); } }, "All lines");
     const shown = plIsDefault() ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code\u2019s other prices) left out. The same lines as \u201cPurchase lines that count\u201d on Purchase files. ", allBtn)
       : !active ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
-        h("button", { type: "button", class: "btn line", onclick: () => { pl.f = Object.assign({}, PL_DEFAULT); pl.page = 1; plGo(); } }, "Only the lines that count"))
+        h("button", { type: "button", class: "btn line", onclick: () => { pl.f = Object.assign({}, PL_DEFAULT); plGo(); } }, "Only the lines that count"))
       : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(pl.f).filter(([, v]) => v).map(([k, v]) => `${(LINE_FILTERS.find(x => x[0] === k) || [k, k === "group" ? "Fab group" : k === "code" ? "Fabric code" : k])[1]} = ${k === "counts" ? (v === "counts" ? "counts in the figures" : "kept apart") : k === "month" ? monthWords(v) : v}`).join("; ") + ". ", allBtn);
-    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as in the orders. Only some count in prices, ranges and verdicts."), how(d.note))), shown,
-      folded(`Filters (${active})`, bar),
-      h("div", { class: "toolbar" }, h("span", { class: "count" }, `${n0(d.total)} ${d.total === 1 ? "line" : "lines"} of ${n0(fc.total)}` + (d.pages > 1 ? ` · page ${d.page} of ${n0(d.pages)}` : "")),
-        d.total && d.total <= d.excel_max ? h("a", { class: "btn line", href: "/api/purchases/lines/download?" + plQuery(), download: "" }, "Download Excel (what is filtered)") : h("span", { class: "muted" }, d.total ? "Too many lines for one Excel sheet: filter by month or order type first" : "")),
-      // round 7: SAP's own document type is for the admin who maps it (Order types, below); everyone else reads the order type
-      d.rows.length ? (sapCol => table(["Date", "Order", "Fabric code", "Mill"].concat(sapCol ? ["SAP type"] : [], ["Order type", "Sourcing", "Quantity", "Price", "Rate", "Price Rs", "Value Rs", "Counts", "Fab group", "Construction"]),
-        d.rows.map(r => [day(r.date), `${r.po}/${r.item}`, r.code ? codeLink(r.code) : "", wide(h("span", {}, r.mill || ""))].concat(sapCol ? [r.sap_type] : [], [r.order_type, r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : ""),
-          qtyWords(r), noPrice(r) || priceWords(r), r.rate === null ? "" : n2(r.rate), rs(r), r.value_rs === null || noPrice(r) ? "" : n0(r.value_rs),
-          r.counts ? "yes" : h("span", { class: "muted", title: r.why || "" }, "no: " + (r.why || "")), r.group ? groupLink(r.group) : "", wide(h("span", { class: "muted" }, r.construction || ""))])), sapCol ? [7, 8, 9, 10, 11] : [6, 7, 8, 9, 10]))(may("do:edit_rates"))
-        : h("div", { class: "empty" }, "No line matches."),
-      d.pages > 1 ? h("div", { class: "acts noprint" }, h("button", { type: "button", class: "btn line", disabled: d.page <= 1 || pl.busy ? true : null, onclick: () => go(d.page - 1) }, "Previous"),
-        h("button", { type: "button", class: "btn line", disabled: d.page >= d.pages || pl.busy ? true : null, onclick: () => go(d.page + 1) }, "Next")) : null,
-      orderTypes());
+    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as in the orders. Only some count in prices, ranges and verdicts."), d ? how(d.note) : null)), shown,
+      g.node(), orderTypes());
   }
   function orderTypes() {
     const t = pl.types;
@@ -815,7 +871,7 @@
     const edit = may("do:edit_rates");
     const put = async (sap_type, category) => {
       try { const r = await api("/api/purchases/order-types", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sap_type, category }) });
-        toast(`${r.sap_type} is ${r.category} now` + (r.lines_now_counted || r.lines_now_apart ? `: ${n0(r.lines_now_counted)} lines count, ${n0(r.lines_now_apart)} kept apart` : "")); reloadCosts(); list.data = null; page.group = null; enterLines(); }
+        toast(`${r.sap_type} is ${r.category} now` + (r.lines_now_counted || r.lines_now_apart ? `: ${n0(r.lines_now_counted)} lines count, ${n0(r.lines_now_apart)} kept apart` : "")); reloadCosts(); page.group = null; enterLines(); }
       catch (e) { toast(e.message, false); }
     };
     const pick = (sap, now) => edit ? h("select", { "aria-label": `Order type of ${sap}`, onchange: e => put(sap, e.target.value) }, (now ? [] : [h("option", { value: "" }, "Other (not in the table)")]).concat(t.categories.map(cat => h("option", { value: cat, selected: cat === now ? true : null }, cat)))) : (now || "Other");
@@ -904,7 +960,7 @@
   window.RP_PAGES = {
     samples: { enter: enterSamples, render: renderSamples, title: () => "Samples vs bulk", rail: "purchases" },
     group: { enter: enterGroup, render: renderGroup, title: p => p.arg || "Fab group", rail: "purchases" },
-    groups: { enter: () => enterGroups(true), render: renderGroups, title: () => "Fab groups", rail: "purchases" },
+    groups: { enter: () => enterGroups(), render: renderGroups, title: () => "Fab groups", rail: "purchases" },
     "purchase-files": { enter: enterFiles, render: renderFiles, title: () => "Purchase files", rail: "purchases" },
     "purchase-lines": { enter: enterLines, render: renderLines, title: () => "Purchase lines", rail: "purchases" },
   };

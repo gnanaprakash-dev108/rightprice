@@ -1,0 +1,205 @@
+"""check_server.py's part "f3" (part F3, one table tool on every big list, GP 4 Dec 2026): the lists' addresses as the shared
+table asks them (a page: offset and limit; the search; sorted on the server; the page's filter), and every download "as
+shown": the rows as filtered and sorted (all of them, not the page loaded), the columns chosen in their order, CSV and
+Excel; a text starting like a formula never run; each download refused for a role without its page. Run inside
+check_server.py's suite (TAGS.unit("f3")) on the made-up purchases stage 2 loads, through its TestClient `c`.
+
+Every mill and fabric here is made up (checks/fixtures/made_up.py, and the quote added and taken out again here)."""
+import csv
+import io
+import os
+
+GP = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
+VIEWER = {"X-MS-CLIENT-PRINCIPAL-NAME": "f3-viewer@example.com"}      # a made-up Viewer, its role's pages unticked for a moment
+EVIL = "=HYPERLINK(\"http://example.com\",\"Made Up Mill\")"            # a made-up mill name written like a formula
+
+
+def _roles_on(fn):
+    keep = os.environ.get("RIGHTPRICE_ADMINS")
+    os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"
+    try:
+        return fn()
+    finally:
+        if keep is None:
+            os.environ.pop("RIGHTPRICE_ADMINS", None)
+        else:
+            os.environ["RIGHTPRICE_ADMINS"] = keep
+
+
+def _csv(resp):
+    return list(csv.reader(io.StringIO(resp.content.decode("utf-8-sig"))))
+
+
+def _xlsx(resp):
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(resp.content))
+    ws = wb.worksheets[0]
+    return [[c.value for c in row] for row in ws.iter_rows()], ws
+
+
+def _num(v):
+    return None if v in (None, "") else float(v)
+
+
+def run(c, check, server):
+    from rules import fab_groups, supplier, table_tool
+    k = "F3 table tool:"
+
+    # ---------------------------------------------------------------- the Supplier list
+    whole = c.get("/api/suppliers").json()
+    listed = [x for x in whole["suppliers"] if x.get("bought") or x.get("quoted")]
+    by_name = c.get("/api/suppliers", params={"sort": "name", "dir": "asc", "limit": 2}).json()
+    rest = c.get("/api/suppliers", params={"sort": "name", "dir": "asc", "offset": 2, "limit": 500}).json()
+    names = [x["name"] for x in by_name["suppliers"] + rest["suppliers"]]
+    check(f"{k} GET /api/suppliers without the table's words is as before; with them a page sorted on the server (by name, "
+          "a page of 2 then the rest), with the count of every mill listed",
+          whole == supplier.suppliers() and by_name["total"] == len(listed) == rest["total"] and len(by_name["suppliers"]) == min(2, len(listed))
+          and names == [x["name"] for x in table_tool.ordered(listed, table_tool.SUPPLIER_COLS["name"], False)] and len(listed) >= 3,
+          f"{by_name.get('total')} of {len(listed)}: {names[:5]}")
+    gap_desc = c.get("/api/suppliers", params={"sort": "gap", "dir": "desc", "limit": 500}).json()["suppliers"]
+    gaps = [x["gap"] for x in gap_desc]
+    have = [g for g in gaps if g is not None]
+    check(f"{k} the Supplier list sorted by the average gap, largest first, a mill with no gap last",
+          have == sorted(have, reverse=True) and gaps == have + [None] * (len(gaps) - len(have)), str(gaps[:8]))
+    against = {a: c.get("/api/suppliers", params={"against": a, "limit": 500}).json() for a in table_tool.AGAINST}
+    check(f"{k} the Supplier list's filter: where the gap sits against the mill's own band (above, inside, below), each mill once",
+          all(all(x["against"] == a for x in d["suppliers"]) and d["total"] == sum(1 for x in listed if x.get("against") == a) for a, d in against.items())
+          and sum(d["total"] for d in against.values()) == sum(1 for x in listed if x.get("against") in table_tool.AGAINST)
+          and c.get("/api/suppliers", params={"against": "sideways"}).status_code == 400 and c.get("/api/suppliers", params={"sort": "nonsense"}).status_code == 400,
+          str({a: d["total"] for a, d in against.items()}))
+    word = listed[0]["name"].split()[-1]
+    p = {"q": word, "sort": "paid", "dir": "asc", "cols": "name,paid,gap,bought"}
+    shown = c.get("/api/suppliers", params=dict(p, limit=500)).json()
+    got = _csv(c.get("/api/suppliers/download", params=dict(p, fmt="csv")))
+    rows_x, _ = _xlsx(c.get("/api/suppliers/download", params=dict(p, fmt="xlsx")))
+    want = [[x["name"], x["paid"], x["gap"], x["bought"]] for x in shown["suppliers"]]
+    check(f"{k} the Supplier list's download is the list as shown: searched ({word!r}) and sorted (paid, lowest first) as on the page, "
+          "every matching mill, the four columns chosen in their order; CSV and Excel alike",
+          got[0] == ["Supplier (opens its page)", "Paid Rs/m, on those metres", "Average gap %", "Fabrics bought"] and rows_x[0] == got[0]
+          and [[r[0], _num(r[1]), _num(r[2]), int(r[3])] for r in got[1:]] == [[a, _num(b), _num(c_), d] for a, b, c_, d in want]
+          and [[r[0], r[1], r[2], r[3]] for r in rows_x[1:]] == want and shown["total"] == len(want) >= 1, f"{got[:3]} {want[:2]}")
+
+    # ---------------------------------------------------------------- the Fab groups
+    groups = fab_groups.listing()["groups"]
+    page1 = c.get("/api/groups", params={"limit": 3}).json()
+    every = c.get("/api/groups", params={"limit": 500}).json()["groups"]
+    check(f"{k} GET /api/groups as the table asks: a page of 3, the most bought first, then by code (as the list was), with the count",
+          page1["total"] == len(groups) and [g["code"] for g in page1["groups"]] == [g["code"] for g in every[:3]]
+          and [g["purchases"] for g in every] == sorted((g["purchases"] for g in groups), reverse=True) and c.get("/api/groups").json()["groups"] == groups,
+          str([(g["code"], g["purchases"]) for g in page1["groups"]]))
+    q = groups[0]["name"].split(" · ")[-1].split()[0] if groups else "x"
+    found = c.get("/api/groups", params={"q": q, "sort": "median", "dir": "asc", "limit": 500}).json()
+    want_codes = [g["code"] for g in table_tool.ordered([g for g in groups if table_tool.group_matches(g, q)], table_tool.GROUP_COLS["median"], False)]
+    recent = c.get("/api/groups", params={"recent": "no", "limit": 500}).json()
+    check(f"{k} the Fab groups searched ({q!r}, every word anywhere in the code or the construction, as the page's own search) and sorted by "
+          "the median on the server; the filter \"bought in the last 12 months\": no keeps only those without a median",
+          [g["code"] for g in found["groups"]] == want_codes and found["total"] == len(want_codes) >= 1
+          and all(g["median"] is None for g in recent["groups"]) and recent["total"] == sum(1 for g in groups if g["median"] is None),
+          f"{[g['code'] for g in found['groups']][:5]} {want_codes[:5]}")
+    gp = {"q": q, "sort": "median", "dir": "asc", "cols": "median,code,name"}
+    gx, ws = _xlsx(c.get("/api/groups/download", params=dict(gp, fmt="xlsx")))
+    gc = _csv(c.get("/api/groups/download", params=dict(gp, fmt="csv")))
+    check(f"{k} the Fab groups' download as shown: the columns in the order chosen (Median first), the groups searched and sorted as on the page, "
+          "all of them; CSV and Excel alike",
+          gx[0] == ["Median Rs/m, last 12 months", "Fab group", "Construction"] == gc[0] and [r[1] for r in gx[1:]] == want_codes == [r[1] for r in gc[1:]]
+          and ws.max_row == len(want_codes) + 1, f"{gx[:2]}")
+
+    # ---------------------------------------------------------------- the Fab library
+    lib = c.get("/api/fab-library/search", params={"limit": 4}).json()
+    lib2 = c.get("/api/fab-library/search", params={"limit": 4, "offset": 4}).json()
+    by_code = c.get("/api/fab-library/search", params={"limit": 500, "sort": "code", "dir": "asc"}).json()
+    codes = [r["code"] for r in by_code["results"]]
+    bought = c.get("/api/fab-library/search", params={"limit": 500, "bought": "yes"}).json()
+    check(f"{k} the Fab library lists every code with nothing typed, in pages (offset), the bought codes first; sorted by code on the "
+          "server; the filter Bought keeps the codes bought",
+          lib["total"] == lib["codes"] == by_code["total"] and len(lib["results"]) == 4 and not {r["code"] for r in lib["results"]} & {r["code"] for r in lib2["results"]}
+          and codes == sorted(codes) and all(r["bought"] for r in bought["results"]) and 0 < bought["total"] < lib["total"]
+          and all(r["bought"] for r in lib["results"]), f"{lib.get('total')} {codes[:4]} bought {bought.get('total')}")
+    one = by_code["results"][0]["code"]
+    hit = c.get("/api/fab-library/search", params={"q": one.lower(), "limit": 50}).json()
+    check(f"{k} the Fab library's search still puts the code typed first (in small letters too)",
+          hit["results"] and hit["results"][0]["code"] == one and hit["total"] >= 1, str([r["code"] for r in hit["results"][:3]]))
+    lp = {"sort": "code", "dir": "desc", "bought": "yes", "cols": "code,group,lines"}
+    lc = _csv(c.get("/api/fab-library/download", params=dict(lp, fmt="csv")))
+    lx, _ = _xlsx(c.get("/api/fab-library/download", params=dict(lp, fmt="xlsx")))
+    want_l = c.get("/api/fab-library/search", params={"sort": "code", "dir": "desc", "bought": "yes", "limit": 500}).json()
+    check(f"{k} the Fab library's download as shown: every code bought (not the page loaded), by code from Z to A, the columns chosen",
+          lc[0] == ["Fabric code", "Fab group", "Lines bought"] == lx[0] and [r[0] for r in lc[1:]] == [r["code"] for r in want_l["results"]] == [r[0] for r in lx[1:]]
+          and len(lc) - 1 == want_l["total"] and all(int(r[2]) >= 1 for r in lc[1:]), f"{lc[:3]}")
+
+    # ---------------------------------------------------------------- Purchase lines
+    base = {"counts": "counts"}
+    pg = c.get("/api/purchases/lines", params=dict(base, sort="qty", dir="asc", offset=0, limit=50)).json()
+    pg2 = c.get("/api/purchases/lines", params=dict(base, sort="qty", dir="asc", offset=50, limit=50)).json()
+    qty = [r["qty"] for r in pg["rows"] + pg2["rows"]]
+    old = c.get("/api/purchases/lines", params=dict(base, page=1)).json()
+    check(f"{k} Purchase lines as the table asks: offset and limit, sorted on the server (quantity, smallest first, across pages); "
+          "page and size as before",
+          pg["total"] == old["total"] and qty == sorted(q_ for q_ in qty if q_ is not None) and len(pg["rows"]) == min(50, pg["total"])
+          and len(old["rows"]) == min(100, old["total"]) and c.get("/api/purchases/lines", params={"sort": "price_rs"}).status_code == 400,
+          f"{pg['total']} {qty[:6]}")
+    dp_ = dict(base, sort="mill", dir="desc", cols="code,mill,qty,date")
+    lc = _csv(c.get("/api/purchases/lines/download", params=dict(dp_, fmt="csv")))
+    every_l = []
+    for off in range(0, pg["total"], 500):
+        every_l += c.get("/api/purchases/lines", params=dict(base, sort="mill", dir="desc", offset=off, limit=500)).json()["rows"]
+    lx, _ = _xlsx(c.get("/api/purchases/lines/download", params=dict(dp_, fmt="xlsx")))
+    check(f"{k} the Purchase lines' download as shown: the lines that count, by mill Z to A, every one of them (not the page), the four "
+          "columns chosen; CSV and Excel alike; without the table's words, the workbook as before",
+          lc[0] == ["Fabric code", "Mill", "Quantity", "Date"] == lx[0] and len(lc) - 1 == pg["total"] == len(lx) - 1
+          and [(r[0], r[1]) for r in lc[1:]] == [(r["code"], r["mill"]) for r in every_l] == [(r[0], r[1]) for r in lx[1:]]
+          and _xlsx(c.get("/api/purchases/lines/download", params=base))[0][0][0] == "Purchasing Document", f"{lc[:3]}")
+
+    # ---------------------------------------------------------------- a formula never run, a bad request refused in words
+    cells = ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "\tTab", "\rCR", "Plain", 12.5, None]
+    heads = ["F" + str(i) for i in range(len(cells))]
+    rc = _csv(c.post("/api/costs/download", json={"shown": {"fmt": "csv", "heads": heads, "rows": [cells]}}))
+    rx, ws = _xlsx(c.post("/api/costs/download", json={"shown": {"fmt": "xlsx", "heads": heads, "rows": [cells]}}))
+    bad = [c.post("/api/costs/download", json={"shown": s}).status_code for s in
+           ({"fmt": "pdf", "heads": ["a"], "rows": []}, {"fmt": "csv", "heads": ["a", "b"], "rows": [["x"]]}, {"fmt": "csv", "heads": ["a"], "rows": [[{"x": 1}]]}, "x")]
+    check(f"{k} Right cost's download as shown (its headings and rows from the page): a CSV cell starting with = + - @ tab or CR gets a ' before it, "
+          "Excel keeps it as text (never a formula); numbers stay numbers; a wrong format, row or cell is refused (400)",
+          rc[1][:7] == ["'=1+1", "'+SUM(A1)", "'-2+3", "'@cmd", "'\tTab", "'\rCR", "Plain"] and rc[1][7] == "12.5" and rc[1][8] == ""
+          and [str(v).replace("_x000D_", "\r") for v in rx[1][:7]] == cells[:7] and all(ws.cell(row=2, column=j + 1).data_type == "s" for j in range(7)) and rx[1][7] == 12.5
+          and bad == [400, 400, 400, 400], f"{rc[1:2]} {rx[1:2]} {bad}")
+    import masters
+    added = c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, **{"Fabric code": "F3-FORMULA-01", "Supplier": EVIL, "Quoted price (Rs/m)": 200})).json()
+    try:
+        sc = _csv(c.get("/api/suppliers/download", params={"fmt": "csv", "cols": "name,quoted", "sort": "name", "dir": "asc"}))
+        sx, ws = _xlsx(c.get("/api/suppliers/download", params={"fmt": "xlsx", "cols": "name,quoted", "sort": "name", "dir": "asc"}))
+        mine_c = [r for r in sc[1:] if "Made Up Mill" in r[0] and "HYPERLINK" in r[0]]
+        at = next((i for i, r in enumerate(sx) if isinstance(r[0], str) and "HYPERLINK" in r[0]), None)
+        check(f"{k} a mill's name written like a formula: in the Supplier list's CSV with a ' before it, in its Excel as text (not a formula)",
+              len(mine_c) == 1 and mine_c[0][0].startswith("'=") and at is not None and ws.cell(row=at + 1, column=1).data_type == "s"
+              and sx[at][0].startswith("="), f"{mine_c} {at}")
+    finally:
+        c.post("/api/list/remove", json={"ids": [added.get("id")]})
+
+    # ---------------------------------------------------------------- each download keeps its page's permission
+    def on():
+        c.post("/api/users/add", json={"email": VIEWER["X-MS-CLIENT-PRINCIPAL-NAME"], "name": "Made-up viewer", "role": "Viewer"}, headers=GP)
+        asks = {"GET /api/suppliers/download": ("page:rightcost", "/api/suppliers/download"), "GET /api/groups/download": ("page:groups", "/api/groups/download"),
+                "GET /api/fab-library/download": ("page:fab_library", "/api/fab-library/download"),
+                "GET /api/purchases/lines/download": ("page:purchase_lines", "/api/purchases/lines/download")}
+        out = {}
+        for name, (perm, path) in asks.items():
+            yes = c.get(path, params={"fmt": "csv", "cols": "code" if "lines" in path or "library" in path or "groups" in path else "name"}, headers=VIEWER).status_code
+            c.post("/api/users/permissions", json={"changes": [{"role": "Viewer", "permission": perm, "allowed": False}]}, headers=GP)
+            try:
+                no = c.get(path, params={"fmt": "csv"}, headers=VIEWER)
+            finally:
+                c.post("/api/users/permissions", json={"changes": [{"role": "Viewer", "permission": perm, "allowed": True}]}, headers=GP)
+            out[name] = (yes, no.status_code, "detail" in no.json() if no.headers.get("content-type", "").startswith("application/json") else False)
+        c.post("/api/users/permissions", json={"changes": [{"role": "Viewer", "permission": "page:rightcost", "allowed": False}]}, headers=GP)
+        try:
+            out["POST /api/costs/download"] = (None, c.post("/api/costs/download", json={"shown": {"fmt": "csv", "heads": ["a"], "rows": [["b"]]}}, headers=VIEWER).status_code, True)
+        finally:
+            c.post("/api/users/permissions", json={"changes": [{"role": "Viewer", "permission": "page:rightcost", "allowed": True}]}, headers=GP)
+        return out
+    from rules import access
+    got = _roles_on(on)
+    check(f"{k} every download keeps its page's permission: a Viewer downloads; with the page unticked for its role, refused (403, in words)",
+          all(v[1] == 403 and v[2] for v in got.values()) and all(v[0] == 200 for n, v in got.items() if v[0] is not None)
+          and all(access.ROUTES[n] == p for n, p in [("GET /api/suppliers/download", "page:rightcost"), ("GET /api/groups/download", "page:groups"),
+                                                     ("GET /api/fab-library/download", "page:fab_library"), ("GET /api/purchases/lines/download", "page:purchase_lines")]),
+          str(got))

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. `GET /api/suppliers` (server.py) goes through `rules/table_tool.py suppliers_view`: unchanged when the page asks for no window; else one page, searched by name, filtered by `against` (above, inside, below its own band), sorted on the server, with `total`, the bars' shared `span` and `empty_cols`. The figures are `rules/supplier.py`'s, untouched. New `GET /api/suppliers/download` (page:rightcost; BE-Server's table_tool). Checked: check_server part f3.
+
 ## Part F2.5, mills.order_keys (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 `rules/mills.py` `order_keys(mill, code, metres, sheet)`: the keys that make two quotes the same order typed twice, the

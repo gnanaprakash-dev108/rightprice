@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. The Fab groups and Purchase lines lists are the shared table (`web/purchases.js`). Fab groups: searched, filtered (bought in the last 12 months or not), sorted and paged on the server, Orders a column to tick, Export as shown (`GET /api/groups/download`); the merge box asks the server for the two names. Purchase lines: sorted by any heading on the server, paged by offset and limit, its own filters (folded) under the toolbar and kept in the address and in the saved view, Export as shown (`GET /api/purchases/lines/download` with the columns and the sort). Previous, Next and the "Download Excel (what is filtered)" link are gone: the table's paging and Export replace them. A phone shows both as cards. Checked: check_browser section f3, and sections 1, 2-groups, 2-files, phones, package_d (some selectors changed: see the CHECKS note).
+
 ## Part F2.5, club orders from a group's page (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 A Fab group's page has a "Club orders" button (to `#club/<the group>`) for those who may see Right cost. Checked:

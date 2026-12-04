@@ -170,6 +170,9 @@ const ICONS = {
 const svg = (name, extra = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICONS[name] || ""}</svg>`;
 
 // ================================================================== STATE
+// part F3: the columns kept in this browser, as written or not at all: a damaged or older value is the default, without a word
+const keptIds = (v, d) => Array.isArray(v) && v.every(x => typeof x === "string") ? v : d;
+const keptWidths = v => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, w]) => Number.isFinite(w) && w >= 40 && w <= 1200)) : {};
 const store = {
   get(k, d) { try { const v = localStorage.getItem("rc-" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem("rc-" + k, JSON.stringify(v)); } catch (e) { /* private window: kept for this visit only */ } },
@@ -182,7 +185,7 @@ const state = {
   module: "costs", cls: store.get("cls", "Purchase orders"), tab: "items", view: viewFirst(), supSort: { field: "n", dir: "desc" },
   search: { text: "", mode: store.get("searchMode", "like"), active: null }, filters: {}, costedOnly: false,
   sort: { field: "push_first", dir: "desc" }, saved: "Default", selection: new Set(), shown: CONFIG.pageSize, cardSize: store.get("cardSize", 115),
-  colOrder: store.get("colOrder", null), colHidden: new Set(store.get("colHidden", [])), colShown: new Set(store.get("colShown", [])), colWidth: store.get("colWidth", {}),
+  colOrder: keptIds(store.get("colOrder", null), null), colHidden: new Set(keptIds(store.get("colHidden", []), [])), colShown: new Set(keptIds(store.get("colShown", []), [])), colWidth: keptWidths(store.get("colWidth", {})),
   negos: {}, negoKinds: [], alerts: { count: 0, ids: {}, kinds: {} }, edits: {}, pending: {}, userSearches: store.get("searches", []), recent: store.get("recent", []), bookmarks: store.get("bookmarks", []),
   me: { initials: "RP", name: "Signed-in user", email: "" },
   downloads: [], log: store.get("log", []), rows: [], counts: {}, detail: null, loading: false,

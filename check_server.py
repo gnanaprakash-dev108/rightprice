@@ -94,6 +94,9 @@ CHECK_TAGS = {
     "club": ["BE-NegoDesk", "FE-NegoDesk", "FE-Purchases", "BE-Assistant"],
     "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-Fabric-Page", "FE-CreateCost",
            "FE-RightCost-List", "FE-Suppliers", "FE-Prices"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
+    # part F3 (checks/f3_checks.py): the big lists as the one table tool asks them, and their downloads as shown
+    "f3": ["BE-Server", "BE-Suppliers", "BE-FabGroups", "BE-FabLibrary", "BE-Purchases", "BE-RightCost", "BE-Access", "FE-Kit",
+           "FE-RightCost-List", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -116,6 +119,7 @@ CHECK_NEEDS = {
     # part F2.5: the purchases' metres (a club's fallback); the rate master as the parts before them leave it (the cost sheet applied), which EXPECT is on
     "walkaway": ["stage2", "costsheets"], "meeting": ["stage2", "costsheets"], "quote_history": ["stage2", "costsheets"], "club": ["stage2", "costsheets"],
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
+    "f3": ["stage2"],               # part F3: the lists and their downloads, on the made-up purchases
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
@@ -926,6 +930,11 @@ def main():
             import p2_checks
             p2_checks.run(c, check, server, _ready_costs)
             lap = _lap("p2_checks", lap)
+        if TAGS.unit("f3"):     # part F3 (4 Dec 2026): the big lists as the one table tool asks them, their downloads as shown
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import f3_checks
+            f3_checks.run(c, check, server)
+            lap = _lap("f3_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)

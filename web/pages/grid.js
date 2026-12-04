@@ -1,0 +1,339 @@
+/* Part F3, one table tool on every big list (GP, 4 Dec 2026: grow Right cost's table into one shared table). The same look
+   and behaviour on Right cost's list, the Supplier list, the Fab groups, Purchase lines and the Fab library:
+     - sort by a heading (aria-sort), done by the list's source (the server, for the big lists);
+     - the page's search and filters in the table's toolbar;
+     - "Columns…": show, hide and order the columns (the pinned first column stays first), Reset to default;
+     - "Export": CSV or Excel AS SHOWN: every row the search and filters keep (not only the rows loaded), in the order shown,
+       the columns as chosen, in their order; made by the page's own download address (the server: rules/table_tool.py);
+     - a phone: the rows as cards (a title, a line under it, a few figures), the same sort, filters, columns and export in a
+       "Sort and filter" sheet; a computer: the table;
+     - the view kept in this browser, per page: localStorage "rp-grid:<page id>:v1" (columns shown and their order, the
+       sort, the filters, a phone's cards or table). A bad or older value is dropped silently: the page's default instead;
+     - rows come in pages (offset and limit), "Show the next 100" and on by themselves as the end comes into view.
+
+   One list:  const g = RP.grid({ id, label, columns, source, card, sort, search, filters, extra, download, count, empty,
+   onLoad }); the page puts g.node() in what it draws (each time it draws), and g.reload() asks again.
+     id        the page's id (its saved view's key)
+     label     the table's name, for a screen reader ("Fab groups")
+     columns   [{ id, head (as shown, and the download's heading), num (a figure: right-aligned, largest first at the first
+               click), pin (the first column, kept in view sideways), hidden (not shown at first), sort: false (not
+               sortable), cell: row => text or node, can: () => whether this person sees it }]
+     source    { load: async query => ({ rows, total, data }) }: query is { q, sort, dir, offset, limit, filters }.
+               The big lists: RP.grid.server(url, { rows: "groups", params: () => ({...}) }) asks url with the query.
+               A list held in the browser (a later part's small lists) gives its own load over its rows: nothing else
+               in the table changes.
+     card      row => { title, sub, figs: [[label, value]...], foot } (or the page's own card, a node): a phone's card
+     classes   { table, scroll, cards, card }: the page's own classes beside the table tool's (its look, its checks)
+               (a column may add thClass and tdClass)
+     sort      { id, dir }: the first sort
+     search    { placeholder, label } (null: no search box)
+     filters   [{ id, label, options: [[value, words]...] }]: drop-downs in the toolbar, kept in the view
+     extra     g => node: the page's own controls under the toolbar (Purchase lines' filters)
+     download  query => the page's download address with the query (the table adds cols and fmt); or exportFile(fmt, cols,
+               query) => promise, for a list that sends what it shows (POST {shown: {fmt, heads, rows}})
+     count     g => the words beside the toolbar ("120 groups")
+     empty     g => the words when nothing matches
+     onLoad    g => after each answer (the page draws its own parts from g.data)
+   Shared pieces Right cost's own table uses too: RP.grid.saved (the versioned view in this browser), RP.grid.picker (the
+   Columns panel), RP.grid.exportButton and RP.grid.save (a file from the server saved). */
+"use strict";
+(function () {
+  const VERSION = 1;
+  const key = id => `rp-grid:${id}:v${VERSION}`;
+  const isPhone = () => typeof phone === "function" && phone();
+  const words = n => Number(n || 0).toLocaleString("en-IN");
+
+  // ---------------------------------------------------------------- the view kept in this browser, per page
+  // spec: { cols: [ids], sortable: [ids], filters: { id: [values] | true (any text) } }. Anything not as written here is
+  // dropped: a value from an older version, or one damaged, gives the page's default without a word.
+  function clean(raw, spec) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.v !== VERSION) return null;
+    const ids = list => Array.isArray(list) ? [...new Set(list.filter(x => typeof x === "string" && spec.cols.includes(x)))] : [];
+    const out = { v: VERSION, order: ids(raw.order), hidden: ids(raw.hidden), shown: ids(raw.shown), widths: {}, sort: null, filters: {}, mode: null };
+    const s = raw.sort;
+    if (s && typeof s === "object" && spec.sortable.includes(s.id) && (s.dir === "asc" || s.dir === "desc")) out.sort = { id: s.id, dir: s.dir };
+    if (raw.filters && typeof raw.filters === "object" && !Array.isArray(raw.filters)) {
+      for (const [k, v] of Object.entries(raw.filters)) {
+        const ok = spec.filters[k];
+        if (ok && ((typeof v === "string" && (ok === true || ok.includes(v))) || (ok === "any" && v !== null && v !== undefined))) out.filters[k] = v;
+      }
+    }
+    if (raw.mode === "cards" || raw.mode === "table") out.mode = raw.mode;
+    if (raw.widths && typeof raw.widths === "object" && !Array.isArray(raw.widths)) {
+      for (const [k, w] of Object.entries(raw.widths)) if (spec.cols.includes(k) && Number.isFinite(w) && w >= 40 && w <= 1200) out.widths[k] = w;
+    }
+    return out;
+  }
+  function saved(id, spec) {
+    return {
+      get() { try { const t = localStorage.getItem(key(id)); return t ? clean(JSON.parse(t), spec) : null; } catch (e) { return null; } },
+      set(v) { try { localStorage.setItem(key(id), JSON.stringify(Object.assign({}, v, { v: VERSION }))); } catch (e) { /* a private window: this visit only */ } },
+      clear() { try { localStorage.removeItem(key(id)); } catch (e) { /* nothing kept */ } },
+      key: key(id),
+    };
+  }
+
+  // ---------------------------------------------------------------- the Columns panel (Right cost's, shared)
+  // host: where the panel goes (the table's box); o: { items: () => [{ id, label, on, note }], toggle(id, on), move(id, toId),
+  // reset(), note, sheet (a phone: the panel in a bottom sheet) }. Tick to show; drag a row, or its ↑ ↓, to move it.
+  function picker(host, o) {
+    document.querySelectorAll(".colpanel").forEach(e => e.remove());
+    let dragId = null;
+    const list = h("div", { class: "cplist" });
+    const paint = () => {
+      const items = o.items();
+      fill(list, items.map((it, i) => {
+        const box = h("input", { type: "checkbox", class: "cb", "aria-label": `Show ${it.label}` }); box.checked = !!it.on;
+        box.addEventListener("change", () => { o.toggle(it.id, box.checked); paint(); });
+        const step = (d, sym, words_) => h("button", { type: "button", class: "cpmv", "aria-label": `Move ${it.label} ${words_}`, disabled: (d < 0 ? i === 0 : i === items.length - 1) ? true : null,
+          onclick: e => { e.preventDefault(); e.stopPropagation(); o.move(it.id, items[i + d].id); paint(); } }, sym);
+        const lab = h("label", { draggable: "true", "data-col": it.id }, box, it.label, it.note ? h("span", { class: "muted", style: "font-size:11px" }, it.note) : null,
+          h("span", { class: "cpstep" }, step(-1, "↑", "up"), step(1, "↓", "down")), h("span", { class: "grip", "aria-hidden": "true" }, "≡"));
+        lab.addEventListener("dragstart", () => { dragId = it.id; });
+        lab.addEventListener("dragover", e => { e.preventDefault(); lab.classList.add("drop"); });
+        lab.addEventListener("dragleave", () => lab.classList.remove("drop"));
+        lab.addEventListener("drop", e => { e.preventDefault(); if (dragId && dragId !== it.id) { o.move(dragId, it.id); paint(); } });
+        return lab;
+      }));
+    };
+    paint();
+    const p = h("div", { class: "colpanel", role: o.sheet ? null : "dialog", "aria-label": o.sheet ? null : "Columns" },
+      h("div", { class: "cphead" }, o.sheet ? null : h("div", { style: "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px" }, h("b", {}, "Columns"),
+        ib("x", "Close", () => p.remove())), h("div", { style: "color:var(--text2);font-size:11px;margin-bottom:6px" }, o.note || "Tick to show. Drag, or use the arrows, to reorder.")),
+      list, h("div", { class: "cpfoot" }, h("button", { type: "button", class: "btn", onclick: () => { o.reset(); paint(); } }, "Reset to default")));
+    p.repaint = paint;
+    if (o.sheet && typeof bottomSheet === "function") { bottomSheet("Columns", p, h("button", { type: "button", class: "btn fill", onclick: () => shutSheet() }, "Done"), "cpsheet"); return p; }
+    if (host) host.append(p);
+    return p;
+  }
+
+  // ---------------------------------------------------------------- Export: CSV or Excel, as shown
+  function exportButton(run, label) {
+    const b = h("button", { type: "button", class: "btn line rpg-exp", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, [
+      { label: "CSV, as shown", run: () => run("csv") }, { label: "Excel, as shown", run: () => run("xlsx") }], { title: "Export" }) },
+    h("span", { html: svg("download") }), label || "Export", h("span", { "aria-hidden": "true" }, " ▾"));
+    return tipOn(b, "Download the rows as filtered and sorted (all of them), the columns as shown");
+  }
+  // a file from the server, saved under the name it gives (its words shown when it refuses)
+  async function save(resp, fallback) {
+    if (!resp.ok) { let d = ""; try { d = (await resp.json()).detail; } catch (e) { /* not JSON */ } throw new Error(d || resp.statusText || "The download failed"); }
+    const cd = resp.headers.get("Content-Disposition") || "", m = /filename="?([^";]+)"?/.exec(cd);
+    const name = m ? m[1] : fallback, url = URL.createObjectURL(await resp.blob()), a = h("a", { href: url, download: name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000);
+    if (typeof state === "object" && state && Array.isArray(state.downloads)) state.downloads.unshift({ name, at: new Date().toISOString() });
+    return name;
+  }
+
+  // ---------------------------------------------------------------- a source on the server (the big lists)
+  // url asked with q, sort, dir, offset, limit and the filters (blank ones left out) and params() (the page's own)
+  function server(url, o) {
+    o = o || {};
+    return {
+      query(q) {
+        const p = new URLSearchParams();
+        for (const [k, v] of Object.entries(Object.assign({}, o.params ? o.params() : {}, q.filters || {}))) if (v !== "" && v !== null && v !== undefined) p.set(k, v);
+        if (q.q) p.set("q", q.q);
+        if (q.sort) { p.set("sort", q.sort); p.set("dir", q.dir); }
+        if (q.offset !== undefined) p.set("offset", String(q.offset));
+        if (q.limit !== undefined) p.set("limit", String(q.limit));
+        return p;
+      },
+      async load(q) {
+        const r = await fetch(url + "?" + this.query(q).toString());
+        let d = null; try { d = await r.json(); } catch (e) { /* not JSON */ }
+        if (!r.ok) throw new Error((d && d.detail) || r.statusText || "The list could not be loaded");
+        return { rows: (o.rows ? d[o.rows] : d.rows) || [], total: o.total ? o.total(d) : d.total, data: d };
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- the table
+  function grid(o) {
+    const pageSize = o.pageSize || 100, all = o.columns, k = o.classes || {};
+    const spec = { cols: all.map(c => c.id), sortable: all.filter(c => c.sort !== false).map(c => c.id),
+      filters: Object.fromEntries((o.filters || []).map(f => [f.id, f.options ? f.options.map(x => String(x[0])) : true]).concat((o.keep || []).map(k => [k, "any"]))) };
+    const store_ = saved(o.id, spec);
+    const fresh = () => ({ v: VERSION, order: [], hidden: [], shown: [], widths: {}, sort: Object.assign({}, o.sort || {}), filters: {}, mode: null });
+    const kept = store_.get();
+    const view = Object.assign(fresh(), kept || {});
+    if (!view.sort || !view.sort.id) view.sort = Object.assign({}, o.sort || {});
+    const g = { id: o.id, rows: [], total: null, data: null, error: null, loading: false, loaded: false, q: "", view, seq: 0,
+      el: h("div", { class: "rpg", "data-grid": o.id }) };
+    const keep = () => store_.set({ order: view.order, hidden: view.hidden, shown: view.shown, widths: view.widths, sort: view.sort, filters: view.filters, mode: view.mode });
+    const usable = () => all.filter(c => !c.can || c.can());
+    const isOn = c => c.pin || view.shown.includes(c.id) || (!c.hidden && !view.hidden.includes(c.id));
+    const ordered = () => {
+      const cols = usable(), lead = cols.filter(c => c.pin), rest = cols.filter(c => !c.pin);
+      const byOrder = view.order.map(id => rest.find(c => c.id === id)).filter(Boolean);
+      return [...lead, ...byOrder, ...rest.filter(c => !byOrder.includes(c))];
+    };
+    const shownCols = () => ordered().filter(isOn);
+    const mode = () => isPhone() ? (view.mode || "cards") : "table";
+    const query = offset => ({ q: g.q, sort: view.sort.id || "", dir: view.sort.dir || "desc", offset, limit: pageSize, filters: Object.assign({}, view.filters) });
+    g.columns = shownCols;
+    g.query = () => query(0);
+
+    async function load(more) {
+      const my = ++g.seq;
+      g.loading = true; g.error = null;
+      if (!more) { g.rows = []; g.total = null; }
+      paint();
+      try {
+        const d = await o.source.load(query(more ? g.rows.length : 0));
+        if (my !== g.seq) return;
+        g.rows = more ? g.rows.concat(d.rows) : d.rows; g.total = d.total; g.data = d.data; g.loaded = true;
+      } catch (e) { if (my !== g.seq) return; g.error = e.message || String(e); }
+      g.loading = false;
+      paint();
+      if (o.onLoad) o.onLoad(g);
+    }
+    g.reload = () => load(false);
+    g.more = () => { if (!g.loading && g.total !== null && g.rows.length < g.total) load(true); };
+    g.setSort = (id, dir) => { view.sort = { id, dir }; keep(); load(false); };
+    g.setFilter = (id, v) => { if (v === "" || v === null || v === undefined) delete view.filters[id]; else view.filters[id] = v; keep(); load(false); };
+    g.setFilters = f => { view.filters = Object.assign({}, f); keep(); load(false); };
+    g.search = q => { g.q = String(q || "").trim(); if (g.input) g.input.value = g.q; load(false); };
+    g.keep = keep;
+    g.filtersOn = () => Object.keys(view.filters).length > 0;
+
+    // the search box: one for as long as the page is open (a redraw keeps what is being typed)
+    if (o.search) {
+      g.input = h("input", { type: "search", class: "search", enterkeyhint: "search", placeholder: o.search.placeholder || "Search", "aria-label": o.search.label || "Search" });
+      g.input.addEventListener("keydown", e => { if (e.key === "Enter") g.search(g.input.value); });
+    }
+
+    function headClick(c) {
+      if (c.sort === false) return;
+      const same = view.sort.id === c.id;
+      g.setSort(c.id, same ? (view.sort.dir === "asc" ? "desc" : "asc") : (c.firstDir || (c.num ? "desc" : "asc")));
+    }
+    function filterSelects() {
+      return (o.filters || []).map(f => {
+        const sel = h("select", { "aria-label": f.label, "data-filter": f.id, onchange: e => g.setFilter(f.id, e.target.value) },
+          h("option", { value: "" }, f.all || `${f.label}: all`), f.options.map(([v, w]) => h("option", { value: v }, w)));
+        sel.value = view.filters[f.id] || "";
+        return h("label", { class: "rpg-f" }, sel);
+      });
+    }
+    function columnsPanel(sheet) {
+      return picker(g.el, { sheet, note: "Tick to show. Drag, or use the arrows, to reorder." + (all.some(c => c.pin) ? ` ${all.find(c => c.pin).head} stays first.` : ""),
+        items: () => ordered().filter(c => !c.pin).map(c => ({ id: c.id, label: c.head, on: isOn(c) })),
+        toggle: (id, on) => {
+          const c = all.find(x => x.id === id);
+          view.hidden = view.hidden.filter(x => x !== id); view.shown = view.shown.filter(x => x !== id);
+          if (on && c.hidden) view.shown.push(id); if (!on && !c.hidden) view.hidden.push(id);
+          keep(); paint();
+        },
+        move: (id, to) => {
+          const o_ = ordered().filter(c => !c.pin).map(c => c.id), from = o_.indexOf(id), at = o_.indexOf(to);
+          o_.splice(from, 1); o_.splice(at, 0, id); view.order = o_; keep(); paint();
+        },
+        reset: () => { view.order = []; view.hidden = []; view.shown = []; keep(); paint(); toast("Columns set back to the default"); } });
+    }
+    async function exportAs(fmt) {
+      const cols = shownCols().map(c => c.id), q = query(0);
+      try {
+        toast("Preparing the download…");
+        let name;
+        if (o.exportFile) name = await o.exportFile(fmt, cols, q, shownCols());
+        else {
+          const url = o.download(q, o.source.query ? o.source.query(Object.assign({}, q, { offset: undefined, limit: undefined })) : new URLSearchParams());
+          const sep = url.includes("?") ? "&" : "?";
+          name = await save(await fetch(url + sep + new URLSearchParams({ cols: cols.join(","), fmt }).toString()), `${o.label}.${fmt}`);
+        }
+        toast(`Downloaded ${name || ""}`.trim());
+      } catch (e) { toast(e.message || String(e), false); }
+    }
+    g.exportAs = exportAs;
+    function sortSheet() {
+      const body = h("div", { class: "sfsheet rpg-sheet" });
+      const row = (label, ...kids) => h("label", { class: "row sfrow" }, h("span", {}, label), ...kids);
+      const seg = (label, opts, value, pick) => h("div", { class: "row sfrow" }, h("span", {}, label), h("div", { class: "seg", role: "group", "aria-label": label },
+        opts.map(([v, l]) => h("button", { type: "button", class: "btn line" + (v === value ? " on" : ""), "aria-pressed": String(v === value), onclick: () => { pick(v); paintS(); } }, l))));
+      const paintS = () => {
+        const sortable = ordered().filter(c => c.sort !== false);
+        const sel = h("select", { "aria-label": "Sort by", onchange: e => { const c = all.find(x => x.id === e.target.value); g.setSort(c.id, c.firstDir || (c.num ? "desc" : "asc")); paintS(); } },
+          sortable.map(c => h("option", { value: c.id }, c.head)));
+        sel.value = view.sort.id || "";
+        fill(body, row("Sort by", sel),
+          seg("Order", [["asc", "Ascending"], ["desc", "Descending"]], view.sort.dir, v => { if (v !== view.sort.dir) g.setSort(view.sort.id, v); }),
+          (o.filters || []).map(f => row(f.label, filterSelects().find(l => l.querySelector(`[data-filter="${f.id}"]`)).firstChild)),
+          seg("Rows", [["cards", "Cards"], ["table", "Table"]], mode(), v => { view.mode = v; keep(); paint(); }),
+          h("div", { class: "row sfrow" }, h("span", {}, "Columns"), h("button", { type: "button", class: "btn line rpg-cols", onclick: () => shutSheet().then(() => columnsPanel(true)) }, "Columns…")),
+          h("div", { class: "row sfrow" }, h("span", {}, "Export, as shown"), h("div", { class: "seg" },
+            h("button", { type: "button", class: "btn line", "data-fmt": "csv", onclick: () => shutSheet().then(() => exportAs("csv")) }, "CSV"),
+            h("button", { type: "button", class: "btn line", "data-fmt": "xlsx", onclick: () => shutSheet().then(() => exportAs("xlsx")) }, "Excel"))));
+      };
+      paintS();
+      bottomSheet("Sort and filter", body, h("button", { type: "button", class: "btn fill", onclick: () => shutSheet() }, "Done"), "sfbs rpg-sfbs");
+    }
+    g.sortSheet = sortSheet;
+
+    function toolbar() {
+      const count = h("span", { class: "count", "aria-live": "polite" }, g.error ? "" : g.total === null ? (g.loading ? "Loading…" : "") : (o.count ? o.count(g) : `${words(g.total)} ${g.total === 1 ? "row" : "rows"}`));
+      if (isPhone()) {
+        const sf = h("button", { type: "button", class: "selbtn sfbtn rpg-sf", "aria-haspopup": "dialog", "aria-label": "Sort and filter", onclick: sortSheet },
+          h("span", { html: svg("filter") }), h("span", { class: "sft" }, "Sort and filter"), g.filtersOn() ? h("span", { class: "dot" }) : null);
+        return [h("div", { class: "toolbar rpg-bar rpg-phone" }, g.input || null, sf), h("div", { class: "rpg-sub" }, count)];
+      }
+      return h("div", { class: "toolbar rpg-bar" },
+        g.input ? [g.input, h("button", { type: "button", class: "btn line rpg-go", onclick: () => g.search(g.input.value) }, g.loading && g.q ? "Searching…" : "Search")] : null,
+        filterSelects(), count, h("span", { class: "spacer" }),
+        tipOn(h("button", { type: "button", class: "btn line rpg-cols", "aria-haspopup": "dialog", onclick: () => columnsPanel(false) }, h("span", { html: svg("cols") }), "Columns…"), "Show, hide or reorder the columns"),
+        exportButton(exportAs));
+    }
+    function cellOf(r, c) {
+      let v;
+      try { v = c.cell ? c.cell(r) : r[c.id]; } catch (e) { v = ""; }
+      return v === null || v === undefined ? "" : v;
+    }
+    function table(cols) {
+      const pin = cols.find(c => c.pin);
+      const cls = c => [c.num ? "n" : "", c === pin ? "pin" : "", c.wide ? "w" : ""].join(" ").trim() || null;
+      const head = h("tr", {}, cols.map(c => {
+        const on = view.sort.id === c.id, sortable = c.sort !== false;
+        return h("th", { class: [cls(c), c.thClass].filter(Boolean).join(" ") || null, scope: "col", "data-col": c.id, "aria-sort": on ? (view.sort.dir === "asc" ? "ascending" : "descending") : null, onclick: sortable ? () => headClick(c) : null },
+          sortable ? h("button", { type: "button", class: "rpg-sh", title: "Sort by " + c.head }, c.head, on ? h("span", { class: "sorted", "aria-hidden": "true" }, view.sort.dir === "asc" ? "▲" : "▼") : null)
+            : h("span", { class: "rpg-nh" }, c.head));
+      }));
+      const body = g.rows.map(r => h("tr", {}, cols.map(c => h("td", { class: [cls(c), c.tdClass].filter(Boolean).join(" ") || null, "data-col": c.id }, cellOf(r, c)))));
+      return h("div", { class: "gridscroll rpg-scroll" + (k.scroll ? " " + k.scroll : ""), tabindex: "0", role: "region", "aria-label": o.label }, h("table", { class: "grid rpg-t" + (k.table ? " " + k.table : "") }, h("thead", {}, head), h("tbody", {}, body)));
+    }
+    function cards() {
+      return h("div", { class: "rpg-cards" + (k.cards ? " " + k.cards : ""), role: "list", "aria-label": o.label }, g.rows.map(r => {
+        const c = o.card(r) || {};
+        if (c instanceof Node) { c.classList.add("rpg-card"); c.setAttribute("role", "listitem"); return c; }
+        return h("div", { class: "card rpg-card" + (k.card ? " " + k.card : ""), role: "listitem" }, h("div", { class: "rpg-ct" }, c.title || ""), c.sub ? h("div", { class: "rpg-cs" }, c.sub) : null,
+          (c.figs || []).length ? h("div", { class: "rpg-cf" }, c.figs.filter(Boolean).map(([l, v]) => h("span", { class: "mv" }, h("small", {}, l), h("b", {}, v === null || v === undefined || v === "" ? "—" : v)))) : null,
+          c.foot ? h("div", { class: "rpg-cs" }, c.foot) : null);
+      }));
+    }
+    let watch = null;
+    function paint() {
+      if (watch) { watch.disconnect(); watch = null; }
+      const open = g.el.querySelector(".colpanel");
+      let body;
+      if (g.error) body = RP.kit.emptyState({ error: true, icon: "alert", title: "The list could not be loaded", line: "Try again; if it keeps happening, the detail below says why.", button: ["Try again", () => g.reload()], detail: g.error });
+      else if (!g.loaded && !g.rows.length) body = RP.kit.skeleton("table");
+      else if (!g.rows.length && !g.loading) body = h("div", { class: "empty rpg-empty" }, o.empty ? o.empty(g) : "Nothing matches.");
+      else body = mode() === "cards" ? cards() : table(shownCols());
+      const left = g.total === null ? 0 : g.total - g.rows.length;
+      const more = left > 0 && !g.error ? h("div", { class: "more rpg-more" }, h("button", { type: "button", class: "btn line", disabled: g.loading ? true : null, onclick: () => g.more() },
+        g.loading ? "Loading…" : `Show the next ${words(Math.min(pageSize, left))} (${words(left)} more)`)) : null;
+      const sc = g.el.querySelector(".rpg-scroll"), sx = sc ? sc.scrollLeft : 0;
+      fill(g.el, toolbar(), o.extra ? h("div", { class: "rpg-extra" }, o.extra(g)) : null, body, more);
+      const sc2 = g.el.querySelector(".rpg-scroll"); if (sc2) sc2.scrollLeft = sx;
+      if (open && !isPhone()) { g.el.append(open); if (open.repaint) open.repaint(); }
+      if (more && "IntersectionObserver" in window && !g.loading) {
+        watch = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) g.more(); }, { rootMargin: "200px" });
+        watch.observe(more);
+      }
+    }
+    g.paint = paint;
+    g.node = () => { paint(); return g.el; };          // drawn as it stands; the page asks for the rows (g.reload) when it opens
+    return g;
+  }
+
+  window.RP = window.RP || {};
+  RP.grid = Object.assign(grid, { saved, clean, picker, exportButton, save, server, VERSION });
+})();

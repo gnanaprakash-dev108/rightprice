@@ -106,6 +106,10 @@ NOT_MIRRORED = {
                                       "enters the same rates one by one",
     "GET /api/purchases/purge/backup/{backup_id}": "the backup (a .zip of CSV files) of the rows deleted for good, a file for GP to download; "
                                                     "purge_other_series answers with its address",
+    # part F3: the big lists' downloads as shown, files for the screen; the lists' own tools give the same rows
+    "GET /api/suppliers/download": "the Supplier list as shown, a CSV or Excel file for the screen; list_suppliers gives the same rows",
+    "GET /api/groups/download": "the Fab groups as shown, a CSV or Excel file for the screen; GET /api/groups (the page's list) gives the same rows",
+    "GET /api/fab-library/download": "the Fab library as shown, a CSV or Excel file for the screen; find_in_fab_library gives the same codes",
 }
 
 
