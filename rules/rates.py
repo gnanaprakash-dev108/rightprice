@@ -20,6 +20,7 @@ TABLES = {
     "Quantity_Terms": "Rate card quantity", "Settings": "Calculation settings", "Mill_Tier": "Mill tiers",
     "Order_Slab": "Order size slabs", "Supplier_Benchmarks": "Supplier cost ratios",
     "Mill_Sheet_Terms": "Mill sheet terms (per end, per pick)",
+    "Fibre_Factors": "Fibre factors (blends)",      # blends.py: yarn families, reference ratios, wastage and dyeing adds
 }
 
 
@@ -62,11 +63,14 @@ NOT_BELOW_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_
                   "Print_Methods": ["Rs per metre"], "Dobby_Charges": ["Rs per metre"], "Weft_Options": ["Rs per metre"],
                   "Class_Defaults": ["Warp crimp", "Warp wastage", "Weft crimp (old method only)", "Weft wastage", "Process wastage",
                                      "Overhead", "Margin"],
-                  "Mill_Sheet_Terms": ["Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor"]}
+                  "Mill_Sheet_Terms": ["Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor"],
+                  "Fibre_Factors": ["Spun ratio to cotton", "Filament ratio to cotton", "Wastage add", "Core-spun premium Rs/kg",
+                                    "Dyeing add Rs/kg"]}
 ABOVE_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_Yarn": ["Low Rs/kg", "High Rs/kg"],
               "Weaving_Rates": ["Rs per pick"], "Sizing_Rates": ["Rs per kg warp", "Warp count up to (Ne)"],
               "Piece_Dyeing": ["Rs per kg greige"], "Finishing_Rates": ["Rs per kg greige (yarn dyed)"],
-              "Mill_Sheet_Terms": ["Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor"]}
+              "Mill_Sheet_Terms": ["Per end Rs", "Per pick up to 90 Rs", "Per pick above 90 Rs", "C2FO factor"],
+              "Fibre_Factors": ["Spun ratio to cotton"]}
 
 
 def save_masters(m, reason="Rate master edited", who=""):

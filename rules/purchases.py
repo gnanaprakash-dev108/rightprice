@@ -526,7 +526,11 @@ def costing_choices(code, spec, metres, m, ctx, patterns, supplier=None):
         return None, [why]
     band, slab = quantity_terms(row["Route"], metres, m)
     row = dict(row, **{"PO price Rs/m": None, "PO metres": metres or None, "Rate card quantity": band, "Order size": slab})
-    return rightcost._pilot_choices(row, patterns, list(yarn_seed.CONTENTS)), []
+    sel = rightcost._pilot_choices(row, patterns, list(yarn_seed.CONTENTS))
+    if row.get("Blend"):            # a blend (blends.py, 3 Dec 2026): its composition and counts; Content is for cotton yarns
+        sel.pop("Content", None)
+        sel.update({k: row[k] for k in __import__("blends").BLEND_KEYS if row.get(k) not in (None, "")})
+    return sel, []
 
 
 # ------------------------------------------------------------------ the background job

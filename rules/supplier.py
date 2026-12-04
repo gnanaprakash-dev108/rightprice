@@ -102,14 +102,14 @@ def _bought_line(po):
     # one we bought from: the cold review of 2 Dec 2026); should-cost and the gap on the costed ones, over the same metres
     a_ = [r for r in po if r.get("metres") and r.get("price")]
     # a fabric costed on another route than its dye method (the data conflicts) counts as not costed (recheck 2)
-    m = [r for r in a_ if r.get("should") is not None and not r.get("route_note")]
+    m = [r for r in a_ if r.get("should") is not None and not r.get("route_note") and not rightcost.blend_unsure(r)]
     met_all, met = sum(r["metres"] for r in a_), sum(r["metres"] for r in m)
     paid_all = sum(r["price"] * r["metres"] for r in a_) / met_all if met_all else None
     paid = sum(r["price"] * r["metres"] for r in m) / met if met else None
     should = sum((r["should"] + (r.get("freight") or 0.0)) * r["metres"] for r in m) / met if met else None
     # paid, should-cost and the gap on the same costed metres (the recheck of 2 Dec 2026: a gap must follow from the columns
     # beside it); the metres and price paid of the fabrics not costed apart
-    un = [r for r in a_ if r.get("should") is None or r.get("route_note")]
+    un = [r for r in a_ if r.get("should") is None or r.get("route_note") or rightcost.blend_unsure(r)]
     firm_m = sum(r["metres"] for r in m if rightcost.firm(r))
     met_un = sum(r["metres"] for r in un)
     return {"metres": round(met), "paid": None if paid is None else round(paid, 2),

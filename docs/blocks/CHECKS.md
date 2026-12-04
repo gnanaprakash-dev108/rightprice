@@ -4,6 +4,23 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blends (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+`checks/check_blends.py`: check_server's new part `blends` (needs `stage2`; the made-up PV fabric) and the assistant's blend
+yarn tools, each called from check_server.py with one line; check_engine.py `blend_checks` with exact expected values (PV,
+linen in lea, cotton-linen, cotton-elastane, PC, polyester filament). check_browser: the page `#blendyarns` added to NEEDS,
+PAGE_BLOCK, the smoke pages and the menus, one line each. brain_checks: the made-up PV fabric is now costed, not listed missing.
+
+## Part Home money (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-home)
+
+check_server part `home_money` (checks/home_money_checks.py) and check_browser section `home_money`
+(checks/home_money_browser.py, weight 45, about 11 s). The section is dealt to a shard after all the others
+(`DEALT_LAST` in check_browser.py): dealt like the rest it moved other sections between the three CI shards, and two of
+them lean on what an earlier section in their shard did ("2-supplier" waits for the quote alert "2-bulk" raises;
+"2-packageb" found no unsure rupees after "1", "2-bulk" and "2-prices"). The old shards are kept as they were; those
+order dependencies are still there for whoever next re-weighs the sections. The assistant's checks pin
+`home_money_tiles` (mirrors GET /api/home/money; called read-only). All three shards and the full check_server ran OK.
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 The checks no longer read GP's files: `checks/fixtures/made_up.py` makes a PLM list (180 codes) and a purchase file (bulk,

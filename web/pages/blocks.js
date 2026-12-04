@@ -14,7 +14,7 @@ window.RP_BLOCKS = (() => {
     dashboard: "FE-Dashboard",
     rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", supplier: "FE-Suppliers", suppliers: "FE-Suppliers",
     yarn: "FE-Prices", cotton: "FE-Prices", fx: "FE-Prices", intake: "FE-Prices", rates: "FE-Prices", ratecard: "FE-Prices",
-    costsheets: "FE-Prices", settings: "FE-Prices", "cost-checks": "FE-Prices", freight: "FE-Prices",
+    costsheets: "FE-Prices", settings: "FE-Prices", "cost-checks": "FE-Prices", freight: "FE-Prices", blendyarns: "FE-Prices",
     forecast: "FE-Forecast", budget: "FE-Forecast",
     "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases", groups: "FE-Purchases", group: "FE-Purchases", samples: "FE-Purchases",
     "fab-library": "FE-FabLibrary", users: "FE-Users",

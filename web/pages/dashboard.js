@@ -62,6 +62,7 @@
     state.list = list;
     const p = ins.fit, nodes = [...pageHead("Dashboard", "What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
       "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""))];          // stage 5: and beside Right cost's rates
+    if (RP.homeMoney) nodes.push(RP.homeMoney.card(getJSON("/api/home/money")));        // part Home money: the money tiles and Negotiate first (home-money.js)
     // first: newly quoted fabrics that need a look before their price is accepted
     try {
       const box = h("div", { class: "card alerts", hidden: true });

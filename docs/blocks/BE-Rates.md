@@ -4,6 +4,31 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Blends: the cold review of PR 59 (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends)
+
+- Ply metric counts read either way round ('48/2 Nm', '60/2 NM', '100/4 Nm': two-, two- and four-ply), not as Nm 2 or 4.
+- 'Polyurethane' is elastane (grouping.FIBRE), never polyester through "poly".
+- Two yarns of one count: the one on a confirmed rate is used, not the placeholder (`_nearest`'s tie-break).
+- A blend yarn typed with its count in another spelling ('polyester' '40s') is the master's yarn (Polyester 40S): matched on
+  family, Ne, kind and ply-ness; a new one is written as the master writes counts (`blends.norm_count`).
+- Prices > Blend yarns: an upload with a large move not confirmed saves nothing, so its confirmed pass saves every good row at
+  once (it was refused for a changed stamp). A save writes the rate version, the entry (db/040) and the change record in one
+  transaction under the rate master's lock, checking the stamp there: two editors cannot overwrite each other, and the rate
+  version named is the one made.
+- Lea stays 300 yards a pound (Ne x 840/300: 40 lea is Ne 14.2857), as the reviewer confirmed.
+
+## Blend yarn prices (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
+
+The fibre yarns a blend is costed on are rows of `Yarn_Rates` with a fibre family as their Blend (`blends.apply`, from
+`masters._add_missing_tables`, once: ten placeholder yarns, each at its reference ratio x the cotton yarn of the nearest count,
+its Basis saying so; the sheet `Fibre_Factors`; the Settings row "Blend yarn count tolerance", 0.15). No existing rate
+changed. `rules/blend_rates.py`: Prices > Blend yarns (`GET/POST /api/blend-yarns`, the template and its upload): a price
+needs its source (rule 4) and the page's stamp (409 when the blend yarns changed since), a move to more than twice or under
+half the rate in use needs confirming; every save is a new rate version, and every change (typed, template, assistant) is
+recorded with the rows taken and the rows turned down by number (db/040). MCP: `blend_yarn_rates`, `set_blend_yarn_rate`,
+`upload_blend_yarn_prices`. The four addresses are in `rules/blend_routes.py`, a Router of foundation/parts.py put on the app by one line of `server.py`, each with its permission (none in access.py ROUTES); every price saved is also kept in the change record (audit_log, entity blend_yarn_rate)
+(merge safety: the three builders' parts each in their own modules). `Fibre_Factors` is edited on Rate tables like every rate table (no factor below zero).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026): freight rates by lane
 
 GP: prices paid (invoice prices) include freight and exclude GST; freight is a table by lane, not one number, in Rs a kg.

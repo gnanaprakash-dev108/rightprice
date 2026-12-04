@@ -167,6 +167,7 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Prices > Exchange rates
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
+NEEDS["blendyarns"] = "page:prices"          # Prices > Blend yarns (3 Dec 2026)
 # what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
 OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)),
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
@@ -445,6 +446,7 @@ def smoke_pages(app, rich):
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
              "fab-library/" + rich["code"], "users", "uploads", "plan", "audit", "errors", "switches", "health"]
+    pages.append("blendyarns")                 # Prices > Blend yarns (3 Dec 2026)
     return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t, _ in POPUP_TABS]
 
 
@@ -1738,7 +1740,12 @@ def block_labels(data, check):
 
 SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
             "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
-            "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60}
+            "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60,
+            "home_money": 45}       # part Home money (checks/home_money_browser.py)
+# Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
+# section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
+# "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
+DEALT_LAST = ("home_money",)
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1768,6 +1775,7 @@ CHECK_TAGS = {
     "package_e": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page"],
     "3": ["FE-Users", "BE-Access", "FE-Shell"],
     "admin": ["FE-Admin", "BE-Platform", "FE-Users"],
+    "home_money": ["FE-Dashboard", "BE-Dashboard"],
     "blocks": ["FE-Shell"],
 }
 CHECK_NEEDS = {}
@@ -1780,12 +1788,14 @@ PAGE_BLOCK = {"dashboard": "FE-Dashboard", "suppliers": "FE-Suppliers", "yarn": 
               "groups": "FE-Purchases", "group": "FE-Purchases", "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases",
               "fab-library": "FE-FabLibrary", "users": "FE-Users",
               "audit": "FE-Admin", "errors": "FE-Admin", "switches": "FE-Admin", "health": "FE-Admin"}       # part F0: web/pages/admin.js
+PAGE_BLOCK["blendyarns"] = "FE-Prices"         # Prices > Blend yarns (3 Dec 2026)
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
 import made_up  # noqa: E402     the made-up purchases and PLM list (part F1)
 sys.path.insert(0, os.path.join(HERE, "checks"))
 import foundation_browser  # noqa: E402     part F0's pages (a later part adds its own module the same way)
+import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -1814,7 +1824,7 @@ def shard_sections(spec=None):
     i, n = int(m.group(1)), int(m.group(2))
     load = [0.0] * n
     mine = set()
-    for name in sorted(chosen, key=lambda s: (-SECTIONS[s], list(SECTIONS).index(s))):
+    for name in sorted(chosen, key=lambda s: (s in DEALT_LAST, -SECTIONS[s], list(SECTIONS).index(s))):
         to = min(range(n), key=lambda k: (load[k], k))
         load[to] += SECTIONS[name]
         if to == i - 1:
@@ -3516,6 +3526,7 @@ def main():
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
                             want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "forecast", "budget", "cost", "compare", "pack"] if may(a)}
+                            want |= {a for a in ["blendyarns"] if may(a)}      # Prices > Blend yarns (3 Dec 2026)
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                     page.context.close()
@@ -3569,6 +3580,13 @@ def main():
                 app.stop()          # an app of its own, with users and roles on
                 app = None
             foundation_browser.run(data, check, sys.modules[__name__])
+
+        # ---------------------------------------------------------------- home_money: Home's money row (web/pages/home-money.js)
+        if run_section("home_money"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded
+                app = None
+            home_money_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

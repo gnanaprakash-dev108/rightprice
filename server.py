@@ -368,6 +368,7 @@ app.add_middleware(NeedsDatabase)   # the outermost: with no PostgreSQL named, n
 # layers above), and its addresses (the change record, the error log, feature switches, /api/health/deep)
 import foundation  # noqa: E402
 foundation.install(app)
+import foundation.parts; foundation.parts.include(app, "rules.home_money")  # noqa: E402,E702  part Home money: Home's money tiles and Negotiate first
 
 
 @app.exception_handler(store.StoreUnavailable)
@@ -1047,6 +1048,9 @@ async def freight_upload(request: Request, file: UploadFile = File(...)):
     if len(data) > 5 * 1024 * 1024:
         return JSONResponse({"detail": "The freight rates template is a small file: this one is over 5 MB."}, status_code=413)
     return await asyncio.to_thread(freight_rules.upload, file.filename, data, _who(request))
+
+
+__import__("foundation.parts", fromlist=["include"]).include(app, "rules.blend_routes")      # Prices > Blend yarns (3 Dec 2026)
 
 
 @app.post("/api/fx-rates/import")

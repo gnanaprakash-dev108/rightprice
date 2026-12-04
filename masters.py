@@ -10,6 +10,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
+import blends
 import engine
 import rate_card
 import store
@@ -70,6 +71,7 @@ def _add_missing_tables(m):
     import mill_sheet
     card = rate_card.apply(m)
     log = card + yarn_seed.apply(m)       # placeholder yarns for poly cotton and linen, added once
+    log += blends.apply(m)                # fibre factors and placeholder fibre yarns for blends (blends.py), added once
     terms = mill_sheet.apply(m)           # per-mill sheet terms, moved from the code
     log += terms
     if log:
@@ -265,7 +267,9 @@ def resolve(sel, masters, on=None, dated=None):
     yr = masters["Yarn_Rates"].set_index("Yarn key")
     scoped = TODAY_YARN() if TODAY_YARN is not None else {}
     system = pick("Count system", L["Count system"], L["Count system"][0])
-    for side in ("Warp", "Weft"):
+    blend = blends.of_sel(sel)          # a blend (blends.py) costs its sides there; None: a cotton costing, exactly as before
+    fibres = blends.resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, masters) if blend else None
+    for side in (("Warp", "Weft") if blend is None else ()):
         key = pick(f"{side} yarn", L["Yarn"])
         row = yr.loc[key]
         rate = _num(sel.get(f"{side} yarn price override"))
@@ -405,6 +409,9 @@ def resolve(sel, masters, on=None, dated=None):
          f"wastage {inp['process_wastage']:.1%}, overhead {inp['overhead']:.1%}, margin {inp['margin']:.1%}",
          "", row["Basis"])
 
+    if blend is not None:       # the fibres' process factors (Fibre_Factors), weighted by the blend
+        blends.add_process(masters, blend, fibres, inp, note, route == "Piece Dyed" or (printed and not card_print))
+
     # Mill tier and order size
     mt = masters["Mill_Tier"].set_index("Mill tier").loc[tier]
     sl = masters["Order_Slab"].set_index("Order size").loc[slab]
@@ -433,7 +440,8 @@ def resolve(sel, masters, on=None, dated=None):
             raise ValueError(f"'Rate card quantity' {qband}: the rate card has small-lot terms for yarn dyed "
                              "fabrics only. Leave it blank and use 'Order size'")
         counts = masters["Yarn_Rates"].set_index("Yarn key")["Count"].astype(str).str.strip().str.lower()
-        if disc and all(counts[str(sel[f"{s} yarn"]).strip()] == "40s" for s in ("Warp", "Weft")):
+        if disc and all(str(sel.get(f"{s} yarn") or "").strip() in counts.index and counts[str(sel[f"{s} yarn"]).strip()] == "40s"
+                        for s in ("Warp", "Weft")):
             disc = 0.0      # the card: volume discount is not applicable for 40s quality
             labels["volume_discount_per_m"] = f"{qband}: no discount for 40s quality"
             note("Volume discount", qband, 0.0, "Rs/m", f"{qt['Basis']}: not applicable for 40s quality")
@@ -447,6 +455,8 @@ def resolve(sel, masters, on=None, dated=None):
     inp["labels"] = labels
 
     inp["extra_per_m"] = _num(sel.get("Extra charge (Rs/m)")) or 0.0
+    if fibres is not None:
+        inp["fibres"] = fibres
     if month is not None:
         used_dated = any(y["dated"] for y in dated_yarns)
         inp["rates_of"] = {"month": month, "label": month_label(month), "dated": used_dated, "yarns": dated_yarns,
@@ -462,7 +472,10 @@ def cost(sel, masters, on=None, dated=None):
     says in 'rates_of' which month's rates it used, yarn by yarn. Without on, today's rates, exactly as before."""
     inp, used = resolve(sel, masters, on=on, dated=dated)
     rates_of = inp.pop("rates_of", None)
+    fibres = inp.pop("fibres", None)
     res = engine.compute(inp)
+    if fibres is not None:      # a blend: its fibres, each on a confirmed rate or not (blends.fibres_summary)
+        res["fibres"] = dict(fibres, summary=blends.fibres_summary(fibres))
     if rates_of is not None:
         res["rates_of"] = rates_of
     res["rates_used"] = used

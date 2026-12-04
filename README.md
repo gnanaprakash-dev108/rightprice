@@ -3,8 +3,11 @@
 Works out what a woven fabric should cost ex-mill, in Rs per metre and Rs per kg, from its
 construction and a set of rate tables, and compares that with a quote or a purchase order price.
 
-Version 1 is calibrated for 100% cotton woven fabrics. Poly cotton and linen can be costed, but only
-on placeholder yarn rates and cotton's process rates, so their cost is provisional. What is live, GP's open decisions and
+Version 1 is calibrated for 100% cotton woven fabrics. Blends and linen (PV, PC, cotton-elastane, polyester, viscose, wool,
+linen and their blends) are costed from their composition (`blends.py`: each fibre's yarn by its share, at the side's count in
+Ne, lea, Nm or denier, with the fibre factors of the rate table Fibre_Factors), but on placeholder yarn rates until GP enters
+blend yarn prices (Prices > Blend yarns) and on cotton's process rates, so every such costing says "Tool unsure: rates not
+confirmed yet". What is live, GP's open decisions and
 the rules for working on it are in [PROGRESS.md](PROGRESS.md) (a short status page); how each part got here is in its
 block's note, `docs/blocks/<BLOCK>.md`, and in [docs/HISTORY.md](docs/HISTORY.md).
 

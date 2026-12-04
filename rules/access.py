@@ -331,7 +331,8 @@ PAGE_USES = {
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
                     "GET /api/fx-rates",                                            # Prices > Exchange rates (GP, 28 Nov 2026)
                     "GET /api/app-settings",                                        # Calculation settings: the trust flag's thresholds
-                    "GET /api/freight-rates", "GET /api/freight-rates/template"],   # Freight rates (GP, 1 Dec 2026)
+                    "GET /api/freight-rates", "GET /api/freight-rates/template",   # Freight rates (GP, 1 Dec 2026)
+                    "GET /api/blend-yarns", "GET /api/blend-yarns/template"],      # Blend yarns (3 Dec 2026)
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     "page:plan_purchases": ["GET /api/meta", "GET /api/calculator", "GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/plan.js)
