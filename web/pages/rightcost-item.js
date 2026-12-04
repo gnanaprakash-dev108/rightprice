@@ -180,13 +180,14 @@ function quotesCard(r) {
         h("div", { class: "qtop" }, h("b", {}, q.mill), q.lowest ? h("span", { class: "p2tag ok" }, "Lowest") : null, q.this ? h("span", { class: "p2tag" }, "This quote") : null, !q.sure && !q.not_reliable ? h("span", { class: "p2tag warn" }, "Tool unsure") : null),
         h("div", { class: "qcode" }, `${q.code}${q.same_code ? "" : " (same Items group)"}${q.added ? " · added " + dayOf(q.added) : ""}`),
         h("dl", { class: "qfig" },
-          h("dt", {}, "Quote, delivered without GST"), h("dd", { class: "big" }, q.price === null || q.price === undefined ? "No price" : "Rs " + n2(q.price)),
-          q.quote_written && q.terms ? [h("dt", {}, "As the mill wrote it"), h("dd", {}, q.quote_written)] : null,
+          h("dt", {}, q.price_label || "Quote, delivered, without GST"), h("dd", { class: "big" }, q.price === null || q.price === undefined ? "No price" : "Rs " + n2(q.price)),
+          q.written_words ? [h("dt", {}, "As the mill wrote it"), h("dd", {}, q.written_words)] : null,
           q.not_reliable ? [h("dt", {}, "Should-cost"), h("dd", {}, "None: " + q.not_reliable)] : [
             h("dt", {}, q.freight ? "Should-cost + freight" : "Should-cost"), h("dd", {}, q.should === null || q.should === undefined ? "Not costed" : "Rs " + n2(q.should_delivered ?? q.should)),
             h("dt", {}, "Against it"), h("dd", { class: q.gap > 0 ? "up" : null }, gapTxt(q) || "—"),
             q.excess !== null && q.excess !== undefined && q.metres ? [h("dt", {}, `On ${n0(q.metres)} m`), h("dd", {}, `Rs ${n0(Math.abs(q.excess))} ${q.excess >= 0 ? "above" : "below"}`)] : null,
-            q.above_lowest ? [h("dt", {}, "Above the lowest"), h("dd", {}, "Rs " + n2(q.above_lowest) + " a metre")] : null],
+            q.above_lowest ? [h("dt", {}, "Above the lowest"), h("dd", {}, "Rs " + n2(q.above_lowest) + " a metre")] : null,
+            q.not_compared ? h("dd", { class: "qwhy" }, q.not_compared) : null],
           h("dt", {}, "Verdict"), h("dd", {}, q.band || "")),
         q.this ? null : h("button", { type: "button", class: "btn line", onclick: () => { const row = rowByKey(q.key); if (row) openDetail(row); else { location.hash = "#item/" + encodeURIComponent(q.key); } } }, "Open this quote")))));
   }).catch(e => fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "Could not be read: " + e.message)));

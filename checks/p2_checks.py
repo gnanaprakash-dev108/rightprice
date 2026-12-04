@@ -101,8 +101,10 @@ def run(c, check, server, ready_costs):
           and (q["lowest"] is None if not sure else q["lowest"]["price"] == min(x["price"] for x in sure))
           and sum(1 for x in q["quotes"] if x["lowest"]) == (1 if sure else 0) and all(x["sure"] for x in q["quotes"] if x["lowest"]),
           json.dumps([{y: x.get(y) for y in ("mill", "code", "price", "sure", "lowest", "should")} for x in q["quotes"]])[:500])
-    check(f"{k} each quote above the lowest says by how much (Rs a metre)",
-          all(x["above_lowest"] == (None if x["lowest"] or x["price"] is None or not q["lowest"] else round(x["price"] - q["lowest"]["price"], 2)) for x in q["quotes"]))
+    check(f"{k} each quote the tool is sure of says by how much it is above the lowest (Rs a metre); an unsure one is not set against it, and says why",
+          all(x["above_lowest"] == (None if x["lowest"] or x["price"] is None or not q["lowest"] or not x["sure"] else round(x["price"] - q["lowest"]["price"], 2))
+              and (x["sure"] or not q["lowest"] or x["not_compared"]) for x in q["quotes"]))
+    side_by_side_checks(check, k)
 
     # ---------------------------------------------------------------- cost-group columns (row 10)
     gr = c.get("/api/costs/groups").json()
@@ -127,14 +129,51 @@ def run(c, check, server, ready_costs):
           and len(rc) and rc["Fabrics using it"].max() == 2 and not formulas and "=1+2 made up" in set(book["Right cost"]["Description"].astype(str)),
           str(list(book)) + str(formulas[:3]))
 
+    # the review of 3394deb: the Cost lines sheet costs again no more than LINES_CAP fabrics in LINES_BUDGET seconds (1,000 took
+    # 6 to 10 s), and Notes says how many it covers; a download of every purchase answers quickly
+    import time
+    keep = (fabric_detail.LINES_BUDGET, fabric_detail.LINES_CHUNK)
+    try:
+        fabric_detail.LINES_BUDGET, fabric_detail.LINES_CHUNK = 0.0, 1          # the budget spent after the first fabric
+        short = pd.read_excel(io.BytesIO(c.post("/api/costs/download", json={"keys": [ka, kb]}).content), sheet_name=None)
+    finally:
+        fabric_detail.LINES_BUDGET, fabric_detail.LINES_CHUNK = keep
+    t = time.monotonic()
+    every = c.post("/api/costs/download", json={"source": "Purchase orders"})
+    took = time.monotonic() - t
+    said = " ".join(short["Notes"]["About this file"].astype(str))
+    check(f"{k} Download Excel's Cost lines stop at the time allowed ({fabric_detail.LINES_BUDGET:g} s of costing, at most "
+          f"{fabric_detail.LINES_CAP} fabrics) and Notes says how many they cover; every purchase downloads in under 15 s",
+          set(short["Cost lines"]["Fabric code"]) == {CODE} and len(short["Cost lines"]) * 2 == len(cl) and "first 1 of the 2" in said
+          and fabric_detail.LINES_CAP <= 200 and every.status_code == 200 and took < 15, f"{said[-200:]!r} {took:.1f} s")
+    tpl = c.get("/api/calculator/template")
+    tpl_cols = [str(x) for x in pd.read_excel(io.BytesIO(tpl.content), sheet_name="Fabrics").columns] if tpl.status_code == 200 else []
+    check(f"{k} the spec GSM is typed on Create cost only: the upload template has no such column, and fabric_detail's note says no "
+          "column it has not", tpl.status_code == 200 and fabric_detail.SPEC_GSM not in tpl_cols
+          and "upload template's column" not in (fabric_detail.__doc__ or "") and "The upload template has no such column" in (fabric_detail.__doc__ or ""),
+          str(tpl_cols[:12]))
+
     # ---------------------------------------------------------------- each mill against its own band (row 9)
     made = [{"metres": 100, "price": 110.0, "should": 100.0, "range": [-5.0, 5.0], "band": "Push", "trust": {"level": "firm"}},
             {"metres": 300, "price": 100.0, "should": 100.0, "range": [0.0, 10.0], "band": "In range", "trust": {"level": "firm"}},
             {"metres": 500, "price": 999.0, "should": 100.0, "range": [50.0, 60.0], "band": "Push", "route_note": "made up conflict"}]
     b = supplier._bought_line(made)
-    check(f"{k} a mill's band: the metres-weighted range of the same costed purchases its gap is over (a data conflict left out): "
-          "(-5 x 100 + 0 x 300) / 400 = -1.25 to (5 x 100 + 10 x 300) / 400 = 8.75; its gap 2.5% is inside",
+    check(f"{k} a mill's band: the range of the same costed purchases its gap is over (a data conflict left out), each at the same "
+          "should-cost here: (-5 x 100 + 0 x 300) / 400 = -1.25 to (5 x 100 + 10 x 300) / 400 = 8.75; its gap 2.5% is inside",
           b["band_lo"] == round(-1.25, 1) and b["band_hi"] == round(8.75, 1) and b["gap"] == 2.5 and b["against"] == "inside", json.dumps(b))
+    # the review of 3394deb: the band over exactly the rows of the gap, weighted as the gap is (the rupees of should-cost +
+    # freight x metres); a row with no range yet: no band, said so (never a band over fewer rows than the gap)
+    vw = [{"metres": 100, "price": 330.0, "should": 290.0, "freight": 10.0, "range": [0.0, 20.0], "band": "Push", "trust": {"level": "firm"}},
+          {"metres": 100, "price": 100.0, "should": 100.0, "freight": 0.0, "range": [-10.0, 0.0], "band": "In range", "trust": {"level": "firm"}}]
+    bv = supplier._bought_line(vw)
+    # gap: (330 + 100) / (300 + 100) - 1 = 7.5%; band: (300 x 0 + 100 x -10) / 400 = -2.5 to (300 x 20 + 100 x 0) / 400 = 15
+    pend = supplier._bought_line([vw[0], dict(vw[1], range=None, band="Working it out")])
+    check(f"{k} a mill's band is weighted as its gap is (by the rupees of should-cost + freight on the metres, not the metres alone): "
+          "gap 7.5%, band -2.5 to 15 (by metres it would be -5 to 10); a costed row with no range yet: no band, and it says the band is "
+          "still being worked out, with no place against it",
+          bv["gap"] == 7.5 and bv["band_lo"] == -2.5 and bv["band_hi"] == 15.0 and bv["against"] == "inside" and bv["band_note"] is None
+          and pend["band_lo"] is None and pend["against"] is None and pend["gap"] is not None and "still being worked out" in (pend["band_note"] or ""),
+          json.dumps([bv, pend])[:400])
     b2 = supplier._bought_line([dict(made[0], price=120.0)])
     check(f"{k} a gap past the top of the band is above it; below the bottom, below", b2["against"] == "above" and b2["band_hi"] == 5.0
           and supplier._bought_line([dict(made[0], price=90.0)])["against"] == "below", json.dumps(b2))
@@ -143,10 +182,11 @@ def run(c, check, server, ready_costs):
     wrong = []
     for s in sup:
         mine_ = [r for r in po if r.get("mill") == s["key"] and r.get("metres") and r.get("price") and r.get("should") is not None
-                 and not r.get("route_note") and not rightcost.blend_unsure(r) and r.get("range")]
-        m_ = sum(r["metres"] for r in mine_)
-        lo = round(sum(r["range"][0] * r["metres"] for r in mine_) / m_, 1) if m_ else None
-        hi = round(sum(r["range"][1] * r["metres"] for r in mine_) / m_, 1) if m_ else None
+                 and not r.get("route_note") and not rightcost.blend_unsure(r)]
+        w_ = [((r["should"] + (r.get("freight") or 0.0)) * r["metres"], r.get("range")) for r in mine_]
+        m_ = sum(w for w, _ in w_) if mine_ and all(g for _, g in w_) and s["gap"] is not None else 0
+        lo = round(sum(w * g[0] for w, g in w_) / m_, 1) if m_ else None
+        hi = round(sum(w * g[1] for w, g in w_) / m_, 1) if m_ else None
         want = None if s["gap"] is None or lo is None else ("above" if s["gap"] > hi else "below" if s["gap"] < lo else "inside")
         if (s.get("band_lo"), s.get("band_hi"), s.get("against")) != (lo, hi, want):
             wrong.append((s["name"], s.get("band_lo"), s.get("band_hi"), s.get("against"), lo, hi, want))
@@ -155,6 +195,42 @@ def run(c, check, server, ready_costs):
 
     # ---------------------------------------------------------------- going back to an earlier version of the rates (row 13)
     restore_checks(c, check, k)
+
+
+def side_by_side_checks(check, k):
+    """The quotes side by side on made-up rows (the review of 3394deb): an unsure quote below the lowest sure one is never
+    "above the lowest" by a minus figure; the quote as the mill wrote it has its unit and terms; the label and how follow the
+    price basis used."""
+    from rules import calculator, fabric_detail, rightcost
+    base = {"source": "Fabric list", "code": "P2-SIDE-01", "items_group": "P2 made-up group", "should": 180.0, "should_delivered": 186.0,
+            "freight": 6.0, "metres": 1000, "band": "Push", "range": [-5.0, 5.0]}
+    made = [dict(base, id="901", supplier=MILL_A, mill="p2 pinewood", price=199.0, gap=13.0, gap_pct=7.0, trust={"level": "firm", "label": "Firm", "reasons": []},
+                 quote_written=410.0, terms={"per_kg": True, "gst_included": True, "gst_pct": 5, "freight_included": True}, basis="ex-mill"),
+            dict(base, id="902", supplier=MILL_B, mill="p2 riverbend", price=195.0, gap=9.0, gap_pct=4.8,
+                 trust={"level": "weak", "label": "Tool unsure", "reasons": ["made-up placeholder rates"]},
+                 quote_written=195.0, terms={"freight_included": False}, basis="ex-mill")]
+    keep_costs, keep_basis = rightcost.costs, calculator.basis
+    try:
+        rightcost.costs = lambda *a, **kw: {"rows": [dict(r) for r in made]}
+        q = fabric_detail.quotes("Fabric list|901")
+        calculator.basis = lambda: dict(keep_basis(), key=calculator.BASIS_C2FO)
+        made[0]["basis"] = made[1]["basis"] = calculator.BASIS_C2FO
+        q2 = fabric_detail.quotes("Fabric list|901")
+    finally:
+        rightcost.costs, calculator.basis = keep_costs, keep_basis
+    a, b = {x["id"]: x for x in q["quotes"]}["901"], {x["id"]: x for x in q["quotes"]}["902"]
+    check(f"{k} quotes side by side, made up: an unsure quote (Rs 195) below the lowest sure one (Rs 199) is not set against it, never "
+          "\"Rs −4.00 above the lowest\", and says why; the sure one is the lowest",
+          a["lowest"] and a["sure"] and not b["sure"] and b["above_lowest"] is None and "Not set against the lowest" in (b["not_compared"] or "")
+          and "placeholder" in b["not_compared"] and a["not_compared"] is None and q["lowest"]["price"] == 199.0, json.dumps([a, b], default=str)[:400])
+    check(f"{k} the quote as the mill wrote it carries its unit and terms (Rs 410 a kg, GST of 5% included; Rs 195 a metre, freight excluded)",
+          a["written_words"] == "Rs 410 a kg, GST of 5% included, freight included" and b["written_words"] == "Rs 195 a metre, without GST, freight excluded",
+          f"{a['written_words']!r} {b['written_words']!r}")
+    c2 = {x["id"]: x for x in q2["quotes"]}["901"]
+    check(f"{k} the quote's label and how follow the price basis used: ex-mill + freight (\"delivered\") or C2FO + freight (\"payment terms\")",
+          a["price_label"] == "Quote, delivered, without GST" and "delivered (ex-mill plus freight)" in q["how"] and "C2FO" not in q["how"]
+          and "C2FO" in c2["price_label"] and "payment terms" in c2["price_label"] and "payment terms (C2FO) plus freight" in q2["how"]
+          and "delivered (ex-mill" not in q2["how"], json.dumps([a["price_label"], c2["price_label"], q["how"][:200], q2["how"][:200]]))
 
 
 def restore_checks(c, check, k):
@@ -190,6 +266,19 @@ def restore_checks(c, check, k):
             "after": c.get("/api/rates/versions", headers=GP).json(),
             "audit": c.get("/api/admin/audit", params={"entity": "rate_version", "limit": 5}, headers=GP).json()}
     v1, r = _roles_on(on)
+    # the version just brought back holds v0's very rates: going back to v0 again is refused (the same rates) by the address
+    # and by what the assistant's tool calls (the review of 3394deb: not on the page alone; the tool itself: assistant())
+    from rules import rate_versions
+    same = _roles_on(lambda: c.post("/api/rates/restore", json={"version_id": v0["in_use"]["id"], "in_use_id": r["done"]["version"]}, headers=GP))
+    try:
+        rate_versions.restore({"version_id": v0["in_use"]["id"], "in_use_id": r["done"]["version"]}, who="AI assistant")
+        same_tool = "saved"
+    except common.Refused as e:
+        same_tool = str(e.detail)
+    check(f"{k} a version holding the same rates as the one in use is refused (400, in words), by the address and as the assistant's tool "
+          "calls it, and nothing is saved",
+          same.status_code == 400 and "same rates" in same.text and "same rates" in same_tool
+          and c.get("/api/rates/versions").json()["in_use"]["id"] == r["done"]["version"], same.text[:200] + same_tool[:200])
     t2 = ex()
     done, after = r["done"], r["after"]
     a = (r["audit"].get("rows") or [{}])[0]
@@ -217,6 +306,46 @@ def restore_checks(c, check, k):
           and (a.get("before") or {}).get("version") == v1["in_use"]["id"] and (a.get("after") or {}).get("copy_of") == v0["in_use"]["id"],
           json.dumps(a)[:300])
     common._cache.pop("#rates", None)
+    older_checks(c, check, k)
+
+
+def older_checks(c, check, k):
+    """Going back to a version older than the code (one without the sheet Fibre_Factors, as before blends): the version made is
+    the one brought up to date, said in the answer and the change record, and no read afterwards saves another version (the
+    review of 3394deb: the rates' next read brought it up to date and saved a version itself, with no record, during a GET)."""
+    import pandas as pd
+    import masters
+    import store
+    from rules import common
+    st = store.get()
+    with st.tx(write="rates") as cur:
+        top = cur.one("SELECT id, workbook FROM rate_version ORDER BY id DESC LIMIT 1")
+        m = pd.read_excel(io.BytesIO(bytes(top[1])), sheet_name=None)
+        assert "Fibre_Factors" in m
+        st._insert_rates(cur, masters.workbook({n: df for n, df in m.items() if n != "Fibre_Factors"}), "Made up for the check: a version from before blends", "gp@example.com")
+        old_id = int(cur.one("SELECT max(id) FROM rate_version")[0])
+        st._insert_rates(cur, bytes(top[1]), "Made up for the check: the rates in use again", "gp@example.com")
+        in_use = int(cur.one("SELECT max(id) FROM rate_version")[0])
+    common._cache.pop("#rates", None)
+    done = _roles_on(lambda: c.post("/api/rates/restore", json={"version_id": old_id, "in_use_id": in_use}, headers=GP)).json()
+    count = lambda: st._read(lambda x: x.one("SELECT count(*), max(id) FROM rate_version"))
+    n0 = count()
+    reads = {a: c.get(a).status_code for a in ("/api/rates/versions", "/api/table/Fibre_Factors", "/api/table/Yarn_Rates", "/api/meta", "/api/costs", "/api/suppliers")}
+    reads["cost"] = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW)).status_code
+    n1 = count()
+    with st.tx() as cur:
+        kept = pd.read_excel(io.BytesIO(bytes(cur.one("SELECT workbook FROM rate_version WHERE id = %s", (done.get("version"),))[0])), sheet_name=None)
+    left = masters.up_to_date(kept)[0]
+    audit = _roles_on(lambda: c.get("/api/admin/audit", params={"entity": "rate_version", "limit": 1}, headers=GP).json()).get("rows") or [{}]
+    back = _roles_on(lambda: c.post("/api/rates/restore", json={"version_id": in_use, "in_use_id": done.get("version")}, headers=GP))
+    check(f"{k} going back to a version older than the code: the version made is the one brought up to date (Fibre_Factors added), said in "
+          "the answer and the change record; reading the rates afterwards (versions, tables, Create cost, Right cost, Suppliers) saves no "
+          "version, and going back again is not refused as stale",
+          done.get("version") == in_use + 1 and done.get("brought_up_to_date") and "Fibre_Factors" in kept and not left
+          and "brought up to date" in done.get("reason", "") and n0 == n1 and n1[1] == done["version"] and set(reads.values()) == {200}
+          and (audit[0].get("after") or {}).get("brought_up_to_date") == done["brought_up_to_date"] and back.status_code == 200,
+          json.dumps({"done": done, "counts": [list(n0), list(n1)], "reads": reads, "back": back.status_code})[:500])
+    common._cache.pop("#rates", None)
 
 
 def assistant(call, web, check, tag):
@@ -230,10 +359,15 @@ def assistant(call, web, check, tag):
               json.dumps(lines_m, sort_keys=True) == json.dumps(lines_w, sort_keys=True) and json.dumps(q_m, sort_keys=True) == json.dumps(q_w, sort_keys=True),
               str(lines_m)[:200])
     v = call("rate_versions")
-    earlier = (v.get("earlier") or [{}])[0].get("id")
+    earlier = next((e["id"] for e in v.get("earlier") or [] if not e.get("same_as_in_use")), None)       # the same rates: refused
     no = call("go_back_to_rate_version", version_id=earlier or 1, in_use_id=(v.get("in_use") or {}).get("id") or 1)
     yes = call("go_back_to_rate_version", version_id=earlier or 1, in_use_id=(v.get("in_use") or {}).get("id") or 1, confirm="GO BACK")
     back = call("rate_versions")
+    twin = next((e["id"] for e in back.get("earlier") or [] if e.get("same_as_in_use")), None)
+    if twin:
+        again = call("go_back_to_rate_version", version_id=twin, in_use_id=back["in_use"]["id"], confirm="GO BACK")
+        check(tag + "go_back_to_rate_version refuses a version holding the same rates as the one in use, and saves nothing",
+              "same rates" in json.dumps(again) and call("rate_versions")["in_use"]["id"] == back["in_use"]["id"], json.dumps(again)[:300])
     check(tag + "rate_versions lists the versions as the Prices pages do; go_back_to_rate_version refuses without the person's yes "
                 "(confirm=\"GO BACK\") and then goes back, recorded as the AI assistant",
           earlier and "GO BACK" in str(no.get("error")) and yes.get("copy_of") == earlier and back["in_use"]["id"] == yes.get("version")

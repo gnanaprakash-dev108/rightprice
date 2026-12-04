@@ -2765,12 +2765,19 @@ def main():
                 draft = app.api("/api/costsheet")["drafts"][0]
                 page.locator(".pg tbody input[type=checkbox]").first.check()
                 apply = page.locator(".pg .card-head .btn.primary")
+                apply.click()           # part P2's review: asked in the one confirm box (it was a press-twice button)
+                page.wait_for_selector(".scrim.confirm")
+                asked = page.inner_text(".scrim.confirm .dialog")
+                page.keyboard.press("Escape")
+                page.wait_for_timeout(300)
+                kept = draft["id"] in {d["id"] for d in app.api("/api/costsheet")["drafts"]} and page.locator(".scrim.confirm").count() == 0
                 apply.click()
-                asked = apply.inner_text()
-                apply.click()
+                page.wait_for_selector(".scrim.confirm")
+                page.locator(".scrim.confirm").get_by_role("button", name="Change 1 rate").click()
                 page.wait_for_selector(".pg .notice.info:has-text('Applied.')")
-                check("Mill cost sheets: a ticked draft is applied after asking once more", asked.endswith("sure?") and draft["id"] not in {d["id"] for d in app.api("/api/costsheet")["drafts"]}
-                      and not page.errors, f"{asked!r} {page.errors[:3]}")
+                check("Mill cost sheets: a ticked draft is applied after asking in the one confirm box (Escape keeps it; the box's own button applies it)",
+                      "Change 1 rate in the rate master?" in asked and kept and draft["id"] not in {d["id"] for d in app.api("/api/costsheet")["drafts"]}
+                      and not page.errors, f"{asked!r} {kept} {page.errors[:3]}")
                 # a change of rates (the draft just applied) holds up no page: Right cost is worked out again in the background,
                 # showing the rows last worked out meanwhile, so Create cost, Right cost and the Dashboard answer at once
                 took, t_from = {}, time.time()

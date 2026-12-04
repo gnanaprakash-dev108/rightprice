@@ -5,6 +5,7 @@ the allowance hints, on a computer and an iPhone 13. An app of its own with user
 setup loaded and two made-up quotes added here. `cb` is check_browser itself (its App, the desktop size, the start-up script,
 the console messages ignored), so this file needs nothing else from it."""
 import json
+import re
 import time
 import urllib.parse
 
@@ -85,6 +86,16 @@ def run(data, check, cb):
                   cards.count() == len(quotes["quotes"]) and low.count() == (1 if quotes["lowest"] else 0)
                   and (not quotes["lowest"] or quotes["lowest"]["mill"] in low.inner_text()) and page.locator(".qside .qcard.this").count() == 1 and not page.errors,
                   f"{cards.count()} {json.dumps(quotes['lowest'])} {page.errors[:3]}")
+            # the review of 3394deb: the quote as the mill wrote it with its unit and terms; the label of the basis used; never a
+            # minus "above the lowest"
+            texts = [cards.nth(i).inner_text() for i in range(cards.count())]
+            written = [x["written_words"] for x in quotes["quotes"] if x.get("written_words")]
+            check("P2 quotes side by side: the quote as the mill wrote it with its unit and terms (\"Rs 215 a metre, ...\"), the quote's label as the "
+                  "price basis used, and no quote \"above the lowest\" by a minus figure",
+                  written and all(any(w in t for t in texts) for w in written) and all(" a metre" in w or " a kg" in w for w in written)
+                  and all(x["price_label"] in " ".join(texts) for x in quotes["quotes"])
+                  and not any(re.search(r"Above the lowest\s*Rs\s*[−-]", t) for t in texts) and not page.errors,
+                  f"{written[:3]} {texts[:1]}")
 
             # the one confirm box: Escape and Cancel keep the step, the action's own button removes it
             page.wait_for_selector(".steps .btn.rm")
@@ -135,6 +146,25 @@ def run(data, check, cb):
                   page.locator(".bandcard .bm-row").count() == min(5, len([s for s in sup if s.get("band_hi") is not None and s.get("gap") is not None]))
                   and page.locator(".bandcard a[href='#suppliers']").count() == 1 and rail and rail["width"] > 40 and wide(page) <= 1 and not page.errors,
                   f"{page.locator('.bandcard .bm-row').count()} {rail} {page.errors[:3]}")
+            # the review of 3394deb: while the verdicts are being worked out Home asks again every 3 s, and stops once another page
+            # is opened (the suppliers' answer made "not ready" here, so it would ask for ever)
+            asked = []
+            not_ready = lambda route: route.fulfill(status=200, content_type="application/json",
+                                                    body=json.dumps({"ready": False, "updating": True, "suppliers": [], "zloi_only": [], "freight": None}))
+            page.route("**/api/suppliers*", not_ready)
+            page.on("request", lambda r: asked.append(time.monotonic()) if "/api/suppliers" in r.url else None)
+            page.goto(f"{app.base}/?at={time.time()}#dashboard")
+            page.wait_for_selector(".bandcard")
+            page.wait_for_timeout(7000)
+            on_home = len(asked)
+            page.evaluate("location.hash = '#rates'")
+            page.wait_for_selector(".ratesaved .savedby")
+            left_at = time.monotonic()
+            page.wait_for_timeout(8000)
+            after = [t for t in asked if t > left_at + 0.5]
+            page.unroute("**/api/suppliers*")
+            check("P2 Home: while the verdicts are worked out the mills' card asks again every 3 s, and stops asking once another page is opened",
+                  on_home >= 2 and not after and not page.errors, f"{on_home} on Home, {len(after)} after leaving {page.errors[:3]}")
 
             # the rates: who saved them and when; going back, confirmed, as a new version; the allowance hints. A yarn rate raised
             # first (by the admin, as on Rate tables), so the version before it differs; going back puts the rates as they were
@@ -147,6 +177,9 @@ def run(data, check, cb):
             page.goto(f"{app.base}/?at={time.time()}#rates")
             page.wait_for_selector(".ratesaved .savedby")
             said = page.inner_text(".ratesaved .savedby")
+            plain = page.evaluate("document.querySelector('.ratesaved').textContent")      # the earlier versions' fold too, closed
+            check("P2 rates: the saved line and the earlier versions are in plain words (no tool name such as rate_versions)",
+                  "rate_versions" not in plain and "Last saved" in plain, plain[:300])
             page.locator(".chip[data-sheet='Class_Defaults']").click()
             page.wait_for_selector(".pg .hints")
             hints = page.inner_text(".pg .hints")

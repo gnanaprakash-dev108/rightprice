@@ -288,8 +288,8 @@ window.RP = (function () {
     const card = h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, title), h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, opts.extra, editBtn)), box);
     return view().then(() => card);
   }
-  /* part P2 (gap study row 9): a mill's average gap against its own band, as a bar about 0: the band (the metres-weighted range
-     against should-cost of the fabrics it was bought at, rules/supplier.py _bought_line) shaded, the bar red when the gap is
+  /* part P2 (gap study row 9): a mill's average gap against its own band, as a bar about 0: the band (the range against
+     should-cost of the same fabrics its gap is over, weighted as the gap is, rules/supplier.py _bought_line) shaded, the bar red when the gap is
      above the band and green otherwise, and the same in words beside it. span: the per cent either side the bars of one list
      share, so they compare. x: {gap, band_lo, band_hi, against}. */
   function bandBar(x, span) {
@@ -297,11 +297,11 @@ window.RP = (function () {
     const s = Math.max(span || 0, Math.abs(x.gap), Math.abs(x.band_lo || 0), Math.abs(x.band_hi || 0), 5);
     const at = v => 50 + Math.max(-50, Math.min(50, v / s * 50));
     const sign = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + "%";
-    const where = x.against === "above" ? "above its band" : x.against === "below" ? "below its band" : x.against === "inside" ? "inside its band" : "no band yet";
+    const where = x.against === "above" ? "above its band" : x.against === "below" ? "below its band" : x.against === "inside" ? "inside its band" : x.band_note ? "band still being worked out" : "no band yet";
     const band = x.band_lo === null || x.band_lo === undefined ? "" : ` (${sign(x.band_lo)} to ${sign(x.band_hi)})`;
     const words_ = `${sign(x.gap)}: ${where}${band}`;
     const lo = Math.min(0, x.gap), hi = Math.max(0, x.gap);
-    return h("span", { class: "bandbar " + (x.against || "none"), title: "Average gap to should-cost against this mill's own band: the range against should-cost of the fabrics bought from it, weighted by metres" },
+    return h("span", { class: "bandbar " + (x.against || "none"), title: x.band_note || "Average gap to should-cost against this mill's own band: the range against should-cost of the same fabrics, weighted as the gap is (by the rupees of their should-cost)" },
       h("span", { class: "bb-track", role: "img", "aria-label": words_ },
         x.band_lo === null || x.band_lo === undefined ? null : h("span", { class: "bb-band", style: `left:${at(x.band_lo)}%;width:${Math.max(0.5, at(x.band_hi) - at(x.band_lo))}%` }),
         h("span", { class: "bb-zero" }),
@@ -335,7 +335,7 @@ window.RP = (function () {
         h("ul", { class: "verlist" }, d.earlier.map(v => h("li", { "data-version": String(v.id) }, h("span", {}, h("b", {}, v.saved_words), ` ${v.by_words}`, h("span", { class: "muted" }, ` · ${said(v)}`),
           v.same_as_in_use ? h("span", { class: "tag ok" }, "the same as the rates in use") : null),
           v.same_as_in_use ? null : h("button", { class: "btn", type: "button", onclick: () => goBack(v) }, "Go back to this version")))),
-        d.more ? h("p", { class: "sub" }, "Older versions are kept too; the AI assistant's rate_versions lists them.") : null) : null);
+        d.more ? h("p", { class: "sub" }, "Older versions are kept too: the AI assistant can list them all.") : null) : null);
   }
 
   /* part P2 (gap study row 14): what each allowance is worked on, in a line each, under its table (engine.py) */

@@ -11,9 +11,11 @@ from what the rest of the app already holds, with no costing of its own:
   (row 8). A quote the tool is unsure of is never the lowest; a not-reliable one has no figure but its price.
 - cost_groups(): the Right cost list's optional cost-group columns (row 10), asked for only once one is shown, so the list
   itself stays as light as before.
-- workbook_sheets(rows): Right cost's Download Excel gets the sheets Cost lines and Rate card beside its own (row 11).
+- workbook_sheets(rows): Right cost's Download Excel gets the sheets Cost lines and Rate card beside its own (row 11), worked
+  out off the request's thread (rightcost.costs_download) from the brain's own costings.
 - gsm_check(spec, gsm): the spec sheet's GSM beside the worked-out GSM, a warning past GSM_WARN % (row 12). The spec is the one
-  typed (Create cost's "GSM on the spec sheet", the upload template's column), else the PLM's weight in the Fab library.
+  typed on Create cost ("GSM on the spec sheet", kept with the fabric by Add to list), else the PLM's weight in the Fab
+  library. The upload template has no such column (a decision of part P2: the upload's columns stay as they are).
 
 The routes are a part's Router (docs/adr/0017), put on the app by one line of server.py; the assistant's tools by one line
 of mcp_server.py."""
@@ -26,10 +28,15 @@ from foundation.parts import Router
 from rules import common
 
 router = Router("P2")
-SPEC_GSM = "GSM on the spec sheet"          # the field of a costing's choices (Create cost, the upload template)
+SPEC_GSM = "GSM on the spec sheet"          # the field of a costing's choices (Create cost's, kept by Add to list)
 GSM_WARN = 5.0                              # per cent either way: past it the construction typed is to be checked
 NOT_RELIABLE = "Not reliable (data conflict)"
-LINES_CAP = 1000                            # Download Excel's Cost lines: the first this many fabrics (each is costed again)
+# Download Excel's Cost lines (the review of 3394deb: 1,000 fabrics costed again took 6 to 10 s): the first this many fabrics,
+# and no more than LINES_BUDGET seconds of costing (in chunks of LINES_CHUNK), so a download of every purchase stays quick;
+# Notes says how many were covered
+LINES_CAP = 200
+LINES_BUDGET = 2.0
+LINES_CHUNK = 25
 MINUS = "−"
 # the PLM's weight units read as grams a square metre (an ounce a square yard is 33.906 g/m2)
 GSM_UNITS = {"gsm": 1.0, "g/m2": 1.0, "gm/m2": 1.0, "g/sqm": 1.0, "gms": 1.0, "gm": 1.0, "g": 1.0, "grams": 1.0,
@@ -216,6 +223,7 @@ def quotes(key):
         k = (mk, r.get("code"))
         if k not in latest or calculator.id_order(r) > calculator.id_order(latest[k]):
             latest[k] = r
+    bs = calculator.basis()
     out = []
     for r in latest.values():
         nr = r.get("band") == NOT_RELIABLE
@@ -225,11 +233,15 @@ def quotes(key):
                     "same_code": bool(code) and r.get("code") == code, "this": rightcost.key_of(r) == key,
                     "items_group": r.get("items_group"), "metres": r.get("metres"),
                     "quote_written": r.get("quote_written"), "terms": r.get("terms_words"), "price": r.get("price"),
+                    "written_words": written_words(r.get("quote_written"), r.get("terms"), r.get("terms_words")),
+                    "basis": r.get("basis") or bs["key"],
                     "should": None if nr else r.get("should"), "freight": None if nr else r.get("freight"),
                     "should_delivered": None if nr else r.get("should_delivered"),
                     "gap": None if nr else r.get("gap"), "gap_pct": None if nr else r.get("gap_pct"),
                     "excess": None if nr else r.get("excess"), "band": r.get("band"), "sure": sure,
                     "trust": (r.get("trust") or {}).get("label"), "notes": list(r.get("calc_notes") or []),
+                    "unsure_why": None if sure else ("a blend costed on rates not confirmed yet" if rightcost.blend_unsure(r)
+                                                     else "; ".join(x for x in [(r.get("trust") or {}).get("label")] + list((r.get("trust") or {}).get("reasons") or []) if x) or None),
                     "not_reliable": r.get("worked_out_again") if nr else None})
     firm = sorted([q for q in out if q["sure"] and q["price"] is not None], key=lambda q: (q["price"], q["mill"]))
     rest = sorted([q for q in out if q not in firm], key=lambda q: (q["price"] is None, q["price"] or 0, q["mill"]))
@@ -237,12 +249,62 @@ def quotes(key):
     low = firm[0] if firm else None
     for q in ordered:
         q["lowest"] = q is low
-        q["above_lowest"] = None if not low or q["price"] is None or q is low else round(q["price"] - low["price"], 2)
+        # only a quote the tool is sure of is set against the lowest (which is one too); an unsure one says why it is not
+        q["above_lowest"] = round(q["price"] - low["price"], 2) if low and q["sure"] and q is not low and q["price"] is not None else None
+        q["not_compared"] = None if q["sure"] or not low else not_compared(q)
+        q["price_label"] = PRICE_LABEL.get(q["basis"], PRICE_LABEL[calculator.BASIS_EXMILL])
+    used = {q["basis"] for q in ordered} or {bs["key"]}
     return {"key": key, "code": code, "items_group": grp, "quotes": ordered, "mills": len({q["mill_key"] or q["mill"] for q in ordered}),
             "lowest": None if not low else {"mill": low["mill"], "price": low["price"], "code": low["code"]},
+            "basis": bs["key"] if len(used) != 1 else next(iter(used)),
             "how": ("Each mill's latest quote for this fabric code, and for the other codes of its Items group (the same construction in "
-                    "another colour), each put on the same terms as the should-cost: a metre, delivered (with freight), without GST. "
-                    "The lowest is the lowest the tool is sure of; a quote it is unsure of is listed after them, never called lowest.")}
+                    f"another colour), each put on the same terms as the should-cost: {' or '.join(PRICE_HOW[b] for b in sorted(used) if b in PRICE_HOW) or PRICE_HOW[calculator.BASIS_EXMILL]}. "
+                    "The lowest is the lowest the tool is sure of, and only quotes it is sure of are set against it; a quote it is "
+                    "unsure of is listed after them, never called lowest.")}
+
+
+# the quote's figure on the terms it was set against should-cost, by the price basis used (rules/calculator.py, Settings)
+PRICE_LABEL = {"ex-mill": "Quote, delivered, without GST", "c2fo": "Quote on payment terms (C2FO) + freight, without GST"}
+PRICE_HOW = {"ex-mill": "a metre, delivered (ex-mill plus freight), without GST",
+             "c2fo": "a metre, the price on the mill's payment terms (C2FO) plus freight, without GST"}
+
+
+def written_words(written, terms, terms_words=None):
+    """The quote as the mill wrote it, with its unit and terms: "Rs 410 a kg, GST of 5% included, freight excluded"."""
+    if written is None:
+        return None
+    try:
+        w = float(written)
+    except (TypeError, ValueError):
+        return None
+    t = terms if isinstance(terms, dict) else None
+    if t is None:
+        tw = str(terms_words or "")
+        unit = "a kg" if "Rs a kilo" in tw else "a metre"
+        rest = tw.replace("Prices as written: ", "").replace(", Rs a kilo", "").replace(" (the usual terms)", "")
+        return f"Rs {_rs(w)} {unit}" + (f", {rest}" if rest else "")
+    unit = "a kg" if t.get("per_kg") else "a metre"
+    g = f"GST of {float(t.get('gst_pct', 5)):g}% included" if t.get("gst_included") else "without GST"
+    f = "freight included" if t.get("freight_included", True) else "freight excluded"
+    return f"Rs {_rs(w)} {unit}, {g}, {f}"
+
+
+def _rs(w):
+    """410 -> "410"; 410.5 -> "410.50"; 12345 -> "12,345"."""
+    t = f"{w:,.2f}"
+    return t[:-3] if t.endswith(".00") else t
+
+
+def not_compared(q):
+    """Why an unsure quote is not set against the lowest, in words."""
+    if q.get("not_reliable"):
+        return "Not set against the lowest: " + str(q["not_reliable"])
+    if q.get("price") is None:
+        return "Not set against the lowest: no price"
+    if q.get("gap") is None:
+        return "Not set against the lowest: its should-cost is not worked out yet"
+    why = q.get("unsure_why") or "the tool is unsure of its should-cost"
+    return f"Not set against the lowest: {why[0].lower() + why[1:]}"
 
 
 # ------------------------------------------------------------------ the list's cost-group columns (row 10)
@@ -272,11 +334,18 @@ def workbook_sheets(rows):
     worked out, Rs a metre, share of the should-cost; the first LINES_CAP fabrics with a should-cost) and Rate card (every
     rate those costings used, what it is and where it came from, and how many of the fabrics use it). Not-reliable rows have
     no lines. Notes: what the sheets are."""
+    import time
     import pandas as pd
     from rules import rightcost
     costed = [r for r in rows if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
-    take = costed[:LINES_CAP]
-    got = costing_of(take) if take else {}
+    take, got, t0 = [], {}, time.monotonic()
+    m = common.get_masters() if costed else None
+    for i in range(0, min(len(costed), LINES_CAP), LINES_CHUNK):
+        if take and time.monotonic() - t0 > LINES_BUDGET:
+            break
+        chunk = costed[i:min(i + LINES_CHUNK, LINES_CAP)]
+        got.update(costing_of(chunk, m))
+        take += chunk
     lines, rates = [], {}
     for r in take:
         res, why = got.get(rightcost.key_of(r), (None, "not costed"))
@@ -300,9 +369,10 @@ def workbook_sheets(rows):
              "(ex-mill, before freight). Costed as each should-cost was: a purchase on the yarn rates of its order month, a quote on today's.",
              "Rate card: every rate those costings used, what it is and where it came from, and how many of the fabrics use it.",
              "Not reliable rows (a data conflict) have no cost lines."]
-    if len(costed) > LINES_CAP:
-        notes.append(f"Cost lines and Rate card cover the first {LINES_CAP:,} of the {len(costed):,} fabrics with a should-cost: "
-                     "download fewer rows for the rest.")
+    if len(take) < len(costed):
+        notes.append(f"Cost lines and Rate card cover the first {len(take):,} of the {len(costed):,} fabrics with a should-cost, so "
+                     "the file comes quickly: download fewer rows (tick them, or filter the list) for the others' lines. A fabric's "
+                     "page shows its lines too.")
     return {"Cost lines": pd.DataFrame(lines, columns=["Source", "Fabric code", "Mill", "Cost group", "Cost line", "How it is worked out", "Rs/m",
                                                         "Share of should-cost %", "Placeholder rate"]),
             "Rate card": pd.DataFrame(rate_rows, columns=["Rate", "Choice", "Value", "Unit", "Where it came from", "Placeholder", "Fabrics using it"]),

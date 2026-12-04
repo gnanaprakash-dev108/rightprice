@@ -7,7 +7,9 @@ a NEW version: the one in use before it is kept, so going back can itself be und
 (do:restore_rates), refused while user roles are off (then anyone could, as Clear), confirmed on the screen, and kept in the
 change record (foundation/audit.py) in the same transaction as the version it makes. The earlier version must still cost
 the example fabric, or it is refused; the person names the version in use as they saw it, and a newer save meanwhile is
-refused (409) rather than gone back over."""
+refused (409) rather than gone back over. An older version is brought up to date as the app brings any older rates up to
+date (masters.up_to_date), and kept so: reading the rates afterwards saves nothing more. A version holding the same rates
+as the one in use is refused."""
 import datetime as dt
 import io
 
@@ -84,39 +86,43 @@ def _int_or_400(v, what):
     return x
 
 
-def _costs(data):
-    """Refused unless the workbook still costs the example fabric (read without saving anything)."""
+def brought_up_to_date(data):
+    """The workbook of a version as the rates in use would read it: an older version brought up to date (the tables, yarns
+    and terms a newer code adds, masters.up_to_date), saving nothing. (bytes to keep, the changes made). Unchanged, the
+    version's own bytes; changed, the workbook written again, so that reading it changes nothing more (masters.load would
+    otherwise save one more version by itself, during a read, with no change record). Refused unless it costs the example
+    fabric."""
     import pandas as pd
-    import blends
     import masters
-    import mill_sheet
-    import rate_card
-    import yarn_seed
     try:
         m = pd.read_excel(io.BytesIO(data), sheet_name=None)
-        rate_card.apply(m)
-        yarn_seed.apply(m)
-        blends.apply(m)
-        mill_sheet.apply(m)          # an older version is brought up to date on its next load, as any older rate master
+        log = masters.up_to_date(m)[0]
         masters.cost(dict(masters.EXAMPLE_ROW), m)
+        out = masters.workbook(m) if log else data
+        if log and masters.up_to_date(pd.read_excel(io.BytesIO(out), sheet_name=None))[0]:
+            raise ValueError("it would still change on reading")
     except Exception as e:
         raise common.Refused(400, f"That version cannot cost a fabric any more ({str(e)[:200]}), so it was not brought back. "
                                   "Nothing was changed.")
+    return out, log
+
+
+SAME = "That version holds the same rates as the one in use. Nothing was changed."
 
 
 def restore(payload: dict, who: str = ""):
-    """Go back to version payload.version_id: its workbook becomes a new version, the rates in use. payload.in_use_id is the
-    version the person saw in use; a newer save since is refused (409)."""
+    """Go back to version payload.version_id: its workbook (brought up to date, if older than the code) becomes a new version,
+    the rates in use. payload.in_use_id is the version the person saw in use; a newer save since is refused (409). A version
+    holding the same rates as the one in use is refused (400)."""
     import store
     payload = payload or {}
     vid = _int_or_400(payload.get("version_id"), "version to go back to")
     seen = _int_or_400(payload.get("in_use_id"), "version in use you saw")
     st = store.get()
-    old = st._read(lambda c: c.one("SELECT id, created_at, created_by, reason, workbook FROM rate_version WHERE id = %s", (vid,)))
+    old = st._read(lambda c: c.one("SELECT id, created_at, created_by, reason, workbook, sha256 FROM rate_version WHERE id = %s", (vid,)))
     if old is None:
         raise common.Refused(404, f"There is no version {vid} of the rates")
-    data = bytes(old[4])
-    _costs(data)
+    data, log = brought_up_to_date(bytes(old[4]))
     from foundation import audit
     with st.tx(write="rates") as c:
         cur = c.one("SELECT id, created_at, created_by, reason, sha256 FROM rate_version ORDER BY id DESC LIMIT 1")
@@ -126,11 +132,16 @@ def restore(payload: dict, who: str = ""):
                                       "before going back. Nothing was changed.")
         if vid == int(cur[0]):
             raise common.Refused(400, "That version is the one in use already. Nothing was changed.")
+        if old[5] == cur[4] or store._sha(data) == cur[4]:
+            raise common.Refused(400, SAME)
         reason = f"Gone back to version {vid} (saved {when_words(old[1])} {f'by {old[2]}' if old[2] else 'with no one signed in'})"
-        st._insert_rates(c, data, reason, who)
+        if log:
+            reason += ", brought up to date: " + "; ".join(log)
+        st._insert_rates(c, data, reason[:900], who)
         new = int(c.one("SELECT max(id) FROM rate_version")[0])          # ours: written under the lock, in this transaction
         audit.record(AUDIT, str(new), "gone back", {"version": int(cur[0]), "saved_at": str(cur[1]), "by": cur[2] or "", "reason": cur[3] or ""},
-                     {"version": new, "copy_of": vid, "copy_of_saved_at": str(old[1]), "copy_of_by": old[2] or "", "copy_of_reason": old[3] or ""},
+                     {"version": new, "copy_of": vid, "copy_of_saved_at": str(old[1]), "copy_of_by": old[2] or "", "copy_of_reason": old[3] or "",
+                      "brought_up_to_date": list(log)},
                      who=who, c=c)
     common._cache.pop("#rates", None)
     try:
@@ -138,8 +149,10 @@ def restore(payload: dict, who: str = ""):
         brain.ensure("rates gone back to an earlier version")      # every purchase costed again on them
     except Exception:
         pass
-    return {"done": True, "version": new, "copy_of": vid, "was": int(cur[0]), "reason": reason,
-            "words": f"The rates in use are now version {vid}'s, kept as version {new}. Version {int(cur[0])} is kept too."}
+    words = f"The rates in use are now version {vid}'s, kept as version {new}. Version {int(cur[0])} is kept too."
+    if log:
+        words += " It was brought up to date first, as the app does with older rates: " + "; ".join(log) + "."
+    return {"done": True, "version": new, "copy_of": vid, "was": int(cur[0]), "reason": reason, "brought_up_to_date": list(log), "words": words}
 
 
 def _who(request):

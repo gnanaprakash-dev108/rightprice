@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Mill cost sheets: applying drafts asks in the one confirm box ("Change N rates in the rate master?"; it was a press-twice button). The rates' earlier versions say "the AI assistant can list them all" (no tool name). Checked: check_browser (Mill cost sheets: Escape keeps the draft, the box's button applies it; section p2).
+
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Rate tables, Mill rate card and Calculation settings say under the title who saved the rates in use and when ("Last saved 4 Dec 2026 at 14:05 by ...", `GET /api/rates/versions`); an admin (with user roles on) finds the versions before it under "Earlier versions of the rates", each with "Go back to this version", asked in the one confirm box (BE-Rates). Under Crimp, wastage, overhead and margin, Settings, Order size slabs and Mill tiers, a line for each allowance says what it is worked on (engine.py's arithmetic). Removing a dated rate, a blend yarn's large change and a mill cost sheet's rows ask in the one confirm box (native confirm() and the two-tap "Sure?" gone). Checked: check_browser section p2.

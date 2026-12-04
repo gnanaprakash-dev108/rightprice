@@ -190,9 +190,13 @@
     const list = h("div", { class: "bandmini" }, h("p", { class: "sub", style: "margin:0" }, "Working it out…"));
     const box = h("div", { class: "card bandcard" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Mills against their own band"),
       h("div", { class: "sub", style: "margin:2px 0 0" }, "Each mill's average gap to should-cost over the metres bought, against its own band: the range against should-cost of the fabrics bought from it. Red: above its band."))), list);
+    // asked again every 3 s while the verdicts are worked out, and only while Home is open: once the card has left the page
+    // (another page opened), it stops, as the alerts' timer does
     const fillIt = async (tries = 0) => {
+      if (tries && !box.isConnected) return;
       try {
         const d = await getJSON("/api/suppliers");
+        if (tries && !box.isConnected) return;
         if (!d.ready && tries < 60) { setTimeout(() => fillIt(tries + 1), 3000); return; }
         const how = x => x.gap - x.band_hi;
         const ok = d.suppliers.filter(x => x.gap !== null && x.gap !== undefined && x.band_hi !== null && x.band_hi !== undefined).sort((a, b) => how(b) - how(a));
@@ -222,6 +226,7 @@
     // the firm rupees above the range by supplier, purchases only (rules/supplier.py), the unsure ones apart
     const firmSlot = h("span", { class: "firm-sup" }, "working them out\u2026");
     const fillFirm = async (tries = 0) => {
+      if (tries && !firmSlot.isConnected) return;         // Home left: no more asking (part P2's review)
       try {
         const d = await getJSON("/api/suppliers");
         if (!d.ready && tries < 60) {

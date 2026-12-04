@@ -731,6 +731,7 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .qfig { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; margin: 0 0 8px; font-size: 12.5px; }
 .qfig dt { color: var(--text2); } .qfig dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .qfig dd.big { font-size: 15px; font-weight: 800; } .qfig dd.up { color: var(--above); font-weight: 700; }
+.qfig dd.qwhy { grid-column: 1 / -1; text-align: left; margin: 2px 0 0; font-size: 12px; color: var(--text2); }
 @media (max-width: 699.98px) {
   .clh, .cl { grid-template-columns: minmax(0, 1fr) 76px 50px; column-gap: 6px; }
   .qgrid { grid-template-columns: minmax(0, 1fr); }

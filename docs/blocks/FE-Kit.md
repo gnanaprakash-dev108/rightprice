@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+`bandBar` says "band still being worked out" when a mill's band waits for its rows' ranges; its tooltip says the band is weighted as the gap is. Checked: check_browser section p2.
+
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 `RP.kit.bandBar(x, span)`: a mill's average gap against its own band as a bar about 0, with the words beside it (the Supplier list, Home). `tabbed()` shows who last saved the rates and, for an admin, the earlier versions with Go back; and the allowance hints under their tables. Checked: check_browser section p2.
