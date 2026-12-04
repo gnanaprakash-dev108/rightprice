@@ -15,6 +15,20 @@ const millName = n => { let s = String(n ?? ""); if (s.length < 22) return s; fo
 const n0 = v => v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString("en-IN", { maximumFractionDigits: 0 }).replace("-", "\u2212");
 const n2 = v => v === null || v === undefined || v === "" ? "" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace("-", "\u2212");
 const pc = v => v === null || v === undefined || v === "" ? "" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1) + "%";
+// part P2 (gap study row 10): the should-cost's cost groups (rules/dashboard.py BUCKETS, in its order) as Right cost's optional
+// columns. GET /api/costs/groups is asked for once a column of them is ticked, and again when the list is read again
+const COST_GROUPS = [["Yarn", "Yarn Rs/m"], ["Yarn dyeing", "Yarn dyeing Rs/m"], ["Sizing and weaving", "Sizing and weaving Rs/m"], ["Dyeing and finishing", "Dyeing and finishing Rs/m"],
+  ["Losses", "Losses Rs/m"], ["Overhead", "Overhead Rs/m"], ["Margin", "Margin Rs/m"], ["Upcharges and quantity terms", "Upcharges Rs/m"]];
+const cgMemo = { rows: null, data: null, asking: false };
+function costGroup(r, i) {
+  if (cgMemo.rows !== state.rows && !cgMemo.asking && COST_GROUPS.some((_, j) => state.colShown.has("cg" + j))) {
+    cgMemo.asking = true; const rows = state.rows;
+    fetch("/api/costs/groups").then(x => x.ok ? x.json() : null).then(d => { cgMemo.rows = rows; cgMemo.data = d && d.rows || {}; cgMemo.asking = false; render(); })
+      .catch(() => { cgMemo.rows = rows; cgMemo.data = {}; cgMemo.asking = false; });
+  }
+  const got = cgMemo.data && cgMemo.data[`${r.source}|${r.id || r.code}`];
+  return got ? got[i] : null;
+}
 
 const CONFIG = {
   appName: "Right cost",
@@ -63,6 +77,10 @@ const CONFIG = {
         { id: "order_size", header: "Order size", width: 110, wrap: true, fmt: v => v === null || v === undefined ? "" : RP.kit.sizeLabel(v) },          // the slab ending at 3,000 m said as 2,999 (package D)
         { id: "source", header: "Source", width: 110, wrap: true },
         { id: "image", header: "Route tag", width: 60, type: "thumb", hidden: true, help: "The route, as a coloured tag (there is no picture of the cloth). Hidden at first; never on a phone" },
+        // part P2 (gap study row 10): the should-cost's eight cost groups, Rs a metre each, hidden at first (tick them under
+        // Columns); asked for from the server only once one is shown, so the list stays as quick as before
+        ...COST_GROUPS.map((g, i) => ({ id: "cg" + i, header: g[1], width: 100, type: "num", fmt: n2, hidden: true, value: r => costGroup(r, i),
+          help: `${g[0]}: this cost group of the should-cost, Rs a metre (the fabric's Costing tab shows each line in it). Hidden at first: tick it under Columns` })),
         { id: "rowstatus", header: "", width: 50, type: "status" },
       ],
       savedSearches: [
@@ -335,6 +353,29 @@ function dialog(title, body, actions) {
   $("#layer").append(s);
   const f = d.querySelector("input, select, textarea, button"); if (f) f.focus();
   return s;
+}
+/* part P2 (gap study row 15): the one way the app asks before anything that removes, clears or changes for everyone. A promise
+   of true (the action's own button) or false (Cancel, Escape, a tap beside it). Cancel has the focus, so Enter does not
+   confirm by accident. body: words or a node; opts.danger paints the action red; opts.wrap: a class for the body's styles. */
+function confirmBox(title, body, yes, opts) {
+  opts = opts || {};
+  return new Promise(done => {
+    let over = false, s = null;
+    const end = v => { if (over) return; over = true; if (s) s.remove(); done(v); };
+    const no = h("button", { type: "button", class: "btn", onclick: () => end(false) }, opts.no || "Cancel");
+    const go = h("button", { type: "button", class: "btn fill" + (opts.danger ? " danger" : ""), onclick: () => end(true) }, yes);
+    const words = typeof body === "string" ? h("p", { class: "confirm-words" }, body) : body;
+    s = dialog(title, opts.wrap ? h("div", { class: opts.wrap }, words) : words, [no, go]);
+    s.classList.add("confirm");
+    s.dataset.confirm = "1";
+    const d = s.querySelector(".dialog");
+    d.setAttribute("role", "alertdialog");
+    d.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); end(false); } });
+    s.addEventListener("mousedown", e => { if (e.target === s) end(false); });
+    // Escape handled by the shell (focus outside the box) removes the scrim: answered as Cancel
+    new MutationObserver((_, ob) => { if (!s.isConnected) { ob.disconnect(); end(false); } }).observe($("#layer"), { childList: true });
+    no.focus();
+  });
 }
 function addLog(text, server) { state.log.unshift(Object.assign({ at: new Date().toISOString(), text }, server ? { server: true } : {})); state.log = state.log.slice(0, 300); store.set("log", state.log); }
 const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} minutes ago` : s < 86400 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`; };

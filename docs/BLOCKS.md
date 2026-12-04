@@ -103,7 +103,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, blocks
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, p2, blocks
 
 ### FE-Kit
 
@@ -124,7 +124,7 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, access; check_browser: 1, phones, package_d, package_e
+**Check tags:** check_server: smoke, rightcost, package_d, access; check_browser: 1, phones, package_d, package_e, p2
 
 ### FE-Dashboard
 
@@ -145,7 +145,7 @@ negotiations won; the fit by fabric type on every purchase costed). Pilot result
 
 **Checks:** check_browser 1 ("Dashboard opens"), 2 ("Dashboard: a mill's name opens its supplier page"), package_d, package_e; check_server brain ("Part F1, the brain: the fit by fabric type").
 
-**Check tags:** check_server: rightcost, alerts, brain, home_money, access; check_browser: 1, 2-supplier, 2-pilot, package_d, home_money
+**Check tags:** check_server: rightcost, alerts, brain, home_money, access; check_browser: 1, 2-supplier, 2-pilot, package_d, home_money, p2
 
 ### FE-RightCost-List
 
@@ -165,7 +165,7 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e
+**Check tags:** check_server: rightcost, package_b_before, p2, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2
 
 ### FE-Suppliers
 
@@ -184,7 +184,7 @@ the supplier, questions for the next meeting).
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, p2, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, p2
 
 ### FE-Fabric-Page
 
@@ -194,7 +194,7 @@ tracker and the draft to the mill.
 **Files:**
 - `web/pages/rightcost-item.js`
 
-**Requests:** calls `POST /api/cost`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `POST /api/draft`, `GET /api/purchases/history`.
+**Requests:** calls `POST /api/cost`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `POST /api/draft`, `GET /api/purchases/history`, `GET /api/costs/lines`, `GET /api/costs/quotes`.
 
 **Tables:** none.
 
@@ -202,7 +202,7 @@ tracker and the draft to the mill.
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:").
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, p2, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e, p2
 
 ### FE-CreateCost
 
@@ -221,7 +221,7 @@ tracker and the draft to the mill.
 
 **Checks:** check_browser 1 ("New cost > Create cost opens"), 2 ("Create cost:", "No error in the console in Create cost"), package_d (what may be typed); check_server suite ("Qlty-1 through the server", "Brief:"), package_d_checks.
 
-**Check tags:** check_server: brief, rightcost, package_d, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
+**Check tags:** check_server: brief, rightcost, package_d, p2, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
 
 ### FE-Calculator
 
@@ -335,7 +335,7 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 
 **Checks:** check_browser 1 ("Yarn prices opens", "Cotton prices opens", ... "Exchange rates opens"), 2 ("Rate tables:", "Bring in prices:", "Cotton prices:", "Mill cost sheets:", "Yarn prices:", "The dated rate moves the purchase orders", "After a change of rates every page answers at once"), package_d (Create cost checks); check_server suite ("Yarn rate edit", "Cotton price added", "Cost sheet:", "Bring in prices:"), dated_checks, package_d_checks.
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
 
 ### FE-Forecast
 
@@ -409,7 +409,7 @@ purchases; a new list uploaded.
 
 **Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
 
-**Check tags:** check_server: rightcost, access; check_browser: 1, 3, admin
+**Check tags:** check_server: rightcost, access; check_browser: 1, 3, admin, p2
 
 ### FE-Admin
 
@@ -471,7 +471,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 
 **Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
 
-**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, assistant; check_browser: 2-create
+**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, assistant; check_browser: 2-create
 
 ### BE-Rates
 
@@ -493,8 +493,9 @@ drafts, the bulk costing template.
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Prices > Blend yarns, its template and upload, the stamp and large-change guards)
 - `rules/blend_routes.py` (Prices > Blend yarns' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
+- `rules/rate_versions.py` (part P2: the rates' versions, who saved the one in use and when, and an admin's going back to one, audited; a part's Router)
 
-**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
+**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/rates/versions`, `POST /api/rates/restore`.
 
 **Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate).
 
@@ -502,7 +503,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, assistant; check_browser: 2-prices
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, assistant; check_browser: 2-prices, p2
 
 ### BE-RightCost
 
@@ -517,8 +518,9 @@ tracker; each fabric's status and remarks.
 - `rules/tracker.py`
 - `rules/items.py`
 - `mill_sheet.py`
+- `rules/fabric_detail.py` (part P2: a fabric's cost lines, every mill's quote side by side, the list's cost-group columns, Download Excel's Cost lines and Rate card sheets, the spec GSM check; a part's Router, put on the app by one line of `server.py`)
 
-**Requests:** serves `GET /api/costs`, `POST /api/costs/download`, `POST /api/save`, `POST /api/list/add`, `POST /api/list/upload`, `POST /api/list`, `POST /api/list/remove`, `POST /api/list/download`, `DELETE /api/saved/{saved_id}`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `GET /api/negotiations/summary`, `GET /api/item-status`, `GET /api/item-status/log`, `POST /api/item-status`.
+**Requests:** serves `GET /api/costs`, `POST /api/costs/download`, `POST /api/save`, `POST /api/list/add`, `POST /api/list/upload`, `POST /api/list`, `POST /api/list/remove`, `POST /api/list/download`, `DELETE /api/saved/{saved_id}`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `GET /api/negotiations/summary`, `GET /api/item-status`, `GET /api/item-status/log`, `POST /api/item-status`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/groups`.
 
 **Tables:** DB-RightCost's (quote, negotiation, negotiation_step, alert_seen, item_status, item_status_change).
 
@@ -526,7 +528,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, p2, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2
 
 ### BE-Calculator
 
@@ -638,7 +640,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, assistant; check_browser: 2-supplier, 2-packageb
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, assistant; check_browser: 2-supplier, 2-packageb
 
 ### BE-Purchases
 
@@ -738,7 +740,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, access, assistant; check_browser: 3
+**Check tags:** check_server: calculator, p2, access, assistant; check_browser: 3
 
 ### BE-Settings
 
@@ -887,7 +889,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -1032,6 +1034,8 @@ git history.)
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
 - `checks/home_money_browser.py` (check_browser.py's section "home_money", part Home money)
+- `checks/p2_checks.py` (check_server.py's part "p2" and its assistant part's P2 tools, part P2)
+- `checks/p2_browser.py` (check_browser.py's section "p2", part P2)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

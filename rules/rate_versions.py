@@ -1,0 +1,182 @@
+"""The rate master's versions, part P2 (the iFactory gap study's row 13, 4 Dec 2026): who saved the rates in use and when,
+the versions before it, and an admin's "Go back to this version".
+
+Every save of Rate tables, Mill rate card and Calculation settings is already a new version in the database (rate_version:
+the whole workbook, when, by whom, why), so nothing new is stored here. Going back copies an earlier version's workbook in as
+a NEW version: the one in use before it is kept, so going back can itself be undone the same way. It is an admin's alone
+(do:restore_rates), refused while user roles are off (then anyone could, as Clear), confirmed on the screen, and kept in the
+change record (foundation/audit.py) in the same transaction as the version it makes. The earlier version must still cost
+the example fabric, or it is refused; the person names the version in use as they saw it, and a newer save meanwhile is
+refused (409) rather than gone back over."""
+import datetime as dt
+import io
+
+from fastapi import Body, Request
+
+from foundation.parts import Router
+from rules import access, common
+
+router = Router("P2")
+AUDIT = "rate_version"
+SHOWN = 20                          # the versions listed before the one in use
+ROLES_OFF = ("Turn on user roles to go back to an earlier version of the rates: until then anyone could. Nothing was changed.")
+
+
+def _audit_label():
+    from foundation import audit
+    audit.ENTITIES.setdefault(AUDIT, "Rate master versions")
+
+
+_audit_label()
+
+
+def when_words(at):
+    """'4 Dec 2026 at 14:05' from the database's ISO time; the text as it is when it is not one."""
+    try:
+        t = dt.datetime.fromisoformat(str(at))
+    except ValueError:
+        return str(at or "")
+    return f"{t.day} {t:%b %Y} at {t:%H:%M}"
+
+
+# a reason the app itself wrote, in a buyer's words (the database keeps it as written)
+REASON_WORDS = {"Begun from the rate master that came with the code": "The rates the app started with"}
+
+
+def reason_words(reason):
+    return REASON_WORDS.get((reason or "").strip(), reason or "")
+
+
+def _row(r, current_sha):
+    vid, at, by, reason, sha = r
+    return {"id": int(vid), "saved_at": str(at), "saved_words": when_words(at), "by": by or "", "by_words": f"by {by}" if by else "with no one signed in",
+            "reason": reason_words(reason), "same_as_in_use": sha == current_sha}
+
+
+def versions(limit=SHOWN, headers=None):
+    """The version in use (who saved it, when, why) and the ones before it, newest first; can_go_back: this person may go back."""
+    import store
+    limit = max(1, min(200, int(limit or SHOWN)))
+
+    def get(c):
+        rows = c.all("SELECT id, created_at, created_by, reason, sha256 FROM rate_version ORDER BY id DESC LIMIT %s", (limit + 1,))
+        n = c.one("SELECT count(*) FROM rate_version")[0]
+        return rows, n
+    rows, n = store.get()._read(get)
+    if not rows:
+        return {"in_use": None, "earlier": [], "count": 0, "can_go_back": False, "roles_on": access.enforced()}
+    sha = rows[0][4]
+    p = access.person(headers or {}) if headers is not None else None
+    can = bool(p and p["on"] and p["let_in"] and "do:restore_rates" in p["allowed"])
+    return {"in_use": _row(rows[0], sha), "earlier": [_row(r, sha) for r in rows[1:]], "count": int(n), "more": n > len(rows),
+            "can_go_back": can, "roles_on": access.enforced(),
+            "note": "Every save of the rates is kept. Going back makes the earlier one the rates in use again, as a new version; "
+                    "the one in use now is kept too."}
+
+
+def _int_or_400(v, what):
+    try:
+        x = int(str(v).strip())
+    except (TypeError, ValueError):
+        raise common.Refused(400, f"Say which {what} by its number")
+    if x <= 0:
+        raise common.Refused(400, f"Say which {what} by its number")
+    return x
+
+
+def _costs(data):
+    """Refused unless the workbook still costs the example fabric (read without saving anything)."""
+    import pandas as pd
+    import blends
+    import masters
+    import mill_sheet
+    import rate_card
+    import yarn_seed
+    try:
+        m = pd.read_excel(io.BytesIO(data), sheet_name=None)
+        rate_card.apply(m)
+        yarn_seed.apply(m)
+        blends.apply(m)
+        mill_sheet.apply(m)          # an older version is brought up to date on its next load, as any older rate master
+        masters.cost(dict(masters.EXAMPLE_ROW), m)
+    except Exception as e:
+        raise common.Refused(400, f"That version cannot cost a fabric any more ({str(e)[:200]}), so it was not brought back. "
+                                  "Nothing was changed.")
+
+
+def restore(payload: dict, who: str = ""):
+    """Go back to version payload.version_id: its workbook becomes a new version, the rates in use. payload.in_use_id is the
+    version the person saw in use; a newer save since is refused (409)."""
+    import store
+    payload = payload or {}
+    vid = _int_or_400(payload.get("version_id"), "version to go back to")
+    seen = _int_or_400(payload.get("in_use_id"), "version in use you saw")
+    st = store.get()
+    old = st._read(lambda c: c.one("SELECT id, created_at, created_by, reason, workbook FROM rate_version WHERE id = %s", (vid,)))
+    if old is None:
+        raise common.Refused(404, f"There is no version {vid} of the rates")
+    data = bytes(old[4])
+    _costs(data)
+    from foundation import audit
+    with st.tx(write="rates") as c:
+        cur = c.one("SELECT id, created_at, created_by, reason, sha256 FROM rate_version ORDER BY id DESC LIMIT 1")
+        if cur is None or int(cur[0]) != seen:
+            raise common.Refused(409, "The rates were saved again since you looked (by "
+                                      f"{(cur[2] if cur else '') or 'someone'}, {when_words(cur[1]) if cur else ''}). Look again "
+                                      "before going back. Nothing was changed.")
+        if vid == int(cur[0]):
+            raise common.Refused(400, "That version is the one in use already. Nothing was changed.")
+        reason = f"Gone back to version {vid} (saved {when_words(old[1])} {f'by {old[2]}' if old[2] else 'with no one signed in'})"
+        st._insert_rates(c, data, reason, who)
+        new = int(c.one("SELECT max(id) FROM rate_version")[0])          # ours: written under the lock, in this transaction
+        audit.record(AUDIT, str(new), "gone back", {"version": int(cur[0]), "saved_at": str(cur[1]), "by": cur[2] or "", "reason": cur[3] or ""},
+                     {"version": new, "copy_of": vid, "copy_of_saved_at": str(old[1]), "copy_of_by": old[2] or "", "copy_of_reason": old[3] or ""},
+                     who=who, c=c)
+    common._cache.pop("#rates", None)
+    try:
+        from rules import brain
+        brain.ensure("rates gone back to an earlier version")      # every purchase costed again on them
+    except Exception:
+        pass
+    return {"done": True, "version": new, "copy_of": vid, "was": int(cur[0]), "reason": reason,
+            "words": f"The rates in use are now version {vid}'s, kept as version {new}. Version {int(cur[0])} is kept too."}
+
+
+def _who(request):
+    return access.identity(request.headers)["email"][:120] if request is not None else ""
+
+
+@router.get("/api/rates/versions", "page:prices")
+def versions_route(limit: int = SHOWN, request: Request = None):
+    return versions(limit, headers=request.headers if request is not None else None)
+
+
+@router.post("/api/rates/restore", "do:restore_rates")
+def restore_route(payload: dict = Body(...), request: Request = None):
+    if not access.enforced():
+        raise common.Refused(403, ROLES_OFF)
+    return restore(payload, who=_who(request))
+
+
+def tools(tool, assistant):
+    """The AI assistant's tools: the rates' versions (read only), and going back to one (writes; the person confirms)."""
+
+    @tool(mirrors="GET /api/rates/versions")
+    def rate_versions(limit: int = SHOWN) -> dict:
+        """The rate master's versions: the one in use (who saved it, when, and why) and the ones before it, newest first,
+        each with its number. Every save of Rate tables, Mill rate card and Calculation settings is a version. Read only."""
+        out = versions(limit)
+        out.pop("can_go_back", None)
+        return out
+
+    @tool(mirrors="POST /api/rates/restore", writes=True)
+    def go_back_to_rate_version(version_id: int, in_use_id: int, confirm: str = "") -> dict:
+        """Make an earlier version of the rate master (version_id, from rate_versions) the rates in use again. It is copied in
+        as a new version; the one in use now (in_use_id, from rate_versions) is kept. THIS CHANGES EVERY SHOULD-COST for
+        everyone. The person must confirm the version first, then call with confirm="GO BACK". Recorded as "AI assistant"."""
+        if confirm != "GO BACK":
+            raise common.Refused(400, 'Going back changes every should-cost: confirm the version with the person, then call with '
+                                      'confirm="GO BACK". Nothing was changed.')
+        return dict(restore({"version_id": version_id, "in_use_id": in_use_id}, who=assistant), recorded_as=assistant)
+
+    return [rate_versions, go_back_to_rate_version]

@@ -688,3 +688,73 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .typefigs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .typefigs span { display: flex; flex-direction: column; gap: 2px; }
 .typefigs small { font-size: 12px; color: var(--text2); }
+/* ---------- part P2 (the gap study's rows 7 to 16, 4 Dec 2026) */
+/* the skip link: out of sight until Tab reaches it, then over the rail's top */
+.skip { position: fixed; left: 8px; top: -60px; z-index: 100; background: var(--cta); color: var(--on-cta); padding: 10px 16px; border-radius: 10px; font-weight: 800; text-decoration: none; }
+.skip:focus, .skip:focus-visible { top: 8px; }
+#main:focus { outline: none; }
+/* the one confirm box: its action red when it removes or clears */
+.btn.fill.danger { background: var(--above); color: #fff; }
+.scrim.confirm .confirm-words { margin: 0; line-height: 1.5; color: var(--text); white-space: pre-line; }
+@media (max-width: 699.98px) { .scrim.confirm .acts .btn { min-height: 44px; flex: 1; } }
+:root[data-theme="dark"] .btn.fill.danger { color: #1E0A05; }
+/* a fabric's cost lines (Costing tab): name, Rs a metre, share; how it is worked out under the name */
+.clines { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 12px; }
+.clines h3, .qside h3 { margin: 0 0 4px; font-size: 15px; }
+.clsub { color: var(--text2); font-size: 12px; margin: 2px 0 10px; line-height: 1.45; }
+.clg { margin: 0 0 10px; }
+.clh, .cl { display: grid; grid-template-columns: minmax(0, 1fr) 84px 58px; column-gap: 10px; align-items: baseline; }
+.clh { font-weight: 800; padding: 6px 0 4px; border-bottom: 1px solid var(--border); }
+.clh.tot { border-bottom: 0; border-top: 2px solid var(--text); margin-top: 4px; }
+.cl { padding: 5px 0 5px 12px; border-bottom: 1px dashed var(--border); }
+.clh .a, .cl .a, .clh .s, .cl .s { text-align: right; font-variant-numeric: tabular-nums; }
+.cl .s, .clh .s { color: var(--text2); }
+.cl .how { grid-column: 1 / -1; color: var(--text2); font-size: 12px; overflow-wrap: anywhere; }
+.cl .nm { overflow-wrap: anywhere; }
+.clfacts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 12px 0 6px; font-size: 13px; }
+.clfacts dt { color: var(--text2); } .clfacts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.clfacts dd.gsmwarn { color: var(--above); font-weight: 800; }
+.p2tag { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; line-height: 18px; border: 1px solid currentColor; color: var(--text2); white-space: nowrap; }
+.p2tag.ok { color: var(--link); } .p2tag.warn { color: #9A6700; }
+:root[data-theme="dark"] .p2tag.warn { color: #E8B84A; }
+.p2note { border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--selected); color: var(--text); border-left: 4px solid var(--cta); font-size: 13px; line-height: 1.45; }
+.p2note.gsmnote { border-left-color: var(--above); }
+/* every mill's quote, side by side (Negotiation tab): a card a mill, as many a row as fit */
+.qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.qcard { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--panel2); min-width: 0; }
+.qcard.low { border: 2px solid var(--link); }
+.qcard.this { box-shadow: inset 4px 0 0 var(--cta); }
+.qcard.unsure { opacity: .92; }
+.qtop { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.qtop b { overflow-wrap: anywhere; }
+.qcode { color: var(--text2); font-size: 12px; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.qfig { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; margin: 0 0 8px; font-size: 12.5px; }
+.qfig dt { color: var(--text2); } .qfig dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.qfig dd.big { font-size: 15px; font-weight: 800; } .qfig dd.up { color: var(--above); font-weight: 700; }
+@media (max-width: 699.98px) {
+  .clh, .cl { grid-template-columns: minmax(0, 1fr) 76px 50px; column-gap: 6px; }
+  .qgrid { grid-template-columns: minmax(0, 1fr); }
+  .qcard .btn { min-height: 44px; width: 100%; }
+}
+/* a mill's gap against its own band (Supplier list, Home): a bar about 0, the band shaded, red above it, green otherwise */
+.bandbar { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; vertical-align: middle; }
+.bb-track { position: relative; flex: 0 0 120px; height: 14px; border-radius: 4px; background: var(--hover); overflow: hidden; }
+.bb-band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--link) 22%, transparent); border-left: 1px solid color-mix(in srgb, var(--link) 55%, transparent); border-right: 1px solid color-mix(in srgb, var(--link) 55%, transparent); }
+.bb-zero { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--text2); }
+.bb-bar { position: absolute; top: 4px; height: 6px; border-radius: 3px; background: var(--link); }
+.bandbar.above .bb-bar { background: var(--above); }
+.bb-words { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bandbar.above .bb-words { color: var(--above); font-weight: 700; }
+.bandbar-none { color: var(--text2); font-size: 12px; }
+td.bandcell { white-space: nowrap; }
+.supcard .bandbar { flex-wrap: wrap; }
+.supcard .bb-words { white-space: normal; }
+/* Home: the mills furthest above their own band */
+.bandmini { display: grid; gap: 8px; margin-top: 6px; }
+.bandmini .bm-row { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr); gap: 10px; align-items: center; }
+.bandmini .bm-row a { overflow-wrap: anywhere; font-weight: 700; }
+.bandmini .bm-rs { color: var(--text2); font-size: 12px; }
+@media (max-width: 699.98px) {
+  .bandmini .bm-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .bandmini .bandbar { flex-wrap: wrap; } .bandmini .bb-words { white-space: normal; }
+}

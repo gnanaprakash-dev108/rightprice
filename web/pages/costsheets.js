@@ -4,10 +4,10 @@
   "use strict";
   const { h, fmt, rs, pct, pctSigned, plural, api, getJSON, postJSON, pageHead, can } = RP.kit;
 
-  // a button that asks once more before it acts
+  // a button that asks once more before it acts: the shell's one confirm box (part P2, web/shell-base.js)
   function sureButton(label, ask, run) {
     const b = h("button", { class: "btn small", type: "button", onclick: async () => {
-      if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = ask; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ""; b.textContent = label; } }, 4000); return; }
+      if (!(await confirmBox(label + "?", ask, "Remove", { danger: true }))) return;
       await run();
     } }, label);
     return b;
@@ -46,8 +46,8 @@
         r.problems.length ? h("p", { class: "sub" }, "Not read: " + r.problems.join("; ") + ".") : h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Figure"), h("th", { class: "n" }, "The mill's"), h("th", { class: "n" }, "Rate master"), h("th", {}, "Basis of the rate master's"), h("th", {}, "Where it lives"))),
           h("tbody", {}, r.figures.map(f => h("tr", {}, h("td", {}, f.column), h("td", { class: "n" }, fig(f.mill, f.unit)), h("td", { class: "n" }, f.ignored ? "not used" : fig(f.now, f.unit)), h("td", { class: "wrap" }, RP.kit.plainBasis(f.basis || "")), h("td", { class: "wrap" }, f.target || "—")))))),
         h("div", { style: "display:flex;gap:8px;margin-top:8px;flex-wrap:wrap" },
-          !change ? null : sureButton("Remove this row", "Remove this row: sure?", async () => { await postJSON("/api/costsheet/remove", { ids: [r.id] }); status.replaceChildren(h("div", { class: "notice info" }, "Row removed.")); load(); }),
-          r.upload && change ? sureButton(`Remove every row of ${r.upload}`, `Remove every row of ${r.upload}: sure?`, async () => { const x = await (await postJSON("/api/costsheet/remove", { upload: r.upload })).json(); status.replaceChildren(h("div", { class: "notice info" }, `${plural(x.removed, "row")} removed.`)); load(); }) : null)));
+          !change ? null : sureButton("Remove this row", "This mill cost sheet row goes for good, with the drafts worked out from it. Rates already applied stay as they are.", async () => { await postJSON("/api/costsheet/remove", { ids: [r.id] }); status.replaceChildren(h("div", { class: "notice info" }, "Row removed.")); load(); }),
+          r.upload && change ? sureButton(`Remove every row of ${r.upload}`, `Every row brought in from ${r.upload} goes for good, with the drafts worked out from them. Rates already applied stay as they are.`, async () => { const x = await (await postJSON("/api/costsheet/remove", { upload: r.upload })).json(); status.replaceChildren(h("div", { class: "notice info" }, `${plural(x.removed, "row")} removed.`)); load(); }) : null)));
       box.replaceChildren(
         h("div", { class: "card" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Draft rate changes"), h("div", { class: "sub", style: "margin:2px 0 0" }, "Each is the middle of the mills' figures for that rate, where they differ from the rate master. Nothing changes until you tick drafts and press Apply; the rate master before the change is kept with the date.")), apply ? applyBtn : null),
           drafts.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Rate"), h("th", { class: "n" }, "Now"), h("th", { class: "n" }, "Draft"), h("th", { class: "n" }, "Change"), h("th", {}, "Basis now"), h("th", { class: "n" }, "Behind it"), h("th", {}, "The mills' figures"))), h("tbody", {}, drafts)))

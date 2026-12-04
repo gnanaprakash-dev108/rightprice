@@ -112,9 +112,17 @@ def _bought_line(po):
     un = [r for r in a_ if r.get("should") is None or r.get("route_note") or rightcost.blend_unsure(r)]
     firm_m = sum(r["metres"] for r in m if rightcost.firm(r))
     met_un = sum(r["metres"] for r in un)
+    gap = None if not paid or not should else round((round(paid, 2) / round(should, 2) - 1) * 100, 1)
+    # part P2 (gap study row 9): the mill's own band, the metres-weighted average of the usual ranges of the same costed
+    # purchases its gap is over (each fabric's range against should-cost), and where its gap sits against it
+    ranged = [r for r in m if r.get("range")]
+    met_r = sum(r["metres"] for r in ranged)
+    lo = sum(r["range"][0] * r["metres"] for r in ranged) / met_r if met_r else None
+    hi = sum(r["range"][1] * r["metres"] for r in ranged) / met_r if met_r else None
+    against = None if gap is None or lo is None else ("above" if gap > round(hi, 1) else "below" if gap < round(lo, 1) else "inside")
     return {"metres": round(met), "paid": None if paid is None else round(paid, 2),
             "should": None if should is None else round(should, 2),
-            "gap": None if not paid or not should else round((round(paid, 2) / round(should, 2) - 1) * 100, 1),
+            "gap": gap, "band_lo": None if lo is None else round(lo, 1), "band_hi": None if hi is None else round(hi, 1), "against": against,
             # the tool unsure of most of those metres: the gap is marked so, as the mill's page and Home say (recheck 2)
             "gap_unsure": bool(met) and firm_m < met / 2,
             "metres_uncosted": round(met_un), "paid_uncosted": round(sum(r["price"] * r["metres"] for r in un) / met_un, 2) if met_un else None,

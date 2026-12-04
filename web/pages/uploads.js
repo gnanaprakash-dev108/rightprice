@@ -19,7 +19,7 @@
       catch (e) { toast(e.message, false); }
     };
     const clear = async (body, what) => {
-      if (!confirm(`Clear ${what}? Its rows go for good from Right cost (the Negotiation desk keeps its rows, with the figures last seen). This cannot be undone.`)) return;
+      if (!(await confirmBox(`Clear ${what}?`, `Its rows go for good from Right cost (the Negotiation desk keeps its rows, with the figures last seen). This cannot be undone.`, "Clear for good", { danger: true }))) return;
       try { const r = await (await postJSON("/api/calculator/clear", body)).json(); toast(`Cleared ${fmt(r.uploads, 0)} ${r.uploads === 1 ? "upload" : "uploads"}, ${fmt(r.rows, 0)} rows`); ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
       catch (e) { toast(e.message, false); }
     };

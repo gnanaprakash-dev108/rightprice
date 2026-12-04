@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Switching a person off or on asks in the one confirm box (was a two-tap "Sure?"). Checked: check_browser section p2 (the box itself).
+
 ## Also in other notes and the history
 
 Sections that mention this block's files (`access.js`, `access.css`):

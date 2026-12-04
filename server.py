@@ -369,6 +369,8 @@ app.add_middleware(NeedsDatabase)   # the outermost: with no PostgreSQL named, n
 import foundation  # noqa: E402
 foundation.install(app)
 import foundation.parts; foundation.parts.include(app, "rules.home_money")  # noqa: E402,E702  part Home money: Home's money tiles and Negotiate first
+import foundation.parts; foundation.parts.include(app, "rules.fabric_detail")  # noqa: E402,E702  part P2: cost lines, quotes side by side, cost groups
+import foundation.parts; foundation.parts.include(app, "rules.rate_versions")  # noqa: E402,E702  part P2: the rates' versions, go back to one
 
 
 @app.exception_handler(store.StoreUnavailable)

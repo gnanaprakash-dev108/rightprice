@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Rate tables, Mill rate card and Calculation settings say under the title who saved the rates in use and when ("Last saved 4 Dec 2026 at 14:05 by ...", `GET /api/rates/versions`); an admin (with user roles on) finds the versions before it under "Earlier versions of the rates", each with "Go back to this version", asked in the one confirm box (BE-Rates). Under Crimp, wastage, overhead and margin, Settings, Order size slabs and Mill tiers, a line for each allowance says what it is worked on (engine.py's arithmetic). Removing a dated rate, a blend yarn's large change and a mill cost sheet's rows ask in the one confirm box (native confirm() and the two-tap "Sure?" gone). Checked: check_browser section p2.
+
 ## Blend yarns (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 `web/pages/blendyarns.js`, Prices > Rate master > Blend yarns: every fibre and blended yarn with its rate, whether it is

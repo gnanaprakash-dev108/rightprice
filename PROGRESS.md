@@ -78,6 +78,11 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
 - **Part Home money** (branch `claude/sleepy-dirac-dknzrp-home`, not merged; GP's decision of 3 Dec 2026): Home's money
   row (above the range, firm; n of m codes above; paid against should-cost; every 1% on price, its base said) and
   "Negotiate first" with Open the brief and Draft a message. Details: [BE-Dashboard](docs/blocks/BE-Dashboard.md).
+- **Part P2** (branch `claude/sleepy-dirac-dknzrp-p2`, not merged; the gap study's rows 7 to 16): every cost line with how
+  it is worked out and its share, every mill's quote side by side, each mill's gap against its own band (Supplier list,
+  Home), optional cost-group columns, Cost lines and Rate card sheets in Download Excel, spec GSM against worked-out GSM
+  (warning past 5%), who last saved the rates and an admin's Go back to a version, allowance hints, one confirm box, a skip
+  link. No migration. Details: [BE-RightCost](docs/blocks/BE-RightCost.md), [BE-Rates](docs/blocks/BE-Rates.md).
 - **Blocks step 3** (merged, `claude/sleepy-dirac-dknzrp-blocks3`): scripts into `tools/`, unread data files deleted,
   the eight browser-only setup lists deleted, this page. Nothing a buyer sees or any figure changed, apart from the setup
   lists no longer being offered to an admin.

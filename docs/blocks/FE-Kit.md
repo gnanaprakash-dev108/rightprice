@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+`RP.kit.bandBar(x, span)`: a mill's average gap against its own band as a bar about 0, with the words beside it (the Supplier list, Home). `tabbed()` shows who last saved the rates and, for an admin, the earlier versions with Go back; and the allowance hints under their tables. Checked: check_browser section p2.
+
 ## UI package D: plain words, one style, Create cost's checks (30 Nov 2026, branch claude/sleepy-dirac-dknzrp-uiD)
 
 From the cold reviews of 30 Nov (desktop and phone) on GP's data. **No costing number, rate, route or range changed; the

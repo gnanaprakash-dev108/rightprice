@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+`rules/rate_versions.py`, a part's Router: `GET /api/rates/versions` (the version in use, who saved it, when and why, and the ones before it) and `POST /api/rates/restore` (do:restore_rates, an admin's alone, refused while user roles are off): an earlier version's workbook copied in as a new version, the one in use kept; refused if it no longer costs the example fabric (400), if the rates were saved since the person looked (409), for the version in use (400) or one not there (404); the change record written in the same transaction. No new table: rate_version already holds every version. A reason the app wrote itself is shown in plain words ("The rates the app started with"). The assistant's `rate_versions` and `go_back_to_rate_version` (confirm="GO BACK"). Checked: check_server part p2 and the assistant part; check_browser section p2.
+
 ## Blends: the cold review of PR 59 (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends)
 
 - Ply metric counts read either way round ('48/2 Nm', '60/2 NM', '100/4 Nm': two-, two- and four-ply), not as Nm 2 or 4.

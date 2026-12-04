@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+check_server.py part "p2" (needs stage2; `checks/p2_checks.py`) and its assistant part's P2 tools; check_browser.py section "p2" (`checks/p2_browser.py`), in DEALT_LAST so no other section moves shard.
+
 ## Blends (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 `checks/check_blends.py`: check_server's new part `blends` (needs `stage2`; the made-up PV fabric) and the assistant's blend

@@ -1741,11 +1741,12 @@ def block_labels(data, check):
 SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
             "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
             "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60,
-            "home_money": 45}       # part Home money (checks/home_money_browser.py)
+            "home_money": 45,       # part Home money (checks/home_money_browser.py)
+            "p2": 60}               # part P2 (checks/p2_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money",)
+DEALT_LAST = ("home_money", "p2")
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1776,6 +1777,7 @@ CHECK_TAGS = {
     "3": ["FE-Users", "BE-Access", "FE-Shell"],
     "admin": ["FE-Admin", "BE-Platform", "FE-Users"],
     "home_money": ["FE-Dashboard", "BE-Dashboard"],
+    "p2": ["FE-Fabric-Page", "FE-RightCost-List", "FE-Suppliers", "FE-Dashboard", "FE-Prices", "FE-Shell", "FE-Kit", "FE-Users", "BE-RightCost", "BE-Rates"],
     "blocks": ["FE-Shell"],
 }
 CHECK_NEEDS = {}
@@ -1796,6 +1798,7 @@ import made_up  # noqa: E402     the made-up purchases and PLM list (part F1)
 sys.path.insert(0, os.path.join(HERE, "checks"))
 import foundation_browser  # noqa: E402     part F0's pages (a later part adds its own module the same way)
 import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
+import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -2169,7 +2172,7 @@ def main():
                 sup2 = page.evaluate(SUP)
                 check("Purchases > Supplier at 1280 px (moved from Right cost's Suppliers tab, part F1): Purchases' tabs with Supplier lit, a header for "
                       "every column, nothing cut short (names and headers whole), and a click on Metres sorts the rows by it",
-                      all(sup["heads"]) and 12 <= len(sup["heads"]) <= 15 and not sup["cut"] and sup2["metres"] == sorted(sup2["metres"], reverse=True)
+                      all(sup["heads"]) and 12 <= len(sup["heads"]) <= 16 and not sup["cut"] and sup2["metres"] == sorted(sup2["metres"], reverse=True)
                       and page.locator(".purchtabs .tab.on", has_text="Supplier").count() == 1 and sup["sideways"] == 0 and not page.errors, f"{sup['heads']} {sup['cut'][:5]}")
                 # the recheck of 2 Dec 2026: on every row the gap follows from the paid and should-cost beside it (the same costed metres)
                 gaps = page.evaluate("""() => { const hd = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent);
@@ -3587,6 +3590,13 @@ def main():
                 app.stop()          # an app of its own, on the purchases the setup loaded
                 app = None
             home_money_browser.run(data, check, sys.modules[__name__])
+
+        # ---------------------------------------------------------------- p2: part P2 (checks/p2_browser.py)
+        if run_section("p2"):
+            if app:
+                app.stop()          # an app of its own, with user roles on, on the purchases the setup loaded
+                app = None
+            p2_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

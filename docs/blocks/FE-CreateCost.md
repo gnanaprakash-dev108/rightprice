@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+An optional "GSM on the spec sheet (g/m²)" in the step Name and compare (20 to 1,000; never costed): the result shows it beside the worked-out weight, with a warning past 5% either way to check the EPI, PPI and counts (`gsm_check` from `POST /api/cost`). Add to list keeps it, so the fabric's page shows it too. Checked: check_server part p2.
+
 ## Also in other notes and the history
 
 Sections that mention this block's files (`cost.js`, `cost.css`):
