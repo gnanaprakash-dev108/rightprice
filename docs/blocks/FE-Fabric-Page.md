@@ -4,6 +4,21 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5 with part P2: the Negotiation tab's cards together (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+Main's P2 (3536eb4) merged in. The Negotiation tab, top to bottom: the brief, F2.5's counter ladder (what to say), P2's
+"Every mill's quote" side by side (today's quotes the walk-away is chosen from), the mill's own break-up, the tracker, then
+F2.5's quote history (every quote of the code over time). One rule for which quotes count (`walkaway.rival_test`): P2's
+"Lowest" and "above the lowest" use it as the walk-away does, so a stale or unsure quote is never Lowest; it carries a
+"Stale" or "Tool unsure" tag and "Not compared: stale: quoted ..., N days ago: older than 90 days" (or "Not compared:
+unsure: ..."). Checked: check_server p2 and walkaway, check_browser f25 and p2.
+
+## Part F2.5, the counter ladder and quote history (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+A fabric's Negotiation tab shows its counter ladder (opening, aim, walk-away, in words too) and the quote history of
+its code from every mill, the newest first, re-quote flags with their reason (from `web/pages/rightcost-nego.js`, called
+from rightcost-item.js). Checked: check_browser f25.
+
 No section of the old PROGRESS.md was about this block alone, and none names its files; see [docs/HISTORY.md](../HISTORY.md).
 
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)

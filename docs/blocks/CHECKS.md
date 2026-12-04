@@ -4,6 +4,19 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+negotiate_checks.py: two more made-up mills (MU Fresh Weaves, MU Slip Fabrics) for the cold review's fixes, a check
+each (same-mill duplicates, no fallback to another mill's tracker row, sure and recent rivals, the rival index's order, own
+index needs every yarn's rate, the stamp, backfill, Clear refused on a failed keep, club same-order). calculator_browser.py
+waits for Right cost's tiles before counting them (a race).
+
+## Part F2.5, negotiate_checks.py and negotiate_browser.py (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+check_server.py's parts walkaway, meeting, quote_history and club (checks/negotiate_checks.py: made-up mills and codes,
+exact expected figures) and the assistant's tools; check_browser.py's section f25 (checks/negotiate_browser.py), dealt
+last (DEALT_LAST) like home_money.
+
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Part p2's checks for the review of 3394deb: a version older than the code gone back to (no read saves a version after), the same rates refused, quotes side by side on made-up rows (unsure not compared, unit and terms, basis labels), the band weighted as the gap, the Cost lines' budget, the template's columns; check_browser: the quote card's words, Home's polling stopping, the rates' words, Mill cost sheets' confirm box.

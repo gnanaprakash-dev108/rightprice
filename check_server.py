@@ -87,6 +87,11 @@ CHECK_TAGS = {
     "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard"],     # blends (3 Dec 2026)
     "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "home_money": ["BE-Dashboard", "FE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant"],     # part Home money: checks/home_money_checks.py
+    # part F2.5 (checks/negotiate_checks.py): the walk-away price, the meeting sheet per mill, quote history and re-quote, club orders
+    "walkaway": ["BE-NegoDesk", "FE-NegoDesk", "FE-Fabric-Page", "BE-Assistant"],
+    "meeting": ["BE-NegoDesk", "FE-NegoDesk", "FE-Suppliers", "BE-RightCost", "BE-Assistant"],
+    "quote_history": ["BE-NegoDesk", "DB-Calculator", "BE-Calculator", "FE-Fabric-Page", "FE-Calculator", "BE-Assistant"],
+    "club": ["BE-NegoDesk", "FE-NegoDesk", "FE-Purchases", "BE-Assistant"],
     "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-Fabric-Page", "FE-CreateCost",
            "FE-RightCost-List", "FE-Suppliers", "FE-Prices"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
     "smoke_gets": ["SMOKE", "BE-Server"],
@@ -108,6 +113,8 @@ CHECK_NEEDS = {
     "blends": ["stage2"],           # blends (3 Dec 2026): the made-up PV fabric of stage 2's purchases
     "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
     "home_money": ["stage2"],       # Home's money row, on the made-up purchases
+    # part F2.5: the purchases' metres (a club's fallback); the rate master as the parts before them leave it (the cost sheet applied), which EXPECT is on
+    "walkaway": ["stage2", "costsheets"], "meeting": ["stage2", "costsheets"], "quote_history": ["stage2", "costsheets"], "club": ["stage2", "costsheets"],
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -901,6 +908,19 @@ def main():
             import home_money_checks
             home_money_checks.run(c, check, server)
             lap = _lap("home_money_checks", lap)
+        f25 = __import__("checks.negotiate_checks").negotiate_checks        # part F2.5 (checks/negotiate_checks.py), one part each
+        if TAGS.unit("walkaway"):
+            f25.walkaway(c, sys.modules[__name__], check)
+            lap = _lap("negotiate_checks walkaway", lap)
+        if TAGS.unit("meeting"):
+            f25.meeting(c, sys.modules[__name__], check)
+            lap = _lap("negotiate_checks meeting", lap)
+        if TAGS.unit("quote_history"):
+            f25.quote_history(c, sys.modules[__name__], check)
+            lap = _lap("negotiate_checks quote_history", lap)
+        if TAGS.unit("club"):
+            f25.club(c, sys.modules[__name__], check)
+            lap = _lap("negotiate_checks club", lap)
         if TAGS.unit("p2"):     # part P2 (4 Dec 2026): cost lines, quotes side by side, the mills' bands, cost groups, the download, spec GSM, going back
             sys.path.insert(0, os.path.join(HERE, "checks"))
             import p2_checks
@@ -4777,6 +4797,9 @@ def assistant_checks():
                   "fabric_cost_lines": "GET /api/costs/lines", "fabric_quotes_side_by_side": "GET /api/costs/quotes",
                   "rate_versions": "GET /api/rates/versions", "go_back_to_rate_version": "POST /api/rates/restore"}
         PINNED.update({"blend_yarn_rates": "GET /api/blend-yarns", "set_blend_yarn_rate": "POST /api/blend-yarns", "upload_blend_yarn_prices": "POST /api/blend-yarns/upload"})
+        PINNED.update({"walkaway_prices": "GET /api/walkaway", "meeting_sheet_mills": "GET /api/meeting/mills", "meeting_sheet": "GET /api/meeting",       # part F2.5
+                       "meeting_agreed_prices": "POST /api/meeting/agreed", "quote_history_of": "GET /api/quotes/history", "quotes_to_requote": "GET /api/quotes/requote",
+                       "club_orders": "GET /api/club"})
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -5703,6 +5726,7 @@ def assistant_checks():
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
         __import__("checks.calculator_checks").calculator_checks.assistant(call=call, web=web, sql=sql, xlsx=xlsx, b64=b64, check=check, tag=tag, AI=AI)   # part F2
+        __import__("checks.negotiate_checks").negotiate_checks.assistant(call=call, web=web, check=check, tag=tag, AI=AI)      # part F2.5: meeting_agreed_prices
         sys.path.insert(0, os.path.join(HERE, "checks"))
         __import__("p2_checks").assistant(call=call, web=web, check=check, tag=tag)     # part P2: cost lines, quotes, going back to a rate version
         # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
@@ -5737,6 +5761,8 @@ def assistant_checks():
                 "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
                 "home_money_tiles": {"limit": 3}}
         READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
+        READ.update(walkaway_prices={}, meeting_sheet_mills={}, meeting_sheet={"mill": "Check Mills"}, quote_history_of={"code": "AI-3"},     # part F2.5
+                    quotes_to_requote={}, club_orders={})
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}

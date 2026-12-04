@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, a repeat is the same mill's only (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+The pack decided "the same order twice" on the code and quantity alone, so two mills quoting one code and quantity lost
+the older mill's quote from the pack's rows and totals. It now uses `mills.order_keys`, the rule Right cost uses: the mill
+is in the key. Checked: check_server meeting (two made-up mills' MU25A1 for 600 m, both in the pack).
+
 ## Negotiation pack (25 Nov, pull request 11)
 
 One printable page (A4 landscape, about 20 rows) for a whole mill sheet, one upload, or the rows

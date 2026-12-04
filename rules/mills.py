@@ -41,6 +41,20 @@ def mill_aliases(names):
     return out
 
 
+def order_keys(mill, code, metres, sheet=None):
+    """The keys that make two fabric-list quotes the same order typed twice (Right cost's duplicate_of and the negotiation
+    pack's, one rule): the same mill's same code and metres (a revised sheet sent again), or the same mill's sheet row with
+    every column the same but the fabric code. Never another mill's quote: an RFQ to two mills is two quotes (the cold review
+    of PR 63, 4 Dec 2026). `mill`: the mill's key (mill_key); `sheet`: the mill sheet's columns, when it came from one."""
+    import json
+    keys = []
+    if metres and code and code != "(no code)":
+        keys.append(("code", mill, code, metres))
+    if sheet is not None:
+        keys.append(("sheet", mill, json.dumps({k: v for k, v in sheet.items() if k != "Fab Code"}, sort_keys=True, default=str)))
+    return keys
+
+
 def _learn_mill_names(names):
     """Names cut short at 23 or 24 characters that are the start of exactly one other mill's name."""
     learned = mill_aliases(names)

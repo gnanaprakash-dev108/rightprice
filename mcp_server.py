@@ -94,6 +94,7 @@ MIRRORS = {}        # each tool and the screen's address it mirrors: its permiss
 # the addresses that need an action permission (do:...) and have no tool of their own here, and why. check_server.py
 # fails on any other such address without a tool, so a later stage's new action reaches the assistant too.
 NOT_MIRRORED = {
+    "GET /api/meeting/download": "a mill's meeting sheet as an Excel file, to download on the screen; meeting_sheet gives the same figures",
     "GET /api/calculator/clear/backups": "the backups of uploads cleared, for an admin to download on the screen; calculator_clear says the backup it kept",
     "GET /api/calculator/clear/backups/{backup_id}": "a backup (a .zip of CSV files) of the rows cleared, a file for an admin to download",
     "POST /api/save": "the earlier name of POST /api/list/add, which add_fabric_to_list mirrors",
@@ -1807,6 +1808,7 @@ __import__("foundation.parts", fromlist=["tools"]).tools(tool, ASSISTANT, "mcp_b
 from foundation import mcp_tools as _f0_tools  # noqa: E402
 _f0_tools.register(tool, ASSISTANT)
 import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.home_money")  # noqa: E402,E702  part Home money: home_money_tiles
+import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.negotiate_routes")  # noqa: E402,E702  part F2.5: walk-away, meeting sheet, quote history, club orders
 import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.fabric_detail")  # noqa: E402,E702  part P2: fabric_cost_lines, fabric_quotes_side_by_side
 import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.rate_versions")  # noqa: E402,E702  part P2: rate_versions, go_back_to_rate_version
 

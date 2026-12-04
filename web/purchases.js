@@ -395,7 +395,7 @@
       h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, `Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? (d.first === d.last ? ` · all bought on ${day(d.first)}` : ` · bought ${day(d.first)} to ${day(d.last)}`) : "")),
         h("h1", {}, d.code), h("div", { class: "gname" }, d.name)),
         h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()),
-          null)),
+          may("page:rightcost") ? h("a", { class: "btn line", href: "#club/" + encodeURIComponent(d.code) }, "Club orders") : null)),       // part F2.5: fabrics to order together
       d.asked ? h("p", { class: "note" }, `${d.asked.code} (${d.asked.name}) was merged into this group` + (d.asked.merged_at ? ` on ${day(d.asked.merged_at)}` : "") + (d.asked.merged_by ? ` by ${d.asked.merged_by}` : "") + `. Its code stays ${d.asked.code} and is never given to another group.`) : null,
       // codes costed with printing because their PLM pattern says print (decided on 30 Nov 2026), said under the heading, not
       // only in a hover (the cold review of 9aa559a)

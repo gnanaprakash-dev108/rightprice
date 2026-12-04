@@ -8,7 +8,8 @@ from what the rest of the app already holds, with no costing of its own:
   rates moved since and the brain is still working the row out again, the lines are on the rates now and say so.
 - quotes(key): every mill's latest quote for the same fabric code or Items group (the same construction), side by side, each
   on GP's terms (delivered, without GST: rules/calculator.py), with its gap to should-cost and the rupees on its order
-  (row 8). A quote the tool is unsure of is never the lowest; a not-reliable one has no figure but its price.
+  (row 8). Only a quote that counts for the walk-away (walkaway.rival_test: sure and recent) is the lowest or set against it;
+  any other says why not ("stale: ...", "unsure: ..."); a not-reliable one has no figure but its price.
 - cost_groups(): the Right cost list's optional cost-group columns (row 10), asked for only once one is shown, so the list
   itself stays as light as before.
 - workbook_sheets(rows): Right cost's Download Excel gets the sheets Cost lines and Rate card beside its own (row 11), worked
@@ -224,9 +225,13 @@ def quotes(key):
         if k not in latest or calculator.id_order(r) > calculator.id_order(latest[k]):
             latest[k] = r
     bs = calculator.basis()
+    from rules import walkaway
+    ctx = walkaway.rival_context()
     out = []
     for r in latest.values():
         nr = r.get("band") == NOT_RELIABLE
+        # which quotes count: the walk-away's rule (walkaway.rival_test: sure, costed, not 30% below its should-cost, recent)
+        test = walkaway.rival_test(r, *ctx)
         sure = (not nr) and r.get("gap") is not None and calculator.sure(r)
         out.append({"key": rightcost.key_of(r), "id": r.get("id"), "code": r.get("code"), "description": r.get("description"),
                     "mill": r.get("supplier") or "No mill named", "mill_key": r.get("mill"), "added": r.get("added"),
@@ -238,20 +243,19 @@ def quotes(key):
                     "should": None if nr else r.get("should"), "freight": None if nr else r.get("freight"),
                     "should_delivered": None if nr else r.get("should_delivered"),
                     "gap": None if nr else r.get("gap"), "gap_pct": None if nr else r.get("gap_pct"),
-                    "excess": None if nr else r.get("excess"), "band": r.get("band"), "sure": sure,
+                    "excess": None if nr else r.get("excess"), "band": r.get("band"), "sure": sure, "counts": test is None,
                     "trust": (r.get("trust") or {}).get("label"), "notes": list(r.get("calc_notes") or []),
-                    "unsure_why": None if sure else ("a blend costed on rates not confirmed yet" if rightcost.blend_unsure(r)
-                                                     else "; ".join(x for x in [(r.get("trust") or {}).get("label")] + list((r.get("trust") or {}).get("reasons") or []) if x) or None),
+                    "stale": bool(test) and test[0] == "stale", "unsure_why": None if test is None else f"{test[0]}: {test[1]}",
                     "not_reliable": r.get("worked_out_again") if nr else None})
-    firm = sorted([q for q in out if q["sure"] and q["price"] is not None], key=lambda q: (q["price"], q["mill"]))
+    firm = sorted([q for q in out if q["counts"] and q["price"] is not None], key=lambda q: (q["price"], q["mill"]))
     rest = sorted([q for q in out if q not in firm], key=lambda q: (q["price"] is None, q["price"] or 0, q["mill"]))
     ordered = firm + rest
     low = firm[0] if firm else None
     for q in ordered:
         q["lowest"] = q is low
-        # only a quote the tool is sure of is set against the lowest (which is one too); an unsure one says why it is not
-        q["above_lowest"] = round(q["price"] - low["price"], 2) if low and q["sure"] and q is not low and q["price"] is not None else None
-        q["not_compared"] = None if q["sure"] or not low else not_compared(q)
+        # only a quote that counts is set against the lowest (which is one too); any other says why not (stale, or unsure)
+        q["above_lowest"] = round(q["price"] - low["price"], 2) if low and q["counts"] and q is not low and q["price"] is not None else None
+        q["not_compared"] = None if q["counts"] else not_compared(q)
         q["price_label"] = PRICE_LABEL.get(q["basis"], PRICE_LABEL[calculator.BASIS_EXMILL])
     used = {q["basis"] for q in ordered} or {bs["key"]}
     return {"key": key, "code": code, "items_group": grp, "quotes": ordered, "mills": len({q["mill_key"] or q["mill"] for q in ordered}),
@@ -259,8 +263,9 @@ def quotes(key):
             "basis": bs["key"] if len(used) != 1 else next(iter(used)),
             "how": ("Each mill's latest quote for this fabric code, and for the other codes of its Items group (the same construction in "
                     f"another colour), each put on the same terms as the should-cost: {' or '.join(PRICE_HOW[b] for b in sorted(used) if b in PRICE_HOW) or PRICE_HOW[calculator.BASIS_EXMILL]}. "
-                    "The lowest is the lowest the tool is sure of, and only quotes it is sure of are set against it; a quote it is "
-                    "unsure of is listed after them, never called lowest.")}
+                    "The lowest is the lowest of the quotes that count, as for the walk-away: sure, costed, not more than 30% below "
+                    "its own should-cost, and recent (not older than the re-quote days nor flagged to re-quote). Only those are set "
+                    "against it; any other is listed after them with why, never called lowest.")}
 
 
 # the quote's figure on the terms it was set against should-cost, by the price basis used (rules/calculator.py, Settings)
@@ -296,15 +301,11 @@ def _rs(w):
 
 
 def not_compared(q):
-    """Why an unsure quote is not set against the lowest, in words."""
+    """Why a quote is not set against the lowest, in words: the walk-away's reason (walkaway.rival_test), "stale: ..." or
+    "unsure: ..."."""
     if q.get("not_reliable"):
-        return "Not set against the lowest: " + str(q["not_reliable"])
-    if q.get("price") is None:
-        return "Not set against the lowest: no price"
-    if q.get("gap") is None:
-        return "Not set against the lowest: its should-cost is not worked out yet"
-    why = q.get("unsure_why") or "the tool is unsure of its should-cost"
-    return f"Not set against the lowest: {why[0].lower() + why[1:]}"
+        return "Not compared: unsure: " + str(q["not_reliable"])
+    return "Not compared: " + (q.get("unsure_why") or "unsure: the tool is unsure of its should-cost")
 
 
 # ------------------------------------------------------------------ the list's cost-group columns (row 10)
@@ -425,7 +426,8 @@ def tools(tool, assistant):
         """Every mill's latest quote for this fabric code and the other codes of its Items group (the same construction),
         side by side, each on the same terms as the should-cost (a metre, delivered with freight, without GST): the quote as
         written and its terms, the quote on those terms, should-cost plus freight, the gap and the rupees on its order, the
-        verdict, and which is the lowest the tool is sure of (an unsure quote is never called lowest). key as in
+        verdict, and which is the lowest of the quotes that count, as for the walk-away (sure, costed, recent: a stale or
+        unsure quote is never called lowest, and says why in not_compared). key as in
         fabric_cost_lines. Read only."""
         return quotes(key)
 

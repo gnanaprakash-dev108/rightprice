@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+Clear keeps the quote history of the quotes it removes in its own transaction (`quote_history.keep_in`): a keep that
+fails refuses the Clear and nothing is removed. `calculator_routes.at_start` keeps the quotes from before quote history once
+(`quote_history.backfill`, idempotent). Checked: check_server quote_history.
+
+## Part F2.5, the re-quote settings (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+Two settings (Right cost > Uploads > Settings, and the assistant's change_calculator_settings): calc_requote_days (90; a
+whole number of days, 1 to 3,650) and calc_requote_band_pct (3%; 0.5 to 25), read by `rules/quote_history.py`. The desk's
+sync keeps each new quote in quote_history. Checked: check_server quote_history.
+
 ## Part F2, GP's additions: mill price sheets, the price basis, templates (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f2)
 
 GP sent a mill's price sheet (41 columns, the Arvind layout) and approved the spec. A mill's own sheet: its sums checked

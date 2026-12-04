@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, mills.order_keys (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+`rules/mills.py` `order_keys(mill, code, metres, sheet)`: the keys that make two quotes the same order typed twice, the
+mill always in them; Right cost's duplicate_of and the negotiation pack both use it. Checked: check_server meeting.
+
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 A mill's band is worked out over exactly the rows its gap is over and weighted as the gap is (the rupees of should-cost + freight on the metres; it was metres alone, over the rows with a range only). While any of those rows has no range yet, there is no band and `band_note` says it is still being worked out, so `against` cannot flip as the brain goes on. Checked: check_server part p2 (gap 7.5%, band −2.5 to 15 worked by hand; every mill against Right cost's own rows).

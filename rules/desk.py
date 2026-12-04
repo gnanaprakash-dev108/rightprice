@@ -119,6 +119,8 @@ def sync(who=""):
     _busy.on = True
     try:
         with _sync_lock:
+            from rules import quote_history         # part F2.5: every quote kept once, as it came in (after Clear too)
+            quote_history.keep(_calc_rows(), who)
             live = _live()
             if not live:
                 return 0
