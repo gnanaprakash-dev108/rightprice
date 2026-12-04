@@ -13,11 +13,15 @@ answers are in [docs/QUESTIONS_FOR_GP.md](docs/QUESTIONS_FOR_GP.md).
 The Azure web app `rightprice` (B1, India South Central), deployed from `main` by `.github/workflows/main_rightprice.yml`
 on every merge, on Azure PostgreSQL 16 (the only store). Live on 4 Dec 2026: deep health OK, 23 migrations applied, 128
 assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full re-cost about 47 s), Application Insights on.
-- **Sign-in (GP, 4 Dec 2026):** App Service Authentication (Microsoft), require sign-in, 302 to the login page; the app
-  registration takes any organisational directory and personal Microsoft accounts (issuer `.../common/v2.0`, tenant
-  requirement "default restrictions based on issuer"). No Azure invite is needed: a person signs in with any Microsoft
-  account and is let in only once an admin adds the address on Users and roles. `RIGHTPRICE_ADMINS` is set (GP), so
-  **permissions are on**. Do not turn sign-in off: with `RIGHTPRICE_ADMINS` set nobody gets in.
+- **Sign-in (GP, 4 Dec 2026):** App Service Authentication (Microsoft), require sign-in, 302 to the login page;
+  `RIGHTPRICE_ADMINS` is set (GP), so **permissions are on**: only addresses an admin adds on Users and roles get in.
+  Two setups were tried on 4 Dec; check which one is in place (web app > Authentication > the Microsoft provider):
+  A. **Invites** (recommended for work e-mails): Issuer URL `https://login.microsoftonline.com/<GP's tenant id>/v2.0`,
+  tenant requirement "issuer tenant only"; each person is invited as a guest in GP's Entra directory (work e-mail or Gmail)
+  and added on Users and roles. B. **Any Microsoft account**: Issuer URL `.../common/v2.0`, tenant requirement "default
+  restrictions based on issuer"; personal Microsoft accounts sign in without an invite, but a work e-mail from Aditya Birla
+  is stopped by that company's admin-consent rule until its IT approves the app (admin consent link with the app's client
+  id). An invite does not help under B. Do not turn sign-in off: with `RIGHTPRICE_ADMINS` set nobody gets in.
 - **Screens** (one shell; [FE-Shell](docs/blocks/FE-Shell.md)): Home (money row, Negotiate first, mills against their
   band), Right cost (the Calculator: Upload quotes, tiles, Mills, What-if, Uploads; a fabric's page with its brief, cost
   lines, every mill's quote side by side, counter ladder, tracker, quote history), the Negotiation desk, Meeting sheets per

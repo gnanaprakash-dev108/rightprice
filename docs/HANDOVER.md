@@ -23,8 +23,9 @@ Written 4 December 2026, 06:30 UTC, at the end of a long session (`main` at 3d8c
 Merged PRs 57 to 63 on 3-4 Dec 2026: F0, pins, Blends, Home money, F2, P2, F2.5. PROGRESS.md has the details. No branch
 holds unmerged work. Live is checked: deep health OK, 23 migrations, 128 tools, no new errors.
 
-Sign-in changed on 4 Dec (PROGRESS.md, "Sign-in"): any Microsoft account can sign in, and only addresses on Users and
-roles get in. GP has checked that he can sign in.
+Sign-in on 4 Dec (PROGRESS.md, "Sign-in"): permissions are on and GP can sign in. GP was choosing between guest
+invites (setup A, so colleagues can use their Aditya Birla work e-mails) and any-Microsoft-account (setup B, where those
+work e-mails need their IT's admin consent). Ask GP which is in place before advising on sign-in.
 
 ## Next work, in GP's order (ask him to confirm)
 
