@@ -39,12 +39,11 @@ def _file(d):
 
 
 def at_start():
-    """The fabric list's rows from before F2 given their uploads, and the tracker's entries copied to the desk (once each)."""
-    try:
-        calculator.migrate()
-        desk.migrate_tracker()
-    except Exception as e:          # a page asks again (calculator.placing): never stops the start
-        print(f"RightPrice: the Calculator's first placing waits for the first page ({type(e).__name__})", file=sys.stderr)
+    """The fabric list's rows from before F2 given their uploads, and the tracker's entries copied to the desk (once each).
+    A start-up placing that fails never stops the start: it is in the error log, and tried again on the next upload kept or
+    the brain's next run (calculator.start_placing; GETs never place anything)."""
+    if not calculator.start_placing():
+        print("RightPrice: the Calculator's first placing failed (in the error log): tried again on the next upload or brain run", file=sys.stderr)
 
 
 async def _sheet(file):

@@ -303,6 +303,11 @@ def _run(reason):
     note = _Progress(st, run_id)
     _job["run"] = run_id
     try:
+        from rules import calculator as _calc
+        _calc.start_placing("brain run")            # part F2: a start-up placing that failed, tried again (never stops the run)
+    except Exception:
+        pass
+    try:
         return _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot)
     except Exception as e:
         with st.tx(write=dpc.STATUS) as c:

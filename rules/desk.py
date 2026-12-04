@@ -27,6 +27,7 @@ STEPS = ["Sourcing leads", "Negotiate", "Confirm"]
 STATUSES = ["Open", "Negotiation completed"]
 AGREED = "Agreed"
 NOT_RELIABLE = "Not reliable (data conflict)"
+BLEND_WORDS = "blend: fibre rates not confirmed yet, no should-cost shown"      # main's Blends: its own words, never "data conflict"
 SIGN_OFF = "Regards,\nGnanaprakash M"
 REMARKS_MAX = 2000
 AGREE_ROLES_OFF = ("Turn on user roles to mark a row Agreed: until then anyone could. Nothing was changed. (The owner can ask "
@@ -62,26 +63,33 @@ def _calc_rows():
 
 def _code_fact(r):
     from rules import rightcost
-    nr = r.get("band") == NOT_RELIABLE or rightcost.blend_unsure(r)       # a blend on rates not confirmed yet: in no sum (main's Blends)
+    bu = rightcost.blend_unsure(r)              # a blend on rates not confirmed yet: in no sum (main's Blends), in its own words
+    nr = r.get("band") == NOT_RELIABLE or bu
     return {"key": f"Fabric list|{r['id']}", "code": r.get("code"), "quote": r.get("price"),
             "should_delivered": None if nr or r.get("should") is None else round(r["should"] + (r.get("freight") or 0.0), 2),
             "freight": None if nr else r.get("freight"), "freight_set": bool(r.get("freight_set")), "gap": None if nr else r.get("gap"),
-            "metres": r.get("metres"), "excess": None if nr else r.get("excess"), "not_reliable": nr,
+            "metres": r.get("metres"), "excess": None if nr else r.get("excess"), "not_reliable": nr and not bu, "blend_unsure": bu,
             "trust": (r.get("trust") or {}).get("level"), "band": r.get("band"), "info": r.get("sheet_info") or "",
             "c2fo": r.get("c2fo")}
+
+
+def _left_out(c):
+    """A code with no figure in any sum: its should-cost not reliable (data conflict) or a blend on rates not confirmed yet."""
+    return bool(c.get("not_reliable") or c.get("blend_unsure"))
 
 
 def _sum_facts(codes, mill):
     """A group and mill's figures from its codes: the quotes and should-costs weighed by metres (by row where none has metres);
     a not-reliable code adds nothing but its name."""
-    good = [c for c in codes if not c["not_reliable"] and c["quote"] is not None and c["should_delivered"] is not None]
+    good = [c for c in codes if not _left_out(c) and c["quote"] is not None and c["should_delivered"] is not None]
     w = lambda c: c["metres"] or 0
     total = sum(w(c) for c in good)
     avg = (lambda k: round(sum(c[k] * w(c) for c in good) / total, 2)) if total else (lambda k: round(sum(c[k] for c in good) / len(good), 2) if good else None)
     q, s = avg("quote"), avg("should_delivered")
     return {"mill": mill, "codes": codes, "quote": q, "should_delivered": s, "gap": None if q is None or s is None else round(q - s, 2),
             "metres": round(sum(c["metres"] or 0 for c in codes)) or None, "stake": round(sum(c["excess"] for c in good if c["excess"])) if good else None,
-            "not_reliable": [c["code"] for c in codes if c["not_reliable"]], "freight_not_set": [c["code"] for c in good if not c["freight_set"]],
+            "not_reliable": [c["code"] for c in codes if c["not_reliable"]],
+            "blend_unsure": [c["code"] for c in codes if c.get("blend_unsure")], "freight_not_set": [c["code"] for c in good if not c["freight_set"]],
             "unsure": [c["code"] for c in good if c["trust"] == "unsure"], "seen_at": _now()}
 
 
@@ -131,7 +139,7 @@ def sync(who=""):
                     note = sheet_remarks(f)
                     if note and not d["remarks"] and d["id"] not in touched:
                         # GP: the mill sheet's status and comments go into the remarks (a row nobody has written remarks on)
-                        c.run("UPDATE nego_desk SET remarks = %s WHERE id = %s", (note, d["id"]))
+                        dc.set_desk(c, d["id"], {"remarks": note}, "Calculator", at)       # who and when: a 409 names the Calculator
                         dc.add_desk_change(c, d["id"], "remarks", "", note, "the Calculator (from the mill's sheet)", at)
             return made
     finally:
@@ -201,7 +209,7 @@ def view():
                     "created_at": d["created_at"], "changes": count.get(d["id"], 0), "live": now, "stamp": stamp(d),
                     "codes": f.get("codes") or [], "codes_text": ", ".join(str(c["code"]) for c in f.get("codes") or []),
                     "quote": f.get("quote"), "should_delivered": f.get("should_delivered"), "gap": f.get("gap"), "metres": f.get("metres"),
-                    "stake": f.get("stake"), "not_reliable": f.get("not_reliable") or [], "freight_not_set": f.get("freight_not_set") or [],
+                    "stake": f.get("stake"), "not_reliable": f.get("not_reliable") or [], "blend_unsure": f.get("blend_unsure") or [], "freight_not_set": f.get("freight_not_set") or [],
                     "unsure": f.get("unsure") or [], "seen_at": f.get("seen_at")})
     out.sort(key=lambda x: (x["status"] == AGREED, -(x["stake"] or 0), x["items_group"], x["mill"]))
     return {"rows": out, "steps": STEPS, "statuses": STATUSES + [AGREED],
@@ -367,9 +375,11 @@ def draft(payload):
         d = _row(c, p.get("id"))
     f = _live().get((d["items_group"], d["mill_key"])) or d["facts"] or {}
     codes = f.get("codes") or []
-    good = [x for x in codes if not x.get("not_reliable") and x.get("quote") is not None and x.get("should_delivered") is not None]
-    left_out = [x["code"] for x in codes if x.get("not_reliable")]
-    no_figure = [x["code"] for x in codes if not x.get("not_reliable") and x not in good]
+    good = [x for x in codes if not _left_out(x) and x.get("quote") is not None and x.get("should_delivered") is not None]
+    conflict = [x["code"] for x in codes if x.get("not_reliable")]
+    blend = [x["code"] for x in codes if x.get("blend_unsure") and not x.get("not_reliable")]
+    left_out = conflict + blend
+    no_figure = [x["code"] for x in codes if not _left_out(x) and x not in good]
     name = _first_name(p.get("to"))
     hello = f"Hi {name}," if name else ("Dear sir," if p.get("formal") else "Dear team,")
     above = [x for x in good if (x.get("gap") or 0) > 0.005]
@@ -409,9 +419,11 @@ def draft(payload):
                   f"Rs {common._inr(min(x['gap'] for x in above))} to Rs {common._inr(max(x['gap'] for x in above))}/m. Details on mail. " + ask_wa)
     else:
         wa = f"{hello} {ask_wa}"
+    why_out = ([", ".join(conflict) + " (its should-cost is not reliable: the data conflicts)"] if conflict else []) \
+        + ([", ".join(blend) + " (" + BLEND_WORDS + ")"] if blend else [])
     return {"id": d["id"], "subject": subject, "email": body, "whatsapp": wa, "table": table, "left_out": left_out, "no_figure": no_figure,
             "stake": round(stake) if stake else None, "stake_words": lakh(stake) if stake else None,
-            "note": ("Not in the message: " + ", ".join(left_out) + " (its should-cost is not reliable: the data conflicts)") if left_out else None}
+            "note": ("Not in the message: " + "; ".join(why_out)) if why_out else None}
 
 
 # ------------------------------------------------------------------ Plan purchases

@@ -9,6 +9,7 @@ costed here by RightPrice's own engine (engine.compute, k = 0.59 / 1000) and eve
 to the paisa. Where RightPrice's cost lines differ (live rows: the construction's own shrinkage and wastage, its own lines),
 the formula is matched instead (property checks over every row)."""
 import io
+import os
 
 # iFactory's sample (data/seed.json: rates, fabrics, quotes), as engine inputs
 IF_YARN = {20: 290.0, 40: 340.0, 50: 395.0, 60: 450.0}
@@ -60,7 +61,11 @@ def if_costed(r, m=None, table=None):
     """whatif.costed for if_row's rows: iFactory's inputs through RightPrice's engine (with the inputs kept, as masters.cost)."""
     import engine
     ch = r["cost_choices"]
-    inp = if_inputs(ch["if"], **ch["kw"])
+    kw = dict(ch["kw"])
+    rate0 = kw.pop("rate0", False)
+    inp = if_inputs(ch["if"], **kw)
+    if rate0:
+        inp["warp_rate"] = 0.0
     return ch, dict(engine.compute(inp), inputs=inp)
 
 
@@ -123,9 +128,46 @@ def production(check):
         # the red line: each code once (its latest quote), the sure and the unsure apart
         dup = [if_row("S-01", rid="1"), if_row("S-01", rid="2"), dict(if_row("S-02", firm=False)), dict(if_row("S-03"), id="9", duplicate_of="x")]
         cl = wi.compute({"yarn_pct": 5, "claim_pct": 8}, dup, today, m={"_": 1})["claim"]
-        check(f"{k} the red line counts each fabric code once (its latest quote; a row repeating another left out), and gives the rupees the "
-              "tool is sure of apart from the unsure", cl["fabrics"] == 2 and cl["fabrics_over_firm"] == 1 and cl["fabrics_over_unsure"] == 1
-              and abs(cl["total"] - cl["total_firm"] - cl["total_unsure"]) <= 1 and "where the tool is sure" in cl["line"] and "latest quote" in cl["line"], str(cl))
+        from rules import desk as _desk
+        check(f"{k} the red line counts each fabric code once (its latest quote; a row repeating another left out); its headline is the "
+              "rupees the tool is sure of, the unsure beside it, never the two added in one figure", cl["fabrics"] == 2 and cl["fabrics_over_firm"] == 1
+              and cl["fabrics_over_unsure"] == 1 and "total" not in cl and cl["line"].startswith(f"The mill's 8% asks {_desk.lakh(cl['total_firm'])} ")
+              and f"beside it, {_desk.lakh(cl['total_unsure'])}" in cl["line"] and "not added in" in cl["line"] and "latest quote" in cl["line"]
+              and _desk.lakh(cl["total_firm"] + cl["total_unsure"]) not in cl["line"], str(cl))
+        # PR 61's third review: every typed What-if number is a real number (NaN, infinity refused, in plain words); a price above zero
+        typed = [({"yarn_prices": {IF_KEY[40]: "nan"}}, "above zero"), ({"yarn_prices": {IF_KEY[40]: "inf"}}, "above zero"),
+                 ({"yarn_prices": {IF_KEY[40]: "-5"}}, "above zero"), ({"yarn_pct": "nan"}, "not a number"), ({"yarn_rs_kg": "inf"}, "not a number"),
+                 ({"conv_pct": "-inf"}, "not a number"), ({"claim_pct": "nan"}, "not a number")]
+        said = []
+        for body, words in typed:
+            try:
+                wi.compute(body, rows[:1], today, m={"_": 1})
+                said.append((body, None))
+            except common.Refused as e:
+                said.append((body, str(e)) if words not in str(e) else None)
+        said = [x for x in said if x]
+        check(f"{k} a yarn price, a Rs a kilo move or a % typed as NaN or infinity (or a price of zero or below) is refused in plain words, "
+              "never costed as a rate of nothing", not said, str(said))
+        cl_bad = []
+        for b_, n_ in (("nan", 103), (100, "inf"), (1e308, 103), (-100, 103), (100, 0)):
+            try:
+                cl_bad.append(((b_, n_), wi.clause({"index": {"base_index": b_, "index_now": n_, "band_pct": 3}}, wrow)))
+            except common.Refused as e:
+                if "above zero" not in str(e) and "100 times" not in str(e):
+                    cl_bad.append(((b_, n_), str(e)))
+        check(f"{k} the clause's typed base index and index now are real numbers above zero (NaN, infinity, a negative or zero refused, in "
+              "plain words); a base 100 times off the index now is refused as a slip", not cl_bad, str(cl_bad)[:300])
+        # a yarn with no rate today: + Rs 20 a kilo moves it by Rs 20 all the same; one with no rate at all is listed "not moved: no rate"
+        lone = {"if": "S-01", "kw": {}, "Warp yarn": "IF 40s no rate", "Weft yarn": IF_KEY[40]}
+        nr = [dict(if_row("S-01"), cost_choices=lone, choices=lone)]
+        g20 = wi.compute({"yarn_rs_kg": 20}, nr, today, m={"_": 1})
+        zero = {"if": "S-01", "kw": {"rate0": True}, "Warp yarn": "IF 40s no rate", "Weft yarn": IF_KEY[40]}
+        nz = [dict(if_row("S-01"), cost_choices=zero, choices=zero)]
+        g5 = wi.compute({"yarn_pct": 5}, nz, today, m={"_": 1})
+        check(f"{k} a yarn with no rate today still moves by + Rs 20 a kilo (the same rupees on every count); one with no rate anywhere is "
+              "named in the answer, \"not moved: no rate\", never moved by nothing in silence",
+              abs(g20["rows"][0]["change"] - 4.14) < 0.006 and not g20["not_moved"]
+              and g5["not_moved"] == [{"yarn": "IF 40s no rate", "codes": ["S-01"], "why": "not moved: no rate"}], str((g20["rows"][0]["change"], g20["not_moved"], g5["not_moved"])))
         neg = [dict(if_row("S-01"), cost_choices=dict(if_row("S-01")["cost_choices"]))]
         cheap = {"if": "S-01", "kw": {"rs_kg": -280}, "Warp yarn": IF_KEY[40], "Weft yarn": IF_KEY[40]}
         neg[0]["cost_choices"] = cheap
@@ -155,12 +197,18 @@ def blends_and_order(check):
     bm = calculator.by_mill([cot, bl])[0]
     f_bl, f_cot = desk._code_fact(bl), desk._code_fact(cot)
     s = desk._sum_facts([f_cot, f_bl], "Made-up Mills")
+    conflict = dict(base, id=3, code="MUNR1", band=desk.NOT_RELIABLE)
+    s3 = desk._sum_facts([f_cot, f_bl, desk._code_fact(conflict)], "Made-up Mills")
+    view_js = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "pages", "rightcost-desk.js"), encoding="utf8").read()
+    check(f"{k} a blend on rates not confirmed yet is named on the desk and in the draft's note in its own words (\"{desk.BLEND_WORDS}\"), "
+          "never as a data conflict; a data conflict keeps its words", s3["blend_unsure"] == ["MUBL1"] and s3["not_reliable"] == ["MUNR1"]
+          and s3["stake"] == 20000 and "Blend: fibre rates not confirmed yet, no should-cost shown" in view_js, str(s3))
     check(f"{k} a blend on rates not confirmed yet (rightcost.blend_unsure) counts in no sure rupees, no average gap and no desk figure "
-          "(named, as a not-reliable code), while a cotton row of the same figures does", rightcost.blend_unsure(bl)
+          "(named in its own words), while a cotton row of the same figures does", rightcost.blend_unsure(bl)
           and not rightcost.blend_unsure(cot) and not calculator.sure(bl) and calculator.sure(cot) and kp["stake_firm"] == 20000
           and kp["stake_unsure"] == 20000 and kp["above_firm"] == 1 and kp["avg_gap_pct"] == 20.0 and bm["stake_firm"] == 20000
-          and bm["stake_unsure"] == 20000 and f_bl["not_reliable"] and f_bl["excess"] is None and s["stake"] == 20000
-          and s["not_reliable"] == ["MUBL1"], str((kp, bm["stake_firm"], bm["stake_unsure"], s["stake"], s["not_reliable"])))
+          and bm["stake_unsure"] == 20000 and f_bl["blend_unsure"] and not f_bl["not_reliable"] and f_bl["excess"] is None and s["stake"] == 20000
+          and s["blend_unsure"] == ["MUBL1"] and s["not_reliable"] == [], str((kp, bm["stake_firm"], bm["stake_unsure"], s)))
     a, b = dict(base, id=9, price=130.0), dict(base, id=10, price=125.0)
     got = calculator._latest([b, a], lambda r: (r.get("code"),))
     check(f"{k} each code's latest quote is the row added last by its id as a number (id 10 after id 9, not as text)",
@@ -180,6 +228,22 @@ def mill_card(check):
     check(f"{k} 130 x 80 written with a Rs 4.00 PPI upcharge (4 picks) is flagged (the card's Rs 0.90 a pick up to 90 picks), its own gap Rs 0.40; "
           "at Rs 3.60 nothing is flagged; above 90 picks Rs 1.00 a pick is the one rate", any("PPI Upch" in x and "0.90" in x for x in off) and gap == 0.40
           and not mill_sheet.check_sums(ok) and not [x for x in mill_sheet.check_sums(hi) if "PPI Upch" in x], f"{off} {gap}")
+    # PR 61's third review: a row above 90 picks is compared with the card's rate above 90 picks, never skipped in silence
+    from checks.fixtures import made_up as mu
+    from rules import calculator
+    sheet = lambda rows: [{"n": i, "mill": x, "sel": {}} for i, x in enumerate(rows)]
+    low = [mu._ms_row("MUPK001", "40", 124, 86, 120, 84, 150.0), mu._ms_row("MUPK002", "40", 128, 88, 120, 84, 150.0)]
+    big = mu._ms_row("MUPK009", "40", 124, 100, 120, 84, 150.0, per_pick=9.0)          # + Rs 9 a pick on 16 picks above the standard
+    alone = sheet(low + [big])
+    calculator.rate_card_check(alone, None, mill="")
+    peer = sheet(low + [big, mu._ms_row("MUPK010", "40", 124, 96, 120, 84, 150.0)])     # another row above 90 picks, at the card's Rs 1.00
+    pc = calculator.rate_card_check(peer, None, mill="")
+    m_alone, m_peer = alone[2]["card_msgs"], peer[2]["card_msgs"]
+    check(f"{k} a 100-pick row priced at Rs 9.00 a pick is compared with the card's rate above 90 picks (Rs 1.00 on the sheet's other row "
+          "above 90 picks: flagged); with no other row above 90 picks the row says there is no rate to compare it with; the card's words "
+          "give the rate above 90 picks", any("Rs 9.00 a pick above 90 picks vs Rs 1.00" in x for x in m_peer)
+          and any("no rate above 90 picks" in x for x in m_alone)
+          and "above 90 picks" in pc["words"] and not alone[0]["card_msgs"], str((m_alone, m_peer, pc["words"])))
 
 
 def parity(check):
@@ -343,7 +407,7 @@ def server(cs, c, check):
     line_ok = claim["claim"]["fabrics_over"] == 0 or "more than the yarn change justifies" in claim["claim"]["line"]
     check(f"{k} + Rs 20 a kilo on every count moves every row; step 2: the claim, its extra a metre and on the order, the red line adding the "
           "positive extras only", all(r["change"] > 0 for r in rs["rows"]) and bool(cr) and all(abs(r["claim"] - round(r["quote"] * 0.08, 2)) < 0.011
-          and abs(r["extra"] - round(r["claim"] - r["justified"], 2)) < 0.011 for r in cr) and abs(claim["claim"]["total"] - tot) <= len(cr) and line_ok,
+          and abs(r["extra"] - round(r["claim"] - r["justified"], 2)) < 0.011 for r in cr) and abs(claim["claim"]["total_firm"] + claim["claim"]["total_unsure"] - tot) <= len(cr) and "total" not in claim["claim"] and line_ok,
           str(claim.get("claim")))
     csv = c.post("/api/calculator/download", json={"kind": "whatif", "yarn_pct": 5, "claim_pct": 8, "format": "csv"})
     xl = pd.read_excel(io.BytesIO(c.post("/api/calculator/download", json={"kind": "whatif", "yarn_pct": 5, "claim_pct": 8}).content))
@@ -446,10 +510,10 @@ def security(cs, c, check):
     import csv
     wrow = list(csv.reader(io.StringIO(wcsv)))[1]          # the CSV doubles the quotes inside a cell: read it back as a CSV
     plan_x = cc._download_cells(calculator.excel_bytes({"Sheet1": __import__("pandas").DataFrame([{"Mill": "@cmd", "Rs": 1.0}])}))
-    check(f"{k} a text written like a formula (=HYPERLINK(...), +, -, @) comes out of every F2 download as text: the range, the workbook, the "
-          "what-if CSV, Plan purchases (no cell Excel would run; numbers as numbers)",
-          all(("'" + evil) in got[x]["values"] and not got[x]["formulas"] for x in got) and wrow[:2] == ["'" + evil, "'+SUM(1)"]
-          and ",-5" in wcsv and "'@cmd" in plan_x["values"] and not plan_x["formulas"], str({x: (got[x]["formulas"][:2], [v for v in got[x]["values"] if "HYPERLINK" in v][:2]) for x in got})[:400] + str((wrow, plan_x))[:300])
+    check(f"{k} a text written like a formula (=HYPERLINK(...), +, -, @) comes out of every F2 download as text: the range, the workbook and "
+          "Plan purchases as a text cell, as typed (no ' shown); the what-if CSV with a ' in front (no cell Excel would run; numbers as numbers)",
+          all(evil in got[x]["values"] and ("'" + evil) not in got[x]["values"] and not got[x]["formulas"] for x in got)
+          and wrow[:2] == ["'" + evil, "'+SUM(1)"] and ",-5" in wcsv and "@cmd" in plan_x["values"] and not plan_x["formulas"], str({x: (got[x]["formulas"][:2], [v for v in got[x]["values"] if "HYPERLINK" in v][:2]) for x in got})[:400] + str((wrow, plan_x))[:300])
     # a file name with quotes, a return and Tamil letters: kept clean, and given back with a header that never breaks
     with __import__("store").get().tx() as cur:
         fn = cur.one("SELECT filename FROM calc_upload WHERE id = %s", (up.get("upload_id"),))[0]
@@ -508,6 +572,43 @@ def security(cs, c, check):
         n1 = cur.one("SELECT COUNT(*) FROM nego_desk_change")[0]
     check(f"{k} the pages' GETs (the desk, the Calculator, Plan purchases, Mills, Right cost) write nothing", n0 == n1
           and before == {kind: st.version(kind) for kind in ("list", "desk")}, f"{n0} {n1} {before}")
+    # the book read: let go after an upload is kept; kept a minute at most, under a lock, and only a small one
+    calculator.open_book(book)
+    held_once = calculator._book_memo["sha"] is not None
+    calculator.forget_book()
+    old = calculator._book_memo.copy()
+    calculator.open_book(book)
+    calculator._book_memo["at"] -= calculator.BOOK_MEMO_SECONDS + 1
+    stale_sha = calculator._book_memo["sha"]
+    calculator.open_book(book)            # past a minute: read again (the memo was let go first)
+    check(f"{k} a quote sheet is read once and kept a minute at most (under a lock; a book over {calculator.BOOK_MEMO_MB} MB is never kept); "
+          "an upload kept lets it go", held_once and old["book"] is None and stale_sha is not None and calculator._book_memo["at"] > 0
+          and isinstance(calculator._book_lock, type(__import__("threading").Lock())), str(old)[:200])
+    calculator.forget_book()
+    # a start-up placing that fails is in the error log and tried again on the next upload or brain run
+    from foundation import errors as f0_errors
+    keep_m = calculator.migrate
+    calculator._placing["pending"] = True
+    calculator.migrate = lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("made up for the check: the placing failed"))
+    try:
+        first = calculator.start_placing("check")
+    finally:
+        calculator.migrate = keep_m
+    logged = [r for r in f0_errors.recent(limit=20)["rows"] if "placing failed" in (r.get("message") or "")]
+    again = calculator.start_placing("upload")
+    import inspect
+    from rules import brain, calculator_routes
+    check(f"{k} a start-up placing that fails never stops anything: it is in the error log, and tried again (the next upload, the brain's next run) "
+          "until it works", first is False and bool(logged) and again is True and calculator._placing["pending"] is False
+          and "start_placing" in inspect.getsource(brain._run) and "start_placing" in inspect.getsource(calculator_routes.at_start)
+          and "start_placing" in inspect.getsource(calculator.accept), str(logged[:1])[:300])
+    # a Clear's backup keeps the raw values (no ' in front: it is a backup, not a download to open)
+    cl = calculator.clear({"upload_id": up.get("upload_id")}, who="gp@example.com")
+    bk = calculator.clear_backup_file(cl["backup"]["id"])
+    with zipfile.ZipFile(io.BytesIO(bk.data)) as zf:
+        raw = "".join(zf.read(n).decode("utf-8-sig") for n in zf.namelist() if n.endswith(".csv"))
+    check(f"{k} a Clear's backup keeps every value as it was (a text starting with = has no ' put in front)",
+          "=HYPERLINK(" in raw and "'=HYPERLINK(" not in raw, raw[:300])
 
 
 def quote_terms(cs, c, check):

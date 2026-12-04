@@ -235,7 +235,7 @@ def first(c, check):
     texts_ = _download_cells(c.post("/api/calculator/download", json={"kind": "desk"}).content)
     check(f"{k} a desk change sent with the stamp the page showed is kept; one sent with an older stamp is refused (409), saying who changed "
           "the row since; a remark written like a formula (=HYPERLINK(...)) comes out of the desk's Excel as text, never a formula",
-          mine.status_code == 200 and stale.status_code == 409 and "since you opened it" in stale.text and ("'" + evil) in texts_["values"]
+          mine.status_code == 200 and stale.status_code == 409 and "since you opened it" in stale.text and evil in texts_["values"] and ("'" + evil) not in texts_["values"]
           and not texts_["formulas"], str((mine.status_code, stale.status_code, stale.text[:120], texts_["formulas"][:2])))
     c.post("/api/desk/change", json={"id": did, "remarks": "Mill asked for 2 days"}, headers=gp_h)
     dr = c.post("/api/desk/draft", json={"id": did, "to": "Ravi Kumar"}).json()
@@ -479,7 +479,13 @@ def additions(c, check):
     lg = c.get("/api/desk/log", params={"id": drow["id"]}).json()["changes"] if drow else []
     check(f"{k} the sheet's status and comments are carried into the Negotiation desk's remarks (by the Calculator, from the mill's sheet)",
           drow is not None and "MUAR001: Status: Approved" in drow["remarks"] and "Plz confirm hand feel" in drow["remarks"]
-          and any(x["what"] == "remarks" and x["by_whom"] == "the Calculator (from the mill's sheet)" for x in lg), str(drow)[:400])
+          and any(x["what"] == "remarks" and x["by_whom"] == "the Calculator (from the mill's sheet)" for x in lg)
+          and drow["updated_by"] == "Calculator" and bool(drow["updated_at"]), str(drow)[:400])
+    # PR 61's third review: the Calculator's remarks change the row's stamp, so a change sent with the older look is refused
+    # naming the Calculator
+    st409 = c.post("/api/desk/change", json={"id": drow["id"], "remarks": "x", "stamp": "0" * 16})
+    check(f"{k} the Calculator's remarks set who and when on the row, so a stale change is refused (409) naming the Calculator",
+          st409.status_code == 409 and "Calculator changed this row" in st409.text, st409.text[:200])
     # a later sheet of the same mill, its EPI upcharge at Rs 0.50 an end: set against the earlier sheet's card
     later = [dict(r, **{"Fab Code": r["Fab Code"].replace("MUAR", "MUAL")}) for r in made_up.mill_sheet_rows()[:2]]
     later = [made_up._ms_row(r["Fab Code"], str(r["Warp"]), r["EPI"], r["PPI"], r["Std EPI"], r["Std PPI"], r["Base Price"], per_end=0.5) for r in later]

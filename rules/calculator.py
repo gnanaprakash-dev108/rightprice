@@ -40,6 +40,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import math
 import statistics
 import threading
 
@@ -237,16 +238,17 @@ def safe(df):
 
 
 def excel_bytes(sheets):
-    """{sheet name: DataFrame} -> an .xlsx's bytes: every text cell made safe, and the writer told to take no text for a
-    formula or a link (as rules/forecast.py does)."""
+    """{sheet name: DataFrame} -> an .xlsx's bytes, the writer told to take no text for a formula or a link (as
+    rules/forecast.py does): a text starting with = is written as text, as it is (no ' in front: Excel would show it)."""
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="xlsxwriter", engine_kwargs={"options": {"strings_to_formulas": False, "strings_to_urls": False}}) as xw:
         for name, df in sheets.items():
-            safe(df).to_excel(xw, sheet_name=name, index=False)
+            df.to_excel(xw, sheet_name=name, index=False)
     return buf.getvalue()
 
 
 def csv_bytes(df):
+    """A download's CSV: a CSV has no "text" type, so a text cell starting like a formula gets a ' in front (safe)."""
     return safe(df).to_csv(index=False).encode("utf-8-sig")
 
 
@@ -651,7 +653,10 @@ BOOK_MAX_MB = 60
 BOOK_MAX_RATIO = 100
 BOOK_TOO_BIG = ("This file opens up to far more than a quote sheet does (over {mb} MB, or packed unusually tightly), so it was "
                 "not read. Save the mill's sheet again in Excel and upload that. Nothing was kept.")
-_book_memo = {"sha": None, "book": None}
+_book_memo = {"sha": None, "book": None, "at": 0.0}
+_book_lock = threading.Lock()
+BOOK_MEMO_SECONDS = 60          # a book read is kept a minute (the check's "what this file holds" reads it again), never longer
+BOOK_MEMO_MB = 20               # and only a book under 20 MB in memory: a bigger one is read again rather than kept
 
 
 def guard_book(data):
@@ -673,16 +678,28 @@ def guard_book(data):
 
 def open_book(data):
     """{sheet: DataFrame} of a quote sheet, read once (guarded first); the check's "what this file holds" reuses it."""
+    import time
     sha = hashlib.sha256(data).hexdigest()
-    if _book_memo["sha"] == sha:
-        return {k: v.copy() for k, v in _book_memo["book"].items()}
+    with _book_lock:            # the sha and its book read and written together (uploads run on several threads)
+        if _book_memo["sha"] == sha and time.monotonic() - _book_memo["at"] < BOOK_MEMO_SECONDS:
+            return {k: v.copy() for k, v in _book_memo["book"].items()}
+        _book_memo.update(sha=None, book=None, at=0.0)          # an old book is let go, whatever comes next
     guard_book(data)
     try:
         book = pd.read_excel(io.BytesIO(data), sheet_name=None)
     except Exception:
         raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
-    _book_memo.update(sha=sha, book={k: v.copy() for k, v in book.items()})
+    size = sum(int(df.memory_usage(deep=True).sum()) for df in book.values())
+    if size <= BOOK_MEMO_MB * 1024 * 1024:
+        with _book_lock:
+            _book_memo.update(sha=sha, book={k: v.copy() for k, v in book.items()}, at=time.monotonic())
     return book
+
+
+def forget_book():
+    """Let the book read go (after an upload is kept or a check answered: it is not needed again)."""
+    with _book_lock:
+        _book_memo.update(sha=None, book=None, at=0.0)
 
 
 def read_book(filename, data, m, payload=None, who=""):
@@ -803,9 +820,12 @@ def rate_card_check(rows, m, mill=""):
         if sums and sums != ["no base price or price to check"]:
             r["card_msgs"].append("the mill's sums do not add up: " + "; ".join(sums))
         rc = cards.get(r["n"])
-        r["card_msgs"] += mill_sheet.card_differs(rc, card, "on the other rows of this sheet")
+        # above 90 picks: the rate of the sheet's OTHER rows above 90 picks (a row is never its own yardstick there)
+        others = mill_sheet.sheet_card([v for n_, v in cards.items() if n_ != r["n"]]) or {}
+        r["card_msgs"] += mill_sheet.card_differs(rc, dict(card or {}, per_pick90=others.get("per_pick90")) if card else None,
+                                                  "on the other rows of this sheet")
         r["card_msgs"] += mill_sheet.card_differs(rc, before, "on earlier sheets" + (f" ({before['upload']})" if before and before.get("upload") else ""))
-        off += bool(r["card_msgs"])
+        off += any(mill_sheet.NOTHING_TO_COMPARE not in x for x in r["card_msgs"])     # "no rate to compare it with" is said, not counted off
     if card:
         card["rows_off"] = off
     return {"mill": mill, "card": card, "words": mill_sheet.card_words(card), "earlier": before,
@@ -964,8 +984,39 @@ def _preview(rows, m, mill=""):
     return out
 
 
+_placing = {"pending": True}
+
+
+def start_placing(source="start"):
+    """The start-up placing (migrate: the rows from before F2 given their uploads; desk.migrate_tracker: the tracker's entries
+    on the desk), until it has once worked: at start, then on the next upload kept or the brain's next run after a failure,
+    each failure in the error log. True when it has worked (now or before)."""
+    if not _placing["pending"]:
+        return True
+    from rules import desk
+    try:
+        migrate()
+        desk.migrate_tracker()
+        _placing["pending"] = False
+        return True
+    except Exception as e:
+        from foundation import errors
+        errors.note(e, source=f"calculator start placing ({source})", message=f"The Calculator's start-up placing failed: {type(e).__name__}: {e}")
+        return False
+
+
 @common.one_at_a_time
-def accept(filename, data, payload=None, who=""):  # noqa: C901
+def accept(filename, data, payload=None, who=""):
+    """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
+    A start-up placing that failed is tried again first."""
+    start_placing("upload")
+    try:
+        return _accept(filename, data, payload, who)
+    finally:
+        forget_book()
+
+
+def _accept(filename, data, payload=None, who=""):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
@@ -1466,7 +1517,7 @@ def clear(payload, who=""):
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for table, cols, rows in tables:
                 df = pd.DataFrame([[(bytes(v).hex() if isinstance(v, (bytes, memoryview)) else v) for v in r] for r in rows], columns=cols)
-                zf.writestr(f"{table}.csv", csv_bytes(df))
+                zf.writestr(f"{table}.csv", df.to_csv(index=False).encode("utf-8-sig"))      # the raw values: a backup, never a download to open
             for fid, fname, data in files:
                 zf.writestr(f"files/{fid} {clean_name(fname) or 'upload.xlsx'}", data)
         which = [{"id": i, "label": by_id[i]["label"], "filename": by_id[i]["filename"], "rows": counts.get(i, 0),
@@ -1518,6 +1569,8 @@ def whatif(payload):
         y, cv = float(p.get("yarn_pct") or 0), float(p.get("conv_pct") or 0)
     except (TypeError, ValueError):
         raise common.Refused(400, "Type the moves in per cent")
+    if not (math.isfinite(y) and math.isfinite(cv)):
+        raise common.Refused(400, wi.NOT_A_NUMBER.format(what="The yarn or conversion move (%)"))
     for v, (lo, hi), what in ((y, WHATIF_LIMITS["yarn"], "yarn"), (cv, WHATIF_LIMITS["conv"], "conversion")):
         if not lo <= v <= hi:
             raise common.Refused(400, f"The {what} move is between {lo:g}% and +{hi:g}%")
@@ -1531,12 +1584,12 @@ def whatif(payload):
                     for k in used]
     res["index"] = wi.clause(p, res["rows"])
     res["band_rule"] = settings()["calc_index_band"]
-    code, asked = p.get("code"), common._num_or_none(p.get("price_asked"))
+    code, asked = p.get("code"), wi.positive(p.get("price_asked"), "The price the mill asks")
     if code:
         hit = next((x for x in res["rows"] if x["key"] == code or x["code"] == code), None)
         if hit is None:
             raise common.Refused(404, f"{code} has no should-cost to test a rise on")
-        before = common._num_or_none(p.get("price_before")) or hit["quote"]
+        before = wi.positive(p.get("price_before"), "The price before the rise") or hit["quote"]
         just = hit["change"]
         res["rise"] = {"code": hit["code"], "before": before, "asked": asked, "justified": round(just, 2),
                        "asked_rise": None if asked is None or before is None else round(asked - before, 2),

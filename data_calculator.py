@@ -271,14 +271,14 @@ def set_mapping(c, mill_key, mill, value, who, at, name="", headings=()):
 
 
 # ------------------------------------------------------------------ each mill's rate card, worked back from its sheets (db/021)
-CARD = "id, mill_key, mill, upload_id, upload, base, std_epi, std_ppi, per_end, per_pick, rows_used, rows_off, at, by_whom"
+CARD = "id, mill_key, mill, upload_id, upload, base, std_epi, std_ppi, per_end, per_pick, per_pick90, rows_used, rows_off, at, by_whom"
 
 
 def add_card(c, r, who, at):
-    c.run("INSERT INTO mill_rate_card (mill_key, mill, upload_id, upload, base, std_epi, std_ppi, per_end, per_pick, rows_used, rows_off, at, by_whom) "
-          "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+    c.run("INSERT INTO mill_rate_card (mill_key, mill, upload_id, upload, base, std_epi, std_ppi, per_end, per_pick, per_pick90, rows_used, "
+          "rows_off, at, by_whom) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
           (r["mill_key"], r["mill"], r.get("upload_id"), r.get("upload") or "", r.get("base"), r.get("std_epi"), r.get("std_ppi"),
-           r.get("per_end"), r.get("per_pick"), int(r.get("rows") or 0), int(r.get("rows_off") or 0), at, who or ""))
+           r.get("per_end"), r.get("per_pick"), r.get("per_pick90"), int(r.get("rows") or 0), int(r.get("rows_off") or 0), at, who or ""))
 
 
 def cards(c, mill_key=None):

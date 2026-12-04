@@ -232,7 +232,8 @@ function calcWhatif() {
       w.by === "rs" ? h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Rs a kilo on every count"), rsKg) : null),
     h("div", { class: "calc-sliders" }, w.by === "rs" ? null : slider("Yarn rates", "yarn", -25, 40), slider("Conversion", "conv", -20, 30)), counts,
     h("label", { class: "calc-tick calc-keep" }, keep, h("span", {}, h("b", {}, "Overhead and margin stay the same in rupees"), " (recommended)",
-      h("small", { class: "muted" }, "Only the yarn part of the price moves, with finishing shrinkage and process wastage. A mill's weaving, processing, overhead and margin do not cost more because yarn did. Off: a full re-cost, overhead and margin moving too."))));
+      h("small", { class: "muted" }, "Only the yarn part of the price moves, with finishing shrinkage and process wastage. A mill's weaving, processing, overhead and margin do not cost more because yarn did. Off: a full re-cost, overhead and margin moving too."))),
+    res && (res.not_moved || []).length ? h("p", { class: "muted calc-notmoved" }, "Not moved, no rate: " + res.not_moved.map(x => `${x.yarn} (${x.codes.join(", ")})`).join("; ")) : null);
   // step 2: the mill's claim
   const claim = h("input", { type: "number", step: "0.1", min: "0", max: "50", inputmode: "decimal", value: w.claim, placeholder: "e.g. 8", "aria-label": "The mill asks, per cent", style: "width:110px" });
   claim.addEventListener("change", () => { w.claim = claim.value; calcRunWhatif(); });

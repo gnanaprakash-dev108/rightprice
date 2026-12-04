@@ -374,7 +374,7 @@ def sheet_card(cards):
     if not cards:
         return None
     out = {"rows": len(cards)}
-    for k in ("per_end", "per_pick"):
+    for k in ("per_end", "per_pick", "per_pick90"):
         vals = [c[k] for c in cards if c.get(k) is not None]
         if vals:
             best = sorted({v: vals.count(v) for v in vals}.items(), key=lambda kv: (-kv[1], kv[0]))[0]
@@ -402,7 +402,12 @@ def card_words(card):
         bits.append(f"Rs {card['per_end']:.2f} an extra end")
     if card.get("per_pick") is not None:
         bits.append(f"Rs {card['per_pick']:.2f} an extra pick")
+    if card.get("per_pick90") is not None:
+        bits.append(f"Rs {card['per_pick90']:.2f} an extra pick above 90 picks")
     return ", ".join(bits)
+
+
+NOTHING_TO_COMPARE = "to compare it with"           # a note, not a row off its card
 
 
 def card_differs(row_card, against, whose):
@@ -411,10 +416,13 @@ def card_differs(row_card, against, whose):
     out = []
     if not row_card or not against:
         return out
-    for k, up, unit in (("per_end", "EPI", "an end"), ("per_pick", "PPI", "a pick")):
+    for k, up, unit in (("per_end", "EPI", "an end"), ("per_pick", "PPI", "a pick"), ("per_pick90", "PPI", "a pick above 90 picks")):
         a, b = row_card.get(k), against.get(k)
         if a is not None and b is not None and abs(a - b) > 0.011:
             out.append(f"this row's {up} upcharge uses Rs {a:.2f} {unit} vs Rs {b:.2f} {whose}")
+        elif k == "per_pick90" and a is not None and b is None:
+            # a row above 90 picks is never skipped in silence: no rate above 90 picks to compare it with is said
+            out.append(f"this row is above 90 picks at Rs {a:.2f} a pick; there is no rate above 90 picks {whose} {NOTHING_TO_COMPARE}")
     return out
 
 

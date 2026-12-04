@@ -53,6 +53,13 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   the mill card's pick rate by the row's picks; Mills by id and the normalised mill, the unsure never "lowest").
   After main's Blends: a blend on rates not confirmed yet (rightcost.blend_unsure) is in no F2 sum of should-costs
   (tiles, Mills, the red line, the desk); each code's latest quote is by the id as a number.
+  PR 61's third review (4 Dec 2026): every typed What-if number is a real number (a price and an index above zero; NaN,
+  infinity refused); a yarn with no rate today moves by + Rs a kilo all the same, one with no rate at all is named "not
+  moved: no rate"; the red line's headline is the sure rupees, the unsure beside it, never added; a blend on unconfirmed
+  rates has its own words on the desk and in the draft; a row above 90 picks is compared with the card's rate above 90
+  picks (db/025), or says there is none; the book read is kept under a lock, a minute at most, let go after an upload;
+  the Calculator's desk remarks set who and when; a start-up placing that fails is logged and tried again on the next
+  upload or brain run; Excel downloads write text as text with no ' (the ' only in CSV), a Clear's backup the raw values.
   **Follow-up (not F2)**: the purchase-year upload reader needs its own zip guard, ratio only (no total cap: a year's
   file can open up past 60 MB).
 - **Part F2, the Calculator** (branch `claude/sleepy-dirac-dknzrp-f2`, not merged): Right cost becomes the bulk-upload

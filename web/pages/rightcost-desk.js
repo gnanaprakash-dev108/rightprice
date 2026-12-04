@@ -41,6 +41,7 @@ function deskControls(r) {
 function deskNotes(r) {
   const out = [];
   if (r.not_reliable.length) out.push(`Not reliable (data conflict), no should-cost shown: ${r.not_reliable.join(", ")}`);
+  if ((r.blend_unsure || []).length) out.push(`Blend: fibre rates not confirmed yet, no should-cost shown: ${r.blend_unsure.join(", ")}`);
   if (r.freight_not_set.length) out.push(`Freight not set: the difference includes freight (${r.freight_not_set.join(", ")})`);
   if (r.unsure.length) out.push(`Tool unsure: ${r.unsure.join(", ")}`);
   if (!r.live) out.push(`Uploads cleared: the figures as last seen${r.seen_at ? " on " + RP.kit.day(r.seen_at.slice(0, 10)) : ""}`);

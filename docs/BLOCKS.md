@@ -858,6 +858,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `db/022_yarn_claim.sql`
 - `db/023_quote_terms.sql`
 - `db/024_calc_clear_backup.sql`
+- `db/025_card_pick90.sql`
 - `data_calculator.py` (their SQL)
 - `data_yarn_claim.py` (the reference indexes, their readings and the mills' break-ups: their SQL)
 
@@ -1159,6 +1160,7 @@ holds the same list).
 | `db/022_yarn_claim.sql` | yarn_index, yarn_index_reading, mill_breakup (DB-Calculator) |
 | `db/023_quote_terms.sql` | calc_upload.per_kg (DB-Calculator) |
 | `db/024_calc_clear_backup.sql` | calc_clear_backup (DB-Calculator) |
+| `db/025_card_pick90.sql` | mill_rate_card.per_pick90 (DB-Calculator) |
 | `db/030_integrity.sql` | no table: rules (f0_...) and indexes on DB-Purchases', DB-Library's, DB-Rates', DB-Forecast's and DB-Users' tables (DB-Platform) |
 | `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
 

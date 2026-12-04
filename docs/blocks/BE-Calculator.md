@@ -129,3 +129,21 @@ every construction gained the line "Order size overhead" (Rs 0.00 where no order
   and not blend_unsure) splits the tiles', Mills' and the red line's rupees, the average gaps leave it out, and the desk treats
   it as a not-reliable code (named, no figure). A blend quoted in the Calculator carries its blend fields (`rightcost.blends_row`).
 - "The row added last" is by the id as a number (`calculator.id_order`): id 10 after id 9.
+
+## PR 61's third review (4 Dec 2026)
+
+- What-if: every typed number goes through `whatif._num` (NaN and infinity refused in plain words) or `whatif.positive` (a
+  yarn's new price, the clause's base index and index now, step 4's prices: a real number above zero); an index now more than
+  100 times the base (or under a hundredth) is refused as a slip.
+- + Rs a kilo moves a yarn with no rate today by the same rupees (`moves["_rs"]`); a yarn with no rate anywhere is listed in
+  the answer's `not_moved` ("not moved: no rate") and on the page.
+- The red line: `claim.total_firm` is the headline, `total_unsure` beside it ("not added in"); no `total` adding the two.
+- The desk: `blend_unsure` codes apart from `not_reliable` (data conflict), each in its own words (desk.BLEND_WORDS).
+- The mill's card: `per_pick90` is in the sheet's card, the card kept (db/025) and `card_differs`; a row above 90 picks is
+  compared with the sheet's other rows above 90 picks and the earlier card, or says there is no rate to compare it with.
+- `open_book`: under a lock, kept 60 s at most and only under 20 MB; `accept` lets it go (`forget_book`).
+- desk.sync's remarks set updated_by "Calculator" and updated_at (a stale change's 409 names it).
+- `calculator.start_placing`: the start-up placing (migrate, migrate_tracker) until it has worked once; a failure is in the
+  error log and tried again by the next upload kept and the brain's next run.
+- `excel_bytes` writes text as text (strings_to_formulas off) with no ' in front; `csv_bytes` keeps the '; a Clear's backup
+  CSVs keep the raw values.

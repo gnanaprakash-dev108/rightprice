@@ -8,6 +8,7 @@ every construction (Yarn kg/m, Justified rise), downloadable. Step 4, a rise ask
 5, an index-linked price clause on a reference index: a published one with its readings typed in, or RightPrice's own dated
 yarn rates for a count or a basket. The arithmetic is rules/yarn_claim.py; every costing is masters.cost's (the engine)."""
 import datetime as dt
+import math
 
 import data_dated
 import data_yarn_claim as dy
@@ -24,9 +25,30 @@ LIMITS = {"yarn": (-25.0, 40.0), "conv": (-20.0, 30.0), "rs_kg": (-100.0, 150.0)
 NO_READING = "no reading of the index on or before that date"
 
 
-def _num(p, k, default=0.0):
+NOT_A_NUMBER = "{what} is not a number: type a figure such as 5 or 2.5"
+
+
+def _num(p, k, default=0.0, what=None):
+    """A typed number of the What-if (a %, a move, a band): blank is the default; NaN or infinity is refused in plain words
+    (it gets past every comparison, and the engine would read it as nothing)."""
     v = common._num_or_none((p or {}).get(k))
-    return default if v is None else float(v)
+    if v is None:
+        return default
+    v = float(v)
+    if not math.isfinite(v):
+        raise common.Refused(400, NOT_A_NUMBER.format(what=what or ("That figure (" + k + ")")))
+    return v
+
+
+def positive(v, what):
+    """A typed price or index: blank stays None; anything else must be a real number above zero."""
+    v = common._num_or_none(v)
+    if v is None:
+        return None
+    v = float(v)
+    if not math.isfinite(v) or v <= 0:
+        raise common.Refused(400, f"{what} must be a number above zero")
+    return v
 
 
 def _check(v, what, key):
@@ -38,20 +60,22 @@ def _check(v, what, key):
 
 def moves_of(p, today):
     """The yarn moves (% by yarn key, '*' for all) for the masters: a %, + Rs a kilo on every count, a new price for a count."""
-    y = _check(_num(p, "yarn_pct"), "yarn move (%)", "yarn")
-    rs = _check(_num(p, "yarn_rs_kg"), "yarn move (Rs a kilo)", "rs_kg")
+    y = _check(_num(p, "yarn_pct", what="The yarn move (%)"), "yarn move (%)", "yarn")
+    rs = _check(_num(p, "yarn_rs_kg", what="The yarn move (Rs a kilo)"), "yarn move (Rs a kilo)", "rs_kg")
     moves = {}
     if rs:
+        moves["_rs"] = rs           # Rs a kilo on every count: a yarn with no rate today moves by the same rupees (rs_delta)
         for k, v in today.items():
-            moves[k] = round(rs / v["rate"] * 100, 6) if v.get("rate") else 0.0
+            if v.get("rate"):
+                moves[k] = round(rs / v["rate"] * 100, 6)
     elif y:
         moves["*"] = y
     for key, v in ((p or {}).get("yarn_prices") or {}).items():
-        price = common._num_or_none(v)
-        if price is None or str(v).strip() == "":
+        if v is None or str(v).strip() == "":
             continue
+        price = positive(v, f"The new price of {key}")
         base = (today.get(key) or {}).get("rate")
-        if not base or price <= 0:
+        if not base:
             raise common.Refused(400, f"{key} has no price today to move from")
         moves[key] = round((price / base - 1) * 100, 6)
         if abs(moves[key]) > 50:
@@ -62,11 +86,19 @@ def moves_of(p, today):
 def rs_delta(key, rate, moves, today):
     """Rupees a kilo a yarn moves by: the move's % of today's rate of that yarn (so +Rs 20 a kilo is Rs 20 on every count,
     and a % is the same rupees on a costing of any month); a yarn with no rate today moves by its % of the rate costed."""
+    base = (today.get(key) or {}).get("rate") if key else None
+    if moves.get("_rs") and not base:
+        return float(moves["_rs"])         # + Rs a kilo is the same rupees on a yarn with no rate today
     x = moves.get(key, moves.get("*", 0.0)) if key else moves.get("*", 0.0)
     if not x:
         return 0.0
-    base = (today.get(key) or {}).get("rate") if key else None
     return float(base or rate or 0.0) * x / 100
+
+
+def unmoved(key, rate, moves, today):
+    """A yarn a move was asked on that cannot move: no rate today and none in its costing (listed "not moved: no rate")."""
+    asked = moves.get("_rs") or (moves.get(key, moves.get("*", 0.0)) if key else moves.get("*", 0.0))
+    return bool(asked) and rs_delta(key, rate, moves, today) == 0.0
 
 
 def costed(r, m, table=None):
@@ -112,11 +144,11 @@ def compute(p, rows, today, m=None):
     from rules import calculator
     m = m or common.get_masters()
     keep = (p or {}).get("keep", True) not in (False, "false", 0, "0", "off")
-    cv = _check(_num(p, "conv_pct"), "conversion move", "conv")
-    claim_pct = _check(_num(p, "claim_pct"), "mill's claim", "claim")
+    cv = _check(_num(p, "conv_pct", what="The conversion move (%)"), "conversion move", "conv")
+    claim_pct = _check(_num(p, "claim_pct", what="The mill's claim (%)"), "mill's claim", "claim")
     moves = moves_of(p, today)
     table = None                # (the dated rates read by costed() only for a row costed on its order month)
-    out = []
+    out, not_moved = [], {}
     for r in rows:
         if not (r.get("cost_choices") or r.get("choices")) or r.get("should") is None:
             continue
@@ -125,6 +157,9 @@ def compute(p, rows, today, m=None):
         except Exception:          # a costing the engine refuses today: left out of the What-if, as before
             continue
         moved = moved_costing(now, ch, moves, today, cv) if (moves or cv) else now
+        for side, key in (("warp_rate", ch.get("Warp yarn")), ("weft_rate", ch.get("Weft yarn"))):
+            if moves and unmoved(key, float(now["inputs"].get(side) or 0.0), moves, today):
+                not_moved.setdefault(key or "(no yarn named)", []).append(r.get("code"))
         yarn_now = yc.bucket(now, "Yarn")
         # the switch on: the cost lines' change x the line carry; off: a real re-cost (the engine again, every point on it)
         just = yc.justified(now, moved, keep)
@@ -149,7 +184,8 @@ def compute(p, rows, today, m=None):
                        extra_on_order=None if cc["extra_on_order"] is None else round(cc["extra_on_order"]))
         out.append(row)
     res = {"keep": keep, "conv_pct": cv, "claim_pct": claim_pct, "yarn_pct": _num(p, "yarn_pct"), "yarn_rs_kg": _num(p, "yarn_rs_kg"),
-           "rows": out}
+           "rows": out, "not_moved": [{"yarn": k, "codes": sorted(set(map(str, v))), "why": "not moved: no rate"}
+                                      for k, v in sorted(not_moved.items())]}
     if claim_pct:
         # the red line: each fabric code once (its latest quote; a row repeating another left out), the rupees the tool is
         # sure of apart from the unsure ones (the calculation review of 3 Dec 2026)
@@ -158,13 +194,17 @@ def compute(p, rows, today, m=None):
         s = yc.claim_summary(one)
         sf = yc.claim_summary([x for x in one if x["firm"]])
         su = yc.claim_summary([x for x in one if not x["firm"]])
-        split = (f": {_lakh(sf['total'])} where the tool is sure, {_lakh(su['total'])} where it is unsure" if su["fabrics_over"] and sf["fabrics_over"]
-                 else (" (the tool is unsure of these)" if su["fabrics_over"] else " (the tool is sure of these)"))
-        res["claim"] = dict(s, total=round(s["total"]), total_firm=round(sf["total"]), total_unsure=round(su["total"]),
-                            fabrics_over_firm=sf["fabrics_over"], fabrics_over_unsure=su["fabrics_over"],
-                            line=(f"The mill's {claim_pct:g}% asks {_lakh(s['total'])} more than the yarn change justifies, on "
-                                  f"{s['fabrics_over']} of {s['fabrics']} fabrics (each code's latest quote){split}") if s["fabrics_over"] else
-                            f"The mill's {claim_pct:g}% is within what the yarn change justifies on all {s['fabrics']} fabrics (each code's latest quote)")
+        # the headline is the sure rupees; the unsure (a blend on rates not confirmed yet included) beside it, never added
+        # to it in one figure (as Home and the Supplier list; PR 61's third review)
+        side = (f"; beside it, {_lakh(su['total'])} on {su['fabrics_over']} fabric{'s' if su['fabrics_over'] != 1 else ''} the tool is "
+                "unsure of (a blend on rates not confirmed yet among them), not added in") if su["fabrics_over"] else ""
+        res["claim"] = {"fabrics": s["fabrics"], "fabrics_over": s["fabrics_over"], "total_firm": round(sf["total"]),
+                        "total_unsure": round(su["total"]), "fabrics_over_firm": sf["fabrics_over"], "fabrics_over_unsure": su["fabrics_over"],
+                        "line": ((f"The mill's {claim_pct:g}% asks {_lakh(sf['total'])} more than the yarn change justifies on the "
+                                  f"{sf['fabrics_over']} of {s['fabrics']} fabrics the tool is sure of" if sf["fabrics_over"] else
+                                  f"The mill's {claim_pct:g}% asks nothing more than the yarn change justifies on the fabrics the tool is sure of")
+                                 + side + " (each code's latest quote)") if s["fabrics_over"] else
+                        f"The mill's {claim_pct:g}% is within what the yarn change justifies on all {s['fabrics']} fabrics (each code's latest quote)"}
     return res
 
 
@@ -201,7 +241,7 @@ def clause(p, wi_rows):
     c = (p or {}).get("index") or {}
     if not c:
         return None
-    band = _check(_num(c, "band_pct", 3.0), "band", "band")
+    band = _check(_num(c, "band_pct", 3.0, what="The band (%)"), "band", "band")
     mode = c.get("mode") or _settings()["calc_index_band"]
     if mode not in ("beyond", "whole"):
         raise common.Refused(400, "The band rule is beyond or whole")
@@ -217,7 +257,9 @@ def clause(p, wi_rows):
                     dated.setdefault(k, []).append((d, float(v)))
             else:
                 pts = [(x["on_date"], float(x["value"])) for x in dy.readings(cur, idx["id"])]
-    typed_base, typed_now = common._num_or_none(c.get("base_index")), common._num_or_none(c.get("index_now"))
+    typed_base, typed_now = positive(c.get("base_index"), "The base index"), positive(c.get("index_now"), "The index now")
+    if typed_base and typed_now and not 0.01 <= typed_now / typed_base <= 100:
+        raise common.Refused(400, "The index now is more than 100 times the base index, or less than a hundredth of it: check the two figures")
     out = []
     for r in wi_rows:
         base_day = str(c.get("base_date") or r.get("added") or on)[:10]
