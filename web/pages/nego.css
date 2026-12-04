@@ -58,3 +58,7 @@
   .ng-agreed { border: 0; border-bottom: 1px solid #000; border-radius: 0; background: #fff !important; width: 160px; }
   .ng-agreed::-webkit-outer-spin-button, .ng-agreed::-webkit-inner-spin-button { display: none; }
 }
+/* part F3-B: the meeting sheets' mills, the quotes to re-quote and a fabric's quote history in the shared table (grid.js) */
+.rpg-scroll.ng-mills { display: block; margin: 0; }
+.rpg-t .ng-mill { display: inline; padding: 0; border: 0; background: none; }
+.rpg-cards.ng-mills { margin: 0; }

@@ -103,7 +103,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, p2, blocks
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, p2, f3b, blocks
 
 ### FE-Kit
 
@@ -126,7 +126,7 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, access; check_browser: 1, phones, package_d, package_e, p2, f3
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: 1, phones, package_d, package_e, p2, f3, f3b
 
 ### FE-Dashboard
 
@@ -204,7 +204,7 @@ tracker and the draft to the mill.
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:").
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, walkaway, quote_history, p2, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e, f25, p2
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, walkaway, quote_history, p2, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e, f25, p2, f3b
 
 ### FE-CreateCost
 
@@ -244,7 +244,7 @@ price by construction, and the import check before saving (what the file holds, 
 - `web/pages/uploads.js`
 - `web/pages/calculator.css`
 
-**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`, `GET /api/calculator/indexes`, `POST /api/calculator/indexes`, `POST /api/calculator/indexes/reading`, `GET /api/calculator/breakup`, `POST /api/calculator/breakup`, `GET /api/calculator/conversion`.
+**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`, `GET /api/calculator/indexes`, `POST /api/calculator/indexes`, `POST /api/calculator/indexes/reading`, `GET /api/calculator/breakup`, `POST /api/calculator/breakup`, `GET /api/calculator/conversion`, `POST /api/lists/rightcost/download` and `POST /api/lists/uploads/download` (part F3-B: Mills and Uploads' lists as shown).
 
 **Tables:** none.
 
@@ -252,7 +252,7 @@ price by construction, and the import check before saving (what the file holds, 
 
 **Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Mills", "What-if", "Uploads on", "Right cost: the price basis"); check_server calculator_checks (`checks/calculator_checks.py`).
 
-**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, access; check_browser: 1, 2-calc
+**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, f3b, access; check_browser: 1, 2-calc, f3b
 
 ### FE-NegoDesk
 
@@ -265,7 +265,7 @@ draft mail and WhatsApp, Agree for an admin) and Purchases > Plan purchases.
 - `web/pages/rightcost-nego.js` (part F2.5: the counter ladder and quote history on a fabric's Negotiation tab, the desk's links, ladders and re-quote count, the pages `#meeting` and `#club`)
 - `web/pages/nego.css` (part F2.5: its look, and the meeting sheet on paper, A4)
 
-**Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`, `GET /api/walkaway`, `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`, `POST /api/meeting/agreed`, `GET /api/quotes/history`, `GET /api/quotes/requote`, `GET /api/club`.
+**Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`, `GET /api/walkaway`, `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`, `POST /api/meeting/agreed`, `GET /api/quotes/history`, `GET /api/quotes/requote`, `GET /api/club`, `POST /api/lists/rightcost/download` (part F3-B: the desk's, the meeting sheets' and a fabric's quote history's lists as shown).
 
 **Tables:** none.
 
@@ -273,7 +273,7 @@ draft mail and WhatsApp, Agree for an admin) and Purchases > Plan purchases.
 
 **Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Negotiation desk", "Plan purchases on"), f25 ("F2.5 ..."); check_server calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, access; check_browser: 1, 2-calc, f25
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, f3b, access; check_browser: 1, 2-calc, f25, f3b
 
 ### FE-Compare
 
@@ -349,7 +349,7 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 - `web/pages/forecast.js`
 - `web/pages/forecast.css`
 
-**Requests:** calls `GET /api/forecast`, `GET /api/forecast/status`, `GET /api/forecast/series`, `POST /api/forecast/train`, `GET /api/forecast/report`, `GET /api/forecast/report/download`, `GET /api/budget/choices`, `POST /api/budget`, `GET /api/yarn-data`, `GET /api/yarn-data/settings`, `POST /api/yarn-data/settings`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`.
+**Requests:** calls `GET /api/forecast`, `GET /api/forecast/status`, `GET /api/forecast/series`, `POST /api/forecast/train`, `GET /api/forecast/report`, `GET /api/forecast/report/download`, `GET /api/budget/choices`, `POST /api/budget`, `GET /api/yarn-data`, `GET /api/yarn-data/settings`, `POST /api/yarn-data/settings`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`, `POST /api/lists/forecast/download` (part F3-B: the page's lists as shown).
 
 **Tables:** none.
 
@@ -357,7 +357,7 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 
 **Checks:** check_browser 1 ("Yarn forecast opens", "Budget opens"), 2 ("Yarn forecast:", "Budget:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast and Budget before any training").
 
-**Check tags:** check_server: rightcost, package_b_before, forecast, access; check_browser: 1, 2-packageb, 2-forecast
+**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, f3b
 
 ### FE-Purchases
 
@@ -377,7 +377,7 @@ time for a code) opened from anywhere.
 
 **Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3, f3b
 
 ### FE-FabLibrary
 
@@ -446,7 +446,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 - `server.py`
 - `rules/__init__.py`
 - `rules/common.py`
-- `rules/table_tool.py` (part F3: the big lists' paging, sort, filters and downloads as shown, CSV or Excel with the formula guard; a part's Router: `GET /api/suppliers/download`, `GET /api/groups/download`, `GET /api/fab-library/download`)
+- `rules/table_tool.py` (part F3: the big lists' paging, sort, filters and downloads as shown, CSV or Excel with the formula guard; a part's Router: `GET /api/suppliers/download`, `GET /api/groups/download`, `GET /api/fab-library/download`; part F3-B: the small lists' downloads as shown, one per page, `POST /api/lists/rightcost/download`, `POST /api/lists/uploads/download`, `POST /api/lists/forecast/download`)
 
 **Requests:** serves `GET /` (the shell), `GET /rightcost` and `GET /classic` (old addresses), `GET /api/store` (from DB-Store), the static files of `web/`, and every `/api/...` below on behalf of its block (the gate before each: BE-Access).
 
@@ -456,7 +456,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, smoke_gets, access; check_browser: 2-classic, f3
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access; check_browser: 2-classic, f3, f3b
 
 ### BE-Engine
 
@@ -569,7 +569,7 @@ before saving (what the file holds, each row new, update, repeat or error, with 
 
 **Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`; stage two "Part F2 stage two" in `checks/calculator_v2_checks.py`: iFactory's verify.js ported); check_browser 2-calc.
 
-**Check tags:** check_server: list, calculator, quote_history, assistant; check_browser: 2-calc
+**Check tags:** check_server: list, calculator, quote_history, assistant; check_browser: 2-calc, f3b
 
 ### BE-NegoDesk
 
@@ -593,7 +593,7 @@ purchases (one row per fabric code and mill, with its history).
 
 **Checks:** check_server calculator_checks ("the Negotiation desk", "Agreed", "drafts"), negotiate_checks (parts walkaway, meeting, quote_history, club); check_browser 2-calc, f25.
 
-**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, assistant; check_browser: 2-calc, f25
+**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, assistant; check_browser: 2-calc, f25, f3b
 
 ### BE-Pack
 
@@ -733,7 +733,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server forecast_checks ("Yarn forecast:"), package_b_checks (before any training); check_browser 2 ("Yarn forecast:", "Budget:").
 
-**Check tags:** check_server: package_b_before, forecast, assistant; check_browser: 2-forecast
+**Check tags:** check_server: package_b_before, forecast, assistant; check_browser: 2-forecast, f3b
 
 ### BE-Access
 
@@ -750,7 +750,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, access, assistant; check_browser: 3
+**Check tags:** check_server: calculator, p2, f3, f3b, access, assistant; check_browser: 3
 
 ### BE-Settings
 
@@ -1052,6 +1052,8 @@ git history.)
 - `checks/p2_browser.py` (check_browser.py's section "p2", part P2)
 - `checks/f3_checks.py` (check_server.py's part "f3": the big lists' paging, sort, filters and downloads as shown, part F3)
 - `checks/f3_browser.py` (check_browser.py's section "f3": the table tool on the five big lists, a computer and an iPhone 13, part F3)
+- `checks/f3b_checks.py` (check_server.py's part "f3b": the small lists' downloads as shown, on each page's own address, part F3-B)
+- `checks/f3b_browser.py` (check_browser.py's section "f3b": the table tool on the small lists, a computer and an iPhone 13, and the fourth review's findings, part F3-B)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

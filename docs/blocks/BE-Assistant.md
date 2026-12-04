@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+NOT_MIRRORED: the small lists' downloads as shown (`POST /api/lists/rightcost/download`, `/uploads/download`, `/forecast/download`): files of what the screen shows, which the lists' own tools give the same rows of.
+
 ## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 `find_in_fab_library` as before part F3: nothing searched finds nothing, at most 200 codes. Checked: check_server assistant.

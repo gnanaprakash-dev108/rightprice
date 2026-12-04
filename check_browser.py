@@ -1746,11 +1746,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "home_money": 45,       # part Home money (checks/home_money_browser.py)
             "f25": 60,              # part F2.5 (checks/negotiate_browser.py)
             "p2": 60,               # part P2 (checks/p2_browser.py)
-            "f3": 90}               # part F3 (checks/f3_browser.py)
+            "f3": 90,               # part F3 (checks/f3_browser.py)
+            "f3b": 150}             # part F3-B (checks/f3b_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b")
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1785,6 +1786,8 @@ CHECK_TAGS = {
     "p2": ["FE-Fabric-Page", "FE-RightCost-List", "FE-Suppliers", "FE-Dashboard", "FE-Prices", "FE-Shell", "FE-Kit", "FE-Users", "BE-RightCost", "BE-Rates"],
     "f3": ["FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "BE-Server", "BE-Suppliers", "BE-FabGroups",
            "BE-FabLibrary", "BE-Purchases", "BE-RightCost"],
+    "f3b": ["FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast", "FE-Fabric-Page", "FE-Purchases", "FE-Shell", "BE-Server",
+            "BE-Calculator", "BE-NegoDesk", "BE-Forecast"],
     "blocks": ["FE-Shell"],
 }
 CHECK_NEEDS = {}
@@ -1809,6 +1812,7 @@ import home_money_browser  # noqa: E402     part Home money: Home's money row an
 import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meeting sheets, quote history, club orders
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
 import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
+import f3b_browser  # noqa: E402    part F3-B: the same table tool on the small lists
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -3217,7 +3221,7 @@ def main():
                 page.fill(".pg table.edit input[aria-label='Rs/kg']", "151")
                 page.fill(".pg table.edit input[aria-label='Mill']", "Browser Mill")
                 page.click(".pg button:has-text('Add'):not(:has-text('line'))")
-                page.wait_for_selector(".pg td:has-text('Browser Mill')", timeout=60000)
+                page.wait_for_selector(".pg td:has-text('Browser Mill'), .pg .rpg-card:has-text('Browser Mill')", timeout=60000)          # part F3-B: a phone's prices as cards
                 wide = page.evaluate("document.documentElement.scrollWidth")
                 check("Our mills' prices: a price typed on a phone is added and listed (it feeds the fibres whose scope is our mills' prices)",
                       any(r["mill"] == "Browser Mill" for r in app.api("/api/yarn-data/prices")["rows"]) and wide <= 390 and not page.errors, f"{wide} {page.errors[:3]}")
@@ -3629,6 +3633,12 @@ def main():
                 app.stop()          # an app of its own, on the purchases, the Fab library and the fabric list the setup loaded
                 app = None
             f3_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- f3b: part F3-B (checks/f3b_browser.py)
+        if run_section("f3b"):
+            if app:
+                app.stop()          # an app of its own, on the setup's data, with quotes made up of its own
+                app = None
+            f3b_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

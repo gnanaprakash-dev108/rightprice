@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Right cost's Mills tab (the mills, and the conversion price by construction) and the Uploads page (the uploads, the mills' rate cards and the layouts kept) in the shared table, held in the browser: sort, search, Columns…, Export as shown (`POST /api/lists/rightcost/download` and `POST /api/lists/uploads/download`), a phone's cards as before, the view kept; a mill's row opens its rows on the Items tab as its name did. The settings card is a form and stays one. Checked: check_browser sections f3b and 2-calc (Uploads on a computer: a row each, the check reading rows or cards).
+
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Clear (Right cost > Uploads) asks in the one confirm box, its button red (was a native confirm()).
