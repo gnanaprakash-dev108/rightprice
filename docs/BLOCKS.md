@@ -876,7 +876,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `data_yarn_claim.py` (the reference indexes, their readings and the mills' break-ups: their SQL)
 - `db/060_quote_history.sql` (part F2.5: every quote kept, with the figures it was made on)
 - `data_quote_history.py` (its SQL)
-- `db/070_one_mill_key.sql` (part P1: the stored mill keys and names re-keyed without SAP's vendor number)
+- `rules/mill_rekey.py` (part P1: the stored mill keys and names re-keyed without SAP's vendor number by mills.mill_key itself, one mill under two vendor numbers merged into one row; a one-time step at start, recorded in schema_migration as `070_one_mill_key.py`, in one transaction, audited, never stopping the app)
 
 **Tables:** calc_upload, calc_row, calc_mapping, mill_rate_card, calc_new_group, nego_desk, nego_desk_change, plan_purchase, plan_purchase_change, yarn_index, yarn_index_reading, mill_breakup, calc_clear_backup, quote_history.
 
@@ -1193,7 +1193,7 @@ holds the same list).
 | `db/030_integrity.sql` | no table: rules (f0_...) and indexes on DB-Purchases', DB-Library's, DB-Rates', DB-Forecast's and DB-Users' tables (DB-Platform) |
 | `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
 | `db/060_quote_history.sql` | quote_history (DB-Calculator) |
-| `db/070_one_mill_key.sql` | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card, quote_history and mill re-keyed (DB-Calculator) |
+| `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
 
 ## Changes from the proposal
 

@@ -15,7 +15,9 @@ assistant's tools all count from here, so the same figure is the same number on 
     negotiate: Home's and the meeting sheet's figure);
   - "above should-cost + freight": (quote - should-cost - freight) x metres, on the same quotes above the range (the gap
     on them; a quote inside its range is fair, and its gap is no money to ask back).
-A row whose should-cost is not to be relied on (a data conflict, a route note) has no gap and adds nothing. Read only."""
+A row whose should-cost is not to be relied on (a data conflict, a route note) has no gap and adds nothing. A blend costed on
+rates not confirmed yet (rightcost.blend_unsure) is in no sum, sure or unsure (the rule of 3 Dec 2026; the cold review of
+PR 68): counted apart as `blend_unsure`. Read only."""
 ABOVE = ("Push", "Ask break-up, above range")
 NOT_RELIABLE = "Not reliable (data conflict)"
 
@@ -62,8 +64,9 @@ def above_should_rs(r):
 # where a quote stands in the totals, in words: the list's filter "In the totals" (each tile opens its rows with it)
 OLDER, NO_PRICE, ABOVE_SURE, ABOVE_UNSURE, INSIDE = ("Older quote (in no total)", "Current quote, no price or no should-cost",
                                                       "Above the range, sure", "Above the range, unsure", "Current quote, not above the range")
+BLEND = "Blend on rates not confirmed yet (in no total)"
 TILE = {"quoted": [ABOVE_SURE, ABOVE_UNSURE, INSIDE], "above": [ABOVE_SURE, ABOVE_UNSURE], "above_sure": [ABOVE_SURE],
-        "above_unsure": [ABOVE_UNSURE], "older": [OLDER]}
+        "above_unsure": [ABOVE_UNSURE], "older": [OLDER], "blend_unsure": [BLEND]}
 
 
 def tally(r):
@@ -74,6 +77,9 @@ def tally(r):
         return OLDER
     if r.get("price") is None or r.get("should") is None or r.get("gap") is None:
         return NO_PRICE
+    from rules import rightcost
+    if rightcost.blend_unsure(r):
+        return BLEND
     if above_range(r):
         return ABOVE_SURE if sure(r) else ABOVE_UNSURE
     return INSIDE
@@ -81,7 +87,8 @@ def tally(r):
 
 def totals(rows):
     """The figures of these Fabric list rows (the module's note): {rows, older, quoted (current quotes with a price and a
-    should-cost: costed), fabrics (their codes), priced (with a price), above, above_sure, above_unsure, rs_above_range_sure,
+    should-cost: costed, a blend on rates not confirmed left out), blend_unsure (those left out), fabrics (their codes), priced (with a price), above, above_sure, above_unsure (and above_sure_no_metres, above_unsure_no_metres: of those, the ones with no
+    metres, in the count but Rs 0), rs_above_range_sure,
     rs_above_range_unsure, rs_above_should_sure, rs_above_should_unsure, tile (the "In the totals" words of each tile)}.
     Every count is a count of rows by tally(), so a tile's figure is the sum over the rows its filter lists."""
     rows = [r for r in rows if r.get("source", "Fabric list") == "Fabric list"]
@@ -91,9 +98,11 @@ def totals(rows):
     cur = [r for r in rows if is_current(r)]
     a_sure, a_unsure = t.get(ABOVE_SURE, []), t.get(ABOVE_UNSURE, [])
     costed = a_sure + a_unsure + t.get(INSIDE, [])
-    return {"rows": len(rows), "older": len(t.get(OLDER, [])), "priced": sum(1 for r in cur if r.get("price") is not None),
+    return {"rows": len(rows), "older": len(t.get(OLDER, [])), "blend_unsure": len(t.get(BLEND, [])), "priced": sum(1 for r in cur if r.get("price") is not None),
             "quoted": len(costed), "fabrics": len({r.get("code") for r in costed}),
             "above": len(a_sure) + len(a_unsure), "above_sure": len(a_sure), "above_unsure": len(a_unsure),
+            # of those, the quotes with no metres: counted, but Rs 0 in the rupees ("N quotes (M without metres, not in the Rs)")
+            "above_sure_no_metres": sum(1 for r in a_sure if not r.get("metres")), "above_unsure_no_metres": sum(1 for r in a_unsure if not r.get("metres")),
             "rs_above_range_sure": round(sum(above_range_rs(r) for r in a_sure)),
             "rs_above_range_unsure": round(sum(above_range_rs(r) for r in a_unsure)),
             "rs_above_should_sure": round(sum(above_should_rs(r) for r in a_sure)),

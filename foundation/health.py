@@ -33,6 +33,8 @@ def deep():
     missing = [f for f in files if f not in applied]
     out["tables"] = {"ok": not missing, "files": len(files), "applied": len(applied), "not_applied": missing,
                      "newest": files[-1] if files else None}
+    from rules import mill_rekey               # the one data step in Python (part P1): not done yet = it failed at start (see the errors)
+    out["tables"]["steps_not_applied"] = [] if mill_rekey.STEP in applied else [mill_rekey.STEP]
     ok &= not missing
     try:
         pend = integrity.pending()

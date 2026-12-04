@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`web/shell-base.js`: the column "Should-cost + freight Rs/m" 136 px wide (it was cut short at 110 px: CI's browser shard 4 on 2bbb0ba, section 1b).
+Checked: check_browser section 1b.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 GP approved: Meeting sheet and Club orders light Right cost in the side panel and the phone bar (`railActive` reads the page's own `rail`, as RP.page gives it). Nothing else in the side panel changed. `shell-base.js`: trustBadge's note, the column and filter above.

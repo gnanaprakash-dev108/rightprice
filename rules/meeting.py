@@ -111,6 +111,11 @@ def _sheet(mill, c=None, pre=None):
     negos = store.get()._negos(c)
     out = []
     for r, lad in zip(pre["mine"], pre["ladders"]):
+        # part P1: a row's Rs above the top of the range is quote_totals' (the cards', the Mills tab's and Home's one rule), so
+        # the sheet's sums are the sums of its rows; a blend on rates not confirmed yet, or a quote inside its range: none
+        t_ = quote_totals.tally(r)
+        lad = dict(lad, above_range_rs=round(quote_totals.above_range_rs(r)) or None if t_ in (quote_totals.ABOVE_SURE, quote_totals.ABOVE_UNSURE) else None,
+                   in_totals=t_)
         asks, ask_from = _asks(r, saved.get(walkaway.key(r)), m)
         d = desks.get((r.get("items_group"), mk))
         tk = _tracker_key(r, rows_)
@@ -122,13 +127,15 @@ def _sheet(mill, c=None, pre=None):
                         tracker_key=tk, no_tracker=None if tk else NO_TRACKER, steps=len(ev), agreed=agreed["price"] if agreed else None, agreed_on=agreed["date"] if agreed else None,
                         left_out=walkaway.left_out(r), quote_written=r.get("quote_written"), terms_words=r.get("terms_words")))
     out.sort(key=walkaway.order)
-    sure = [x for x in out if x.get("none") is None and x["sure"]]
-    unsure = [x for x in out if x.get("none") is None and not x["sure"]]
-    # part P1: the two sums are quote_totals' (the cards', the Mills tab's and Home's one rule), on this mill's current quotes
-    qt = quote_totals.totals(pre["mine"])
+    # part P1: "Rs X on N fabrics" adds up on the sheet: X the sum of the rows' Rs above the top of the range, N the rows that
+    # add to it; the quotes above the range with no metres (Rs 0) are said apart
+    above = {w: [x for x in out if x["in_totals"] == w] for w in (quote_totals.ABOVE_SURE, quote_totals.ABOVE_UNSURE)}
+    sure, unsure = ([x for x in above[w] if x["above_range_rs"]] for w in (quote_totals.ABOVE_SURE, quote_totals.ABOVE_UNSURE))
     name = sorted({x["mill"] for x in out}, key=lambda n: (-sum(1 for x in out if x["mill"] == n), -len(n)))[0]
     return {"mill_key": mk, "mill": name, "rows": out, "fabrics": len(out),
-            "above_range_sure": qt["rs_above_range_sure"], "above_range_unsure": qt["rs_above_range_unsure"], "sure_fabrics": len(sure), "unsure_fabrics": len(unsure),
+            "above_range_sure": sum(x["above_range_rs"] for x in sure), "above_range_unsure": sum(x["above_range_rs"] for x in unsure),
+            "sure_fabrics": len(sure), "unsure_fabrics": len(unsure),
+            "sure_no_metres": len(above[quote_totals.ABOVE_SURE]) - len(sure), "unsure_no_metres": len(above[quote_totals.ABOVE_UNSURE]) - len(unsure),
             "no_figures": [{"code": x["code"], "why": x["none"]} for x in out if x.get("none") is not None],
             "desk_ids": sorted({x["desk_id"] for x in out if x["desk_id"]}), "tracker_keys": sorted({x["tracker_key"] for x in out if x["tracker_key"]}),
             "basis": pre["basis"], "how": walkaway.HOW, "today": dt.date.today().isoformat()}
@@ -278,8 +285,10 @@ def download(mill):
              "Walk-away rests on": x.get("words") or x.get("none"), "Asks": " | ".join(a["words"] for a in x.get("asks") or []),
              "Agreed Rs/m": None} for x in s["rows"]]
     about = [f"Meeting sheet: {s['mill']}", (s.get("basis") or {}).get("line") or "",
-             f"Rs above the top of the range, sure: Rs {common._inr(s['above_range_sure'])} on {s['sure_fabrics']} fabrics; "
-             f"unsure (kept apart): Rs {common._inr(s['above_range_unsure'])} on {s['unsure_fabrics']}", walkaway.HOW]
+             f"Rs above the top of the range, sure: Rs {common._inr(s['above_range_sure'])} on {s['sure_fabrics']} fabrics"
+             + (f" ({s['sure_no_metres']} more above the range without metres, not in the Rs)" if s["sure_no_metres"] else "") + "; "
+             f"unsure (kept apart): Rs {common._inr(s['above_range_unsure'])} on {s['unsure_fabrics']}"
+             + (f" ({s['unsure_no_metres']} more without metres, not in the Rs)" if s["unsure_no_metres"] else ""), walkaway.HOW]
     data = calculator.excel_bytes({"Meeting sheet": pd.DataFrame(rows), "About": pd.DataFrame({"About this sheet": about})})
     name = calculator.clean_name(f"RightPrice_meeting_{s['mill']}_{dt.date.today().isoformat()}.xlsx")
     return common.Download(data, name)

@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`web/pages/dashboard.js`: the quote alerts' money sentence and its caveats come from the reconciled totals ("N current quotes (M without metres, not in the Rs)", the older quotes and the blends on rates not confirmed in no figure), no longer from the alerts' own counts.
+Checked: by reading; check_browser p1.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 Home's quote-alert money sentence is Right cost's own figure (`totals` of `/api/alerts`).

@@ -307,6 +307,8 @@ def brief(key, price=None):
         return dict(base, should=None, should_delivered=None, why=r.get("worked_out_again") or NOT_RELIABLE)
     if r.get("should") is None:
         return dict(base, why="; ".join(r.get("problems") or []) or r.get("worked_out_again") or "not costed yet")
+    if isinstance(price, str) and price and not price.strip():
+        raise common.Refused(400, "The price is blank: type it in figures (Rs a metre, delivered, without GST), or leave it out for the fabric's own")
     p = number_or_400(price, "The price") if price not in (None, "") else r.get("price")
     if p is None:
         return dict(base, why="no price on this fabric yet")
@@ -314,10 +316,9 @@ def brief(key, price=None):
     if r.get("source") == "Fabric list" and r.get("price") is not None and abs(float(p) - float(r["price"])) < 0.005:
         b = walkaway.briefs().get(str(r["id"]))
         if b is not None:
-            from rules import quote_totals          # the two rupee totals of the row, as every total counts them
             return dict(base, brief=b, rates_of={"month": None, "label": "today", "dated": False, "text": "Today's rates: the rate master in use"},
                         above_should_rs=round(r["excess"]) if r.get("excess") is not None else None,
-                        above_range_rs=round(quote_totals.above_range_rs(r)))
+                        above_range_rs=_above_range_rs(r, b, float(p)))
     res, why = costing_of([r])[key]
     if res is None:
         return dict(base, why=why)
@@ -328,7 +329,17 @@ def brief(key, price=None):
         return dict(base, why=f"no brief: {e}")
     q = r.get("metres") or None
     return dict(base, brief=b, rates_of=res.get("rates_of"), above_should_rs=None if b is None or not q else round(b["gap"] * q),
-                above_range_rs=0 if b is None or not q or b["stance"] != "push" or b["above_band"] <= 0 else round(b["above_band"] * q))
+                above_range_rs=0 if b is None else _above_range_rs(r, b, float(p)))
+
+
+def _above_range_rs(r, b, price):
+    """Rs above the top of the range on the row's metres, at the row's own price or a typed one: one rule (the cold review of
+    PR 68), by the brief's stance: Push, or Ask break-up with the price above the top of the range (the verdict
+    "Ask break-up, above range"), the price less the top of the range (settle_up_to) times the metres; quote_totals' own
+    figure (rules/quote_totals.above_range_rs), so at the row's price it is what every total counts."""
+    from rules import quote_totals
+    above = b.get("stance") == "push" or (b.get("stance") == "ask" and (b.get("above_band") or 0) > 0)
+    return round(quote_totals.above_range_rs(dict(r, price=price, band=quote_totals.ABOVE[0] if above else None, top_of_range=b.get("settle_up_to"))))
 
 
 # the quote's figure on the terms it was set against should-cost, by the price basis used (rules/calculator.py, Settings)

@@ -283,13 +283,22 @@ def _costs():
     one_name(out)
     # the same order twice in the fabric list (as the negotiation pack decides it): the same mill's, never another mill's
     # quote of the same code and metres (an RFQ to two mills is two quotes, each its own; F2.5 cold review, 4 Dec 2026)
-    seen = {}
-    for r, i in zip([x for x in out if x["source"] == "Fabric list"], listed):
-        keys = mills.order_keys(r["mill"], r["code"], r["metres"], i["mill"] if i["from_mill"] else None)
-        r["duplicate_of"] = next((seen[k]["code"] for k in keys if k in seen), None)
-        r["replaced_by"] = next((seen[k] for k in keys if k in seen), None)
-        for k in keys:
-            seen.setdefault(k, r)
+    # the newest is the one rule every figure uses (calculator.id_order: the highest numeric id; at one id the row listed
+    # first); a row with no mill is no repeat of another (the cold review of PR 68)
+    from rules.calculator import id_order
+    pairs = list(zip([x for x in out if x["source"] == "Fabric list"], listed))
+    rank = {id(r): (id_order(r), -n) for n, (r, _) in enumerate(pairs)}
+    keys_of = {id(r): mills.order_keys(r["mill"], r["code"], r["metres"], i["mill"] if i["from_mill"] else None) if r.get("mill") else []
+               for r, i in pairs}
+    newest = {}
+    for r, _ in pairs:
+        for k in keys_of[id(r)]:
+            if k not in newest or rank[id(r)] > rank[id(newest[k])]:
+                newest[k] = r
+    for r, i in pairs:
+        newer = next((newest[k] for k in keys_of[id(r)] if newest[k] is not r and rank[id(newest[k])] > rank[id(r)]), None)
+        r["duplicate_of"] = newer["code"] if newer is not None else None
+        r["replaced_by"] = newer
         if r["metres"] is None:
             q = mill_sheet._num(i["mill"].get("Total order qnty")) if i["mill"] else None
             r["metres"] = q if q and q > 0 else None
@@ -341,24 +350,21 @@ def replaced(rows):
     """Older quotes (part P1, 4 Dec 2026): a quote with a newer one of the same mill and code (by numeric id, as every figure
     takes a mill's latest), or a repeat of a newer row of the same mill (duplicate_of), is in no total. Each such row carries
     `replaced_by` (the newer row's key, code, price and day) and `replaced_words`: "Older quote, replaced by Rs X on <date>"."""
-    def num(r):
-        try:
-            return int(r.get("id") or 0)
-        except (TypeError, ValueError):
-            return 0
+    from rules.calculator import id_order as num          # the one "newest" rule (the duplicate loop above uses it too)
     latest = {}
     for r in rows:
-        if r["source"] != "Fabric list" or r.get("code") in (None, "", "(no code)"):
+        # a row with no code, or no mill, is a quote of its own: two quotes with no mill are never one mill's (PR 68's review)
+        if r["source"] != "Fabric list" or r.get("code") in (None, "", "(no code)") or not r.get("mill"):
             continue
-        k = (r.get("mill") or "", r["code"])
+        k = (r["mill"], r["code"])
         if k not in latest or num(r) > num(latest[k]):
             latest[k] = r
     for r in rows:
         if r["source"] != "Fabric list":
             continue
         new = r.get("replaced_by")
-        if new is None and r.get("code") not in (None, "", "(no code)"):
-            x = latest.get((r.get("mill") or "", r["code"]))
+        if new is None and r.get("code") not in (None, "", "(no code)") and r.get("mill"):
+            x = latest.get((r["mill"], r["code"]))
             new = x if x is not None and x is not r else None
         if new is None:
             r["replaced_by"], r["replaced_words"] = None, None

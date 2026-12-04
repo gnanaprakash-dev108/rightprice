@@ -10,6 +10,11 @@ const NEGO = { ladders: null, requote: null, asked: false };
 // ---------------------------------------------------------------- shown to admins first (the Calculator's feature switch)
 // A page opened straight from its address (a supplier's, a fabric's) can be drawn before /api/calculator is read: then a
 // placeholder takes the part's place and is filled once the switch is known (nothing, for someone it is not shown to).
+// part P1: the meeting sheet's quotes above the range with no metres add Rs 0: said beside the sum, not counted in its fabrics
+function noMetres(n) {
+  return n ? ` (${n} more above the range without metres, not in the Rs)` : "";
+}
+
 function negoWhenShown(make) {
   if (typeof calcShown !== "function") return null;
   if (calcShown()) return make();
@@ -32,6 +37,11 @@ function negoRival(x) {
   const c = x.walk_from && x.walk_from.cheaper_not_counted;
   return c ? h("p", { class: "ng-rival", role: "note" }, h("b", {}, `Rival offers Rs ${n2(c.price)}`), ` (not counted: ${c.why}): ${c.mill}, ${c.code}.`) : null;
 }
+// the ladder's words without the "Rival offers ..." sentence negoRival already shows above it: said once (the cold review of PR 68)
+function negoWordsAfterRival(x) {
+  const c = x.walk_from && x.walk_from.cheaper_not_counted, w = x.words || "";
+  return c && c.words && w.startsWith(c.words) ? w.slice(c.words.length).trim() : w;
+}
 function negoApart(x) {
   const ls = (x.walk_from && x.walk_from.not_counted) || [];
   return ls.length ? h("p", { class: "muted ng-apart" }, `Set aside, not counted (${x.walk_from.not_counted_n} from ${x.walk_from.not_counted_mills} ${x.walk_from.not_counted_mills === 1 ? "mill" : "mills"}): ` + ls.map(y => `${y.mill} ${y.code} Rs ${n2(y.price)} (${y.why})`).join("; ") + (x.walk_from.not_counted_n > ls.length ? "; …" : "") + ".") : null;
@@ -44,7 +54,7 @@ function negoLadder(r) {
   const box = h("section", { class: "brief ng-card" }, h("h3", {}, "Counter ladder"), h("p", { class: "muted" }, "Loading…"));
   calcJSON("/api/walkaway?key=" + encodeURIComponent(keyOf(r))).then(v => {
     const x = v.rows[0];
-    fill(box, h("h3", {}, "Counter ladder"), x.none ? h("p", { class: "muted" }, `No ladder: ${x.none}.`) : [negoRival(x), negoLadderFigs(x), h("p", { class: "ng-words" }, x.words), negoApart(x),
+    fill(box, h("h3", {}, "Counter ladder"), x.none ? h("p", { class: "muted" }, `No ladder: ${x.none}.`) : [negoRival(x), negoLadderFigs(x), h("p", { class: "ng-words" }, negoWordsAfterRival(x)), negoApart(x),
       h("p", { class: "muted" }, `Rs a metre, delivered, before GST, as the quote; against ${x.basis_label || "should-cost + freight"} Rs ${n2(x.should_delivered)}. ` + (x.sure ? "" : "The tool is unsure of this fabric's verdict: its rupees are kept apart from the sure ones."))]);
   }).catch(e => fill(box, h("h3", {}, "Counter ladder"), h("p", { class: "muted" }, e.message)));
   return box;
@@ -146,7 +156,7 @@ const negoSupplierLink = key => negoWhenShown(() => h("a", { class: "btn line", 
   function fabric(x, typed) {
     const inp = h("input", { type: "number", step: "0.01", min: "1", max: "50000", inputmode: "decimal", class: "ng-agreed", "aria-label": `Agreed price of ${x.code}, Rs a metre`, value: typed[x.key] ?? "", disabled: !can("do:record_steps") || !x.tracker_key || null });
     inp.addEventListener("input", () => { typed[x.key] = inp.value; });
-    const ladder = x.none ? h("p", { class: "muted" }, `No figures: ${x.none}.`) : [h("div", { class: "ng-ladder" }, [["Opening", x.opening], ["Aim", x.aim], ["Walk-away", x.walk_away]].map(([l, v], i) => [i ? h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→") : null, h("div", { class: "ng-step" }, h("span", { class: "ng-l" }, l), h("b", {}, rs(v)))])), h("p", { class: "ng-words" }, x.words), negoApart(x)];
+    const ladder = x.none ? h("p", { class: "muted" }, `No figures: ${x.none}.`) : [h("div", { class: "ng-ladder" }, [["Opening", x.opening], ["Aim", x.aim], ["Walk-away", x.walk_away]].map(([l, v], i) => [i ? h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→") : null, h("div", { class: "ng-step" }, h("span", { class: "ng-l" }, l), h("b", {}, rs(v)))])), h("p", { class: "ng-words" }, negoWordsAfterRival(x)), negoApart(x)];
     const gap = x.gap === null || x.gap === undefined ? "" : `${x.gap > 0 ? "+" : ""}${fmt(x.gap)}` + (x.gap_pct !== null && x.gap_pct !== undefined ? ` (${x.gap_pct > 0 ? "+" : ""}${fmt(x.gap_pct, 1)}%)` : "");
     return h("article", { class: "ng-fab" + (x.sure ? "" : " unsure") },
       h("header", {}, h("b", { class: "ng-code" }, x.code), x.description ? h("span", { class: "ng-desc" }, ` ${x.description}`) : null,
@@ -181,8 +191,8 @@ const negoSupplierLink = key => negoWhenShown(() => h("a", { class: "btn line", 
         h("div", { class: "ng-acts noprint" }, h("button", { type: "button", class: "btn line", onclick: () => print() }, "Print"),
           h("button", { type: "button", class: "btn line", onclick: async () => { try { await RP.kit.download(await RP.kit.api("/api/meeting/download?mill=" + encodeURIComponent(s.mill_key)), `RightPrice_meeting_${s.mill}.xlsx`); } catch (e) { toast(e.message, false); } } }, "Download Excel"),
           h("a", { class: "btn line", href: "#supplier/" + encodeURIComponent(s.mill_key) }, "Supplier page"), h("a", { class: "btn line", href: "#meeting" }, "Every mill"))),
-      h("div", { class: "ng-tots" }, h("div", {}, h("span", { class: "ng-l" }, "Rs above the top of the range, the tool sure"), h("b", {}, `Rs ${fmt(s.above_range_sure, 0)}`), h("small", { class: "muted" }, ` on ${s.sure_fabrics} ${s.sure_fabrics === 1 ? "fabric" : "fabrics"}`)),
-        h("div", {}, h("span", { class: "ng-l" }, "Apart: the tool unsure"), h("b", {}, `Rs ${fmt(s.above_range_unsure, 0)}`), h("small", { class: "muted" }, ` on ${s.unsure_fabrics} ${s.unsure_fabrics === 1 ? "fabric" : "fabrics"}`)),
+      h("div", { class: "ng-tots" }, h("div", {}, h("span", { class: "ng-l" }, "Rs above the top of the range, the tool sure"), h("b", {}, `Rs ${fmt(s.above_range_sure, 0)}`), h("small", { class: "muted" }, ` on ${s.sure_fabrics} ${s.sure_fabrics === 1 ? "fabric" : "fabrics"}` + noMetres(s.sure_no_metres))),
+        h("div", {}, h("span", { class: "ng-l" }, "Apart: the tool unsure"), h("b", {}, `Rs ${fmt(s.above_range_unsure, 0)}`), h("small", { class: "muted" }, ` on ${s.unsure_fabrics} ${s.unsure_fabrics === 1 ? "fabric" : "fabrics"}` + noMetres(s.unsure_no_metres))),
         nf ? h("div", {}, h("span", { class: "ng-l" }, "No figures"), h("b", {}, String(nf)), h("small", { class: "muted" }, " (should-cost not to be relied on, or not costed)")) : null),
       h("p", { class: "muted ng-basis" }, s.basis.line + " " + s.how),
       s.rows.map(x => fabric(x, typed)),

@@ -3,17 +3,28 @@ import re
 
 
 MILL_WORDS = {"ltd", "limited", "mills", "mill", "pvt", "private", "co", "company", "the", "p"}
-# a supplier written SAP's way, "1291088    MU KELLEY LOOMS": its vendor number first (the purchase side's VENDOR_NO, and
-# freight.split_supplier's, one rule): left out of the mill's key and of the name shown (part P1, 4 Dec 2026)
-VENDOR_NO = re.compile(r"^\s*\d+\s+")
+# a supplier written SAP's way, "1291088    MU KELLEY LOOMS": a vendor number of five digits or more, then two spaces or
+# more (or a tab), then the name (part P1, 4 Dec 2026; the cold review of PR 68). The one rule for the purchase side
+# (purchases, brain), freight.split_supplier and mill_key: left out of the mill's key and of the name shown, exactly once.
+# A name that merely starts with a number ("786 Textiles", "555 Mills Ltd", "4-Star Fabrics") keeps it.
+VENDOR_NO = re.compile(r"^\s*(\d{5,})(?:[ ]{2,}|\t)\s*(?=\S)")
 
 
 _mill_alias = {}        # a name cut short in the purchase-order data -> the full name it is the start of (set in costs())
 
 
+def split_vendor(name):
+    """A supplier as written -> (SAP's vendor number or "", the name without it): "1291088    MU KELLEY LOOMS" ->
+    ("1291088", "MU KELLEY LOOMS"); "786 Textiles" -> ("", "786 Textiles"). Strips once: the name it gives back is
+    never stripped again by plain_name (it is not in SAP's shape unless the mill's own name is)."""
+    s = str(name or "")
+    m = VENDOR_NO.match(s)
+    return (m.group(1), s[m.end():].strip()) if m else ("", s.strip())
+
+
 def plain_name(name):
     """A supplier as written, without SAP's vendor number in front: "1291088    MU KELLEY LOOMS" -> "MU KELLEY LOOMS"."""
-    return VENDOR_NO.sub("", str(name or "")).strip()
+    return split_vendor(name)[1]
 
 
 def display_name(name):
@@ -23,8 +34,10 @@ def display_name(name):
     return n.title() if n and n.upper() == n and any(ch.isalpha() for ch in n) else n
 
 
-def _mill_base(name):
-    words = re.sub(r"[^\w\u0900-\u0DFF ]+|_", " ", plain_name(name).lower()).split()      # Indian scripts keep their vowel signs
+def _mill_base(name, strip=True):
+    """The key's words. strip=False: as before part P1 (the vendor number kept in): rules/mill_rekey.py finds the keys
+    stored that way."""
+    words = re.sub(r"[^\w\u0900-\u0DFF ]+|_", " ", (plain_name(name) if strip else str(name or "")).lower()).split()      # Indian scripts keep their vowel signs
     cut_ = lambda w: len(w) >= 3 and ("limited".startswith(w) or "private".startswith(w))
     keep = [w for w in words if w not in MILL_WORDS and not cut_(w)]
     if len(keep) > 1 and keep[-1] in ("l", "li", "lt"):          # "Raymond Luxury Cottons L": the name was cut off inside Ltd or Limited

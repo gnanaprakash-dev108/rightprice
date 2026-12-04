@@ -2,13 +2,12 @@
 record (a supplier written SAP's way joins its purchase mill), one cost basis per fabric (should-cost + freight, against the
 quote delivered without GST), reconciled totals (one definition, rules/quote_totals.py, older quotes in none), an honest
 quote comparison (the Lowest badge, the rivals not counted, the walk-away capped at the top of the range, Firm's words beside
-a placeholder rate), and the migration that re-keys the stored mill keys (db/070_one_mill_key.sql). Run inside
+a placeholder rate), and the one-time step that re-keys the stored mill keys (rules/mill_rekey.py). Run inside
 check_server.py's suite (TAGS.unit("p1")) on its TestClient `c`.
 
 Every mill and fabric here is made up (checks/fixtures/made_up.py's mills, checks/negotiate_checks.py's sheets, and the two
 sheets below). Each figure is set against one worked out apart: the rows Right cost lists, sums done here."""
 import json
-import os
 
 from checks import negotiate_checks as f25
 
@@ -53,6 +52,18 @@ def run(c, check, cs):
           "and no runs of spaces",
           mills.mill_key(sap) == mk == mills.mill_key("TUNGA  COTTON MILLS") and mills.display_name(sap) == "Tunga Cotton Mills"
           and mills.plain_name("  1290002   X") == "X", json.dumps([mills.mill_key(sap), mk, mills.display_name(sap)]))
+    from rules import freight
+    sp = freight.split_supplier("1200094    786 TEXTILES")
+    check(f"{k} only SAP's shape is a vendor number (five digits or more, then two spaces or more or a tab), stripped once on every side: "
+          "'786 Textiles' and '999 Textiles' are two mills, '555 Mills Ltd' keeps its number, '1200094    786 TEXTILES' is '786 textile' "
+          "on the purchase side and on a quote alike, and stripping again changes nothing",
+          mills.mill_key("786 Textiles") != mills.mill_key("999 Textiles") and mills.mill_key("786 Textiles") == "786 textile"
+          and mills.mill_key("555 Mills Ltd") == "555" and mills.mill_key("4-Star Fabrics") == "4 star fabric"
+          and mills.mill_key("1291088-MU KELLEY") == "1291088 mu kelley"
+          and mills.mill_key("1200094    786 TEXTILES") == mills.mill_key("1200094\t786 TEXTILES") == sp[2] == "786 textile" == mills.mill_key(sp[1])
+          and sp[:2] == ("1200094", "786 Textiles") and mills.plain_name(mills.plain_name("1200094    786 TEXTILES")) == "786 TEXTILES"
+          and mills.split_vendor("12345 MU ONE SPACE") == ("", "12345 MU ONE SPACE"),
+          json.dumps([mills.mill_key(n_) for n_ in ("786 Textiles", "999 Textiles", "555 Mills Ltd", "1200094    786 TEXTILES")] + list(sp)))
     check(f"{k} a quote whose supplier is written SAP's way joins its purchase mill: one key, and the purchase side's name on screen",
           q.get("mill") == mk and po and q.get("supplier") == po[0]["supplier"] and "1290002" not in str(q.get("supplier")) and "  " not in str(q.get("supplier"))
           and q.get("supplier_written") == sap,
@@ -81,35 +92,121 @@ def run(c, check, cs):
                   for m_ in {r.get("mill") for r in rows if r["source"] == "Fabric list" and r.get("mill")}),
           str(sorted({r.get("supplier") for r in rows if r["source"] == "Fabric list"})[:12]))
 
-    # the migration: old keys stored with a vendor number join the same mill; run twice, nothing more changes
+    # the one-time re-key (rules/mill_rekey.py: mills.mill_key itself, not a pattern of its own): keys stored with a vendor
+    # number join the same mill; one mill under two vendor numbers merges into one row (history kept, audited); a name that
+    # merely starts with a number or has punctuation after its digits stays; run again, nothing changes; an error leaves
+    # every key as it was and the app up
     import store
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "db", "070_one_mill_key.sql")
+    from rules import mill_rekey
     st = store.get()
-    now = "2026-12-04T00:00:00"
+    old, new_ = "2026-12-01T00:00:00", "2026-12-03T00:00:00"
+    ids = {}
     with st.tx(write="migrate") as cur:
-        for g_, k_, m_ in (("P1-MIG", "1290099 mu migr", "1290099    MU MIGR"), ("P1-MIG2", "1290098 mu twin", "1290098    MU TWIN"), ("P1-MIG2", "mu twin", "MU TWIN")):
-            cur.run("INSERT INTO nego_desk (items_group, mill_key, mill, created_at, updated_at) VALUES (%s, %s, %s, %s, %s)", (g_, k_, m_, now, now))
-        cur.run("INSERT INTO quote_history (quote_id, code, mill_key, mill, recorded_at) VALUES (%s, %s, %s, %s, %s)",
-                ("p1-mig-1", "P1MIG", "1290099 mu migr", "1290099    MU MIGR", now))
-    snap = lambda: st._read(lambda cur: (sorted(tuple(x) for x in cur.all("SELECT items_group, mill_key, mill FROM nego_desk WHERE items_group LIKE 'P1-MIG%%'")),
-                                         list(cur.one("SELECT mill_key, mill FROM quote_history WHERE quote_id = 'p1-mig-1'"))))
-    got = []
-    for _ in range(2):
-        with st.tx(write="migrate") as cur:
-            for stmt in st._sql_file(path):
-                cur.run(stmt)
-        got.append(snap())
-    # both rows of the pair whose new key was taken are still on the Negotiation desk, each as it was: nothing lost
-    twins = sorted((d["mill_key"], d["mill"]) for d in c.get("/api/desk").json()["rows"] if d["items_group"] == "P1-MIG2")
-    got.append(twins)
+        def desk(g_, name, at, remarks=""):
+            cur.run("INSERT INTO nego_desk (items_group, mill_key, mill, remarks, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)",
+                    (g_, mills._mill_base(name, strip=False), name, remarks, at, at))
+            return cur.one("SELECT id FROM nego_desk WHERE items_group = %s AND mill = %s", (g_, name))[0]
+        ids["migr"] = desk("P1-MIG", "1290099    MU MIGR", old)
+        ids["twin_a"] = desk("P1-MIG2", "1290098    MU TWIN", old, "asked for the break-up")      # older, with a note
+        ids["twin_b"] = desk("P1-MIG2", "1290097\tMU TWIN", new_)                                  # newest: kept
+        ids["twin_p"] = desk("P1-MIG2", "MU TWIN", "2026-11-30T00:00:00")                          # already under the new key
+        for n_ in ("1291088-MU KELLEY", "4-Star Fabrics", "786 Textiles", "999 Textiles"):
+            ids[n_] = desk("P1-MIG3", n_, old)
+        for d_ in ("twin_a", "twin_b", "twin_p"):
+            cur.run("INSERT INTO nego_desk_change (desk_id, at, by_whom, what, old, new) VALUES (%s, %s, 'p1 check', 'status', 'Open', %s)", (ids[d_], old, d_))
+        for name, at, d_ in (("1290098    MU TWIN", old, "twin_a"), ("1290097    MU TWIN", new_, "twin_b")):
+            cur.run("INSERT INTO plan_purchase (fabric_code, mill_key, mill, desk_id, added_at, updated_at) VALUES ('P1MIGC', %s, %s, %s, %s, %s)",
+                    (mills._mill_base(name, strip=False), name, ids[d_], at, at))
+            pid = cur.one("SELECT id FROM plan_purchase WHERE fabric_code = 'P1MIGC' AND mill = %s", (name,))[0]
+            cur.run("INSERT INTO plan_purchase_change (plan_id, at, by_whom, what, old, new) VALUES (%s, %s, 'p1 check', 'price', '', %s)", (pid, at, d_))
+        for name, at, m_ in (("1290098    MU TWIN", old, '{"price": "older"}'), ("1290097    MU TWIN", new_, '{"price": "newer"}')):
+            cur.run("INSERT INTO calc_mapping (mill_key, mill, mapping, saved_at) VALUES (%s, %s, %s, %s)", (mills._mill_base(name, strip=False), name, m_, at))
+        for i_, name in enumerate(("1290098    MU TWIN", "1290097    MU TWIN")):
+            cur.run("INSERT INTO quote_history (quote_id, code, mill_key, mill, recorded_at) VALUES (%s, 'P1MIG', %s, %s, %s)",
+                    (f"p1-mig-{i_}", mills._mill_base(name, strip=False), name, old))
+            cur.run("INSERT INTO mill_rate_card (mill_key, mill, at) VALUES (%s, %s, %s)", (mills._mill_base(name, strip=False), name, f"p1-mig-{i_}"))
+    twin = mills.mill_key("MU TWIN")
+
+    def snap(cur):
+        g = lambda sql, *a: [tuple(x) for x in cur.all(sql, a)]
+        return {"desk": g("SELECT id, items_group, mill_key, mill, remarks FROM nego_desk WHERE items_group LIKE 'P1-MIG%%' ORDER BY id"),
+                "desk_changes": g("SELECT desk_id, by_whom, what, new FROM nego_desk_change WHERE desk_id IN (SELECT id FROM nego_desk WHERE items_group LIKE 'P1-MIG%%') ORDER BY id"),
+                "plan": g("SELECT p.id, p.mill_key, p.mill, p.desk_id FROM plan_purchase p WHERE fabric_code = 'P1MIGC' ORDER BY id"),
+                "plan_changes": g("SELECT c.what, c.new FROM plan_purchase_change c JOIN plan_purchase p ON p.id = c.plan_id WHERE p.fabric_code = 'P1MIGC' ORDER BY c.id"),
+                "maps": g("SELECT mill_key, mill, mapping FROM calc_mapping WHERE mill_key LIKE '%%mu twin' ORDER BY mill_key"),
+                "history": g("SELECT mill_key, mill FROM quote_history WHERE quote_id LIKE 'p1-mig-%%' ORDER BY quote_id"),
+                "cards": g("SELECT mill_key, mill FROM mill_rate_card WHERE at LIKE 'p1-mig-%%' ORDER BY at")}
     with st.tx(write="migrate") as cur:
+        audit0 = cur.one("SELECT COALESCE(MAX(id), 0) FROM audit_log")[0]
+        done1 = mill_rekey.rekey(cur)
+        after1 = snap(cur)
+        audit = [tuple(x) for x in cur.all("SELECT entity, entity_id, action FROM audit_log WHERE id > %s AND who = %s", (audit0, mill_rekey.WHO))]
+        done2 = mill_rekey.rekey(cur)
+        after2 = snap(cur)
+    kept = [d for d in after1["desk"] if d[1] == "P1-MIG2"]
+    others = {d[3]: d[2] for d in after1["desk"] if d[1] == "P1-MIG3"}
+    check(f"{k} the one-time re-key (rules/mill_rekey.py) re-keys a key stored with SAP's vendor number by mills.mill_key itself; one mill "
+          "under two vendor numbers and its plain spelling merge into one desk row (the newest kept, the older one's note taken, every "
+          "change history line kept on it, a 'merged' line added), its plan purchases into one row following that desk row (history kept), "
+          "its column mappings into one (the latest), the quote history and rate cards re-keyed; every change in the change record "
+          "(who = 'system: one mill key')",
+          [d[2:] for d in after1["desk"] if d[1] == "P1-MIG"] == [(mills.mill_key("1290099    MU MIGR"), "Mu Migr", "")]
+          and len(kept) == 1 and kept[0][0] == ids["twin_b"] and kept[0][2:] == (twin, "Mu Twin", "asked for the break-up")
+          and sorted(x[3] for x in after1["desk_changes"] if x[2] == "status") == ["twin_a", "twin_b", "twin_p"]
+          and all(x[0] == ids["twin_b"] for x in after1["desk_changes"] if x[3] in ("twin_a", "twin_b", "twin_p"))
+          and sum(1 for x in after1["desk_changes"] if x[0] == ids["twin_b"] and x[2] == "merged" and x[1] == mill_rekey.WHO) == 2
+          and len(after1["plan"]) == 1 and after1["plan"][0][1:] == (twin, "Mu Twin", ids["twin_b"])
+          and sorted(x[1] for x in after1["plan_changes"] if x[0] == "price") == ["twin_a", "twin_b"]
+          and after1["maps"] == [(twin, "Mu Twin", '{"price": "newer"}')]
+          and after1["history"] == after1["cards"] == [(twin, "Mu Twin")] * 2
+          and {("nego_desk", str(ids["twin_a"])), ("nego_desk", str(ids["twin_p"])), ("nego_desk", str(ids["twin_b"])), ("nego_desk", str(ids["migr"]))}
+          <= {(a[0], a[1]) for a in audit} and sum(1 for a in audit if a[0] in ("plan_purchase", "calc_mapping", "quote_history", "mill_rate_card")) >= 7,
+          json.dumps({"after": after1, "audit": audit[:20], "done": done1}, default=str)[:900])
+    check(f"{k} the re-key leaves a name that merely starts with a number, or has punctuation after its digits, as it was "
+          "('1291088-MU KELLEY', '4-Star Fabrics', '786 Textiles', '999 Textiles': four mills, keyed as mill_key keys them), and run "
+          "again on its own result it changes nothing",
+          others == {n_: mills.mill_key(n_) for n_ in ("1291088-MU KELLEY", "4-Star Fabrics", "786 Textiles", "999 Textiles")}
+          and len(set(others.values())) == 4 and after2 == after1 and not any(done2.values()),
+          json.dumps({"others": others, "done2": done2}, default=str)[:600])
+
+    # a forced error: everything rolled back, the error logged, the step not recorded (tried again next start), the app up
+    with st.tx(write="migrate") as cur:
+        cur.run("DELETE FROM schema_migration WHERE name = %s", (mill_rekey.STEP,))
+        cur.run("INSERT INTO nego_desk (items_group, mill_key, mill, created_at, updated_at) VALUES ('P1-MIG4', '1290096 mu fail', '1290096    MU FAIL', %s, %s)", (old, old))
+    real = mill_rekey.rekey
+
+    def broken(cur, who=mill_rekey.WHO):
+        real(cur, who)
+        raise RuntimeError("p1 check: a forced error after the re-key")
+    from foundation import errors as errors_
+    mill_rekey.rekey = broken
+    try:
+        failed = mill_rekey.run_once()
+    finally:
+        mill_rekey.rekey = real
+    with st.tx() as cur:
+        stays = cur.one("SELECT mill_key, mill FROM nego_desk WHERE items_group = 'P1-MIG4'")
+        recorded = cur.one("SELECT name FROM schema_migration WHERE name = %s", (mill_rekey.STEP,))
+    logged = [e for e in errors_.recent(limit=20)["rows"] if "one mill key" in str(e.get("source"))]
+    up = c.get("/api/desk").status_code
+    again = mill_rekey.run_once()                                        # the next start: done, and recorded
+    with st.tx() as cur:
+        fixed = cur.one("SELECT mill_key FROM nego_desk WHERE items_group = 'P1-MIG4'")[0]
+        recorded2 = cur.one("SELECT name FROM schema_migration WHERE name = %s", (mill_rekey.STEP,))
+    check(f"{k} an error during the re-key changes nothing (every key as it was, the step not recorded), is in the error log, and the app "
+          "answers on the old keys; the next start does it, and records it once",
+          isinstance(failed, dict) and "error" in failed and tuple(stays) == ("1290096 mu fail", "1290096    MU FAIL") and not recorded
+          and logged and up == 200 and fixed == mills.mill_key("1290096    MU FAIL") == "mu fail" and recorded2 and mill_rekey.run_once() is None
+          and isinstance(again, dict) and "error" not in again,
+          json.dumps({"failed": failed, "stays": stays, "logged": len(logged), "up": up, "fixed": fixed}, default=str)[:600])
+    with st.tx(write="migrate") as cur:
+        cur.run("DELETE FROM plan_purchase_change WHERE plan_id IN (SELECT id FROM plan_purchase WHERE fabric_code = 'P1MIGC')")
+        cur.run("DELETE FROM plan_purchase WHERE fabric_code = 'P1MIGC'")
+        cur.run("DELETE FROM nego_desk_change WHERE desk_id IN (SELECT id FROM nego_desk WHERE items_group LIKE 'P1-MIG%%')")
         cur.run("DELETE FROM nego_desk WHERE items_group LIKE 'P1-MIG%%'")
-        cur.run("DELETE FROM quote_history WHERE quote_id = 'p1-mig-1'")
-    check(f"{k} db/070_one_mill_key.sql re-keys a stored key with a vendor number to the key mill_key gives now, cleans the name shown, "
-          "leaves a row whose new key is taken as it was (nothing deleted: the desk shows both rows), and a second run changes nothing",
-          got[0] == got[1] and got[2] == [("1290098 mu twin", "1290098    MU TWIN"), ("mu twin", "MU TWIN")] and got[0][0] == [("P1-MIG", mills.mill_key("1290099    MU MIGR"), "MU MIGR"), ("P1-MIG2", "1290098 mu twin", "1290098    MU TWIN"),
-                                              ("P1-MIG2", "mu twin", "MU TWIN")] and got[0][1] == [mills.mill_key("1290099 MU MIGR"), "MU MIGR"],
-          json.dumps(got))
+        cur.run("DELETE FROM calc_mapping WHERE mill_key = %s", (twin,))
+        cur.run("DELETE FROM quote_history WHERE quote_id LIKE 'p1-mig-%%'")
+        cur.run("DELETE FROM mill_rate_card WHERE at LIKE 'p1-mig-%%'")
 
     # ---------------------------------------------------------------- 2. one cost basis per fabric
     fl = [r for r in rows if r["source"] == "Fabric list" and r.get("gap_pct") is not None and r.get("should_delivered")]
@@ -136,8 +233,14 @@ def run(c, check, cs):
                       "ladder": [w_.get("should_delivered"), w_.get("opening"), w_.get("top_of_range"), w_.get("above_range_rs")],
                       "row": [a1.get("should_delivered"), a1.get("open_at"), a1.get("top_of_range"), a1.get("above_range_rs")],
                       "sheet": [sh.get("opening"), sh.get("above_range_rs")]}, default=str))
-    bad = [c.get("/api/costs/brief", params=p_).status_code for p_ in ({"key": "Fabric list|nope"}, {"key": key_(a1), "price": "nan"}, {"key": key_(a1), "price": "-3"})]
-    check(f"{k} the brief's address: an unknown fabric 404, a price not a number above zero 400", bad == [404, 400, 400], str(bad))
+    bad = [c.get("/api/costs/brief", params=p_) for p_ in ({"key": "Fabric list|nope"}, {"key": key_(a1), "price": "nan"}, {"key": key_(a1), "price": "-3"},
+                                                           {"key": key_(a1), "price": "   "})]
+    check(f"{k} the brief's address: an unknown fabric 404, a price not a number above zero 400, a blank price (spaces) 400 in words",
+          [x.status_code for x in bad] == [404, 400, 400, 400] and "blank" in bad[3].text, str([(x.status_code, x.text[:80]) for x in bad]))
+    near_ = c.get("/api/costs/brief", params={"key": key_(a1), "price": f"{a1['price'] + 0.01:.2f}"}).json()
+    check(f"{k} the brief's Rs above the top of the range by one rule at the row's own price and at a typed one (a paisa more: a paisa "
+          "more a metre)", a1.get("metres") and abs((near_.get("above_range_rs") or 0) - (b_["above_range_rs"] + 0.01 * a1["metres"])) <= 1,
+          json.dumps([near_.get("above_range_rs"), b_["above_range_rs"], a1.get("metres"), a1.get("band")]))
 
     # ---------------------------------------------------------------- 3. reconciled totals
     old = next(r for r in rows if r["source"] == "Fabric list" and str(r["id"]) == str(s["old"]["id"]))
@@ -173,9 +276,24 @@ def run(c, check, cs):
                       tg["rs_above_range_sure"], tg["rs_above_should_sure"], tg["rs_above_should_unsure"]]))
     sha = c.get("/api/meeting", params={"mill": f25.MILL_A}).json()
     ma = next((m_ for m_ in ms if m_["key"] == mills.mill_key(f25.MILL_A)), {})
-    check(f"{k} the meeting sheet's Rs above the top of the range is the Mills tab's for the mill (sure, and unsure apart)",
-          sha["above_range_sure"] == ma.get("rs_above_range_sure") and sha["above_range_unsure"] == ma.get("rs_above_range_unsure"),
-          json.dumps([sha["above_range_sure"], sha["above_range_unsure"], ma.get("rs_above_range_sure"), ma.get("rs_above_range_unsure")]))
+    in_sum = lambda w: [x for x in sha["rows"] if x.get("in_totals") == w and x.get("above_range_rs")]
+    check(f"{k} the meeting sheet's Rs above the top of the range is the Mills tab's for the mill (sure, and unsure apart), and adds up on "
+          "the sheet: \"Rs X on N fabrics\" is the sum of the rows' Rs and N the rows that add to it (no-metre quotes said apart)",
+          near(sha["above_range_sure"], ma.get("rs_above_range_sure"), len(sha["rows"])) and near(sha["above_range_unsure"], ma.get("rs_above_range_unsure"), len(sha["rows"]))
+          and sha["above_range_sure"] == sum(x["above_range_rs"] for x in in_sum(quote_totals.ABOVE_SURE)) and sha["sure_fabrics"] == len(in_sum(quote_totals.ABOVE_SURE))
+          and sha["above_range_unsure"] == sum(x["above_range_rs"] for x in in_sum(quote_totals.ABOVE_UNSURE)) and sha["unsure_fabrics"] == len(in_sum(quote_totals.ABOVE_UNSURE))
+          and sha["sure_fabrics"] >= 1 and all(x.get("above_range_rs") is None for x in sha["rows"] if x.get("in_totals") not in (quote_totals.ABOVE_SURE, quote_totals.ABOVE_UNSURE)),
+          json.dumps([sha["above_range_sure"], sha["above_range_unsure"], sha["sure_fabrics"], sha["unsure_fabrics"], ma.get("rs_above_range_sure"), ma.get("rs_above_range_unsure"),
+                      [(x["code"], x.get("in_totals"), x.get("above_range_rs")) for x in sha["rows"]]], default=str)[:800])
+    # a blend costed on rates not confirmed yet is in no sum, sure or unsure (rightcost.blend_unsure; the cold review of PR 68)
+    bl = dict(source="Fabric list", id="p1-blend", code="P1BL", price=300.0, should=200.0, gap=100.0, metres=1000, band="Push",
+              top_of_range=210.0, excess=100000, blend=True, placeholders=["a fibre rate"])
+    tb = quote_totals.totals([bl])
+    check(f"{k} a blend costed on rates not confirmed yet (a Push at Rs 90 a metre above its range, 1,000 m) is in no sum: counted apart, "
+          "neither sure nor unsure",
+          quote_totals.tally(bl) == quote_totals.BLEND and tb["blend_unsure"] == 1 and tb["quoted"] == tb["above"] == 0
+          and tb["rs_above_range_sure"] == tb["rs_above_range_unsure"] == tb["rs_above_should_unsure"] == 0
+          and quote_totals.tally(dict(bl, blend=False)) in (quote_totals.ABOVE_SURE, quote_totals.ABOVE_UNSURE), json.dumps(tb, default=str)[:400])
 
     # ---------------------------------------------------------------- 4. honest quote comparison
     qa = c.get("/api/costs/quotes", params={"key": key_(a1)}).json()

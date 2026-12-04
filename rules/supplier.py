@@ -145,9 +145,13 @@ def _bought_line(po):
 
 
 def _above_range(r, unsure=False):
-    """Rupees above the top of the usual range on a Push row: the price less the top of the range (both to the paisa,
-    as the brief prints them), times the metres. Only on a row whose verdict the tool is sure of (rightcost.trust); with
-    unsure, only on a Push row it is unsure of (shown apart, never added in)."""
+    """Rupees above the top of the usual range, times the metres: sure, or with unsure the tool's unsure ones (shown apart,
+    never added in). A quote (a Fabric list row) is quote_totals' (part P1, the cold review of PR 68: one rule with the cards,
+    the Mills tab, Home, the desk and the meeting sheet: Push or Ask break-up above the range, an older quote or a blend on
+    rates not confirmed yet in no sum). A purchase: a Push row, the price paid less the top of the range (both to the paisa,
+    as the brief prints them); sure by rightcost.trust."""
+    if r.get("source") == "Fabric list":
+        return quote_totals.above_range_rs(r) if quote_totals.tally(r) == (quote_totals.ABOVE_UNSURE if unsure else quote_totals.ABOVE_SURE) else 0.0
     if r["band"] != "Push" or not r.get("range") or not r.get("metres") or r.get("should") is None or r.get("price") is None:
         return 0.0
     if rightcost.firm(r) == unsure:

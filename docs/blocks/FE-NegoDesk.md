@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`web/pages/rightcost-nego.js`: "Rival offers ..." is said once (above the ladder; the ladder's words without it); the meeting sheet's sums say the quotes above the range without metres apart.
+Checked: check_browser p1 (the card says it once).
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 The ladder's walk-away subtitle says when it stops at the top of the range (the rival above its own range) or when no quote is sure; the rival not counted ("Rival offers Rs X (not counted: why)") and the quotes set aside, on the ladder card and the meeting sheet; the desk's columns named for what they are against, Rs above the top of the range beside.

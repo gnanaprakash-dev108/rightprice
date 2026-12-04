@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`rules/mills.py`: a vendor number is SAP's shape only (VENDOR_NO: five digits or more, then two spaces or more, or a tab), split off once by `split_vendor`, the one function freight.split_supplier, plain_name and mill_key share: "786 Textiles" and "999 Textiles" stay two mills, "555 Mills Ltd" keeps its number, and "1200094    786 TEXTILES" is "786 textile" on the purchase side and on a quote alike (it was stripped twice on the purchase side). `_mill_base(name, strip=False)` gives the old key, for rules/mill_rekey.py. `rules/supplier.py`: `_above_range` of a quote is quote_totals' (Push or Ask break-up above the range, older quotes and blends on rates not confirmed in no sum); a purchase's is as before.
+Checked: check_server part p1 (the names above), BE-NegoDesk's parts.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `mills.mill_key` strips a leading SAP vendor number ("1290002    TUNGA COTTON MILLS" and "Tunga Cotton Mills" are one key), as the purchase side and freight already did; `plain_name` and `display_name` (no vendor number, no runs of spaces). The supplier list and page count current quotes only (`quote_totals.is_current` in place of `duplicate_of`).

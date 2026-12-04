@@ -91,8 +91,9 @@ def run(data, check, cb):
                 page.wait_for_selector(".ng-rival")
                 ng = page.inner_text(".main")
                 check(f"P1 on {dev}: the Negotiation tab names the cheaper rival not counted, with why (\"Rival offers Rs 20.00 (not counted: ...)\"), "
-                      "and the walk-away says no other quote the tool is sure of",
+                      "once (the cold review of PR 68), and the walk-away says no other quote the tool is sure of",
                       "Rival offers Rs 20.00" in page.inner_text(".ng-rival") and "(not counted: " in page.inner_text(".ng-rival") and MILL_Y in page.inner_text(".ng-rival")
+                      and page.inner_text(".ng-card").count("Rival offers") == 1
                       and lad["walk_from"]["kind"] == "usual range" and "No other mill quotes this construction" not in ng and page.evaluate(wide) <= 1 and not page.errors,
                       f"{page.inner_text('.ng-rival')!r} {page.errors[:3]}")
                 page.wait_for_selector(".qside .qsummary")            # every mill's quote, on the same tab (part P2)

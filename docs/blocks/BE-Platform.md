@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`foundation/health.py`: tables.steps_not_applied lists rules/mill_rekey.py's step while it is not done (it failed at start: the error log says why).
+Checked: check_server part p1.
+
 ## Part F0, the foundation (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-f0)
 
 GP's brief: the foundation for ten years (database rules, a change record, a golden costing set, a lint gate, security,

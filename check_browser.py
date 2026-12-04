@@ -2199,10 +2199,11 @@ def main():
                 page.wait_for_timeout(500)
                 page.evaluate("() => { state.shown = 100000; render(); }")         # every row in view drawn, so "empty" means empty
                 g = page.evaluate(GRID)
-                MONEY = ["code", "supplier", "price", "should", "gap_pct", "excess", "band", "trust", "metres"]      # "Tool sure?" right after the verdict (package B)
+                # "Tool sure?" right after the verdict (package B); part P1 (4 Dec 2026): the basis the gap is against, should-cost + freight, beside should-cost
+                MONEY = ["code", "supplier", "price", "should", "should_delivered", "gap_pct", "excess", "band", "trust", "metres"]
                 lead = lambda cols: [c for c in cols if c and c != "rowstatus"]
                 seen = bool(g["paid"] and g["should"] and g["box"]) and g["paid"][0] >= g["box"][0] and g["should"][1] <= g["box"][1] <= 1280
-                check("Right cost at 1280 px: the columns money first (fabric code, supplier, paid, should-cost, gap %, gap Rs, verdict), Paid and Should-cost "
+                check("Right cost at 1280 px: the columns money first (fabric code, supplier, paid, should-cost, should-cost + freight, gap %, gap Rs, verdict), Paid and Should-cost "
                       "in view without scrolling sideways, the code and the supplier frozen, no header cut short, no column shown that is empty for every row "
                       "(Negotiation hidden while empty, Image hidden at first; the fabric list's quote alerts say Seen once marked), the page itself not scrolling sideways",
                       lead(g["cols"])[:len(MONEY)] == MONEY and seen and g["pinned"] == ["select", "code", "supplier"] and not g["cut"] and not g["blank"]

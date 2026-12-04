@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
-docs/BLOCKS.md: rules/quote_totals.py (BE-Calculator), db/070_one_mill_key.sql (DB-Calculator), checks/p1_checks.py and checks/p1_browser.py (CHECKS), `GET /api/costs/brief` (BE-RightCost, FE-Fabric-Page), and the Check tags lines for p1.
+docs/BLOCKS.md: rules/quote_totals.py (BE-Calculator), rules/mill_rekey.py (DB-Calculator; it replaced db/070_one_mill_key.sql after the cold review of PR 68), checks/p1_checks.py and checks/p1_browser.py (CHECKS), `GET /api/costs/brief` (BE-RightCost, FE-Fabric-Page), and the Check tags lines for p1.
 Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
 
 ## Blocks step 3: clean-ups (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks3; GP approved)

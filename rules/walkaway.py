@@ -46,11 +46,12 @@ def rows():
 def latest(rs=None):
     """Each mill's latest quote of each code: the row added last (calculator._latest, by numeric id); part P1: never an older
     quote (quote_totals.current: one replaced by a newer quote of the same mill and code, or a repeat of the same mill's order),
-    the one definition every total uses."""
+    the one definition every total uses. A quote with no fabric code is kept, on its own."""
     from rules import quote_totals
     rs = rows() if rs is None else rs
-    return calculator._latest([r for r in quote_totals.current(rs) if r.get("code") not in (None, "", "(no code)")],
-                              lambda r: (mill_of(r), r.get("code")))
+    # a row with no code is a quote of its own (calculator._latest keys it by its row), as quote_totals counts it: one rule
+    # for the meeting sheet and every total (the cold review of PR 68)
+    return calculator._latest(quote_totals.current(rs), lambda r: (mill_of(r), r.get("code")))
 
 
 def briefs():
@@ -119,6 +120,10 @@ def rival_why(x, cfg, fl, today):
     return None if t is None else "" if t[0] == "unsure" else t[1]
 
 
+def _coded(x):
+    return x.get("code") not in (None, "", "(no code)")
+
+
 class RivalIndex:
     """The other mills' latest quotes, indexed once per request by code and by Items group (each with rival_why, its mill, key
     and rank worked out once), so each ladder looks only at its own code's and group's quotes: one pass over the rows, not one
@@ -136,12 +141,14 @@ class RivalIndex:
             if why == "":
                 t = rival_test(x, cfg, fl, today)
                 e = (x, t[1] if t else "", mk, key(x), round(x["price"], 2), -calculator.id_order(x))
-                self.out_code.setdefault(x.get("code"), []).append(e)
+                if _coded(x):
+                    self.out_code.setdefault(x.get("code"), []).append(e)
                 if x.get("items_group"):
                     self.out_group.setdefault(x["items_group"], []).append(e)
                 continue
             e = (x, why, mk, key(x), round(x["price"], 2), -calculator.id_order(x))
-            self.by_code.setdefault(x.get("code"), []).append(e)
+            if _coded(x):                                   # a quote with no code is no rival of another with none
+                self.by_code.setdefault(x.get("code"), []).append(e)
             if x.get("items_group"):
                 self.by_group.setdefault(x["items_group"], []).append(e)
         for d in (self.by_code, self.by_group, self.out_code, self.out_group):     # each list the cheapest first (then the latest added)
@@ -243,7 +250,8 @@ def ladder(r, rivals, brief_of):
         x, why = cheaper
         src["cheaper_not_counted"] = {"mill": x.get("supplier") or mill_of(x), "code": x.get("code"), "key": key(x), "price": round(x["price"], 2),
                                       "quoted_on": x.get("added"), "why": why}
-        words.insert(0, f"Rival offers {_rs(x['price'])} (not counted: {why}): {x.get('supplier') or mill_of(x)}, {x.get('code')}.")
+        src["cheaper_not_counted"]["words"] = f"Rival offers {_rs(x['price'])} (not counted: {why}): {x.get('supplier') or mill_of(x)}, {x.get('code')}."
+        words.insert(0, src["cheaper_not_counted"]["words"])     # the screens show it once, above the ladder (negoRival), the rest after
     if unsure:
         src["not_counted"] = [{"mill": x.get("supplier") or mill_of(x), "code": x.get("code"), "key": key(x), "price": round(x["price"], 2), "why": why}
                               for x, why in unsure[:5]]
