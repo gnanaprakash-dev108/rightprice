@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+A mill's band is worked out over exactly the rows its gap is over and weighted as the gap is (the rupees of should-cost + freight on the metres; it was metres alone, over the rows with a range only). While any of those rows has no range yet, there is no band and `band_note` says it is still being worked out, so `against` cannot flip as the brain goes on. Checked: check_server part p2 (gap 7.5%, band −2.5 to 15 worked by hand; every mill against Right cost's own rows).
+
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+`_bought_line` gives each mill's own band (`band_lo`, `band_hi`: the metres-weighted range against should-cost of the same reliable costed purchases its gap is over, data conflicts and unconfirmed blends left out) and where its gap sits (`against`: above, inside, below). Checked: check_server part p2 (made-up lines worked by hand, and every mill against Right cost's own rows).
+
 ## Blends: the cold review of PR 59 (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends)
 
 A blend on rates not confirmed yet (a fibre on a placeholder yarn, or a fibre factor still a placeholder: `blends.unconfirmed`)

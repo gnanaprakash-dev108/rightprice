@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+The page's own confirm box is now the shell's one (`confirmBox`, its words in the page's styles); taking a file's figures or keeping the history's asks in it too (was a native confirm()).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026): Samples vs bulk
 
 GP: samples (321, M70) never in prices, but shown to learn from. Purchases > Fabric > **Samples vs bulk** (`#samples`, in

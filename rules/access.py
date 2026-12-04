@@ -125,12 +125,16 @@ PERMISSIONS = [
      "mark a negotiation Agreed", ""),
     ("do:calculator_settings", "Change the Calculator's settings: the price basis (Ex-mill + freight, or C2FO), the C2FO %, and who sees "
      "the Negotiation desk and its pages (an admin's alone, and only with user roles on)", "change the Calculator's settings", ""),
+    # part P2 (the gap study's row 13, 4 Dec 2026): an admin's alone, and only with user roles on (as Clear)
+    ("do:restore_rates", "Go back to an earlier version of the rate master (Rate tables, Mill rate card, Calculation settings): it becomes "
+     "the rates in use again, as a new version, the one before kept (an admin's alone, and only with user roles on)",
+     "go back to an earlier version of the rates", ""),
     ("do:manage_users", "Add people, change their role, switch them off, change what each role may do", "change who may use RightPrice", ""),
 ]
 LABEL = {k: label for k, label, _, _ in PERMISSIONS}
 VERB = {k: verb for k, _, verb, _ in PERMISSIONS}
 ALL = [k for k, _, _, _ in PERMISSIONS]
-FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_uploads", "do:agree", "do:calculator_settings"}     # Admin's alone; not given to another role on the admin page
+FIXED = {"page:users", "do:manage_users", "do:purge_purchases", "do:clear_uploads", "do:agree", "do:calculator_settings", "do:restore_rates"}     # Admin's alone; not given to another role on the admin page
 _PAGES = {k for k in ALL if k.startswith("page:")} - FIXED
 DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
@@ -321,7 +325,9 @@ PAGE_USES = {
                        # part F2: the Calculator and the Negotiation desk (web/pages/calculator.js, web/pages/desk.js)
                        "GET /api/calculator", "GET /api/calculator/template",
                        "POST /api/calculator/download", "POST /api/calculator/whatif", "GET /api/desk", "GET /api/desk/log",
-                       "GET /api/calculator/indexes", "GET /api/calculator/breakup", "GET /api/calculator/conversion"],         # stage 2: the price popup (web/purchases.js)
+                       "GET /api/calculator/indexes", "GET /api/calculator/breakup", "GET /api/calculator/conversion",         # stage 2: the price popup (web/purchases.js)
+                       # part P2 (rules/fabric_detail.py): a fabric's cost lines, every mill's quote, the cost-group columns
+                       "GET /api/costs/lines", "GET /api/costs/quotes", "GET /api/costs/groups"],
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
     # part F2: Right cost > Uploads (web/pages/uploads.js): the uploads kept, their files, the template, the rows as uploaded
     "page:list": ["GET /api/meta", "GET /api/calculator", "GET /api/calculator/template", "GET /api/calculator/uploads/{upload_id}/file",
@@ -332,7 +338,8 @@ PAGE_USES = {
                     "GET /api/fx-rates",                                            # Prices > Exchange rates (GP, 28 Nov 2026)
                     "GET /api/app-settings",                                        # Calculation settings: the trust flag's thresholds
                     "GET /api/freight-rates", "GET /api/freight-rates/template",   # Freight rates (GP, 1 Dec 2026)
-                    "GET /api/blend-yarns", "GET /api/blend-yarns/template"],      # Blend yarns (3 Dec 2026)
+                    "GET /api/blend-yarns", "GET /api/blend-yarns/template",       # Blend yarns (3 Dec 2026)
+                    "GET /api/rates/versions"],                                    # part P2: last saved by/when, earlier versions
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     "page:plan_purchases": ["GET /api/meta", "GET /api/calculator", "GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/plan.js)

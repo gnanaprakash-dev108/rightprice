@@ -177,8 +177,8 @@ function renderUsers(main) {
         sel.addEventListener("change", () => uaChange("/api/users/change", { email: p.email, role: sel.value }, `${p.email} is now ${sel.value}`));
         const nm = h("input", { type: "text", value: p.name, maxlength: "120", "aria-label": "Name of " + p.email, disabled: !editable || null });
         nm.addEventListener("change", () => uaChange("/api/users/change", { email: p.email, name: nm.value }, "Name saved"));
-        const sw = h("button", { type: "button", class: "btn line ua-sm", disabled: !editable || (p.active && p.email === lastAdmin) || null, title: p.active && p.email === lastAdmin ? "The last admin in the list stays on" : null, onclick: ev => {
-          const b = ev.currentTarget; if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Sure?"; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ""; b.textContent = p.active ? "Switch off" : "Switch on"; } }, 4000); return; }
+        const sw = h("button", { type: "button", class: "btn line ua-sm", disabled: !editable || (p.active && p.email === lastAdmin) || null, title: p.active && p.email === lastAdmin ? "The last admin in the list stays on" : null, onclick: async () => {
+          if (!(await confirmBox(p.active ? `Switch ${p.email} off?` : `Switch ${p.email} on?`, p.active ? "They can no longer open RightPrice until an admin switches them on again. Nothing of theirs is removed." : "They can open RightPrice again, with their role.", p.active ? "Switch off" : "Switch on", { danger: p.active }))) return;
           uaChange("/api/users/change", { email: p.email, active: !p.active }, `${p.email} switched ${p.active ? "off" : "on"}`); } }, p.active ? "Switch off" : "Switch on");
         return h("tr", { class: p.active ? null : "off" }, h("td", {}, p.email, p.email === me ? h("span", { class: "muted" }, " (you)") : null), h("td", {}, nm),
           h("td", {}, sel, v.setting_admins.includes(p.email) && p.role !== "Admin" ? h("div", { class: "muted" }, "Admin while in the app setting") : null),

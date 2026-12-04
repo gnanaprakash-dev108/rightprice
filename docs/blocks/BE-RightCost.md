@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+Every mill's quote: "above the lowest" for a quote the tool is sure of only (an unsure Rs 195 against a sure Rs 199 was "Rs −4.00 above"); an unsure one says why it is not set against it (`not_compared`). The quote as the mill wrote it has its unit and terms (`written_words`: "Rs 410 a kg, GST of 5% included, freight included"). The quote's label and how follow the price basis used: ex-mill + freight ("delivered") or C2FO + freight ("payment terms"). Download Excel's Cost lines cost again at most 200 fabrics within 2 s of costing (1,000 took 6 to 10 s), Notes saying how many they cover. The note no longer claims an upload template column for the spec GSM (there is none, by decision). Checked: check_server part p2 (made-up rows for the quotes; the budget at 0 s; every purchase downloaded under 15 s; the template's columns).
+
+## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
+
+`rules/fabric_detail.py`, a part's Router: `GET /api/costs/lines` (a fabric's cost lines, costed exactly as its should-cost: the brain's own choices and order month for a code it holds, else the row's choices on today's rates; a not-reliable row has none, and says why), `GET /api/costs/quotes` (each mill's latest quote of the code and its Items group, on GP's terms, the lowest only among the sure ones, a not-reliable row's price alone), `GET /api/costs/groups` (the list's cost-group columns). Download Excel (`costs_download`) is written by part F2's injection-safe writer and gains Cost lines, Rate card and Notes (at first the first 1,000 costed fabrics; 200 within 2 s since the review). Add to list refuses a spec GSM that is not a number above zero. The assistant's `fabric_cost_lines` and `fabric_quotes_side_by_side` mirror the first two. Checked: check_server part p2 (exact values on made-up quotes against the engine's own costing of the example).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 The purchases' rows come from the brain (`rightcost.po_rows`, from `brain.held()`): no verdict thread of its own any more

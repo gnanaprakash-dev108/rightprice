@@ -17,7 +17,7 @@
       const r = await postJSON("/api/blend-yarns", Object.assign({}, body, { based_on: d.stamp, large_change_confirmed: !!confirmed }));
       const b = await r.json();
       if (r.status === 409 && /twice/.test(b.detail || "") && !confirmed) {
-        if (window.confirm(b.detail.replace(" Nothing was saved.", "") + "\n\nSave it all the same?")) return send(body, true);
+        if (await confirmBox("Save this large change?", b.detail.replace(" Nothing was saved.", "") + "\n\nSave it all the same?", "Save it")) return send(body, true);
         throw new Error("Not saved");
       }
       if (!r.ok) throw new Error(b.detail || r.statusText);
@@ -68,7 +68,7 @@
           // a large move not confirmed saves nothing (the server holds every row back), so the confirmed upload saves them all at once
           let b = await post(false);
           const large = b.refused.filter(x => x.large);
-          if (large.length && window.confirm(`${large.length} ${large.length === 1 ? "row moves its rate" : "rows move their rates"} to more than twice, or under half, the rate in use:\n` + large.map(x => `row ${x.row}: ${x.why}`).join("\n") + "\n\nTake them all the same?")) {
+          if (large.length && await confirmBox("Take these large changes?", `${large.length} ${large.length === 1 ? "row moves its rate" : "rows move their rates"} to more than twice, or under half, the rate in use:\n` + large.map(x => `row ${x.row}: ${x.why}`).join("\n") + "\n\nTake them all the same?", "Take them")) {
             b = await post(true);
           } else if (large.length) {
             msg.replaceChildren(h("div", { class: "notice warn" }, h("b", {}, "Nothing saved. "), `Confirm the large changes, or correct those rows and bring the file in again. Not taken: ` + b.refused.map(x => `row ${x.row}: ${x.why}`).join("; ")));

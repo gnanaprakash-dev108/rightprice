@@ -214,7 +214,7 @@
         } }, "Add"))) : null;
     const table = (d, title) => h("div", { class: "card" }, h("h2", {}, title), d.rows.length ? dataTable({ columns: ["Yarn", "Month", "Rs/kg", d.scope === "site" ? "Site" : "Mill", "GST", "Note", "Entered", ""],
       rows: d.rows.map(r => [r.yarn_key, ml(r.month), r.rate, d.scope === "site" ? r.site : r.mill, r.gst ? "with GST" : "", r.note + (r.via !== "typed" ? ` (${r.via})` : ""), `${day(r.entered_at)} ${r.entered_by}`, r.id]) },
-      { label: title, filter: d.rows.length > 12, onRow: can("do:edit_rates") ? async r => { if (!confirm(`Remove ${r[0]}, ${r[1]}, Rs ${r[2]}?`)) return; try { await postJSON("/api/yarn-data/prices/remove", { id: r[7] }); toast("Removed"); ctx.reload(); } catch (e) { toast(e.message, false); } } : null })
+      { label: title, filter: d.rows.length > 12, onRow: can("do:edit_rates") ? async r => { if (!(await confirmBox("Remove this price?", `Remove ${r[0]}, ${r[1]}, Rs ${r[2]}? It is kept, marked removed, and the forecast is worked out again.`, "Remove", { danger: true }))) return; try { await postJSON("/api/yarn-data/prices/remove", { id: r[7] }); toast("Removed"); ctx.reload(); } catch (e) { toast(e.message, false); } } : null })
       : h("p", { class: "empty" }, "None yet."), d.rows.length && can("do:edit_rates") ? h("p", { class: "sub", style: "margin:8px 0 0" }, "Click a row to remove it (it is kept, marked removed).") : null);
     fill(body, form, table(mills, "Our mills' prices"), table(site, "Price sites' data"),
       h("p", { class: "sub" }, "A price site's PDF or Excel comes in through Prices > Bring in prices: review the rows there, then \"Add as a price site's data\". A site's API is called there too, with its key typed on the screen for that one call (never kept, never through the chat)."));
@@ -245,16 +245,16 @@
     const edit = can("do:yarn_data"), msg = h("div", { "aria-live": "polite" });
     const send = async payload => { try { const r = await (await postJSON("/api/yarn-data/settings", payload)).json(); toast(r.changed.length ? r.changed.join("; ") : "Nothing changed"); ctx.reload(); } catch (e) { err(msg, e); } };
     const srcRows = s.sources.map(x => h("tr", {}, h("td", {}, h("label", { class: "yf-switch" }, h("input", { type: "checkbox", checked: x.on || null, disabled: !edit || null, "aria-label": x.name + " on",
-      onchange: e => { if (e.target.checked && !x.default_on && !confirm(x.why_off + "\n\nTurn it on?")) { e.target.checked = false; return; } send({ sources: { [x.id]: e.target.checked } }); } }), " ", x.on ? "On" : "Off")),
+      onchange: async e => { const box = e.target; if (box.checked && !x.default_on && !(await confirmBox("Turn this source on?", x.why_off + "\n\nTurn it on?", "Turn it on"))) { box.checked = false; return; } send({ sources: { [x.id]: box.checked } }); } }), " ", x.on ? "On" : "Off")),
       h("td", {}, h("b", {}, x.name), h("div", { class: "sub", style: "margin:2px 0 0" }, x.on ? x.terms : x.why_off))));
     const siteOpts = s.sites.map(x => x.name);
     const fibreRows = s.fibres.map(f => {
       const sel = h("select", { "aria-label": `Scope for ${f.fibre}`, disabled: !edit || null }, s.scopes.map(x => h("option", { value: x.scope, selected: x.scope === f.scope || null }, `${x.scope}. ${x.name}`)));
       const site = h("select", { "aria-label": `Price site for ${f.fibre}`, disabled: !edit || null, hidden: f.scope !== 2 || null }, h("option", { value: "" }, "Choose a site"), siteOpts.map(n => h("option", { value: n, selected: n === f.site || null }, n)));
-      const go = () => {
+      const go = async () => {
         site.hidden = Number(sel.value) !== 2;
         if (Number(sel.value) === 2 && !site.value) return;
-        if (!confirm(`Change ${f.fibre} to scope ${sel.value}? Today's should-cost of its yarns follows the scope where it holds a price in rupees a kilo, for everyone; Right cost is worked out again.`)) { sel.value = f.scope; site.hidden = f.scope !== 2; return; }
+        if (!(await confirmBox("Change the scope?", `Change ${f.fibre} to scope ${sel.value}? Today's should-cost of its yarns follows the scope where it holds a price in rupees a kilo, for everyone; Right cost is worked out again.`, "Change it"))) { sel.value = f.scope; site.hidden = f.scope !== 2; return; }
         send({ fibres: { [f.fibre]: { scope: Number(sel.value), site: site.value } } });
       };
       sel.addEventListener("change", go); site.addEventListener("change", go);

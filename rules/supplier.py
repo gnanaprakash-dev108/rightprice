@@ -112,9 +112,29 @@ def _bought_line(po):
     un = [r for r in a_ if r.get("should") is None or r.get("route_note") or rightcost.blend_unsure(r)]
     firm_m = sum(r["metres"] for r in m if rightcost.firm(r))
     met_un = sum(r["metres"] for r in un)
+    gap = None if not paid or not should else round((round(paid, 2) / round(should, 2) - 1) * 100, 1)
+    # part P2 (gap study row 9, the review of 3394deb): the mill's own band, over exactly the rows its gap is over and weighted
+    # as the gap is. The gap is paid over should-cost (+ freight) on the same metres, so each fabric's own gap counts by its
+    # should-cost's rupees (should + freight) x metres; its band is each fabric's range against should-cost, weighted the
+    # same. While any of those rows has no range yet (the brain still working it out), there is no band, said so, rather than
+    # a band over fewer rows than the gap, which could flip its place as the brain goes on.
+    lo = hi = against = None
+    band_note = None
+    if m and gap is not None:
+        if all(r.get("range") for r in m):
+            wt = [((r["should"] + (r.get("freight") or 0.0)) * r["metres"], r["range"]) for r in m]
+            tot = sum(w for w, _ in wt)
+            if tot > 0:
+                lo, hi = sum(w * g[0] for w, g in wt) / tot, sum(w * g[1] for w, g in wt) / tot
+                against = "above" if gap > round(hi, 1) else "below" if gap < round(lo, 1) else "inside"
+        else:
+            waiting = sum(1 for r in m if not r.get("range"))
+            band_note = (f"The band is still being worked out ({waiting} of {len(m)} costed {'fabric has' if len(m) == 1 else 'fabrics have'} "
+                         "no usual range yet)")
     return {"metres": round(met), "paid": None if paid is None else round(paid, 2),
             "should": None if should is None else round(should, 2),
-            "gap": None if not paid or not should else round((round(paid, 2) / round(should, 2) - 1) * 100, 1),
+            "gap": gap, "band_lo": None if lo is None else round(lo, 1), "band_hi": None if hi is None else round(hi, 1), "against": against,
+            "band_note": band_note,
             # the tool unsure of most of those metres: the gap is marked so, as the mill's page and Home say (recheck 2)
             "gap_unsure": bool(met) and firm_m < met / 2,
             "metres_uncosted": round(met_un), "paid_uncosted": round(sum(r["price"] * r["metres"] for r in un) / met_un, 2) if met_un else None,
