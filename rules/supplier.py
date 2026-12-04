@@ -243,7 +243,8 @@ def supplier(mill: str):
             band = "Ask break-up, above range"
         r.update(price=b["quote"], gap=b["gap"], gap_pct=b["gap_pct"] * 100, band=band, excess=b["at_stake"],
                  range=[b["band"]["lo"] * 100, b["band"]["hi"] * 100], why_unsure=b["weak"], ask_first=b["ask_first"])
-        r["trust"] = rightcost.trust(r)
+        # part F2: a quote's Items group is shown, but its trust is judged as before (no group), as Right cost judges it
+        r["trust"] = rightcost.trust(dict(r, fab_group=None) if r.get("source") == "Fabric list" else r)
         if ng["status"] != "Agreed":
             live_q.append((r, b, abs(ref - (r["sheet_price"] or ref)) < 0.005))
     for r in rows:

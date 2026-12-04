@@ -87,6 +87,7 @@ function gridView(rows, skeleton) {
 function cellFor(r, c, cls, pinStyle, pend) {
   const k = keyOf(r), st = pinStyle(c);
   if (c.type === "select") { const b = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); b.checked = state.selection.has(k); b.addEventListener("change", () => { b.checked ? state.selection.add(k) : state.selection.delete(k); render(); }); return h("td", { class: cls(c), style: st }, b); }
+  if (c.type === "itemsgroup") return h("td", { class: cls(c), style: st }, itemsGroupCell(r));          // part F2
   if (c.type === "fabgroup") return h("td", { class: cls(c), style: st }, typeof RP_PURCH !== "undefined" ? RP_PURCH.cell(r) : "");     // stage 2: web/purchases.js
   if (c.type === "thumb") return h("td", { class: cls(c), style: st }, h("div", { class: "thumb", style: { background: ROUTE_COLOR[r.route] || "#B9BEC7" }, title: r.route || "" }, (r.route || "—").split(/[ /]/)[0].slice(0, 5).toUpperCase()));
   if (c.type === "link") return h("td", { class: cls(c), style: st, title: r.code }, h("button", { type: "button", class: "code", onclick: () => openDetail(r) }, r.code));
@@ -153,4 +154,14 @@ function columnChooser() {
       } });
     } }, "Reset to default")));
   const wrap = $(".gridwrap"); if (wrap) wrap.append(p);
+}
+
+// part F2: the Items group (the brain's Fab group) of a row: its code (to the group's page, where this role has Fab groups),
+// how it was placed, in its title
+function itemsGroupCell(r) {
+  const g = r.items_group || r.fab_group;
+  if (!g) return h("span", { class: "muted", title: r.group_how || "Not grouped: no construction to group it by" }, "Not grouped");
+  const how = [r.items_group_name || r.fab_group_name, r.group_how].filter(Boolean).join(". ");
+  return can("page:groups") ? h("button", { type: "button", class: "code", title: how, onclick: e => { e.stopPropagation(); location.hash = "#group/" + encodeURIComponent(g); } }, g)
+    : h("span", { title: how }, g);
 }

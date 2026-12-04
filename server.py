@@ -57,6 +57,7 @@ async def lifespan(_app):
         threading.Thread(target=_library.resume_at_start, daemon=True).start()
         from rules import brain as _brain               # the brain (part F1): every purchase costed, carried on where a restart left it
         _brain.watch()
+        threading.Thread(target=calculator_routes.at_start, daemon=True).start()      # part F2: the fabric list's rows given their uploads
     if _mcp_app is not None:
         async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
             yield
@@ -1090,6 +1091,9 @@ async def fab_library_upload(request: Request, file: UploadFile = File(...)):
     # the file as the browser sent it (kept on disk by the server while it comes): read, checked and kept in a worker
     # thread, a .csv compressed as it is read, so a large list is never held whole; over the limit, refused at once
     return await asyncio.to_thread(fab_library.upload, file.filename, file.file, _who(request))
+
+
+from rules import calculator_routes; calculator_routes.attach(app)   # noqa: E402,E702  part F2's routes (rules/calculator_routes.py)
 
 
 # ------------------------------------------------------------------ the front end

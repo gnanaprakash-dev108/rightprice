@@ -37,13 +37,24 @@ def sanity(inp, res):
     return out
 
 
-def yarn_sensitivity(res):
-    """Rupees per metre that the price moves for each Rs 10 per kg on the warp yarn, and on the weft yarn."""
+def yarn_carry(i, keep=True):
+    """How a rupee on the yarn lines reaches the price: with overhead and margin the same in rupees (keep, the default
+    since 3 Dec 2026, iFactory's switch; What-if's rules/yarn_claim.carry) through finishing shrinkage and process wastage
+    only, 1 / (1 - shrinkage) x (1 + process wastage); else a full re-cost, losses, overhead and margin charged on it too.
+    The small-lot upcharge is on conversion only (GP, 3 Dec 2026), never on a yarn move."""
+    if keep:
+        return (1 + i["process_wastage"]) / (1 - i["shrinkage"])
+    return (1 + i["process_wastage"] + i["overhead"]) * (1 + i["margin"]) / (1 - i["shrinkage"])
+
+
+def yarn_sensitivity(res, keep=True):
+    """Rupees per metre that the price moves for each Rs 10 per kg on the warp yarn, and on the weft yarn. One rule with
+    What-if (rules/whatif.py): keep (overhead and margin the same in rupees) by default, a full re-cost with keep=False."""
     i = res["inputs"]
-    mult = (1 + i["process_wastage"] + i["overhead"]) * (1 + i["margin"]) / (1 - i["shrinkage"]) * (1 + i.get("small_lot_pct", 0.0))
-    # carry: the share of a yarn price move that reaches the fabric price. It is larger than yarn's own
-    # share of the cost, because losses, overhead and margin are charged on the yarn too.
-    return {"warp_per_10": res["warp_kg"] * mult * 10, "weft_per_10": res["weft_kg"] * mult * 10,
+    mult = yarn_carry(i, keep)
+    # carry: the share of a yarn price move that reaches the fabric price: through the losses (and, on a full re-cost,
+    # overhead and margin too), so larger than yarn's own share of the cost.
+    return {"keep": keep, "warp_per_10": res["warp_kg"] * mult * 10, "weft_per_10": res["weft_kg"] * mult * 10,
             "warp_rate": i["warp_rate"], "weft_rate": i["weft_rate"],
             "yarn_share": (res["warp_kg"] * i["warp_rate"] + res["weft_kg"] * i["weft_rate"]) * mult / res["total_per_m"] if res["total_per_m"] else 0.0}
 
@@ -129,7 +140,9 @@ def _placeholder_share(res):
     if not names:
         return 0.0
     i, total = res["inputs"], res["total_per_m"]
-    mult = (1 + i["process_wastage"] + i["overhead"]) * (1 + i["margin"]) / (1 - i["shrinkage"]) * (1 + i.get("small_lot_pct", 0.0))
+    mult = (1 + i["process_wastage"] + i["overhead"]) * (1 + i["margin"]) / (1 - i["shrinkage"])
+    # the small-lot upcharge and the order size slab's points: on conversion only, never on yarn (GP, 3 Dec 2026)
+    lot = (1 + i.get("small_lot_pct", 0.0)) * (1 + i.get("small_lot_oh", 0.0) / (1 + i["process_wastage"] + i["overhead"]))
     found, amount = set(), 0.0
     for b in res["buckets"]:
         for l in b["lines"]:
@@ -139,7 +152,7 @@ def _placeholder_share(res):
             owners = {n for n in names if l["name"] in PLACEHOLDER_LINES.get(n, (n,))}
             if owners:
                 found |= owners
-                amount += abs(l["amount"]) * (1.0 if b["name"] == "Upcharges and quantity terms" else mult)
+                amount += abs(l["amount"]) * (1.0 if b["name"] == "Upcharges and quantity terms" else mult if b["name"] == "Yarn" else mult * lot)
     if found != names or not total:
         return None
     return amount / total
@@ -160,11 +173,12 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     i = res["inputs"]
     should, quote = round(res["total_per_m"], 2), round(res["quote"], 2)
     gap = round(quote - should, 2)
-    lot = 1 + i.get("small_lot_pct", 0.0)
-    before = (1 + i["process_wastage"] + i["overhead"]) / (1 - i["shrinkage"]) * lot        # mark-up before margin
-    mult = before * (1 + i["margin"])
+    lot = 1 + i.get("small_lot_pct", 0.0)          # the small-lot upcharge: on conversion only, never on yarn (GP, 3 Dec 2026)
+    before = (1 + i["process_wastage"] + i["overhead"]) / (1 - i["shrinkage"])        # mark-up before margin
+    mult = before * (1 + i["margin"])               # a yarn line's
     yarn_cost = res["warp_kg"] * i["warp_rate"] + res["weft_kg"] * i["weft_rate"]
     f = 1 + gap / (yarn_cost * mult) if yarn_cost else None
+    mult = mult * lot * (1 + i.get("small_lot_oh", 0.0) / (1 + i["process_wastage"] + i["overhead"]))   # a conversion line's (weaving)
     cost_before_margin = (res["total_per_m"] + i.get("volume_discount_per_m", 0.0)) / (1 + i["margin"])      # close enough: upcharges are small
     grp = dict(zip(m["Weaves"]["Weave"], m["Weaves"]["Weave group"]))
     route = next((u["Choice"].split(", ")[1] for u in res["rates_used"] if u["Item"] == "Weaving" and ", " in str(u["Choice"])), None)

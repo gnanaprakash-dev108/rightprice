@@ -25,7 +25,9 @@ const CONFIG = {
       // part F1 (GP, 1 Dec 2026): Right cost's own page lists the fabric list (part F2 rebuilds it as the calculator); the
       // purchases are costed by the brain and read on Purchases (Order, Fabric, Supplier) and the supplier pages
       classes: [["Fabric list", "Fabric list (mill sheets)"]],
-      tabs: [["items", "Items"]],
+      // part F2 (GP, 3 Dec 2026): Right cost is the Calculator: the rows of the quote sheets uploaded (Items), the Negotiation
+      // desk (one row per Items group and mill), each mill's figures, and what a yarn or conversion move does
+      tabs: [["items", "Items"], ["desk", "Negotiation desk"], ["mills", "Mills"], ["whatif", "What-if"]],
       // id, header (head: a header that depends on the view), width, pinned, hidden (at first), type (num, link, band, edit-dd, edit-text,
       // thumb, select, status), value. The order here is the default: money first (GP's UI review, 30 Nov 2026)
       columns: [
@@ -42,7 +44,11 @@ const CONFIG = {
         { id: "description", header: "Description", width: 230, wrap: true },
         { id: "nego", header: "Negotiation", width: 270, help: "From the tracker on the fabric's Negotiation tab: the agreed price, or while it is open the mill's latest price (our counter if the mill has not quoted)" },
         { id: "alert", header: "Quote alert", width: 290, help: "Why a newly quoted fabric needs a look before its price is accepted: above its range against should-cost, the mill's sums are off, it repeats an order, or the quote is far below should-cost. It goes when marked seen (the cell then says Seen), or when the price is agreed in the tracker" },
-        { id: "fab_group", header: "Fab group", width: 130, type: "fabgroup", help: "Purchase orders: the fabric's Fab group (the same construction in any colour, across mills), from the purchase history. Click it for the group's page; the chart button shows the price over time" },
+        { id: "items_group", header: "Items group", width: 130, type: "itemsgroup", help: "The fabric's Fab group (F0001 ...): the same construction in any colour, across mills, grouped as the purchase history is. A code bought before is in its own group; any other is placed by its construction, or given a new group. The Negotiation desk has one row per Items group and mill" },
+        { id: "c2fo", header: "C2FO price Rs/m", width: 100, type: "num", fmt: n2, help: "The price on the mill's payment terms (C2FO): as the mill's sheet gives it, else ex-mill + the C2FO % (Right cost › Uploads › Settings). Its own column: never in the gap, unless the price basis is set to C2FO (the page says which basis is in use)" },
+        { id: "sheet_info", header: "From the mill's sheet", width: 240, wrap: true, help: "The mill sheet's own notes on the row: its status, quality comment, the merchandiser's comment, the delivery date, and any column no field took. Shown, never costed; carried into the Negotiation desk's remarks" },
+        { id: "freight", header: "Freight Rs/m", width: 96, type: "num", fmt: n2, help: "The lane's freight a metre (Prices › Freight rates: the mill to the receiving plant, Rs a kg times the cloth's kg a metre), added to should-cost before the quote is set against it. Blank: freight not set, so the difference includes freight" },
+        { id: "upload", header: "Upload", width: 200, wrap: true, hidden: true, help: "The quote sheet the row came in with, and the terms its prices were written on (Right cost › Uploads)" },
         { id: "rates_of", header: "Rates of", width: 200, wrap: true, hidden: true, help: "Which rates the costing is on: a quote on today's rates; a purchase order on the yarn rates of its order month where a dated rate exists, else today's (stage 5)" },
         { id: "status", header: "Status", width: 120, type: "edit-dd", options: STATUS, help: "A label for the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
         { id: "remarks", header: "Remarks", width: 170, type: "edit-text", help: "A note on the fabric. Kept on the server: everyone sees the same, with who changed it and when (the Item tab)" },
@@ -72,11 +78,11 @@ const CONFIG = {
       filterAttrs: [
         { id: "supplier", label: "Supplier" }, { id: "mill", label: "Mill (every spelling)" }, { id: "route", label: "Route" }, { id: "weave_group", label: "Weave group" }, { id: "weave", label: "Weave" },
         { id: "finish", label: "Finish" }, { id: "pattern", label: "Pattern" }, { id: "warp", label: "Warp yarn" }, { id: "weft", label: "Weft yarn" },
-        { id: "order_size", label: "Order size" }, { id: "fab_group", label: "Fab group" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "trust", label: "Tool sure?" }, { id: "status", label: "Status" }, { id: "held_back", label: "Kept aside as a fair test" },
+        { id: "order_size", label: "Order size" }, { id: "items_group", label: "Items group" }, { id: "upload", label: "Upload" }, { id: "nego_status", label: "Negotiation" }, { id: "has_alert", label: "Quote alert to look at" }, { id: "band", label: "Verdict (range against should-cost)" }, { id: "trust", label: "Tool sure?" }, { id: "status", label: "Status" }, { id: "held_back", label: "Kept aside as a fair test" },
         { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", get label() { return priceHead(); }, num: true },
         { id: "gap_pct", label: "Gap %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
       ],
-      moreActions: ["Download Excel", "Create cost", "Bulk upload", "Compare", "Negotiation pack"],
+      moreActions: ["Upload quotes", "Uploads", "Download Excel", "Create cost", "Compare", "Negotiation pack"],
     },
   },
   // the left rail: Home, Right cost and one Prices menu. Everything about costing a fabric is in the "+" popup.
@@ -95,7 +101,8 @@ const CONFIG = {
     purchases: { title: "Purchases", icon: "box", groups: [
       ["Order", [["Purchase lines", "#purchase-lines"], ["Purchase files", "#purchase-files"]]],
       ["Fabric", [["Fab library", "#fab-library"], ["Fab groups", "#groups"], ["Samples vs bulk", "#samples"]]],
-      ["Supplier", [["Supplier list", "#suppliers"]]]] },
+      ["Supplier", [["Supplier list", "#suppliers"]]],
+      ["Plan", [["Plan purchases", "#plan"]]]] },          // part F2: what the Negotiation desk agreed
   },
   // the pages of the shell under Home and Prices (their code is in web/pages/): section and title, and each section's tabs
   frames: {
@@ -104,7 +111,7 @@ const CONFIG = {
     rates: ["Prices", "Rate tables"], ratecard: ["Prices", "Mill rate card"], costsheets: ["Prices", "Mill cost sheets"], settings: ["Prices", "Calculation settings"],
   },
   sections: { Home: ["dashboard"], Prices: ["yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings"] },
-  popupTabs: [["cost", "Create cost"], ["bulk", "Bulk upload"], ["compare", "Compare"], ["pack", "Negotiation pack"]],
+  popupTabs: [["cost", "Create cost"], ["compare", "Compare"], ["pack", "Negotiation pack"]],          // Bulk upload: Right cost's Upload quotes (part F2)
 };
 const ICONS = {
   logo: '<path d="M7 19V5h6.5a4.5 4.5 0 0 1 0 9H10m3.5 0 4.5 5"/>',
@@ -186,6 +193,7 @@ const PURCH_TABS = [
   { id: "order", label: "Order", pages: [["purchase-lines", "Purchase lines", "page:purchase_lines"], ["purchase-files", "Purchase files", "page:purchase_files"]] },
   { id: "fabric", label: "Fabric", pages: [["fab-library", "Fab library", "page:fab_library"], ["groups", "Fab groups", "page:groups"], ["samples", "Samples vs bulk", "page:groups"]], also: ["group"] },
   { id: "supplier", label: "Supplier", pages: [["suppliers", "Supplier list", "page:rightcost"]], also: ["supplier"] },
+  { id: "plan", label: "Plan", pages: [["plan", "Plan purchases", "page:plan_purchases"]] },        // part F2
 ];
 function purchTabs() {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0];

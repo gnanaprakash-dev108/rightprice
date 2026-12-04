@@ -14,8 +14,8 @@
     const lu = state.listUI, picked = handed && handed.length ? handed : lu && lu.picked && lu.picked.size ? [...lu.picked] : null;
     const move = lu && lu.pct !== "" && lu.pct !== undefined && Number(lu.pct) ? { [lu.yarn]: Number(lu.pct) } : null;
     let first;
-    const emptyWords = () => [h("div", { class: "empty" }, h("b", {}, "Nothing to put in a pack yet. "), "The pack is made from the fabric list: upload a mill's price sheet under Bulk upload, then come back here.",
-      can("page:list") ? h("p", {}, h("a", { class: "btn small", href: "#bulk", onclick: e => { e.preventDefault(); ctx.tab("bulk"); } }, "Go to Bulk upload")) : null)];
+    const emptyWords = () => [h("div", { class: "empty" }, h("b", {}, "Nothing to put in a pack yet. "), "The pack is made from the quotes in Right cost: upload a mill's price sheet there (Upload quotes), then come back here.",
+      can("do:upload") ? h("p", {}, h("a", { class: "btn small", href: "#rightcost" }, "Go to Right cost")) : null)];
     try { first = await (await postJSON("/api/pack", Object.assign({ empty_ok: true }, move ? { yarn_pct: move } : {}))).json(); }
     catch (e) { return [h("p", { class: "notice err" }, "The pack could not be made: " + e.message)]; }
     if (first.empty) return emptyWords();
@@ -35,7 +35,7 @@
     pick.addEventListener("change", () => { ui.scope = pick.value; draw(); });
     await draw();
     return [h("div", { class: "pack-tools" }, h("label", { for: "pack-scope", class: "sub", style: "margin:0" }, "Rows:"), pick,
-      h("button", { class: "btn primary", type: "button", onclick: printPack }, "Print"), can("page:list") ? h("a", { class: "btn small", href: "#bulk", onclick: e => { e.preventDefault(); ctx.tab("bulk"); } }, "Back to the list") : null), body];
+      h("button", { class: "btn primary", type: "button", onclick: printPack }, "Print"), h("a", { class: "btn small", href: "#rightcost" }, "Back to Right cost")), body];
   });
 
   function packView(p, move, scopeNote) {

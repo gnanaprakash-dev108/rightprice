@@ -303,6 +303,11 @@ def _run(reason):
     note = _Progress(st, run_id)
     _job["run"] = run_id
     try:
+        from rules import calculator as _calc
+        _calc.start_placing("brain run")            # part F2: a start-up placing that failed, tried again (never stops the run)
+    except Exception:
+        pass
+    try:
         return _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot)
     except Exception as e:
         with st.tx(write=dpc.STATUS) as c:
@@ -569,3 +574,50 @@ def freight_for(codes):
         return 0.0
     got = [freight_m(held_codes[x], costs) for x in codes if x in held_codes and (held_codes[x]["extra"] or {}).get("freight_kg") is not None]
     return round(statistics.median(got), 2) if got else 0.0
+
+
+# ------------------------------------------------------------------ a quote costed as the brain costs (part F2, the Calculator)
+def quote_costings(items, m=None):
+    """The Calculator's rows costed by the brain (part F2, GP 3 Dec 2026: no second costing path). items: {key: (fabric code,
+    costing choices or None)}. Returns {key: costing}, each:
+      - for a fabric code the brain holds a costing of (bought in the last 12 months): that costing as it is kept, on the yarn
+        rates of its order month (the same figures as the purchase's own row; "brain");
+      - else the row's own choices costed by the function the brain costs with (masters.cost on what a costing rests on,
+        costed_on), on today's rates ("today").
+    Each: {"source", "shown" (shown()), "res" (compact(): what costing.brief reads), "full" (masters.cost's whole answer,
+    "today" only), "choices" (what it was costed on), "month" (the order month, "brain" only), "route_note" (the brain's data
+    conflict: no figure may be shown for it), "freight_kg" (the freight a kilo of that code's own lanes, or None), "error"}."""
+    m = m if m is not None else common.get_masters()
+    try:
+        _, held_codes, costs_ = held()
+    except Exception:
+        held_codes, costs_ = {}, {}
+    out, want = {}, {}
+    for key, (code, sel) in items.items():
+        x = held_codes.get(str(code or "").strip()) if code else None
+        cs = costs_.get(x["basis"]) if x and x.get("basis") else None
+        if cs is not None and cs.get("shown") is not None:
+            want[key] = (x, cs)
+            continue
+        if not sel:
+            out[key] = {"source": "today", "shown": None, "res": None, "full": None, "choices": None, "month": None, "route_note": None,
+                        "freight_kg": None, "error": "no costing choices"}
+            continue
+        on = costed_on(sel)
+        try:
+            res = masters.cost(on, m)
+            out[key] = {"source": "today", "shown": shown(res), "res": compact(res), "full": res, "choices": on, "month": None,
+                        "route_note": None, "freight_kg": None, "error": None}
+        except Exception as e:
+            out[key] = {"source": "today", "shown": None, "res": None, "full": None, "choices": on, "month": None, "route_note": None,
+                        "freight_kg": None, "error": str(e)}
+    if want:
+        with store.get().tx() as c:
+            got = dpc.costs_res(c, {x["basis"] for x, _ in want.values()})
+        for key, (x, cs) in want.items():
+            month, on, res = got.get(x["basis"], (cs.get("month"), cs.get("choices"), None))
+            ext = x.get("extra") or {}
+            out[key] = {"source": "brain", "shown": cs["shown"], "res": res, "full": None, "choices": on, "month": month,
+                        "route_note": ext.get("route_note"), "freight_kg": ext.get("freight_kg"),
+                        "error": None if res else "its costing is being worked out"}
+    return out

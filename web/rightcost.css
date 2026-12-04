@@ -579,7 +579,7 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 /* ---------- package A, second review (30 Nov 2026): touch targets on a card's links, the supplier cards' button, the
    selection's sum on a phone, and a landscape phone's short screen */
 @media (max-width: 699.98px), (max-height: 499.98px) {
-  .card .ctop .csup .code, .card .fgline .code { min-height: 44px; display: inline-flex; align-items: center; }
+  .card .ctop .csup .code, .card .fgline .code { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }
   .card .fgline .fgcell .ib.pib { width: 44px; height: 44px; }
   .supcard .ctop { flex-wrap: wrap; row-gap: 4px; }
   .supcard .ctop > .code { min-width: 0; flex: 1 1 140px; }

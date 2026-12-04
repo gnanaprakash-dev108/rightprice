@@ -4,7 +4,7 @@ import datetime as dt
 import io
 import json
 import pandas as pd
-from rules import alerts, common, costing
+from rules import common, costing
 import masters
 import mill_sheet
 import store
@@ -62,58 +62,16 @@ def list_add(sel: dict, who: str = ""):
         store.get().replace_list_row(old_id, row, who=who)
     else:
         store.get().append_list([row], who=who)
+    from rules import calculator        # part F2: the row's upload (the day's rows added one at a time) and Items group
+    calculator.add_one(row["Id"], sel, who=who, like=old_id)
     return {"saved": True, "id": row["Id"]}
 
 
-@common.one_at_a_time
 def list_upload(filename, data, who=""):
-    """Many fabrics at once: the RightPrice template, or a mill's price sheet as it comes."""
-    m = common.get_masters()
-    try:
-        book = pd.read_excel(io.BytesIO(data), sheet_name=None)
-    except Exception as e:
-        raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
-    rows, kind = [], None
-    for name, df in book.items():
-        df = df.rename(columns=lambda c: str(c).strip()).dropna(how="all")
-        if mill_sheet.is_mill_sheet(df):
-            kind = "mill sheet"
-            for n, (_, r) in enumerate(df.iterrows()):
-                r = r.to_dict()
-                if all(mill_sheet._blank(r.get(c)) for c in ("Fab Code", "EPI", "PPI", "Warp")):
-                    continue
-                sel, problems, notes = mill_sheet.to_inputs(r, m)
-                rows.append(_list_row(sel, m, mill=mill_sheet.clean_row(r), problems=problems, notes=notes, n=n))
-            break
-        if {"Fabric code", "Route", "EPI", "PPI"} <= set(df.columns):
-            kind = "RightPrice template"
-            for n, (_, r) in enumerate(df.iterrows()):
-                rows.append(_list_row({k: v for k, v in r.to_dict().items() if not mill_sheet._blank(v)}, m, n=n))
-            break
-    if kind is None:
-        raise common.Refused(400, "No sheet in this file has the headings of the RightPrice template (Fabric code, Route, "
-                                 "EPI, PPI) or of a mill price sheet (Fab Code, Base Price, EPI, PPI)")
-    if not rows:
-        raise common.Refused(400, "The sheet has the right headings but no fabric rows")
-    log = common.read_log()
-    have = set()
-    for col, key in (("Mill", None), ("Inputs", None)):
-        if col in log.columns:
-            have |= {v for v in log[col].dropna().astype(str)}
-    fresh = [r for r in rows if (r["Mill"] or r["Inputs"]) not in have]
-    upload = f"{filename or 'sheet'} \u00b7 {dt.datetime.now():%d %b %H:%M:%S}"
-    for r in fresh:
-        r["Upload"] = upload            # which file a row came in with, for the pack's choice of rows
-    if fresh:
-        store.get().append_list(fresh, who=who)
-    out = {"added": len(fresh), "already": len(rows) - len(fresh), "kind": kind, "not_costed": sum(1 for r in fresh if r["Problems"]), "alerts": []}
-    if fresh:
-        try:        # flagged at once: the rows of this upload that need a look before the price is accepted
-            ids = {str(r["Id"]) for r in fresh}
-            out["alerts"] = [a for a in alerts._alerts_all() if a["id"] in ids]
-        except Exception:
-            pass
-    return out
+    """Many fabrics at once (the API's and the assistant's way in; the page checks the file first): part F2, the Calculator
+    keeps it (rules/calculator.py accept: the usual terms, the rows left out said)."""
+    from rules import calculator
+    return calculator.accept(filename, data, {}, who=who)
 
 
 _list_memo = {"key": None, "val": None}
@@ -143,13 +101,20 @@ def moved_masters(m, moves):
     return sim
 
 
+def _memo_key():
+    """What the list's figures rest on: the list (with its uploads), the rates, the brain, the freight lanes, the Fab groups."""
+    from rules import fab_groups
+    from rules import calculator            # part F2: the price basis and C2FO % (settings) move the gaps
+    return (common._state_key(), store.get().version("freight"), fab_groups.version(), calculator.settings_key())
+
+
 def list_view(options: dict = None):
     """The list, newest first, each row re-costed on today's rates. options.yarn_pct = {yarn key or '*': % change}
     also costs every row with those yarn rates moved, to show what a yarn price move would do."""
     options = options or {}
     m = common.get_masters()
     moves = {k: float(v) for k, v in (options.get("yarn_pct") or {}).items() if v not in ("", None) and float(v) != 0}
-    memo = None if moves else common._state_key()
+    memo = None if moves else _memo_key()
     if memo is not None and _list_memo["key"] == memo:
         return _list_memo["val"]
     if any(abs(v) > 50 for v in moves.values()):
@@ -175,23 +140,11 @@ def list_view(options: dict = None):
         if inputs is None:                   # a costing saved before choices were kept: shown, not re-costed
             item["should_cost"], item["mill"] = common.clean(r.get("Should-cost Rs/m")), {"Fab Code": common.clean(r.get("Fabric code")), "Ex mill price": common.clean(r.get("Quoted Rs/m"))}
             item["problems"] = ["saved before choices were kept; it cannot be re-costed or opened"]
-        elif not problems:
-            try:
-                res = masters.cost(inputs, m)
-                item.update(should_cost=res["total_per_m"], per_kg=res["per_kg"], gsm=res["gsm"], gap=res["gap"],
-                            gap_pct=res["gap_pct"], placeholders=res["placeholders"], yarn=costing.yarn_sensitivity(res))
-                qty = common._qty((mill or {}).get("Total order qnty")) or common._qty(inputs.get("Order quantity (m)"))
-                qty = qty if qty and qty > 0 else None          # a negative or zero quantity puts nothing at stake
-                item["quantity"] = qty
-                item["brief"] = costing.brief(res, m, qty, item["notes"], inputs)
-                item["at_stake"] = None if item["brief"] is None else item["brief"]["at_stake"]
-                if sim is not None:
-                    moved = masters.cost(inputs, sim)
-                    item.update(simulated=moved["total_per_m"], sim_gap=moved["gap"], sim_gap_pct=moved["gap_pct"],
-                                sim_brief=costing.brief(moved, sim, qty, item["notes"], inputs))
-            except Exception as e:
-                item["problems"] = [str(e)]
         out.append(item)
+    # part F2: each row costed by the brain (its costing of a code it holds, else its costing function on today's rates), its
+    # quote put on GP's terms (delivered, ex-GST) and set against should-cost + freight (rules/calculator.py)
+    from rules import calculator
+    calculator.price_items(out, m, sim)
     val = {"columns": mill_sheet.COLUMNS, "groups": mill_sheet.GROUPS, "rows": out,
            "yarns_in_use": sorted({i["inputs"][k] for i in out if i["inputs"] for k in ("Warp yarn", "Weft yarn") if i["inputs"].get(k)})}
     if memo is not None:

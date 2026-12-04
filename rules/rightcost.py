@@ -205,7 +205,8 @@ def _costs():
     cfg = app_settings.values()
     bkey, codes, costs_ = brain.held()
     busy = brain.busy()
-    memo = (common._state_key(), bkey, fab_groups.version(), fab_groups.default_period(), tuple(sorted(cfg.items())), busy)
+    from rules import calculator as _calc               # part F2: the price basis (a setting) moves every gap
+    memo = (common._state_key(), bkey, fab_groups.version(), fab_groups.default_period(), tuple(sorted(cfg.items())), busy, _calc.settings_key())
     if _costs_memo["key"] == memo:
         return _costs_memo["val"]
     out = po_rows(codes, costs_, m, L)
@@ -228,6 +229,33 @@ def _costs():
             "problems": i["problems"], "added": i["added"], "choices": inp, "why_unsure": None if b is None else b["weak"],
             "ask_first": bool(b and b.get("ask_first")),
             "rates": dated.today_rates()})
+        # part F2 (rules/calculator.py): the brain's costing, the quote on GP's terms (delivered, ex-GST), the lane's freight,
+        # the Items group, the upload it came in with
+        calc = i.get("calc") or {}
+        r = out[-1]
+        if inp.get("Blend"):        # a blend quoted in the Calculator: its counts; unsure while a placeholder rate is used (blend_unsure)
+            r.update(blends_row(inp, None))
+        fl = calc.get("freight_line")
+        r.update(price=calc.get("quote") if calc.get("quote") is not None else r["price"], quote_written=calc.get("quote_written"),
+                 freight=calc.get("freight") or 0.0, freight_line=fl, freight_set=bool(calc.get("freight_set")), freight_how=calc.get("freight_how"),
+                 items_group=calc.get("items_group"), items_group_name=calc.get("group_name"), group_how=calc.get("group_how"),
+                 fab_group=calc.get("items_group"), fab_group_name=calc.get("group_name"),
+                 upload=calc.get("upload"), upload_id=calc.get("upload_id"), upload_kind=calc.get("upload_kind"), terms=calc.get("terms"),
+                 terms_words=calc.get("terms_words"), calc_notes=calc.get("notes") or [], costed_on=calc.get("source"), plant=calc.get("plant"),
+                 buckets=calc.get("buckets"), should_delivered=calc.get("should_delivered"),
+                 c2fo=calc.get("c2fo"), c2fo_how=calc.get("c2fo_how"), ex_mill=calc.get("ex_mill"), basis=calc.get("basis"),
+                 sheet_info=calc.get("sheet_info"), info=calc.get("info") or {},
+                 # what the should-cost was costed on (the brain's choices and order month for a code it holds): What-if and
+                 # Mills cost exactly these again (the calculation review of 3 Dec 2026)
+                 cost_choices=calc.get("cost_choices"), cost_month=calc.get("month"))
+        if r["should"] is not None and r["price"] is not None and r["gap"] is not None:
+            r["excess"] = None if not r["metres"] else round(r["gap"] * r["metres"], 2)
+        if calc.get("not_reliable"):
+            # the brain's data conflict (recheck 4): no should-cost, gap or verdict leaves the server for it, in any table,
+            # draft or Excel; what it is and why, said instead
+            r.update(should=None, per_kg=None, gap=None, gap_pct=None, excess=None, range=None, freight=0.0, freight_line=None,
+                     buckets=None, should_delivered=None, band=NOT_RELIABLE, why_unsure=None, ask_first=False,
+                     worked_out_again=calc["not_reliable"], route_note=calc["not_reliable"])
     # an unsure verdict on a price above the top of its usual range is still money above should-cost:
     # it is marked "Ask break-up, above range" so it is not lost among the unsure rows
     for r in out:
@@ -261,6 +289,9 @@ def _costs():
             r["fab_group"], r["fab_group_name"] = g.get("code"), g.get("name") or g.get("why")
     paid = fab_groups.prices_in_period()
     for r in out:           # is the tool sure of the verdict? (the row's badge; unsure rows are ranked apart)
+        if r["source"] == "Fabric list":     # part F2: a quote's Items group is shown, but its trust is judged as before (no group)
+            r["trust"] = trust(dict(r, fab_group=None), None, cfg)
+            continue
         r["trust"] = trust(r, paid.get(r.get("fab_group")) if r.get("fab_group") else None, cfg)
     val = {"rows": out, "ready": not busy, "updating": busy,
            "counts": {"Purchase orders": sum(1 for r in out if r["source"] == "Purchase orders"),
@@ -285,7 +316,17 @@ def costs_view(source=None, key=None):
         rows = d["rows"]
     else:
         rows = [r for r in d["rows"] if r["source"] == (source or "Fabric list")]
+        if not source:          # Right cost's own list: a quote's detail the page never reads stays on the server (part F2)
+            rows = [{k: v for k, v in r.items() if k not in LIST_DETAIL and not (k == "group_how" and r.get("items_group"))} for r in rows]
     return dict(d, rows=rows)
+
+
+# part F2: what a Calculator row carries for the server's own use (the desk, the drafts, the Excel files, the checks) and
+# the page never reads; left out of Right cost's list so 6,000 quotes stay as quick to draw as before (the cold review's
+# check). source "*" and key keep them.
+# The cost lines (buckets) too: a fabric's Costing tab asks for its one row (/api/costs?key=...), which has them.
+LIST_DETAIL = ("terms", "terms_words", "info", "upload_kind", "calc_notes", "c2fo_how", "freight_how", "items_group_name", "cost_choices", "cost_month",
+               "buckets")
 
 
 def po_rows(codes, costs_, m, L):

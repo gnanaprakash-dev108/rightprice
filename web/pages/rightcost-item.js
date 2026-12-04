@@ -89,6 +89,7 @@ function renderDetail(main) {
   } else if (d.tab === "costing") {
     if (r.band === "Not reliable (data conflict)") content = h("div", { class: "empty" }, (r.worked_out_again || "Not reliable (data conflict)") + ". No should-cost is shown for it until the Fab library is corrected.");
     else if (r.buckets) content = costingTab(r);
+    else if (r.source === "Fabric list" && r.should != null && r.costed_on) { content = h("div", { class: "buckets" }, "Working it out…"); fullRowCosting(r, content); }   // part F2: the list leaves the cost lines out
     else if (r.problems && r.problems.length) content = h("div", { class: "empty" }, "Not costed yet: " + r.problems.join("; ") + ".", h("div", { style: "margin-top:10px" }, h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost")));
     else { content = h("div", { class: "buckets" }, "Working it out…"); liveCosting(r, content); }
   } else if (d.tab === "negotiation") {
@@ -98,7 +99,7 @@ function renderDetail(main) {
       h("ul", {}, al.flags.map(f => h("li", {}, h("b", {}, ((state.alerts.kinds || {})[f.kind] || f.kind) + ": "), f.text))),
       !can("do:mark_seen") ? null : al.state === "live" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id]) }, "Mark seen (for everyone)") : al.state === "seen" ? h("button", { type: "button", class: "btn line", onclick: () => markSeen([r.id], true) }, "Bring the alert back") : null) : null;
     const was = briefShould[k]; negotiationTab(r, brief).then(() => { if (briefShould[k] !== was && slot.isConnected) fill(slot, trackerCard(r)); });        // the tracker measures against the brief's should-cost
-    content = [flagged, brief, slot];
+    content = [flagged, brief, typeof calcBreakup === "function" ? calcBreakup(r) : null, slot];          // part F2 stage two: the mill's own cost break-up
   } else {
     // this browser's own record of a status or remarks change, only from before they were kept on the server (each later
     // change is in the server's record, and is marked so in the browser's log, so it is never shown twice)
@@ -130,6 +131,16 @@ function costingTab(r, when) {
     h("p", { style: "color:var(--text2);font-size:11px" }, when === "today" ? "Rs per metre, on today's rates." : r.rates && r.rates.dated ? "Rs per metre, with the yarn on the dated rates of the order month (below) and every other rate today's. Create cost works on today's rates." : "Rs per metre, as first costed for this purchase order (worked out again from the purchase lines where letters of intent (ZLOI) or later purchases change its metres), on today's rates. The Negotiation tab and Create cost give the same should-cost."),
     when !== "today" && r.rates ? h("p", { class: "rates-note", style: "color:var(--text2);font-size:11px" }, "Rates: " + r.rates.note) : null,         // stage 5: which month's rates
     h("button", { type: "button", class: "btn fill", onclick: () => openCostPopup(r) }, "Open in Create cost"));
+}
+// part F2: a Calculator row's cost lines are the brain's (as its should-cost); Right cost's list leaves them out (6,000 quotes
+// draw as quickly as before), so the Costing tab asks for the one row, which has them
+async function fullRowCosting(r, box) {
+  try {
+    const d = await (await fetch("/api/costs?key=" + encodeURIComponent(keyOf(r)))).json();
+    const full = d && d.rows && d.rows[0];
+    if (full && full.buckets) { r.buckets = full.buckets; fill(box, costingTab(Object.assign({}, r, full))); return; }
+  } catch (e) { /* costed again below */ }
+  liveCosting(r, box);
 }
 async function liveCosting(r, box) {
   // a fabric-list row is costed on today's rates, as the list does

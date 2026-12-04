@@ -16,7 +16,7 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   a fabric's page with its brief and negotiation tracker), Prices (yarn, cotton and exchange rates, Bring in prices, the yarn
   forecast and Budget, rate tables, mill rate card, mill cost sheets, Freight rates, Calculation settings), Purchases, the
   brain (Order: Purchase lines, Purchase files; Fabric: Fab library, Fab groups F0001..., Samples vs bulk; Supplier: the
-  supplier list and supplier pages; the price popup), the New cost popup (Create cost, Bulk upload, Compare, Negotiation pack). Phones: a bottom bar,
+  supplier list and supplier pages; the price popup), the New cost popup (Create cost, Compare, Negotiation pack; Bulk upload until part F2). Phones: a bottom bar,
   sheets, offline reading, "Add to Home screen". Admins can show the block names on the screens (user icon).
 - **Data in the live database:** the rate master (every saved version), GP's year of purchase orders (7 uploads, 114,350
   lines held; ZLOI left out of every figure), the PLM fabric list in the Fab library (418,877 codes), the RBI reference
@@ -41,6 +41,40 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   > Error log; the assistant's `recent_errors`), feature switches, deep health, security headers and limits, JSON request
   logs, the golden costing set, the lint job, and the decisions in [docs/adr/](docs/adr/README.md). Details:
   [BE-Platform](docs/blocks/BE-Platform.md), [DB-Platform](docs/blocks/DB-Platform.md).
+- **Part F2 stage two (iFactory v2, GP 3 Dec 2026)**, on the same branch: What-if as iFactory's steps 1-5 (the switch "Overhead and margin stay the same in rupees" on by default, one yarn-move rule everywhere, the claim and its red line, the index-linked clause with reference indexes: only the part beyond the band by default), a fabric's mill break-up, Mills' conversion by construction, a quote's own terms (Rs/kg, GST, freight), the import check before saving, the small-lot upcharge on conversion only. See [BE-Calculator](docs/blocks/BE-Calculator.md#part-f2-stage-two-ifactory-v2-gps-order-of-3-dec-2026-and-the-gap-study).
+- **Part F2, PR 61's reviews (3 Dec 2026)**: the security review (every F2 download writes text as text, never a formula;
+  a quote sheet that opens up past 60 MB or packs a part over 100x is refused before it is read, read once, and Check the
+  file is rate-limited as an upload; Clear has a dry run, keeps a backup of every row (calc_clear_backup) and writes the
+  change record in the same transaction, as do uploads kept, desk changes, Agreed and Plan purchases; index readings and
+  break-ups take only real numbers, and a reading typed wrong can be removed; download names are RFC 5987; GETs write
+  nothing; a desk change carries the row's stamp; Agreed reads its figures under the desk's lock) and the calculation review
+  (the red line counts each code's latest quote once, sure and unsure apart; the switch off is the engine's real re-cost;
+  What-if and Mills cost exactly what the should-cost was costed on, the brain's choices and order month for a held code;
+  the mill card's pick rate by the row's picks; Mills by id and the normalised mill, the unsure never "lowest").
+  After main's Blends: a blend on rates not confirmed yet (rightcost.blend_unsure) is in no F2 sum of should-costs
+  (tiles, Mills, the red line, the desk); each code's latest quote is by the id as a number.
+  PR 61's third review (4 Dec 2026): every typed What-if number is a real number (a price and an index above zero; NaN,
+  infinity refused); a yarn with no rate today moves by + Rs a kilo all the same, one with no rate at all is named "not
+  moved: no rate"; the red line's headline is the sure rupees, the unsure beside it, never added; a blend on unconfirmed
+  rates has its own words on the desk and in the draft; a row above 90 picks is compared with the card's rate above 90
+  picks (db/025), or says there is none; the book read is kept under a lock, a minute at most, let go after an upload;
+  the Calculator's desk remarks set who and when; a start-up placing that fails is logged and tried again on the next
+  upload or brain run; Excel downloads write text as text with no ' (the ' only in CSV), a Clear's backup the raw values.
+  **Follow-up (not F2)**: the purchase-year upload reader needs its own zip guard, ratio only (no total cap: a year's
+  file can open up past 60 MB).
+- **Part F2, the Calculator** (branch `claude/sleepy-dirac-dknzrp-f2`, not merged): Right cost becomes the bulk-upload
+  calculator (Bulk upload and the saved fabric list retired into it, their rows moved in once): Upload quotes checked row
+  by row then kept with their terms (delivered, freight in, GST out; any mill layout mapped and remembered per mill), costed
+  by the brain (no second costing path), freight by lane, an Items group per row (the Fab grouping), tiles, Negotiate first,
+  Mills, What-if, fixed Excel files, `#uploads` (Clear: an admin's); the Negotiation desk (Items group x mill: step, status,
+  remarks, history, drafts in GP's voice; Agreed by an admin) and Purchases > Plan purchases. db/020. GP's additions (spec
+  approved 3 Dec 2026): a mill's own price sheet has its sums and rate card checked (the card kept per mill, later sheets set
+  against it), its ex-mill prices given the lane's freight; the price basis is an admin's setting (Ex-mill + freight, or
+  C2FO + freight), the C2FO price its own column; "construction unclear" for a count no one can read; named column-mapping
+  templates (per mill or uploader) with GP's synonyms, unmapped columns kept as information; the sheet's status and comments
+  into the desk's remarks; new constructions in Items groups N0001 ... (the Fab group numbering is the purchase history's);
+  shown to admins first (a feature switch). db/021. Its code joins the shared files by one line each (routes, assistant tools,
+  checks). Details: [BE-Calculator](docs/blocks/BE-Calculator.md), [BE-NegoDesk](docs/blocks/BE-NegoDesk.md).
 - **Part Home money** (branch `claude/sleepy-dirac-dknzrp-home`, not merged; GP's decision of 3 Dec 2026): Home's money
   row (above the range, firm; n of m codes above; paid against should-cost; every 1% on price, its base said) and
   "Negotiate first" with Open the brief and Draft a message. Details: [BE-Dashboard](docs/blocks/BE-Dashboard.md).

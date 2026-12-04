@@ -190,6 +190,9 @@ def to_inputs(row, m):
         if _blank(row.get(side)):
             problems.append(f"{side} count is blank")
             continue
+        if count_parts(row.get(side)) is None:          # part F2: a count the engine cannot read is not guessed at
+            problems.append(f"{UNCLEAR}: the {side.lower()} '{row.get(side)}' cannot be read as a count")
+            continue
         key, note = _yarn(row.get(side), m["Yarn_Rates"], content or "100% cotton")
         if key:
             sel[f"{side} yarn"] = key
@@ -250,6 +253,14 @@ def to_inputs(row, m):
     return sel, problems, notes
 
 
+def pick_rate(row, t):
+    """The card's rate a pick for this row: Rs pick up to 90 picks (Actual PPI), Rs pick90 above (the calculation review of
+    3 Dec 2026: only that rate is tested, never whichever is nearer)."""
+    ppi = _num(row.get("Actual PPI"))
+    ppi = ppi if ppi is not None else _num(row.get("PPI"))
+    return t["pick90"] if ppi is not None and ppi > 90 else t["pick"]
+
+
 def check_sums(row, m=None):
     """Does the mill's own arithmetic add up? Returns a list of what does not (empty = it does).
     The per-end and per-pick checks need the mill's figures; a row from a mill the table does not
@@ -269,9 +280,9 @@ def check_sums(row, m=None):
     if t and n("Diff EPI") is not None and n("EPI Upch") is not None and abs(n("Diff EPI") * t["end"] - n("EPI Upch")) > 0.011:
         off.append(f"EPI Upch {n('EPI Upch'):g} is not {n('Diff EPI'):g} ends x Rs {t['end']:.2f} = {n('Diff EPI') * t['end']:.2f}")
     if t and n("Diff PPI") is not None and n("PPI Upch") is not None:
-        ok = [n("Diff PPI") * r for r in (t["pick"], t["pick90"])]
-        if all(abs(v - n("PPI Upch")) > 0.011 for v in ok):
-            off.append(f"PPI Upch {n('PPI Upch'):g} is not {n('Diff PPI'):g} picks x Rs {t['pick']:.2f} = {ok[0]:.2f}")
+        rate = pick_rate(row, t)
+        if abs(n("Diff PPI") * rate - n("PPI Upch")) > 0.011:
+            off.append(f"PPI Upch {n('PPI Upch'):g} is not {n('Diff PPI'):g} picks x Rs {rate:.2f} = {n('Diff PPI') * rate:.2f}")
     build = z("Base Price") + z("EPI Upch") + z("PPI Upch") + z("Finish Upch") + z("Dobby Upch") \
         + z("Upcharge/Print/Mcount") + z("Double beam")
     if abs(build - n("Price")) > 0.011:
@@ -301,8 +312,8 @@ def own_sums(row, m=None):
     epi_u = z("EPI Upch") if d_epi is None or t is None else d_epi * t["end"]
     if d_ppi is None or t is None:
         ppi_u = z("PPI Upch")
-    else:       # the card charges Rs 1.00 a pick above 90 picks; take whichever rate the sheet is nearer to
-        ppi_u = min((d_ppi * r for r in (t["pick"], t["pick90"])), key=lambda v: abs(v - z("PPI Upch")))
+    else:       # the card's rate for this row's picks: up to 90, or above (pick_rate)
+        ppi_u = d_ppi * pick_rate(row, t)
     price = z("Base Price") + epi_u + ppi_u + z("Finish Upch") + z("Dobby Upch") + z("Upcharge/Print/Mcount") + z("Double beam")
     price += z("Upcharge for less qnty") - z("Discoun>2000 mts")
     price = round(price, 2)
@@ -319,3 +330,125 @@ def from_choices(sel):
            "F.W.": round(w * 2.54) if w else None, "Finish": sel.get("Finish"),
            "Ex mill price": sel.get("Quoted price (Rs/m)")}
     return {k: v for k, v in out.items() if not _blank(v)}
+
+
+# ------------------------------------------------------------------ part F2 (GP, 3 Dec 2026): counts, the mill's own rate card, its notes
+UNCLEAR = "construction unclear"
+INFO_COLUMNS = ["Status", "Quality comment", "Rahul's comment", "Del Date", "Sales order No"]    # shown as information, never costed
+C2FO_COLUMN = "C2FO @2.84%"
+
+
+def count_parts(text):
+    """A warp or weft as a mill writes it, read by the engine's count reading (rules/fab_groups.py, the one the Fab groups
+    use): '40' -> ['40s']; '2/80' -> ['2/80s']; '40+2/80 (98/2)' -> ['40s', '2/80s'] (the bracket is the share of each, not a
+    count). None when any part does not read as a count ('40x40', 'N/A', 'see sheet'): the construction is unclear."""
+    from rules import fab_groups
+    t = re.sub(r"\([^)]*\)", "", str(text or "")).lower().replace("'s", "s")
+    t = re.sub(r"\s+", "", t).strip(",.;:")
+    if not t:
+        return None
+    parts = [fab_groups._count_part(x) for x in t.split("+")]
+    return None if not parts or any(x is None for x in parts) else parts
+
+
+def implied_card(row):
+    """The rate card a mill's sheet row was priced on, worked back from its own figures: the base price at the standard
+    construction (Std EPI x Std PPI), and Rs for one end and one pick over it (EPI Upch / Diff EPI, PPI Upch / Diff PPI).
+    None for a row that gives no base price; a rate is None where its difference is nought."""
+    n = lambda c: _num(row.get(c))
+    if n("Base Price") is None:
+        return None
+    d_e = n("Diff EPI") if n("Diff EPI") is not None else (n("Actual EPI") - n("Std EPI") if n("Actual EPI") is not None and n("Std EPI") is not None else None)
+    d_p = n("Diff PPI") if n("Diff PPI") is not None else (n("Actual PPI") - n("Std PPI") if n("Actual PPI") is not None and n("Std PPI") is not None else None)
+    rate = lambda d, u: round(u / d, 2) if d and u is not None and abs(d) > 0.01 else None
+    ppi = n("Actual PPI") if n("Actual PPI") is not None else n("PPI")
+    above = ppi is not None and ppi > 90          # a row above 90 picks is priced at the card's other rate a pick (pick_rate)
+    return {"base": n("Base Price"), "std_epi": n("Std EPI"), "std_ppi": n("Std PPI"), "per_end": rate(d_e, n("EPI Upch")),
+            "per_pick": None if above else rate(d_p, n("PPI Upch")), "per_pick90": rate(d_p, n("PPI Upch")) if above else None}
+
+
+def sheet_card(cards):
+    """One sheet's rate card: for each of per end and per pick, the rate most of its rows use (the commonest; the lower on a
+    tie), with how many rows give it; the base price and standard construction of its commonest standard."""
+    cards = [c for c in cards if c]
+    if not cards:
+        return None
+    out = {"rows": len(cards)}
+    for k in ("per_end", "per_pick", "per_pick90"):
+        vals = [c[k] for c in cards if c.get(k) is not None]
+        if vals:
+            best = sorted({v: vals.count(v) for v in vals}.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+            out[k], out[k + "_rows"] = best[0], best[1]
+        else:
+            out[k], out[k + "_rows"] = None, 0
+    stds = [(c["std_epi"], c["std_ppi"], c["base"]) for c in cards if c.get("std_epi") is not None and c.get("std_ppi") is not None]
+    if stds:
+        top = sorted({s_: stds.count(s_) for s_ in stds}.items(), key=lambda kv: -kv[1])[0][0]
+        out["std_epi"], out["std_ppi"], out["base"] = top
+    else:
+        out["std_epi"] = out["std_ppi"] = None
+        out["base"] = cards[0]["base"]
+    return out
+
+
+def card_words(card):
+    """A rate card in a buyer's words."""
+    if not card:
+        return ""
+    bits = []
+    if card.get("base") is not None and card.get("std_epi") is not None:
+        bits.append(f"base Rs {card['base']:g} at {card['std_epi']:g} x {card['std_ppi']:g}")
+    if card.get("per_end") is not None:
+        bits.append(f"Rs {card['per_end']:.2f} an extra end")
+    if card.get("per_pick") is not None:
+        bits.append(f"Rs {card['per_pick']:.2f} an extra pick")
+    if card.get("per_pick90") is not None:
+        bits.append(f"Rs {card['per_pick90']:.2f} an extra pick above 90 picks")
+    return ", ".join(bits)
+
+
+NOTHING_TO_COMPARE = "to compare it with"           # a note, not a row off its card
+
+
+def card_differs(row_card, against, whose):
+    """What a row's own card does differently from a card (this sheet's, or the mill's earlier sheets'): a list of sentences,
+    such as "this row's EPI upcharge uses Rs 0.60 an end vs Rs 0.50 on earlier sheets"."""
+    out = []
+    if not row_card or not against:
+        return out
+    for k, up, unit in (("per_end", "EPI", "an end"), ("per_pick", "PPI", "a pick"), ("per_pick90", "PPI", "a pick above 90 picks")):
+        a, b = row_card.get(k), against.get(k)
+        if a is not None and b is not None and abs(a - b) > 0.011:
+            out.append(f"this row's {up} upcharge uses Rs {a:.2f} {unit} vs Rs {b:.2f} {whose}")
+        elif k == "per_pick90" and a is not None and b is None:
+            # a row above 90 picks is never skipped in silence: no rate above 90 picks to compare it with is said
+            out.append(f"this row is above 90 picks at Rs {a:.2f} a pick; there is no rate above 90 picks {whose} {NOTHING_TO_COMPARE}")
+    return out
+
+
+def info_of(row):
+    """The mill sheet's notes on a row (its status, the comments, the dates), as {heading: text}: shown, never costed."""
+    out = {}
+    for c in INFO_COLUMNS:
+        v = row.get(c)
+        if not _blank(v):
+            out[c] = v.isoformat()[:10] if hasattr(v, "isoformat") else (str(int(v)) if isinstance(v, float) and v == int(v) else str(v).strip())
+    return out
+
+
+def info_words(info):
+    """{heading: text} as one line: "Status: Approved · Quality comment: hairiness ..."."""
+    skip = {"extra"}
+
+    def day(v):             # a date as the buyer reads it (15 Jan 2027), never 2027-01-15
+        m = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})(?:[ T][\d:.]+)?", str(v).strip())
+        if not m:
+            return v
+        try:
+            import datetime as _dt
+            return _dt.date(int(m[1]), int(m[2]), int(m[3])).strftime("%d %b %Y").lstrip("0")
+        except ValueError:
+            return v
+    bits = [f"{k}: {day(v)}" for k, v in (info or {}).items() if k not in skip and not _blank(v)]
+    bits += [f"{k}: {day(v)}" for k, v in ((info or {}).get("extra") or {}).items() if not _blank(v)]
+    return " · ".join(bits)

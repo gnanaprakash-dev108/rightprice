@@ -56,15 +56,15 @@ CHECK_TAGS = {
     # the suite (main(), in the order it runs)
     "smoke": ["SMOKE", "BE-Engine", "BE-Server", "BE-Rates", "BE-Dashboard", "FE-Shell", "FE-Kit"],
     "saved": ["BE-RightCost", "BE-Dashboard", "BE-Engine"],
-    "list": ["BE-RightCost", "BE-Pack", "BE-Dashboard", "BE-Engine", "FE-Bulk", "FE-Pack"],
+    "list": ["BE-RightCost", "BE-Pack", "BE-Dashboard", "BE-Engine", "FE-Calculator", "DB-Calculator", "BE-Calculator", "FE-Pack"],
     "rates": ["BE-Rates", "BE-Dashboard", "FE-Prices"],
     "brief": ["BE-Engine", "BE-RightCost", "FE-CreateCost"],
-    "rightcost": ["BE-RightCost", "BE-Server", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Bulk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
+    "rightcost": ["BE-RightCost", "BE-Server", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
     "costsheets": ["BE-Rates", "FE-Prices"],
     "tracker": ["BE-RightCost", "DB-RightCost", "BE-Suppliers", "BE-Server", "FE-Fabric-Page"],
     "supplier": ["BE-Suppliers", "BE-RightCost", "FE-Suppliers"],
     "drafts": ["BE-Suppliers", "FE-Fabric-Page"],
-    "alerts": ["BE-RightCost", "DB-RightCost", "FE-Shell", "FE-Dashboard", "FE-Bulk"],
+    "alerts": ["BE-RightCost", "DB-RightCost", "FE-Shell", "FE-Dashboard", "FE-Calculator"],
     "mcp": ["BE-Assistant", "BE-RightCost"],
     "alerts_end": ["BE-RightCost", "DB-RightCost"],
     "tracker_end": ["BE-RightCost", "DB-RightCost"],
@@ -83,17 +83,18 @@ CHECK_TAGS = {
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
     "brain": ["BE-Purchases", "DB-Purchases", "DB-RightCost", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "BE-FabGroups", "BE-Settings",
               "BE-FabLibrary", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "FE-Dashboard", "DB-Settings"],
+    "calculator": ["BE-Calculator", "BE-NegoDesk", "DB-Calculator", "FE-Calculator", "FE-NegoDesk", "BE-RightCost", "BE-Purchases", "BE-FabGroups", "BE-Access"],
     "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard"],     # blends (3 Dec 2026)
     "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
     "home_money": ["BE-Dashboard", "FE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant"],     # part Home money: checks/home_money_checks.py
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
-    "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Bulk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
+    "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
-                  "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings"],
-    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Platform"],
-    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Platform"],
+                  "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk"],
+    "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
+    "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
 }
 # the parts whose data another part's checks rest on: run with it whenever it runs
 CHECK_NEEDS = {
@@ -101,6 +102,7 @@ CHECK_NEEDS = {
     "dated": ["list", "stage2"],    # the row the list's checks leave (the RightPrice template's); the made-up purchases stage 2 loads
     "period": ["stage2"], "library": ["stage2"], "every_line": ["stage2"], "every_line_extra": ["stage2"], "upgrade": ["stage2"],
     "package_d": ["stage2"], "package_b_after": ["stage2"], "brain": ["stage2"], "brief": ["stage2"],
+    "calculator": ["stage2", "brain"],       # the freight lanes the brain's checks set
     "blends": ["stage2"],           # blends (3 Dec 2026): the made-up PV fabric of stage 2's purchases
     "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
     "home_money": ["stage2"],       # Home's money row, on the made-up purchases
@@ -271,7 +273,7 @@ def main():
             check("Mill sheet: per-end and per-pick come from the rate master, by mill", _ms.terms_for(base_row, masters.load())["mill"] == "MU Arc"
                   and _ms.terms_for(unknown, masters.load()) is None)
             check("Mixed warp costed on its main yarn, and said so", by["T-4"]["should_cost"] is not None and by["T-4"]["notes"])
-            check("Yarn move across the list", by["T-1"]["simulated"] > by["T-1"]["should_cost"] + 4 and by["T-3"]["simulated"] is None)
+            check("Yarn move across the list (overhead and margin the same in rupees: the yarn change through shrinkage and wastage)", by["T-1"]["simulated"] > by["T-1"]["should_cost"] + 2 and by["T-3"]["simulated"] is None)
             added = c.post("/api/list/add", json=dict(masters.EXAMPLE_ROW, Content="100% cotton")).json()["id"]
             fixed = c.post("/api/list/add", json=dict(by["T-3"]["inputs"], Route="Piece Dyed", _id=by["T-3"]["id"])).json()["id"]
             lst = c.post("/api/list", json={}).json()
@@ -300,7 +302,12 @@ def main():
                   and all("405" not in q for q in t1["questions"]))
             check("Pack: the headline counts Push and in-line rows only",
                   pk["totals"]["counted_stake"] == pk["totals"]["push_stake"] + pk["totals"]["fair_stake"])
-            check("Pack: a yarn move re-costs it", next(r for r in mv["rows"] if r["code"] == "T-1")["should"] > pr["T-1"]["should"] + 4)
+            # one yarn-move rule everywhere (3 Dec 2026): the pack's moved should-cost is the list's, overhead and margin the same in rupees
+            lmv = {(r_["mill"] or {}).get("Fab Code"): r_ for r_ in c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()["rows"]}
+            mv1 = next(r for r in mv["rows"] if r["code"] == "T-1")
+            check("Pack: a yarn move re-costs it, by the list's yarn-move rule (the same should-cost to the paisa)",
+                  mv1["should"] > pr["T-1"]["should"] + 1 and lmv["T-1"]["simulated"] is not None and abs(mv1["should"] - (lmv["T-1"]["simulated"] + ((lmv["T-1"].get("calc") or {}).get("freight") or 0))) < 0.011,
+                  f"{mv1['should']} {pr['T-1']['should']} {lmv['T-1'].get('simulated')} {(lmv['T-1'].get('calc') or {}).get('freight')}")
             gone = c.post("/api/list/remove", json={"ids": [r["id"] for r in lst["rows"]]}).json()
             check("Select all and remove", gone["removed"] == 5 and c.post("/api/list", json={}).json()["rows"] == [])
             tpl2 = c.post("/api/list/upload", files={"file": ("t.xlsx", io.BytesIO(c.get("/api/template").content))}).json()
@@ -312,8 +319,20 @@ def main():
                   and ins["cotton_years"][0]["year"] <= 2022 and 0.3 < ins["reference"]["yarn_share"] < 0.6)
             r2 = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()
             up10 = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 355})).json()
-            check("Rs 10 a kilo on the warp moves the price as stated", abs((up10["total_per_m"] - r2["total_per_m"]) - r2["yarn"]["warp_per_10"]) < 0.001,
-                  f"{r2['yarn']['warp_per_10']:.3f}")
+            # one yarn-move rule everywhere (gap study, 3 Dec 2026): Home's "If yarn prices move", the Ask card, Create cost and
+            # What-if give the same rupees: overhead and margin the same in rupees by default; a full re-cost with the switch off
+            from rules import costing as _costing, yarn_claim as _yc
+            _m = rules_common.get_masters()
+            e0 = masters.cost(dict(masters.EXAMPLE_ROW), _m)
+            e10 = masters.cost(dict(masters.EXAMPLE_ROW, **{"Warp yarn price override": 355}), _m)
+            ys_keep, ys_full = _costing.yarn_sensitivity(e0), _costing.yarn_sensitivity(e0, keep=False)
+            check("Rs 10 a kilo on the warp moves the price as stated: the same figure on Home, the Ask card, Create cost and What-if "
+                  "(overhead and margin the same in rupees, by default), and a full re-cost with the switch off",
+                  abs(r2["yarn"]["warp_per_10"] - ys_keep["warp_per_10"]) < 1e-6 and abs(ys_keep["warp_per_10"] - _yc.justified(e0, e10, keep=True)) < 0.001
+                  and abs(ys_full["warp_per_10"] - (up10["total_per_m"] - r2["total_per_m"])) < 0.001 and abs(ys_full["warp_per_10"] - _yc.justified(e0, e10, keep=False)) < 0.001
+                  and ys_keep["warp_per_10"] < ys_full["warp_per_10"],
+                  f"{r2['yarn']['warp_per_10']:.3f} keep {ys_keep['warp_per_10']:.3f} what-if {_yc.justified(e0, e10, keep=True):.3f} full {ys_full['warp_per_10']:.3f} "
+                  f"re-cost {up10['total_per_m'] - r2['total_per_m']:.3f}")
 
         if TAGS.unit("rates"):
             # editing the rate master (on the temporary copy)
@@ -540,7 +559,8 @@ def main():
             check("Supplier page: an agreed fabric has no question left, and its gain is in the mill's tracker figures",
                   not any(q["code"] == "S-1" for q in sp2["questions"]["quoted"]) and any(t["code"] == "S-1" and t["won"] == 50000 for t in sp2["tracker"]["items"]))
             check("Supplier page: an agreed fabric is closed, not money to push on",
-                  sp2["quoted"]["agreed"] == 1 and sp2["quoted"]["above_range"] == round((205 - upper) * 4100) and sp2["quoted"]["agreed_above_range"] == round((230 - upper) * 5000), str({k: v for k, v in sp2["quoted"].items() if k != "rows"}))
+                  sp2["quoted"]["agreed"] == 1 and sp2["quoted"]["above_range"] == round((205 - upper) * 4100) and sp2["quoted"]["agreed_above_range"] == round((230 - upper) * 5000), str({k: v for k, v in sp2["quoted"].items() if k != "rows"})
+                  + str([{k: r_.get(k) for k in ("code", "band", "trust", "price", "metres", "range", "should", "freight", "tracked")} for r_ in sp2["quoted"]["rows"]]))
             check("Mill names: a name cut short is the fuller name; Textiles and Mills of one name stay apart",
                   rules_mills._mill_base("MU Oak Industrial Enterpr") != "" and rules_mills._mill_base("MU Sunrise Fashions India Pvt Ltd") == rules_mills._mill_base("MU Sunrise Fashion India")
                   and rules_mills._mill_base("MU Garnet Textiles Pvt Ltd") != rules_mills._mill_base("The MU Garnet Mills Limited") and rules_mills._mill_base("\u0915\u092e\u0932") != "")
@@ -862,6 +882,9 @@ def main():
         if TAGS.unit("brain"):
             brain_checks(c, check)          # part F1 (GP, 1 Dec 2026): every purchase costed, the series kept, the deletion, freight, F0001
             lap = _lap("brain_checks", lap)
+        if TAGS.unit("calculator"):
+            __import__("checks.calculator_checks").calculator_checks.run(sys.modules[__name__], c, check)     # part F2 (checks/calculator_checks.py)
+            lap = _lap("calculator_checks", lap)
         if TAGS.unit("blends"):
             __import__("checks.check_blends", fromlist=["*"]).blend_checks(c, check, _ready_costs)     # blends (3 Dec 2026): a blend bought is costed, unsure until its yarns are priced; blend yarn prices
             lap = _lap("blend_checks", lap)
@@ -986,7 +1009,7 @@ def package_d_checks(c, check):
           c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
     check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
           common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
-    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/bulk.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-calc.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
     left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
     check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
           "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
@@ -1306,6 +1329,7 @@ def package_b_checks(c, check, when):
 
 
 # ===================================================================== part F1: the brain (GP, 1 Dec 2026)
+
 def brain_checks(c, check):
     """Part F1 (GP's decisions of 1 Dec 2026), on the made-up purchases stage 2 loaded (checks/fixtures/made_up.py): every
     purchase costed once by a background job and kept (rules/brain.py, db/011), distinct constructions costed once, resumable
@@ -3492,13 +3516,15 @@ def every_line_extra_checks(c, check):
 
 
 # ===================================================================== stage 5: dated yarn rates
-def _ready_costs(c, until=lambda d: True):
-    for _ in range(600):            # Right cost works its verdicts out in the background
-        d = c.get("/api/costs", params={"source": "*"}).json()
+def _ready_costs(c, until=lambda d: True, headers=None):
+    for _ in range(600):            # Right cost works its verdicts out in the background (headers: who asks, with roles on)
+        d = c.get("/api/costs", params={"source": "*"}, headers=headers).json()
         if d.get("ready") and not d.get("updating") and not any(r.get("band") == "Working it out" for r in d["rows"]) and until(d):
             return d
         time.sleep(0.5)
-    raise SystemExit("Right cost's verdicts were not ready after five minutes")
+    raise SystemExit("Right cost's verdicts were not ready after five minutes: " + str({
+        "ready": d.get("ready"), "updating": d.get("updating"), "working": sum(r.get("band") == "Working it out" for r in d.get("rows", [])),
+        "rows": len(d.get("rows", [])), "detail": str(d.get("detail"))[:200], "bases": sorted({str(r.get("basis")) for r in d.get("rows", [])})}))
 
 
 def dated_checks(c, check):
@@ -4263,7 +4289,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4726,6 +4752,14 @@ def assistant_checks():
                   "discard_yarn_source": "POST /api/yarn-data/discard", "train_yarn_forecast": "POST /api/forecast/train",
                   "yarn_scope_prices": "GET /api/yarn-data/prices", "add_yarn_scope_prices": "POST /api/yarn-data/prices",
                   "remove_yarn_scope_price": "POST /api/yarn-data/prices/remove",
+                  # part F2: the Calculator, the Negotiation desk, Plan purchases
+                  "calculator_overview": "GET /api/calculator", "calculator_upload": "POST /api/calculator/upload", "calculator_clear": "POST /api/calculator/clear",
+                  "negotiation_desk": "GET /api/desk", "desk_change": "POST /api/desk/change", "desk_agree": "POST /api/desk/agree", "plan_purchases": "GET /api/plan",
+                  "calculator_settings": "GET /api/calculator/settings", "change_calculator_settings": "POST /api/calculator/settings",
+                  # part F2 stage two (iFactory v2): the index clause's reference indexes, the mill's break-up, conversion by construction
+                  "yarn_indexes": "GET /api/calculator/indexes", "add_yarn_index": "POST /api/calculator/indexes",
+                  "add_index_reading": "POST /api/calculator/indexes/reading", "remove_index_reading": "POST /api/calculator/indexes/reading/remove", "mill_breakup": "GET /api/calculator/breakup",
+                  "save_mill_breakup": "POST /api/calculator/breakup", "conversion_by_construction": "GET /api/calculator/conversion",
                   # part F0: the error log, the change record, deep health and the feature switches (admins: Users and roles)
                   "recent_errors": "GET /api/admin/errors", "change_record": "GET /api/admin/audit", "deep_health": "GET /api/admin/errors",
                   "feature_switches": "GET /api/admin/flags", "set_feature_switch": "POST /api/admin/flags",
@@ -5143,7 +5177,8 @@ def assistant_checks():
         sheet_x = xlsx(pd.DataFrame([base, hi], columns=mill_sheet.COLUMNS))
         live = lambda: {r["id"]: r for r in web("POST", "/api/list", json={}).json()["rows"]}
         who = lambda: {r[0]: (r[1], r[2]) for r in sql("SELECT legacy_id, added_by, removed_by FROM quote")}
-        strip = lambda rows: sorted((json.dumps({k: v for k, v in r.items() if k not in ("id", "added", "upload")}, sort_keys=True) for r in rows))
+        strip = lambda rows: sorted((json.dumps(dict({k: v for k, v in r.items() if k not in ("id", "added", "upload", "calc")},      # (part F2: each upload kept apart)
+                                                     calc={k: v for k, v in (r.get("calc") or {}).items() if k not in ("upload_id", "upload", "group_how")}), sort_keys=True) for r in rows))
         ids0 = set(live())
         um = call("upload_to_fabric_list", file_base64=b64(sheet_x), file_name="ai sheet.xlsx")
         rows_ai = [r for i, r in live().items() if i not in ids0]
@@ -5656,6 +5691,7 @@ def assistant_checks():
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
+        __import__("checks.calculator_checks").calculator_checks.assistant(call=call, web=web, sql=sql, xlsx=xlsx, b64=b64, check=check, tag=tag, AI=AI)   # part F2
         # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
         fs_off = call("set_feature_switch", name="rate_limits", enabled=False)
         fs_rec = call("change_record", entity="feature_flag", limit=1)
@@ -5683,6 +5719,8 @@ def assistant_checks():
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
                 "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
+                "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}, "calculator_settings": {},         # part F2
+                "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {},                          # part F2 stage two
                 "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
                 "home_money_tiles": {"limit": 3}}
         READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
