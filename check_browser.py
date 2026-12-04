@@ -71,7 +71,9 @@ the smoke test; section 1 then opens only those blocks' pages. Not set: every se
 One shard only: RIGHTPRICE_CHECK_SHARD=2/3 python check_browser.py runs the second of three shares of the sections above
 (smoke, 1, 1b, 1c, 2's parts, package C's phones and offline, package D, package E, 3, blocks), shared out by the time each
 takes (SECTIONS below); the shards of one n together run every section once. Each shard starts the app and loads the purchase file and the Fab library
-first, and prints ALL OK or SOMETHING FAILED of its own. Not set: every section, as before. GitHub runs three shards.
+first, and prints ALL OK or SOMETHING FAILED of its own. Not set: every section, as before. GitHub's full run uses six
+shards, dealt by the fixed table SHARDS below (RIGHTPRICE_CHECK_SHARD=i/6); any other n is dealt by time (a run of a few
+blocks uses up to three).
 """
 import io
 import json
@@ -1402,18 +1404,28 @@ def package_e(browser, p, app, check):
     page.context.close()
     check("Package E follow-up with PR 45: when Azure's sign-in answers every request from the first, the page says \"Your sign-in has ended\" with Sign in (not the database, not offline), "
           "and the sign-in bar sits above the bottom bar", lapsed[0] == "Your sign-in has ended" and not lapsed[1] and lapsed[2] == ["Sign in"] and "sign-in has ended" in lapsed[3] and lapsed[4], str(lapsed))
-    def slow_all(route):
-        time.sleep(3); route.continue_()
+    # the requests a state waits on are held (never answered) until it has been read, and the tab is then closed: a handler that
+    # sleeps and then lets the request go raced the read that followed (main 0d69aad, "browser 3/3": the boot screen was gone
+    # by the time it was read, the scripts let through while the check's own thread was still on its way to read it)
+    def hold(held):
+        def keep(route):            # (a function of its own: Playwright cannot wrap a bound method such as list.append)
+            held.append(route)
+        return keep
     waits = {}
     for addr in ("dashboard", "item/" + urllib.parse.quote("Purchase orders|" + next(r["code"] for r in app.costs() if r["source"] == "Purchase orders"))):
         page = ctx_page("iPhone 13")
-        page.route("**/api/me", slow_all); page.route(re.compile(r"/api/costs(\?|$)"), slow_all); page.route("**/api/meta", slow_all)     # (a purchase's page asks /api/costs?key=, part F1)
-        page.goto(f"{app.base}/#{addr}", wait_until="commit"); page.wait_for_timeout(1500)       # (looked at while /api/me is still on its way)
+        held = []
+        page.route("**/api/me", hold(held)); page.route(re.compile(r"/api/costs(\?|$)"), hold(held)); page.route("**/api/meta", hold(held))     # (a purchase's page asks /api/costs?key=, part F1)
+        page.goto(f"{app.base}/#{addr}", wait_until="commit")
+        try:            # looked at while /api/me is still on its way (held): the outline, once the scripts have drawn it
+            page.wait_for_selector(".main .skelpage", state="attached", timeout=20000)
+        except Exception:  # noqa: BLE001 - no outline: the check below says so
+            pass
         waits[addr.split("/")[0]] = page.evaluate("[!!document.querySelector('.main .skelpage'), /Loading/.test(document.querySelector('.main').innerText)]")
         page.context.close()
     # before the scripts run: the boot screen's words are for a screen reader only (the line and the outline for the eye)
     page = ctx_page("iPhone 13")
-    page.route("**/*.js*", slow_all)
+    page.route("**/*.js*", hold([]))           # no script runs while the boot screen is read (held, never answered)
     page.goto(f"{app.base}/#dashboard", wait_until="commit"); page.wait_for_selector(".boot p", state="attached", timeout=10000)      # (".boot" alone: its words not parsed yet on a busy machine)
     waits["boot"] = page.evaluate("[!!document.querySelector('.boot i'), document.querySelector('.boot p').getBoundingClientRect().width > 1]")          # the words: not seen
     page.context.close()
@@ -1523,12 +1535,11 @@ def package_e(browser, p, app, check):
     page.context.close()
 
     # 6. while a page comes: its shape in grey, not "Loading..." (the Dashboard, a Prices page, Right cost); 7. the shared error state
-    def slow(route):
-        time.sleep(2.5); route.continue_()
+    # (the data the pages wait on is held, never answered, until the outline is read: see hold above)
     shapes = {}
     for addr, sel in (("dashboard", ".pgbox .skelpage .sktiles"), ("yarn", ".pgbox .skelpage .skchips"), ("rightcost", ".main .skelpage")):
         page = ctx_page(None, {"width": 1280, "height": 800})
-        page.route("**/api/meta", slow); page.route("**/api/costs", slow)
+        page.route("**/api/meta", hold([])); page.route("**/api/costs", hold([]))
         page.goto(f"{app.base}/?at={time.time()}#{addr}")
         try:
             page.wait_for_selector(sel, timeout=8000); shapes[addr] = page.evaluate("[document.querySelector('.skelpage').getAttribute('aria-busy'), /Loading\\.\\.\\./.test(document.querySelector('.main').innerText)]")
@@ -1536,7 +1547,7 @@ def package_e(browser, p, app, check):
             shapes[addr] = str(e)[:80]
         page.context.close()
     page = ctx_page("iPhone 13")
-    page.route("**/api/costs", slow)
+    page.route("**/api/costs", hold([]))
     page.goto(f"{app.base}/#rightcost")
     page.wait_for_selector(".main .crows.skelpage .crow", timeout=8000)
     shapes["rightcost, phone"] = ["true", False]
@@ -1592,12 +1603,12 @@ def package_e(browser, p, app, check):
     page.context.close()
 
 
-# The sections of main(), in the order they run, with the seconds each took (measured in a build container, 1 Dec 2026, on
-# the three shards below; a run prints each section's time, so these can be measured again), so that a shard can be given
-# its share. Every run first starts the app and loads the purchase file and the Fab library (about 2 min), whatever its
-# sections. Three shards: 1b, 2-packageb, 2-groups, 3 | 1, 1c, 2-create, 2-fabric, 2-prices, 2-library, 2-files, phones |
-# smoke, 2-calc, 2-supplier, 2-forecast, 2-classic, 2-pilot, package_d, package_e, blocks: about 610, 609 and 605 s. (The
-# smoke test and section 2's parts measured on 1 Dec 2026 on a loaded machine, each part run without the others.)
+# The sections of main(), in the order they run, with the seconds each took (measured in a build container on 1 Dec 2026;
+# a run prints each section's time, so these can be measured again), so that a run of a few blocks can be dealt its shards
+# by time (DEALT_LAST below). Every run first starts the app and loads the purchase file and the Fab library, whatever its
+# sections. GitHub's full run does not use these weights: it runs the six shards of SHARDS (below), whose times were
+# measured on GitHub. (The smoke test and section 2's parts measured on 1 Dec 2026 on a loaded machine, each part run
+# without the others.)
 def block_labels(data, check):
     """Block names (docs/BLOCKS.md, step 1 of the named blocks, GP 1 Dec 2026), with users and roles on: an admin with "Show
     block names" on sees, on every page of the map's table "Pages and their blocks", the label that table gives (and on the
@@ -1753,6 +1764,31 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
 DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
+# GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
+# time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
+# main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
+# 2-prices, 2-classic, 2-files, phones, admin, f3b | smoke, 1b, 1c, 2-fabric, 2-library, package_d, package_e, blocks, f25,
+# p2), keeping their order, so no section has a section before it that it did not have then. Known dependencies, kept:
+# - "2-supplier" waits for the quote alert "2-calc" raises (it was "2-bulk"): 2/6, "2-calc" first;
+# - "2-packageb" finds no unsure rupees after "1", "2-calc" and "2-prices": first in 6/6;
+# - "phones" keeps every section it had before it (1 and all of 2-create .. 2-files): with "1" alone before it (PR 67's
+#   first run, d10a7db), a price chart's counts of piled points on an iPhone SE fell on a line's label: the chart's lines
+#   and piles come from the data the 2- parts leave (rates, quotes, the purchase file loaded again), so its layout there is
+#   the one that was proved.
+# Sections that lost sections before them, and why that is safe as far as traced: "3" (it sends section 2's mill sheet and
+# cost sheets itself when the shard has no section 2, and runs alone for a BE-Access change); "package_e", "blocks", "f25",
+# "p2" (package_e reads the setup's rows and the shell; blocks, f25 and p2 each start their own app, p2 adding its own
+# quotes; all four green in 5/6 on PR 67 and here); "admin", "home_money", "f3" (home_money and f3 start their own app;
+# green in 6/6 on PR 67); "f3b" (starts its own app; green after the 2- parts on PR 67, and alone here). Seconds measured on GitHub, 4 Dec 2026 (runs 47303130215, 47314415181), plus about 20 s of setup and about 70 s of
+# the job's own start each: 351 | 394 | 239 | 293 | 309 | 249 s of sections.
+# A new section goes in SECTIONS, CHECK_TAGS and one of these (the shortest, unless it leans on another section);
+# tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
+SHARDS = (("3",),
+          ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
+          ("f3b", "p1"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order)
+          ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
+          ("package_e", "blocks", "f25", "p2"),
+          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1832,8 +1868,9 @@ def page_block(addr):
 
 def shard_sections(spec=None):
     """The sections this run runs. RIGHTPRICE_CHECK_SHARD="i/n" (GitHub's checks run n of them side by side) gives shard i
-    of n its share: each section to the shard with the least time so far, the longest first, so the n shards take about
-    the same time and together run every section exactly once. Not set: every section (a full run, as before)."""
+    of n its share: n = 6 (GitHub's full run) the fixed table SHARDS; any other n each section to the shard with the least
+    time so far, the longest first, so the n shards take about the same time. Either way the n shards together run every
+    section exactly once. Not set: every section (a full run, as before)."""
     spec = (os.environ.get("RIGHTPRICE_CHECK_SHARD", "") if spec is None else spec).strip()
     chosen = [x for x in SECTIONS if TAGS.wanted(x)]          # RIGHTPRICE_CHECK_BLOCKS: the sections tagged with a block chosen
     if not spec:
@@ -1842,6 +1879,11 @@ def shard_sections(spec=None):
     if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
         raise SystemExit(f"RIGHTPRICE_CHECK_SHARD must be i/n with 1 <= i <= n, not {spec!r}")
     i, n = int(m.group(1)), int(m.group(2))
+    if n == len(SHARDS):
+        wrong = shards_problems()
+        if wrong:
+            raise SystemExit("check_browser.py's SHARDS: " + "; ".join(wrong))
+        return [s for s in chosen if s in SHARDS[i - 1]]           # in the order of a full run
     load = [0.0] * n
     mine = set()
     for name in sorted(chosen, key=lambda s: (s in DEALT_LAST, -SECTIONS[s], list(SECTIONS).index(s))):
@@ -1850,6 +1892,15 @@ def shard_sections(spec=None):
         if to == i - 1:
             mine.add(name)
     return [s for s in chosen if s in mine]        # in the order of a full run
+
+
+def shards_problems(shards=SHARDS, sections=SECTIONS):
+    """What is wrong with the six shards' table: a section in none of them, in two, or not a section at all."""
+    seen = [x for sh in shards for x in sh]
+    out = [f"{x} is in {seen.count(x)} shards" for x in sorted(set(seen)) if seen.count(x) > 1]
+    out += [f"{x} is in no shard" for x in sections if x not in seen]
+    out += [f"{x} is not a section of SECTIONS" for x in sorted(set(seen) - set(sections))]
+    return out
 
 
 def main():

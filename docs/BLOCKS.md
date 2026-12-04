@@ -1070,8 +1070,8 @@ git history.)
 **Purpose:** putting the app on Azure and running it on a laptop.
 
 **Files:**
-- `.github/workflows/main_rightprice.yml`
-- `startup.sh`
+- `.github/workflows/main_rightprice.yml` (the deploy: packages built on GitHub into `antenv/` when the app setting `SCM_DO_BUILD_DURING_DEPLOYMENT` is false, since 4 Dec 2026; docs/AZURE_DEPLOY.md, "How a deploy works")
+- `startup.sh` (uses `antenv/` when there; as before without it)
 - `requirements.txt`
 - `requirements-monitoring.txt` (optional: Azure Application Insights, part F0; not installed unless added to the deploy)
 - `Start RightPrice.bat`

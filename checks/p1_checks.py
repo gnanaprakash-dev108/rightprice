@@ -99,12 +99,15 @@ def run(c, check, cs):
             for stmt in st._sql_file(path):
                 cur.run(stmt)
         got.append(snap())
+    # both rows of the pair whose new key was taken are still on the Negotiation desk, each as it was: nothing lost
+    twins = sorted((d["mill_key"], d["mill"]) for d in c.get("/api/desk").json()["rows"] if d["items_group"] == "P1-MIG2")
+    got.append(twins)
     with st.tx(write="migrate") as cur:
         cur.run("DELETE FROM nego_desk WHERE items_group LIKE 'P1-MIG%%'")
         cur.run("DELETE FROM quote_history WHERE quote_id = 'p1-mig-1'")
     check(f"{k} db/070_one_mill_key.sql re-keys a stored key with a vendor number to the key mill_key gives now, cleans the name shown, "
-          "leaves a row whose new key is taken as it was (nothing deleted), and a second run changes nothing",
-          got[0] == got[1] and got[0][0] == [("P1-MIG", mills.mill_key("1290099    MU MIGR"), "MU MIGR"), ("P1-MIG2", "1290098 mu twin", "1290098    MU TWIN"),
+          "leaves a row whose new key is taken as it was (nothing deleted: the desk shows both rows), and a second run changes nothing",
+          got[0] == got[1] and got[2] == [("1290098 mu twin", "1290098    MU TWIN"), ("mu twin", "MU TWIN")] and got[0][0] == [("P1-MIG", mills.mill_key("1290099    MU MIGR"), "MU MIGR"), ("P1-MIG2", "1290098 mu twin", "1290098    MU TWIN"),
                                               ("P1-MIG2", "mu twin", "MU TWIN")] and got[0][1] == [mills.mill_key("1290099 MU MIGR"), "MU MIGR"],
           json.dumps(got))
 

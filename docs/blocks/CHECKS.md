@@ -6,8 +6,57 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
-New `checks/p1_checks.py` (check_server part "p1", CHECK_NEEDS stage2 and costsheets) and `checks/p1_browser.py` (check_browser section "p1", in DEALT_LAST; desktop and iPhone 13), on made-up mills only. Checks changed on purpose, each for a wording or figure P1 changed: negotiate_checks' EXPECT a1 (245.00 to 201.73) and ba1 (240.00 to 195.26) and their two checks (the over-range rival caps the walk-away), and the typing-slip check (MILL_E is now named, only as "Rival offers Rs 24.00 (not counted: ...)"); p2_checks' Lowest (only among two or more that count); check_browser's card labels (Should-cost + freight) and compact rows (Should+fr, Older quote).
+New `checks/p1_checks.py` (check_server part "p1", CHECK_NEEDS stage2 and costsheets) and `checks/p1_browser.py` (check_browser section "p1", in DEALT_LAST and, after merging PR 67, in shard 3/6 with f3b (the shortest; p1 starts its own app); desktop and iPhone 13), on made-up mills only. Checks changed on purpose, each for a wording or figure P1 changed: negotiate_checks' EXPECT a1 (245.00 to 201.73) and ba1 (240.00 to 195.26) and their two checks (the over-range rival caps the walk-away), and the typing-slip check (MILL_E is now named, only as "Rival offers Rs 24.00 (not counted: ...)"); p2_checks' Lowest (only among two or more that count); check_browser's card labels (Should-cost + freight) and compact rows (Should+fr, Older quote).
 Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
+## Six shards: phones keeps every section before it (4 Dec 2026, PR 67)
+
+PR 67's first run (d10a7db) failed in browser 2/6 ("1, phones"): on an iPhone SE, a price chart's counts of piled points
+fell on a line's label. On main, "phones" ran after "1" and all of 2-create .. 2-files. The chart's lines and piles come
+from the data those parts leave behind: the rates and yarn prices of 2-prices, the quotes of 2-calc, the purchase file
+loaded again by 2-files. The chart's layout on an iPhone SE was only ever proved on that data. So 2/6 is now the old
+shard's whole run up to "phones": 1, 2-create, 2-calc, 2-supplier, 2-prices, 2-classic, 2-files, phones (394 s). "f3b"
+runs alone in 3/6 (239 s). The other sections that lost sections before them are listed in the SHARDS comment, with why
+it is safe: each starts its own app or reads only the setup's data, and each was green on PR 67's run. Not settled: which
+of the 2- parts the chart needs. The chart's own fallback (when every place is taken, the place that covers least) can
+still put a count on a label for some data on a narrow phone; that is a front-end question, not one for the checks.
+check_server's smoke test also has the build header's check (BE-Server, the faster deploy). Checked here, each ALL OK:
+shards 2/6 (phones 252 s), 3/6 (f3b alone, 248 s) and 5/6. PR 67's run also had 1/6, 3/6, 4/6, 5/6 and 6/6 green.
+
+## package_e's waits held, not slept (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed; not merged)
+
+Main's Checks on 0d69aad failed in "browser 3/3", package_e: `document.querySelector('.boot p')` was null, so the read of
+the boot screen threw. The cause: the check slowed the app's scripts with a route handler that slept 3 s and then let the
+request go, then read the boot screen. The release raced the read. In the sync API the handlers run on the check's own
+thread, so a few of them, one after another, used up the window, and on a loaded runner the scripts ran and replaced the
+boot screen before the read arrived. Package E's other "while it waits" reads had the same race: the first load's grey
+outline on Home and a fabric's page, where /api/me, /api/costs and /api/meta were slept, and section 6's outlines on the
+Dashboard, Yarn prices and Right cost, where /api/meta and /api/costs were slept. Now the requests those states wait on
+are held: never answered until the state has been read and the tab is closed. The scripts are held for the boot screen;
+the data requests are held for the outlines. The first-load check waits for the outline (`.main .skelpage`) instead of a
+fixed 1.5 s. What the checks prove is unchanged: the boot screen shows its outline, and its words are only for a screen
+reader; a page that is still waiting shows grey outlines, busy for a screen reader, with no "Loading...". The other reads
+of the form `querySelector(...).getBoundingClientRect()` in the browser checks are of elements that stay: the side
+panel, popups once opened, toolbars, the offline bar. Checked: shard 5/6 (package_e, blocks, f25, p2) ALL OK here,
+`waits {'dashboard': [True, False], 'item': [True, False], 'boot': [True, False]}`.
+
+## Six browser shards (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed; not merged)
+
+GP approved splitting the browser checks into six shards instead of three, to shorten the run. The three shards took
+about 11.5 min each on GitHub; the longest job of a full run is now the server's `suite` (about 8.7 min).
+`check_browser.py` has a fixed table `SHARDS` used for `RIGHTPRICE_CHECK_SHARD=i/6` (any other n is dealt by time as
+before, so the runs of a few blocks, up to three shards, are unchanged). Each shard is cut from the three that ran green
+on main, keeping their order, so no section has a section before it that it did not have then; only the sections dealt
+last and section 3 (which runs alone for a BE-Access change) moved. Kept: "2-calc" before "2-supplier" (its quote alert),
+"2-packageb" first in its shard. Sections' seconds on GitHub (runs 47303130215 and 47314415181), each shard plus about
+20 s setup and 70 s job start: 1/6 3 (351) | 2/6 1, phones (327) | 3/6 2-create, 2-calc, 2-supplier, 2-prices,
+2-classic, 2-files, f3b (306) | 4/6 smoke, 1b, 1c, 2-fabric, 2-library, package_d (293) | 5/6 package_e, blocks, f25, p2
+(309) | 6/6 2-packageb, 2-forecast, 2-groups, 2-pilot, admin, home_money, f3 (249). `tools/blocks_check.py` fails unless
+the six hold every section of `SECTIONS` exactly once (and check_browser.py refuses to run i/6 otherwise); `--plan`'s
+full run lists 1/6 ... 6/6. The "checks" job still needs every job. Checked: blocks_check ALL OK, ruff, the six shards
+listed (27 sections, none twice), the 3-shard dealing the same as before; shards 3/6, 6/6 and 1/6 run here, each ALL OK
+(3/6: 2-calc then 2-supplier, f3b 252 s; 6/6: 2-packageb first, f3 202 s; 1/6: section 3 alone, 386 s). 2/6, 4/6 and 5/6
+were left to GitHub.
 
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
