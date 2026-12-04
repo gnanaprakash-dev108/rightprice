@@ -53,7 +53,9 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 5. **Repository clean-up and history rewrite (approved; do last):** real vendor strings remain in `check_server.py`
    (about 9), `check_browser.py` (one) and a `rules/brain.py` docstring; data files `inputs/Yarn_Inteliigence_Master.xlsx`
    and `data/Rate_Master.xlsx`. Show GP the exact file list just before rewriting history and force-pushing `main`.
-6. **Older items still open:** the Rs 390/kg printing rate; the calibration draft (recommend not applying); CAI and Textile
+6. **Faster deploy (built 4 Dec 2026):** to switch it on, run the deploy workflow by hand with "no: GitHub builds them",
+   or set the app setting `SCM_DO_BUILD_DURING_DEPLOYMENT` to `false` (docs/AZURE_DEPLOY.md, "How a deploy works").
+7. **Older items still open:** the Rs 390/kg printing rate; the calibration draft (recommend not applying); CAI and Textile
    Commissioner sources (need permission); `ANTHROPIC_API_KEY` for real e-mail drafts; switching on
    `security_headers_strict` once inline scripts are moved out; `pg_trgm` for Fab library search; SAP's unit `"`.
 
