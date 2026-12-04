@@ -109,12 +109,12 @@ def _settings():
 def compute(p, rows, today, m=None):
     """Steps 1-3 for each costed row (rows: Right cost's fabric-list rows with a should-cost): now, after, the justified
     rise, Yarn kg/m, the carry; with a claim % the claim, the extra and the extra on the order; the red line."""
+    from rules import calculator
     m = m or common.get_masters()
     keep = (p or {}).get("keep", True) not in (False, "false", 0, "0", "off")
     cv = _check(_num(p, "conv_pct"), "conversion move", "conv")
     claim_pct = _check(_num(p, "claim_pct"), "mill's claim", "claim")
     moves = moves_of(p, today)
-    from rules import rightcost
     table = None                # (the dated rates read by costed() only for a row costed on its order month)
     out = []
     for r in rows:
@@ -135,7 +135,7 @@ def compute(p, rows, today, m=None):
                "justified_pct": round(just / r["should"] * 100, 2) if r["should"] else None, "yarn_kg": round(float(now["greige_kg"]), 4),
                "yarn": round(yarn_now, 2), "carry": round(yc.carry(now), 4), "freight": fr, "quote": q, "metres": r.get("metres"),
                "added": r.get("added"), "warp_key": ch.get("Warp yarn"), "weft_key": ch.get("Weft yarn"), "id": str(r.get("id") or ""),
-               "duplicate": bool(r.get("duplicate_of")), "firm": rightcost.firm(r),
+               "duplicate": bool(r.get("duplicate_of")), "firm": calculator.sure(r),
                "warp_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"] == "Warp yarn"),
                "weft_yarn": sum(l["amount"] for b in now["buckets"] for l in b["lines"] if l["name"] == "Weft yarn"),
                "gap_after": None if q is None else round(q - after - fr, 2),
@@ -379,11 +379,11 @@ def conversion_rows(rows, m=None):
     """Each mill's latest quote per construction (Items group) with the yarn taken out: the quote ex-mill (the lane's freight
     taken out; "(incl. freight)" where no lane is set), the yarn in it (yarn Rs/m x carry), the mill's conversion against the
     should-cost's; the lowest conversion per construction marked (when two mills or more quote it)."""
-    from rules import mills, rightcost
+    from rules import calculator, mills
     m = m or common.get_masters()
     latest = {}
     # each mill's latest quote per construction: the row added last (by id), the mill as its name normalised (r["mill"])
-    for r in sorted(rows, key=lambda x: str(x.get("id") or "")):
+    for r in sorted(rows, key=calculator.id_order):
         if r.get("should") is None or r.get("price") is None or not (r.get("cost_choices") or r.get("choices")) or r.get("duplicate_of"):
             continue
         latest[(r.get("items_group") or r.get("code"), r.get("mill") or mills.mill_key(r.get("supplier") or ""))] = r
@@ -401,7 +401,7 @@ def conversion_rows(rows, m=None):
         cv = yc.conversion(ex_mill, yc.bucket(res, "Yarn"), yc.carry(res), r["should"])
         out.append({"items_group": grp, "code": r.get("code"), "mill": r.get("supplier"), "quote": r["price"], "ex_mill": round(ex_mill, 2),
                     "incl_freight": incl, "yarn_in": round(cv["yarn_in"], 2), "conversion": round(cv["conversion"], 2),
-                    "should_conversion": round(cv["should_conversion"], 2), "firm": rightcost.firm(r),
+                    "should_conversion": round(cv["should_conversion"], 2), "firm": calculator.sure(r),
                     "against_pct": None if cv["against"] is None else round(cv["against"] * 100, 1)})
     by = {}
     for x in out:

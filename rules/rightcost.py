@@ -233,6 +233,8 @@ def _costs():
         # the Items group, the upload it came in with
         calc = i.get("calc") or {}
         r = out[-1]
+        if inp.get("Blend"):        # a blend quoted in the Calculator: its counts; unsure while a placeholder rate is used (blend_unsure)
+            r.update(blends_row(inp, None))
         fl = calc.get("freight_line")
         r.update(price=calc.get("quote") if calc.get("quote") is not None else r["price"], quote_written=calc.get("quote_written"),
                  freight=calc.get("freight") or 0.0, freight_line=fl, freight_set=bool(calc.get("freight_set")), freight_how=calc.get("freight_how"),

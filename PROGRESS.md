@@ -51,6 +51,8 @@ Microsoft sign-in, on Azure PostgreSQL (the only store since 1 Dec 2026; [DB-Sto
   (the red line counts each code's latest quote once, sure and unsure apart; the switch off is the engine's real re-cost;
   What-if and Mills cost exactly what the should-cost was costed on, the brain's choices and order month for a held code;
   the mill card's pick rate by the row's picks; Mills by id and the normalised mill, the unsure never "lowest").
+  After main's Blends: a blend on rates not confirmed yet (rightcost.blend_unsure) is in no F2 sum of should-costs
+  (tiles, Mills, the red line, the desk); each code's latest quote is by the id as a number.
   **Follow-up (not F2)**: the purchase-year upload reader needs its own zip guard, ratio only (no total cap: a year's
   file can open up past 60 MB).
 - **Part F2, the Calculator** (branch `claude/sleepy-dirac-dknzrp-f2`, not merged): Right cost becomes the bulk-upload

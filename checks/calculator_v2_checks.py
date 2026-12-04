@@ -36,6 +36,7 @@ def run(cs, c, check):
     production(check)
     small_lot(check)
     mill_card(check)
+    blends_and_order(check)
     server(cs, c, check)
     security(cs, c, check)
 
@@ -138,6 +139,32 @@ def production(check):
         wi.costed = keep_costed
     check(f"{k} the index clause's default band rule is GP's (only the part beyond the band)",
           yc.index_linked(10, 1, 100, 100, 108, 3)["applied"] == yc.index_linked(10, 1, 100, 100, 108, 3, "beyond")["applied"])
+
+
+def blends_and_order(check):
+    """Main's Blends (3 Dec 2026): a blend costed on rates not confirmed yet is in no sum of should-costs; F2's tiles, Mills'
+    stakes and average gaps, the red line's sure total and the desk's figures leave it out (as Suppliers and Home money).
+    And "the row added last" is by the id as a number (id 10 after id 9)."""
+    from rules import calculator, desk, rightcost
+    k = "Part F2 (main's Blends):"
+    base = {"code": "MUBL1", "should": 100.0, "price": 120.0, "gap": 20.0, "gap_pct": 20.0, "excess": 20000.0, "metres": 1000,
+            "band": "Push", "trust": {"level": "firm"}, "freight": 0.0, "freight_set": True, "supplier": "Made-up Mills", "mill": "made-up mills"}
+    cot = dict(base, id=1, code="MUCOT1")
+    bl = dict(base, id=2, code="MUBL1", blend="Polyester/Cotton 65/35", placeholders="Polyester 2/40s", fibres_not_confirmed=["Polyester"])
+    kp = calculator.kpis([cot, bl])
+    bm = calculator.by_mill([cot, bl])[0]
+    f_bl, f_cot = desk._code_fact(bl), desk._code_fact(cot)
+    s = desk._sum_facts([f_cot, f_bl], "Made-up Mills")
+    check(f"{k} a blend on rates not confirmed yet (rightcost.blend_unsure) counts in no sure rupees, no average gap and no desk figure "
+          "(named, as a not-reliable code), while a cotton row of the same figures does", rightcost.blend_unsure(bl)
+          and not rightcost.blend_unsure(cot) and not calculator.sure(bl) and calculator.sure(cot) and kp["stake_firm"] == 20000
+          and kp["stake_unsure"] == 20000 and kp["above_firm"] == 1 and kp["avg_gap_pct"] == 20.0 and bm["stake_firm"] == 20000
+          and bm["stake_unsure"] == 20000 and f_bl["not_reliable"] and f_bl["excess"] is None and s["stake"] == 20000
+          and s["not_reliable"] == ["MUBL1"], str((kp, bm["stake_firm"], bm["stake_unsure"], s["stake"], s["not_reliable"])))
+    a, b = dict(base, id=9, price=130.0), dict(base, id=10, price=125.0)
+    got = calculator._latest([b, a], lambda r: (r.get("code"),))
+    check(f"{k} each code's latest quote is the row added last by its id as a number (id 10 after id 9, not as text)",
+          len(got) == 1 and got[0]["id"] == 10, str(got))
 
 
 def mill_card(check):

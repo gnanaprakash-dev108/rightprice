@@ -1280,21 +1280,41 @@ def _rows():
     return [r for r in rightcost.costs()["rows"] if r["source"] == "Fabric list"]
 
 
+def sure(r):
+    """A row whose rupees count as sure: the tool's verdict is firm and it is no blend costed on rates not confirmed yet
+    (rightcost.blend_unsure: in no sum of should-costs, as Suppliers and Home money; main's Blends, 3 Dec 2026)."""
+    from rules import rightcost
+    return rightcost.firm(r) and not rightcost.blend_unsure(r)
+
+
+def _blend_unsure(r):
+    from rules import rightcost
+    return rightcost.blend_unsure(r)
+
+
 def kpis(rows):
     """The tiles: fabrics costed (with a quote), quotes above the range (n of m), the Rs at stake on them (firm, and unsure
     apart), the average gap of the quotes against should-cost (delivered)."""
     costed = [r for r in rows if r.get("should") is not None]
     quoted = _latest([r for r in costed if r.get("gap_pct") is not None], lambda r: (r.get("code"),))
     above = [r for r in quoted if r.get("band") in ("Push", "Ask break-up, above range")]
-    firm = lambda r: (r.get("trust") or {}).get("level") == "firm"
     stake = lambda rs: round(sum(r["excess"] for r in rs if r.get("excess") and r["excess"] > 0))
+    mean_of = [r for r in quoted if not _blend_unsure(r)]       # a blend on rates not confirmed yet: in no average gap
     return {"rows": len(rows), "costed": len(costed), "quoted": len(quoted), "above": len(above),
-            "stake_firm": stake([r for r in above if firm(r)]), "stake_unsure": stake([r for r in above if not firm(r)]),
-            "above_firm": sum(1 for r in above if firm(r)),
-            "avg_gap_pct": round(statistics.mean(r["gap_pct"] for r in quoted), 1) if quoted else None,
+            "stake_firm": stake([r for r in above if sure(r)]), "stake_unsure": stake([r for r in above if not sure(r)]),
+            "above_firm": sum(1 for r in above if sure(r)),
+            "avg_gap_pct": round(statistics.mean(r["gap_pct"] for r in mean_of), 1) if mean_of else None,
             "not_reliable": sum(1 for r in rows if r.get("band") == NOT_RELIABLE),
             "not_costed": sum(1 for r in rows if r.get("band") == "Not costed"),
             "freight_not_set": sum(1 for r in quoted if not r.get("freight_set"))}
+
+
+def id_order(r):
+    """A row's id as a number, for "the row added last" (ids are numbers: 10 comes after 9)."""
+    try:
+        return int(r.get("id") or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _latest(rows, key):
@@ -1302,7 +1322,7 @@ def _latest(rows, key):
     out = {}
     for r in rows:
         k = key(r) if r.get("code") not in (None, "", "(no code)") else ("row", r.get("id"))
-        if k not in out or str(r.get("id") or "") > str(out[k].get("id") or ""):
+        if k not in out or id_order(r) > id_order(out[k]):
             out[k] = r
     return list(out.values())
 
@@ -1329,13 +1349,13 @@ def by_mill(rows):
             b["groups"].add(r["items_group"])
         if r.get("gap_pct") is not None:
             b["quoted"] += 1
-            if id(r) in latest:
+            if id(r) in latest and not _blend_unsure(r):
                 b["gaps"].append(r["gap_pct"])
             b["metres"] += r.get("metres") or 0
         if r.get("band") in ("Push", "Ask break-up, above range"):
             b["above"] += 1
         if r.get("excess") and r["excess"] > 0:
-            b["stake_firm" if (r.get("trust") or {}).get("level") == "firm" else "stake_unsure"] += r["excess"]
+            b["stake_firm" if sure(r) else "stake_unsure"] += r["excess"]
     res = []
     for b in out.values():
         b["mill"] = sorted(b.pop("names").items(), key=lambda kv: (-kv[1], -len(kv[0])))[0][0]

@@ -61,7 +61,8 @@ def _calc_rows():
 
 
 def _code_fact(r):
-    nr = r.get("band") == NOT_RELIABLE
+    from rules import rightcost
+    nr = r.get("band") == NOT_RELIABLE or rightcost.blend_unsure(r)       # a blend on rates not confirmed yet: in no sum (main's Blends)
     return {"key": f"Fabric list|{r['id']}", "code": r.get("code"), "quote": r.get("price"),
             "should_delivered": None if nr or r.get("should") is None else round(r["should"] + (r.get("freight") or 0.0), 2),
             "freight": None if nr else r.get("freight"), "freight_set": bool(r.get("freight_set")), "gap": None if nr else r.get("gap"),

@@ -122,3 +122,10 @@ every construction gained the line "Order size overhead" (Rs 0.00 where no order
 - Mills: each mill's latest quote by id, the mill as normalised (r["mill"]), the ex-mill price on any basis, "(incl. freight)"
   only for a quote with freight in and no lane; an unsure row is never marked lowest.
 - `yarn_claim.index_linked` defaults to "beyond" (GP's).
+
+## After main's Blends and Home money (4 Dec 2026)
+
+- A blend costed on rates not confirmed yet (`rightcost.blend_unsure`) is in no sum of should-costs: `calculator.sure(r)` (firm
+  and not blend_unsure) splits the tiles', Mills' and the red line's rupees, the average gaps leave it out, and the desk treats
+  it as a not-reliable code (named, no figure). A blend quoted in the Calculator carries its blend fields (`rightcost.blends_row`).
+- "The row added last" is by the id as a number (`calculator.id_order`): id 10 after id 9.
