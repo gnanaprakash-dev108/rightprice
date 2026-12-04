@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`server.py`: at start, after the SQL files, rules/mill_rekey.run_once() (the one-time mill re-key; never raises, the app starts on the old keys if it fails).
+Checked: check_server part p1 (a forced error leaves the app up).
+
 ## The build header (4 Dec 2026, branch claude/bold-goldberg-0v4g5t-speed, PR 67; the faster deploy)
 
 `server.py` reads the file `BUILD` beside it once at start (the deploy writes the commit's id there; only letters, digits,

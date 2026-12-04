@@ -81,7 +81,7 @@ STALE = 90                  # seconds without one after which a job is taken to 
 CHUNK = 1000                # order lines written per transaction, so pages are never held up for long
 MAX_BYTES = 40 * 1024 * 1024    # a purchase-order file larger than this is refused (the 4-month export is about 4 MB)
 MAX_LISTED = 50000          # rows left out listed one by one (the counts cover them all)
-VENDOR_NO = re.compile(r"^\d+\s+")
+VENDOR_NO = mills.VENDOR_NO      # SAP's vendor number in front: the one rule (rules/mills.py, part P1)
 # a newer file showing a line like this removes it from what was bought
 REMOVING = {"Deleted or blocked in SAP", "Not a bulk order", "Not in rupees", "Not per metre", "No price", "No quantity"}
 need_db = fab_groups.need_db
@@ -901,7 +901,7 @@ def _load(st, uid):
         known, held = dp.aliases(c), dp.mills(c)
         spellings = sorted({l.supplier for l in rd.kept} | {o.supplier for *_, o in rd.removing if o})
         new_sp = [s for s in spellings if s not in known]
-        plain = lambda s: VENDOR_NO.sub("", s).strip()
+        plain = mills.plain_name                      # SAP's vendor number off, once (the one rule, part P1)
         learned = mills.mill_aliases({plain(s) for s in set(known) | set(spellings)})
         by_key = {m_["key"]: i for i, m_ in held.items()}
         # a mill first seen under a name cut short whose fuller name has now arrived: the fuller name is its key now
@@ -1530,7 +1530,7 @@ def to_check_for_mill(key):
     st = store.get()
     with st.tx() as c:
         rows = dp.held_lines(c)
-    return [_held_view(r) for r in rows if mills.mill_key(VENDOR_NO.sub("", r["supplier"] or "").strip()) == key or r["mill_key"] == key]
+    return [_held_view(r) for r in rows if mills.mill_key(r["supplier"]) == key or r["mill_key"] == key]
 
 
 def outliers_for_mill(key):
@@ -1539,11 +1539,11 @@ def outliers_for_mill(key):
     with st.tx() as c:
         zl = dp.outlier_lines(c)
     return [_outlier(code, po, item, day, sup, qty, price) for code, po, item, day, typ, sup, qty, price in reversed(zl)
-            if mills.mill_key(VENDOR_NO.sub("", sup).strip()) == key]
+            if mills.mill_key(sup) == key]
 
 
 def _outlier(code, po, item, day, sup, qty, price):
-    return {"code": code, "date": day, "po": po, "item": item, "mill": VENDOR_NO.sub("", sup).strip().title(), "metres": round(qty, 2), "price": round(price, 2)}
+    return {"code": code, "date": day, "po": po, "item": item, "mill": mills.plain_name(sup).title(), "metres": round(qty, 2), "price": round(price, 2)}
 
 
 # ------------------------------------------------------------------ the order types (GP, 28 Nov 2026)

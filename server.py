@@ -52,6 +52,8 @@ async def lifespan(_app):
     anyio.to_thread.current_default_thread_limiter().total_tokens = 120
     await asyncio.to_thread(store.get)      # connect, add any new tables, copy the data files in on a fresh install's first start
     if not store.missing():
+        from rules import mill_rekey as _rekey          # part P1: mill keys stored with SAP's vendor number re-keyed, once (never raises)
+        await asyncio.to_thread(_rekey.run_once)
         from rules import purchases as _purchases       # stage 2: purchase files left half-read by a restart are read again
         threading.Thread(target=_purchases.resume_at_start, daemon=True).start()
         from rules import fab_library as _library        # the Fab library: a list left half-read by a restart is read again

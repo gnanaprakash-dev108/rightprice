@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`rules/freight.py`: split_supplier uses mills.split_vendor (SAP's shape only, stripped once; one rule with mill_key).
+Checked: check_server part p1.
+
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 Going back to a version older than the code stored that version as it was; the rates' next read (a GET) then brought it up to date and saved one more version itself, with no change record, and the next go-back was refused as stale. Now `rate_versions.restore` keeps the version brought up to date (`masters.up_to_date`, split out of `_add_missing_tables`, saving nothing; `masters.workbook`), says so in the answer, the version's reason and the change record (`brought_up_to_date`), so no read saves a version after it. A version holding the same rates as the one in use is refused (400) by the address and the assistant's tool alike, not only on the page. The earlier versions' fold says "the AI assistant can list them all" (no tool name). Checked: check_server part p2 (a made-up version without Fibre_Factors gone back to; six reads after it save nothing; the same rates refused) and the assistant part; check_browser section p2.

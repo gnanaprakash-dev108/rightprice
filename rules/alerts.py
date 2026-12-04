@@ -103,7 +103,12 @@ def _alerts():
         groups.setdefault((mills.mill_key(a["supplier"]), a["upload"]), []).append(a)
     count = {k: sum(1 for a in live if k in a["kinds"]) for k in ALERT_KINDS}
     money = lambda kind: [f for a in live for f in a["flags"] if f["kind"] == kind and f["counted"]]
+    from rules import quote_totals          # part P1: Home's money sentence is Right cost's tiles' own figure (one definition)
+    t = quote_totals.view()
     return {"count": len(live), "kinds": ALERT_KINDS, "by_kind": count,
+            "totals": {k: t[k] for k in ("quoted", "above", "above_sure", "above_unsure", "rs_above_range_sure", "rs_above_range_unsure",
+                                         "rs_above_should_sure", "rs_above_should_unsure", "older",
+                                         "above_sure_no_metres", "above_unsure_no_metres", "blend_unsure")},
             "above_money": round(sum(f["money"] for f in money("above"))), "above_rows": len(money("above")),
             # above the range, but on a row the tool is unsure of: shown apart, in neither figure above
             "above_unsure_money": round(sum(f["money"] for a in live for f in a["flags"] if f["kind"] == "above" and f.get("unsure"))),

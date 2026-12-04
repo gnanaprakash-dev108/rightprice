@@ -4,6 +4,16 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+`web/pages/dashboard.js`: the quote alerts' money sentence and its caveats come from the reconciled totals ("N current quotes (M without metres, not in the Rs)", the older quotes and the blends on rates not confirmed in no figure), no longer from the alerts' own counts.
+Checked: by reading; check_browser p1.
+
+## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
+
+Home's quote-alert money sentence is Right cost's own figure (`totals` of `/api/alerts`).
+Checked: check_server's new part p1 (19 checks) and the parts of BE-NegoDesk (calculator, walkaway, meeting, quote_history, club, p1, with stage2, brain, costsheets) and BE-Engine (saved, list, brief, blends, p2 ...), the suite only; its assistant part (BE-Assistant); check_browser's new section p1 (desktop and iPhone 13), and f25 and p2; check_engine; tools/blocks_check.py; ruff. The one mismatch in the BE-NegoDesk run (the brain's Fab library download, run without the library part) is the same on origin/main.
+
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 The mills' band card (and the firm rupees by supplier in What to ask) stop asking for /api/suppliers once Home is left (they asked every 3 s for up to 3 minutes). Checked: check_browser section p2 (the suppliers' answer held "not ready": asked again on Home, nothing after another page opened).

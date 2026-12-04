@@ -15,7 +15,6 @@ A rate is never overwritten: a new one is added with the day it holds from (Pric
 Excel and uploaded)."""
 import datetime as dt
 import io
-import re
 
 import pandas as pd
 
@@ -24,7 +23,7 @@ import store
 from foundation import audit        # part F0: the record of admin changes
 from rules import common, mills
 
-VENDOR = re.compile(r"^\s*(\d+)\s+(.*)$")
+VENDOR = mills.VENDOR_NO        # SAP's vendor number in front (rules/mills.py, the one rule)
 BASIS_WORDS = "Prices paid include freight and exclude GST"
 FREIGHT_NOT_SET = "Freight not set: the difference includes freight"
 TEMPLATE_COLUMNS = ["Mill", "Mill group", "Supplier code", "Factory location", "Receiving plant", "Lines", "Metres", "Last ordered",
@@ -37,8 +36,7 @@ def _now():
 
 def split_supplier(supplier):
     """'1999999    MADE UP TEXTILES LTD.' -> ('1999999', 'Made Up Textiles Ltd.', its mill group)."""
-    m = VENDOR.match(str(supplier or ""))
-    code, name = (m.group(1), m.group(2).strip()) if m else ("", str(supplier or "").strip())
+    code, name = mills.split_vendor(supplier)          # one rule with mill_key (part P1): SAP's shape only, stripped once
     name = name.title()
     return code, name, mills.mill_key(name)
 

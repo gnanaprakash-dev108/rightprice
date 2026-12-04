@@ -23,7 +23,6 @@ import datetime as dt
 import hashlib
 import json
 import os
-import re
 import socket
 import sys
 import threading
@@ -36,7 +35,7 @@ import data_po_costing as dpc
 import data_purchases as dp
 import masters
 import store
-from rules import common
+from rules import common, mills
 
 RUNNER = f"{socket.gethostname()}:{os.getpid()}"
 DEBOUNCE = 5.0          # seconds of quiet after a change before a run starts
@@ -49,7 +48,7 @@ RETRY = (2, 120)        # seconds before a failed run is tried again: the first 
 NOT_COSTED_ON = ("Fabric code", "Description", "Supplier", "Quoted price (Rs/m)", "Order quantity (m)")
 # the rate master's sheets no costing reads: a change to them (a cotton price added) costs nothing again
 NOT_RATES = ("Cotton_Prices", "Market_Yarn", "Supplier_Benchmarks", "Change_Log", "README")
-VENDOR_NO = re.compile(r"^\d+\s+")
+VENDOR_NO = mills.VENDOR_NO      # SAP's vendor number in front: the one rule (rules/mills.py, part P1)
 
 
 def _now():
@@ -67,7 +66,7 @@ def costed_on(sel):
 
 def mill_name(supplier):
     """A supplier as written in SAP ('1290201 MU ARC LTD'), as the rows show it ('MU Arc Ltd')."""
-    return VENDOR_NO.sub("", str(supplier or "")).strip().title()
+    return mills.plain_name(supplier).title()
 
 
 # ------------------------------------------------------------------ what the costings rest on
