@@ -261,14 +261,20 @@ def _costs():
     for r in out:
         if r["band"] == "Ask break-up" and r.get("range") and r.get("gap_pct") is not None and r["gap_pct"] > r["range"][1]:
             r["band"] = "Ask break-up, above range"
-    # the same order twice in the fabric list (as the negotiation pack decides it)
+    mills._learn_mill_names({r["supplier"] for r in out})
+    for r in out:
+        r["mill"] = mills.mill_key(r["supplier"])
+        for o in r.get("outliers") or []:  # each ZLOI line's own mill (the Suppliers tab names those, not the row's supplier)
+            o["mill_key"] = mills.mill_key(o["mill"])
+    # the same order twice in the fabric list (as the negotiation pack decides it): the same mill's, never another mill's
+    # quote of the same code and metres (an RFQ to two mills is two quotes, each its own; F2.5 cold review, 4 Dec 2026)
     seen = {}
     for r, i in zip([x for x in out if x["source"] == "Fabric list"], listed):
         keys = []
         if r["metres"] and r["code"] != "(no code)":
-            keys.append(("code", r["code"], r["metres"]))
+            keys.append(("code", r["mill"], r["code"], r["metres"]))
         if i["from_mill"]:
-            keys.append(("sheet", json.dumps({k: v for k, v in i["mill"].items() if k != "Fab Code"}, sort_keys=True, default=str)))
+            keys.append(("sheet", r["mill"], json.dumps({k: v for k, v in i["mill"].items() if k != "Fab Code"}, sort_keys=True, default=str)))
         r["duplicate_of"] = next((seen[k] for k in keys if k in seen), None)
         for k in keys:
             seen.setdefault(k, r["code"])
@@ -277,11 +283,6 @@ def _costs():
             r["metres"] = q if q and q > 0 else None
     for r in out:           # stage 5: which rates each costing is on, in a few words, for the list and the spreadsheet
         r["rates_of"] = "Working it out" if r["band"] == "Working it out" else dated.rates_label(r.get("rates"))
-    mills._learn_mill_names({r["supplier"] for r in out})
-    for r in out:
-        r["mill"] = mills.mill_key(r["supplier"])
-        for o in r.get("outliers") or []:  # each ZLOI line's own mill (the Suppliers tab names those, not the row's supplier)
-            o["mill_key"] = mills.mill_key(o["mill"])
     groups = fab_groups.by_code()
     for r in out:           # stage 2: the purchase-order fabric's Fab group, from the purchase history
         if r["source"] == "Purchase orders":

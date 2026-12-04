@@ -49,7 +49,7 @@ function negoHistory(r) {
   const box = h("section", { class: "brief ng-card" }, h("h3", {}, "Quote history"), h("p", { class: "muted" }, "Loading…"));
   calcJSON("/api/quotes/history?code=" + encodeURIComponent(r.code)).then(v => {
     const flag = x => x.requote ? h("span", { class: "tag warn", title: x.reasons.map(y => y.words).join(" ") }, "Re-quote") : x.latest ? h("span", { class: "tag" }, "Latest") : !x.in_right_cost ? h("span", { class: "muted" }, "cleared") : null;
-    const why = x => x.requote ? h("div", { class: "calc-why" }, x.reasons.map(y => y.words).join(" ")) : null;
+    const why = x => [x.requote ? h("div", { class: "calc-why" }, x.reasons.map(y => y.words).join(" ")) : null, (x.notes || []).length ? h("div", { class: "muted" }, x.notes.map(y => y.words).join(" ")) : null];
     const fig = (x, k) => x[k] === null || x[k] === undefined ? "" : n2(x[k]);
     const list = phone() ? h("div", { class: "ng-hist" }, v.rows.map(x => h("div", { class: "ng-hrow" + (x.key === keyOf(r) ? " on" : "") },
       h("div", {}, h("b", {}, x.mill), " · ", x.quoted_on ? RP.kit.day(x.quoted_on) : "no date", " ", flag(x)),
@@ -108,7 +108,7 @@ const negoSupplierLink = key => negoWhenShown(() => h("a", { class: "btn line", 
   }
 
   function fabric(x, typed) {
-    const inp = h("input", { type: "number", step: "0.01", min: "1", max: "50000", inputmode: "decimal", class: "ng-agreed", "aria-label": `Agreed price of ${x.code}, Rs a metre`, value: typed[x.key] ?? "", disabled: !can("do:record_steps") || null });
+    const inp = h("input", { type: "number", step: "0.01", min: "1", max: "50000", inputmode: "decimal", class: "ng-agreed", "aria-label": `Agreed price of ${x.code}, Rs a metre`, value: typed[x.key] ?? "", disabled: !can("do:record_steps") || !x.tracker_key || null });
     inp.addEventListener("input", () => { typed[x.key] = inp.value; });
     const ladder = x.none ? h("p", { class: "muted" }, `No figures: ${x.none}.`) : [h("div", { class: "ng-ladder" }, [["Opening", x.opening], ["Aim", x.aim], ["Walk-away", x.walk_away]].map(([l, v], i) => [i ? h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→") : null, h("div", { class: "ng-step" }, h("span", { class: "ng-l" }, l), h("b", {}, rs(v)))])), h("p", { class: "ng-words" }, x.words)];
     const gap = x.gap === null || x.gap === undefined ? "" : `${x.gap > 0 ? "+" : ""}${fmt(x.gap)}` + (x.gap_pct !== null && x.gap_pct !== undefined ? ` (${x.gap_pct > 0 ? "+" : ""}${fmt(x.gap_pct, 1)}%)` : "");
@@ -120,7 +120,7 @@ const negoSupplierLink = key => negoWhenShown(() => h("a", { class: "btn line", 
         h("div", {}, h("span", { class: "ng-l" }, "Gap Rs/m"), h("b", {}, gap))),
       ladder,
       x.asks && x.asks.length ? h("div", { class: "ng-asks" }, h("span", { class: "ng-l" }, `Ask (${x.asks_from})`), h("ol", {}, x.asks.map(a => h("li", {}, a.words)))) : null,
-      h("div", { class: "ng-agree" }, h("label", {}, h("span", { class: "ng-l" }, "Agreed Rs/m"), inp), x.agreed !== null && x.agreed !== undefined ? h("span", { class: "muted" }, ` Recorded: Rs ${fmt(x.agreed)} on ${day(x.agreed_on)}`) : null));
+      h("div", { class: "ng-agree" }, h("label", {}, h("span", { class: "ng-l" }, "Agreed Rs/m"), inp), x.agreed !== null && x.agreed !== undefined ? h("span", { class: "muted" }, ` Recorded: Rs ${fmt(x.agreed)} on ${day(x.agreed_on)}`) : null, x.no_tracker ? h("span", { class: "muted" }, ` Not kept here: ${x.no_tracker}.`) : null));
   }
 
   async function sheet(mill, ctx) {

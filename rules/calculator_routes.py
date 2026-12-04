@@ -44,6 +44,8 @@ def at_start():
     the brain's next run (calculator.start_placing; GETs never place anything)."""
     if not calculator.start_placing():
         print("RightPrice: the Calculator's first placing failed (in the error log): tried again on the next upload or brain run", file=sys.stderr)
+    from rules import quote_history             # part F2.5: the quotes from before quote history, kept once (idempotent)
+    quote_history.backfill()
 
 
 async def _sheet(file):

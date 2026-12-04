@@ -53,26 +53,36 @@ def _asks(r, saved, m):
             "our largest cost lines (no break-up of theirs is kept)")
 
 
+NO_TRACKER = ("this quote repeats an order of the same mill that is no longer in Right cost, so there is no row of this mill "
+              "to record its negotiation on: record it on the fabric's own page")
+
+
 def _tracker_key(r, rows_):
-    """Where a quote's negotiation is recorded: its own row, or for a row that repeats an order already on the list
-    (duplicate_of), the row it repeats (the tracker refuses a step on the repeat: it would be counted twice)."""
+    """Where a quote's negotiation is recorded: its own row, or for a row that repeats an order of the same mill already on
+    the list (duplicate_of), the row it repeats (the tracker refuses a step on the repeat: it would be counted twice).
+    Never another mill's row (F2.5 cold review, 4 Dec 2026): with no row of the same mill, None, refused when written."""
     if not r.get("duplicate_of"):
         return walkaway.key(r)
     same = [x for x in rows_ if x.get("code") == r.get("duplicate_of") and not x.get("duplicate_of")
-            and walkaway.mill_of(x) == walkaway.mill_of(r)] or [x for x in rows_ if x.get("code") == r.get("duplicate_of") and not x.get("duplicate_of")]
-    return walkaway.key(max(same, key=calculator.id_order)) if same else walkaway.key(r)
+            and walkaway.mill_of(x) == walkaway.mill_of(r)]
+    return walkaway.key(max(same, key=calculator.id_order)) if same else None
 
 
 def _stamp(c, desk_ids, tracker_keys):
-    """The sheet's fingerprint: its desk rows' stamps and how many steps each fabric's negotiation holds."""
-    rows = {d["id"]: desk.stamp(d) for d in dc.desk(c) if d["id"] in set(desk_ids)}
-    keys = sorted(set(tracker_keys))
-    steps = dict(c.all("SELECT negotiation_key, count(*) FROM negotiation_step WHERE removed_at IS NULL GROUP BY negotiation_key")) if keys else {}
-    raw = json.dumps([sorted(rows.items()), [(k, int(steps.get(k, 0))) for k in keys]], default=str)
+    """The sheet's fingerprint: its desk rows' stamps, and every step of each fabric's negotiation (its id, and whether it
+    was removed): one step removed and another added changes it, as a count of steps would not."""
+    want = set(desk_ids)
+    rows = {d["id"]: desk.stamp(d) for d in dc.desk(c) if d["id"] in want}
+    keys = sorted({k for k in tracker_keys if k})
+    steps = [list(x) for x in c.all("SELECT negotiation_key, id, step_id, removed_at FROM negotiation_step WHERE negotiation_key = ANY(%s) "
+                                    "ORDER BY negotiation_key, id", (keys,))] if keys else []
+    raw = json.dumps([sorted(rows.items()), keys, steps], default=str)
     return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
-def _sheet(mill):
+def _pre(mill):
+    """What the sheet rests on that is not the desk or the tracker (Right cost's rows, the ladders, the settings), read before
+    the sheet's transaction opens (a transaction is never opened inside another)."""
     mk = _mill_key(mill)
     if not mk:
         raise common.Refused(400, "Choose the mill")
@@ -81,17 +91,26 @@ def _sheet(mill):
     mine = [r for r in lt if walkaway.mill_of(r) == mk]
     if not mine:
         raise common.Refused(404, "No quote of that mill in Right cost")
-    bo = walkaway.briefs()
-    m = common.get_masters()
-    with store.get().tx() as c:
-        saved = {}
-        for b in dy.breakups(c):
-            saved[b["row_key"]] = b                         # the latest of each row (in id order)
-        desks = {(d["items_group"], d["mill_key"]): d for d in dc.desk(c) if d["mill_key"] == mk}
-        negos = store.get()._negos(c)
+    bo, idx = walkaway.briefs(), walkaway.RivalIndex(lt)
+    return {"mk": mk, "rows": rows_, "mine": mine, "ladders": [walkaway.ladder(r, idx, bo) for r in mine], "m": common.get_masters(),
+            "basis": calculator.basis()}
+
+
+def _sheet(mill, c=None, pre=None):
+    """The sheet's figures; `c`: the transaction to read the desk, the tracker and the break-ups in (sheet() reads the stamp in
+    the same one, a snapshot: REPEATABLE READ)."""
+    pre = pre or _pre(mill)
+    if c is None:
+        with store.get().tx() as c_:
+            return _sheet(mill, c_, pre)
+    mk, rows_, m = pre["mk"], pre["rows"], pre["m"]
+    saved = {}
+    for b in dy.breakups(c):
+        saved[b["row_key"]] = b                             # the latest of each row (in id order)
+    desks = {(d["items_group"], d["mill_key"]): d for d in dc.desk(c) if d["mill_key"] == mk}
+    negos = store.get()._negos(c)
     out = []
-    for r in mine:
-        lad = walkaway.ladder(r, lt, bo)
+    for r, lad in zip(pre["mine"], pre["ladders"]):
         asks, ask_from = _asks(r, saved.get(walkaway.key(r)), m)
         d = desks.get((r.get("items_group"), mk))
         tk = _tracker_key(r, rows_)
@@ -100,7 +119,7 @@ def _sheet(mill):
         out.append(dict(lad, description=r.get("description"), gap=None if lad.get("should_delivered") is None else r.get("gap"),
                         gap_pct=None if lad.get("should_delivered") is None else r.get("gap_pct"), asks=asks, asks_from=ask_from,
                         desk_id=d["id"] if d else None, desk_step=d["step"] if d else None, desk_status=d["status"] if d else None,
-                        tracker_key=tk, steps=len(ev), agreed=agreed["price"] if agreed else None, agreed_on=agreed["date"] if agreed else None,
+                        tracker_key=tk, no_tracker=None if tk else NO_TRACKER, steps=len(ev), agreed=agreed["price"] if agreed else None, agreed_on=agreed["date"] if agreed else None,
                         left_out=walkaway.left_out(r), quote_written=r.get("quote_written"), terms_words=r.get("terms_words")))
     out.sort(key=walkaway.order)
     sure = [x for x in out if x.get("none") is None and x["sure"]]
@@ -110,16 +129,19 @@ def _sheet(mill):
     return {"mill_key": mk, "mill": name, "rows": out, "fabrics": len(out),
             "above_range_sure": total(sure), "above_range_unsure": total(unsure), "sure_fabrics": len(sure), "unsure_fabrics": len(unsure),
             "no_figures": [{"code": x["code"], "why": x["none"]} for x in out if x.get("none") is not None],
-            "desk_ids": sorted({x["desk_id"] for x in out if x["desk_id"]}), "tracker_keys": sorted({x["tracker_key"] for x in out}),
-            "basis": calculator.basis(), "how": walkaway.HOW, "today": dt.date.today().isoformat()}
+            "desk_ids": sorted({x["desk_id"] for x in out if x["desk_id"]}), "tracker_keys": sorted({x["tracker_key"] for x in out if x["tracker_key"]}),
+            "basis": pre["basis"], "how": walkaway.HOW, "today": dt.date.today().isoformat()}
 
 
 def sheet(mill):
-    """GET /api/meeting?mill=: the mill's sheet, with its stamp (sent back with the agreed prices)."""
-    s = _sheet(mill)
+    """GET /api/meeting?mill=: the mill's sheet, with its stamp (sent back with the agreed prices): the desk, the tracker and
+    the stamp read in one transaction."""
+    pre = _pre(mill)
     with store.get().tx() as c:
+        s = _sheet(mill, c, pre)
         s["stamp"] = _stamp(c, s["desk_ids"], s["tracker_keys"])
     return s
+
 
 
 def mills_view():
@@ -179,6 +201,8 @@ def agreed(payload, who=""):
             n = whatif.positive(v, f"The agreed price of {x['code']}")
             if n is None:
                 continue
+            if not x.get("tracker_key"):
+                raise common.Refused(400, f"The agreed price of {x['code']} cannot be kept from the meeting sheet: {NO_TRACKER}")
             if round(n, 2) < 1 or n > 50000:
                 raise common.Refused(400, f"The agreed price of {x['code']} is Rs a metre, between Rs 1 and Rs 50,000: check what was typed")
             clean[x["key"]] = round(n, 2)

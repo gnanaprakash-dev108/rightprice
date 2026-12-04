@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+A quote is a duplicate (`duplicate_of`) only of the same mill's order: the key is the mill, the code and the metres (or
+the mill and the sheet's choices). Two mills quoting one code at the same metres are two quotes, each in the sums; the mill
+key is worked out before the duplicates. Checked: check_server (full).
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 The purchases' rows come from the brain (`rightcost.po_rows`, from `brain.held()`): no verdict thread of its own any more

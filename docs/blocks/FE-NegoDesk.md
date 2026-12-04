@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+The meeting sheet's agreed-price box is off for a row with no tracker row of its own mill, saying why; the quote history's
+reason also shows its notes ("Can't tell whether its yarn rates moved: ..."). Checked: check_browser f25.
+
 ## Part F2.5, the desk's ladders, meeting sheets and club orders (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 `web/pages/rightcost-nego.js` and `web/pages/nego.css` (loaded by rightcost.html after rightcost-desk.js). The Negotiation

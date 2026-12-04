@@ -4,6 +4,30 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+The coordinator's cold review of PR 63 found nine problems; each is fixed with a check (checks/negotiate_checks.py).
+- **Wrong-mill writes**: a duplicate is the same mill's order typed twice (rightcost.py keys on the mill); the meeting
+  sheet's `_tracker_key` never falls back to another mill's row: with no row of the same mill it is refused in words
+  ("record it on the fabric's own page") and the sheet's box is off.
+- **Rival quotes** (`walkaway.rival_why`): only a sure, costed quote, not more than 30% below its own should-cost (`FLOOR`),
+  never a blend or route not sure, sets a walk-away. One older than calc_requote_days or flagged to re-quote never does:
+  the next sure rival or the top of the usual range does, and the stale ones that would have are named ("Left out, as
+  stale").
+- **Own index** (`quote_history.own_move`): every yarn of the mix needs a dated rate on or before both days; else no flag, and
+  a note "Can't tell whether its yarn rates moved: no rate for X on <day>".
+- **Speed**: a rival index by code and Items group built once a request, each list sorted, each ladder reading only up to its
+  first usable rival; the engine's costings kept across requests while Right cost's figures and the dated rates stay (re-quote
+  flags and club orders). Measured on a synthetic set (20,000 quotes, 10,000 codes, 40 mills, 400 groups): the desk load
+  (`/api/walkaway` 0.7 s and `/api/quotes/requote` 0.1 s with the flags kept; the flags cold 2.7 s, after a settings or index
+  change 0.3 s); club orders 8.5 s cold, 0.6 s after; the old scan of every row per fabric about 86 s.
+- **Meeting stamp**: a hash of the desk rows' stamps and the tracker's steps (ids, step ids, removed) of the sheet's keys, read
+  in the same transaction as the sheet's figures.
+- **Quote history**: the quotes from before it kept once at start (`backfill`, idempotent; a failure in the error log);
+  Clear keeps the history of the quotes it removes in its own transaction (`keep_in`), so a failed keep refuses the Clear.
+- **Club orders**: the same mill's order typed twice under two codes counts once (`club.same_order`).
+Checked: check_server (full), check_engine, check_browser's three shards.
+
 ## Part F2.5, the walk-away price, meeting sheets, quote history, club orders (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 GP's brief of 4 Dec 2026, built as parts (`rules/negotiate_routes.py`, plugged in through `foundation/parts.py`: one line in

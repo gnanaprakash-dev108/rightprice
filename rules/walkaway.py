@@ -13,6 +13,8 @@ most the walk-away, the opening at most the aim; each cap is said in words. Figu
 as every gap in Right cost. A fabric whose should-cost is not to be relied on (a data conflict, a route note, or a blend
 on rates not confirmed yet) gets no ladder: its should-cost is in no figure. Each quote is the mill's latest for the code
 (the row added last, calculator.id_order). Read only."""
+import datetime as dt
+
 from rules import calculator, common, mills, rightcost
 
 NOT_RELIABLE = "Not reliable (data conflict)"
@@ -57,8 +59,76 @@ def _rs(v):
     return f"Rs {common._inr(v)}"
 
 
-def ladder(r, latest_rows, brief_of):
-    """The ladder of one quote (a fabric-list row): {opening, aim, walk_away, walk_from, words, capped} or {none: why}."""
+FLOOR = 0.70                # a rival quote more than 30% below its own should-cost is not one to walk away to (a typing slip)
+
+
+def rival_why(x, cfg, fl, today):
+    """None for a rival quote fit to set a walk-away; "" for one that is never used (no sure verdict, should-cost not to be
+    relied on, a blend or route not sure, no price, not costed, or more than 30% below its own should-cost); words for a
+    stale one (older than the re-quote days, or flagged to re-quote), said in the ladder when it would have set it."""
+    sd = x.get("should_delivered")
+    if (x.get("price") is None or sd is None or left_out(x) or not calculator.sure(x) or x.get("band") in NO_LADDER
+            or x.get("band") == "Working it out" or x["price"] < FLOOR * sd):
+        return ""
+    f = fl.get(key(x)) or {}
+    if f.get("requote"):
+        return "to re-quote: " + " ".join(y["words"] for y in f.get("reasons") or [])[:200]
+    day = str(x.get("added"))[:10]
+    try:
+        age = (today - dt.date.fromisoformat(day)).days
+    except (TypeError, ValueError):
+        age = None
+    if age is not None and age > cfg["days"]:
+        return f"quoted {common._day(day)}, older than {cfg['days']} days"
+    return None
+
+
+class RivalIndex:
+    """The other mills' latest quotes, indexed once per request by code and by Items group (each with rival_why, its mill, key
+    and rank worked out once), so each ladder looks only at its own code's and group's quotes: one pass over the rows, not one
+    per fabric (the cold review of PR 63: 20,000 quotes)."""
+
+    def __init__(self, latest_rows):
+        from rules import fab_groups, quote_history
+        cfg, fl, today = quote_history.settings(), quote_history.flags(), fab_groups.today()
+        self.by_code, self.by_group = {}, {}
+        for x in latest_rows:
+            mk = mill_of(x)
+            if not mk or x.get("price") is None:
+                continue
+            why = rival_why(x, cfg, fl, today)
+            if why == "":
+                continue
+            e = (x, why, mk, key(x), round(x["price"], 2), -calculator.id_order(x))
+            self.by_code.setdefault(x.get("code"), []).append(e)
+            if x.get("items_group"):
+                self.by_group.setdefault(x["items_group"], []).append(e)
+        for d in (self.by_code, self.by_group):     # each list the cheapest first (then the latest added): read in that order
+            for ls in d.values():
+                ls.sort(key=lambda e: (e[4], e[5]))
+
+    def ranked(self, r, mine):
+        """The other mills' quotes of r's code or Items group, each once, in walk-away order: the cheapest first, the same
+        code before the group's at one price, then the latest added. A generator: a ladder reads only up to its first
+        usable quote (the two sorted lists merged, not every quote of a large group sorted per fabric)."""
+        import heapq
+        code = r.get("code")
+        lists = [((e[4], 0, e[5]), e) for e in self.by_code.get(code, ())]
+        group = self.by_group.get(r.get("items_group"), ()) if r.get("items_group") else ()
+        seen = set()
+        for _, e in heapq.merge(lists, (((e[4], e[0].get("code") != code, e[5]), e) for e in group), key=lambda t: t[0]):
+            if e[2] != mine and e[3] not in seen:
+                seen.add(e[3])
+                yield e
+
+    def near(self, r, mine):
+        """The other mills' quotes of r's code or Items group: [(row, None or why stale)], in walk-away order."""
+        return [(e[0], e[1]) for e in self.ranked(r, mine)]
+
+
+def ladder(r, rivals, brief_of):
+    """The ladder of one quote (a fabric-list row): {opening, aim, walk_away, walk_from, words, capped} or {none: why}.
+    `rivals`: a RivalIndex (or the latest rows, indexed here)."""
     out = {"key": key(r), "id": str(r["id"]), "code": r.get("code"), "mill_key": mill_of(r), "mill": r.get("supplier") or mill_of(r),
            "items_group": r.get("items_group"), "quote": r.get("price"), "should_delivered": r.get("should_delivered"),
            "quoted_on": r.get("added"), "metres": r.get("metres"), "band": r.get("band"), "sure": calculator.sure(r)}
@@ -72,14 +142,20 @@ def ladder(r, latest_rows, brief_of):
     quote, should = round(r["price"], 2), round(b["should"], 2)
     aim0, open0 = b["settle_up_to"], b["open_at"]
     mine = mill_of(r)
-    others = [x for x in latest_rows if mill_of(x) and mill_of(x) != mine and x.get("price") is not None and x.get("band") != "Check quote"
-              and (x.get("code") == r.get("code") or (r.get("items_group") and x.get("items_group") == r.get("items_group")))]
-    best = min(others, key=lambda x: (round(x["price"], 2), x.get("code") != r.get("code"), -calculator.id_order(x)), default=None)
+    idx = rivals if isinstance(rivals, RivalIndex) else RivalIndex(rivals)
+    best, stale = None, []
+    # a stale rival (older than the re-quote days, or flagged to re-quote) never sets the walk-away: said when it would have
+    for e in idx.ranked(r, mine):
+        if e[1] is None:
+            best = e[0]
+            break
+        stale.append((e[0], e[1]))
     words, capped = [], []
     if best is None:
         walk0, src = aim0, {"kind": "usual range"}
-        words.append("No other mill quotes this construction (the same code or its Items group): walk away above the top of the usual "
-                     f"range against should-cost, {_rs(aim0)}.")
+        words.append(("No other mill has a sure, recent quote of this construction" if stale else "No other mill quotes this construction")
+                     + " (the same code or its Items group): walk away above the top of the usual range against should-cost, "
+                     f"{_rs(aim0)}.")
     else:
         same = "code" if best.get("code") == r.get("code") else "group"
         src = {"kind": "other mill", "mill_key": mill_of(best), "mill": best.get("supplier") or mill_of(best), "code": best.get("code"),
@@ -93,6 +169,10 @@ def ladder(r, latest_rows, brief_of):
             walk0 = should
             src["floored"] = True
             words.append(f"That is below the should-cost, so the walk-away stops at the should-cost, {_rs(should)}.")
+    if stale:
+        src["left_out"] = [{"mill": x.get("supplier") or mill_of(x), "code": x.get("code"), "key": key(x), "price": round(x["price"], 2),
+                            "quoted_on": x.get("added"), "why": why} for x, why in stale[:3]]
+        words.append("Left out, as stale: " + "; ".join(f"{y['mill']}'s {y['code']} at {_rs(y['price'])} ({y['why']})" for y in src["left_out"]) + ".")
     walk = min(walk0, quote)
     if walk < walk0:
         capped.append("walk_away")
@@ -123,7 +203,8 @@ def ladders(mill=None, code=None, key_=None):
         pick = [r for r in lt if mill_of(r) == mk]
     if code:
         pick = [r for r in pick if r.get("code") == code]
-    return [ladder(r, lt, bo) for r in pick]
+    idx = RivalIndex(lt)
+    return [ladder(r, idx, bo) for r in pick]
 
 
 def order(x):
@@ -144,4 +225,6 @@ def view(mill="", code="", key_=""):
 HOW = ("Opening is the tool's counter (as far below the top of the range against should-cost as the quote is above it, never "
        "below the should-cost). Aim is the top of the range against should-cost: should-cost plus a fair margin. Walk-away is the "
        "best price another mill quotes for the same code or the same Items group, on the same footing (delivered, before GST, a "
-       "metre), never below the should-cost; with no other mill, the top of the usual range. None is above the mill's own quote.")
+       "metre), never below the should-cost; only a quote the tool is sure of, costed, not more than 30% below its own "
+       "should-cost, and recent (not older than the re-quote days nor flagged to re-quote); with no such quote, the top of the "
+       "usual range. None is above the mill's own quote.")

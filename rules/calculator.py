@@ -1516,8 +1516,12 @@ def clear(payload, who=""):
     except Exception:
         pass
     import zipfile
+    from rules import quote_history
+    going = [r for r in _rows() if r.get("upload_id") in set(ids)]      # part F2.5: their quotes, kept in the history below
     at = _now()
     with store.get().tx(write=dc.LIST) as c:
+        # every quote cleared is kept in the quote history in this same transaction: if that fails, nothing is cleared
+        quote_history.keep_in(c, going, who)
         counts = dc.clear_counts(c, ids)
         tables, files = dc.clear_backup_tables(c, ids)
         buf = io.BytesIO()

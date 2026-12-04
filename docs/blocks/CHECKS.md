@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F2.5, the cold review of PR 63 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
+
+negotiate_checks.py: two more made-up mills (MU Fresh Weaves, MU Slip Fabrics) for the cold review's fixes, a check
+each (same-mill duplicates, no fallback to another mill's tracker row, sure and recent rivals, the rival index's order, own
+index needs every yarn's rate, the stamp, backfill, Clear refused on a failed keep, club same-order). calculator_browser.py
+waits for Right cost's tiles before counting them (a race).
+
 ## Part F2.5, negotiate_checks.py and negotiate_browser.py (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 check_server.py's parts walkaway, meeting, quote_history and club (checks/negotiate_checks.py: made-up mills and codes,

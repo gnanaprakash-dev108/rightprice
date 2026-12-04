@@ -12,6 +12,8 @@ the band of its own metres and clubbed at the band of all their metres together,
 choices and order month as its should-cost: whatif.costed's). The saving is should-cost alone less clubbed, a metre and
 times the metres; shown only where some code moves to a better band. Sure and unsure rupees are added apart; a fabric whose
 should-cost is not to be relied on is in no club. Read only."""
+import threading
+
 import data_calculator as dc
 import masters
 import store
@@ -19,6 +21,23 @@ import rate_card
 from rules import brain, calculator, common, costing, fab_groups, walkaway
 
 CARD, SLAB = "Rate card quantity", "Order size"
+_kept = {"key": None, "val": {}}       # the engine's costings at a band, kept while Right cost's figures and the dated rates stay
+_kept_lock = threading.Lock()
+
+
+def _memo():
+    """The costings memo for this request: the one kept from the last while nothing it rests on has changed (Right cost's
+    figures: the fabric list, the rate master, the brain's costings, the settings; and the dated yarn rates), else a new one.
+    Before Right cost has worked out its figures, a memo of this request alone."""
+    from rules import rightcost
+    rk = rightcost._costs_memo.get("key")
+    if rk is None:
+        return {}
+    k = (rk, store.get().version("dated"))
+    with _kept_lock:
+        if _kept["key"] != k:
+            _kept.update(key=k, val={})
+        return _kept["val"]
 
 
 def _bands(m, field):
@@ -44,9 +63,28 @@ def _metres_bought():
     return {code: sum(x[4] for x in brain.window(ls, win)) for code, ls in by.items()}
 
 
-def _cost(ch, r, m, table, field, label):
+def same_order(r, codes):
+    """The code of another fabric in the club this row repeats (the same mill's order typed twice: rightcost's duplicate_of,
+    the same mill only), so its metres count once; None when it repeats nothing there (or only an older quote of its own code,
+    which latest() already left out)."""
+    d = r.get("duplicate_of")
+    return d if d and str(d) != str(r.get("code")) and str(d) in codes else None
+
+
+def _cost(ch, r, m, table, field, label, memo=None):
+    """The engine's costing at a band; `memo`: the request's own {(choices, band, month): costing}, so the same costing is
+    worked out once however many quotes rest on it."""
     sel = dict(ch, **{field: label})
-    return masters.cost(sel, m, on=r.get("cost_month"), dated=table) if r.get("cost_month") else masters.cost(sel, m)
+    k = None
+    if memo is not None:
+        import json
+        k = (json.dumps(sel, sort_keys=True, default=str), r.get("cost_month"))
+        if k in memo:
+            return memo[k]
+    got = masters.cost(sel, m, on=r.get("cost_month"), dated=table) if r.get("cost_month") else masters.cost(sel, m)
+    if memo is not None:
+        memo[k] = got
+    return got
 
 
 def clubs(group="", mill=""):
@@ -71,12 +109,18 @@ def clubs(group="", mill=""):
         plan = {(p["fabric_code"], p["mill_key"]): p for p in dc.plan(c)}
     bought = None
     table = None
+    memo = _memo()
     names = calculator.group_names(sorted({g for g, _ in by}))
     out = []
     for (g, mk), rs in sorted(by.items()):
         members, skipped = [], []
+        here = {str(x.get("code")) for x in rs}
         for r in sorted(rs, key=lambda x: str(x.get("code"))):
             ch = r.get("cost_choices") or r.get("choices")
+            twin = same_order(r, here)
+            if twin:
+                skipped.append({"code": r.get("code"), "why": f"the same order as {twin} (its metres counted once)"})
+                continue
             if walkaway.left_out(r) or r.get("should") is None or not ch:
                 skipped.append({"code": r.get("code"), "why": "its should-cost is not to be relied on" if walkaway.left_out(r) else "not costed"})
                 continue
@@ -106,7 +150,7 @@ def clubs(group="", mill=""):
         for r, ch, q, src in members:
             alone = band_of(bands, q)
             try:
-                a, b_ = _cost(ch, r, m, table, field, alone[0]), _cost(ch, r, m, table, field, club_band[0])
+                a, b_ = _cost(ch, r, m, table, field, alone[0], memo), _cost(ch, r, m, table, field, club_band[0], memo)
             except Exception as e:          # the engine refuses the band (a small-lot band on a fabric not yarn dyed)
                 fail.append({"code": r.get("code"), "why": str(e)[:200]})
                 continue

@@ -15,6 +15,7 @@ A mill's latest quote is flagged "Re-quote" (ask the mill to quote again) when:
 
 Each reason is said in plain words. Read only, except keep() (called by the desk's sync, under its lock)."""
 import datetime as dt
+import json
 import threading
 
 import data_quote_history as dqh
@@ -25,6 +26,20 @@ from rules import calculator, common, fab_groups, walkaway, yarn_claim as yc
 DAYS_DEFAULT, BAND_DEFAULT = 90, 3.0
 _memo = {"key": None, "val": None}
 _memo_lock = threading.Lock()
+_costed = {"key": None, "val": {}}     # the engine's costing of each (choices, order month), kept while Right cost's figures
+                                        # and the dated rates stay: a change of the settings or an index re-flags without it
+
+
+def _costed_memo():
+    from rules import rightcost
+    rk = rightcost._costs_memo.get("key")
+    if rk is None:
+        return {}
+    k = (rk, store.get().version("dated"))
+    with _memo_lock:
+        if _costed["key"] != k:
+            _costed.update(key=k, val={})
+        return _costed["val"]
 
 
 def settings():
@@ -66,6 +81,30 @@ def keep(rows, who=""):
     return len(new)
 
 
+def keep_in(c, rows, who=""):
+    """keep(), inside a transaction of the caller's (Clear's own: the quotes it removes are kept in the history in the same
+    transaction, or nothing is cleared). Each quote once (quote_id is unique: ON CONFLICT DO NOTHING)."""
+    have = dqh.kept_ids(c)
+    at, n = _now(), 0
+    for r in rows:
+        if r.get("price") is not None and r.get("code") not in (None, "", "(no code)") and r.get("id") is not None and str(r["id"]) not in have:
+            dqh.add(c, snapshot(r), who or "the Calculator", at)
+            n += 1
+    return n
+
+
+def backfill(who="RightPrice (first start with quote history)"):
+    """Every quote in Right cost now, kept once (at start: the quotes from before quote history came in). Idempotent: a quote
+    already kept is left as it is. A failure never stops the start: it is in the error log, and the desk's next sync keeps them."""
+    try:
+        from rules import desk
+        return keep(desk._calc_rows(), who)
+    except Exception as e:  # noqa: BLE001
+        from foundation import errors
+        errors.note(e, source="quote history backfill", message=f"The quote history's first keeping failed: {type(e).__name__}: {e}")
+        return None
+
+
 # ------------------------------------------------------------------ the re-quote flag
 def _day(v):
     try:
@@ -84,6 +123,22 @@ def _moved_words(what, il, since, band, mode, change):
             f"Rs {common._inr(abs(change))} a metre {'more' if change > 0 else 'less'} on the should-cost ({part}).")
 
 
+def own_move(mix, dated, since, today):
+    """RightPrice's own index of a fabric's yarns on the quote's day and today: (then, now, None), or (None, None, words) when
+    a yarn of its mix with a weight has no dated rate on or before one of the two days (whatif._own_value would leave that
+    yarn out and weight the rest up: a move with no price changed). Every yarn needs a rate on both days, as a published
+    index needs a reading on both. No yarn of the mix with any dated rate: (None, None, None), nothing to say."""
+    from rules import whatif
+    use = [(k, w) for k, w in ((mix.get("warp_key"), mix.get("warp_yarn") or 0.0), (mix.get("weft_key"), mix.get("weft_yarn") or 0.0)) if k and w > 0]
+    if not use or not any(dated.get(k) for k, _ in use):
+        return None, None, None
+    for k, _ in dict(use).items():
+        for day_ in (since, today):
+            if whatif._at(dated.get(k, []), day_) is None:
+                return None, None, f"Can't tell whether its yarn rates moved: no rate for {k} on {common._day(day_)}."
+    return whatif._own_value({}, mix, dated, since), whatif._own_value({}, mix, dated, today), None
+
+
 def _reasons(rows_, cfg, today):
     """{row key: [reason]} for these quotes (each a mill's latest): its age, its own yarn rates, each published index."""
     from rules import whatif
@@ -98,8 +153,9 @@ def _reasons(rows_, cfg, today):
     pts = {x["id"]: [(y["on_date"], float(y["value"])) for y in rd if y["index_id"] == x["id"]] for x in idx}
     table = None
     out = {}
+    costed = _costed_memo()     # the engine's costing of each (choices, order month), worked out once
     for r in rows_:
-        why = []
+        why, notes = [], []
         since = _day(r.get("added"))
         age = None if since is None else (today - since).days
         if age is not None and age > cfg["days"]:
@@ -108,14 +164,19 @@ def _reasons(rows_, cfg, today):
             try:
                 if r.get("cost_month") and table is None:
                     table = data_dated.table()
-                ch, now = whatif.costed(r, m, table)
+                ck = (json.dumps(r.get("cost_choices") or r.get("choices"), sort_keys=True, default=str), r.get("cost_month"))
+                if ck not in costed:
+                    costed[ck] = whatif.costed(r, m, table)
+                ch, now = costed[ck]
             except Exception:           # a costing the engine refuses today: only its age is checked
                 ch, now = None, None
             if now is not None:
                 yarn, cry = yc.bucket(now, "Yarn"), yc.carry(now)
                 line = lambda n: sum(x["amount"] for b in now["buckets"] for x in b["lines"] if x["name"] == n)
                 mix = {"warp_key": ch.get("Warp yarn"), "weft_key": ch.get("Weft yarn"), "warp_yarn": line("Warp yarn"), "weft_yarn": line("Weft yarn")}
-                b_, n_ = whatif._own_value({}, mix, dated, since.isoformat()), whatif._own_value({}, mix, dated, today.isoformat())
+                b_, n_, cant = own_move(mix, dated, since.isoformat(), today.isoformat())
+                if cant:
+                    notes.append({"kind": "yarn unknown", "words": cant})
                 if b_ and n_:
                     il = yc.index_linked(yarn, cry, r["should"], b_, n_, cfg["band_pct"], cfg["mode"])
                     if not il["within"]:
@@ -131,7 +192,7 @@ def _reasons(rows_, cfg, today):
                         why.append({"kind": "index", "index": x["name"], "index_id": x["id"], "move_pct": round(il["move"] * 100, 2),
                                     "change": round(il["change"], 2),
                                     "words": _moved_words(f"The {x['name']}" + ("" if str(x["name"]).lower().endswith("index") else " index"), il, since.isoformat(), cfg["band_pct"], cfg["mode"], il["change"])})
-        out[walkaway.key(r)] = {"age": age, "reasons": why}
+        out[walkaway.key(r)] = {"age": age, "reasons": why, "notes": notes}
     return out
 
 
@@ -171,7 +232,7 @@ def requote_view(mill=""):
         f = fl.get(walkaway.key(r)) or {"age": None, "reasons": [], "requote": False}
         out.append({"key": walkaway.key(r), "code": r.get("code"), "mill": r.get("supplier") or walkaway.mill_of(r), "mill_key": walkaway.mill_of(r),
                     "items_group": r.get("items_group"), "quoted_on": r.get("added"), "quote": r.get("price"), "age": f["age"],
-                    "requote": f["requote"], "reasons": f["reasons"], "why": " ".join(x["words"] for x in f["reasons"])})
+                    "requote": f["requote"], "reasons": f["reasons"], "notes": f.get("notes") or [], "why": " ".join(x["words"] for x in f["reasons"])})
     out.sort(key=lambda x: (not x["requote"], -(x["age"] or 0), str(x["code"]), x["mill"]))
     n = sum(1 for x in out if x["requote"])
     return {"rows": out, "count": n, "quotes": len(out), "days": cfg["days"], "band_pct": cfg["band_pct"], "mode": cfg["mode"],
@@ -222,6 +283,7 @@ def history_view(code):
         f = fl.get(x["key"]) if x["key"] else None
         x["requote"] = bool(f and f["requote"])
         x["reasons"] = f["reasons"] if f else []
+        x["notes"] = (f.get("notes") or []) if f else []
         x["age"] = f["age"] if f else None
     cfg = settings()
     return {"code": code, "rows": out, "mills": len(latest), "days": cfg["days"], "band_pct": cfg["band_pct"], "mode": cfg["mode"]}
