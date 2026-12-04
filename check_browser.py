@@ -27,7 +27,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
-2. the main paths: Create cost (the example, Qlty-1, is Rs 181.40, with the rates it is on under the figure; Add to list
+2. the main paths: Create cost (the example, Qlty-1, is Rs 181.47 on the made-up rate master, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
    (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
    its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan
@@ -215,18 +215,17 @@ def free_port():
 def mill_sheet_file():
     """A mill's price sheet as it comes (the headings of mill_sheet.COLUMNS): two costed rows and one NYD row."""
     import pandas as pd
-    import mill_sheet
     base = {"Brand": "AS", "Fab Code": "B-1", "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": 40, "Weft": 40,
             "EPI": 136, "PPI": 90, "Variety": "YDS", "Weave": "2/1 RHT", "F.W.": 145, "Finish": "Normal",
-            "Arvind Ref": "x/1", "Total order qnty": 2255, "Base Price": 164, "Std EPI": 122, "Std PPI": 76,
-            "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 14, "Diff PPI": 14, "EPI Upch": 8.4, "PPI Upch": 12.6,
+            "MU Arc Ref": "x/1", "Total order qnty": 2255, "Base Price": 164, "Std EPI": 124, "Std PPI": 78,
+            "Actual EPI": 136, "Actual PPI": 90, "Diff EPI": 12, "Diff PPI": 12, "EPI Upch": 8.4, "PPI Upch": 12.6,
             "Finish Upch": 0, "Dobby Upch": 0, "Upcharge/Print/Mcount": 0, "Double beam": 0, "Price": 185,
             "Upcharge for less qnty": 0, "Discoun>2000 mts": 0, "Total price with qnty disc/upcharge": 185,
             "Ex mill price": 185, "C2FO @2.84%": 190.254}
     hi = {"Price": 240, "Ex mill price": 240, "Total price with qnty disc/upcharge": 240, "Total order qnty": 5000}
     rows = [base, dict(base, **hi, **{"Fab Code": "B-2", "EPI": 144}), dict(base, **{"Fab Code": "B-3", "YD/NYD": "NYD"})]
     buf = io.BytesIO()
-    pd.DataFrame(rows, columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+    pd.DataFrame(rows, columns=made_up.mill_sheet_columns()).to_excel(buf, index=False)
     return buf.getvalue()
 
 
@@ -236,7 +235,7 @@ def purchase_file(code):
     import pandas as pd
     row = lambda po, price: {"Purchasing Document": float(po), "Plant": "F007", "Document Date": pd.Timestamp("2026-11-24"), "Item": 10.0,
                              "Material": code, "Short Text": "made up for the browser check", "Purchasing Doc. Type": "BO", "Order Quantity": 800,
-                             "Order Unit": "M", "Net Price": price, "Name of Supplier": "1200094    ARVIND LTD", "Currency": "INR", "Deletion Indicator": None}
+                             "Order Unit": "M", "Net Price": price, "Name of Supplier": "1290201    MU ARC LTD", "Currency": "INR", "Deletion Indicator": None}
     buf = io.BytesIO()
     pd.DataFrame([row(3317000001, 180), row(3317000002, 182)]).to_excel(buf, index=False)
     return buf.getvalue()
@@ -369,6 +368,7 @@ class App:
         # part F0: the checks upload many files from one address; the limits themselves are checked by check_server.py
         env.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
         env.setdefault("RIGHTPRICE_MCP_PER_MIN", "100000")
+        env["RIGHTPRICE_MADE_UP_DATA"] = "allow"      # the made-up market file may be loaded here (paths.made_up_refusal)
         # every request's time, and whether Right cost's background work was running, for a timing check that fails
         self.timings = os.path.join(data, f"timings-{self.port}.jsonl")
         env.update(RIGHTPRICE_DATA=data, DATABASE_URL=DB["url"], PYTHONUNBUFFERED="1",
@@ -2124,7 +2124,7 @@ def main():
                                 and rich["code"] in page.inner_text(".main") and not page.errors and wide[0] <= 1 and hue)
                         check(f"Stage 2: a Fab group opens from the list of Fab groups (F0001 ...), its chart drawn and its codes listed ({look})", good,
                               "" if good else f"cell {in_cell!r}, {page.url}, {page.title()!r}, rail {active_rail(page)}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                        page.locator(f".main button.code[title='Price over time for this code']:has-text('{rich['code']}')").first.click()
+                        page.locator(f".main button.code[title='Price over time for this code']:has-text('{rich['code']}') >> visible=true").first.click()
                         page.wait_for_selector(".pdialog .pchart svg circle.dotm")
                         page.wait_for_timeout(400)
                         dots = page.locator(".pdialog .pchart svg circle.dotm").count()
@@ -2649,7 +2649,7 @@ def main():
                 page.click(".popup button:has-text('Load the example')")
                 page.wait_for_selector(".popup .hero .big")
                 big = page.inner_text(".popup .hero .big")
-                check("Create cost: the example (Qlty-1) costs Rs 181.40 a metre", big.strip() == "Rs 181.40 / m", big)
+                check("Create cost: the example (Qlty-1) costs Rs 181.47 a metre (the made-up rate master)", big.strip() == "Rs 181.47 / m", big)
                 rates_of = page.inner_text(".popup .hero .rates-of") if page.locator(".popup .hero .rates-of").count() else ""
                 check("Create cost: under the figure, the rates it is on (stage 5)", rates_of.startswith("Today's rates"), repr(rates_of))
                 page.click(".popup .seg button:has-text('Waterfall')")
@@ -2659,7 +2659,7 @@ def main():
                 shown = page.is_visible(".pgtip")
                 page.keyboard.press("Escape")
                 check("Escape closes a chart's tooltip first, and leaves the popup and the fabric open",
-                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == "Rs 181.40 / m")
+                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == "Rs 181.47 / m")
                 page.mouse.move(5, 5)
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
@@ -2671,7 +2671,7 @@ def main():
                 after = page.evaluate("""() => [document.body.classList.contains('printing'), [...document.querySelectorAll('style')].some(s => /@page/.test(s.textContent))]""") + page.evaluate(look)
                 check("Create cost: Print lays out the cost alone (stamped, every table open), in light colours on white paper (no dark edge with background graphics "
                       "ticked) while the screen stays dark, then puts the page back",
-                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 181.40" in text and "printed" in text and "Load the example" not in text
+                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 181.47" in text and "printed" in text and "Load the example" not in text
                       and "Settings and account" not in text and "Table of every line" in text and white(edges) and after == [False, False, "dark", THEME["dark"][0], THEME["dark"][1]],
                       f"{during} {count} pages, paper's corners {edges}, {after}")
                 check("No error in the console in Create cost", not page.errors, str(page.errors[:3]))
@@ -3154,12 +3154,12 @@ def main():
                         page.wait_for_selector(".stiles .stile .ss")
                         page.wait_for_timeout(600)
                         apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
-                    short = page.evaluate("() => { const e = rsShort(2848166); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
+                    short = page.evaluate("() => { const e = rsShort(1234567); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
                     big = (mill_u or {}).get("bought_above_range_unsure", 0) >= 100000
                     check("Package B, third review: on a phone an unsure row's gap % and rupees are grey and its stripe muted; a fabric's page fits the iPhone SE, its tabs 44 px; "
-                          "the supplier page says the unsure rupees short as it does the firm figure (Rs 28.5 lakh, the full figure a tap away)",
+                          "the supplier page says the unsure rupees short as it does the firm figure (Rs 12.3 lakh, the full figure a tap away)",
                           len(soft["soft"]) == 2 and all(g != soft["price"] for g in soft["gap"]) and soft["bar"] and not fits and min(tabs_b) >= 44
-                          and short == ["Rs 28.5 lakh", "Rs 28,48,166"] and (not mill_u or (apart and apart[1] == big)) and not page.errors,
+                          and short == ["Rs 12.3 lakh", "Rs 12,34,567"] and (not mill_u or (apart and apart[1] == big)) and not page.errors,
                           f"card {soft} overflow {fits} tabs {tabs_b} short {short} apart {apart} ({mill_u and mill_u['bought_above_range_unsure']}) {page.errors[:3]}")
                     page.context.close()
                 # c. a price chart's counts of piled points never sit on a line's label nor on one another (measured, not guessed)

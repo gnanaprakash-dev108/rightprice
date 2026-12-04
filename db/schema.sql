@@ -37,7 +37,7 @@ CREATE TABLE app_user (
 CREATE TABLE mill (
     id          serial PRIMARY KEY,
     name        text NOT NULL,                            -- the spelling shown
-    key         text NOT NULL UNIQUE                      -- what mill_key() gives today: 'arvind'
+    key         text NOT NULL UNIQUE                      -- what mill_key() gives today: 'mu arc'
 );
 CREATE TABLE mill_alias (
     spelling    text PRIMARY KEY,                         -- every way the mill has been written, as received
@@ -140,7 +140,7 @@ CREATE TABLE rate_version (
     id          serial PRIMARY KEY,
     created_at  timestamptz NOT NULL DEFAULT now(),
     created_by  text NOT NULL DEFAULT '',
-    reason      text NOT NULL                             -- 'Moved from Rate_Master.xlsx', 'Yarn prices brought in', 'Mill cost sheet applied: Arvind' ...
+    reason      text NOT NULL                             -- 'Moved from Rate_Master.xlsx', 'Yarn prices brought in', 'Mill cost sheet applied: MU Arc' ...
 );
 CREATE TABLE rate_sheet (                                  -- each sheet of the rate master, whole, per version: Excel in and out stays exact
     version_id  int  NOT NULL REFERENCES rate_version(id),

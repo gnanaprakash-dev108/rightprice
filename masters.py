@@ -43,12 +43,14 @@ def load():
     s = store.get()
     data = s.read_rates()
     if data is None:
-        # first start: begin from the rate master that came with the code
+        # first start, a database with no rate master at all: begin from the rate master that came with the code (made up:
+        # tools/make_up_masters.py). A database that holds any rate version never takes it (store.begin_rates), so a deploy
+        # never adds to, changes or replaces a server's rates (GP, 4 Dec 2026, "Repo clean-up").
         if not os.path.exists(SHIPPED_MASTER):
             _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
-            data = f.read()
-        s.write_rates(data, reason="Begun from the rate master that came with the code")
+            s.begin_rates(f.read(), reason="Begun from the rate master that came with the code")
+        data = s.read_rates()
     m = pd.read_excel(io.BytesIO(data), sheet_name=None)
     return _add_missing_tables(m)
 
@@ -68,7 +70,10 @@ def _add_missing_tables(m):
     rate card tables are added to it here; every other rate, and every edit made in the app,
     stays as it is. A dated copy is kept first (a file beside it, or the earlier version in the database).
     """
-    log, card, terms = up_to_date(m)
+    def newest_terms():         # a rate master in use without the terms table (one gone back to before it): the newest kept
+        from rules import rate_versions
+        return rate_versions.newest_terms(store.get())
+    log, card, terms = up_to_date(m, None if store.missing() else newest_terms)
     if log:
         import datetime as dt
         what = "rate card" if card else ("mill sheet terms" if terms else "blend yarns")
@@ -77,7 +82,7 @@ def _add_missing_tables(m):
     return m
 
 
-def up_to_date(m):
+def up_to_date(m, terms_from=None):
     """Bring a rate master held in memory up to date, saving nothing: (the changes made, those of the rate card, those of the
     mill sheet terms). Each step is done once, so a second call changes nothing. _add_missing_tables saves what it changed;
     going back to an earlier version (rules/rate_versions.py) keeps the version brought up to date as the one it makes."""
@@ -85,7 +90,8 @@ def up_to_date(m):
     card = rate_card.apply(m)
     log = card + yarn_seed.apply(m)       # placeholder yarns for poly cotton and linen, added once
     log += blends.apply(m)                # fibre factors and placeholder fibre yarns for blends (blends.py), added once
-    terms = mill_sheet.apply(m)           # per-mill sheet terms, moved from the code
+    # per-mill sheet terms; an older version taken back carries the newest table forward (terms_from: () -> (table, where))
+    terms = mill_sheet.apply(m, terms_from() if terms_from is not None and mill_sheet.TERMS_SHEET not in m else None)
     log += terms
     return log, card, terms
 

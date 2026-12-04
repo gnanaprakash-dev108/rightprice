@@ -53,21 +53,21 @@ def run(c, check, cs):
           mills.mill_key(sap) == mk == mills.mill_key("TUNGA  COTTON MILLS") and mills.display_name(sap) == "Tunga Cotton Mills"
           and mills.plain_name("  1290002   X") == "X", json.dumps([mills.mill_key(sap), mk, mills.display_name(sap)]))
     from rules import freight
-    sp = freight.split_supplier("1200094    786 MU WEAVES")
+    sp = freight.split_supplier("1290201    786 MU WEAVES")
     gaps = {"one space": " ", "a no-break space": "\u00a0", "a tab": "\t", "two spaces": "  "}
-    split = {w: mills.split_vendor(f"1200094{g}MU ONE LOOMS") for w, g in gaps.items()}
+    split = {w: mills.split_vendor(f"1290201{g}MU ONE LOOMS") for w, g in gaps.items()}
     check(f"{k} a vendor number is five digits or more then whitespace (one space, a no-break space, a tab, two spaces: each "
           "stripped, once, on every side); a name starting with a shorter number keeps it: '786 MU Weaves' and '999 MU Weaves' are "
-          "two mills, '555 MU Mills Ltd' keeps its number, '1200094    786 MU WEAVES' is '786 mu weave' on the purchase side and on a "
+          "two mills, '555 MU Mills Ltd' keeps its number, '1290201    786 MU WEAVES' is '786 mu weave' on the purchase side and on a "
           "quote alike, and stripping again changes nothing",
-          all(v == ("1200094", "MU ONE LOOMS") for v in split.values())
-          and len({mills.mill_key(f"1200094{g}MU ONE LOOMS") for g in gaps.values()} | {mills.mill_key("MU One Looms")}) == 1
+          all(v == ("1290201", "MU ONE LOOMS") for v in split.values())
+          and len({mills.mill_key(f"1290201{g}MU ONE LOOMS") for g in gaps.values()} | {mills.mill_key("MU One Looms")}) == 1
           and mills.mill_key("786 MU Weaves") != mills.mill_key("999 MU Weaves") and mills.mill_key("786 MU Weaves") == "786 mu weave"
           and mills.mill_key("555 MU Mills Ltd") == "555 mu" and mills.mill_key("4-MU Star Fabrics") == "4 mu star fabric"
           and mills.mill_key("1291088-MU KELLEY") == "1291088 mu kelley"
-          and mills.mill_key("1200094    786 MU WEAVES") == sp[2] == "786 mu weave" == mills.mill_key(sp[1])
-          and sp[:2] == ("1200094", "786 Mu Weaves") and mills.plain_name(mills.plain_name("1200094    786 MU WEAVES")) == "786 MU WEAVES",
-          json.dumps({"split": split, "keys": [mills.mill_key(n_) for n_ in ("786 MU Weaves", "999 MU Weaves", "555 MU Mills Ltd", "1200094    786 MU WEAVES")],
+          and mills.mill_key("1290201    786 MU WEAVES") == sp[2] == "786 mu weave" == mills.mill_key(sp[1])
+          and sp[:2] == ("1290201", "786 Mu Weaves") and mills.plain_name(mills.plain_name("1290201    786 MU WEAVES")) == "786 MU WEAVES",
+          json.dumps({"split": split, "keys": [mills.mill_key(n_) for n_ in ("786 MU Weaves", "999 MU Weaves", "555 MU Mills Ltd", "1290201    786 MU WEAVES")],
                       "freight": list(sp)}))
     check(f"{k} a quote whose supplier is written SAP's way joins its purchase mill: one key, and the purchase side's name on screen",
           q.get("mill") == mk and po and q.get("supplier") == po[0]["supplier"] and "1290002" not in str(q.get("supplier")) and "  " not in str(q.get("supplier"))

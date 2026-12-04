@@ -53,7 +53,7 @@ STANCE_BAND = {"push": "Push", "fair": "Fair", "below": "Below", "ask": "Ask bre
 #   every purchase);
 # - few purchases behind a large gap (GP's choice "Over 30%, under 3 buys"): the price more than trust_gap_pct (30%) above
 #   should-cost, and its Fab group with fewer than trust_gap_purchases (3) purchases in the last 12 months, so nothing but
-#   the costing says the price is wrong (Rajapalayam's 2/80s and 2/100s, +107% to +150%, on one or two purchases each).
+#   the costing says the price is wrong (MU Ridgeway's 2/80s and 2/100s, +107% to +150%, on one or two purchases each).
 NOT_RELIABLE = "Not reliable (data conflict)"
 NO_TRUST = ("No price", "Not costed", "Working it out", NOT_RELIABLE)
 
@@ -97,7 +97,7 @@ PRINT_WORD = re.compile(r"\bprint", re.I)
 
 def printed_unpriced(r):
     """A cloth whose pattern or description says print but whose costing has no printing in it: not on the Printed
-    route and no print method chosen (the second review of package B, 30 Nov 2026: F327ASS810945, Piece Dyed with
+    route and no print method chosen (the second review of package B, 30 Nov 2026: MUFAB0002, Piece Dyed with
     Pattern Print, read Push and Firm at +48%). The costing is left as it is; only the trust flag says so."""
     if not (PRINT_WORD.search(str(r.get("pattern") or "")) or PRINT_WORD.search(str(r.get("description") or ""))):
         return False
@@ -110,7 +110,7 @@ def printed_unpriced(r):
 def pattern_clash(r):
     """The PLM pattern and the pattern the costing used, when they disagree: (costed, PLM) or None. A PLM pattern not on the
     rate master's list of patterns is costed as Solid (its weaving uplift), so a check or stripe with a print reads "Solid"
-    beside a reason that names the print (the cold review of the print costing, 30 Nov 2026: F327ALS810348)."""
+    beside a reason that names the print (the cold review of the print costing, 30 Nov 2026: MUFAB0001)."""
     if r.get("source") != "Purchase orders":
         return None
     plm, costed = str(r.get("pattern") or "").strip(), str(r.get("pattern_costed") or "").strip()

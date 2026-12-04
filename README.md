@@ -85,7 +85,7 @@ for each part and drop it after; without the setting they fail, saying so. A tes
 
 ```
 export RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres
-python check_engine.py      # the engine against the V1 workbook (no database needed)
+python check_engine.py      # the engine on seven made-up example fabrics (no database needed)
 python check_server.py      # the server on PostgreSQL; data files copied into an empty database proved; the guards
 python check_browser.py     # every page in a browser (needs: pip install playwright; python -m playwright install chromium)
 ```
@@ -109,7 +109,7 @@ python tools/blocks_check.py --plan                                          # w
 
 The smoke test always runs: every page and every tab of the New cost popup opened once on a computer (1440 x 900) and
 an iPhone 13 (drawn, no error in the console, nothing scrolling sideways), every GET address asked once (no server
-error), the example fabric costed (Rs 181.40). A check outside any tagged part fails the run.
+error), the example fabric costed (Rs 181.47 on the made-up rate master). A check outside any tagged part fails the run.
 
 On GitHub (`.github/workflows/checks.yml`), each with a throwaway PostgreSQL 16:
 - **A pull request that touches only FE- and BE- blocks (at most six)** runs the smoke test and those blocks' checks
@@ -192,7 +192,7 @@ Prices, Account; the purchase history is in the Account sheet), clear of the iPh
 Right cost's Sort and filter and every ⋮ menu are one bottom sheet (handle, title, ×, Back closes only the sheet); Right cost
 shows compact three-line rows (⋮ > Rows: Compact, Detailed or Table, kept in the browser); the Dashboard's and Prices pages' heading scrolls away, their tabs a
 drop-down; long explanations fold behind "About this page" and Purchase lines' filters behind "Filters (n)"; big
-figures in tiles are said short (Rs 52.1 lakh, Rs 28.6 cr; a tap shows the full figure); "Rs" never parts from its
+figures in tiles are said short (Rs 45.7 lakh, Rs 12.3 cr; a tap shows the full figure); "Rs" never parts from its
 figure; things to tap are 44 px on a touch screen; the price popup keeps its heading and × in view, shows a point's
 value on a tap and says how many purchases a pile of points holds ("×9"), and closes when the address changes.
 Everywhere: a page shows its shape in grey while it comes, one empty and error state (an icon, a title, a line, a button,
@@ -282,8 +282,8 @@ quantity terms. Every one is optional and zero by default, so the V1 arithmetic 
 are charged on the price and are not marked up. A rate card quantity band takes the place of the
 order size slab, so quantity is never charged twice.
 
-K = 0.00059, shrinkage = 4%. `python check_engine.py` confirms the engine reproduces the seven
-qualities in the V1 workbook to the paisa and that each rate card item adds what the card says; run
+K = 0.00059, shrinkage = 4%. `python check_engine.py` checks the engine on seven made-up example
+fabrics (the shape of the V1 workbook's examples, which it matched to the paisa) and that each rate card item adds what the card says; run
 it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 
 ## Files
@@ -305,14 +305,14 @@ it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 | `yarn_seed.py` | Placeholder yarn rates for poly cotton and linen, added once to the rate master |
 | `draft.py` | E-mail and WhatsApp drafts to a mill, written by Claude (app setting `ANTHROPIC_API_KEY`), with a fixed template when there is no key |
 | `mcp_server.py` | RightPrice as an MCP server for an AI assistant: at `/mcp` on the web app behind the token `RIGHTPRICE_MCP_TOKEN`, or `python mcp_server.py` on a laptop. The token is an admin key (GP, 27 Nov 2026): a tool for every change an Admin can make, each recorded as "AI assistant". See [docs/AZURE_DEPLOY.md](docs/AZURE_DEPLOY.md) |
-| `check_browser.py` | Opens every page of the shell in a browser (Chromium, through Playwright) on a temporary data folder and database, in light and dark and at phone width, and walks the main paths: cost a fabric (Qlty-1 = Rs 181.40), upload a mill sheet, open a Right cost row, the popup's tabs, print, the dated yarn rates; stage 2's Fab group page (from Right cost's Fab group column), price popup, list of Fab groups and Purchase files, with the purchase file that came with the code loaded; Right cost's money-first columns at 1280 px and its compact rows, cards, list and Suppliers tab on an iPhone SE, an iPhone 13 and a Pixel 7; package E's bottom bar, sheets, colours, toasts with Undo, grey outlines, empty state, and the computer's side panel measured as it was; with users and roles on, walks every address as each role. Must print `ALL OK` |
+| `check_browser.py` | Opens every page of the shell in a browser (Chromium, through Playwright) on a temporary data folder and database, in light and dark and at phone width, and walks the main paths: cost a fabric (Qlty-1 = Rs 181.47 on the made-up rate master), upload a mill sheet, open a Right cost row, the popup's tabs, print, the dated yarn rates; stage 2's Fab group page (from Right cost's Fab group column), price popup, list of Fab groups and Purchase files, with the purchase file that came with the code loaded; Right cost's money-first columns at 1280 px and its compact rows, cards, list and Suppliers tab on an iPhone SE, an iPhone 13 and a Pixel 7; package E's bottom bar, sheets, colours, toasts with Undo, grey outlines, empty state, and the computer's side panel measured as it was; with users and roles on, walks every address as each role. Must print `ALL OK` |
 | `rules/access.py`, `data_users.py` | Users and roles: who is signed in (Azure's sign-in headers), the four roles and their default permissions, which permission each address needs, the admin page's changes and their record (the SQL is in `data_users.py`) |
 | `web/access.js`, `web/access.css` | The Users and roles page, and what the shell hides from a role that may not use it |
 | `check_server.py` | Checks the server gives the engine's numbers and refuses bad input, on PostgreSQL (`RIGHTPRICE_TEST_DATABASE_URL`, never `DATABASE_URL`), and proves that data files copied into an empty database change no answer. Must print `ALL OK` |
 | `grouping.py` | Folds blend spellings into 17 content groups and weave names into 7 weave groups |
 | `price_import.py` | Yarn price intake from Excel, PDF, image, link or API |
 | `paths.py` | Finds the source workbooks (`inputs/`, or the env variable `SHOULD_COST_INPUTS`) |
-| `check_engine.py` | Regression check against the V1 workbook |
+| `check_engine.py` | Regression check on seven made-up example fabrics |
 | `rate_card.py` | The mill rate card tables. `python rate_card.py` adds them to the rate master, the one before kept; safe to run twice |
 | `pilot.py` | How a purchase-order fabric's PLM specification becomes costing choices (the app imports it; its command-line run retired in part F1) |
 | `tools/` | Scripts run by hand, never by the app (TOOLS in docs/BLOCKS.md); each says what it does with `--help`: `build_masters.py` creates a starting rate master (**`--force` overwrites `data/Rate_Master.xlsx` and loses the calibration; do not use it on a calibrated master**); `refresh_groups.py` adds content groups and PLM weave types to the rate master; `blocks_check.py` checks the block map (the pilot's calibration scripts were deleted with the files they read, part F1; they are in git history) |

@@ -1,7 +1,9 @@
-"""Checks the engine against the seven qualities in the V1 workbook, then the mill rate card items.
+"""Checks the engine on seven example fabrics, then the mill rate card items.
 
-Targets are the 'With corrections (weft + 4% shrinkage)' row of the hidden
-'Earlier Qualities' sheet. Run: python check_engine.py
+The seven fabrics keep the shape of the V1 workbook's 'Earlier Qualities' examples (a piece-dyed one, yarn-dyed 40s and
+50s, a fine 50s, mixed counts, an extra charge a metre) but every input and target is MADE UP (GP, 4 Dec 2026, "Repo
+clean-up": real costings are data, not code). The targets were worked by the engine on that day, after it had matched the
+workbook's own seven to the paisa, so a change to the engine's arithmetic shows here. Run: python check_engine.py
 """
 import pandas as pd
 
@@ -11,15 +13,16 @@ import masters
 F = ["warp_ne", "weft_ne", "warp_rate", "weft_rate", "warp_dye", "weft_dye", "epi", "ppi", "width_in", "reed_in",
      "warp_crimp", "warp_wastage", "weft_wastage", "weaving_rate", "sizing_rate", "finishing_rate",
      "piece_dye_rate", "extra_per_m", "process_wastage", "overhead", "margin"]
-CASES = {  # values copied from the Earlier Qualities sheet; yarn rate = override where one was typed
-    "Qlty-11AS": ([30, 40, 320, 345, 0, 0, 108, 90, 58, 67, .05, .05, .03, .15, 15, 0, 160, 0, .065, .04, .07], 156.41),
-    "Qlty-1":    ([40, 40, 345, 345, 150, 150, 132, 84, 58, 67, .05, .03, .02, .45, 30, 40, 0, 0, .03, .04, .07], 181.40),
-    "Ramco-1":   ([40, 40, 390, 390, 150, 150, 132, 90, 59, 68, .05, .03, .02, .32, 30, 40, 0, 0, .03, .04, .07], 188.42),
-    "Ramco-2":   ([50, 50, 460, 460, 190, 190, 146, 92, 59, 67, .04, .03, .02, .45, 40, 60, 0, 0, .03, .04, .07], 209.58),
-    "Qlty-2":    ([50, 50, 820, 820, 160, 160, 164, 116, 58, 67, .05, .05, .03, .45, 50, 60, 0, 0, .05, .05, .08], 353.09),
-    "Qlty-3":    ([41, 60, 620, 430, 150, 150, 172, 80, 58, 67, .05, .05, .03, .32, 30, 50, 0, 0, .05, .05, .08], 240.49),
-    "Qlty-4":    ([40, 40, 395, 395, 75, 75, 92, 156, 58, 66, .05, .05, .03, .40, 30, 50, 0, 12, .05, .05, .08], 248.94),
+CASES = {  # made-up inputs (see above); target = the engine's figure on 4 Dec 2026
+    "Qlty-7PD": ([30, 40, 300, 330, 0, 0, 104, 88, 58, 66, .05, .05, .03, .18, 14, 0, 150, 0, .06, .04, .07], 145.75),
+    "Qlty-1":   ([40, 40, 340, 340, 140, 140, 132, 84, 58, 67, .05, .03, .02, .40, 21, 35, 0, 0, .03, .04, .07], 170.15),
+    "Qlty-5":   ([40, 40, 370, 370, 145, 145, 128, 92, 59, 68, .05, .03, .02, .30, 24, 38, 0, 0, .03, .04, .07], 177.89),
+    "Qlty-6":   ([50, 50, 440, 440, 180, 180, 150, 94, 59, 67, .04, .03, .02, .42, 36, 55, 0, 0, .03, .04, .07], 202.96),
+    "Qlty-2":   ([50, 50, 780, 780, 170, 170, 160, 112, 58, 67, .05, .05, .03, .42, 45, 55, 0, 0, .05, .05, .08], 328.51),
+    "Qlty-3":   ([41, 60, 600, 450, 140, 140, 168, 84, 58, 67, .05, .05, .03, .30, 28, 45, 0, 0, .05, .05, .08], 231.51),
+    "Qlty-4":   ([40, 40, 380, 380, 80, 80, 96, 150, 58, 66, .05, .05, .03, .38, 28, 45, 0, 10, .05, .05, .08], 234.25),
 }
+QLTY1_MADE_UP = 181.47    # Qlty-1 through the drop-downs on the made-up rate master of tools/make_up_masters.py
 
 
 def rate_card_checks(m):
@@ -52,35 +55,35 @@ def rate_card_checks(m):
         return out["Error"].iloc[0]
 
     checks = [
-        ("Dobby 9 to 12 shafts adds Rs 8", total(ex, **{"Dobby shafts": "9 to 12"}) - base, 8),
-        ("Dobby 13 shafts with top beam adds Rs 20",
-         total(ex, **{"Dobby shafts": "13 and above", "Top beam": "Yes"}) - base, 20),
-        ("Top beam alone adds Rs 10", total(ex, **{"Top beam": "Yes"}) - base, 10),
+        ("Dobby 9 to 12 shafts adds Rs 6", total(ex, **{"Dobby shafts": "9 to 12"}) - base, 6),
+        ("Dobby 13 shafts with top beam adds Rs 21 (9 + 12)",
+         total(ex, **{"Dobby shafts": "13 and above", "Top beam": "Yes"}) - base, 21),
+        ("Top beam alone adds Rs 12", total(ex, **{"Top beam": "Yes"}) - base, 12),
         ("Undyed weft equals weft shade Undyed", undyed["total_per_m"], no_shade),
-        ("Chambray dyed weft is undyed weft plus Rs 10",
-         total(ex, **{"Weft (yarn dyed)": "Chambray, dyed weft"}) - undyed["total_per_m"], 10),
-        ("Finish ETI adds Rs 4", total(ex, Finish="F- ETI Easy to Iron") - base, 4),
-        ("Finish Teflon adds Rs 30", total(ex, Finish="F- Teflon") - base, 30),
-        ("600 to 699 m adds 7% of conversion, never on yarn (GP, 3 Dec 2026)", total(ex, **{"Rate card quantity": "600 to 699 m"}),
-         y_ex + (base - y_ex) * 1.07),
+        ("Chambray dyed weft is undyed weft plus Rs 8",
+         total(ex, **{"Weft (yarn dyed)": "Chambray, dyed weft"}) - undyed["total_per_m"], 8),
+        ("Finish ETI adds Rs 6", total(ex, Finish="F- ETI Easy to Iron") - base, 6),
+        ("Finish Teflon adds Rs 25", total(ex, Finish="F- Teflon") - base, 25),
+        ("600 to 699 m adds 6% of conversion, never on yarn (GP, 3 Dec 2026)", total(ex, **{"Rate card quantity": "600 to 699 m"}),
+         y_ex + (base - y_ex) * 1.06),
         ("800 to 1,999 m changes nothing", total(ex, **{"Rate card quantity": "800 to 1,999 m"}), base),
-        ("Above 6,000 m takes Rs 4 off (50s)", base50 - total(ex50, **{"Rate card quantity": "Above 6,000 m"}), 4),
+        ("Above 6,000 m takes Rs 5 off (50s)", base50 - total(ex50, **{"Rate card quantity": "Above 6,000 m"}), 5),
         ("No volume discount for 40s quality", total(ex, **{"Rate card quantity": "Above 6,000 m"}), base),
         ("Quantity band replaces the order size slab, not both",
-         total(small, **{"Rate card quantity": "700 to 799 m"}), y_ex + (base - y_ex) * 1.04),
+         total(small, **{"Rate card quantity": "700 to 799 m"}), y_ex + (base - y_ex) * 1.03),
         ("Order size slab alone still applies, on conversion only (GP, 3 Dec 2026)", total(small) > base * 1.02, True),
         ("The order size slab's points leave the yarn in the price as it was",
          sum(l["amount"] for b in masters.cost(small, m)["buckets"] if b["name"] == "Yarn" for l in b["lines"]),
          sum(l["amount"] for b in masters.cost(ex, m)["buckets"] if b["name"] == "Yarn" for l in b["lines"])),
-        ("Digital print is Rs 37 above rotary",
-         total(pr, **{"Print method": "Digital"}) - total(pr, **{"Print method": "Rotary"}), 37),
+        ("Digital print is Rs 22 above rotary",
+         total(pr, **{"Print method": "Digital"}) - total(pr, **{"Print method": "Rotary"}), 22),
         ("Printed fabric, no method chosen, stays on the printing rate per kg",
          masters.cost(pr, m)["inputs"]["piece_dye_rate"], PRINT_RATE_PER_KG),
         ("Printed fabric, no method chosen, has no charge per metre", masters.cost(pr, m)["inputs"]["print_per_m"], 0),
-        ("Rotary on a printed fabric is preparation plus Rs 18", total(pr, **{"Print method": "Rotary"}),
-         engine.compute(dict(masters.cost(pr, m)["inputs"], piece_dye_rate=PREP_RATE_PER_KG, print_per_m=18,
+        ("Rotary on a printed fabric is preparation plus Rs 14", total(pr, **{"Print method": "Rotary"}),
+         engine.compute(dict(masters.cost(pr, m)["inputs"], piece_dye_rate=PREP_RATE_PER_KG, print_per_m=14,
                              labels={}))["total_per_m"]),
-        ("Print over yarn dyed adds Rs 18", total(ex, **{"Print method": "Rotary"}) - base, 18),
+        ("Print over yarn dyed adds Rs 14", total(ex, **{"Print method": "Rotary"}) - base, 14),
     ]
     ok = True
     for name, got, want in checks:
@@ -105,7 +108,7 @@ def rate_card_checks(m):
              total(ex, **{"Count system": "Tex", "Warp count": 14.7625, "Weft count": 14.7625}), base),
             ("A finer typed count lowers the cost", total(ex, **{"Warp count": 50}) < base, True),
             ("Tex 14.76 (Ne 40.007) stays in the Ne 40 sizing band",
-             masters.cost(dict(ex, **{"Count system": "Tex", "Warp count": 14.76}), m)["inputs"]["sizing_rate"], 30)]
+             masters.cost(dict(ex, **{"Count system": "Tex", "Warp count": 14.76}), m)["inputs"]["sizing_rate"], 21)]
     for name, got, want in conv:
         good = got is want if isinstance(want, bool) else abs(got - want) < 0.005
         ok &= good
@@ -131,10 +134,10 @@ def dated_checks(m):
     over = masters.cost(dict(ex, **{"Warp yarn price override": 350}), m, on="2026-09", dated=table)
     same = lambda a, b: {k: v for k, v in a.items() if k != "rates_of"} == b
     checks = [
-        ("No date: the result is as before, with nothing added", "rates_of" not in base and abs(base["total_per_m"] - 181.40) < 0.01),
+        ("No date: the result is as before, with nothing added", "rates_of" not in base and abs(base["total_per_m"] - QLTY1_MADE_UP) < 0.01),
         ("A date with no dated rate: every figure equal to today's (the whole costing)", same(none, base)),
         ("...and it says so for the yarn", none["rates_of"]["label"] == "Sep 2026" and not none["rates_of"]["dated"]
-         and none["rates_of"]["notes"] == ["No dated rate for Cotton 40S in Sep 2026: today's rate used (Rs 345)"]),
+         and none["rates_of"]["notes"] == ["No dated rate for Cotton 40S in Sep 2026: today's rate used (Rs 340)"]),
         ("A dated rate is used for its month, as a typed price of the same figure would be",
          sep["inputs"]["warp_rate"] == 360 and sep["inputs"]["weft_rate"] == 360 and abs(sep["total_per_m"] - typed["total_per_m"]) < 1e-9
          and sep["rates_of"]["dated"] and "Dated rate for Sep 2026" in next(u["Basis"] for u in sep["rates_used"] if u["Item"] == "Warp yarn")),
@@ -145,13 +148,13 @@ def dated_checks(m):
         ("A dated rate on a placeholder yarn, entered with no source at today's figure, changes nothing: the same figure and placeholders",
          (lambda sl: (lambda a, b: a["placeholders"] == b["placeholders"] and a["total_per_m"] == b["total_per_m"] and "Warp yarn" in b["placeholders"])(
              masters.cost(sl, m), masters.cost(sl, m, on="2026-09", dated={"Cotton Slub 20S": {"2026-09": {
-                 "rate": 338.0, "basis": "Placeholder: typed in the tool with no source"}}})))(
+                 "rate": 290.0, "basis": "Placeholder: typed in the tool with no source"}}})))(
              dict(ex, **{"Warp yarn": "Cotton Slub 20S", "Weft yarn": "Cotton Slub 20S"}))),
         ("A dated rate entered with no source is a placeholder (rule 4) even on a yarn whose today's rate is not",
          (lambda ph, ph_res: ph_res["placeholders"] == ["Warp yarn", "Weft yarn"] + base["placeholders"]
           and next(u["Basis"] for u in ph_res["rates_used"] if u["Item"] == "Warp yarn").startswith("Placeholder")
           and abs(ph_res["total_per_m"] - base["total_per_m"]) < 1e-12)(None, masters.cost(ex, m, on="2026-09", dated={"Cotton 40S": {"2026-09": {
-              "rate": 345.0, "basis": "Placeholder: typed in the tool with no source"}}}))),
+              "rate": 340.0, "basis": "Placeholder: typed in the tool with no source"}}}))),
         ("A placeholder yarn given a dated rate with a source is no longer a placeholder for that month",
          (lambda sl: "Warp yarn" in masters.cost(sl, m)["placeholders"] and "Warp yarn" not in masters.cost(sl, m, on="2026-09", dated={
              "Cotton Slub 20S": {"2026-09": {"rate": 338.0, "basis": "Typed in the tool: Market circular"}}})["placeholders"])(
@@ -214,23 +217,23 @@ def blend_checks(m):
          and blends.parse("65% Poly 35% Viscose") == {"Polyester": 65.0, "Viscose": 35.0}),
         ("Lea is 300 yards a pound against Ne's 840: 40 lea is Ne 14.2857", round(blends.read_count("40 lea")["ne"], 4) == 14.2857),
         ("A Blend of 100% cotton is the cotton costing, to the paisa", cost(dict(ex, Blend="100% Cotton"))["total_per_m"] == cost(ex)["total_per_m"]),
-        ("PV 65/35 2/40 piece dyed: Rs 276.1102", round(pv["total_per_m"], 4) == 276.1102),
-        ("...its yarn is 65% x polyester (scaled from 30S) + 35% x Viscose 40/2 (Rs 287)", round(pv["inputs"]["warp_rate"], 4) == 231.425),
-        ("...1 point of viscose wastage x 35% on warp and weft", abs(pv["inputs"]["warp_wastage"] - 0.0535) < 1e-12),
-        ("...disperse dyeing Rs 30 x 65% on piece dyeing", pv["inputs"]["piece_dye_rate"] == 179.5),
+        ("PV 65/35 2/40 piece dyed: Rs 201.9619", round(pv["total_per_m"], 4) == 201.9619),
+        ("...its yarn is 65% x polyester (scaled from 30S) + 35% x Viscose 40/2 (Rs 281)", round(pv["inputs"]["warp_rate"], 4) == 205.501),
+        ("...1 point of viscose wastage x 35% on warp and weft", abs(pv["inputs"]["warp_wastage"] - 0.0335) < 1e-12),
+        ("...disperse dyeing Rs 30 x 65% on piece dyeing", pv["inputs"]["piece_dye_rate"] == 161.5),
         ("...a placeholder costing that names its fibres", "Warp yarn" in pv["placeholders"] and pv["fibres"]["summary"]["not_confirmed"] == ["Polyester"]
          and pv["fibres"]["summary"]["confirmed"] == ["Viscose"]),
-        ("100% linen 60 lea: Rs 751.7697, on Linen 60 Lea (Rs 1,200, placeholder), 4 points more wastage",
-         round(linen["total_per_m"], 4) == 751.7697 and linen["inputs"]["warp_rate"] == 1200 and abs(linen["inputs"]["warp_wastage"] - 0.09) < 1e-12
+        ("100% linen 60 lea: Rs 653.0172, on Linen 60 Lea (Rs 1,182, placeholder), 4 points more wastage",
+         round(linen["total_per_m"], 4) == 653.0172 and linen["inputs"]["warp_rate"] == 1182 and abs(linen["inputs"]["warp_wastage"] - 0.07) < 1e-12
          and linen["fibres"]["summary"]["not_confirmed"] == ["Linen"]),
-        ("Cotton linen 55/45 40 lea: Rs 656.867 (55% x Rs 900 + 45% x cotton of the count)", round(cl["total_per_m"], 4) == 656.867
-         and round(cl["inputs"]["warp_rate"], 4) == 632.7 and cl["fibres"]["summary"]["confirmed"] == ["Cotton"]),
-        ("Cotton elastane 97/3 40s: Rs 195.7472; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 195.7472
-         and abs(ce["inputs"]["weft_rate"] - ce["inputs"]["warp_rate"] - 25) < 1e-9 and round(ce["inputs"]["warp_rate"], 4) == 354.0),
-        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 215) prices it: Rs 196.9509", round(pc["total_per_m"], 4) == 196.9509
-         and pc["inputs"]["warp_rate"] == 215),
-        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 149 confirmed): Rs 129.2003", round(poly["total_per_m"], 4) == 129.2003
-         and poly["inputs"]["warp_rate"] == 149 and "Warp yarn" not in poly["placeholders"] and "Weft yarn" in poly["placeholders"]),
+        ("Cotton linen 55/45 40 lea: Rs 542.1131 (55% x Rs 886 + 45% x cotton of the count)", round(cl["total_per_m"], 4) == 542.1131
+         and round(cl["inputs"]["warp_rate"], 4) == 595.75 and cl["fibres"]["summary"]["confirmed"] == ["Cotton"]),
+        ("Cotton elastane 97/3 40s: Rs 143.1044; the stretch weft carries the core-spun premium (Rs 25)", round(ce["total_per_m"], 4) == 143.1044
+         and abs(ce["inputs"]["weft_rate"] - ce["inputs"]["warp_rate"] - 25) < 1e-9 and round(ce["inputs"]["warp_rate"], 4) == 349.6),
+        ("PC 65/35 30s: the blended yarn Poly Cotton 65/35 30S (Rs 209) prices it: Rs 141.6839", round(pc["total_per_m"], 4) == 141.6839
+         and pc["inputs"]["warp_rate"] == 209),
+        ("100% polyester 75D x 150D: filament yarns (Polyester 75D Rs 126 confirmed): Rs 80.237", round(poly["total_per_m"], 4) == 80.237
+         and poly["inputs"]["warp_rate"] == 126 and "Warp yarn" not in poly["placeholders"] and "Weft yarn" in poly["placeholders"]),
         ("Polyester confirmed: the fibres say so, the yarn lines are no placeholders; the fibre factors still are",
          pv2["fibres"]["summary"]["confirmed"] == ["Polyester", "Viscose"] and "Warp yarn" not in pv2["placeholders"]
          and "Fibre dyeing add" in pv2["placeholders"]),
@@ -260,14 +263,18 @@ def main():
         got = engine.compute(inp)["total_per_m"]
         good = abs(got - target) < 0.01
         ok &= good
-        print(f"{name:10s} engine {got:8.2f}  V1 {target:8.2f}  {'OK' if good else 'MISMATCH'}")
+        print(f"{name:10s} engine {got:8.2f}  expected {target:8.2f}  {'OK' if good else 'MISMATCH'}")
 
     # Same fabric through the drop-downs: every rate comes from the rate master.
     m = masters.load()
     r = masters.cost(masters.EXAMPLE_ROW, m)
-    good = abs(r["total_per_m"] - 181.40) < 0.01
+    # the rate master is made up (GP, "Repo clean-up", 4 Dec 2026): its rates are not the V1 workbook's, so the figure is the
+    # made-up master's; the fabric itself (counts, ends, picks, widths, crimp, margin) is still Qlty-1's
+    q1 = dict(zip(F, CASES["Qlty-1"][0]))
+    same_fabric = all(r["inputs"][k] == q1[k] for k in ("warp_ne", "weft_ne", "epi", "ppi", "width_in", "reed_in", "warp_crimp", "margin"))
+    good = abs(r["total_per_m"] - QLTY1_MADE_UP) < 0.01 and same_fabric
     ok &= good
-    print(f"Qlty-1 via drop-downs {r['total_per_m']:.2f}  V1 181.40  {'OK' if good else 'MISMATCH'}")
+    print(f"Qlty-1 via drop-downs {r['total_per_m']:.2f}  made-up master {QLTY1_MADE_UP:.2f}, the same fabric: {same_fabric}  {'OK' if good else 'MISMATCH'}")
     print(f"  Rs/kg {r['per_kg']:.1f}, GSM {r['gsm']:.1f}, placeholders: {r['placeholders'] or 'none'}")
     for b in r["buckets"]:
         print(f"  {b['name']:22s} {b['amount']:7.2f}  {b['pct']:.1%}")
@@ -277,7 +284,7 @@ def main():
     import pandas as pd
     df = pd.read_excel(io.BytesIO(masters.make_template(m)), sheet_name="Fabrics")
     out = masters.cost_many(df, m)
-    good = len(out) == 1 and abs(out["Should-cost Rs/m"].iloc[0] - 181.40) < 0.01 and out["Error"].iloc[0] == ""
+    good = len(out) == 1 and abs(out["Should-cost Rs/m"].iloc[0] - QLTY1_MADE_UP) < 0.01 and out["Error"].iloc[0] == ""
     ok &= good
     print("Template round trip", "OK" if good else "MISMATCH", out[["Fabric code", "Should-cost Rs/m", "Error"]].to_dict("records"))
     bad = masters.cost_many(pd.DataFrame([dict(masters.EXAMPLE_ROW, Weave="Not a weave")]), m)

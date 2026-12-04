@@ -1,6 +1,6 @@
 """Freight rates by lane (GP's decisions of 1 Dec 2026). Prices paid (invoice prices) include freight and exclude GST, so a
 price paid is set against should-cost plus freight. Freight is a rupees-a-kilo rate for a lane: from the mill's factory to
-the receiving plant. The factory is the purchase line's SAP supplier code (the "Name of Supplier" column: "1200001 MADE UP
+the receiving plant. The factory is the purchase line's SAP supplier code (the "Name of Supplier" column: "1999999 MADE UP
 TEXTILES LTD.": most mills have one code per factory) and, where one code serves several factories, a location; the
 receiving plant is the line's SAP Plant.
 
@@ -35,7 +35,7 @@ def _now():
 
 
 def split_supplier(supplier):
-    """'1200001    MADE UP TEXTILES LTD.' -> ('1200001', 'Made Up Textiles Ltd.', its mill group)."""
+    """'1999999    MADE UP TEXTILES LTD.' -> ('1999999', 'Made Up Textiles Ltd.', its mill group)."""
     code, name = mills.split_vendor(supplier)          # one rule with mill_key (part P1): SAP's shape only, stripped once
     name = name.title()
     return code, name, mills.mill_key(name)

@@ -8,9 +8,9 @@ checks read (GP's clean-up, blocks step 3); the others were deleted from the rep
 
 | File | What it is | Read by |
 |---|---|---|
-| `inputs/Yarn_Inteliigence_Master.xlsx` | Sourcing platform's yarn and cotton price file | The app (`rules/dated.py`, the assistant: the market history offered as dated yarn rates), `tools/build_masters.py` (Shankar-6 cotton history) |
+| `inputs/Yarn_Inteliigence_Master.xlsx` | MADE UP since 4 Dec 2026 (`tools/make_up_masters.py`): the shape of the sourcing platform's yarn and cotton price file, marked "RightPrice made-up data". GP's real file goes in the server's data folder, `/home/rightprice-data/inputs/` (`paths.find` looks there first), never in the repository | The app (`rules/dated.py`, `rules/yarn_data.py`, the assistant: the market history offered as dated yarn rates; a made-up file is refused as data), the checks |
 | `inputs/public_sources/` | Saved copies of the public price sources (World Bank, WPI, Textile Commissioner, CAI), 29 Nov 2026 | The app (`yarn_sources.py`, when a server cannot reach a source); check_server |
-| `data/Rate_Master.xlsx` | The seed rate master | A fresh database's first rate version; the offline scripts; check_engine |
+| `data/Rate_Master.xlsx` | The seed rate master, MADE UP since 4 Dec 2026 (`tools/make_up_masters.py`) | An empty database's first rate version only (`store.begin_rates`: never written to a database that has a rate version); the offline scripts; check_engine |
 
 ## Retired on 1 Dec 2026 (part F1: the pilot retired, the checks on made-up data in `checks/fixtures/made_up.py`; in git history)
 
@@ -30,7 +30,7 @@ checks read (GP's clean-up, blocks step 3); the others were deleted from the rep
 | `inputs/Should be Cost V1 23rd Nov.xlsx` | The costing workbook the method comes from; its values are copied into `tools/build_masters.py` and `check_engine.py` |
 | `inputs/Should be costing-11th Nov.xlsb` | Earlier version of the same workbook |
 | `inputs/Fabric Costing_Final.xlsx` | Older prototype with placeholder prices |
-| `inputs/SIS ICHALKARANJI 21.11.2026.pdf` | Yarn price circular, 15 pages, partly scanned (its rates are in the rate master) |
+| `inputs/MU TOWN CIRCULAR 21.11.2026.pdf` | Yarn price circular, 15 pages, partly scanned (its rates are in the rate master) |
 | `data/Rate_Master before ... .xlsx` (4) | Dated copies saved before the calibration, the rate card, the blend yarns and the mill sheet terms (the live database keeps every rate version) |
 | `data/plm_value_counts.xlsx` | How often each blend, weave, finish, dye method and count occurs across all PLM codes (`tools/plm_extract.py` writes it; `tools/refresh_groups.py` reads it) |
 | `pilot/Held_Back_Splits.xlsx` | The held-back test by construction and month (`tools/calibrate_splits.py` writes it; [HELD_BACK_SPLITS.md](HELD_BACK_SPLITS.md) has its findings) |
@@ -52,9 +52,9 @@ Their useful content is already extracted: `data/plm_specs_for_po.csv`, and `dat
 
 ## Not copied
 
-- `ABLBL SOURCING ZIP/` (the sourcing platform app and its vendor master). The first pilot used its
+- `GPCO SOURCING ZIP/` (the sourcing platform app and its vendor master). The first pilot used its
   vendor master for specs; PLM replaced it.
-- `ablbl sourcing ppt 2.pptx`, `Textile Costing Guide_ Yarn, Fabric & Garment.mhtml`: background reading.
+- `gpco sourcing ppt 2.pptx`, `Textile Costing Guide_ Yarn, Fabric & Garment.mhtml`: background reading.
 
 ## Confidentiality
 

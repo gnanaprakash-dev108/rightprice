@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/dashboard.py`: the card carries the dobby and finish upcharges and the first Mill_Sheet_Terms row from the rate
+master, so the page's answers name no mill and no figure of their own. Checked: check_server smoke and rates parts.
+
 ## Part Home money (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-home; GP's decision of 3 Dec 2026)
 
 Home gets a money row and "Negotiate first", like iFactory's Overview, on RightPrice's own rules (the iFactory gap study,

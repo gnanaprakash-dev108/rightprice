@@ -228,9 +228,9 @@ def section(ns):
     card_txt = page.inner_text(".calc-dlg .calc-card")
     why_txt = " ".join(page.locator(".calc-dlg .calc-why").all_inner_texts())
     rows_txt = " ".join(page.locator(".calc-dlg .calc-table tbody tr").all_inner_texts())
-    check("Upload quotes, a mill's own price sheet: the mill's rate card worked back (Rs 0.60 an end, Rs 0.90 a pick), the row off the card named, "
+    check("Upload quotes, a mill's own price sheet: the mill's rate card worked back (Rs 0.70 an end, Rs 1.05 a pick), the row off the card named, "
           "the freight added to its ex-mill prices said, the price basis stated, a construction no count reads flagged, the sheet's status shown",
-          "Rs 0.60 an extra end" in card_txt and "Rs 0.90 an extra pick" in card_txt and "1 row does not add up" in card_txt
+          "Rs 0.70 an extra end" in card_txt and "Rs 1.05 an extra pick" in card_txt and "1 row does not add up" in card_txt
           and "ex-mill" in why_txt and "Price basis" in why_txt and "construction unclear" in rows_txt and "Status: Approved" in rows_txt,
           f"{card_txt!r} {why_txt[:200]!r}")
     page.click(".calc-dlg .acts .btn.fill")

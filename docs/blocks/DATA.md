@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. Both data files are made up (tools/make_up_masters.py) and marked "RightPrice made-up data" in their properties. The
+real market file belongs in the server's data folder (`/home/rightprice-data/inputs/`), never in the repository.
+
 ## Part F1, "the brain" (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-f1; GP's decisions of 1 Dec 2026)
 
 Deleted: `pilot/Pilot_Results.xlsx`, `pilot/Proposed_Rate_Changes.xlsx`, `inputs/Fabric _ 3Months_4746.xlsx`,
@@ -14,7 +19,7 @@ Deleted: `pilot/Pilot_Results.xlsx`, `pilot/Proposed_Rate_Changes.xlsx`, `inputs
 GP: data files out of GitHub, without breaking the live site or the checks. Deleted from the repository
 (they stay in git history; taking them out of the history too would need a force-push GP must approve): the dated rate
 master copies (4), `data/plm_value_counts.xlsx`, `pilot/Held_Back_Splits.xlsx`, the reference workbooks and the PDF in
-`inputs/` (Should be Cost V1, Should be costing 11th Nov, Fabric Costing_Final, SIS Ichalkaranji), the upload template
+`inputs/` (Should be Cost V1, Should be costing 11th Nov, Fabric Costing_Final, MU Town circular), the upload template
 (`templates/`; the app makes it afresh) and `docs/screens/*.png`. Nothing read them. The two public certificates moved
 to `checks/fixtures/`. Kept, because the running app or the checks read them: `data/Rate_Master.xlsx` (the seed rate
 master), `data/plm_specs_for_po.csv`, `inputs/Fabric _ 3Months_4746.xlsx`, `inputs/Yarn_Inteliigence_Master.xlsx`,

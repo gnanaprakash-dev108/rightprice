@@ -171,7 +171,7 @@ def analyse(rows, m=None):
     for n, r in enumerate(rows):
         r, problems = _check_names(r, m)
         raw = re.sub(r"\s+", " ", str(r.get("Mill") or "")).strip()
-        mill = spelling.setdefault(raw.lower(), raw) if raw else "unnamed mill"   # "Delta Mills" and "DELTA MILLS" are one mill
+        mill = spelling.setdefault(raw.lower(), raw) if raw else "unnamed mill"   # "MU Pine Mills" and "MU PINE MILLS" are one mill
         item = {"n": n, "mill": mill, "code": r.get("Fabric code"), "row": r, "problems": problems, "figures": [], "notes": []}
         if not r.get("Mill"):
             item["notes"].append("no mill is named on this row")

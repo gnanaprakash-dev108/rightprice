@@ -576,6 +576,16 @@ class SqlStore:
         """A dated copy of the rate master as it is: in a database every version is kept anyway."""
         return None
 
+    def begin_rates(self, data, reason):
+        """The first rate version of an empty database, and only of an empty one: inside one transaction, nothing is written
+        when any rate version is there already (another worker began it, or the database holds a rate master). The only way
+        the rate master that comes with the code (made up since 4 Dec 2026) reaches a database. True when it was written."""
+        with self.tx(write="rates") as c:
+            if c.one("SELECT 1 FROM rate_version LIMIT 1"):
+                return False
+            self._insert_rates(c, data, reason)
+        return True
+
     def write_rates(self, data, reason="", who="", backup=None, backup_if_absent=False):
         """A new version. The one before is kept as it was: that is the dated copy, named in what comes back."""
         with self.tx(write="rates") as c:

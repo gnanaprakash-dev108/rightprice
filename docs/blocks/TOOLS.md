@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. New `tools/make_up_masters.py`: writes the made-up `data/Rate_Master.xlsx` and `inputs/Yarn_Inteliigence_Master.xlsx`
+the same, byte for byte, every time (fixed seed and times; `--check` compares). One made-up level (LEVEL) scales its rupee rates so that the example fabric, Qlty-1, costs Rs 181.47, the level the checks' made-up quotes were set against, so the checks' made-up quotes keep their places against should-cost. `tools/build_masters.py` builds from it
+(still only when no rate master exists; never with --force on GP's).
+
 ## Blocks step 3: clean-ups (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-blocks3; GP approved)
 
 GP: one-off scripts out of the project's top folder. Moved into `tools/`, unchanged except for where they look:
@@ -48,7 +54,7 @@ Rs 390 → 410 per kg. Held-back third with the draft: median −1.6%, within 5%
 
 ### Yarn-dyed plain: what would close the 10% gap
 
-223 fabrics, 175 of them Amsler 24s or slub 24s, from Arvind (−9.8%) and Rajapalayam (−12.3%).
+223 fabrics, 175 of them Amsler 24s or slub 24s, from MU Arc (−9.8%) and MU Ridgeway (−12.3%).
 Three what-ifs, each on its own, nothing applied:
 
 | What if | Median gap | Within 10% |

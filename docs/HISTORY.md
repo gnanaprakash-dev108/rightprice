@@ -128,7 +128,7 @@ Moved to [docs/blocks/FE-RightCost-List.md](blocks/FE-RightCost-List.md#ui-packa
     to Nov 2026). Right cost ready afterwards. The assistant's request limit is now 25 MB (no more splitting).
   - Also merged: PR 36 (Right cost never left stale). The 13.8 s Right cost wait after a rate edit seen once on GitHub
     was not reproducible here; check_browser now prints the app's slow requests when a timing check fails.
-  - **Open small faults in stage 2b** (second review, none wrong in price): 4 Right cost rows (F326LRSH7808 to 7811)
+  - **Open small faults in stage 2b** (second review, none wrong in price): 4 Right cost rows (MUFAB0007 to 7811)
     miss the "older lines" note; a supplier page caps imports at 300 lines in its heading; Purchase files offers
     "Load the shipped file" while a read-again runs; "Rs 0.00" for stock transfers in the popup and group page tables;
     import-only codes read "Price paid None"; `counts.lines_removed` now counts every line in no figure.
@@ -205,11 +205,11 @@ Moved to [docs/blocks/FE-RightCost-List.md](blocks/FE-RightCost-List.md#ui-packa
       `/home/user/po-input/Fabric_Inward_Me2M_1.xlsx`, `_2.xlsx` (a new container will not have them: ask GP to send them
       again). GP asked the build session to load them on the live site once the code is live (through the assistant's
       upload tools: the shipped file first, then file 2, then file 1; the PLM zip once the Fab library is live). A deep
-      analysis of the year was sent to GP (summary: Rs 661.5 crore of domestic bulk per-metre buying; about 43% of bulk
-      spend in USD/EUR/kg; a typing slip PO 3310092944/10 at Rs 71,158.75 a metre = Rs 12.5 crore; a price-slip guard
+      analysis of the year was sent to GP (summary: the year's domestic bulk per-metre buying, the share of bulk spend in
+      USD/EUR/kg, and one typing slip, PO 9999999999/10, priced about a hundred times too high; a price-slip guard
       was given to stage 2).
   - **Update, 13:20 UTC.** Stage 2 pushed at 4e1f6f0 (CI race fixed: freshness per caller; the simplified dating
-    rule; price-slip guard holding exactly PO 3310092944/10 in GP's files, admin can count it; Purchase files upload
+    rule; price-slip guard holding exactly PO 9999999999/10 in GP's files, admin can count it; Purchase files upload
     fixed (file box kept across redraws); ZLOI-only mill page; search by every word; light print of the group chart;
     wording "PO costings follow the rates in use"). Full local check ALL OK (1,164). **GitHub's checks job FAILED on
     4e1f6f0** (log in the scratchpad `ci_4e1f6f0.txt`): Right cost's PO rows "ready False, updating False" for 23 min in
@@ -228,7 +228,7 @@ Moved to [docs/blocks/FE-RightCost-List.md](blocks/FE-RightCost-List.md#ui-packa
     `/home/user/wt-stage2b`, local branch `stage2-work`). Confirmed fixed by running (three reviews): N1 to N6, width
     tolerance, saved later wins on plain SAP exports, two processes at once, restarts mid-upload, the rate-save wait
     (58 s to 1.7 s). GitHub's checks job FAILED on d438c21 once (postgres, assistant section: Right cost rows for
-    F327PRS811038 and F327PCS810616 after an own export first), suspected race with the background working-out; it passed
+    MUFAB0004 and MUFAB0003 after an own export first), suspected race with the background working-out; it passed
     in stage 4's job on the same code. Being fixed: that race; the simplified dating rule; the price-slip guard (over 10x
     or under a tenth of the code's other lines: held apart "price to check in SAP"); **the Purchase files page drops the
     chosen file (cannot upload from the page)**; wording after "rates in use"; Fab groups search by every word; dark print
@@ -477,7 +477,7 @@ Moved to [docs/blocks/BE-Assistant.md](blocks/BE-Assistant.md#mcp-server-26-nov-
 3. Real yarn rates for poly cotton and linen (six placeholders).
 4. A current quote for Amsler 24s yarn (yarn-dyed plain is over-costed by about 10%).
 5. A decision on the calibration draft; print method and a mill cost sheet for one print.
-6. Price sheets from mills other than Arvind (add a row to `Mill_Sheet_Terms` for each mill).
+6. Price sheets from mills other than MU Arc (add a row to `Mill_Sheet_Terms` for each mill).
 7. For build 4: the Anthropic API key (secure form; app setting on Azure). For build 5 GP chose, on 26 Nov,
    **a secret token on the live site** (so `/mcp` must be let through Microsoft sign-in and checked by the app).
 
@@ -510,7 +510,7 @@ it helps a fabric buyer walk into a meeting with a mill better prepared.
   Microsoft sign-in. A build session cannot sign in, so the owner confirms the live site by eye.
   The owner last confirmed it working before pull requests 5 to 8.
 - `python check_engine.py` and `python check_server.py` both print ALL OK. The seven V1 qualities
-  match to the paisa (Qlty-1 = Rs 181.40).
+  match to the paisa.
 
 ### What the tool is now
 
@@ -583,8 +583,8 @@ Moved to [docs/blocks/BE-RightCost.md](blocks/BE-RightCost.md#negotiation-tracke
 5. The Scribd fabric costing document as pasted text or a PDF (the site could not be opened).
 6. Mill cost sheets for real wastage, overhead and margin (GP will send them, 25 Nov): 67% of the
    purchase-order costings are "ask break-up" mostly because those rates are placeholders.
-7. Price sheets from mills other than Arvind: `mill_sheet.py` checks sums against Arvind's
-   Rs 0.60 an end and Rs 0.90 a pick.
+7. Price sheets from mills other than MU Arc: `mill_sheet.py` checks sums against MU Arc's
+   its per-end and per-pick figures (now data: Mill_Sheet_Terms).
 
 ### Next to build, in the owner's order unless told otherwise
 
@@ -592,7 +592,7 @@ Moved to [docs/blocks/BE-RightCost.md](blocks/BE-RightCost.md#negotiation-tracke
 2. Done 25 Nov: the negotiation pack (pull request 11).
 3. Done 25 Nov (pull request 13): mill sheet rows in poly cotton and linen are read (on the
    placeholder yarns, and said so); the per-end, per-pick and C2FO figures are per mill in the rate
-   master sheet `Mill_Sheet_Terms` (Arvind's from the card; a sheet from a mill not in it is checked on
+   master sheet `Mill_Sheet_Terms` (MU Arc's from the card; a sheet from a mill not in it is checked on
    its additions only, and says so). Base price stays per row: it is on each row of the mill's sheet.
 4. Date the yarn rates, so an order is costed on the rates of its month and panel 3 of the
    dashboard can show fabric cost by year.
@@ -628,7 +628,7 @@ built in as optional upcharges. It is not yet inside the 3–5% accuracy target.
 
 ## What is built
 
-- Costing engine that reproduces all seven V1 qualities exactly (Qlty-1 = Rs 181.40/m).
+- Costing engine that reproduces all seven V1 qualities exactly.
 - Seven-screen app, bulk upload template, cost sheet download.
 - Rate master with 20 sheets; every rate carries its basis. 48 are placeholders, six of them the new blend yarns.
 - PLM link: 19,669 of 19,770 purchase-order material codes have specs.
@@ -644,7 +644,7 @@ built in as optional upcharges. It is not yet inside the 3–5% accuracy target.
 | PLM fabric code list | 418,877 codes | Blend, dye method, weave, EPI, PPI, counts, width, finish |
 | Master data workbook | 8,446 blends, 60 weaves | Lists for grouping |
 | V1 workbook | 7 qualities, 24 yarns | Method, yarn master, reference rates |
-| Ichalkaranji circular, 21 Nov 2026 | 15 pages | Market yarn rates |
+| MU Town circular, 21 Nov 2026 | 15 pages | Market yarn rates |
 | Sourcing platform yarn file | 2022–Jun 2026 | Shankar-6 cotton history |
 | Published accounts, 7 suppliers | FY 2025-26 | Material, employee, power, margin as % of sales |
 
@@ -661,7 +661,7 @@ Moved to [docs/blocks/TOOLS.md](blocks/TOOLS.md#pilot-result-first-calibration-2
 3. **Yarn-dyed jacquard is under-costed by 42%**; too few fabrics to set a rate.
 4. **Fabrics in 2/100 yarn are bought at about double the should-cost** (23 fabrics); the spec is
    probably missing a premium cotton or finish.
-5. **Rajapalayam sits 8% below should-cost** across 289 fabrics while Arvind, NSL and Vardhman are within 4%.
+5. **MU Ridgeway sits 8% below should-cost** across 289 fabrics while MU Arc, MU Nile and MU Vale are within 4%.
    Mill tier is still set to zero.
 6. **48 placeholder rates remain**, mostly finishes; six are the poly cotton and linen yarns added on 24 Nov. Four yarn rates are placeholders: Cotton 20S and
    Slub 20S, 24S, 30S.
@@ -686,7 +686,7 @@ Moved to [docs/blocks/BE-Rates.md](blocks/BE-Rates.md#mill-rate-card-built-in-24
 2. Whether stripes and solids are woven with an undyed weft: 560 fabrics.
 3. Dobby shaft counts and top beam: not in PLM. The yarn-dyed dobby weaving rate (Rs 0.45 against
    0.32 for twill) may already hold part of the shaft charge.
-4. Settled 25 Nov: the card is Arvind's, and per-end and per-pick are the price change for one end or pick.
+4. Settled 25 Nov: the card is MU Arc's, and per-end and per-pick are the price change for one end or pick.
 5. Whether a combination finish is the sum of its parts (six placeholder rows).
 6. 66 finishes still not recognised: Others 17, ETI Clat 14, ETI + Baby Skin 9, Stain Repellent 8.
 7. "Not applicable for 40s quality" is read as warp and weft both 40s single.

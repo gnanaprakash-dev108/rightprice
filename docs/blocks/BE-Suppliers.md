@@ -4,14 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/mills.py`: comments and examples only (made-up names); mill_key unchanged.
+
 ## Part P1, the re-check of f83ea1c (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
-`rules/mills.py`: a vendor number is five digits or more followed by any whitespace (one space, a no-break space, a tab, two spaces), as the purchase side and freight stripped before ("1200094 ARVIND LTD"-style one space was no longer stripped in f83ea1c); a name starting with a shorter number keeps it.
+`rules/mills.py`: a vendor number is five digits or more followed by any whitespace (one space, a no-break space, a tab, two spaces), as the purchase side and freight stripped before ("1290201 MU ARC LTD"-style one space was no longer stripped in f83ea1c); a name starting with a shorter number keeps it.
 Checked: check_server part p1 (each of the four gaps stripped; made-up names only).
 
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
-`rules/mills.py`: a vendor number is SAP's shape only (VENDOR_NO: five digits or more, then two spaces or more, or a tab), split off once by `split_vendor`, the one function freight.split_supplier, plain_name and mill_key share: "786 Textiles" and "999 Textiles" stay two mills, "555 Mills Ltd" keeps its number, and "1200094    786 TEXTILES" is "786 textile" on the purchase side and on a quote alike (it was stripped twice on the purchase side). `_mill_base(name, strip=False)` gives the old key, for rules/mill_rekey.py. `rules/supplier.py`: `_above_range` of a quote is quote_totals' (Push or Ask break-up above the range, older quotes and blends on rates not confirmed in no sum); a purchase's is as before.
+`rules/mills.py`: a vendor number is SAP's shape only (VENDOR_NO: five digits or more, then two spaces or more, or a tab), split off once by `split_vendor`, the one function freight.split_supplier, plain_name and mill_key share: "786 Textiles" and "999 Textiles" stay two mills, "555 Mills Ltd" keeps its number, and "1290201    786 TEXTILES" is "786 textile" on the purchase side and on a quote alike (it was stripped twice on the purchase side). `_mill_base(name, strip=False)` gives the old key, for rules/mill_rekey.py. `rules/supplier.py`: `_above_range` of a quote is quote_totals' (Push or Ask break-up above the range, older quotes and blends on rates not confirmed in no sum); a purchase's is as before.
 Checked: check_server part p1 (the names above), BE-NegoDesk's parts.
 
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
@@ -103,7 +107,7 @@ netted); the mill's sheets' sums that are off; where each tracked negotiation st
   checked by `check_server.py` and through the API by the build session, not by a third reviewer.
 
 Left as they are: a tracker kept on a purchase-order fabric shows as "won" while the Bought table still shows the
-price paid; misspelt or abbreviated mill names stay apart ("Jain Cord Industires", "Reliance Inds"); the list's
+price paid; misspelt or abbreviated mill names stay apart ("MU Cord Industires", "MU Reliant Inds"); the list's
 verdict for a fabric is on its row price, the supplier page's on the tracker's price; the first load of a
 supplier page waits about 20 seconds for the purchase-order verdicts after a server start.
 

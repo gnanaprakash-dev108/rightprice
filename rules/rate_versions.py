@@ -86,7 +86,29 @@ def _int_or_400(v, what):
     return x
 
 
-def brought_up_to_date(data):
+def newest_terms(st, below=None):
+    """(the Mill_Sheet_Terms table, "version N") of the newest rate version that holds one with rows, or (None, None).
+    Each version's workbook is read once, newest first, only this sheet."""
+    import pandas as pd
+    import mill_sheet
+    try:
+        ids = st._read(lambda c: c.all("SELECT id FROM rate_version ORDER BY id DESC"))
+    except Exception:           # no database of versions (a files store): nothing to carry
+        return None, None
+    for (i,) in ids:
+        if below is not None and int(i) == int(below):
+            continue
+        wb = st._read(lambda c: c.one("SELECT workbook FROM rate_version WHERE id = %s", (i,)))
+        try:
+            t = pd.read_excel(io.BytesIO(bytes(wb[0])), sheet_name=mill_sheet.TERMS_SHEET)
+        except ValueError:          # no such sheet in that version
+            continue
+        if not t.empty:
+            return t, f"version {int(i)}"
+    return None, None
+
+
+def brought_up_to_date(data, terms_from=None):
     """The workbook of a version as the rates in use would read it: an older version brought up to date (the tables, yarns
     and terms a newer code adds, masters.up_to_date), saving nothing. (bytes to keep, the changes made). Unchanged, the
     version's own bytes; changed, the workbook written again, so that reading it changes nothing more (masters.load would
@@ -96,7 +118,7 @@ def brought_up_to_date(data):
     import masters
     try:
         m = pd.read_excel(io.BytesIO(data), sheet_name=None)
-        log = masters.up_to_date(m)[0]
+        log = masters.up_to_date(m, terms_from)[0]
         masters.cost(dict(masters.EXAMPLE_ROW), m)
         out = masters.workbook(m) if log else data
         if log and masters.up_to_date(pd.read_excel(io.BytesIO(out), sheet_name=None))[0]:
@@ -122,7 +144,7 @@ def restore(payload: dict, who: str = ""):
     old = st._read(lambda c: c.one("SELECT id, created_at, created_by, reason, workbook, sha256 FROM rate_version WHERE id = %s", (vid,)))
     if old is None:
         raise common.Refused(404, f"There is no version {vid} of the rates")
-    data, log = brought_up_to_date(bytes(old[4]))
+    data, log = brought_up_to_date(bytes(old[4]), lambda: newest_terms(st, below=vid))
     from foundation import audit
     with st.tx(write="rates") as c:
         cur = c.one("SELECT id, created_at, created_by, reason, sha256 FROM rate_version ORDER BY id DESC LIMIT 1")

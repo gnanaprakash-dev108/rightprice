@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/pages/rightcost-filters.js`: the placeholder example names no mill.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 Cards and compact rows show the basis (Should-cost + freight / Should+fr); an older quote says "Older quote, replaced by Rs X on <date>"; Firm beside a placeholder says "Firm · 1 placeholder rate, does not change the advice". New column Should-cost + freight Rs/m and the filter "In the totals".
@@ -90,7 +94,7 @@ were (the new CSS is appended at the end of the file and reaches only Right cost
   - A price below the range says "below range (fair from Rs a): check the spec or the should-cost", whatever the verdict
     (e.g. an "Ask break-up" paid 20.8% under should-cost); the verdict itself is unchanged.
   - **The supplier page's rupees above the range are now summed unrounded and rounded once**, as the supplier list and
-    the Suppliers tab do (Arvind: Rs 52,10,920 on both, was 52,10,915 on the page; a sum of per-row roundings). No row's
+    the Suppliers tab do (MU Arc: Rs 45,67,896 on both, was 45,67,891 on the page; a sum of per-row roundings). No row's
     figure, verdict or range changed.
   - The search also looks in the Fab group ("Fab-1784"). "Save this search" is not offered over no results. The
     selection bar shows the Gap Rs total on a phone (and metres from 420 px). A card's supplier, Fab group and chart
@@ -115,7 +119,7 @@ in `docs/QUESTIONS_FOR_GP.md`. Two cold reviews; the second's findings were fixe
 in the browser by the build session, not by a third reviewer.
 
 Known and left: Cost a fabric calls a purchase-order price a "quote" when one is opened from Right
-cost; supplier names are cut short in the purchase-order data itself ("Rajapalayam Mills Limite").
+cost; supplier names are cut short in the purchase-order data itself ("MU Ridgeway Mills Limite").
 
 ## Also in other notes and the history
 
