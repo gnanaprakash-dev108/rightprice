@@ -372,6 +372,7 @@ import foundation.parts; foundation.parts.include(app, "rules.home_money")  # no
 import foundation.parts; foundation.parts.include(app, "rules.negotiate_routes")  # noqa: E402,E702  part F2.5: walk-away, meeting sheet, quote history, club orders
 import foundation.parts; foundation.parts.include(app, "rules.fabric_detail")  # noqa: E402,E702  part P2: cost lines, quotes side by side, cost groups
 import foundation.parts; foundation.parts.include(app, "rules.rate_versions")  # noqa: E402,E702  part P2: the rates' versions, go back to one
+import foundation.parts; foundation.parts.include(app, "rules.table_tool")  # noqa: E402,E702  part F3: the big lists' downloads as shown
 
 
 @app.exception_handler(store.StoreUnavailable)
@@ -424,8 +425,9 @@ async def _refused(_request, e):
 
 
 def _file(d):
-    """A download from the rules, as the browser receives it."""
-    return Response(d.data, media_type=d.media_type, headers={"Content-Disposition": f'attachment; filename="{d.filename}"'})
+    """A download from the rules, as the browser receives it (part F3: one written to a file is sent from the file)."""
+    from rules import table_tool
+    return table_tool.respond(d)
 
 
 def _plain(o):
@@ -614,8 +616,10 @@ def app_settings_change(payload: dict = Body(...), request: Request = None):
 
 # ------------------------------------------------------------------ supplier page, quote alerts, drafts
 @app.get("/api/suppliers")
-def suppliers():
-    return supplier_rules.suppliers()
+def suppliers(request: Request):
+    # part F3: with the table tool's q, sort, dir, offset, limit (and against) a page of the list; without, every mill as before
+    from rules import table_tool
+    return table_tool.suppliers_view(dict(request.query_params))
 
 
 @app.get("/api/supplier")
@@ -956,8 +960,10 @@ def purchase_history(code: str, frm: str = Query(None, alias="from"), to: str = 
 
 
 @app.get("/api/groups")
-def groups_list():
-    return fab_groups.listing()
+def groups_list(request: Request):
+    # part F3: with the table tool's q, sort, dir, offset, limit (and recent) a page of the list; without, every group as before
+    from rules import table_tool
+    return table_tool.groups_view(dict(request.query_params))
 
 
 @app.get("/api/groups/similar")
@@ -1075,8 +1081,9 @@ def fab_library_status():
 
 
 @app.get("/api/fab-library/search")
-def fab_library_search(q: str = "", limit: int = 50):
-    return fab_library.search(q, limit)
+def fab_library_search(q: str = "", limit: int = 50, offset: int = 0, sort: str = "", dir: str = "desc", bought: str = ""):
+    # part F3: a page of the codes (offset, limit), sorted (bought first, or by code), filtered (bought or not), with total
+    return fab_library.search(q, limit, offset=offset, sort=sort, dir=dir, bought=bought or None)
 
 
 @app.get("/api/fab-library/code/{code}")

@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+RP.grid: one input of the reader's (a wheel, a swipe, a key) asks for one page at most: a page needs an input made after the one that asked for the last (on a phone a single scroll ran on and asked for every page); a wheel, swipe or key towards the end with the end already in view asks too. A further page that fails keeps the rows shown and says so where the next page goes, with Try again for that page only. Checked: check_browser section f3 (one scroll: [2 requests, 200 rows] on a computer and an iPhone 13; the third page failing once, then Try again).
+
+## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+RP.grid: only the reader's own scroll (a wheel, a touch, a key or a pointer just before it) can ask for the next page, never a scroll the page makes (a redraw putting the scroll back), each at most one page; once a page has come the end is looked at again (still in view after their scroll: the next). A page added under the rows counts as drawn, so the page drawing itself around the table no longer draws it again. `g.refresh()` asks for the rows shown in one request (up to 500). Checked: check_browser section f3 (the first row's element survives the next page; a scroll made by the page asks nothing).
+
+## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+RP.grid: the next page comes only when the reader scrolls to the end of the rows (the last row watched inside the table's own scroll box on a computer, the page on a phone) and only after a scroll of theirs since the last page; before, the end was watched in the page while the table scrolled in its own box, so every page was asked for by itself. A further page is added under the rows shown (nothing redrawn, the scroll kept); a page drawn again around the table keeps the table's scroll; `g.refresh()` asks again in place. The kept filters are texts only (a damaged value cannot be sent); when the server refuses the list with a search or a filter on, "Clear filters" is offered. Checked: check_browser section f3 (a page left alone asks once; a scroll to the end asks once more).
+
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. New `web/pages/grid.js` and `web/pages/grid.css`: `RP.grid(opts)`, the one table tool. A heading sorts (aria-sort), done by the list's source (the server, for the big lists); the page's search and its filters sit in the table's toolbar; Columns… shows, hides and orders the columns (the pinned first column stays first; arrows as well as dragging; Reset to default); Export gives CSV or Excel AS SHOWN from the page's own download address (every row the search and filters keep, sorted as shown, the columns shown in their order); a phone shows cards, with sort, filters, Rows (cards or table), Columns and Export in a Sort and filter sheet; the rows come a page at a time (offset and limit; Show the next 100, and on by themselves near the end). The view is kept in this browser under `rp-grid:<page>:v1` (columns, order, sort, filters, a phone's cards or table); a damaged or older value is dropped silently for the page's default. A source is `{ load(query) }`: `RP.grid.server(url, ...)` for the big lists; a list held in the browser plugs its own load in, nothing else changes (for the later part on the small lists). Shared pieces: `RP.grid.saved`, `RP.grid.picker`, `RP.grid.exportButton`, `RP.grid.save`. Checked: check_browser section f3; check_server suite (`front_end_calls`).
+
 ## Part P2, the review of 3394deb (4 Dec 2026, PR 62, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 `bandBar` says "band still being worked out" when a mill's band waits for its rows' ranges; its tooltip says the band is weighted as the gap is. Checked: check_browser section p2.

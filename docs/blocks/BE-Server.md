@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the third cold review and the runs of 9acddcd (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+The downloads' folder is made for this user only (0700) and used only when it is a real folder of this user's (not a link), else a private folder of the process's own; each file is written through the descriptor mkstemp gives, never opened again by name. Checked: check_server part f3.
+
+## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+Downloads are streamed from their file and the file removed as the sending ends (no Range honoured: a bad Range header can no longer leave a file behind); they are written in their own folder (`rightprice-downloads` in the temp folder) and any left over an hour (a send that never finished) is removed by the next download. The formula guard's minus: left as it is only for a plain number, or a number and % then words with no operator (+ - * / ^ & = @ ( | ! tab CR); "-1 -2", "-1 *A1", "-5 / 2" get the '. Checked: check_server part f3.
+
+## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+`rules/table_tool.py`: downloads are written to a file row by row and sent from it (`FileDownload`, `respond`; server.py `_file` too), never held whole in memory; an Excel workbook is closed even when refused midway. The formula guard: = + @, a tab or a carriage return always get a ' in a CSV; a minus only when what follows is not a figure, or the text holds something a formula needs ("-3.2% against ..." stays as it is; "-2+3" does not). `POST /api/costs/download` takes at most 24 MB (BodyLimit, 413 in words before it is read). `GET /api/groups?code=` finds one group exactly. Checked: check_server part f3.
+
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. New part `rules/table_tool.py` (a part's Router, one `foundation.parts.include` line in server.py): what the big lists share on the server: the query (q, sort, dir, offset, limit; a bad sort or order is a 400 in words), natural sorting with blanks last, the window, the columns chosen (`cols`, an unknown one a 400), and the file as shown, CSV (UTF-8 with its mark) or Excel, written with the formula guard (a cell starting with = + - @, a tab or a carriage return is written as text: a `'` before it in a CSV; Excel's own text cells, formulas off) and a cap (200,000 rows; Purchase lines up to an Excel sheet's own 1,048,575; over it a 413 in words). Its routes, each with its page's permission, added to the page's reads (`install`): `GET /api/suppliers/download` (page:rightcost), `GET /api/groups/download` (page:groups), `GET /api/fab-library/download` (page:fab_library); they write nothing. `GET /api/suppliers` and `GET /api/groups` answer as before when not asked for a page, else a page with `total`; `GET /api/fab-library/search` takes offset, sort, dir and bought. Checked: check_server part f3 (checks/f3_checks.py), suite (front_end_calls, every GET), access.
+
 No section of the old PROGRESS.md was about this block alone, and none names its files; see [docs/HISTORY.md](../HISTORY.md).
 
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)

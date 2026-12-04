@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. `POST /api/costs/download` takes `{shown: {fmt, heads, rows}}`: the list as the page shows it, written as CSV or Excel by `rules/table_tool.py shown_file` (plain values only, the formula guard, a cap). Without `shown`, as before. Same permission (page:rightcost). Checked: check_server part f3.
+
 ## Part F2.5, one rule for repeats and for which quotes count (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 The coordinator, before merging PR 63: the negotiation pack decided a repeat without the mill, so it dropped mill B's quote

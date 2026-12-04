@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-A, the cold review of 3239262 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+`find_in_fab_library` as before part F3: nothing searched finds nothing, at most 200 codes. Checked: check_server assistant.
+
+## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. `mcp_server.py` NOT_MIRRORED: the three new downloads (`GET /api/suppliers/download`, `GET /api/groups/download`, `GET /api/fab-library/download`), each a file of what a list already gives (list_suppliers, GET /api/groups, find_in_fab_library). Checked: check_server assistant.
+
 ## Part F2.5, seven tools (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-f25)
 
 `walkaway_prices`, `meeting_sheet_mills`, `meeting_sheet`, `meeting_agreed_prices` (writes, as the meeting sheet's Save),
