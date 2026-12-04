@@ -71,7 +71,9 @@ the smoke test; section 1 then opens only those blocks' pages. Not set: every se
 One shard only: RIGHTPRICE_CHECK_SHARD=2/3 python check_browser.py runs the second of three shares of the sections above
 (smoke, 1, 1b, 1c, 2's parts, package C's phones and offline, package D, package E, 3, blocks), shared out by the time each
 takes (SECTIONS below); the shards of one n together run every section once. Each shard starts the app and loads the purchase file and the Fab library
-first, and prints ALL OK or SOMETHING FAILED of its own. Not set: every section, as before. GitHub runs three shards.
+first, and prints ALL OK or SOMETHING FAILED of its own. Not set: every section, as before. GitHub's full run uses six
+shards, dealt by the fixed table SHARDS below (RIGHTPRICE_CHECK_SHARD=i/6); any other n is dealt by time (a run of a few
+blocks uses up to three).
 """
 import io
 import json
@@ -1752,6 +1754,22 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
 DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b")
+# GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
+# time, so that the order dependencies stay as they were proved: "2-supplier" waits for the quote alert "2-calc" raises
+# (it was "2-bulk"), so both are in one shard, "2-calc" first; "2-packageb" finds no unsure rupees after "1", "2-calc" and
+# "2-prices", so it runs first in its shard; "phones" has only ever run after "1". Each shard is cut from the three shards
+# that ran green on main (0d69aad and eb15d44), keeping their order, so no section has a section before it that it did not
+# have then; only the sections dealt last (which have run in every shard) and section 3 (which runs on its own when only
+# BE-Access changes) moved. Seconds measured on GitHub, 4 Dec 2026 (runs 47303130215, 47314415181), plus about 20 s of
+# setup and about 70 s of the job's own start each: 351 | 327 | 306 | 293 | 309 | 249 s of sections.
+# A new section goes in SECTIONS, CHECK_TAGS and one of these (the shortest, unless it leans on another section);
+# tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
+SHARDS = (("3",),
+          ("1", "phones"),
+          ("2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "f3b"),
+          ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
+          ("package_e", "blocks", "f25", "p2"),
+          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1829,8 +1847,9 @@ def page_block(addr):
 
 def shard_sections(spec=None):
     """The sections this run runs. RIGHTPRICE_CHECK_SHARD="i/n" (GitHub's checks run n of them side by side) gives shard i
-    of n its share: each section to the shard with the least time so far, the longest first, so the n shards take about
-    the same time and together run every section exactly once. Not set: every section (a full run, as before)."""
+    of n its share: n = 6 (GitHub's full run) the fixed table SHARDS; any other n each section to the shard with the least
+    time so far, the longest first, so the n shards take about the same time. Either way the n shards together run every
+    section exactly once. Not set: every section (a full run, as before)."""
     spec = (os.environ.get("RIGHTPRICE_CHECK_SHARD", "") if spec is None else spec).strip()
     chosen = [x for x in SECTIONS if TAGS.wanted(x)]          # RIGHTPRICE_CHECK_BLOCKS: the sections tagged with a block chosen
     if not spec:
@@ -1839,6 +1858,11 @@ def shard_sections(spec=None):
     if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
         raise SystemExit(f"RIGHTPRICE_CHECK_SHARD must be i/n with 1 <= i <= n, not {spec!r}")
     i, n = int(m.group(1)), int(m.group(2))
+    if n == len(SHARDS):
+        wrong = shards_problems()
+        if wrong:
+            raise SystemExit("check_browser.py's SHARDS: " + "; ".join(wrong))
+        return [s for s in chosen if s in SHARDS[i - 1]]           # in the order of a full run
     load = [0.0] * n
     mine = set()
     for name in sorted(chosen, key=lambda s: (s in DEALT_LAST, -SECTIONS[s], list(SECTIONS).index(s))):
@@ -1847,6 +1871,15 @@ def shard_sections(spec=None):
         if to == i - 1:
             mine.add(name)
     return [s for s in chosen if s in mine]        # in the order of a full run
+
+
+def shards_problems(shards=SHARDS, sections=SECTIONS):
+    """What is wrong with the six shards' table: a section in none of them, in two, or not a section at all."""
+    seen = [x for sh in shards for x in sh]
+    out = [f"{x} is in {seen.count(x)} shards" for x in sorted(set(seen)) if seen.count(x) > 1]
+    out += [f"{x} is in no shard" for x in sections if x not in seen]
+    out += [f"{x} is not a section of SECTIONS" for x in sorted(set(seen) - set(sections))]
+    return out
 
 
 def main():

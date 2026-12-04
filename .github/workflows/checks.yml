@@ -10,7 +10,9 @@
 # before: a DB- block, CHECKS, DEPLOY (requirements.txt is in it), DATA, TOOLS, the map itself, a file in no block, more
 # than six blocks, the label "full-checks" on the pull request, every push to main, the nightly run and a run by hand.
 # A full run: the server in three jobs side by side (the suite, the AI assistant, and users and roles with the move and
-# the data layer; the engine, the map and the front end's scripts with the suite) and the browser checks in three shards.
+# the data layer; the engine, the map and the front end's scripts with the suite) and the browser checks in six shards
+# (GP, 4 Dec 2026: six instead of three; check_browser.py's SHARDS, a fixed table that runs every section exactly once,
+# which tools/blocks_check.py proves; a run of a few blocks uses up to three shards, dealt by time).
 # The last job, "checks", passes only if every job that ran passed: it is the check that gates a merge. A failed nightly
 # run fails like any other: it shows red under Actions > Checks (filter: event "schedule"), and GitHub e-mails it.
 name: Checks
@@ -117,7 +119,7 @@ jobs:
     strategy:
       fail-fast: false                  # each shard reports all its own failures
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}      # 1/6 .. 6/6 on a full run (tools/blocks_check.py --plan)
     services:
       postgres:                         # the app under test keeps its data in a throwaway PostgreSQL 16, as on Azure
         image: postgres:16
