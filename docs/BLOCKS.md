@@ -508,7 +508,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, assistant; check_browser: 2-prices, p2
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, assistant, layer; check_browser: 2-prices, p2
 
 ### BE-RightCost
 
@@ -734,7 +734,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server forecast_checks ("Yarn forecast:"), package_b_checks (before any training); check_browser 2 ("Yarn forecast:", "Budget:").
 
-**Check tags:** check_server: package_b_before, forecast, assistant; check_browser: 2-forecast, f3b
+**Check tags:** check_server: package_b_before, forecast, assistant, layer; check_browser: 2-forecast, f3b
 
 ### BE-Access
 
@@ -809,7 +809,7 @@ assistant's tools for them. Kept apart from the business rules; `server.py` call
 
 **Checks:** check_server foundation part ("F0:"), checks/foundation_checks.py; check_browser admin.
 
-**Check tags:** check_server: foundation; check_browser: admin
+**Check tags:** check_server: foundation, layer; check_browser: admin
 
 ---
 
@@ -1019,6 +1019,7 @@ and with no `DATABASE_URL` reads and writes only `data/Rate_Master.xlsx`). The a
 
 **Files:**
 - `tools/build_masters.py` (never with `--force`)
+- `tools/make_up_masters.py` (writes the made-up `data/Rate_Master.xlsx` and `inputs/Yarn_Inteliigence_Master.xlsx` the same every time; `--check` says whether the files are what it writes)
 - `tools/refresh_groups.py` (needs GP's PLM master data, not in the repository)
 
 **Depends on:** BE-Rates, BE-Engine, BE-Purchases (`pilot`), BE-FabGroups (`grouping`).
@@ -1107,8 +1108,8 @@ git history.)
 copies and the upload template were deleted (they stay in git history). `docs/INPUT_FILES.md` says what each is.
 
 **Files:**
-- `data/Rate_Master.xlsx` (the seed rate master: a database's first rate version, and the offline scripts' rate master)
-- `inputs/Yarn_Inteliigence_Master.xlsx` (the market yarn history offered as dated yarn rates; `tools/build_masters.py`)
+- `data/Rate_Master.xlsx` (MADE UP since 4 Dec 2026, `tools/make_up_masters.py`: an empty database's first rate version, and the offline scripts' rate master; never written over a database that has a rate version)
+- `inputs/Yarn_Inteliigence_Master.xlsx` (MADE UP since 4 Dec 2026, `tools/make_up_masters.py`: the market yarn history's shape for the checks; refused as real data, the real file goes in the data folder's `inputs/`)
 - `inputs/public_sources/` (saved copies of the public price sources, read when a server cannot reach them: World Bank, WPI, Textile Commissioner, CAI)
 
 **Check tags:** a change here runs every check

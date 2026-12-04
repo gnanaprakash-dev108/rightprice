@@ -159,6 +159,21 @@ def _nearest(c, options):
     return min(options, key=lambda o: (abs(o - c), o)) if c is not None and options else None
 
 
+
+_SEMI = re.compile(r"^mkt\.cotton_yarn_cotton_\d+_s_semi_combed_([a-z0-9_]+)$")
+
+
+def _semi_combed_spinner(meta):
+    """The spinner whose semi-combed cotton series in the market file a cotton yarn rests on: the one with the most counts,
+    the first by name on a tie (no spinner is named in the code: GP, 4 Dec 2026, "Repo clean-up"). None without such series."""
+    counts = {}
+    for s, m in meta.items():
+        hit = _SEMI.match(s)
+        if hit:
+            counts.setdefault(hit.group(1), set()).add(_count(m.get("count")))
+    return min(counts, key=lambda k: (-len(counts[k]), k)) if counts else None
+
+
 def candidates(key, blend, count, fibre, scope, site, meta):
     """The series a yarn may take its movement from, closest first: [(series, why it is close)]."""
     if scope == 3:
@@ -174,10 +189,12 @@ def candidates(key, blend, count, fibre, scope, site, meta):
             n = _nearest(c, have)
             if n:
                 out.append((f"txc.cone.{centre}.{n}s", f"cone combed cotton yarn {n}s, {centre.title()}, the nearest count to {count}"))
-        kpr = sorted({_count(m.get("count")) for s, m in meta.items() if s.startswith("mkt.cotton_yarn_cotton_") and "_kpr" in s})
-        n = _nearest(c, [k for k in kpr if k])
+        spinner = _semi_combed_spinner(meta)
+        counts = sorted({_count(m.get("count")) for s, m in meta.items() if s.startswith("mkt.cotton_yarn_cotton_") and s.endswith("_semi_combed_" + spinner)}) if spinner else []
+        n = _nearest(c, [k for k in counts if k])
         if n and c and c <= 50:
-            out.append((f"mkt.cotton_yarn_cotton_{n}_s_semi_combed_kpr", f"KPR semi-combed {n}s (market file), the nearest count to {count}"))
+            out.append((f"mkt.cotton_yarn_cotton_{n}_s_semi_combed_{spinner}",
+                        f"{spinner.replace('_', ' ').upper()} semi-combed {n}s (market file), the nearest count to {count}"))
         out.append(("wpi.cotton_yarn", "the wholesale price index of cotton yarn (every count)"))
     elif "poly" in b and "cotton" in b:
         out += [("wpi.pc_yarn", "the wholesale price index of polyester cotton blended yarn"),

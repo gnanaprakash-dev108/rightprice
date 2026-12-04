@@ -441,12 +441,12 @@ def additions(c, check):
     r1, r2, r3, r4 = (by.get(x, {}) for x in ("MUAR001", "MUAR002", "MUAR003", "MUAR004"))
     check(f"{k} the mill's sheet is read as it comes (its 41 columns); its prices are ex-mill, so the lane's freight is added whatever was ticked",
           ck.get("kind") == "mill sheet" and ck["terms"]["freight_included"] is False and "ex-mill" in (ck["terms"].get("freight_why") or "")
-          and len(mill_sheet.COLUMNS) == 41 and list(pd.read_excel(io.BytesIO(data)).columns) == mill_sheet.COLUMNS, str(ck.get("terms")))
-    check(f"{k} the mill's rate card is worked back from its own rows (base at the standard EPI x PPI, Rs 0.60 an extra end, Rs 0.90 an extra pick)",
-          card.get("per_end") == 0.6 and card.get("per_pick") == 0.9 and card.get("std_epi") == 120 and card.get("std_ppi") == 84 and card.get("base") == 150
-          and "Rs 0.60 an extra end" in ck["rate_card"]["words"] and ck["rate_card"]["rows_off"] == 1, str(ck.get("rate_card")))
+          and len(mill_sheet.COLUMNS) == 41 and list(pd.read_excel(io.BytesIO(data)).columns) == made_up.mill_sheet_columns(), str(ck.get("terms")))
+    check(f"{k} the mill's rate card is worked back from its own rows (base at the standard EPI x PPI, Rs 0.70 an extra end, Rs 1.05 an extra pick)",
+          card.get("per_end") == 0.7 and card.get("per_pick") == 1.05 and card.get("std_epi") == 120 and card.get("std_ppi") == 84 and card.get("base") == 150
+          and "Rs 0.70 an extra end" in ck["rate_card"]["words"] and ck["rate_card"]["rows_off"] == 1, str(ck.get("rate_card")))
     check(f"{k} a row whose sums do not add up is flagged, and one whose EPI upcharge uses another rate an end says so (vs the sheet's other rows)",
-          any("sums do not add up" in m_ for m_ in r3.get("messages", [])) and any("Rs 0.50 an end vs Rs 0.60 on the other rows of this sheet" in m_ for m_ in r3.get("messages", []))
+          any("sums do not add up" in m_ for m_ in r3.get("messages", [])) and any("Rs 0.50 an end vs Rs 0.70 on the other rows of this sheet" in m_ for m_ in r3.get("messages", []))
           and not any("sums do not add up" in m_ for m_ in r1.get("messages", [])), str(r3.get("messages")))
     check(f"{k} a warp no count reads is kept, not costed: \"construction unclear\"; a mixed warp \"40+2/80 (98/2)\" is costed on its main yarn, said",
           r4.get("status") == "not costed" and any("construction unclear" in m_ for m_ in r4.get("messages", []))
@@ -460,7 +460,7 @@ def additions(c, check):
         cards = dc.cards(cur, mills.mill_key(made_up.MILL_SHEET_MILL))
     check(f"{k} keeping it keeps the mill's rate card in the database (one per upload), for its next sheets",
           up.get("added") == 5 and (up.get("rate_card") or {}).get("mill") == made_up.MILL_SHEET_MILL and len(cards) >= 1
-          and cards[-1]["per_end"] == 0.6 and cards[-1]["upload_id"] == uid, str(up)[:300])
+          and cards[-1]["per_end"] == 0.7 and cards[-1]["upload_id"] == uid, str(up)[:300])
     d = _ready_costs(c, until=lambda d_: any(r.get("upload_id") == uid for r in d_["rows"]))
     mine = {r["code"]: r for r in d["rows"] if r["source"] == "Fabric list" and r.get("upload_id") == uid}
     a1, a4 = mine.get("MUAR001") or {}, mine.get("MUAR004") or {}
@@ -491,9 +491,9 @@ def additions(c, check):
     later = [made_up._ms_row(r["Fab Code"], str(r["Warp"]), r["EPI"], r["PPI"], r["Std EPI"], r["Std PPI"], r["Base Price"], per_end=0.5) for r in later]
     ck2 = c.post("/api/calculator/check", files={"file": ("mu_mill_sheet_2.xlsx", made_up.mill_sheet_xlsx(later))}).json()
     msgs2 = [m_ for r in ck2.get("rows", []) for m_ in r["messages"]]
-    check(f"{k} a later sheet is set against the mill's earlier ones: \"this row's EPI upcharge uses Rs 0.50 an end vs Rs 0.60 on earlier sheets\"",
-          any("this row's EPI upcharge uses Rs 0.50 an end vs Rs 0.60 on earlier sheets" in m_ for m_ in msgs2)
-          and (ck2.get("rate_card") or {}).get("earlier", {}).get("per_end") == 0.6, str(msgs2)[:400])
+    check(f"{k} a later sheet is set against the mill's earlier ones: \"this row's EPI upcharge uses Rs 0.50 an end vs Rs 0.70 on earlier sheets\"",
+          any("this row's EPI upcharge uses Rs 0.50 an end vs Rs 0.70 on earlier sheets" in m_ for m_ in msgs2)
+          and (ck2.get("rate_card") or {}).get("earlier", {}).get("per_end") == 0.7, str(msgs2)[:400])
     # the price basis: an admin's setting; C2FO moves every gap, and the page says so
     off = c.post("/api/calculator/settings", json={"values": {"calc_price_basis": "c2fo"}}, headers=gp_h)
     os.environ["RIGHTPRICE_ADMINS"] = "gp@example.com"

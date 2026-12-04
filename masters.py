@@ -43,12 +43,14 @@ def load():
     s = store.get()
     data = s.read_rates()
     if data is None:
-        # first start: begin from the rate master that came with the code
+        # first start, a database with no rate master at all: begin from the rate master that came with the code (made up:
+        # tools/make_up_masters.py). A database that holds any rate version never takes it (store.begin_rates), so a deploy
+        # never adds to, changes or replaces a server's rates (GP, 4 Dec 2026, "Repo clean-up").
         if not os.path.exists(SHIPPED_MASTER):
             _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
-            data = f.read()
-        s.write_rates(data, reason="Begun from the rate master that came with the code")
+            s.begin_rates(f.read(), reason="Begun from the rate master that came with the code")
+        data = s.read_rates()
     m = pd.read_excel(io.BytesIO(data), sheet_name=None)
     return _add_missing_tables(m)
 

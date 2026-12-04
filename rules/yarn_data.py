@@ -239,6 +239,10 @@ def _read_local(source):
         import os
         if not os.path.exists(dated.MARKET_FILE):
             raise ValueError("The market file in hand is not on this server")
+        import paths
+        refused = paths.made_up_refusal(dated.MARKET_FILE)      # the made-up copy the code carries is never kept as data
+        if refused:
+            raise ValueError(refused)
         pts, meta = ys.read_market_file(dated.MARKET_FILE, dated._market_month)
         return pts, meta, {"how": "the server's own data", "files": [{"file": os.path.basename(dated.MARKET_FILE)}]}
     pts, meta = ys.read_rate_master_cotton(common.get_masters()["Cotton_Prices"])
@@ -276,6 +280,12 @@ def start_fetch(payload: dict, who: str = ""):
         raise common.Refused(400, "Read from the web or from the saved copy")
     if how == "saved copy" and not ys.SAVED.get(source):
         raise common.Refused(400, "No copy of this source was saved with the code")
+    if source == "market_file":
+        import paths
+        from rules import dated
+        refused = paths.made_up_refusal(dated.MARKET_FILE)      # the made-up copy the code carries is never kept as data
+        if refused:
+            raise common.Refused(409, refused)
     busy = [f for f in data_yarn.fetches(10) if f["source"] == source and f["status"] == "reading" and not _stale(f)]
     if busy:
         return {"fetch_id": busy[0]["id"], "already": True}

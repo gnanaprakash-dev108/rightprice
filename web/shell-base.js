@@ -8,7 +8,7 @@
 const BAND_COLOR = { "Fair": "#2E9E5B", "Below": "#3D8BFD", "Ask break-up": "#F5C542", "Ask break-up, above range": "#EF7D32", "Push": "#E5484D", "Not costed": "#B9BEC7", "No price": "#B9BEC7", "Check quote": "#B98900", "Working it out": "#DADADA", "Not reliable (data conflict)": "#B98900" };
 const ROUTE_COLOR = { "Yarn Dyed": "#3F6E9E", "Piece Dyed": "#25744F", "Printed": "#A35A17", "RFD / Bleached": "#5F6B65" };          // white tag text on each at 4.5:1 or more
 const STATUS = ["Not started", "To negotiate", "In negotiation", "Agreed", "Dropped"];
-// SAP's "Name of Supplier" stops at 24 characters ("Rajapalayam Mills Limite"): the cut word is put whole where it can only be
+// SAP's "Name of Supplier" stops at 24 characters ("MU Ridgeway Mills Limite"): the cut word is put whole where it can only be
 // one word (Limited, Private, Industries, Enterprises), for the eye only; the name as written stays the mill's spelling and key
 const MILL_ENDS = [[/\bLimit?e?$|\bLimi$/, "Limited"], [/\bPrivat?e?$|\bPriva$/, "Private"], [/\bPvt\.? ?Lt?d?\.?$/, "Pvt. Ltd."], [/\bIndustri?e?s?$/, "Industries"], [/\bEnterpr(i|is|ise|ises)?$/, "Enterprises"]];
 const millName = n => { let s = String(n ?? ""); if (s.length < 22) return s; for (const [re, w] of MILL_ENDS) if (re.test(s)) return s.replace(re, w); return s; };

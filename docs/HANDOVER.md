@@ -24,7 +24,7 @@ Merged PRs 57 to 63 on 3-4 Dec 2026: F0, pins, Blends, Home money, F2, P2, F2.5.
 holds unmerged work. Live is checked: deep health OK, 23 migrations, 128 tools, no new errors.
 
 Sign-in on 4 Dec (PROGRESS.md, "Sign-in"): permissions are on and GP can sign in. GP was choosing between guest
-invites (setup A, so colleagues can use their Aditya Birla work e-mails) and any-Microsoft-account (setup B, where those
+invites (setup A, so colleagues can use their GP's company work e-mails) and any-Microsoft-account (setup B, where those
 work e-mails need their IT's admin consent). Ask GP which is in place before advising on sign-in.
 
 ## Next work, in GP's order (ask him to confirm)
@@ -35,7 +35,12 @@ work e-mails need their IT's admin consent). Ask GP which is in place before adv
      sheets.
    - Then a whole-app cold review on desktop and phone (the `elephant-goldfish` skill, rule 7).
 2. **Repository clean-up, then the history rewrite.** See PROGRESS.md, open decision 5. Do it last, after F3 merges, and
-   show GP the file list first.
+   show GP the file list first. The tree is clean on branch claude/bold-goldberg-0v4g5t (4 Dec 2026): made-up names and
+   made-up data files (`tools/make_up_masters.py`). Before that branch is deployed, copy GP's real market file to
+   `/home/rightprice-data/inputs/Yarn_Inteliigence_Master.xlsx` (the code's copy is made up and refused as data). The one
+   spinner the dated rates surely match is now the made-up "mu linen co" (`rules/dated.py` SURE): with the real file the
+   market load matches nothing until that match becomes data (a setting), never a real name in the code. The live rates are safe: the code's rate master
+   is written only into a database with no rate version (`store.begin_rates`).
 3. **Small follow-ups:**
    - The purchase-year upload reader needs its own zip guard, ratio only (a year's file can open up past 60 MB).
    - The rate master is still brought up to date, and a version saved, on the first read after a code upgrade

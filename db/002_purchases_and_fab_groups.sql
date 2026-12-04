@@ -27,12 +27,12 @@
 -- the mills: one record each, however the name is written (rules/mills.py, mill_key)
 CREATE TABLE mill (
     id        @ID@,
-    key       TEXT NOT NULL UNIQUE,         -- what mill_key() gives: 'arvind'
+    key       TEXT NOT NULL UNIQUE,         -- what mill_key() gives: 'mu arc'
     name      TEXT NOT NULL,                -- the spelling shown: the fullest one received, without the vendor number
     added_at  TEXT NOT NULL
 );
 CREATE TABLE mill_alias (
-    spelling  TEXT PRIMARY KEY,             -- every way the mill has been written, as received ('1200094    ARVIND LTD')
+    spelling  TEXT PRIMARY KEY,             -- every way the mill has been written, as received ('1290201    MU ARC LTD')
     mill_id   BIGINT NOT NULL REFERENCES mill(id),
     added_at  TEXT NOT NULL
 );

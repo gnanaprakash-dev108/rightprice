@@ -83,7 +83,8 @@ def fabrics():
                         round(base * dear), (route, weave)))
     special = [(_spec(PRINT_PD, "Piece Dyed", "Plain", "40", "40", 132, 84, pattern="Print"), 205),
                (_spec(PRINT_YD, "Yarn Dyed", "Plain", "40", "40", 132, 84, pattern="Yarn Dyed Checks With Print"), 215),
-               (_spec(CHAMBRAY, "Yarn Dyed", "Plain", "40", "40", 132, 84, pattern="Yarn Dyed Chambray"), 175),
+               # above its range (Push, the tool unsure): Rs 175 until the rate master was made up (repo clean-up, 4 Dec 2026)
+               (_spec(CHAMBRAY, "Yarn Dyed", "Plain", "40", "40", 132, 84, pattern="Yarn Dyed Chambray"), 195),
                (_spec(INCOMPLETE, "Yarn Dyed", "Plain", "40", "40", None, 84), 170),
                (_spec(BLEND, "Piece Dyed", "Plain", "40", "40", 132, 84, blend="65%Polyester 35%Viscose"), 150),
                (_spec(KNIT, "Piece Dyed", "Plain", "40", "40", 132, 84, group="Knit"), 120),
@@ -170,15 +171,19 @@ def po_xlsx(rows=None):
 
 
 # ------------------------------------------------------------------ part F2: a mill's own price sheet (GP, 3 Dec 2026)
-# The same 41 columns as the mill price sheet GP showed (mill_sheet.COLUMNS, the "Arvind" layout), every value invented.
+# The same 41 columns as the mill price sheet GP showed (mill_sheet.COLUMNS, heading 19 the mill's reference column), every
+# value invented. The mill, its reference column and its per-end and per-pick figures are the made-up rate master's
+# (Mill_Sheet_Terms, tools/make_up_masters.py): Rs 0.70 an end, Rs 1.05 a pick up to 90 picks, Rs 1.15 above.
 # Rows: a plain one (its status and comments filled in), a mixed warp "40+2/80 (98/2)", one whose sums do not add up and
 # whose EPI upcharge uses another rate an end, one whose warp cannot be read as a count, and one priced at a small lot.
-MILL_SHEET_MILL = "Arvind"          # the column "Arvind Ref" names the mill (mill_sheet.terms_for), as on GP's sheet
+MILL_SHEET_MILL = "MU Arc"          # the column MILL_SHEET_REF names the mill (mill_sheet.terms_for), as on GP's sheet
+MILL_SHEET_REF = "MU Arc Ref"
+PER_END, PER_PICK, PER_PICK_ABOVE_90 = 0.70, 1.05, 1.15
 
 
-def _ms_row(code, warp, epi, ppi, std_epi, std_ppi, base, per_end=0.6, per_pick=None, price=None, qty=3000, small=0.0, disc=0.0,
+def _ms_row(code, warp, epi, ppi, std_epi, std_ppi, base, per_end=PER_END, per_pick=None, price=None, qty=3000, small=0.0, disc=0.0,
             status="", quality="", comment="", weft="40", width=58):
-    per_pick = (1.0 if ppi > 90 else 0.9) if per_pick is None else per_pick       # the card: Rs 0.90 a pick up to 90 picks, Rs 1.00 above
+    per_pick = (PER_PICK_ABOVE_90 if ppi > 90 else PER_PICK) if per_pick is None else per_pick       # the card's rate for its picks
     d_e, d_p = epi - std_epi, ppi - std_ppi
     e_u, p_u = round(d_e * per_end, 2), round(d_p * per_pick, 2)
     built = round(base + e_u + p_u, 2)
@@ -187,7 +192,7 @@ def _ms_row(code, warp, epi, ppi, std_epi, std_ppi, base, per_end=0.6, per_pick=
     return {"Brand": "MU Shirts", "Fab Code": code, "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": warp, "Weft": weft,
             "EPI": epi, "PPI": ppi, "Variety": "YDS", "Weave": "2/1 RHT", "F.W.": width, "Finish": "Normal", "Sort": "S-" + code[-3:],
             "Shaft": 4, "Quality comment": quality or None, "Sales order No": "SO-" + code[-3:], "Order Issue Date": "2026-11-20",
-            "Status": status or None, "Arvind Ref": "MU/" + code[-3:], "Total order qnty": qty, "Del Date": "2027-01-15",
+            "Status": status or None, MILL_SHEET_REF: "MU/" + code[-3:], "Total order qnty": qty, "Del Date": "2027-01-15",
             "Rahul's comment": comment or None, "Base Price": base, "Std EPI": std_epi, "Std PPI": std_ppi, "Actual EPI": epi,
             "Actual PPI": ppi, "Diff EPI": d_e, "Diff PPI": d_p, "EPI Upch": e_u, "PPI Upch": p_u, "Finish Upch": 0, "Dobby Upch": 0,
             "Upcharge/Print/Mcount": 0, "Double beam": 0, "Price": price, "Upcharge for less qnty": small, "Discoun>2000 mts": disc,
@@ -204,12 +209,17 @@ def mill_sheet_rows():
             _ms_row("MUAR005", "40", 124, 86, 120, 84, 150.0, qty=600, small=6.0, status="Sample approved")]
 
 
+def mill_sheet_columns():
+    """The 41 headings as the made-up mill writes them: heading 19 its reference column."""
+    import mill_sheet
+    return [MILL_SHEET_REF if c == mill_sheet.REF_SLOT else c for c in mill_sheet.COLUMNS]
+
+
 def mill_sheet_xlsx(rows=None):
     """The made-up mill price sheet as an .xlsx, its columns in the mill's order."""
     import pandas as pd
-    import mill_sheet
     buf = io.BytesIO()
-    pd.DataFrame(rows if rows is not None else mill_sheet_rows(), columns=mill_sheet.COLUMNS).to_excel(buf, index=False)
+    pd.DataFrame(rows if rows is not None else mill_sheet_rows(), columns=mill_sheet_columns()).to_excel(buf, index=False)
     return buf.getvalue()
 
 

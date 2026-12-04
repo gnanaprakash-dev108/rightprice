@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `mill_sheet.py` names no mill: the reference column is the slot "Mill Ref" filled from the rate master's
+Mill_Sheet_Terms (`columns(m)`, `groups(m)`, `ref_columns(m)`); the per-end and per-pick rates come only from that table
+(the code constants PER_END, PER_PICK, C2FO and DEFAULT_TERMS are gone; with no table, no mill is known and only the
+additions are checked). `rules/fabric_list.py` gives the table's columns. Checked: check_server calculator parts, calculator_v2_checks.
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/rightcost.py`: one "newest" rule (calculator.id_order, the highest numeric id) in the duplicate loop and in replaced(); a quote with no mill is never another's repeat or older quote. `rules/fabric_detail.py`: the brief's Rs above the top of the range by one rule at the row's own price and a typed one (the stance: Push, or Ask break-up above the range; quote_totals.above_range_rs); a blank price (spaces) 400 in words. `rules/alerts.py`: the totals carry above_sure_no_metres, above_unsure_no_metres and blend_unsure for Home's caveats.
@@ -56,7 +63,7 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   own reasons (placeholder rates, a type it fits poorly or has too few purchases of, an order size outside the cost's band),
   a placeholder that could change the advice (`brief()["ask_first"]`), a quote far below should-cost, or a Fab group whose
   cheapest purchase in the last 12 months (on 3 or more orders) is at least `GROUP_FAR` = 1.5 times the should-cost
-  (F326LRWB6961: should-cost Rs 135, its group's 12 purchases Rs 278 to 287). 1.5 was the build session's choice; GP
+  (MUFAB0006: should-cost Rs 135, its group's 12 purchases Rs 278 to 287). 1.5 was the build session's choice; GP
   asked to keep it as a setting (see the second round below). A "Tool sure?" column and the cards show it; the
   default sort is "Push on firm verdicts first"; the rupee sort puts unsure rows after firm ones ("firm and unsure
   together" is offered); a saved search "Firm verdicts only"; the Excel has the column. Supplier pages count money above
@@ -97,8 +104,8 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   behind a large gap" (the reasons name the figures and the settings). The rows of no Fab group are not judged by it. (c)
   Viewers still cannot change status and remarks.
 - **On GP's data:** the rule marks 43 purchase-order rows (21 of them Push rows with no other reason), the review's
-  Rajapalayam 2/80s and 2/100s rows among them. Rajapalayam: firm Rs 22,51,533 on 26 Push before, **Rs 6,14,283 on 20 Push**
-  now, with Rs 35,45,535 on 16 unsure Push apart. Arvind: firm Rs 34,55,135 on 55 before, **Rs 28,70,671 on 51** now, Rs
+  MU Ridgeway 2/80s and 2/100s rows among them. MU Ridgeway: firm Rs 22,51,533 on 26 Push before, **Rs 6,14,283 on 20 Push**
+  now, with Rs 35,45,535 on 16 unsure Push apart. MU Arc: firm Rs 34,55,135 on 55 before, **Rs 28,70,671 on 51** now, Rs
   23,40,249 on 18 unsure apart; the same on the Suppliers tab, the supplier page and the Dashboard.
 - **The cold review of 25aefd6, fixed:** the Dashboard's "Which suppliers are above should-cost?" gives the five mills'
   firm rupees above the range on purchases with the unsure apart (from `/api/suppliers`' new `bought_*` fields, now read
@@ -123,8 +130,8 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   whose costing has no printing (not the Printed route, no print method) is "Tool unsure: printed cloth costed without
   printing". The costing is left as it is (costing print-pattern rows on the Printed route would be a costing change: GP's
   word first). On GP's data 149 purchase-order rows carry the reason (134 Piece Dyed, 15 Yarn Dyed); 19 became unsure by it
-  alone, 12 of them Arvind's Push rows (F327ASS810945, +48.3%, among them), so their questions leave the supplier page.
-  **Arvind: firm Rs 23,62,754 on 39 Push, unsure apart Rs 28,48,166 on 30. Rajapalayam unchanged: firm Rs 6,14,283 on 20,
+  alone, 12 of them MU Arc's Push rows (MUFAB0002, +48.3%, among them), so their questions leave the supplier page.
+  **MU Arc: firm Rs 23,62,754 on 39 Push, unsure apart Rs 28,48,166 on 30. MU Ridgeway unchanged: firm Rs 6,14,283 on 20,
   unsure Rs 35,45,535 on 16.**
 - Benchmark copy leads with "Up to Rs … (an upper bound)", the warnings above it; a group whose median paid is 15% or more
   below should-cost is warned whatever its number of mills (Fab-0456, one mill, −30.8%), on the group page and the popup.
@@ -135,7 +142,7 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
   "fits poorly" list is about the median, and that the mill's firm Push rows are still counted above (Geervani). While the
   verdicts are worked out after a start it says so, with the seconds waited.
 - Supplier page: the second "unsure" is now "Ask break-up, above range". Group page: says Right cost lists only the pilot's
-  1,696 purchase-order fabrics (why F326ASS810218 of Fab-1993 is not there); "Codes moved since" folded; the table by mill
+  1,696 purchase-order fabrics (why MUFAB0005 of Fab-1993 is not there); "Codes moved since" folded; the table by mill
   fits at 1280 px ("ZLOI lines"). Fab groups list: "Purchases (all dates)". Exchange rates' "Rates in force" fits at 1280.
   The duplicated "Default" saved search is gone (a merge slip, which had also dropped "Above the range against
   should-cost": restored). Plainer words for the group range's middle half and the order size slab.
@@ -161,7 +168,7 @@ From two cold UI reviews of the running app with GP's real data. No costing numb
 - **A fabric's page on the iPhone SE** ran to x 379 on a 320 px screen (title, the "Tool unsure" badge, the Negotiation and
   Log tabs cut off): the header's text column shrinks (`min-width: 0`), the title wraps anywhere, the badge wraps, the four
   tabs wrap to a second row on a phone (44 px each).
-- **Jaydee's unsure rupees**: Suppliers tab Rs 2,48,779, supplier page and Dashboard Rs 2,48,783. The tab rounded each row
+- **MU Jade's unsure rupees**: Suppliers tab Rs 2,48,779, supplier page and Dashboard Rs 2,48,783. The tab rounded each row
   to the paisa with `Math.round` (174.35 x 1.1 = 191.785 went up), the server with Python's `round` (191.78). The tab's
   `paisa()` now rounds as Python does (the number's exact decimal value, a tie to even), summed unrounded and rounded once:
   Rs 2,48,783 everywhere.

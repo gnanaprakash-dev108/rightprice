@@ -56,15 +56,15 @@ MARKET_FILE = paths.find("Yarn_Inteliigence_Master.xlsx")
 MARKET_SHEET = "Yarn_Master"
 # The only rows of the market history that are loaded: (category, material, blend, count, variant, spinner) -> the yarn
 # key of the yarn master, and why the match is sure. Everything else is left out with the reason in LEFT_OUT.
-SURE = {("linen yarn", "linen", "100% linen", "40 lea", "standard", "raymond"):
-        ("Linen 40 Lea", "Raymond 100% linen, 40 lea, standard: the same fibre, blend and count as the yarn master's Linen 40 Lea"),
-        ("linen yarn", "linen", "100% linen", "60 lea", "standard", "raymond"):
-        ("Linen 60 Lea", "Raymond 100% linen, 60 lea, standard: the same fibre, blend and count as the yarn master's Linen 60 Lea")}
+SURE = {("linen yarn", "linen", "100% linen", "40 lea", "standard", "mu linen co"):
+        ("Linen 40 Lea", "MU Linen Co 100% linen, 40 lea, standard: the same fibre, blend and count as the yarn master's Linen 40 Lea"),
+        ("linen yarn", "linen", "100% linen", "60 lea", "standard", "mu linen co"):
+        ("Linen 60 Lea", "MU Linen Co 100% linen, 60 lea, standard: the same fibre, blend and count as the yarn master's Linen 60 Lea")}
 LEFT_OUT = {
     "raw cotton": "Raw cotton (Shankar-6, V-797, MCX), not yarn: it is the cotton price history on Cotton prices",
     "polyester yarn": "Polyester filament in deniers the yarn master does not have (it has Polyester 75D only; the file has 50, 70, 80, "
                       "100, 135, 150 and 300 denier)",
-    "cotton yarn": "Semi-combed cotton yarn (KPR, SSM), priced with freight and, from July 2023, with GST. The yarn master's cotton "
+    "cotton yarn": "Semi-combed cotton yarn (MU Spin A, MU Spin B), priced with freight and, from July 2023, with GST. The yarn master's cotton "
                    "yarns do not say which kind they are (combed, combed compact or semi-combed), so the match is not sure. If they "
                    "are semi-combed these rows could be loaded: a question for the owner of the rates",
     "viscose yarn": "Viscose and modal yarns: the yarn master has only Viscose 40/2, and the file's 2/40s comes two ways (ring doubled, "
@@ -622,7 +622,11 @@ def market_preview():
 
 def market_load(who: str = ""):
     """Load the market history's monthly rates (only the yarns surely matched). A rate a person entered stays, a rate a
-    person removed is not brought back, and a load that changes nothing writes nothing (so nothing is worked out again)."""
+    person removed is not brought back, and a load that changes nothing writes nothing (so nothing is worked out again).
+    The made-up market file the code carries is never loaded into a database (paths.made_up_refusal; GP, 4 Dec 2026)."""
+    refused = paths.made_up_refusal(MARKET_FILE)
+    if refused:
+        raise common.Refused(409, refused)
     plan, _, _ = _market_plan()
     write = [e for e, s in plan if s in ("new", "changed")]
     count = lambda st: sum(1 for _, s in plan if s == st)

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/brain.py`, `rules/rightcost.py` docstrings: made-up names and vendor numbers.
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/purchases.py`, `rules/brain.py`: the vendor number taken off by mills.plain_name (SAP's shape only, once), so a purchase's mill key is the quote side's.
@@ -58,7 +62,7 @@ backup; prices paid include freight and exclude GST (freight by lane in Rs a kg:
 - **Series** (`purchases.series_of`): 331/M33 Bulk, 321/M70 Sample, 930 Return to supplier; the order type comes from the series,
   not the SAP type; rows of other series are skipped and counted on the upload's report (`series_skipped`). Only bulk lines
   count in prices (`data_purchases._NOT_OUTLIER`). The mill is the "Name of Supplier" column's name part (one mill however
-  many vendor numbers: RSWM's two are one mill, as before; the "F011 ..." plants came from stock transfers).
+  many vendor numbers: MU Weft Co's two are one mill, as before; the "F011 ..." plants came from stock transfers).
 - **Deleting the other series** (`purchases.purge_plan` / `purge_other_series`, `GET|POST /api/purchases/purge`, MCP
   `purge_other_series_dry_run` / `purge_other_series`): the dry run counts lines per series and per table (lines,
   disagreements, mills and their spellings no kept line names, fabric codes bought only on them); with `confirm: "DELETE"` the
@@ -111,9 +115,9 @@ Rs 390/kg printing rate himself.
   one to Check quote. **Knock-on (no costing change):** moving the print rows changes the fabric-type statistics: Piece Dyed
   plain loses its well-fitting print rows (within 10%: 57% to 49%) and becomes "fits this fabric type poorly", so **60 other
   rows** (54 Piece Dyed plain, 4 Piece Dyed satin, 2 Yarn Dyed dobby by moved ranges) change verdict or trust, mostly firm
-  to unsure; Printed plain is now 78 fabrics at median −24.3%. Arvind: firm Push Rs 23,62,754 on 39 → **Rs 17,66,329 on
-  34**; unsure Push apart Rs 28,48,166 on 30 → **Rs 15,10,884 on 15**. Rajapalayam and Jaydee unchanged (firm Rs 6,14,283
-  on 20 / unsure Rs 35,45,535 on 16; firm Rs 15,780 on 1 / unsure Rs 2,48,783 on 4). F327ASS810945: should-cost Rs 171.31 to
+  to unsure; Printed plain is now 78 fabrics at median −24.3%. MU Arc: firm Push Rs 23,62,754 on 39 → **Rs 17,66,329 on
+  34**; unsure Push apart Rs 28,48,166 on 30 → **Rs 15,10,884 on 15**. MU Ridgeway and MU Jade unchanged (firm Rs 6,14,283
+  on 20 / unsure Rs 35,45,535 on 16; firm Rs 15,780 on 1 / unsure Rs 2,48,783 on 4). MUFAB0002: should-cost Rs 171.31 to
   **Rs 233.42**, paid Rs 254, +48.3% Push to +8.8% "Ask break-up, above range" (unsure: placeholder rates; printed plain
   fits poorly).
 - **The cold review of 9aa559a, fixed (1 Dec 2026):** (HIGH) a row's Pattern showed the costing's pattern, "Solid" for a PLM
@@ -121,20 +125,20 @@ Rs 390/kg printing rate himself.
   reason naming the print. A row now carries the PLM's pattern and the one costed (`pattern_costed`); where they differ the
   page says both and the row is "Tool unsure: the fabric's pattern fields disagree (Solid vs ...)" (`rightcost.pattern_clash`):
   **12 purchase-order rows** (5 Yarn Dyed Chambray, 4 Engineered Print, 2 Yarn Dyed Stripes With Print, 1 Yarn Dyed Checks
-  With Print; 10 priced). Only F327ALS810348 changes verdict trust (Push, firm to unsure): **Nsl Textiles firm Push Rs 56,951
-  on 1 → none; unsure Push Rs 2,15,379 on 3**. Arvind, Rajapalayam, Jaydee unchanged. (MEDIUM) the list's Route cell reads
+  With Print; 10 priced). Only MUFAB0001 changes verdict trust (Push, firm to unsure): **Mu Nile Textiles firm Push Rs 56,951
+  on 1 → none; unsure Push Rs 2,15,379 on 3**. MU Arc, MU Ridgeway, MU Jade unchanged. (MEDIUM) the list's Route cell reads
   "Printed*" / "Yarn Dyed + print" with the reason on hover or a tap; a phone's row and card a line; a Fab group page a note
   under its heading; the Costing tab "Printing (Rotary)" as its own line (`print_line`, the rate card's charge; the engine
   unchanged); "Worked out again" says "not set", not "blank", and "the first test", not "the pilot" (also "letters of intent
   (ZLOI) left out"; the jargon scan now looks for those). (LOW) a true minus in "paid −18.3% against should-cost on average";
-  Create cost's "Paid for similar cloth" names a group of the same construction filed on another dye method (F327ASS810945:
+  Create cost's "Paid for similar cloth" names a group of the same construction filed on another dye method (MUFAB0002:
   Fab-2078, Piece Dyed) instead of "No Fab group has this construction yet"; the Dashboard no longer says "Rs 0 on 0 Push
-  fabrics" for a mill with only unsure Push rows (Sri Shyam Fashion India).
+  fabrics" for a mill with only unsure Push rows (MU Sunrise Fashion India).
 - **For GP:** (1) the Piece Dyed print rows were close to their price as Piece Dyed (median +6%) and are 19% below it as
   Printed: the printing rate (Rs 390/kg) looks high for these cloths, as the pilot found for printed plain and twill (GP
   reviews it). (2) Rotary for the Yarn Dyed prints. (3) The 60 knock-on rows. (4) Rerunning `pilot.py`/`calibrate.py` now
   costs these with printing too.
-- Checks: `check_server.py` package B (the rule on F327ASS810945's specification, a Solid pattern unchanged, the Yarn Dyed
+- Checks: `check_server.py` package B (the rule on MUFAB0002's specification, a Solid pattern unchanged, the Yarn Dyed
   one with its yarn dyeing and exactly the Rotary charge added, Create cost unchanged, the trust reasons, on the data every
   such row costed so with its reason); stage 2's "the pilot's choices" and "no row worked out again" expect them;
   `check_browser.py` (the row's page says why). Dashboard: with more Printed fabrics the route split's 7% labels were cut off

@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/forecast.py`: the semi-combed cotton reference is the spinner with the most counts in the market history
+(alphabetical on a tie), not a named spinner. `rules/yarn_data.py`: the market_file source refuses the made-up market file
+(409) unless RIGHTPRICE_MADE_UP_DATA=allow. On live, put the real market file in /home/rightprice-data/inputs/ or the market
+history and the forecast's spinner series cannot be read again. Checked: check_server part layer (made_up_data_checks), forecast part.
+
 ## Stage 6 as built (29 Nov, branch claude/sleepy-dirac-dknzrp-stage6)
 
 GP's decision (29 Nov 2026): stage 6 is **yarn price prediction with real machine learning, a year ahead, for budgeting**,
@@ -42,12 +49,12 @@ GP's answer S6-2 today's should-cost follows a fibre's scope where it holds a pr
   CAI and the Textile Commissioner on). Every forecast is "price stays as today". The gradient boosting comes closest
   on raw cotton (MCX spot +0.5 points, 95% −1.1 to +1.9) and loses on most; the seasonal naive loses everywhere by 1 to
   9 points; the ARIMA is within a point of the baseline. Baseline MAPE a year ahead: WPI items 3 to 9%, polyester
-  filament 7.5 to 10%, KPR cotton 9 to 10%, Shankar-6 about 5.5%, the Textile Commissioner's yarn 7 to 17%.
+  filament 7.5 to 10%, MU Spin A cotton 9 to 10%, Shankar-6 about 5.5%, the Textile Commissioner's yarn 7 to 17%.
 - **Where the forecast takes a yarn price** (Settings on the Yarn forecast page, per fibre; fibres can be added):
   1 RightPrice's combined dataset, 2 a price site's data, 3 our mills' prices. Defaults cotton 1, every other fibre 3.
   Each yarn rests on one series (its "reference": the closest by count and kind among the scope's series that are on,
   have 24 months or more, and run to within 6 months of the newest); its rate ahead is today's rate times that series'
-  movement, so today's cost stays today's should-cost. Cotton counts rest on KPR semi-combed (to 50s) or the cotton yarn
+  movement, so today's cost stays today's should-cost. Cotton counts rest on MU Spin A semi-combed (to 50s) or the cotton yarn
   WPI; polyester, viscose, linen and poly cotton (scope 3) stay as today until our mills' prices hold 24 months. A price
   site's key is never kept (typed on Bring in prices for one call; refused in Settings and in the assistant's tool).
 - **Screens** (`web/pages/forecast.js`, `forecast.css`; the side panel untouched, the pages are tabs of Prices): Yarn

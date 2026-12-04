@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `store.py`: `begin_rates(data, reason)`, the first rate version of an empty database only (inside one transaction,
+nothing written when any rate version exists); `masters.load` uses it. `db/schema.sql`: comments only.
+Checked: check_server part layer (made_up_data_checks: a database with three rate versions keeps its count and newest sha256
+through begin_rates, copy_files_in, a restart and masters.load with a changed shipped rate master).
+
 ## PostgreSQL the only store (1 Dec 2026, branch claude/sleepy-dirac-dknzrp-pgonly; GP approved)
 
 GP's decision of 1 Dec 2026: RightPrice keeps PostgreSQL as its only store; the files store and the SQLite store are gone.

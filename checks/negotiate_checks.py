@@ -22,9 +22,9 @@ _setup = {}
 # some blocks only, so the figures are the same in every run)
 # part P1 (4 Dec 2026): MILL_D's 245, the rival both ladders rest on, is itself above its own range (Push), so their walk-aways
 # stop at the top of their range (a1 was 245.0, ba1 240.0)
-EXPECT = {"a1": (192.12, 201.73, 201.73), "ba1": (185.96, 195.26, 195.26), "c1": (201.32, 201.32, 201.32), "d1": (161.81, 169.9, 169.9),
-          "sheet_a": [("MU25A1", 31962), ("MU25A2", 24135), ("MU25C2", None)], "sheet_a_sure": (56097, 0),
-          "club_a": (192.12, 185.96, 6.16, 6776, 0), "index_change": 2.29}
+EXPECT = {"a1": (189.78, 200.83, 200.83), "ba1": (183.47, 194.16, 194.16), "c1": (197.52, 197.52, 197.52), "d1": (159.12, 168.39, 168.39),
+          "sheet_a": [("MU25A1", 32502), ("MU25A2", 24585), ("MU25C2", None)], "sheet_a_sure": (57087, 0),
+          "club_a": (189.78, 183.47, 6.31, 6941, 0), "index_change": 2.41}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
 
 
 def _rpc(c):

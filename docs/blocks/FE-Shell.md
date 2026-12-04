@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/shell-base.js`: comments only (made-up names).
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `web/shell-base.js`: the column "Should-cost + freight Rs/m" 136 px wide (it was cut short at 110 px: CI's browser shard 4 on 2bbb0ba, section 1b).
@@ -374,8 +378,8 @@ on their own rows.
 
 **Dashboard, fabric list and yarn what-if (25 Nov 2026):**
 
-- **The mill rate card is Arvind's, and the reading of it is confirmed.** The price sheet sent on
-  25 Nov ("AS Sweetan": Allen Solly orders with an Arvind reference) prices 40s yarn-dyed twill at a
+- **The mill rate card is MU Arc's, and the reading of it is confirmed.** The price sheet sent on
+  25 Nov ("MU Sheet A": MU Brand orders with an MU Arc reference) prices 40s yarn-dyed twill at a
   base of Rs 164 for 122 x 76, plus Rs 0.60 for each extra end and Rs 0.90 for each extra pick. That
   is the card's section 1, read as the price change for one end or pick. The sheet also shows no
   volume discount on 40s quality at 2,255 to 3,244 m, as the card says.

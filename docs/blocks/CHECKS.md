@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. Expectations moved only where names or rates changed on purpose: check_engine.py (rate card items, blends, Qlty-1 on the
+made-up master, Rs 181.47, still checked to be Qlty-1's fabric; check_server's QLTY1), golden costing set (reason line), the mill-sheet checks (Rs 0.70, 1.05,
+1.15; the columns from the rate master), base rows, the F2.5 EXPECT figures (checks/negotiate_checks.py), purchase-side mill names shown in title case ("Mu Arc Limited"). New check_server `made_up_data_checks` (part layer). check_server and
+check_browser set RIGHTPRICE_MADE_UP_DATA=allow for their throwaway databases.
+
 ## Part P1, the re-check of f83ea1c (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `checks/p1_checks.py`: the vendor-number check covers one space, a no-break space, a tab and two spaces, with made-up names only ("786 MU Weaves", "555 MU Mills Ltd" ...); a new check that the re-key keeps the Agreed desk row with its price over a fresh Open one.
@@ -11,7 +18,7 @@ Checked: check_server BE-NegoDesk's parts (25 P1 checks OK).
 
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
-`checks/p1_checks.py`: the migration check replaced by rules/mill_rekey.py's (two vendor-numbered spellings and the plain one merged across nego_desk, plan_purchase, calc_mapping, quote_history, mill_rate_card with history and audit rows; punctuation and leading-number names left; a rerun changing nothing; a forced error changing nothing with the app up); new checks for SAP's shape ("786 Textiles", "999 Textiles", "555 Mills Ltd", "1200094    786 TEXTILES" both sides, a tab), a blend in no sum, the meeting sheet adding up, the brief's one rule and a blank price. `checks/p1_browser.py`: "Rival offers" once on the card. Changed on purpose: `check_browser.py` section 1b's money-first default now has should_delivered after should (part P1 shows the basis the gap is against; still money first), and `checks/calculator_v2_checks.py`'s blends check expects the blend's rupees in no unsure sum (0, was 20000).
+`checks/p1_checks.py`: the migration check replaced by rules/mill_rekey.py's (two vendor-numbered spellings and the plain one merged across nego_desk, plan_purchase, calc_mapping, quote_history, mill_rate_card with history and audit rows; punctuation and leading-number names left; a rerun changing nothing; a forced error changing nothing with the app up); new checks for SAP's shape ("786 Textiles", "999 Textiles", "555 Mills Ltd", "1290201    786 TEXTILES" both sides, a tab), a blend in no sum, the meeting sheet adding up, the brief's one rule and a blank price. `checks/p1_browser.py`: "Rival offers" once on the card. Changed on purpose: `check_browser.py` section 1b's money-first default now has should_delivered after should (part P1 shows the basis the gap is against; still money first), and `checks/calculator_v2_checks.py`'s blends check expects the blend's rupees in no unsure sum (0, was 20000).
 Checked: check_server BE-NegoDesk's parts; check_browser 1b and p1.
 
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)

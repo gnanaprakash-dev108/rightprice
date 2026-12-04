@@ -41,15 +41,15 @@ def _mill_base(name, strip=True):
     words = re.sub(r"[^\w\u0900-\u0DFF ]+|_", " ", (plain_name(name) if strip else str(name or "")).lower()).split()      # Indian scripts keep their vowel signs
     cut_ = lambda w: len(w) >= 3 and ("limited".startswith(w) or "private".startswith(w))
     keep = [w for w in words if w not in MILL_WORDS and not cut_(w)]
-    if len(keep) > 1 and keep[-1] in ("l", "li", "lt"):          # "Raymond Luxury Cottons L": the name was cut off inside Ltd or Limited
+    if len(keep) > 1 and keep[-1] in ("l", "li", "lt"):          # "MU Linen Co Luxury Cottons L": the name was cut off inside Ltd or Limited
         keep = keep[:-1]
     # Fashion and Fashions, Industrie (cut short) and Industries are one word
     return " ".join((w[:-1] if len(w) > 4 and w.endswith("s") else w) for w in (keep or words))
 
 
 def mill_key(name, aliases=None):
-    """One key for a mill however its name is written: "Arvind", "Arvind Ltd" and "ARVIND LIMITED" are one mill.
-    Purchase-order names are cut at 24 characters ("Rajapalayam Mills Limite", "Nahar Industrial Enterpr"), so a cut-off
+    """One key for a mill however its name is written: "MU Arc", "MU Arc Ltd" and "MU ARC LIMITED" are one mill.
+    Purchase-order names are cut at 24 characters ("MU Ridgeway Mills Limite", "MU Oak Industrial Enterpr"), so a cut-off
     Limited goes, and a cut-off name that is the start of exactly one fuller name is that mill. `aliases` (from
     mill_aliases) in place of the names Right cost last learned. A vendor number in front ("1291088    MU KELLEY LOOMS", as SAP
     writes a supplier) is no part of the key: the quote side's spelling and the purchase side's are one mill (part P1)."""

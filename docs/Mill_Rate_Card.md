@@ -1,13 +1,13 @@
 # Mill rate card
 
-Received 23 November 2026, pasted as text. The mill is Arvind (confirmed 25 November 2026).
+Received 23 November 2026, pasted as text. The mill is MU Arc (confirmed 25 November 2026).
 All figures are rupees; the "$" signs in the original were cell formatting.
 
 Built into the tool on 24 November 2026 as optional upcharges (sections 2 to 7); see the end of this
 page for how each section is used. Section 1 is not used in the calculation.
 
-Confirmed on 25 November 2026 by a price sheet for Allen Solly orders carrying an Arvind reference:
-the card is Arvind's, and the per-end and per-pick figures are the price change for one extra end or
+Confirmed on 25 November 2026 by a price sheet for MU Brand orders carrying an MU Arc reference:
+the card is MU Arc's, and the per-end and per-pick figures are the price change for one extra end or
 pick over a standard construction (there: base Rs 164 at 122 x 76 for 40s yarn-dyed twill).
 
 ## 1. End and pick
@@ -46,7 +46,7 @@ pick over a standard construction (there: base Rs 164 at 122 x 76 for 40s yarn-d
 | Apricot Touch | 5 |
 | Emerised | 5 |
 | Cool Touch | 15 |
-| Arvisilk | 5 |
+| MU Silk | 5 |
 | Silk Protein / Silk touch | 5 |
 | Evershine | 9 |
 | Prepress | 32 |
@@ -107,7 +107,7 @@ Rules that follow from the card:
   rate card quantity" = Replaced). The slabs were measured from purchase orders without the card and
   already hold whatever small-lot premium and volume discount the mills gave, so charging both would
   count quantity twice.
-- Combinations the card does not price as one item (LA + ETI, LA + Easy Care, LA + Arvisilk,
+- Combinations the card does not price as one item (LA + ETI, LA + Easy Care, LA + MU Silk,
   LA + Peach, LA + Silk Protein, LA + MC + Silk Protein) are the sum of their parts and are marked
   Placeholder.
 - "Not applicable for 40s quality" is read as warp and weft both 40s single. Split deliveries and

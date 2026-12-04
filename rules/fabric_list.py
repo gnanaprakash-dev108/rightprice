@@ -147,7 +147,7 @@ def list_view(options: dict = None):
     # quote put on GP's terms (delivered, ex-GST) and set against should-cost + freight (rules/calculator.py)
     from rules import calculator
     calculator.price_items(out, m, sim)
-    val = {"columns": mill_sheet.COLUMNS, "groups": mill_sheet.GROUPS, "rows": out,
+    val = {"columns": mill_sheet.columns(m), "groups": mill_sheet.groups(m), "rows": out,
            "yarns_in_use": sorted({i["inputs"][k] for i in out if i["inputs"] for k in ("Warp yarn", "Weft yarn") if i["inputs"].get(k)})}
     if memo is not None:
         _list_memo.update(key=memo, val=val)

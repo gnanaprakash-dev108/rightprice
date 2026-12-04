@@ -4,6 +4,21 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
+
+GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `data/Rate_Master.xlsx` is now fully made up (tools/make_up_masters.py, same sheets and columns; its Mill_Sheet_Terms row is
+the made-up mill "MU Arc" at Rs 0.70 an end, Rs 1.05 a pick, Rs 1.15 above 90 picks). `rate_card.py`: the card's figures are
+made up (Rotary 14, Digital 36, dobby 6/9, top beam 12, chambray 8, small lot 9/6/3 %, discounts 3/4/5, made-up finish
+upcharges). `masters.load`: the rate master that comes with the code reaches a database only through the new
+`store.begin_rates`, which writes inside one transaction only when the database has no rate version at all, so a deploy
+never adds to, changes or replaces a server's rates (live is at rate_master_version 3). `paths.py`: `find` looks first in
+`$RIGHTPRICE_DATA/inputs` (on Azure `/home/rightprice-data/inputs`, where the real market file now goes); `made_up`,
+`made_up_refusal`: a workbook marked "RightPrice made-up data" is refused as data unless RIGHTPRICE_MADE_UP_DATA=allow
+(the checks). `rules/dated.py`: `market_load` refuses the made-up market file (409); the one surely matched spinner
+is now "mu linen co", so GP's real file matches nothing until that is set again (said in the handover).
+Checked: check_engine.py (expectations moved to the made-up figures; golden set updated with a reason line), check_server
+part layer (made_up_data_checks), focused suite parts.
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/freight.py`: split_supplier uses mills.split_vendor (SAP's shape only, stripped once; one rule with mill_key).
@@ -67,7 +82,7 @@ faults; all were fixed the same day (below, "After the cold review").
   Bring in prices; "Load" of the market history in hand. A replaced or removed rate is kept, marked. The rule for the
   rate of a month is on the Yarn prices page and in `rules/dated.py` (RULE).
 - **The market history** (`inputs/Yarn_Inteliigence_Master.xlsx`, Yarn_Master, 5,275 prices, every date read; the Year
-  column is wrong on 227 rows and the date text is used): only Raymond 100% linen 40 and 60 lea, standard (June 2026)
+  column is wrong on 227 rows and the date text is used): only MU Linen Co 100% linen 40 and 60 lea, standard (June 2026)
   surely match a yarn of the master (fibre, blend, count, kind and spinner checked, rupees a kilo, Rs 50 to 5,000). Left
   out with the reason shown: raw cotton 3,312, polyester filament 806, semi-combed cotton 613 (the master does not say
   semi-combed: question S5-1), viscose and modal 463, cotton/viscose 78, linen 44 lea 1. **Nothing is loaded until

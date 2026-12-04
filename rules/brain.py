@@ -65,7 +65,7 @@ def costed_on(sel):
 
 
 def mill_name(supplier):
-    """A supplier as written in SAP ('1200094 ARVIND LTD'), as the rows show it ('Arvind Ltd')."""
+    """A supplier as written in SAP ('1290201 MU ARC LTD'), as the rows show it ('MU Arc Ltd')."""
     return mills.plain_name(supplier).title()
 
 
