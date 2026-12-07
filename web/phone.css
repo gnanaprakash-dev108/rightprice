@@ -202,6 +202,10 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .grp.bottom .racct { display: none; }
   .rail .grp.bottom #avatar { width: 44px; height: 44px; border-radius: 22px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
   .rail .grp.bottom #avatar.here { outline: 3px solid var(--rail-active); outline-offset: 1px; }
+  /* scrolled (GP, 7 Dec 2026): the avatar steps aside, so nothing scrolled under it (a list's ⋮) is ever covered; back at the
+     page's top, where the crumb and the title leave it room (web/shell-base.js marks body.scrolled) */
+  .rail .grp.bottom { transition: opacity .15s, visibility 0s; }
+  body.scrolled .rail .grp.bottom { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, visibility 0s .15s; }
   .main .crumb, .main .headrow, .main .ptitle, .main .dhead { padding-right: 52px; }
   .rail .grp { display: contents; }
   .rail .item, body.rail-open .rail .item { flex: 1 1 0; min-width: 0; width: auto; height: 56px; padding: 7px 2px 5px; flex-direction: column; justify-content: center; align-items: center; gap: 3px;

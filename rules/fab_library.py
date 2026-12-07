@@ -742,12 +742,13 @@ def search(q, limit=50, offset=0, sort="", dir="desc", bought=None, whole=False,
         entries = None
         words = [w for w in re.split(r"\s+", text.lower()) if w][:8]
     with st.tx() as c:
-        rows, matching = _find(c, words, text, offset, limit, sort or "bought", dir, bought or None, entries, match)
+        rows, matching, found = _find(c, words, text, offset, limit, sort or "bought", dir, bought or None, entries, match)
         total = dl.total(c)
         b = dl.bought(c, [r["code"] for r in rows])
         groups, by_rest = _groups_index(c)
     return {"q": text, "codes": total, "total": matching, "results": [_card(r, b.get(r["code"]), groups, by_rest) for r in rows],
-            "more": offset + len(rows) < matching, "limit": limit, "offset": offset, "sort": sort or "bought", "dir": dir}
+            "more": offset + len(rows) < matching, "limit": limit, "offset": offset, "sort": sort or "bought", "dir": dir,
+            **({"exact_missing": table_tool.exact_missing(text, found)} if match == "exact" else {})}
 
 
 # a code bought: a purchase line of it not removed, exactly as the list ranked the codes bought before part F3
@@ -762,7 +763,8 @@ BOUGHT_JOIN = ("LEFT JOIN (SELECT f.code FROM fabric f WHERE EXISTS (SELECT 1 FR
 def _find(c, words, typed, offset, limit, sort, dir, bought, entries=None, match="like"):
     """The codes matching every word, with the code typed first when it is one (the first page only), then sorted; and
     how many match. Whether a code is bought is asked afresh (BOUGHT_JOIN), never kept. `entries` (a pasted list, or an
-    exact search): the codes holding any entry (like), or whose code is one of them (exact)."""
+    exact search): the codes holding any entry (like), or whose code is one of them (exact). Third: an exact search's codes
+    found (the filter applied), for its exact_missing; else None."""
     esc = lambda w: "%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     if entries is not None:
         if not entries:
@@ -781,6 +783,7 @@ def _find(c, words, typed, offset, limit, sort, dir, bought, entries=None, match
     counted = "FROM fab_code " + BOUGHT_JOIN if bought else "FROM fab_code"
     joined = "FROM fab_code " + BOUGHT_JOIN if bought or sort == "bought" else "FROM fab_code"
     matching = c.one(f"SELECT count(*) {counted} WHERE {w}", pats)[0]
+    found = [r["code"] for r in dl._dicts(c, f"SELECT DISTINCT fab_code.code AS code {counted} WHERE {w}", pats)] if match == "exact" and entries else None
     exact = []
     if typed and words:
         for t in dict.fromkeys([typed.strip(), typed.strip().upper()]):
@@ -794,7 +797,7 @@ def _find(c, words, typed, offset, limit, sort, dir, bought, entries=None, match
     if exact:                    # the code typed is the first row of the first page; the rest follow it
         take, start = (limit - 1, 0) if offset == 0 else (limit, offset - 1)
     rows = dl._dicts(c, f"SELECT {_CODE_COLS} {joined} WHERE {w}{skip} ORDER BY {order} LIMIT {int(take)} OFFSET {int(start)}", args) if take > 0 else []
-    return [dl._code(r) for r in (exact if offset == 0 else []) + rows], matching
+    return [dl._code(r) for r in (exact if offset == 0 else []) + rows], matching, found or []
 
 
 _CODE_COLS = ", ".join("fab_code." + x.strip() for x in dl.CODE.split(","))

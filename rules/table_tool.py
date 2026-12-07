@@ -41,11 +41,11 @@ FORMATS = {"csv": "text/csv; charset=utf-8", "xlsx": common.Download.XLSX}
 # lists) send what they show to their own page's address, which writes it (shown_file): one per page, its permission the
 # page's own, so no one downloads a list from a page they cannot open, and nothing leaves that the page did not show
 # part F3-C (7 Dec 2026): the ticked rows of Purchase lines and the Fab library, exported from the selection (the Supplier
-# list's go to Right cost's address: its page's permission is page:rightcost)
+# list's go to Right cost's address: its page's permission is page:rightcost); the Fab groups' too (7 Dec 2026)
 SHOWN_LISTS = {"/api/lists/rightcost/download": "page:rightcost", "/api/lists/uploads/download": "page:list",
                "/api/lists/forecast/download": "page:forecast", "/api/lists/purchase-lines/download": "page:purchase_lines",
-               "/api/lists/fab-library/download": "page:fab_library"}
-READS = {"page:rightcost": ["GET /api/suppliers/download", "POST /api/lists/rightcost/download"], "page:groups": ["GET /api/groups/download"],
+               "/api/lists/fab-library/download": "page:fab_library", "/api/lists/fab-groups/download": "page:groups"}
+READS = {"page:rightcost": ["GET /api/suppliers/download", "POST /api/lists/rightcost/download"], "page:groups": ["GET /api/groups/download", "POST /api/lists/fab-groups/download"],
          "page:fab_library": ["GET /api/fab-library/download", "POST /api/lists/fab-library/download"], "page:list": ["POST /api/lists/uploads/download"],
          "page:forecast": ["POST /api/lists/forecast/download"], "page:purchase_lines": ["POST /api/lists/purchase-lines/download"]}
 
@@ -148,6 +148,16 @@ def exact_set(text, words=True):
     if is_list(text) or words:
         return {t.casefold() for t in terms(text)}
     return {re.sub(r"\s+", " ", str(text or "")).strip().casefold()}
+
+
+def exact_missing(text, found, read=None, words=True):
+    """The entries of an exact search, exactly as typed, that found no row (after the list's own reading of an entry, `read`:
+    F12 as F0012, and its filters): `found` the matching rows' codes (or names), case aside. Every list doing exact search
+    sends it as `exact_missing` (an empty list: every entry found something), so the page can say which found nothing."""
+    read = read or (lambda t: t.casefold())
+    have = {str(x).casefold() for x in found if x is not None}
+    typed = terms(text) if is_list(text) or words else [re.sub(r"\s+", " ", str(text or "")).strip()]
+    return [t for t in dict.fromkeys(typed) if t and read(t) not in have]
 
 
 def values(v):
@@ -530,14 +540,18 @@ def suppliers_view(params):
     from rules import supplier
     if not asked(params) and not (params or {}).get("against"):
         return supplier.suppliers()
-    d, q, page, _, total = _suppliers(params)
+    d, q, page, every, total = _suppliers(params)
     rows = [x for x in d["suppliers"] if x.get("bought") or x.get("quoted")]
     # the bars of the list share one scale over every mill (the largest gap or band edge, 5% to 40%), so a page of them
     # compares with the next; a column empty for every mill is said, so the page leaves it out (recheck 2, 2 Dec 2026)
     edges = [abs(v) for x in rows for v in (x.get("gap"), x.get("band_lo"), x.get("band_hi")) if v is not None]
     span = min(40, max([5, *edges]))
     empty = [k for k in ("quoted", "returned", "metres_uncosted") if not any(x.get(k) for x in rows)]
-    return dict(d, suppliers=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"], span=span, empty_cols=empty)
+    out = dict(d, suppliers=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"], span=span, empty_cols=empty)
+    if q["match"] == "exact":                 # a mill found by its whole name or its key (exact_set's reading)
+        out["exact_missing"] = exact_missing(q["q"], [v for x in every for v in (x.get("name"), x.get("key"))],
+                                             lambda t: re.sub(r"\s+", " ", t).strip().casefold(), words=False)
+    return out
 
 
 @router.get("/api/suppliers/download", "page:rightcost")
@@ -579,28 +593,45 @@ def _groups(params):
     d = fab_groups.listing()
     q = query(params, GROUP_COLS, "purchases", "desc")
     rows = d["groups"]
-    recent = str((params or {}).get("recent") or "").strip()
+    recent = values((params or {}).get("recent"))           # part F3-C: one, or both (the Filters panel's ticks)
     if recent:
-        if recent not in ("yes", "no"):
+        if any(v not in ("yes", "no") for v in recent):
             raise common.Refused(400, "recent is yes or no.")
-        rows = [g for g in rows if (g.get("median") is not None) == (recent == "yes")]
+        rows = [g for g in rows if ("yes" if g.get("median") is not None else "no") in recent]
     code = str((params or {}).get("code") or "").strip().lower()
     if code:                                # one group by its code exactly (the merge box's names), F12 as F0012
         rows = [g for g in rows if str(g.get("code") or "").lower() == group_word(code)]
     if q["sort"] == "purchases":            # as before: the most bought first, then by code
         rows = sorted(rows, key=lambda g: _key(g.get("code")))
-    page, every, total = window(rows, q, GROUP_COLS, group_matches)
+    page, every, total = window(rows, q, GROUP_COLS, group_search(q))
     return d, q, page, every, total
 
 
+def group_search(q):
+    """The Fab groups' search (part F3-C, Right cost's two): like, every word anywhere in the code or the construction (a
+    pasted list: any entry); exact, the group codes typed (F12 as F0012), case aside. None when nothing is searched."""
+    if not q.get("q"):
+        return None
+    if q.get("match") == "exact":
+        want = {group_word(t.casefold()) for t in terms(q["q"])}
+        return lambda g, _: str(g.get("code") or "").casefold() in want
+    if is_list(q["q"]):
+        entries = terms(q["q"])
+        return lambda g, _: any(group_matches(g, t) for t in entries)
+    return group_matches
+
+
 def groups_view(params):
-    """GET /api/groups: as before (every group), or as the table tool asks (a page, searched, filtered by bought in the last
-    12 months, sorted on the server), with `total`."""
+    """GET /api/groups: as before (every group), or as the table tool asks (a page, searched like or exact, filtered by bought
+    in the last 12 months, sorted on the server), with `total`."""
     from rules import fab_groups
     if not asked(params) and not (params or {}).get("recent") and not (params or {}).get("code"):
         return fab_groups.listing()
-    d, q, page, _, total = _groups(params)
-    return dict(d, groups=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"])
+    d, q, page, every, total = _groups(params)
+    out = dict(d, groups=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"])
+    if q["match"] == "exact":                 # a group code typed the old way or short (F12) read as F0012
+        out["exact_missing"] = exact_missing(q["q"], [g.get("code") for g in every], lambda t: group_word(t.casefold()))
+    return out
 
 
 @router.get("/api/groups/download", "page:groups")

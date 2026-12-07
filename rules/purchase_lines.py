@@ -244,6 +244,7 @@ def _sort(p):
 def listing(params):
     """One page of the purchase lines, filtered; with the count of every line the filters keep and what each filter can be.
     A page is page and size (as before), or offset and limit (the table tool, part F3); sort and dir sort on the server."""
+    from rules import table_tool
     st = fab_groups.need_db()
     p = dict(params or {})
     try:
@@ -263,12 +264,16 @@ def listing(params):
         types = purchases.order_types(c)
         where, args = _where(p, types)
         total = c.one(f"SELECT count(*) FROM purchase_line l WHERE {where}", args)[0]
+        exact = table_tool.match_of(p) == "exact"
+        # an exact search's codes that found lines (the filters applied), for its exact_missing
+        found = [r[0] for r in c.all(f"SELECT DISTINCT f.code FROM purchase_line l JOIN fabric f ON f.id = l.fabric_id WHERE {where}", args)] if exact and str(p.get("q") or "").strip() else []
         rows = _rows(c, where, args, limit=size, offset=offset, order=order)
         groups = dp.groups(c)
         fabs, mills = _gather(c, rows)
     shaped = _shape(rows, fabs, mills, types, rates, groups)
     return {"rows": shaped, "total": total, "page": page, "size": size, "offset": offset, "pages": max(1, -(-total // size)), "filters": {k: p.get(k) for k in FILTERS if p.get(k)},
             "facets": facets(), "excel_max": EXCEL_MAX, "search_note": _search_note(p),
+            **({"exact_missing": table_tool.exact_missing(str(p.get("q") or "").strip()[:table_tool.Q_MAX], found)} if exact else {}),
             "note": "Only domestic bulk orders per metre count in prices, ranges and verdicts; letters of intent (ZLOI) are kept apart; imports are shown in rupees on "
                     "their month's exchange rate (blank, with why, where none is entered); lines per kg have their own per-kg figures."}
 
