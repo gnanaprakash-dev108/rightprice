@@ -1763,11 +1763,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "f3b": 150,             # part F3-B (checks/f3b_browser.py)
             "fablib": 60,           # the Fab library on the one table (checks/fablib_browser.py)
             "suppliers": 60,        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
-            "plines": 60}           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
+            "plines": 60,           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
+            "localtable": 40}       # Right cost's table with the rows in the browser (checks/localtable_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1792,7 +1793,7 @@ SHARDS = (("3", "plines"),          # plines (part F3-C) starts its own app
           ("f3b", "p1", "fablib"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
           ("package_e", "blocks", "f25", "p2", "suppliers"),        # suppliers (part F3-C) starts its own app
-          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))
+          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1837,6 +1838,9 @@ CHECK_TAGS = {
     "fablib": ["FE-FabLibrary", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-FabLibrary", "BE-Server"],
     "suppliers": ["FE-Suppliers", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Suppliers", "BE-Server"],
     "plines": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Purchases", "BE-Server"],
+    # RP.table with the rows in the browser (cfg.local): made-up rows on a page of the check's own; the export POSTs to
+    # Right cost's own address (rules/table_tool.py shown_file: BE-Server)
+    "localtable": ["FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Server"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -1865,6 +1869,7 @@ import fablib_browser  # noqa: E402     the Fab library on the one table (RP.tab
 import p1_browser  # noqa: E402     part P1: one mill one record, one basis, totals that open their rows, honest quotes, the side panel
 import suppliers_browser  # noqa: E402     part F3-C: the Supplier list on Right cost's table
 import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
+import localtable_browser  # noqa: E402     Right cost's table with the rows in the browser (RP.table, cfg.local)
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -3733,6 +3738,12 @@ def main():
                 app.stop()          # an app of its own, on the purchases the setup loaded
                 app = None
             plines_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- localtable: RP.table with the rows in the browser
+        if run_section("localtable"):
+            if app:
+                app.stop()          # an app of its own (its rows are made up in the page)
+                app = None
+            localtable_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

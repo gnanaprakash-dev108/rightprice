@@ -232,6 +232,19 @@ def desk(browser, app, check, cb):
     page.press(f"{T} input.search", "Enter")
     qk, _ = changed(page, before)
     exact_key = [page.locator(f"{T} table.suptab tbody tr").count(), page.locator(f"{T} .chips .chip.bad").count()]
+    # the server's own word on which entries found nothing (exact_missing, when its answer gives it) wins over the browser's
+    def told(route):
+        r = route.fetch()
+        body = r.json()
+        body["exact_missing"] = ["MU-NOWHERE"]
+        route.fulfill(response=r, json=body)
+    page.route("**/api/suppliers?*", told)
+    before = len(page.asked)
+    page.fill(f"{T} input.search", f"{key}, mu-nowhere")
+    page.press(f"{T} input.search", "Enter")
+    changed(page, before)
+    told_chips = [c.strip() for c in page.locator(f"{T} .chips .chip.bad").all_inner_texts()]
+    page.unroute("**/api/suppliers?*", told)
     before = len(page.asked)
     page.click(f"{T} .rctool .chip button")          # the search's chip: cleared
     changed(page, before)
@@ -239,12 +252,13 @@ def desk(browser, app, check, cb):
     drawn(page)
     check(f"Suppliers F3-C: like search ({part!r}) finds every name holding the words (as the server: {like_want}); exact search on the same words finds "
           "none and says \"No Results For\" them whole; exact on the whole name (in capitals) finds that one mill, and on its key too, "
-          "with no \"No Results For\"",
+          "with no \"No Results For\"; when the answer names the entries that found nothing (exact_missing), the chip names only those",
           ql.get("q") == part and ql.get("match") is None and like[0] == like_want >= 1 and like[1] == 0
           and qe.get("match") == "exact" and qe.get("q") == part and exact_part[0] == 0 and f"No Results For: {part}" in exact_part[1]
           and qw.get("match") == "exact" and exact_whole[:2] == [1, 0] and exact_whole[2] == "1 record"
-          and qk.get("match") == "exact" and qk.get("q") == key and exact_key == [1, 0] and len(page.errors) == errors0,
-          f"{ql} {like} {like_want} | {qe} {exact_part} | {qw} {exact_whole} | key {key!r} {qk} {exact_key} {page.errors[errors0:][:3]}")
+          and qk.get("match") == "exact" and qk.get("q") == key and exact_key == [1, 0] and told_chips == ["No Results For: MU-NOWHERE"]
+          and len(page.errors) == errors0,
+          f"{ql} {like} {like_want} | {qe} {exact_part} | {qw} {exact_whole} | key {key!r} {qk} {exact_key} | {told_chips} {page.errors[errors0:][:3]}")
 
     # ---- the saved views (kept over a reload); Default puts them back
     before = len(page.asked)
@@ -394,6 +408,52 @@ def desk(browser, app, check, cb):
         bad_ok.append(page.locator(f"{T} table.suptab tbody tr").count() == 5 and q.get("sort") == "bought" and "against" not in q and len(page.errors) == errors0)
     check("Suppliers F3-C: a damaged or older saved view in this browser gives the default view (sorted by Fabrics bought, no filter), without an error",
           all(bad_ok), f"{bad_ok} {page.errors[errors0:][:3]}")
+
+    # ---- GP, 7 Dec 2026: a filter value kept in this browser that no longer exists is dropped before the server is asked
+    page.evaluate("([k, v]) => localStorage.setItem(k, v)", [KEY, json.dumps({"v": 1, "filters": {"against": ["gone", "above"]}})])
+    open_list(page, app)
+    q, _ = last(page)
+    chips = page.inner_text(f"{T} .chips")
+    stored = json.loads(page.evaluate("k => localStorage.getItem(k)", KEY) or "{}").get("filters")
+    check("Suppliers F3-C: a filter value kept in this browser that its filter no longer has (\"gone\") is dropped without a word before the server is "
+          "asked (no chip, no error); the value still there (above) kept",
+          q.get("against") == "above" and all("against=gone" not in u for u in page.asked) and "gone" not in chips and stored == {"against": ["above"]}
+          and len(page.errors) == errors0, f"{q} {chips!r} {stored} {page.errors[errors0:][:3]}")
+
+    # ---- GP, 7 Dec 2026: a like search runs as it is typed (after a short pause), on the server; the box keeps the focus
+    page.evaluate("k => localStorage.removeItem(k)", KEY)
+    open_list(page, app)
+    frag = mills[0]["name"][:4].lower()
+    before = len(page.asked)
+    page.click(f"{T} input.search")
+    page.keyboard.type(frag, delay=40)
+    for _ in range(100):
+        if last(page)[0].get("q") == frag:
+            break
+        page.wait_for_timeout(100)
+    drawn(page)
+    q, _ = last(page)
+    focus = page.evaluate("T => document.activeElement === document.querySelector(T + ' input.search')", T)
+    names = page.evaluate(NAMES)
+    want_n = server(app, q=frag, sort="bought", dir="desc")["total"]
+    check("Suppliers F3-C: like search runs on the server as it is typed (no Enter), after a short pause; the answer drawn, the box keeping the focus",
+          q.get("q") == frag and len(page.asked) > before and focus and len(names) == min(5, want_n) > 0 and page.input_value(f"{T} input.search") == frag
+          and len(page.errors) == errors0, f"{q} {focus} {names} {want_n} {page.errors[errors0:][:3]}")
+
+    # ---- the same on Right cost's own list (its toolbar is the one table's)
+    page.goto(f"{app.base}/?at={time.time()}#rightcost")
+    page.wait_for_selector(".main .toolbar.rctool #search")
+    page.click("#search")
+    page.keyboard.type(frag, delay=40)
+    try:
+        page.wait_for_function("f => /Search: /.test((document.querySelector('.main .toolbar.rctool') || {}).textContent || '')", arg=frag, timeout=10000)
+    except Exception:  # noqa: BLE001 - said by the check
+        pass
+    page.wait_for_timeout(700)
+    rc_typed = [page.evaluate("() => (document.querySelector('.main .toolbar.rctool .chip') || {}).textContent || ''"),
+                page.evaluate("() => document.activeElement && document.activeElement.id === 'search'"), page.input_value("#search")]
+    check("Right cost's list: like search runs as it is typed (no Enter), after a short pause; the search's chip says it, the box keeps the focus and the text",
+          rc_typed[0].startswith(f"Search: {frag}") and rc_typed[1] and rc_typed[2] == frag and len(page.errors) == errors0, f"{rc_typed} {page.errors[errors0:][:3]}")
     page.evaluate("k => localStorage.removeItem(k)", KEY)
     page.context.close()
 

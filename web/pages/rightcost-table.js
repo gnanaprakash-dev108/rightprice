@@ -157,13 +157,43 @@ function itemsGroupCell(r) {
      cfg: { id, label, columns: [{ id, header, width, pin, num, hidden, sort (true: the server sorts by it), firstDir, wrap,
             help, cell: r => text or node, value: r => its plain value (a ticked row's export), can: () => shown to this
             person }], code: the key column's id (pinned on a phone; exactKey: an exact search finds a row by its key too, so no
-            "No Results For" chip for a key typed), key: r => the row's key, open: r => what opening a row
+            "No Results For" chip for a key typed; an answer's exact_missing, when the server gives it, names the entries that
+            found no row instead), key: r => the row's key, open: r => what opening a row
             does, source: RP.grid.server(...), download: params => the download's address (cols and fmt added),
             exportShown: { url, name } (the ticked rows: POST {shown}), search: { placeholder, label, like, exact, exactWord },
             sort: { field, dir }, filters: [{ id, label, text, values: L => [[value, words, count]] }], views: [{ name,
             filters, sort }] (the first is "Default"), card: r => { code, side, desc, figs: [[label, value]], lines: [nodes],
             bar, icon }, more: L => [{ label, run }] (the page's own ⋮ entries), params: () => the page's own query,
             onLoad: L => after each answer, onFilters: L => after the filters or the search changed, empty: L => words }
+   RP.table(cfg) with cfg.local instead of cfg.source (GP, 7 Dec 2026, every list page on Right cost's table): a list whose
+   rows the page holds in the browser (the Negotiation desk, Uploads), on the same structure and the same code paths; only
+   the rows come from the page instead of the server. The search (like or exact, the same words as rules/table_tool.py
+   matcher and Right cost's own), the filters, the sort and the paging are done here, by the same page size and the same
+   "Scroll for the next N…" (the reader's own scroll only). What changes from the server mode:
+     local: { rows: () => the rows (or a promise of them), read again at each load; hay: r => the text a like search looks
+            in (default: every column's value but those with export: false); match: (r, text, mode) => whether a search
+            keeps the row (instead of the like and exact rules); exact: r => more values an exact search finds the row by
+            (beside its code: the desk's fabric codes), none of them named "No Results For" }
+     key    r => the row's key (default r.id)
+     columns  sortable unless sort: false (any column: the browser sorts); sortBy: r => the value it sorts by instead of
+            its value (a month in time order); tdClass: the cell's own class; keepEmpty: shown even when empty for every row (a box to type in)
+     filters  [{ id, label, text, options: [[value, words]] or L => them (each counted on the rows), test: (r, value) =>
+            whether the row stays (default: the row's field of that id, else value: r => its value, else the column's value
+            equals it), values: L => [[value, words, count]] (instead of options) }]; with neither options nor values, the
+            values and their counts are worked out from the rows. A count is of the rows the search and the other filters
+            (as being picked) keep, as on Right cost's list
+     exportShown  { url, name }: Export as shown and the ticked rows both POST {shown: {fmt, name, heads, rows}} there
+            (every row the search and filters keep, in the order shown; rules/table_tool.py shown_file); no exportShown: no
+            Export
+     card   as the server mode's, or r => a node of the page's own (its controls kept), with the tick box beside it;
+            cardMin: a card's least width in px (the card size slider never goes below it)
+     rowClass  r => the row's own class (the table row; an own-node card)
+     L.all  every row read; L.matched every row the search and filters keep, in order
+     L.refresh()  the rows read again in place (the page's rows changed): the rows drawn, the ticks and the scroll kept;
+            L.reload() from the first page. The first L.node() reads the rows.
+   GP, 7 Dec 2026, both modes: a like search runs as it is typed (300 ms after the last key; on the server only the latest
+   answer is drawn), an exact one on Enter or Search; a filter value kept from an earlier visit that no longer exists is
+   dropped without a word (in the browser: no row has it; on the server: its filter's values no longer hold it).
    The view is kept in this browser, per list: localStorage "rp-table:<id>:v1" (the columns, their order and widths, the
    view, a phone's rows, the sort, the filters, the saved view, the search's mode, the searches saved under a name); a
    damaged or older value gives the default, without a word. The table tool's earlier key ("rp-grid:<id>:v1") is read once
@@ -359,6 +389,7 @@ function itemsGroupCell(r) {
     s.firstElementChild.classList.add("sheet");
   }
 
+  const TYPE_PAUSE = 300;          // ms after the last key before a like search runs (GP, 7 Dec 2026)
   // "Showing 100 of 1,696 records", "1 record" (Right cost's words)
   const showing = (shown, n, lead) => n === 1 ? "1 record" : `${lead ? "Showing " : ""}${Math.min(shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;
   const searchChip = (active, max, clear) => h("span", { class: "chip" }, `${active.mode === "exact" ? "Exact" : "Search"}: ${active.text.length > max ? active.text.slice(0, max) + "…" : active.text}`,
@@ -376,6 +407,7 @@ function itemsGroupCell(r) {
 .rpt .more .morebtn { background: none; border: 0; padding: 4px 8px; font: inherit; color: var(--text2); cursor: pointer; text-decoration: underline dotted; }
 .rpt .more .morebtn:disabled { text-decoration: none; cursor: default; }
 .rpt .more .err { color: var(--above); }
+.rpt .card.rpt-own .txt { padding-left: 36px; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .rpt .gridwrap.paged { display: block; overflow: clip; }
   .rpt .gridscroll { max-height: none; min-height: 0; overflow-x: auto; overflow-y: hidden; }
@@ -389,7 +421,8 @@ function itemsGroupCell(r) {
     const pageSize = Math.max(5, Math.min(500, Number(window.RP_TABLE_PAGE_SIZE) || cfg.pageSize || 100));
     const allCols = [{ id: "select", header: "", width: 40, pinned: true, type: "select" }].concat(cfg.columns.map(c => Object.assign({ width: 120 }, c, { pinned: !!c.pin, type: c.type || (c.num ? "num" : null) })));
     const colIds = allCols.map(c => c.id), attrIds = (cfg.filters || []).map(f => f.id), viewNames = (cfg.views || []).map(v => v.name);
-    const sortable = c => !!c.sort;
+    const local = !!cfg.local;          // the rows held in the browser (the page's), not asked of the server
+    const sortable = c => local ? c.type !== "select" && c.sort !== false : !!c.sort;
     // ---------------------------------------------------------------- the view kept in this browser
     function clean(raw) {
       if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.v !== VERSION) return {};
@@ -448,7 +481,7 @@ function itemsGroupCell(r) {
     L.keep = save;
     const view = () => isPhone() ? L.viewPhone : L.view;
     const setView = v => { if (isPhone()) L.viewPhone = v; else L.view = v; save(); paint(); };
-    const keyOf_ = r => String(cfg.key(r));
+    const keyOf_ = r => String(cfg.key ? cfg.key(r) : r.id);
 
     // ---------------------------------------------------------------- the columns (Right cost's rules)
     const usable = () => allCols.filter(c => !c.can || c.can());
@@ -466,7 +499,7 @@ function itemsGroupCell(r) {
       const out = new Set();
       if (!L.rows.length) return out;
       for (const c of usable()) {
-        if (fixedCol(c)) continue;
+        if (fixedCol(c) || c.keepEmpty) continue;
         if (!L.rows.some(r => { const v = valueOf(r, c); return v !== null && v !== undefined && v !== ""; })) out.add(c.id);
       }
       return out;
@@ -500,9 +533,79 @@ function itemsGroupCell(r) {
       return { q: L.search.active ? L.search.active.text : "", sort: L.sort.field || "", dir: L.sort.dir || "desc", offset, limit: pageSize, filters: f };
     };
     L.query = () => query(0);
+
+    // ---------------------------------------------------------------- the rows held in the browser (cfg.local)
+    // the same answer as the server's ({ rows: a page, total }), worked out here from the page's rows: the filters, the
+    // search and the sort as the view has them, then the page asked (offset, limit)
+    const filterOf = id => (cfg.filters || []).find(x => x.id === id);
+    function fieldOf(f, r) {
+      let v;
+      try { v = f.value ? f.value(r) : r[f.id] !== undefined && r[f.id] !== null && typeof r[f.id] !== "object" ? r[f.id] : (c => c ? valueOf(r, c) : null)(allCols.find(x => x.id === f.id)); } catch (e) { v = null; }
+      return v === null || v === undefined ? "" : String(v);
+    }
+    // a row kept by a filter: a text filter, the text in its value (or its test); else one of the values ticked
+    const passes = (f, r, v) => f.text ? (f.test ? !!f.test(r, v) : fieldOf(f, r).toLowerCase().includes(String(v).toLowerCase()))
+      : v.some(x => f.test ? !!f.test(r, x) : fieldOf(f, r) === x);
+    function keptBy(rows, filters, skip) {
+      for (const [id, v] of Object.entries(filters || {})) { const f = filterOf(id); if (f && id !== skip) rows = rows.filter(r => passes(f, r, v)); }
+      return rows;
+    }
+    // the search, as Right cost's and the server's (rules/table_tool.py matcher): "like" finds every word typed, or any
+    // entry of a pasted list; "exact" the rows whose code is one of the entries (cfg.exactWhole: the whole text typed)
+    function searched(rows, s) {
+      if (!s) return rows;
+      if (cfg.local.match) return rows.filter(r => cfg.local.match(r, s.text, s.mode));
+      const list = /[\n,\t]/.test(s.text), ts = terms(s.text).map(t => t.toLowerCase());
+      if (s.mode === "exact") {
+        const want = new Set(list || !cfg.exactWhole ? ts : [s.text.trim().replace(/\s+/g, " ").toLowerCase()]), code = allCols.find(c => c.id === cfg.code);
+        return rows.filter(r => want.has(String((code ? valueOf(r, code) : keyOf_(r)) ?? "").trim().toLowerCase()) || (cfg.exactKey && want.has(keyOf_(r).toLowerCase()))
+          || (cfg.local.exact && alsoExact(r).some(v => want.has(v))));
+      }
+      const hayCols = usable().filter(c => c.type !== "select" && c.export !== false);
+      const hay = r => (cfg.local.hay ? String(cfg.local.hay(r) ?? "") : hayCols.map(c => valueOf(r, c)).filter(v => v !== null).join(" \u0001 ")).toLowerCase();
+      return rows.filter(r => { const t = hay(r); return list ? ts.some(x => t.includes(x)) : ts.every(x => t.includes(x)); });
+    }
+    const alsoExact = r => { let a; try { a = cfg.local.exact(r); } catch (e) { a = null; } return (Array.isArray(a) ? a : []).filter(v => v !== null && v !== undefined).map(v => String(v).trim().toLowerCase()); };
+    // the sort: a blank last whichever way, numbers before words, words as a person reads them (9 before 10); ties as they came
+    function sorted(rows) {
+      const c = usable().find(x => x.id === L.sort.field && sortable(x));
+      if (!c) return rows;
+      const by = r => { let v; try { v = c.sortBy ? c.sortBy(r) : valueOf(r, c); } catch (e) { v = null; } return v === undefined || v === "" || (typeof v === "number" && !Number.isFinite(v)) ? null : v; };
+      const sign = L.sort.dir === "asc" ? 1 : -1, keyed = rows.map((r, i) => [by(r), i, r]);
+      keyed.sort((a, b) => {
+        if (a[0] === null || b[0] === null) return a[0] === b[0] ? a[1] - b[1] : a[0] === null ? 1 : -1;
+        if ((typeof a[0] === "number") !== (typeof b[0] === "number")) return typeof a[0] === "number" ? -1 : 1;
+        const d = typeof a[0] === "number" ? a[0] - b[0] : String(a[0]).localeCompare(String(b[0]), "en", { numeric: true, sensitivity: "base" });
+        return d ? d * sign : a[1] - b[1];
+      });
+      return keyed.map(x => x[2]);
+    }
+    // a filter's values and how many rows have each: of the rows the search and the other filters (as being picked) keep
+    function localValues(f, draft) {
+      if (f.text) return [];
+      const pool = searched(keptBy(L.all || [], draft || L.filters, f.id), L.search.active);
+      const opts = f.options ? (typeof f.options === "function" ? f.options(L) : f.options) || [] : null;
+      if (opts) return opts.map(([v, w]) => [String(v), w === undefined ? String(v) : w, pool.filter(r => passes(f, r, [String(v)])).length]);
+      const counts = new Map();
+      for (const r of pool) { const v = fieldOf(f, r); if (v) counts.set(v, (counts.get(v) || 0) + 1); }
+      return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, "en", { numeric: true })).map(v => [v, v, counts.get(v)]);
+    }
+    const valuesOf = (f, draft) => !local || f.values ? f.values(L) || [] : localValues(f, draft);
+    const source = !local ? cfg.source : {
+      async load(q) {
+        let all = cfg.local.rows();
+        if (all && typeof all.then === "function") all = await all;
+        L.all = Array.isArray(all) ? all : [];
+        for (const r of L.all) { const k = keyOf_(r); if (L.selection.has(k)) L.selection.set(k, r); }          // a ticked row: as read now
+        L.matched = sorted(searched(keptBy(L.all, L.filters), L.search.active));
+        return { rows: L.matched.slice(q.offset, q.offset + q.limit), total: L.matched.length, data: null };
+      },
+    };
     // more: the next page added under the rows shown (nothing else drawn again, the scroll kept); fresh: the rows shown asked
     // again in place (a list being worked out again); else the first page
     async function load(more, fresh) {
+      // a list on the server: a kept value its filter's values already rule out (a fixed list) dropped before asking
+      if (!more && L.pruneNext && !local && prune()) { save(); if (cfg.onFilters) cfg.onFilters(L); }
       const my = ++L.seq;
       L.loading = true; L.error = null; L.moreError = null;
       if (!more && !fresh) { L.rows = []; L.total = null; L.selection.clear(); paint(); }
@@ -513,16 +616,17 @@ function itemsGroupCell(r) {
           const want = Math.max(pageSize, L.rows.length);
           rows = [];
           do {
-            d = await cfg.source.load(Object.assign(query(rows.length), { limit: Math.min(500, want - rows.length) }));
+            d = await source.load(Object.assign(query(rows.length), { limit: Math.min(500, want - rows.length) }));
             if (my !== L.seq) return;
             rows = rows.concat(d.rows);
           } while (d.rows.length && rows.length < want && rows.length < d.total);
         } else {
-          d = await cfg.source.load(query(more ? L.rows.length : 0));
+          d = await source.load(query(more ? L.rows.length : 0));
           if (my !== L.seq) return;
           rows = d.rows;
         }
         L.rows = more ? L.rows.concat(rows) : rows; L.total = d.total; L.data = d.data; L.loaded = true; L.loading = false;
+        if (!more && L.pruneNext) { L.pruneNext = false; if (prune()) { save(); changed(); return; } }          // asked again without them
         if (!(more && appendRows(rows))) paint();
         else tailState();
       } catch (e) {
@@ -532,20 +636,55 @@ function itemsGroupCell(r) {
         if (more) { L.moreError = e.message || String(e); tailState(); }
         else { L.error = e.message || String(e); L.loaded = true; paint(); }
       }
-      if (cfg.onLoad) cfg.onLoad(L);
+      if (cfg.onLoad) keepCaret(() => cfg.onLoad(L));          // a page that draws itself again around the table: the search box keeps the focus
     }
+    // GP, 7 Dec 2026: a filter's value kept from an earlier visit (the view kept in this browser, a saved search) that no
+    // longer exists is dropped without a word: a list in the browser, a value no row has (whatever the other filters); a list
+    // on the server, a value its filter's values (the server's, over the whole list) no longer hold. Never for an empty page
+    // the other filters make. True when one was dropped.
+    function prune() {
+      let gone = false;
+      for (const [id, v] of Object.entries(L.filters)) {
+        const f = filterOf(id);
+        if (!f || !Array.isArray(v)) continue;
+        let keep;
+        if (local) keep = x => (L.all || []).some(r => passes(f, r, [x]));
+        else {
+          let known = []; try { known = f.values(L) || []; } catch (e) { known = []; }
+          if (!known.length) continue;          // the values not known: nothing dropped
+          keep = x => known.some(y => String(y[0]) === x);
+        }
+        const now = v.filter(keep);
+        if (now.length === v.length) continue;
+        gone = true;
+        if (now.length) L.filters[id] = now; else delete L.filters[id];
+      }
+      return gone;
+    }
+    L.pruneNext = Object.keys(L.filters).length > 0;
     L.reload = () => load(false);
     L.refresh = () => (!L.loaded || L.error ? load(false) : load(false, true));
     L.more = () => { if (!L.loading && L.total !== null && L.rows.length < L.total) load(true); };
     const changed = () => { if (cfg.onFilters) cfg.onFilters(L); load(false); };
 
     // ---------------------------------------------------------------- the search, the saved views, the sort, the filters
-    function runSearch(mode) { L.search.mode = mode; const t = L.search.text.trim(); L.search.active = t ? { text: t, mode } : null; save(); changed(); }
+    // GP, 7 Dec 2026: a like search runs as it is typed, after a short pause (an exact one on Enter or Search, as before); on
+    // the server only the latest answer is drawn (load's seq)
+    function typed() {
+      clearTimeout(L.typing);
+      if (L.search.mode !== "like") return;
+      L.typing = setTimeout(() => {
+        const t = L.search.text.trim(), a = L.search.active;
+        if (L.search.mode !== "like" || (a ? a.mode === "like" && a.text === t : !t)) return;
+        runSearch("like");
+      }, TYPE_PAUSE);
+    }
+    function runSearch(mode) { clearTimeout(L.typing); L.search.mode = mode; const t = L.search.text.trim(); L.search.active = t ? { text: t, mode } : null; save(); changed(); }
     L.runSearch = runSearch;
     const views = () => [...(cfg.views || [{ name: "Default", filters: {} }]), ...L.searches];
     function applySaved(x) {
       if (!x) return;
-      L.saved = x.name; L.filters = JSON.parse(JSON.stringify(x.filters || {}));
+      L.saved = x.name; L.filters = JSON.parse(JSON.stringify(x.filters || {})); L.pruneNext = true;
       if (x.sort) L.sort = Object.assign({}, x.sort);
       if (x.search) { L.search.active = Object.assign({}, x.search); L.search.text = x.search.text; } else if (x.search === null || x.name === "Default") { L.search.active = null; L.search.text = ""; }
       if (L.input) L.input.value = L.search.text;
@@ -556,7 +695,7 @@ function itemsGroupCell(r) {
     const sameFilters = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
     // the saved view the filters are now, else Default (as Right cost: a filter changed by hand is "Default")
     const sortFields = () => cfg.sortFields || usable().filter(sortable).map(c => [c.id, c.sortLabel || c.header]);
-    const sortName = () => { const f = sortFields().find(x => x[0] === L.sort.field); if (f) return f[1]; const c = allCols.find(x => x.id === L.sort.field); return c ? c.header : L.sort.field; };
+    const sortName = () => { const f = sortFields().find(x => x[0] === L.sort.field); if (f) return f[1]; const c = allCols.find(x => x.id === L.sort.field); return c ? c.header : L.sort.field || "Sort"; };
     const firstDir = c => c.firstDir || (c.num ? "desc" : "asc");
     function setSort(k) { const c = allCols.find(x => x.id === k); L.sort = { field: k, dir: c ? firstDir(c) : "asc" }; save(); load(false); }
     function flipSort() { L.sort = { field: L.sort.field, dir: L.sort.dir === "asc" ? "desc" : "asc" }; save(); load(false); }
@@ -581,7 +720,7 @@ function itemsGroupCell(r) {
     const attrs = () => (cfg.filters || []).map(f => ({ id: f.id, label: f.label, text: !!f.text, placeholder: f.placeholder }));
     function openFilters() {
       filterDrawer({ attrs: attrs(), current: L.filters, memo: L.memo,
-        values: a => { const f = cfg.filters.find(x => x.id === a.id); let v = []; try { v = f.values(L) || []; } catch (e) { v = []; }
+        values: (a, draft) => { const f = cfg.filters.find(x => x.id === a.id); let v = []; try { v = valuesOf(f, draft); } catch (e) { v = []; }
           // a value applied that the list no longer offers stays tickable, so it can be taken off
           for (const x of L.filters[a.id] || []) if (!v.some(y => y[0] === x)) v = v.concat([[x, x, null]]);
           return v; },
@@ -591,12 +730,13 @@ function itemsGroupCell(r) {
     function filterWords(id, v) {
       const f = (cfg.filters || []).find(x => x.id === id); if (!f) return "";
       if (f.text) return `${f.label}: ${v}`;
-      let opts = []; try { opts = f.values(L) || []; } catch (e) { opts = []; }
+      let opts = []; try { opts = valuesOf(f); } catch (e) { opts = []; }
       return `${f.label}: ${v.map(x => { const o = opts.find(y => y[0] === x); return o ? o[1] : x; }).join(", ")}`;
     }
 
     // ---------------------------------------------------------------- export: as shown, and the ticked rows
     async function exportShown(fmt) {
+      if (local) return postShown(fmt, L.matched || L.rows, (cfg.exportShown || {}).name || cfg.label);
       const cols = L.columns().filter(c => c.export !== false).map(c => c.id);
       try {
         toast("Preparing the download…");
@@ -607,20 +747,25 @@ function itemsGroupCell(r) {
       } catch (e) { toast(e.message || String(e), false); }
     }
     async function exportPicked(fmt) {
-      const cols = L.columns().filter(c => c.export !== false), picked = L.rows.filter(r => L.selection.has(keyOf_(r)));
+      return postShown(fmt, (local ? L.matched || L.rows : L.rows).filter(r => L.selection.has(keyOf_(r))), `${cfg.label} ticked`);
+    }
+    // the rows given, as shown (the columns shown, in their order), written by the page's own address (POST {shown})
+    async function postShown(fmt, list_, name_) {
+      const cols = L.columns().filter(c => c.export !== false);
       try {
         toast("Preparing the download…");
-        const shown = { fmt, name: `${cfg.label} ticked`, heads: cols.map(c => c.header), rows: picked.map(r => cols.map(c => valueOf(r, c))) };
+        const shown = { fmt, name: name_, heads: cols.map(c => c.header), rows: list_.map(r => cols.map(c => valueOf(r, c))) };
         const name = await RP.grid.save(await fetch(cfg.exportShown.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shown }) }), `${shown.name}.${fmt}`);
         toast(`Downloaded ${name}`);
       } catch (e) { toast(e.message || String(e), false); }
     }
     L.exportShown = exportShown; L.exportPicked = exportPicked;
+    const canExport = !local || !!cfg.exportShown;          // a list in the browser exports through its page's own address
     const moreMenu = e => menu(e.currentTarget, [...(cfg.more ? cfg.more(L) : []).filter(Boolean),
       view() === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
-      L.rows.length ? "-" : null,
-      L.rows.length ? { label: "Export CSV, as shown", run: () => exportShown("csv") } : null,
-      L.rows.length ? { label: "Export Excel, as shown", run: () => exportShown("xlsx") } : null,
+      L.rows.length && canExport ? "-" : null,
+      L.rows.length && canExport ? { label: "Export CSV, as shown", run: () => exportShown("csv") } : null,
+      L.rows.length && canExport ? { label: "Export Excel, as shown", run: () => exportShown("xlsx") } : null,
       L.selection.size && cfg.exportShown ? { label: `Export the ${words(L.selection.size)} ticked, CSV`, run: () => exportPicked("csv") } : null,
       L.selection.size && cfg.exportShown ? { label: `Export the ${words(L.selection.size)} ticked, Excel`, run: () => exportPicked("xlsx") } : null,
       // a phone's one control for how the rows look (package E): compact rows, the detailed cards, or the table
@@ -666,7 +811,7 @@ function itemsGroupCell(r) {
       const st = pinStyle(c);
       if (c.type === "select") { const b = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${cfg.title ? cfg.title(r) : keyOf_(r)}` }); b.checked = picked(r); b.addEventListener("change", () => { pick(r, b.checked); ticked(); }); return h("td", { class: cls(c), style: st }, b); }
       const v = cellNode(r, c), txt = v instanceof Node ? null : String(v);
-      return h("td", { class: cls(c, c.wrap ? "wrap" : ""), style: st, "data-col": c.id, title: txt && txt.length > 18 ? txt : null }, c.wrap ? h("span", { class: "c2" }, v) : v);
+      return h("td", { class: cls(c, [c.wrap ? "wrap" : "", c.tdClass || ""].filter(Boolean).join(" ")), style: st, "data-col": c.id, title: txt && txt.length > 18 ? txt : null }, c.wrap ? h("span", { class: "c2" }, v) : v);
     }
     const left = () => L.total === null ? 0 : L.total - L.rows.length;
     function tail() {
@@ -684,8 +829,16 @@ function itemsGroupCell(r) {
     }
     const fig = (label, v, cls) => h("span", { class: "mv" + (cls ? " " + cls : "") }, h("small", {}, label), h("b", {}, v === "" || v === null || v === undefined ? "—" : v));
     const openRow = r => { if (cfg.open) cfg.open(r); };
+    // a card that is a node of the page's own (its controls kept): the tick box beside it (a list in the browser)
+    function ownCard(r, node, compact) {
+      const k = keyOf_(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${cfg.title ? cfg.title(r) : k}` }); ck.checked = picked(r);
+      ck.addEventListener("change", () => { pick(r, ck.checked); ticked(); });
+      const cls = [compact ? "crow" : "card", "rpt-own", picked(r) ? "picked" : "", cfg.rowClass ? cfg.rowClass(r) || "" : ""].filter(Boolean).join(" ");
+      return h("div", { class: cls, role: compact ? "listitem" : null, "data-key": k }, h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck), h("div", { class: compact ? "ctext" : "txt" }, node));
+    }
     function cardOf(r) {
-      const k = keyOf_(r), c = cfg.card(r) || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
+      const own = cfg.card(r); if (own instanceof Node) return ownCard(r, own, false);
+      const k = keyOf_(r), c = own || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
       ck.addEventListener("change", () => { pick(r, ck.checked); ticked(); });
       const card = h("div", { class: "card" + (picked(r) ? " picked" : ""), "data-key": k, role: "link", tabindex: "0", "aria-label": `Open ${c.code || k}`, onclick: () => openRow(r), onkeydown: e => { if (e.key === "Enter" && e.target === card) openRow(r); } },
         h("div", { class: "img", style: { background: (c.tint || "#B9BEC7") + "22" }, html: svg(c.icon || "fabric") }), h("div", { class: "bar", style: { background: c.bar || "#B9BEC7" } }),
@@ -697,7 +850,8 @@ function itemsGroupCell(r) {
       return card;
     }
     function crowOf(r) {
-      const k = keyOf_(r), c = cfg.card(r) || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
+      const own = cfg.card(r); if (own instanceof Node) return ownCard(r, own, true);
+      const k = keyOf_(r), c = own || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
       ck.addEventListener("change", () => { pick(r, ck.checked); ticked(); });
       const part = (label, v) => h("span", { class: "cf" }, h("small", {}, label), " ", h("b", {}, v === "" || v === null || v === undefined ? "—" : v));
       const row_ = h("div", { class: "crow" + (picked(r) ? " picked" : ""), role: "listitem", "data-key": k },
@@ -709,9 +863,12 @@ function itemsGroupCell(r) {
       row_.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openRow(r); });
       return row_;
     }
+    // a card's least width: the size chosen (the slider), never below the list's own (cfg.cardMin: a card of the page's own
+    // with its controls, the Negotiation desk's)
+    const cardWidth = () => Math.max(Math.round(L.cardSize * 1.3), cfg.cardMin || 0);
     function cardsView() {
       if (isPhone() && L.density === "compact") return h("div", { class: "crows", role: "list" }, L.rows.map(crowOf), tail());
-      const g = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${Math.round(L.cardSize * 1.3)}px, 1fr))` } }, L.rows.map(cardOf), tail());
+      const g = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${cardWidth()}px, 1fr))` } }, L.rows.map(cardOf), tail());
       return g;
     }
     // the rows of a further page added where they belong; false when the list must be drawn again
@@ -814,14 +971,14 @@ function itemsGroupCell(r) {
     function bar() {
       if (!L.input) {
         L.input = h("input", { class: "search", type: "search", enterkeyhint: "search", "aria-label": cfg.search.label });
-        L.input.addEventListener("input", () => { L.search.text = L.input.value; });
-        L.input.addEventListener("keydown", e => { if (e.key === "Enter") runSearch(L.search.mode); });
-        L.input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); L.search.text = terms(t).join(", "); L.input.value = L.search.text; } });
+        L.input.addEventListener("input", () => { L.search.text = L.input.value; typed(); });
+        L.input.addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(L.typing); runSearch(L.search.mode); } });
+        L.input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); L.search.text = terms(t).join(", "); L.input.value = L.search.text; typed(); } });
       }
       L.input.placeholder = isPhone() ? "Search" : cfg.search.placeholder;
       if (L.input.value !== L.search.text && document.activeElement !== L.input) L.input.value = L.search.text;
       const s = L.search, clear = () => { s.active = null; s.text = ""; L.input.value = ""; save(); changed(); };
-      const slider = view() === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(L.cardSize), "aria-label": "Card size", oninput: e => { L.cardSize = Number(e.target.value); save(); const c = L.el.querySelector(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(L.cardSize * 1.3)}px, 1fr))`; } }) : null;
+      const slider = view() === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(L.cardSize), "aria-label": "Card size", oninput: e => { L.cardSize = Number(e.target.value); save(); const c = L.el.querySelector(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${cardWidth()}px, 1fr))`; } }) : null;
       return toolbar({ input: L.input, mode: s.mode, run: runSearch, likeTip: cfg.search.like, exactTip: cfg.search.exact,
         count: L.rows.length ? countWords(true) : null, afterCount: s.active ? [searchChip(s.active, 40, clear)] : [],
         views: { view: view(), set: setView }, slider,
@@ -840,10 +997,15 @@ function itemsGroupCell(r) {
         if (L.rows.length) chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(false)));
         if (s.active) chips.push(searchChip(s.active, 24, clear));
       }
-      // codes of an exact search that no row has (every row loaded): said, as Right cost's "No Results For"
-      if (s.active && s.active.mode === "exact" && L.loaded && !L.error && L.total !== null && L.rows.length >= L.total && cfg.code) {
+      // codes of an exact search that no row has: said, as Right cost's "No Results For". The server's own word where it gives
+      // one (exact_missing: the entries as typed that found no row, its own reading of a code applied, "F12" as F0012; GP,
+      // 7 Dec 2026: a term that found a row is never named); else worked out here once every row is loaded
+      const missing = !local && L.data && Array.isArray(L.data.exact_missing) ? L.data.exact_missing : null;
+      if (s.active && s.active.mode === "exact" && L.loaded && !L.error && missing) for (const t of missing) chips.push(h("span", { class: "chip bad" }, `No Results For: ${t}`));
+      else if (s.active && s.active.mode === "exact" && L.loaded && !L.error && L.total !== null && L.rows.length >= L.total && cfg.code) {
         const have = new Set(L.rows.map(r => String(valueOf(r, allCols.find(c => c.id === cfg.code)) || "").toLowerCase()));
         if (cfg.exactKey) for (const r of L.rows) have.add(keyOf_(r).toLowerCase());          // the Supplier list: an exact search finds a mill by its key too (rules/table_tool.py)
+        if (local && cfg.local.exact) for (const r of L.rows) for (const v of alsoExact(r)) have.add(v);          // the desk: its fabric codes too
         const ts = cfg.exactWhole && !/[\n,\t]/.test(s.active.text) ? [s.active.text.trim().replace(/\s+/g, " ")] : terms(s.active.text);
         for (const t of ts) if (!have.has(t.toLowerCase())) chips.push(h("span", { class: "chip bad" }, `No Results For: ${t}`));
       }
@@ -868,14 +1030,22 @@ function itemsGroupCell(r) {
       }
       return view() === "list" ? grid(Object.assign(gridOpts(false), { onScroll: null })) : cardsView();
     }
+    // the search box's focus and caret, put back after a redraw that moved or replaced it
+    function caretOf() {
+      const typing = !!L.input && document.activeElement === L.input, caret = typing ? [L.input.selectionStart, L.input.selectionEnd] : null;
+      return () => { if (typing && L.input.isConnected && document.activeElement !== L.input) { L.input.focus(); try { L.input.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text box */ } } };
+    }
+    function keepCaret(fn) { const back = caretOf(); fn(); back(); }
     function paint() {
       const open = L.el.querySelector(".colpanel");
+      const back = caretOf();
       const sc = L.el.querySelector(".gridscroll"), sx = sc ? sc.scrollLeft : 0, sy = sc ? sc.scrollTop : 0, cd = L.el.querySelector(".cards"), ct = cd ? cd.scrollTop : 0;
       fill(L.el, bar(), chipsRow(), body());
       L.el.classList.toggle("rpt-phone", isPhone());
       const sc2 = L.el.querySelector(".gridscroll"); if (sc2) { sc2.scrollLeft = sx; if (L.rows.length) sc2.scrollTop = sy; const hd = L.el.querySelector(".gridhead"); if (hd) hd.scrollLeft = sx; }
       const cd2 = L.el.querySelector(".cards"); if (cd2 && ct) cd2.scrollTop = ct;
       if (open && !isPhone()) { const w = L.el.querySelector(".gridwrap"); if (w) w.append(open); }
+      back();          // a search typed: the box keeps the caret
       L.painted = L.seq; L.paintedPhone = isPhone();
       selbar();
       watchEnd();
@@ -883,6 +1053,7 @@ function itemsGroupCell(r) {
     L.paint = paint;
     // the list as it stands, for the page to put where it draws (drawn again only when something changed since)
     L.node = () => {
+      if (local && !L.loaded && !L.loading && L.seq === 0) load(false);          // a list in the browser: its rows read at its first drawing
       if (L.painted !== L.seq || L.paintedPhone !== isPhone() || !L.el.firstChild) paint(); else selbar();
       requestAnimationFrame(watchEnd);
       return L.el;
