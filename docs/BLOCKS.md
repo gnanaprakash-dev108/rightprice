@@ -178,15 +178,15 @@ the supplier, questions for the next meeting).
 **Files:**
 - `web/pages/rightcost-suppliers.js`
 
-**Requests:** calls `GET /api/suppliers` (the list; part F3: a page at a time, searched, filtered and sorted), `GET /api/suppliers/download` (part F3: the list as shown, CSV or Excel), `GET /api/supplier` (a supplier's page).
+**Requests:** calls `GET /api/suppliers` (the list; part F3: a page at a time, searched, filtered and sorted), `GET /api/suppliers/download` (part F3: the list as shown, CSV or Excel), `POST /api/lists/rightcost/download` (part F3-C: the ticked rows), `GET /api/supplier` (a supplier's page).
 
 **Tables:** none.
 
 **Depends on:** FE-Shell, FE-Kit, BE-Suppliers, BE-RightCost.
 
-**Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
+**Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d, suppliers ("Suppliers F3-C": the list on Right cost's table); check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25, p2, f3
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25, p2, f3, suppliers
 
 ### FE-Fabric-Page
 
@@ -1059,6 +1059,7 @@ git history.)
 - `checks/f3_browser.py` (check_browser.py's section "f3": the table tool on the five big lists, a computer and an iPhone 13, part F3)
 - `checks/f3b_checks.py` (check_server.py's part "f3b": the small lists' downloads as shown, on each page's own address, part F3-B)
 - `checks/f3b_browser.py` (check_browser.py's section "f3b": the table tool on the small lists, a computer and an iPhone 13, and the fourth review's findings, part F3-B)
+- `checks/suppliers_browser.py` (check_browser.py's section "suppliers": the Supplier list on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

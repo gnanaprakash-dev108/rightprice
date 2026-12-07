@@ -14,9 +14,8 @@ import urllib.parse
 
 # each list: its address, its table's id, the address it asks, the rows' field, a column shown as its own value (the
 # code or the name: what the shown rows and the file are compared on), the column sorted, a column hidden, and its filter
+# (the Supplier list is on Right cost's table since part F3-C: its checks are checks/suppliers_browser.py's, section "suppliers")
 LISTS = [
-    {"name": "Supplier list", "addr": "suppliers", "gid": "suppliers", "api": "/api/suppliers", "rows": "suppliers", "idcol": "name",
-     "sort": "bought", "hide": "should", "filter": ("against", "above")},
     {"name": "Fab groups", "addr": "groups", "gid": "groups", "api": "/api/groups", "rows": "groups", "idcol": "code",
      "sort": "code", "hide": "name", "filter": ("recent", "yes")},
     {"name": "Purchase lines", "addr": "purchase-lines", "gid": "purchase-lines", "api": "/api/purchases/lines", "rows": "rows", "idcol": "code",

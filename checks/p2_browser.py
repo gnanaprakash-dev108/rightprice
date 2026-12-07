@@ -132,7 +132,7 @@ def run(data, check, cb):
             sup = api("/api/suppliers")["suppliers"]
             banded = [s for s in sup if s.get("band_hi") is not None and s.get("gap") is not None and (s.get("bought") or s.get("quoted"))]
             page.goto(f"{app.base}/?at={time.time()}#suppliers")
-            page.wait_for_selector(".suptab")
+            page.wait_for_selector(".suptab tbody td[data-col=name] .code")          # part F3-C: Right cost's table (a skeleton row is no mill)
             bars = page.locator(".suptab .bandbar")
             above = page.locator(".suptab .bandbar.above").count()
             check("P2 Supplier list: a bar for each mill's gap against its own band, red above it, with the same in words",
@@ -224,8 +224,9 @@ def run(data, check, cb):
             boxes = [page.locator(".qside .qcard").nth(i).bounding_box() for i in range(min(2, page.locator(".qside .qcard").count()))]
             w2 = wide(page)
             page.goto(f"{app.base}/?at={time.time()}#suppliers")
-            page.wait_for_selector(".supcard")
+            page.wait_for_selector(".rpt[data-table=suppliers] .crow")          # part F3-C: Right cost's compact rows, the bar in each
             w3 = wide(page)
+            sbars = page.locator(".rpt[data-table=suppliers] .crow .bandbar").count()
             page.goto(f"{app.base}/?at={time.time()}#dashboard")
             page.wait_for_selector(".bandcard .bm-row")
             w4 = wide(page)
@@ -235,8 +236,8 @@ def run(data, check, cb):
             stacked = len(boxes) < 2 or boxes[1]["y"] > boxes[0]["y"] + 20
             check("P2 on an iPhone 13: the cost lines, the quotes (one card under another), the Supplier list's bars, Home's mills and the rates' "
                   "Last saved fit the width, nothing sideways, no error",
-                  max(w1, w2, w3, w4, w5) <= 1 and stacked and page.locator(".supcard .bandbar").count() + 1 > 0 and not page.errors,
-                  f"{[w1, w2, w3, w4, w5]} {boxes} {page.errors[:3]}")
+                  max(w1, w2, w3, w4, w5) <= 1 and stacked and sbars > 0 and not page.errors,
+                  f"{[w1, w2, w3, w4, w5]} {boxes} {sbars} bars {page.errors[:3]}")
             page.goto(f"{app.base}/?at={time.time()}#item/{q(kb)}")
             page.wait_for_selector(".dtabs")
             page.evaluate("() => { confirmBox('Remove this step?', 'A made-up question, to measure the buttons.', 'Remove', { danger: true }); }")
