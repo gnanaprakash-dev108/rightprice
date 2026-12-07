@@ -111,12 +111,14 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 - `web/manifest.webmanifest`
 - `web/icons/` (5 icons)
 - `web/pages/blocks.js` (the admins' block labels and "Show block names")
+- `web/access.js` (who this person is and what they may do: `/api/me`, `can`, the menus hidden by role, the account menu's entries; the Users and roles page itself is FE-Users, 7 Dec 2026)
+- `web/access.css` (a page this person may not open)
 
 **Requests:** calls `GET /api/costs`, `GET /api/negotiations`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/me` (offline.js); the service worker keeps `GET /api/...` answers.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Users (who may see what: `web/access.js`), every FE page block (it draws them), BE-RightCost, BE-Access.
+**Depends on:** FE-Kit, every FE page block (it draws them), BE-RightCost, BE-Access.
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
@@ -328,51 +330,245 @@ questions to ask.
 
 **Check tags:** check_server: list, rightcost, access; check_browser: 1, 2-calc
 
-### FE-Prices
+### FE-Prices-Shared
 
-**Purpose:** the Prices menu's pages: yarn and cotton prices, exchange rates, bringing prices in, dated yarn rates, the
-rate tables, the mill rate card, mill cost sheets, calculation settings and Create cost checks (limits, weave merges).
+**Purpose:** what several Prices pages share, not a page: the dated yarn rates card (Yarn prices) and Bring in prices' dated step; the small helpers Yarn forecast and Budget both use (`window.RP_FC`).
 
 **Files:**
-- `web/pages/yarn.js`
-- `web/pages/cotton.js`
-- `web/pages/fx.js`
-- `web/pages/freight.js` (Freight rates, part F1)
-- `web/pages/blendyarns.js` (Blend yarns, 3 Dec 2026)
-- `web/pages/intake.js`
-- `web/pages/rates.js`
-- `web/pages/ratecard.js`
-- `web/pages/costsheets.js`
-- `web/pages/settings.js`
-- `web/pages/costchecks.js`
-- `web/dated.js` (the dated yarn rates card and Bring in prices' dated step)
+- `web/dated.js` (the dated yarn rates card and Bring in prices' dated step: `window.RPDated`)
 - `web/dated.css`
+- `web/pages/forecast-shared.js` (Yarn forecast's and Budget's helpers, 7 Dec 2026)
 
-**Requests:** calls `GET /api/dashboard` (yarn prices), `GET /api/cotton`, `POST /api/cotton`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/costsheet`, `GET /api/costsheet/template`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/app-settings`, `POST /api/app-settings`, `GET /api/cost-checks`, `POST /api/cost-checks/weave`, `POST /api/cost-checks/limits`, `POST /api/cost-checks/undo`.
+**Requests:** calls `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/meta` (dated.js); `POST /api/lists/forecast/download` (forecast-shared.js: Export as shown on Yarn forecast and Budget).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Rates, BE-Dashboard (read-only tables, cotton), BE-Settings.
+**Depends on:** FE-Kit, FE-Shell, BE-Rates, BE-Forecast.
 
-**Checks:** check_browser 1 ("Yarn prices opens", "Cotton prices opens", ... "Exchange rates opens"), 2 ("Rate tables:", "Bring in prices:", "Cotton prices:", "Mill cost sheets:", "Yarn prices:", "The dated rate moves the purchase orders", "After a change of rates every page answers at once"), package_d (Create cost checks); check_server suite ("Yarn rate edit", "Cotton price added", "Cost sheet:", "Bring in prices:"), dated_checks, package_d_checks.
+**Checks:** check_browser 2 ("Yarn prices:", "The dated rate moves the purchase orders"), 2-forecast, 2-packageb (Budget); check_server dated_checks.
+
+**Check tags:** check_server: rates, rightcost, intake, dated, forecast, f3b, access; check_browser: 1, 2-prices, 2-packageb, 2-forecast, f3b
+
+### FE-Prices-Yarn
+
+**Purpose:** Prices > Yarn prices (`#yarn`): the yarn master (edited here), the market reference, the master set against the market, and the dated yarn rates card (FE-Prices-Shared).
+
+**Files:**
+- `web/pages/yarn.js`
+
+**Requests:** calls `GET /api/dashboard` (yarn prices), `GET /api/table/{sheet}`, `PUT /api/table/{sheet}` (RP.kit.tableCard); the dated rates card's (FE-Prices-Shared).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Prices-Shared (`RPDated.card`), BE-Rates, BE-Dashboard.
+
+**Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"); check_server suite ("Yarn rate edit").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-Cotton
+
+**Purpose:** Prices > Cotton prices (`#cotton`): the Shankar-6 history, its chart, and a price added.
+
+**Files:**
+- `web/pages/cotton.js`
+
+**Requests:** calls `GET /api/cotton`, `POST /api/cotton`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Dashboard (cotton).
+
+**Checks:** check_browser 1 ("Cotton prices opens"), 2 ("Cotton prices:"); check_server suite ("Cotton price added").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-FX
+
+**Purpose:** Prices > Exchange rates (`#fx`): rupees per unit of each currency, by month.
+
+**Files:**
+- `web/pages/fx.js`
+
+**Requests:** calls `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser 1 ("Exchange rates opens").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-Freight
+
+**Purpose:** Prices > Freight rates (`#freight`, part F1): each lane's rate in force, added per row or from the template.
+
+**Files:**
+- `web/pages/freight.js`
+
+**Requests:** calls `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `POST /api/freight-rates/upload`, `GET /api/freight-rates/template`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser 1 ("Freight rates opens").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-BlendYarns
+
+**Purpose:** Prices > Blend yarns (`#blendyarns`, 3 Dec 2026): the fibre and blended yarns a blend is costed on, a price per row or from the template.
+
+**Files:**
+- `web/pages/blendyarns.js`
+
+**Requests:** calls `GET /api/blend-yarns`, `POST /api/blend-yarns`, `POST /api/blend-yarns/upload`, `GET /api/blend-yarns/template`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser 1 ("Blend yarns opens"); check_server blends.
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-Intake
+
+**Purpose:** Prices > Bring in prices (`#intake`): yarn prices from a file, a web page or a price service, reviewed before anything is added; the reviewed rows as dated yarn rates (FE-Prices-Shared) or a price site's data (FE-Forecast).
+
+**Files:**
+- `web/pages/intake.js`
+
+**Requests:** calls `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`; the dated step's (FE-Prices-Shared).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Prices-Shared (`RPDated.fromIntake`), FE-Forecast (`RPYarn.siteFromIntake`), BE-Rates.
+
+**Checks:** check_browser 1 ("Bring in prices opens"), 2 ("Bring in prices:"); check_server suite ("Bring in prices:").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-RateTables
+
+**Purpose:** Prices > Rate tables (`#rates`): every drop-down choice's numbers, one table at a time, edited in place.
+
+**Files:**
+- `web/pages/rates.js`
+
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (RP.kit.tabbed).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser 1 ("Rate tables opens"), 2 ("Rate tables:").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-RateCard
+
+**Purpose:** Prices > Mill rate card (`#ratecard`): the optional upcharges of the mill rate card in the rate master.
+
+**Files:**
+- `web/pages/ratecard.js`
+
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (RP.kit.tabbed).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser 1 ("Mill rate card opens").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-CostSheets
+
+**Purpose:** Prices > Mill cost sheets (`#costsheets`): a mill's own figures set beside the rate master, drafted into rate changes.
+
+**Files:**
+- `web/pages/costsheets.js`
+
+**Requests:** calls `GET /api/costsheet`, `GET /api/costsheet/template`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/meta`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser 1 ("Mill cost sheets opens"), 2 ("Mill cost sheets:"), p2; check_server suite ("Cost sheet:").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-Settings
+
+**Purpose:** Prices > Calculation settings (`#settings`): shrinkage, reed space, mill tiers, order size slabs, benchmarks, and Right cost's "Tool unsure" thresholds.
+
+**Files:**
+- `web/pages/settings.js`
+
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (RP.kit.tabbed), `GET /api/app-settings`, `POST /api/app-settings`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates, BE-Settings.
+
+**Checks:** check_browser 1 ("Calculation settings opens").
+
+**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+
+### FE-Prices-CostChecks
+
+**Purpose:** Prices > Calculation settings > Create cost checks (`#cost-checks`, package D): weave merge suggestions and Create cost's limits.
+
+**Files:**
+- `web/pages/costchecks.js`
+
+**Requests:** calls `GET /api/cost-checks`, `POST /api/cost-checks/weave`, `POST /api/cost-checks/limits`, `POST /api/cost-checks/undo`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Settings.
+
+**Checks:** check_browser package_d (Create cost checks); check_server package_d_checks.
 
 **Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
 
 ### FE-Forecast
 
-**Purpose:** Prices > Yarn forecast (its sources, our mills' prices, the report, its settings) and Budget.
+**Purpose:** Prices > Yarn forecast (`#forecast`): its sources, our mills' prices, the report, its settings; `window.RPYarn.siteFromIntake` (Bring in prices' rows as a price site's data).
 
 **Files:**
 - `web/pages/forecast.js`
 - `web/pages/forecast.css`
 
-**Requests:** calls `GET /api/forecast`, `GET /api/forecast/status`, `GET /api/forecast/series`, `POST /api/forecast/train`, `GET /api/forecast/report`, `GET /api/forecast/report/download`, `GET /api/budget/choices`, `POST /api/budget`, `GET /api/yarn-data`, `GET /api/yarn-data/settings`, `POST /api/yarn-data/settings`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`, `POST /api/lists/forecast/download` (part F3-B: the page's lists as shown).
+**Requests:** calls `GET /api/forecast`, `GET /api/forecast/status`, `GET /api/forecast/series`, `POST /api/forecast/train`, `GET /api/forecast/report`, `GET /api/forecast/report/download`, `GET /api/yarn-data`, `GET /api/yarn-data/settings`, `POST /api/yarn-data/settings`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`, `GET /api/meta`; `POST /api/lists/forecast/download` (part F3-B, through FE-Prices-Shared).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Forecast.
+**Depends on:** FE-Kit, FE-Shell, FE-Prices-Shared (`RP_FC`), BE-Forecast.
 
-**Checks:** check_browser 1 ("Yarn forecast opens", "Budget opens"), 2 ("Yarn forecast:", "Budget:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast and Budget before any training").
+**Checks:** check_browser 1 ("Yarn forecast opens"), 2 ("Yarn forecast:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast ... before any training").
+
+**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, f3b
+
+### FE-Budget
+
+**Purpose:** Prices > Budget (`#budget`): a fabric or a set of fabrics on a previous month's, today's and a coming month's yarn prices.
+
+**Files:**
+- `web/pages/budget.js`
+- `web/pages/budget.css`
+
+**Requests:** calls `GET /api/budget/choices`, `POST /api/budget`; `POST /api/lists/forecast/download` (part F3-B, through FE-Prices-Shared).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Prices-Shared (`RP_FC`), BE-Forecast.
+
+**Checks:** check_browser 1 ("Budget opens"), 2 ("Budget:"); check_server package_b_checks ("... Budget before any training").
 
 **Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, f3b
 
@@ -416,35 +612,102 @@ purchases; a new list uploaded.
 
 ### FE-Users
 
-**Purpose:** Users and roles: who may use RightPrice and what each role may do; the shell hides what a role may not use.
+**Purpose:** Users and roles (`#users`): who may use RightPrice and what each role may do; people added, roles changed, switched off, the record of changes. (Who this person is and the menus hidden by role are FE-Shell's `web/access.js`.)
 
 **Files:**
-- `web/access.js`
-- `web/access.css`
+- `web/pages/users.js` (moved from `web/access.js`, 7 Dec 2026)
+- `web/pages/users.css` (moved from `web/access.css`)
 
-**Requests:** calls `GET /api/me`, `GET /api/users`, `POST /api/users/add`, `POST /api/users/change`, `POST /api/users/permissions`.
+**Requests:** calls `GET /api/users`, `POST /api/users/add`, `POST /api/users/change`, `POST /api/users/permissions`.
 
 **Tables:** none.
 
-**Depends on:** FE-Shell, FE-Kit, BE-Access.
+**Depends on:** FE-Shell (`RPA`, `can`, render), FE-Kit, BE-Access.
 
 **Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
 
 **Check tags:** check_server: rightcost, access; check_browser: 1, 3, admin, p2
 
-### FE-Admin
+### FE-Admin-Shared
 
-**Purpose:** part F0's pages for admins, under Settings and account: Change record (every admin change), Error log (server
-errors and failed background jobs), Feature switches (switch a part on or off without a deploy) and Database health.
+**Purpose:** what the four admin pages (part F0) share, not a page: the time in words, the page that failed, the page shut while permissions are off (`window.RP_ADM`).
 
 **Files:**
-- `web/pages/admin.js`
+- `web/pages/admin-shared.js`
 
-**Requests:** calls `GET /api/admin/audit`, `GET /api/admin/errors`, `GET /api/admin/flags`, `POST /api/admin/flags`, `GET /api/health/deep`.
+**Requests:** none.
 
 **Tables:** none.
 
-**Depends on:** FE-Shell (the account menu's entries: `web/access.js`), FE-Kit, BE-Platform.
+**Depends on:** FE-Kit, FE-Shell.
+
+**Checks:** check_browser admin ("F0 pages:"); check_server foundation ("F0:").
+
+**Check tags:** check_server: foundation; check_browser: admin
+
+### FE-Admin-ChangeRecord
+
+**Purpose:** Settings and account > Change record (`#audit`, part F0, admins): every change an admin, a rates editor or the AI assistant made, newest first.
+
+**Files:**
+- `web/pages/admin-audit.js`
+
+**Requests:** calls `GET /api/admin/audit`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the account menu's entries: `web/access.js`), FE-Admin-Shared (`RP_ADM`), BE-Platform.
+
+**Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
+
+**Check tags:** check_server: foundation; check_browser: admin
+
+### FE-Admin-ErrorLog
+
+**Purpose:** Settings and account > Error log (`#errors`, part F0, admins): server errors and failed background jobs, newest first.
+
+**Files:**
+- `web/pages/admin-errors.js`
+
+**Requests:** calls `GET /api/admin/errors`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the account menu's entries: `web/access.js`), FE-Admin-Shared (`RP_ADM`), BE-Platform.
+
+**Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
+
+**Check tags:** check_server: foundation; check_browser: admin
+
+### FE-Admin-Switches
+
+**Purpose:** Settings and account > Feature switches (`#switches`, part F0, admins): a part switched on or off without a deploy.
+
+**Files:**
+- `web/pages/admin-switches.js`
+
+**Requests:** calls `GET /api/admin/flags`, `POST /api/admin/flags`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the account menu's entries: `web/access.js`), FE-Admin-Shared (`RP_ADM`), BE-Platform.
+
+**Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
+
+**Check tags:** check_server: foundation; check_browser: admin
+
+### FE-Admin-Health
+
+**Purpose:** Settings and account > Database health (`#health`, part F0, admins): the database, its tables and rules, the brain, the errors.
+
+**Files:**
+- `web/pages/admin-health.js`
+
+**Requests:** calls `GET /api/health/deep`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the account menu's entries: `web/access.js`), FE-Admin-Shared (`RP_ADM`), BE-Platform.
 
 **Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
 
