@@ -1802,8 +1802,8 @@ CHECK_TAGS = {
     "setup": ["SMOKE", "BE-Purchases", "BE-FabLibrary", "DB-Store"],
     "smoke": ["SMOKE", "FE-Shell"],
     "1": ["FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
-    "1b": ["FE-RightCost-List", "FE-Suppliers"],
-    "1c": ["FE-RightCost-List", "FE-Suppliers"],
+    "1b": ["FE-RightCost-List", "FE-Suppliers", "FE-Shell"],
+    "1c": ["FE-RightCost-List", "FE-Suppliers", "FE-Shell"],
     "2-create": ["FE-CreateCost", "BE-Engine", "BE-RightCost"],
     "2-calc": ["FE-Calculator", "FE-NegoDesk", "BE-Calculator", "BE-NegoDesk", "FE-Compare", "FE-Pack", "BE-Pack", "BE-RightCost", "FE-Shell"],
     "2-fabric": ["FE-Fabric-Page", "FE-RightCost-List", "FE-CreateCost", "FE-Shell"],
@@ -1834,9 +1834,9 @@ CHECK_TAGS = {
     # part F3-C: the three pages on the one table (RP.table, web/pages/rightcost-table.js: FE-RightCost-List; it uses
     # RP.grid.server and RP.grid.save, web/pages/grid.js: FE-Kit; the server's search, sort and downloads, rules/table_tool.py:
     # BE-Server): a change to any of them runs all three
-    "fablib": ["FE-FabLibrary", "FE-RightCost-List", "FE-Kit", "BE-FabLibrary", "BE-Server"],
-    "suppliers": ["FE-Suppliers", "FE-RightCost-List", "FE-Kit", "BE-Suppliers", "BE-Server"],
-    "plines": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "BE-Purchases", "BE-Server"],
+    "fablib": ["FE-FabLibrary", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-FabLibrary", "BE-Server"],
+    "suppliers": ["FE-Suppliers", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Suppliers", "BE-Server"],
+    "plines": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Purchases", "BE-Server"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
