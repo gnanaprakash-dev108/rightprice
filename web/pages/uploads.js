@@ -6,6 +6,72 @@
   "use strict";
   const { h, fmt, day, getJSON, postJSON, toast, pageHead, can, api } = RP.kit;
 
+  // GP, 7 Dec 2026 (every list page on Right cost's table): the uploads, the rate cards and the layouts kept, each in
+  // Right cost's table (RP.table with the rows held in the browser, web/pages/rightcost-table.js): the WFX toolbar (like
+  // and exact search, "Showing X of Y records", card and list views, saved views, the sort, the Filters drawer, ⋮ with
+  // Export as shown: POST /api/lists/uploads/download), the tick boxes, the Columns panel at the right edge, a phone's
+  // rows. Each list is made once and reads its rows from the page's latest answer (D); its buttons act through the page's
+  // latest drawing (P).
+  let D = { uploads: [], rate_cards: [], mappings: [] };
+  const P = {}, T = {};
+  const save = async (path, name) => {
+    try { const r = await api(path); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
+    catch (e) { toast(e.message, false); }
+  };
+  const clear = async (body, what) => {
+    if (!(await confirmBox(`Clear ${what}?`, `Its rows go for good from Right cost (the Negotiation desk keeps its rows, with the figures last seen). This cannot be undone.`, "Clear for good", { danger: true }))) return;
+    try { const r = await (await postJSON("/api/calculator/clear", body)).json(); toast(`Cleared ${fmt(r.uploads, 0)} ${r.uploads === 1 ? "upload" : "uploads"}, ${fmt(r.rows, 0)} rows`); P.ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
+    catch (e) { toast(e.message, false); }
+  };
+  const when = (at) => `${day(String(at).slice(0, 10))} ${String(at).slice(11, 16)}`;
+  const exp = name => ({ url: "/api/lists/uploads/download", name });
+  const search = (placeholder, label, what) => ({ placeholder, label, like: "Search: contains the words", exact: `Exact search: the ${what} is one of those typed`, exactWord: `Exact ${what}` });
+  const sorted_ = key => L => [...new Set(L.all.map(key).filter(Boolean))].sort().map(x => [x, x]);
+  const uplActs = u => h("div", { class: "upl-acts" }, u.has_file ? h("button", { type: "button", class: "btn small", onclick: () => save(`/api/calculator/uploads/${u.id}/file`, u.filename || "upload.xlsx") }, "Download the file") : null,
+    can("do:clear_uploads") ? h("button", { type: "button", class: "btn small danger", onclick: () => clear({ upload_id: u.id }, u.filename || u.label) }, "Clear") : null);
+  const uplCard = u => h("div", { class: "upl" },
+    h("div", { class: "upl-top" }, h("b", {}, u.filename || u.label), h("span", { class: "muted" }, ` ${u.kind}`)),
+    h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "row" : "rows"} now` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
+      `by ${u.uploaded_by || "someone"}, ${when(u.uploaded_at)}`].filter(Boolean).join(" · ")),
+    h("div", { class: "upl-terms" }, u.terms_words), uplActs(u));
+  const uploadsTable = () => T.uploads || (T.uploads = RP.table({ id: "uploads", label: "Uploads", code: "file", key: u => u.id, title: u => u.filename || u.label,
+    local: { rows: () => D.uploads }, exportShown: exp("Uploads"),
+    search: search("Search a file, mill or person", "Search the uploads", "file"),
+    filters: [{ id: "mill", label: "Mill", options: sorted_(u => u.mill) }, { id: "kind", label: "Kind", options: sorted_(u => u.kind) }],
+    columns: [
+      { id: "file", header: "File", pin: true, width: 220, value: u => u.filename || u.label, cell: u => h("b", {}, u.filename || u.label) },
+      { id: "kind", header: "Kind", width: 130 }, { id: "mill", header: "Mill", width: 160 }, { id: "plant", header: "Plant", width: 110 },
+      { id: "rows_now", header: "Rows now", num: true, width: 90, cell: u => fmt(u.rows_now, 0) },
+      { id: "rows_total", header: "Rows in the file", num: true, width: 110, cell: u => u.rows_total ? fmt(u.rows_total, 0) : "" },
+      { id: "terms_words", header: "Terms", width: 320, wrap: true, tdClass: "upl-terms" },
+      { id: "uploaded_by", header: "Uploaded by", width: 130, value: u => u.uploaded_by || "someone" },
+      { id: "uploaded_at", header: "Uploaded", width: 140, value: u => String(u.uploaded_at || "") || null, cell: u => when(u.uploaded_at) },
+      { id: "acts", header: "Actions", width: 240, sort: false, export: false, cell: uplActs }],
+    card: uplCard, empty: () => "No upload yet." }));
+  const cardsTable = () => T.cards || (T.cards = RP.table({ id: "rate-cards", label: "Mills' rate cards", code: "mill", key: c => c.id, title: c => c.mill,
+    local: { rows: () => D.rate_cards || [] }, exportShown: exp("Mills' rate cards"),
+    search: search("Search a mill", "Search the rate cards", "mill"),
+    filters: [{ id: "mill", label: "Mill", options: sorted_(c => c.mill) }],
+    columns: [{ id: "mill", header: "Mill", pin: true, width: 180, cell: c => h("b", {}, c.mill) }, { id: "upload", header: "From", width: 200, value: c => c.upload || "an upload" },
+      { id: "words", header: "Rate card", width: 360, wrap: true, value: c => c.words || "no rate worked out" },
+      { id: "rows_used", header: "Rows used", num: true, width: 90, cell: c => fmt(c.rows_used, 0) }, { id: "rows_off", header: "Rows off the card", num: true, width: 110, value: c => c.rows_off || 0, cell: c => fmt(c.rows_off || 0, 0) },
+      { id: "at", header: "Worked out", width: 120, value: c => String(c.at || "") || null, cell: c => day(String(c.at).slice(0, 10)) }],
+    card: c => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, c.mill), h("span", { class: "muted" }, ` · ${c.upload || "an upload"}`)),
+      h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(String(c.at).slice(0, 10))}`)),
+    empty: () => "No rate card yet." }));
+  const mapWords = m => Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ");
+  const layoutsTable = () => T.layouts || (T.layouts = RP.table({ id: "layouts", label: "Layouts kept", code: "name", key: m => m.mill_key || m.name || m.mill, title: m => m.name || m.mill,
+    local: { rows: () => D.mappings || [] }, exportShown: exp("Layouts kept"),
+    search: search("Search a layout or mill", "Search the layouts", "layout"),
+    filters: [{ id: "mill", label: "Mill", options: sorted_(m => m.mill) }],
+    columns: [{ id: "name", header: "Layout", pin: true, width: 200, value: m => m.name || m.mill, cell: m => h("b", {}, m.name || m.mill) },
+      { id: "mill", header: "Mill", width: 160 }, { id: "whose", header: "Kept for", width: 150, value: m => m.whose === "uploader" ? `${m.mill}'s own` : `the mill` },
+      { id: "mapping", header: "Columns read", width: 420, wrap: true, value: mapWords },
+      { id: "saved_by", header: "Saved by", width: 130, value: m => m.saved_by || "someone" }, { id: "saved_at", header: "Saved", width: 120, value: m => String(m.saved_at || "") || null, cell: m => day(String(m.saved_at).slice(0, 10)) }],
+    card: m => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, m.name || m.mill), h("span", { class: "muted" }, m.whose === "uploader" ? ` · ${m.mill}'s own` : ` · for ${m.mill}`)),
+      h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(String(m.saved_at).slice(0, 10))}`)),
+    empty: () => "No layout kept yet." }));
+
   RP.page("uploads", { title: "Uploads", section: "Right cost", tab: false }, async (arg, ctx) => {
     let d;
     try { d = await getJSON("/api/calculator"); }
@@ -13,72 +79,23 @@
     if (d.feature && !d.feature.shown) return [...pageHead("Uploads", "The quote sheets kept for Right cost."),
       h("div", { class: "notice info" }, "Uploads, the Negotiation desk, Mills and What-if are shown to admins first. Upload quotes from Right cost as before."),
       h("p", {}, h("a", { href: "#rightcost" }, "← Right cost"))];
-    const clearOne = can("do:clear_uploads");
-    const save = async (path, name) => {
-      try { const r = await api(path); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
-      catch (e) { toast(e.message, false); }
-    };
-    const clear = async (body, what) => {
-      if (!(await confirmBox(`Clear ${what}?`, `Its rows go for good from Right cost (the Negotiation desk keeps its rows, with the figures last seen). This cannot be undone.`, "Clear for good", { danger: true }))) return;
-      try { const r = await (await postJSON("/api/calculator/clear", body)).json(); toast(`Cleared ${fmt(r.uploads, 0)} ${r.uploads === 1 ? "upload" : "uploads"}, ${fmt(r.rows, 0)} rows`); ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
-      catch (e) { toast(e.message, false); }
-    };
+    P.ctx = ctx; D = d;
+    for (const L of Object.values(T)) if (L.loaded) L.refresh();          // the page drawn again (a Clear): each list's rows read again in place
     const acts = h("div", { class: "calc-acts" },
       can("do:upload") && typeof calcUpload === "function" ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, "Upload quotes") : null,
       h("button", { type: "button", class: "btn", onclick: () => save("/api/calculator/template", "RightPrice_quote_template.xlsx") }, "Download the template"),
       h("button", { type: "button", class: "btn", onclick: async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } } }, "Download the rows as uploaded"),
-      clearOne && d.uploads.length ? h("button", { type: "button", class: "btn danger", onclick: () => clear({ all: true }, `all ${d.uploads.length} uploads`) }, "Clear all") : null);
-    // part F3-B (GP, 4 Dec 2026: every list the same table tool): the uploads, the rate cards and the layouts kept, each in
-    // RP.grid held in the browser (this page's answer, read as before): sort, search, Columns…, Export as shown (POST
-    // /api/lists/uploads/download), a phone's cards, the view kept
-    const when = (at) => `${day(String(at).slice(0, 10))} ${String(at).slice(11, 16)}`;
-    const exp = name => ({ url: "/api/lists/uploads/download", method: "POST", name });
-    const uplCard = u => h("div", { class: "upl" },
-      h("div", { class: "upl-top" }, h("b", {}, u.filename || u.label), h("span", { class: "muted" }, ` ${u.kind}`)),
-      h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "row" : "rows"} now` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
-        `by ${u.uploaded_by || "someone"}, ${when(u.uploaded_at)}`].filter(Boolean).join(" · ")),
-      h("div", { class: "upl-terms" }, u.terms_words), uplActs(u));
-    const uplActs = u => h("div", { class: "upl-acts" }, u.has_file ? h("button", { type: "button", class: "btn small", onclick: () => save(`/api/calculator/uploads/${u.id}/file`, u.filename || "upload.xlsx") }, "Download the file") : null,
-      clearOne ? h("button", { type: "button", class: "btn small danger", onclick: () => clear({ upload_id: u.id }, u.filename || u.label) }, "Clear") : null);
-    const list = d.uploads.length ? h("div", { class: "upl-kept" }, RP.grid({ id: "uploads", label: "Uploads", unit: ["upload", "uploads"],
-      local: { rows: () => d.uploads }, export: exp("Uploads"), classes: { cards: "upl-list" },
-      search: { placeholder: "Search a file, mill or person", label: "Search the uploads" },
-      filters: [{ id: "mill", label: "Mill", options: g => [...new Set(g.all.map(u => u.mill).filter(Boolean))].sort().map(x => [x, x]) },
-        { id: "kind", label: "Kind", options: g => [...new Set(g.all.map(u => u.kind).filter(Boolean))].sort().map(x => [x, x]) }],
-      columns: [
-        { id: "file", head: "File", pin: true, value: u => u.filename || u.label, cell: u => h("b", {}, u.filename || u.label) },
-        { id: "kind", head: "Kind" }, { id: "mill", head: "Mill" }, { id: "plant", head: "Plant", hidden: !d.uploads.some(u => u.plant) },
-        { id: "rows_now", head: "Rows now", num: true, cell: u => fmt(u.rows_now, 0) },
-        { id: "rows_total", head: "Rows in the file", num: true, cell: u => u.rows_total ? fmt(u.rows_total, 0) : "" },
-        { id: "terms_words", head: "Terms", wide: true, tdClass: "upl-terms" },
-        { id: "uploaded_by", head: "Uploaded by", value: u => u.uploaded_by || "someone" },
-        { id: "uploaded_at", head: "Uploaded", value: u => String(u.uploaded_at || "") || null, cell: u => when(u.uploaded_at) },
-        { id: "acts", head: "Actions", sort: false, export: false, cell: uplActs }],
-      card: uplCard, empty: () => "No upload matches: clear the search or a filter." }).node())
+      can("do:clear_uploads") && d.uploads.length ? h("button", { type: "button", class: "btn danger", onclick: () => clear({ all: true }, `all ${d.uploads.length} uploads`) }, "Clear all") : null);
+    const list = d.uploads.length ? h("div", { class: "upl-kept" }, uploadsTable().node())
       : RP.kit.emptyState({ icon: "inbox", title: "No upload yet", line: "Upload a mill's quote sheet from Right cost: it is checked first, then kept here until an admin clears it." });
     // each mill's rate card, worked back from its own sheets (GP, 3 Dec 2026): a later sheet is set against it
     const cards = (d.rate_cards || []).length ? h("div", { class: "card" }, h("h2", {}, "Mills' rate cards"),
       h("p", { class: "sub" }, "Worked back from each mill's own price sheet: its base price at the standard construction, and what it adds for an extra end and an extra pick. A later sheet is checked against these."),
-      RP.grid({ id: "rate-cards", label: "Mills' rate cards", unit: ["mill", "mills"], local: { rows: () => d.rate_cards }, export: exp("Mills' rate cards"), classes: { cards: "upl-list" },
-        search: { placeholder: "Search a mill", label: "Search the rate cards" },
-        columns: [{ id: "mill", head: "Mill", pin: true, cell: c => h("b", {}, c.mill) }, { id: "upload", head: "From", value: c => c.upload || "an upload" },
-          { id: "words", head: "Rate card", wide: true, value: c => c.words || "no rate worked out" },
-          { id: "rows_used", head: "Rows used", num: true, cell: c => fmt(c.rows_used, 0) }, { id: "rows_off", head: "Rows off the card", num: true, value: c => c.rows_off || 0, cell: c => fmt(c.rows_off || 0, 0) },
-          { id: "at", head: "Worked out", value: c => String(c.at || "") || null, cell: c => day(String(c.at).slice(0, 10)) }],
-        card: c => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, c.mill), h("span", { class: "muted" }, ` · ${c.upload || "an upload"}`)),
-          h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(String(c.at).slice(0, 10))}`)) }).node()) : null;
+      cardsTable().node()) : null;
     // the column-mapping templates: a mill's (or an uploader's) layout, used again without asking
-    const mapWords = m => Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ");
     const tpls = (d.mappings || []).length ? h("div", { class: "card" }, h("h2", {}, "Layouts kept (templates)"),
       h("p", { class: "sub" }, "A sheet in another layout is read through its columns as chosen once: kept for the mill (or for the person who uploaded it, where no mill was named), and used again without asking."),
-      RP.grid({ id: "layouts", label: "Layouts kept", unit: ["layout", "layouts"], local: { rows: () => d.mappings }, export: exp("Layouts kept"), classes: { cards: "upl-list" },
-        search: { placeholder: "Search a layout or mill", label: "Search the layouts" },
-        columns: [{ id: "name", head: "Layout", pin: true, value: m => m.name || m.mill, cell: m => h("b", {}, m.name || m.mill) },
-          { id: "mill", head: "Mill" }, { id: "whose", head: "Kept for", value: m => m.whose === "uploader" ? `${m.mill}'s own` : `the mill` },
-          { id: "mapping", head: "Columns read", wide: true, value: mapWords },
-          { id: "saved_by", head: "Saved by", value: m => m.saved_by || "someone" }, { id: "saved_at", head: "Saved", value: m => String(m.saved_at || "") || null, cell: m => day(String(m.saved_at).slice(0, 10)) }],
-        card: m => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, m.name || m.mill), h("span", { class: "muted" }, m.whose === "uploader" ? ` · ${m.mill}'s own` : ` · for ${m.mill}`)),
-          h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(String(m.saved_at).slice(0, 10))}`)) }).node()) : null;
+      layoutsTable().node()) : null;
     // the Calculator's settings: an admin's (the price basis, the C2FO %, who sees the new pages)
     let settingsCard = null;
     if (can("do:calculator_settings")) {
