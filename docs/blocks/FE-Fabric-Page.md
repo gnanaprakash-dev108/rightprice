@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
+
+GP: each page its own front-end block, its code moved as is. The parts of a fabric's Negotiation tab drawn with the Calculator's switch moved as they were to the end of `web/pages/rightcost-item.js`: the counter ladder and the quote history (from `rightcost-nego.js`) and the mill's own cost break-up (from `rightcost-calc.js`). Nothing a person sees or does changed.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 The Item tab shows Should-cost + freight Rs/m and the gap against the labelled basis, the opening and aim of a Push, Rs above the top of the range, Firm's words beside a placeholder, "Older quote". The Negotiation tab reads the brief from `GET /api/costs/brief` (at the tracker's price when there is one), so its basis is the card's and the ladder's (it used to cost without freight). Every mill's quote: the server's summary, the quotes that count apart from those set aside (with why), and the badge "Lowest" or "Lowest that counts" only where the server gives one.

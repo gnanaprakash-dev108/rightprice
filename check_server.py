@@ -1094,7 +1094,7 @@ def package_d_checks(c, check):
           c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
     check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
           common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
-    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-calc.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-shared.js", "web/pages/rightcost-mills.js", "web/pages/rightcost-whatif.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
     left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
     check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
           "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))

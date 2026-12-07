@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
+
+GP: each page its own front-end block, its code moved as is. `web/pages/rightcost-table.js` (the one table design) is FE-Kit's now; the page's head and tabs are FE-RightCost-Shared's (`renderRightCost`, moved from the shell's render()). This block keeps `rightcost-filters.js` and `rightcost-list.js`, unchanged.
+
 ## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
 
 RP.table: `exactKey` (the Supplier list) — an exact search that the server also matches by the row's key shows no "No Results For" chip for a key typed. Checked: check_browser suppliers.

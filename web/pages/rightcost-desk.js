@@ -162,3 +162,28 @@ function deskAgree(r, undo) {
       : [h("p", {}, `Its fabric codes (${r.codes_text}) move to Purchases › Plan purchases, one row per code and mill.`), h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Agreed price Rs/m (delivered, before GST; blank: the quote)"), price)],
     [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: go }, undo ? "Open again" : "Agree")]);
 }
+
+// part F2.5 (moved here on 7 Dec 2026, as it was, from web/pages/rightcost-nego.js)
+const NEGO = { ladders: null, requote: null, asked: false };
+
+// ---------------------------------------------------------------- the Negotiation desk: the ladders, links, the re-quote count
+async function negoDeskLoad() {
+  if (NEGO.asked) return;
+  NEGO.asked = true;
+  try { const [w, q] = await Promise.all([calcJSON("/api/walkaway"), calcJSON("/api/quotes/requote")]); NEGO.ladders = Object.fromEntries(w.rows.map(x => [x.key, x])); NEGO.requote = q; }
+  catch (e) { NEGO.ladders = {}; NEGO.requote = { count: null, error: e.message }; }
+  if (onRightCost() && state.tab === "desk") render();
+}
+function negoDeskHead() {
+  if (!NEGO.asked) negoDeskLoad();
+  const q = NEGO.requote;
+  return h("div", { class: "ng-deskbar noprint" }, h("a", { class: "btn line small", href: "#meeting" }, "Meeting sheets"), h("a", { class: "btn line small", href: "#club" }, "Club orders"),
+    q && q.count !== null && q.count !== undefined ? h("a", { class: "ng-requote" + (q.count ? " warn" : ""), href: "#meeting", title: q.line }, `${n0(q.count)} ${q.count === 1 ? "quote" : "quotes"} to re-quote`) : null);
+}
+function negoDeskLadders(r) {
+  if (!NEGO.ladders) return null;
+  const xs = (r.codes || []).map(c => NEGO.ladders[c.key]).filter(x => x && !x.none);
+  if (!xs.length) return null;
+  return h("div", { class: "ng-dl" }, xs.map(x => h("div", {}, h("b", {}, x.code), ` open ${n2(x.opening)} · aim ${n2(x.aim)} · walk-away ${n2(x.walk_away)}`)));
+}
+const negoMeetingLink = r => h("a", { class: "btn small", href: "#meeting/" + encodeURIComponent(r.mill_key) }, "Meeting sheet");

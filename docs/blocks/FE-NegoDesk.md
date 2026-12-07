@@ -1,8 +1,12 @@
 # FE-NegoDesk: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-negodesk). Right cost's Negotiation desk tab and Purchases > Plan purchases.
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-negodesk). Right cost's Negotiation desk tab (since 7 Dec 2026; until then also Plan purchases, the meeting sheets and club orders, now FE-Purchases-Plan, FE-Meeting and FE-Club).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
+
+GP: each page its own front-end block, its code moved as is. This block is now the Negotiation desk tab alone: the desk's part F2.5 (its links, ladders and re-quote count) moved as it was from `web/pages/rightcost-nego.js` to the end of `web/pages/rightcost-desk.js`; the pages #meeting and #club are FE-Meeting and FE-Club, Plan purchases FE-Purchases-Plan, a fabric's ladder and quote history FE-Fabric-Page, the shared helpers FE-RightCost-Shared. Nothing a person sees or does changed.
 
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
