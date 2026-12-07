@@ -1,6 +1,7 @@
 # Handover for the next build session
 
-Written 4 December 2026, 06:30 UTC, at the end of a long session (`main` at 3d8c4e8). Read this file first, then
+Written 4 December 2026, updated 7 December 2026 (`main` at 62c208b). Read [CLAUDE.md](../CLAUDE.md) first (GP's
+standing instructions), then this file, then
 [PROGRESS.md](../PROGRESS.md) (what is live, GP's open decisions, the nine rules) and [BLOCKS.md](BLOCKS.md).
 
 ## Who and what
@@ -18,38 +19,31 @@ Written 4 December 2026, 06:30 UTC, at the end of a long session (`main` at 3d8c
   - On the live site use read-only assistant tools unless he asks.
   - Never change the seed database `rp_seed`. Copy it with `CREATE DATABASE x TEMPLATE rp_seed` and drop the copy after.
 
-## State: everything built is merged and live
+## State: everything built is merged and live (7 Dec 2026)
 
-Merged PRs 57 to 63 on 3-4 Dec 2026: F0, pins, Blends, Home money, F2, P2, F2.5. PROGRESS.md has the details. No branch
-holds unmerged work. Live is checked: deep health OK, 23 migrations, 128 tools, no new errors.
+- PR 70 merged: Fab library, Purchase lines and Suppliers use Right cost's table (WFX toolbar, item column header,
+  Columns panel), each page with its own data; per-page checks; CLAUDE.md.
+- First fast deploy confirmed (about 5 minutes); live deep health OK, 24 migrations, 129 tools.
+- History rewrite done and force-pushed (PROGRESS.md, open decision 5). Only `main` remains; old clones must be replaced.
+- Sign-in: setup A, guest invites (GP, 7 Dec 2026).
+- GP is adding a "Protect main" ruleset (pull request + green `checks`, no force push or deletion, admin bypass). A
+  history rewrite needs it paused first.
 
-Sign-in on 4 Dec (PROGRESS.md, "Sign-in"): permissions are on and GP can sign in. GP was choosing between guest
-invites (setup A, so colleagues can use their GP's company work e-mails) and any-Microsoft-account (setup B, where those
-work e-mails need their IT's admin consent). Ask GP which is in place before advising on sign-in.
+## Next work
 
-## Next work, in GP's order (ask him to confirm)
+The ranked to-do list is in PROGRESS.md ("To-do, ranked"). Take the top item, one at a time; GP sets the order.
 
-1. **F3: one table tool everywhere.**
-   - One table component on every list page: sort, filter, column picker, export, phone cards.
-   - The pages are Right cost, the desk, Mills, Purchases lines, Fab library, Fab groups, Suppliers, Uploads and Meeting
-     sheets.
-   - Then a whole-app cold review on desktop and phone (the `elephant-goldfish` skill, rule 7).
-2. **Repository clean-up, then the history rewrite.** See PROGRESS.md, open decision 5. Do it last, after F3 merges, and
-   show GP the file list first. The tree is clean on branch claude/bold-goldberg-0v4g5t (4 Dec 2026): made-up names and
-   made-up data files (`tools/make_up_masters.py`). Deploying it needs no manual step: live reads the market file
-   (`inputs/Yarn_Inteliigence_Master.xlsx`) only when an admin asks (Prices > Yarn prices "See what it holds" / Load, the
-   yarn data source "market_file", or their assistant tools), never at startup or for a forecast or yarn-data page; those
-   read the database, which already holds the loaded prices. The code's copy is made up and refused as data (409), so only
-   a new load needs GP's real file in `/home/rightprice-data/inputs/` (found at each load: no restart). The cotton
-   forecasts' spinner is kept as a yarn setting and changed only by an admin. The spinner the dated rates surely match is data:
-   the one supplier of the dated market rates the database holds, else the one linen spinner of the file itself
-   (`rules/dated.sure_spinner`), never a name in the code. The live rates are safe: the code's rate master
-   is written only into a database with no rate version (`store.begin_rates`).
-3. **Small follow-ups:**
-   - The purchase-year upload reader needs its own zip guard, ratio only (a year's file can open up past 60 MB).
-   - The rate master is still brought up to date, and a version saved, on the first read after a code upgrade
-     (`masters._add_missing_tables` via `up_to_date`). Move that to startup so no GET ever saves.
-   - Optional: a runbook. GP deferred it.
+Notes the to-do items need:
+- **Market file.** Live reads `inputs/Yarn_Inteliigence_Master.xlsx` only when an admin asks (Prices > Yarn prices "See
+  what it holds" / Load, the yarn data source "market_file", or their assistant tools), never at startup or for a forecast
+  or yarn-data page; those read the database. The code's copy is made up and refused as data (409), so a new load needs
+  GP's real file in `/home/rightprice-data/inputs/` (found at each load: no restart). The spinner the dated rates surely
+  match is data (`rules/dated.sure_spinner`), never a name in the code. The code's rate master is written only into a
+  database with no rate version (`store.begin_rates`).
+- **Zip guard:** the purchase-year upload reader needs its own, ratio only (a year's file can open up past 60 MB).
+- **Rates at startup:** the rate master is still brought up to date, and a version saved, on the first read after a code
+  upgrade (`masters._add_missing_tables` via `up_to_date`). Move that to startup so no GET ever saves.
+- A runbook is optional; GP deferred it.
 
 ## How this session worked (keep doing it)
 

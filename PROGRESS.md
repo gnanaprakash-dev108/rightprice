@@ -1,6 +1,6 @@
 # RightPrice: status
 
-As of 4 December 2026, 06:30 UTC (`main` at 3d8c4e8, all parts merged and live). Owner: GP. **The aim of the tool is a
+As of 7 December 2026 (`main` at 62c208b, all parts merged and live). Owner: GP. **The aim of the tool is a
 better negotiation with the vendor:** every screen is judged by whether it helps a fabric buyer walk into a meeting with a
 mill better prepared. **A new build session starts with [docs/HANDOVER.md](docs/HANDOVER.md).**
 
@@ -11,7 +11,7 @@ answers are in [docs/QUESTIONS_FOR_GP.md](docs/QUESTIONS_FOR_GP.md).
 ## What is live
 
 The Azure web app `rightprice` (B1, India South Central), deployed from `main` by `.github/workflows/main_rightprice.yml`
-on every merge, on Azure PostgreSQL 16 (the only store). Live on 4 Dec 2026: deep health OK, 23 migrations applied, 128
+on every merge, on Azure PostgreSQL 16 (the only store). Live on 7 Dec 2026: deep health OK, 24 migrations applied, 129
 assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full re-cost about 47 s), Application Insights on.
 - **Sign-in (GP, 4 Dec 2026):** App Service Authentication (Microsoft), require sign-in, 302 to the login page;
   `RIGHTPRICE_ADMINS` is set (GP), so **permissions are on**: only addresses an admin adds on Users and roles get in.
@@ -41,6 +41,27 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 - **Empty until GP uses it:** no mill quotes are on the live site yet, so the desk, meeting sheets, walk-away, quote
   history and club orders show empty lists until quotes are uploaded (Right cost > Upload quotes).
 
+## To-do, ranked (GP sets the order; Claude updates it at the end of every job)
+
+Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
+
+1. **Close the SWOT items on GP's side** (guided by Claude): a second Admin on Users and roles (done 7 Dec 2026);
+   two-step sign-in on GP's GitHub account (done); the "Protect main" ruleset is Active (done 7 Dec 2026). No preview site for now (GP, 7 Dec 2026: keep B1; GP looks by eye after each merge).
+2. **First real quote round:** GP uploads one real round of mill quotes (Right cost > Upload quotes); Claude follows it end
+   to end and fixes what trips him up. Until then the desk, meeting sheets, walk-away and quote history are empty.
+3. **Fibre Dyed** (open decision 2): cost about 795 codes as Yarn Dyed, or leave them uncosted.
+4. **Blend yarn prices** (open decision 3, GP's data): until then every blend is "Tool unsure".
+5. **Test restore of the database backup, and e-mail alerts** (GP, 7 Dec 2026: both later, together; remind GP once the
+   UX/UI and Right cost are set): restore to a spare server `rightprice-db-restoretest`, see the database listed, delete
+   the spare server the same day; alerts by e-mail when the site is down (free Azure monitoring).
+6. **A whole-app cold review** on desktop and phone (the `elephant-goldfish` skill), then fix the top findings.
+7. **Next package:** P2 (marking unsure figures), P3 (speed and consistency) or P4 (wording and layout): GP chooses.
+8. **Small follow-ups (on hold, GP's "1 to 10"):** why the brain's costed count went from 4,286 to 4,283; the
+   purchase-year upload's own zip guard; bring the rate master up to date at startup, not on a GET; rename or keep the
+   test supplier names; drop the leftover review databases.
+9. **GitHub Support request** (optional, only if others are invited to the repository): remove the old pull request refs
+   #1-#70 that still hold the pre-clean-up history.
+
 ## Open decisions for GP
 
 1. **Users:** add yourself as Admin on Users and roles (so a change to the app setting never locks you out), then each
@@ -50,13 +71,10 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
    in no sum.
 4. **Data to send:** yarn prices July-November 2026; mill cost sheets from one or two mills; real poly cotton and linen
    rates; a current Amsler 24s quote; price sheets from more mills.
-5. **Repository clean-up and history rewrite (approved; do last):** the current tree is clean (4 Dec 2026, branch
-   claude/bold-goldberg-0v4g5t: made-up names, made-up `data/Rate_Master.xlsx` and `inputs/Yarn_Inteliigence_Master.xlsx`
-   from `tools/make_up_masters.py`; a deploy never writes them over the live rates). Before deploying it, put the real market
-   file in `/home/rightprice-data/inputs/`. Still to do: rewrite history (the replacement list is kept outside the
-   repository; the old .xlsx/.pdf blobs need removing by path) and force-push `main`, after showing GP the exact file list.
-6. **Faster deploy (built 4 Dec 2026):** to switch it on, run the deploy workflow by hand with "no: GitHub builds them",
-   or set the app setting `SCM_DO_BUILD_DURING_DEPLOYMENT` to `false` (docs/AZURE_DEPLOY.md, "How a deploy works").
+5. **Repository clean-up and history rewrite: done 7 Dec 2026.** `main` was rewritten with git-filter-repo (real data
+   files, screenshots and mill names removed from every version) and force-pushed; only `main` remains. Re-clone any old
+   copy; never push from one. The old pull request refs stay until GitHub Support removes them (to-do item 8).
+6. **Faster deploy: on since 7 Dec 2026** (`SCM_DO_BUILD_DURING_DEPLOYMENT=false`); a deploy takes about 5 minutes.
 7. **Older items still open:** the Rs 390/kg printing rate; the calibration draft (recommend not applying); CAI and Textile
    Commissioner sources (need permission); `ANTHROPIC_API_KEY` for real e-mail drafts; switching on
    `security_headers_strict` once inline scripts are moved out; `pg_trgm` for Fab library search; SAP's unit `"`.

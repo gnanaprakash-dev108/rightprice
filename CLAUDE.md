@@ -94,4 +94,14 @@ GP asked for this: say it at once, kindly and in one line, when:
 - a new ask arrives mid-work: queue it unless GP says "now";
 - a setting on GP's side blocks work.
 
+## 11. Standing practice (GP, 7 Dec 2026)
+
+- **A short spec before each build:** the pages, a picture of what GP wants, what stays as it is. GP confirms it before
+  the build starts. A small fix may skip it.
+- **Test the database restore:** restore the backup to a spare database once, and again every few months, so the data is
+  proven to come back.
+- **Main is locked on GitHub:** a ruleset needs a pull request with the "checks" job green, and blocks force pushes and
+  deletion. GP (repository admin) can bypass only in an emergency. History rewrites need GP to pause the ruleset first.
+- **One ranked to-do list in PROGRESS.md:** GP sets the order. Claude updates it at the end of every job.
+
 More detail on how sessions have worked: docs/HANDOVER.md, PROGRESS.md and docs/BLOCKS.md.
