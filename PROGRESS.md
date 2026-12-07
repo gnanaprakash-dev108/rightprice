@@ -45,19 +45,21 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
-1. **Close the SWOT items on GP's side** (guided by Claude): a second Admin on Users and roles; one test restore of the
-   database backup to a spare database; e-mail alerts when the site is down (free Azure monitoring); two-step sign-in on
-   GP's GitHub account; switch the "Protect main" ruleset to Active. A preview site needs the Standard plan: GP's call.
+1. **Close the SWOT items on GP's side** (guided by Claude): a second Admin on Users and roles (done 7 Dec 2026);
+   e-mail alerts when the site is down (free Azure monitoring); two-step sign-in on
+   GP's GitHub account; the "Protect main" ruleset is Active (done 7 Dec 2026). A preview site needs the Standard plan: GP's call.
 2. **First real quote round:** GP uploads one real round of mill quotes (Right cost > Upload quotes); Claude follows it end
    to end and fixes what trips him up. Until then the desk, meeting sheets, walk-away and quote history are empty.
 3. **Fibre Dyed** (open decision 2): cost about 795 codes as Yarn Dyed, or leave them uncosted.
 4. **Blend yarn prices** (open decision 3, GP's data): until then every blend is "Tool unsure".
-5. **A whole-app cold review** on desktop and phone (the `elephant-goldfish` skill), then fix the top findings.
-6. **Next package:** P2 (marking unsure figures), P3 (speed and consistency) or P4 (wording and layout): GP chooses.
-7. **Small follow-ups (on hold, GP's "1 to 10"):** why the brain's costed count went from 4,286 to 4,283; the
+5. **Test restore of the database backup** (GP, 7 Dec 2026: later; remind GP once the UX/UI and Right cost are set):
+   restore to a spare server `rightprice-db-restoretest`, see the database listed, delete the spare server the same day.
+6. **A whole-app cold review** on desktop and phone (the `elephant-goldfish` skill), then fix the top findings.
+7. **Next package:** P2 (marking unsure figures), P3 (speed and consistency) or P4 (wording and layout): GP chooses.
+8. **Small follow-ups (on hold, GP's "1 to 10"):** why the brain's costed count went from 4,286 to 4,283; the
    purchase-year upload's own zip guard; bring the rate master up to date at startup, not on a GET; rename or keep the
    test supplier names; drop the leftover review databases.
-8. **GitHub Support request** (optional, only if others are invited to the repository): remove the old pull request refs
+9. **GitHub Support request** (optional, only if others are invited to the repository): remove the old pull request refs
    #1-#70 that still hold the pre-clean-up history.
 
 ## Open decisions for GP
