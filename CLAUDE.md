@@ -66,4 +66,32 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 
 - Ask GP which setup is in place (guest invites or any Microsoft account) before advising on sign-in.
 
+## 8. Claude's own weak spots, and the guard for each (GP, 7 Dec 2026)
+
+| Weak spot | Guard |
+|---|---|
+| Assumed instead of asking | Before any build, say the plan back to GP in 3-5 lines: pages, what changes, what stays. Wait for GP's OK. |
+| Wrong counts and times | Count with a command before saying a number. Give a range, and say so as soon as an estimate slips. |
+| Worked on the full-size database | Few rows of made-up data only (rule 3). |
+| Split work late | Plan the parallel split at the start of every job. |
+| Long, technical reports | Five lines by default; detail only when asked (rule 6). |
+| Agents choosing on their own | Any choice an agent made goes to GP as a question before merge. |
+
+## 9. Threats, and what to do
+
+- **Memory lost between sessions:** update this file and docs/HANDOVER.md at the end of every job, not only at the end
+  of a session.
+- **Speed pressure skipping review:** one review per track always stays.
+- **One admin only:** remind GP to make a second Admin.
+- **Backups never restored:** guide GP through one test restore.
+- **Mistakes on live:** read-only tools on live; merge only on green checks.
+
+## 10. Point out GP's side at the time
+
+GP asked for this: say it at once, kindly and in one line, when:
+- a request can be read two ways ("Did you mean A or B?");
+- a picture or the pages are missing before a build ("Which pages, and is there a picture?");
+- a new ask arrives mid-work: queue it unless GP says "now";
+- a setting on GP's side blocks work.
+
 More detail on how sessions have worked: docs/HANDOVER.md, PROGRESS.md and docs/BLOCKS.md.
