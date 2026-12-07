@@ -977,16 +977,17 @@ def package_d(browser, p, app, check):
     # Purchase lines: the lines that count first, all lines one click away
     page = page_at()
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
-    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '')")      # part F3: the table's count once its rows came
-    first = [page.inner_text(".plshown"), page.inner_text(".main .rpg .count")]
+    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: Right cost's table's count ("Showing X of Y records") once its rows came
+    first = [page.inner_text(".plshown"), page.inner_text(".main .rpt .count")]
     page.click(".plshown button:has-text('All lines')")
-    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '') && (document.querySelector('.main .rpg .count') || {}).textContent !== t", arg=first[1])
-    after = [page.inner_text(".main .rpg .count"), page.url.split("#")[1]]
-    nums = lambda t: [int(x.replace(",", "")) for x in re.findall(r"[\d,]+", t)[:2]]
-    a, b = nums(first[1]), nums(after[0])
+    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '') && (document.querySelector('.main .rpt .count') || {}).textContent !== t", arg=first[1])
+    after = [page.inner_text(".main .rpt .count"), page.url.split("#")[1]]
+    total_ = lambda t: int(re.search(r"of ([\d,]+) records", t).group(1).replace(",", "")) if re.search(r"of ([\d,]+) records", t) else None
+    every_ = app.api("/api/purchases/lines?limit=1")["facets"]["total"]          # every line stored (the filters' counts are over all of them)
+    a, b = total_(first[1]), total_(after[0])
     check("Package D: Purchase lines opens on the lines that count (domestic bulk per metre), says so above the list, and \"All lines\" shows every line",
-          "Showing the lines that count in prices" in first[0] and a[0] < a[1] and b[0] == b[1] and after[1] == "purchase-lines/all" and not page.errors,
-          f"{first} {after} {page.errors[:3]}")
+          "Showing the lines that count in prices" in first[0] and a is not None and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
+          f"{first} {after} of {every_} {page.errors[:3]}")
     page.context.close()
 
     # one style of figures and dates
@@ -1025,8 +1026,8 @@ def package_d(browser, p, app, check):
     page.goto(f"{app.base}/#purchase-files"); page.wait_for_selector(".stile")
     counted = page.evaluate("[...document.querySelectorAll('.stile')].find(t => /Purchase lines that count/.test(t.textContent)).querySelector('.sb').textContent")
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
-    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '')")      # part F3: the table's count once its rows came
-    lines_count = page.inner_text(".main .rpg .count").split(" ")[0]
+    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: the table's count ("Showing X of Y records") once its rows came
+    lines_count = (re.findall(r"of ([\d,]+) records", page.inner_text(".main .rpt .count")) or [page.inner_text(".main .rpt .count").split(" ")[0]])[0]
     page.goto(f"{app.base}/#users"); page.wait_for_timeout(1500)
     av = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
     page.goto(f"{app.base}/#rates"); page.wait_for_selector(".framehead .tab")
@@ -1759,11 +1760,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "p2": 60,               # part P2 (checks/p2_browser.py)
             "p1": 60,               # part P1 (checks/p1_browser.py)
             "f3": 90,               # part F3 (checks/f3_browser.py)
-            "f3b": 150}             # part F3-B (checks/f3b_browser.py)
+            "f3b": 150,             # part F3-B (checks/f3b_browser.py)
+            "plines": 60}           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "plines")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1785,7 +1787,7 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
 SHARDS = (("3",),
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
-          ("f3b", "p1"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order)
+          ("f3b", "p1", "plines"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); plines too (part F3-C)
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
           ("package_e", "blocks", "f25", "p2"),
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))
@@ -1827,6 +1829,7 @@ CHECK_TAGS = {
     "f3b": ["FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast", "FE-Fabric-Page", "FE-Purchases", "FE-Shell", "BE-Server",
             "BE-Calculator", "BE-NegoDesk", "BE-Forecast"],
     "blocks": ["FE-Shell"],
+    "plines": ["FE-Purchases", "FE-RightCost-List", "BE-Purchases"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -1852,6 +1855,7 @@ import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, th
 import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
 import f3b_browser  # noqa: E402    part F3-B: the same table tool on the small lists
 import p1_browser  # noqa: E402     part P1: one mill one record, one basis, totals that open their rows, honest quotes, the side panel
+import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -2170,21 +2174,21 @@ def main():
                               "" if good else f"{page.url} {page.locator('.main .gfields dt').count()} values, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
                     for addr, title, sel in (("groups", "Fab groups", ".main .toolbar"), ("purchase-files", "Purchase files", ".main .stiles"),
-                                             ("purchase-lines", "Purchase lines", ".main .plfilters")):
+                                             ("purchase-lines", "Purchase lines", ".main .rpt[data-table='purchase-lines'] .rctool")):
                         if not page_wanted(addr):
                             continue
                         page = tab(theme, size)
                         open_at(page, addr, None)
                         page.wait_for_selector(sel, state="attached")       # on a phone the filters are folded behind "Filters (n)"
-                        rows_at = ".main .rpg-card" if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3: cards on a phone
+                        rows_at = (".main .rpt .crow" if addr == "purchase-lines" else ".main .rpg-card") if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3: cards on a phone (Purchase lines, part F3-C: Right cost's compact rows)
                         page.wait_for_selector(rows_at)
                         page.wait_for_timeout(400)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile" if addr != "groups" else None)
-                        count_at = ".main .rpg .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3: the table's count (a phone: under its toolbar)
+                        count_at = ".main .rpt .count" if addr == "purchase-lines" else ".main .rpg .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3: the table's count (a phone: under its toolbar)
                         good = (page.inner_text(".main .ptitle") == title and page.title() == title + " - RightPrice" and not page.errors and wide[0] <= 1 and hue
                                 and (page.inner_text(count_at) == f"{n_groups:,} groups" if addr == "groups"
-                                     else " lines of " in page.inner_text(count_at) and page.locator(rows_at).count() >= 10 if addr == "purchase-lines"
+                                     else re.search(r"\d of [\d,]+ records", page.inner_text(count_at)) is not None and page.locator(rows_at).count() >= 10 if addr == "purchase-lines"
                                      else page.locator(".main .grid .upst.done").count() >= 1))
                         check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
@@ -3567,7 +3571,7 @@ def main():
                     seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
                     seen["purchase upload"] = at("purchase-files", ".main .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0
                     seen["library upload"] = at("fab-library", ".main .rp-lib .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
-                    seen["order types"] = at("purchase-lines", ".main .plfilters").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
+                    seen["order types"] = at("purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
                     seen["exchange rate entry"] = at("fx").locator("#fx-rate").count() > 0
                     page.context.close()
                     return seen, page.refused + page.errors
@@ -3577,7 +3581,7 @@ def main():
                              ("item", where["item"], ".dhead h1"), ("supplier", where["supplier"], ".dhead h1"),
                              ("users", "users", ".main .ua-card"), ("group", where["group"], ".main .dhead h1"), ("groups", "groups", ".main .toolbar"),
                              ("purchase-files", "purchase-files", ".main .stiles"), ("fab-library", "fab-library", ".main .rp-lib .stiles"),
-                             ("purchase-lines", "purchase-lines", ".main .plfilters")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]
+                             ("purchase-lines", "purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]
 
                 def walk(who):
                     """Every address as this person, each from a fresh load: what the role may open draws, what it may not says so
@@ -3700,6 +3704,12 @@ def main():
                 app.stop()          # an app of its own, on the setup's data, with quotes made up of its own
                 app = None
             f3b_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- plines: part F3-C, Purchase lines (checks/plines_browser.py)
+        if run_section("plines"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded
+                app = None
+            plines_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

@@ -19,8 +19,7 @@ LISTS = [
      "sort": "bought", "hide": "should", "filter": ("against", "above")},
     {"name": "Fab groups", "addr": "groups", "gid": "groups", "api": "/api/groups", "rows": "groups", "idcol": "code",
      "sort": "code", "hide": "name", "filter": ("recent", "yes")},
-    {"name": "Purchase lines", "addr": "purchase-lines", "gid": "purchase-lines", "api": "/api/purchases/lines", "rows": "rows", "idcol": "code",
-     "sort": "code", "hide": "mill", "filter": ("counts", "apart")},
+    # Purchase lines: Right cost's table since part F3-C (7 Dec 2026): its checks, and next_page's, are checks/plines_browser.py
     {"name": "Fab library", "addr": "fab-library", "gid": "fab-library", "api": "/api/fab-library/search", "rows": "results", "idcol": "code",
      "sort": "code", "hide": "product", "filter": ("bought", "yes")},
 ]
@@ -49,7 +48,6 @@ def run(data, check, cb):
                 for lst in LISTS:
                     one_list(page, app, lst, look, phone, check, openpyxl)
                 one_group(page, app, look, phone, check)
-                next_page(page, app, look, phone, check)
                 right_cost(page, app, look, phone, check, openpyxl)
                 ctx.close()
             browser.close()
@@ -268,76 +266,6 @@ def one_list(page, app, lst, look, phone, check, openpyxl):
         if not ok:
             break
     page.evaluate("k => localStorage.removeItem(k)", f"rp-grid:{gid}:v1")
-
-
-def next_page(page, app, look, phone, check):
-    """The next page comes when the reader scrolls to the end, and only then: every purchase line (377 made-up lines, four
-    pages of 100) opened and left alone asks for the first page only; scrolled to the end, one page more; left alone again,
-    no more (the cold review of F3-A: the end of the list watched in the page, not the table's own scroll box, asked for
-    every page by itself)."""
-    api = "/api/purchases/lines"
-    lines = lambda: [u for u in page.asked if urllib.parse.urlsplit(u).path == api]
-    page.asked.clear()
-    page.goto(f"{app.base}/?at={time.time()}#purchase-lines/all")
-    drawn(page, "purchase-lines", phone)
-    page.wait_for_timeout(2500)
-    total = app.api(api + "?all=1&limit=1")["total"]
-    first = [len(lines()), page.locator(".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")).count()]
-    rows_at = ".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")
-    page.evaluate("s => { document.querySelector(s).dataset.f3mark = 'kept'; }", rows_at)          # the next page is added, nothing redrawn
-    if phone:
-        page.mouse.wheel(0, 200000)
-    else:
-        page.hover(".rpg[data-grid='purchase-lines'] .rpg-scroll")
-        page.mouse.wheel(0, 200000)
-    try:
-        page.wait_for_function("n => document.querySelectorAll(n).length >= 200", arg=".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr"), timeout=30000)
-    except Exception:  # noqa: BLE001 - said by the check
-        pass
-    page.wait_for_timeout(2500)
-    second = [len(lines()), page.locator(".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")).count()]
-    kept = page.evaluate("s => (document.querySelector(s) || {dataset: {}}).dataset.f3mark === 'kept'", rows_at)
-    # a scroll made by the page (as a redraw putting the scroll back does), not the reader: no page asked for
-    page.evaluate("ph => { const sc = document.querySelector(\".rpg[data-grid='purchase-lines'] .rpg-scroll\"); if (ph || !sc) scrollTo(0, 1e9); else sc.scrollTop = 1e9; }", phone)
-    page.wait_for_timeout(2500)
-    third = len(lines())
-    check(f"F3 Purchase lines ({look}): opened and left alone, only the first page is asked for (100 of {total} lines); scrolled to the end, "
-          "one page more, added under the rows shown (the first row's element kept: nothing redrawn); left alone again, or scrolled by the page "
-          "itself, no more",
-          total > 300 and first == [1, 100] and second == [2, 200] and kept and third == 2,
-          f"first {first}, after the scroll {second}, the first row kept {kept}, after the page's own scroll {third} requests, of {total}")
-    # the next page failing (once): the rows shown stay, the error and Try again where the next page goes; Try again
-    # asks for that page only
-    failed = {"n": 0}
-
-    def fail_once(route):
-        if failed["n"] == 0 and "offset=200" in route.request.url:
-            failed["n"] += 1
-            return route.fulfill(status=500, content_type="application/json", body=json.dumps({"detail": "Made-up failure (F3 check)"}))
-        return route.continue_()
-    at_lines = lambda url: "/api/purchases/lines?" in url  # noqa: E731 - a glob's "?" is not a plain question mark
-    page.route(at_lines, fail_once)
-    if not phone:
-        page.hover(".rpg[data-grid='purchase-lines'] .rpg-scroll")
-    page.mouse.wheel(0, 200000)
-    try:
-        page.wait_for_selector(".rpg[data-grid='purchase-lines'] .rpg-moreerr button", timeout=30000)
-    except Exception:  # noqa: BLE001 - said by the check
-        pass
-    after_fail = [page.locator(rows_at).count(), page.locator(".rpg[data-grid='purchase-lines'] .rpg-moreerr").count(), failed["n"]]
-    before_retry = len(lines())
-    if after_fail[1]:
-        page.click(".rpg[data-grid='purchase-lines'] .rpg-moreerr button")
-        try:
-            page.wait_for_function("n => document.querySelectorAll(n).length >= 300", arg=rows_at, timeout=30000)
-        except Exception:  # noqa: BLE001 - said by the check
-            pass
-    page.wait_for_timeout(1000)
-    retried = [page.locator(rows_at).count(), len(lines()) - before_retry, urllib.parse.urlsplit(lines()[-1]).query]
-    page.unroute(at_lines)
-    check(f"F3 Purchase lines ({look}): the next page failing keeps the 200 rows shown, says so with Try again where the next page goes, and "
-          "Try again asks for that page only (rows 201 to 300)",
-          after_fail == [200, 1, 1] and retried[0] == 300 and retried[1] == 1 and "offset=200" in retried[2], f"after the failure {after_fail}, retried {retried}")
 
 
 def one_group(page, app, look, phone, check):

@@ -55,7 +55,6 @@
   const needsDb = msg => /kept in the database/.test(msg || "");
   // a page's explanation and its filters fold on a phone (web/phone.js); on a computer they are as they were
   const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
-  const folded = (label, body) => typeof RPPhone !== "undefined" ? RPPhone.fold(label, body) : body;
   // a page's method, folded under its one-line lead ("How this is worked out", web/phone.js)
   const how = (...kids) => typeof RPPhone !== "undefined" ? RPPhone.how(...kids) : h("div", {}, kids);
 
@@ -758,117 +757,133 @@
   }
 
   // ---------------------------------------------------------------- #purchase-lines: every stored line, filtered (GP, 28 Nov 2026)
-  // Filtered and paged on the server (it stays quick with a million lines); the Excel download has what is filtered. The
+  // Filtered and paged on the server (it stays quick with a million lines); the download has what is filtered. The
   // table of order types is on this page too: a rates editor or an admin corrects it, and the lines are counted again.
-  const pl = { f: {}, types: null, ready: false };
-  const LINE_FILTERS = [["order_type", "Order type"], ["sourcing", "Mode of sourcing"], ["unit", "Unit"], ["currency", "Currency"], ["month", "Month"], ["mill", "Mill"], ["counts", "Counts"]];
-  const plQuery = (extra) => Object.entries(Object.assign({}, pl.f, extra || {})).filter(([, v]) => v !== "" && v !== null && v !== undefined).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+  // Part F3-C (GP, 7 Dec 2026, "One table: Right cost's"): the lines are the one table, Right cost's (RP.table in
+  // web/pages/rightcost-table.js): its toolbar, saved views, sort, Filters panel, Columns panel, ⋮ (Export as shown and the
+  // ticked rows), cards, a phone's rows, the next page on the reader's own scroll. The page's own filters are in its Filters
+  // panel; "Lines that count" (the default) and "All lines" are its saved views.
+  const pl = { types: null, ready: false, table: null, skip: null, noted: false };
+  const PL_LABELS = { order_type: "Order type", sourcing: "Mode of sourcing", unit: "Unit", currency: "Currency", month: "Month", mill: "Mill", counts: "Counts in the figures", group: "Fab group", code: "Fabric code" };
+  const PL_TEXT = ["group", "code"];
+  const PL_DEFAULT = { counts: ["counts"] };
   // the filters are kept in the address (#purchase-lines/<filters>), so a reload, a bookmark or Back keeps them, and in the
-  // table's saved view (part F3), so the page opens again on the filters last used;
+  // table's view in this browser, so the page opens again on the filters last used;
   // it opens on the lines that count (domestic bulk orders per metre, priced: what prices, ranges and verdicts rest on);
   // "All lines" is one click away and its own address (#purchase-lines/all)
-  const PL_DEFAULT = { counts: "counts" };
-  const plIsDefault = () => Object.keys(pl.f).filter(k => pl.f[k]).join() === "counts" && pl.f.counts === "counts";
-  const plAddress = () => {
-    const none = !Object.values(pl.f).some(v => v !== "" && v !== null && v !== undefined);
-    if (plIsDefault()) return "#purchase-lines";
-    const q = plQuery();
-    return "#purchase-lines/" + (none ? "all" : encodeURIComponent(q));
+  const plIsDefault = f => JSON.stringify(f || {}) === JSON.stringify(PL_DEFAULT);
+  const plQuery = f => Object.entries(f).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map(x => `${k}=${encodeURIComponent(x)}`)).join("&");
+  const plAddress = f => plIsDefault(f) ? "#purchase-lines" : "#purchase-lines/" + (Object.keys(f).length ? encodeURIComponent(plQuery(f)) : "all");
+  const plParse = arg => {          // the address's filters (the route has decoded it once: what is left is the query; "all": none)
+    const f = {};
+    for (const [k, v] of new URLSearchParams(arg)) {
+      if (!(k in PL_LABELS) || !v.trim() || v.length > 200) continue;
+      if (PL_TEXT.includes(k)) f[k] = v.trim(); else if (!(f[k] || []).includes(v)) f[k] = (f[k] || []).concat([v]);
+    }
+    return f;
   };
-  const plGo = () => { const to = plAddress(); if (location.hash !== to) location.hash = to; else enterLines(); };
+  const sameF = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
   // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
   const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
   const lineRs = r => noPrice(r) ? "" : r.price_rs === null ? h("span", { class: "muted", title: r.rate_why || "" }, r.rate_why ? "no rate yet" : "") : n2(r.price_rs);
-  // part F3 (GP, 4 Dec 2026): the lines are the one table tool (web/pages/grid.js): sorted and paged on the server, the columns
-  // chosen, exported as shown (GET /api/purchases/lines/download with the columns and the sort), cards on a phone
-  const linesGrid = () => pl.grid || (pl.grid = RP.grid({
-    id: "purchase-lines", label: "Purchase lines",
-    columns: [
-      { id: "date", head: "Date", pin: true, firstDir: "desc", cell: r => day(r.date) },
-      { id: "order", head: "Order", firstDir: "desc", cell: r => `${r.po}/${r.item}` },
-      { id: "code", head: "Fabric code", cell: r => r.code ? codeLink(r.code) : "" },
-      { id: "mill", head: "Mill", wide: true, cell: r => r.mill || "" },
-      // round 7: SAP's own document type is for the admin who maps it (Order types, below); everyone else reads the order type
-      { id: "sap_type", head: "SAP type", can: () => may("do:edit_rates"), cell: r => r.sap_type },
-      { id: "order_type", head: "Order type", sort: false, cell: r => r.order_type },
-      { id: "sourcing", head: "Sourcing", cell: r => r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : "") },
-      { id: "qty", head: "Quantity", num: true, cell: r => qtyWords(r) },
-      { id: "unit", head: "Unit", hidden: true, cell: r => r.unit },
-      { id: "price", head: "Price", num: true, cell: r => noPrice(r) || priceWords(r) },
-      { id: "currency", head: "Currency", hidden: true, cell: r => r.currency },
-      { id: "rate", head: "Rate", num: true, sort: false, cell: r => r.rate === null ? "" : n2(r.rate) },
-      { id: "price_rs", head: "Price Rs", num: true, sort: false, cell: r => lineRs(r) },
-      { id: "value_rs", head: "Value Rs", num: true, sort: false, cell: r => r.value_rs === null || noPrice(r) ? "" : n0(r.value_rs) },
-      { id: "counts", head: "Counts", sort: false, cell: r => r.counts ? "yes" : h("span", { class: "muted", title: r.why || "" }, "no: " + (r.why || "")) },
-      { id: "why", head: "Why not", hidden: true, sort: false, cell: r => r.why || "" },
-      { id: "group", head: "Fab group", sort: false, cell: r => r.group ? groupLink(r.group) : "" },
-      { id: "construction", head: "Construction", wide: true, sort: false, cell: r => h("span", { class: "muted" }, r.construction || "") },
-    ],
-    sort: { id: "date", dir: "desc" },
-    keep: LINE_FILTERS.map(f => f[0]).concat(["group", "code", "all"]),
-    source: RP.grid.server("/api/purchases/lines", { rows: "rows" }),
-    download: (q, p) => "/api/purchases/lines/download?" + p,
-    count: g => g.data ? `${n0(g.total)} ${g.total === 1 ? "line" : "lines"} of ${n0(g.data.facets.total)}` : "",
-    empty: () => "No line matches.",
-    filtered: () => Object.values(pl.f).some(v => v),
-    clear: () => { pl.f = {}; pl.draft = {}; plGo(); },
-    extra: g => g.data ? lineFilters(g.data.facets) : null,
-    card: r => ({ title: [r.code ? codeLink(r.code) : h("span", { class: "muted" }, "no code"), h("span", { class: "muted" }, day(r.date))], sub: [r.mill || "", " \u00B7 ", r.order_type, " \u00B7 ", `${r.po}/${r.item}`],
-      figs: [["Quantity", qtyWords(r)], ["Price", noPrice(r) || priceWords(r)], ["Price Rs", lineRs(r)], ["Counts", r.counts ? "yes" : "no"]] }),
-    onLoad: () => { if (state.page && state.page.id === "purchase-lines") render(); },
-  }));
+  const facet = L => (L.data && L.data.facets) || {};
+  const linesTable = () => pl.table || (pl.table = plMake());
+  function plMake() {
+    const L = RP.table({
+      id: "purchase-lines", label: "Purchase lines", code: "code",
+      key: r => `${r.po}/${r.item}`, title: r => `order ${r.po}/${r.item}`,
+      open: r => { if (r.code) openHistory(r.code); },
+      // the ids are the server's download columns (rules/purchase_lines.py _line_cols); sort: true where the server sorts
+      columns: [
+        { id: "date", header: "Date", width: 104, pin: true, sort: true, firstDir: "desc", cell: r => day(r.date) },
+        { id: "order", header: "Order", width: 130, sort: true, firstDir: "desc", cell: r => `${r.po}/${r.item}` },
+        { id: "code", header: "Fabric code", width: 130, sort: true, cell: r => r.code ? codeLink(r.code) : "" },
+        { id: "mill", header: "Mill", width: 200, sort: true, wrap: true, cell: r => r.mill || "" },
+        // round 7: SAP's own document type is for the admin who maps it (Order types, below); everyone else reads the order type
+        { id: "sap_type", header: "SAP type", width: 80, sort: true, can: () => may("do:edit_rates"), cell: r => r.sap_type },
+        { id: "order_type", header: "Order type", width: 120, cell: r => r.order_type },
+        { id: "sourcing", header: "Sourcing", width: 110, sort: true, cell: r => r.sourcing + (r.currency && r.currency !== "INR" ? `, ${r.currency}` : "") },
+        { id: "qty", header: "Quantity", width: 110, num: true, sort: true, cell: r => qtyWords(r) },
+        { id: "unit", header: "Unit", width: 70, sort: true, hidden: true, cell: r => r.unit },
+        { id: "price", header: "Price", width: 130, num: true, sort: true, cell: r => noPrice(r) || priceWords(r) },
+        { id: "currency", header: "Currency", width: 80, sort: true, hidden: true, cell: r => r.currency },
+        { id: "rate", header: "Rate", width: 80, num: true, cell: r => r.rate === null ? "" : n2(r.rate) },
+        { id: "price_rs", header: "Price Rs", width: 100, num: true, cell: r => lineRs(r) },
+        { id: "value_rs", header: "Value Rs", width: 110, num: true, cell: r => r.value_rs === null || noPrice(r) ? "" : n0(r.value_rs) },
+        { id: "counts", header: "Counts", width: 150, wrap: true, cell: r => r.counts ? "yes" : h("span", { class: "muted", title: r.why || "" }, "no: " + (r.why || "")) },
+        { id: "why", header: "Why not", width: 200, wrap: true, hidden: true, cell: r => r.why || "" },
+        { id: "group", header: "Fab group", width: 110, cell: r => r.group ? groupLink(r.group) : "" },
+        { id: "construction", header: "Construction", width: 260, wrap: true, cell: r => h("span", { class: "muted" }, r.construction || "") },
+      ],
+      source: RP.grid.server("/api/purchases/lines", { rows: "rows" }),
+      download: p => "/api/purchases/lines/download?" + p,
+      exportShown: { url: "/api/lists/purchase-lines/download", method: "POST" },          // the ticked lines (RP.table POSTs them; the method named for check_server's reading of the calls)
+      search: { placeholder: "Fabric code, mill or order number", label: "Search the purchase lines",
+        like: "Search: the fabric code, the mill or the order (PO) number contains", exact: "Exact search: the fabric code matches exactly", exactWord: "Exact code" },
+      sort: { field: "date", dir: "desc" },
+      filters: [
+        { id: "order_type", label: PL_LABELS.order_type, values: L => (facet(L).order_types || []).map(([v, n]) => [v, v, n]) },
+        { id: "sourcing", label: PL_LABELS.sourcing, values: () => [["Domestic", "Domestic", null], ["Import", "Import", null]] },
+        { id: "unit", label: PL_LABELS.unit, values: L => (facet(L).units || []).filter(([v]) => v).map(([v, n]) => [v, unitLabel(v), n]) },
+        { id: "currency", label: PL_LABELS.currency, values: L => (facet(L).currencies || []).filter(([v]) => v).map(([v, n]) => [v, v, n]) },
+        { id: "month", label: PL_LABELS.month, values: L => (facet(L).months || []).map(([v, n]) => [v, monthWords(v), n]) },
+        { id: "mill", label: PL_LABELS.mill, values: L => (facet(L).mills || []).map(([v, n]) => [v, v, n]) },
+        { id: "counts", label: PL_LABELS.counts, values: () => [["counts", "Yes", null], ["apart", "No: kept apart (in no rupees-per-metre figure)", null]] },
+        { id: "group", label: PL_LABELS.group, text: true, placeholder: "F0012" },
+        { id: "code", label: PL_LABELS.code, text: true, placeholder: "A fabric code" },
+      ],
+      views: [{ name: "Default", filters: PL_DEFAULT }, { name: "Lines that count", filters: PL_DEFAULT }, { name: "All lines", filters: {} }],
+      card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.mill || "", r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
+        figs: [["Quantity", qtyWords(r)], ["Price", noPrice(r) || priceWords(r)], ["Price Rs", lineRs(r)], ["Counts", r.counts ? "yes" : "no"]],
+        lines: [r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null] }),
+      onLoad: () => plRefresh(),
+      // the address follows the filters (a reload, a bookmark or Back keeps them); the page's own words above the table too
+      onFilters: L => { const to = plAddress(L.filters); if (location.hash !== to && state.page && state.page.id === "purchase-lines") { pl.skip = to; location.hash = to; } else plRefresh(); },
+      empty: () => "No purchase line yet.",
+    });
+    // a browser that never chose (or whose kept view was damaged, or emptied by hand): the lines that count
+    if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.saved = "Lines that count"; L.keep(); }
+    return L;
+  }
+  // what the table's answer or filters change on the page (the words above it), without drawing the table again (its scroll kept)
+  function plRefresh() {
+    if (!(state.page && state.page.id === "purchase-lines") || !pl.ready) return;
+    const L = linesTable(), was = document.querySelector(".main .rp-purch .plshown");
+    if (!L.el.isConnected || !was || (L.data && !pl.noted) || (L.error && !L.data && needsDb(L.error))) return render();
+    was.replaceWith(plShown(L));
+  }
   async function enterLines() {
     await known(); if (!may("page:purchase_lines")) return;
-    const g = linesGrid();
+    const L = linesTable();
     const arg = (state.page && state.page.arg) || "";
-    if (arg !== pl.arg || !pl.ready) {     // the address's filters (the route has decoded it once: what is left is the query)
-      pl.arg = arg; pl.draft = {};
-      const q = new URLSearchParams(arg), was = g.view.filters || {};
-      pl.f = arg ? {} : Object.keys(was).length ? Object.fromEntries(Object.entries(was).filter(([k]) => k !== "all")) : Object.assign({}, PL_DEFAULT);
-      for (const [k, v] of q) if (k !== "page" && k !== "all" && v.length <= 200) pl.f[k] = v;
-    }
     pl.ready = true;
-    // the table asks with the filters as its view's (kept in this browser); "all" marks every line chosen (no filter)
-    const f = Object.fromEntries(Object.entries(pl.f).filter(([, v]) => v !== "" && v !== null && v !== undefined));
-    g.view.filters = Object.keys(f).length ? f : { all: "1" };
-    g.keep();
-    if (location.hash === "#purchase-lines" && !plIsDefault()) { location.hash = plAddress(); return; }      // the filters last used, in the address
+    if (pl.skip && location.hash === pl.skip) { pl.skip = null; if (!L.el.isConnected) render(); return; }     // the table changed the address itself: it has asked already
+    pl.skip = null;
+    if (!arg && !plIsDefault(L.filters)) { location.hash = plAddress(L.filters); return; }      // the filters last used, in the address
     api("/api/purchases/order-types").then(t => { pl.types = t; if (state.page && state.page.id === "purchase-lines") render(); }).catch(() => { /* the table says */ });
-    g.reload();
+    const f = arg ? plParse(arg) : L.filters;
+    if (!sameF(f, L.filters)) L.setFilters(f); else L.reload();
+    if (!L.el.isConnected) render();
   }
-  function lineFilters(fc) {
-    const opts = (k) => k === "order_type" ? fc.order_types : k === "sourcing" ? [["Domestic", null], ["Import", null]] : k === "unit" ? fc.units : k === "currency" ? fc.currencies
-      : k === "month" ? fc.months : k === "mill" ? fc.mills : [["counts", "Counts in the figures"], ["apart", "Kept apart (in no rupees-per-metre figure)"]];
-    const sel = {}, text = {};
-    // what is chosen or typed but not yet applied (Filter) is kept while the table draws itself again
-    pl.draft = pl.draft || {};
-    const cur = k => k in pl.draft ? pl.draft[k] : pl.f[k];
-    const bar = h("div", { class: "plfilters" }, LINE_FILTERS.map(([k, label]) => {
-      sel[k] = h("select", { "aria-label": label, onchange: e => { pl.draft[k] = e.target.value; } }, h("option", { value: "" }, `${label}: all`), opts(k).map(([v, n]) => h("option", { value: v, selected: cur(k) === v ? true : null },
-        k === "counts" ? n : `${k === "month" ? monthWords(v) : k === "unit" ? unitLabel(v) : v || "(blank)"}${n !== null && n !== undefined && k !== "counts" ? ` (${n0(n)})` : ""}`)));
-      return h("label", {}, sel[k]);
-    }), [["group", "Fab group", "F0012"], ["code", "Fabric code", "a code"]].map(([k, label, ph]) => { text[k] = h("input", { type: "text", "aria-label": label, placeholder: `${label}: ${ph}`, value: cur(k) || "", oninput: e => { pl.draft[k] = e.target.value; } }); return h("label", {}, text[k]); }),
-      h("button", { type: "button", class: "btn fill", onclick: () => { pl.f = {}; for (const k in sel) pl.f[k] = sel[k].value; for (const k in text) pl.f[k] = text[k].value.trim(); pl.draft = {}; plGo(); } }, "Filter"),
-      h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; pl.draft = {}; plGo(); } }, "Clear filters"));
-    const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
-    return folded(`Filters (${active})`, bar);
+  // what is shown, said plainly above the list, with the way to the rest
+  function plShown(L) {
+    const f = L.filters, allBtn = h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("All lines") }, "All lines");
+    const words = (k, v) => (Array.isArray(v) ? v : [v]).map(x => k === "counts" ? (x === "counts" ? "yes" : "no (kept apart)") : k === "month" ? monthWords(x) : x).join(", ");
+    return plIsDefault(f) ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files. ", allBtn)
+      : !Object.keys(f).length ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
+        h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("Lines that count") }, "Only the lines that count"))
+      : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(f).map(([k, v]) => `${PL_LABELS[k] || k} = ${words(k, v)}`).join("; ") + ". ", allBtn);
   }
   function renderLines(main) {
     tip.hidden = true;
     $("#selbar").hidden = true;
     const top = crumbs("Purchase lines"), title = h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Purchase lines"));
-    const g = linesGrid(), d = g.data;
-    if (g.error && !d) return fillP(main, top, title, h("p", { class: needsDb(g.error) ? "note" : "err" }, g.error));
+    const L = linesTable(), d = L.data;
+    if (L.error && !d && needsDb(L.error)) return fillP(main, top, title, h("p", { class: "note" }, L.error));
     if (!pl.ready) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
-    const active = Object.values(pl.f).filter(v => v !== "" && v !== null && v !== undefined).length;
-    // what is shown, said plainly above the list, with the way to the rest
-    const allBtn = h("button", { type: "button", class: "btn line", onclick: () => { pl.f = {}; plGo(); } }, "All lines");
-    const shown = plIsDefault() ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code\u2019s other prices) left out. The same lines as \u201cPurchase lines that count\u201d on Purchase files. ", allBtn)
-      : !active ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
-        h("button", { type: "button", class: "btn line", onclick: () => { pl.f = Object.assign({}, PL_DEFAULT); plGo(); } }, "Only the lines that count"))
-      : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(pl.f).filter(([, v]) => v).map(([k, v]) => `${(LINE_FILTERS.find(x => x[0] === k) || [k, k === "group" ? "Fab group" : k === "code" ? "Fabric code" : k])[1]} = ${k === "counts" ? (v === "counts" ? "counts in the figures" : "kept apart") : k === "month" ? monthWords(v) : v}`).join("; ") + ". ", allBtn);
-    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as in the orders. Only some count in prices, ranges and verdicts."), d ? how(d.note) : null)), shown,
-      g.node(), orderTypes());
+    pl.noted = !!d;
+    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as in the orders. Only some count in prices, ranges and verdicts."), d ? how(d.note) : null)), plShown(L),
+      L.node(), orderTypes());
   }
   function orderTypes() {
     const t = pl.types;
