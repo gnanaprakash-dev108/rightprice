@@ -1762,8 +1762,8 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "f3": 90,               # part F3 (checks/f3_browser.py)
             "f3b": 150,             # part F3-B (checks/f3b_browser.py)
             "fablib": 60,           # the Fab library on the one table (checks/fablib_browser.py)
-            "suppliers": 60,
-            "plines": 60}           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
+            "suppliers": 60,        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
+            "plines": 60}           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
@@ -1831,9 +1831,12 @@ CHECK_TAGS = {
     "f3b": ["FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast", "FE-Fabric-Page", "FE-Purchases", "FE-Shell", "BE-Server",
             "BE-Calculator", "BE-NegoDesk", "BE-Forecast"],
     "blocks": ["FE-Shell"],
-    "fablib": ["FE-FabLibrary", "FE-RightCost-List", "BE-FabLibrary"],
-    "suppliers": ["FE-Suppliers"],
-    "plines": ["FE-Purchases", "FE-RightCost-List", "BE-Purchases"],
+    # part F3-C: the three pages on the one table (RP.table, web/pages/rightcost-table.js: FE-RightCost-List; it uses
+    # RP.grid.server and RP.grid.save, web/pages/grid.js: FE-Kit; the server's search, sort and downloads, rules/table_tool.py:
+    # BE-Server): a change to any of them runs all three
+    "fablib": ["FE-FabLibrary", "FE-RightCost-List", "FE-Kit", "BE-FabLibrary", "BE-Server"],
+    "suppliers": ["FE-Suppliers", "FE-RightCost-List", "FE-Kit", "BE-Suppliers", "BE-Server"],
+    "plines": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "BE-Purchases", "BE-Server"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")

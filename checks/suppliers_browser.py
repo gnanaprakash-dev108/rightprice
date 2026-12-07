@@ -226,17 +226,25 @@ def desk(browser, app, check, cb):
     page.press(f"{T} input.search", "Enter")
     qw, _ = changed(page, before)
     exact_whole = [page.locator(f"{T} table.suptab tbody tr").count(), page.locator(f"{T} .chips .chip.bad").count(), page.inner_text(f"{T} .rctool .count")]
+    key = next(m["key"] for m in mills if m["name"] == two)          # the server finds a mill by its key too: no "No Results For" for it
+    before = len(page.asked)
+    page.fill(f"{T} input.search", key)
+    page.press(f"{T} input.search", "Enter")
+    qk, _ = changed(page, before)
+    exact_key = [page.locator(f"{T} table.suptab tbody tr").count(), page.locator(f"{T} .chips .chip.bad").count()]
     before = len(page.asked)
     page.click(f"{T} .rctool .chip button")          # the search's chip: cleared
     changed(page, before)
     page.click(f"{T} .rctool .ib:nth-child(1)")       # back to like
     drawn(page)
     check(f"Suppliers F3-C: like search ({part!r}) finds every name holding the words (as the server: {like_want}); exact search on the same words finds "
-          "none and says \"No Results For\" them whole; exact on the whole name (in capitals) finds that one mill",
+          "none and says \"No Results For\" them whole; exact on the whole name (in capitals) finds that one mill, and on its key too, "
+          "with no \"No Results For\"",
           ql.get("q") == part and ql.get("match") is None and like[0] == like_want >= 1 and like[1] == 0
           and qe.get("match") == "exact" and qe.get("q") == part and exact_part[0] == 0 and f"No Results For: {part}" in exact_part[1]
-          and qw.get("match") == "exact" and exact_whole[:2] == [1, 0] and exact_whole[2] == "1 record" and len(page.errors) == errors0,
-          f"{ql} {like} {like_want} | {qe} {exact_part} | {qw} {exact_whole} {page.errors[errors0:][:3]}")
+          and qw.get("match") == "exact" and exact_whole[:2] == [1, 0] and exact_whole[2] == "1 record"
+          and qk.get("match") == "exact" and qk.get("q") == key and exact_key == [1, 0] and len(page.errors) == errors0,
+          f"{ql} {like} {like_want} | {qe} {exact_part} | {qw} {exact_whole} | key {key!r} {qk} {exact_key} {page.errors[errors0:][:3]}")
 
     # ---- the saved views (kept over a reload); Default puts them back
     before = len(page.asked)

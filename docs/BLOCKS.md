@@ -143,7 +143,7 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: 1, phones, package_d, package_e, p2, f3, f3b
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: 1, phones, package_d, package_e, p2, f3, f3b, fablib, suppliers, plines
 
 ### FE-Dashboard
 
@@ -184,7 +184,7 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3, fablib, plines
+**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3, fablib, suppliers, plines
 
 ### FE-Suppliers
 
@@ -473,7 +473,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access; check_browser: 2-classic, f3, f3b
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines
 
 ### BE-Engine
 
@@ -668,7 +668,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, assistant; check_browser: 2-supplier, 2-packageb, f3
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, assistant; check_browser: 2-supplier, 2-packageb, f3, suppliers
 
 ### BE-Purchases
 

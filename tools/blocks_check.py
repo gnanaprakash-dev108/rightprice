@@ -22,7 +22,8 @@ says what the tables say) and, for GitHub's checks, works out which blocks a cha
     python tools/blocks_check.py --lock                 requirements-ci.lock made again (uv) after requirements.txt changed
 GP, 7 Dec 2026: a check file of checks/ counts toward the blocks of the parts that call it (check_file_blocks), a change
 to check_server.py's or check_browser.py's tables alone toward the parts changed (table_change_blocks); every job of
-GitHub's checks installs requirements-ci.lock, and this file fails when the lock is older than requirements.txt."""
+GitHub's checks installs requirements-ci.lock, and this file fails when the lock is older than requirements.txt, or when
+its pins were edited by hand (the lock records their own hash)."""
 import ast
 import functools
 import hashlib
@@ -459,6 +460,16 @@ def lock_inputs_hash(src=None):
     return h.hexdigest()
 
 
+def lock_body_hash(text):
+    """sha256 of the lock's pins (every line after its header of # lines), line ends as on Linux: a pin edited by hand
+    changes it, so the lock must be made again with --lock (the cold review of 7 Dec 2026)."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    i = 0
+    while i < len(lines) and lines[i].startswith("# "):
+        i += 1
+    return hashlib.sha256("\n".join(lines[i:]).encode("utf8")).hexdigest()
+
+
 def make_lock():
     """requirements-ci.lock made again with uv (every Python the jobs use: 3.11 on the runner, 3.12 in Playwright's image)."""
     import shutil
@@ -469,7 +480,8 @@ def make_lock():
         raise SystemExit(f"uv pip compile failed:\n{out.stderr}")
     head = (f"# GitHub's checks' packages, every one pinned (never the deploy's: that reads requirements.txt).\n"
             f"# Made by: python tools/blocks_check.py --lock   (uv pip compile {LOCK_IN} --universal --python-version 3.11)\n"
-            f"# from: {' '.join(LOCK_FROM)} sha256 {lock_inputs_hash()}\n")
+            f"# from: {' '.join(LOCK_FROM)} sha256 {lock_inputs_hash()}\n"
+            f"# pins: sha256 {lock_body_hash(out.stdout)}\n")
     with open(os.path.join(HERE, LOCK), "w", encoding="utf8", newline="\n") as f:
         f.write(head + out.stdout)
     print(f"{LOCK} made: {sum(1 for x in out.stdout.splitlines() if x and not x.startswith((' ', '#')))} packages")
@@ -492,6 +504,10 @@ def lock_problems(src=None):
     got = re.search(r"^# from: .* sha256 ([0-9a-f]{64})$", lock, re.M)
     if not got or got.group(1) != lock_inputs_hash(src):
         out.append(f"{LOCK} was not made again after {' or '.join(LOCK_FROM)} changed: run python tools/blocks_check.py --lock "
+                   "(needs uv) and commit it")
+    pins = re.search(r"^# pins: sha256 ([0-9a-f]{64})$", lock, re.M)
+    if not pins or pins.group(1) != lock_body_hash(lock):
+        out.append(f"{LOCK} was edited by hand (its pins are not what --lock made): run python tools/blocks_check.py --lock "
                    "(needs uv) and commit it")
     want = _pin(_read(LOCK_IN, src), "playwright")
     images = set(re.findall(r"mcr\.microsoft\.com/playwright/python:v([0-9.]+)", _read(WORKFLOW, src)))
@@ -583,6 +599,9 @@ def self_check_problems():
                 out.append(f"self-check: a change to {f} alone plans {p['blocks']}, which does not run {tf}'s part {part} that uses it")
     if not lock_problems({"requirements.txt": _read("requirements.txt") + "made-up-package>=1\n"}):
         out.append("self-check: requirements.txt changed without the lock made again should fail tools/blocks_check.py")
+    hand = re.sub(r"^(\w[\w.-]*)==([^\s;#]+)", lambda m: f"{m.group(1)}=={m.group(2)}.1", _read(LOCK), count=1, flags=re.M)
+    if not any("edited by hand" in x for x in lock_problems({LOCK: hand})):
+        out.append("self-check: a pin of the lock edited by hand should fail tools/blocks_check.py")
     return out
 
 

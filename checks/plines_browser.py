@@ -60,6 +60,7 @@ def run(data, check, cb):
                     filters(page, app, check)
                     export(page, app, check)
                     cards(page, app, check)
+                    migration(page, app, check)
                 paging(page, app, look, phone, check)
                 ctx.close()
             browser.close()
@@ -400,6 +401,32 @@ def cards(page, app, check):
           "reload; the list view comes back",
           n == PAGE and kept == PAGE and slider == 1 and "Quantity" in first and "Price" in first and len(page.errors) == errors0,
           f"{n} cards, kept {kept}, slider {slider}, {first[:80]!r} {page.errors[errors0:][:3]}")
+
+
+# ---------------------------------------------------------------- the table tool's earlier view (rp-grid), read once
+def migration(page, app, check):
+    """The view the earlier table tool kept ("rp-grid:purchase-lines:v1", part F3): every line chosen ("all") opens All lines,
+    a filter of its kept; its hidden column and its sort kept; the old key removed once read (the cold review of F3-C)."""
+    got, errors0 = {}, len(page.errors)
+    for name, filters in (("all", {"all": "1"}), ("apart", {"counts": "apart"})):
+        old = {"v": 1, "order": [], "hidden": ["mill"], "shown": [], "widths": {}, "sort": {"id": "qty", "dir": "asc"}, "filters": filters, "mode": None}
+        page.goto(f"{app.base}/?at={time.time()}#dashboard")
+        page.evaluate("""o => { for (const k of Object.keys(localStorage)) if (/purchase-lines/.test(k)) localStorage.removeItem(k);
+            localStorage.setItem('rp-grid:purchase-lines:v1', JSON.stringify(o)); }""", old)
+        page.asked.clear()
+        page.goto(f"{app.base}/?at={time.time()}#purchase-lines")
+        page.wait_for_function("() => /purchase-lines\\/./.test(location.hash)", timeout=30000)
+        drawn(page)
+        page.wait_for_timeout(500)
+        q = last_query(page)
+        got[name] = [name_of(page, f"{T} .rctool .selbtn >> nth=0"), urllib.parse.unquote(urllib.parse.unquote(page.url.split("#")[1])), q.get("counts"), q.get("sort"), q.get("dir"),
+                     "mill" in page.evaluate(COLS), page.evaluate("() => [localStorage.getItem('rp-grid:purchase-lines:v1'), !!localStorage.getItem('rp-table:purchase-lines:v1')]")]
+    page.evaluate("() => { for (const k of Object.keys(localStorage)) if (/purchase-lines/.test(k)) localStorage.removeItem(k); }")
+    check("Purchase lines: the earlier table tool's view kept in this browser (rp-grid:purchase-lines:v1) is read once: every line chosen opens All "
+          "lines (#purchase-lines/all), a filter of its stays; its hidden column and its sort are kept; the old key is removed",
+          got["all"] == ["All lines", "purchase-lines/all", None, "qty", "asc", False, [None, True]]
+          and got["apart"] == ["Default", "purchase-lines/counts=apart", "apart", "qty", "asc", False, [None, True]] and len(page.errors) == errors0,
+          f"{got} {page.errors[errors0:][:3]}")
 
 
 # ---------------------------------------------------------------- a phone

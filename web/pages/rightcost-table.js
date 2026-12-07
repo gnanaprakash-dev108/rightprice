@@ -156,7 +156,8 @@ function itemsGroupCell(r) {
    ticked rows exported from the selection; cards (and a phone's compact rows), as Right cost's.
      cfg: { id, label, columns: [{ id, header, width, pin, num, hidden, sort (true: the server sorts by it), firstDir, wrap,
             help, cell: r => text or node, value: r => its plain value (a ticked row's export), can: () => shown to this
-            person }], code: the key column's id (pinned on a phone), key: r => the row's key, open: r => what opening a row
+            person }], code: the key column's id (pinned on a phone; exactKey: an exact search finds a row by its key too, so no
+            "No Results For" chip for a key typed), key: r => the row's key, open: r => what opening a row
             does, source: RP.grid.server(...), download: params => the download's address (cols and fmt added),
             exportShown: { url, name } (the ticked rows: POST {shown}), search: { placeholder, label, like, exact, exactWord },
             sort: { field, dir }, filters: [{ id, label, text, values: L => [[value, words, count]] }], views: [{ name,
@@ -842,6 +843,7 @@ function itemsGroupCell(r) {
       // codes of an exact search that no row has (every row loaded): said, as Right cost's "No Results For"
       if (s.active && s.active.mode === "exact" && L.loaded && !L.error && L.total !== null && L.rows.length >= L.total && cfg.code) {
         const have = new Set(L.rows.map(r => String(valueOf(r, allCols.find(c => c.id === cfg.code)) || "").toLowerCase()));
+        if (cfg.exactKey) for (const r of L.rows) have.add(keyOf_(r).toLowerCase());          // the Supplier list: an exact search finds a mill by its key too (rules/table_tool.py)
         const ts = cfg.exactWhole && !/[\n,\t]/.test(s.active.text) ? [s.active.text.trim().replace(/\s+/g, " ")] : terms(s.active.text);
         for (const t of ts) if (!have.has(t.toLowerCase())) chips.push(h("span", { class: "chip bad" }, `No Results For: ${t}`));
       }

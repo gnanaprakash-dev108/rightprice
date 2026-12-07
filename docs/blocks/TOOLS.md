@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
+
+tools/blocks_check.py: requirements-ci.lock records the hash of its own pins (`# pins: sha256 ...`): a pin edited by hand fails the check until the lock is made again with --lock (a self-check proves it).
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. New `tools/make_up_masters.py`: writes the made-up `data/Rate_Master.xlsx` and `inputs/Yarn_Inteliigence_Master.xlsx`

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
+
+The three table sections (fablib, suppliers, plines) are tagged with FE-RightCost-List (RP.table), FE-Kit (RP.grid.server and save, web/pages/grid.js) and BE-Server (rules/table_tool.py), and each with its page's FE and BE blocks: a change to the shared table, grid.js, rules/table_tool.py or rules/supplier.py runs every section it affects. checks/f3_browser.py: the dead Purchase lines code (next_page, the .plfilters branch) removed; check_browser.py's SECTIONS comment put right.
+
 ## Checks: a page's checks run for that page; faster start (7 Dec 2026, branch tbl-ci; GP's decision "Checks: a page's checks run for that page; faster start"; not merged)
 
 GP approved two changes to GitHub's checks. (1) A check file of `checks/` counts as the blocks it checks, not as CHECKS:

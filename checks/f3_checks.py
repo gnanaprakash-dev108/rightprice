@@ -208,6 +208,18 @@ def run(c, check, server):
           and len(mills) == 2 and mm == each > 0 and both == len(lines_all)
           and c.get("/api/purchases/lines", params={"q": "x", "match": "nearly"}).status_code == 400,
           f"{two} exact {ex['total']} like {lk['total']}/{len(want_lk)} mills {mm}/{each} both {both}/{len(lines_all)}")
+    # the cold review of F3-C: a search is read up to 8 words typed and 200 entries pasted, and says what it left out
+    many_words = " ".join([part] * 8 + ["zz-left-out"] * 3)           # the 3 words past the 8th, which no line holds, are not searched
+    w8 = c.get("/api/purchases/lines", params={"q": many_words, "limit": 1}).json()
+    w4 = c.get("/api/purchases/lines", params={"q": " ".join([part] * 4), "limit": 1}).json()
+    pasted = ", ".join([two[0]] + [f"NOPE-{i}" for i in range(250)] + [two[1]])           # the 2nd code is the 252nd entry: left out
+    p200 = c.get("/api/purchases/lines", params={"q": pasted, "match": "exact", "limit": 500}).json()
+    check(f"{k} F3-C Purchase lines: a like search reads the first 8 words typed and an exact search or a pasted list the first 200 entries, "
+          "each saying in words what was left out; a search within the limits says nothing",
+          w8["total"] == lk["total"] and "first 8 of the 11 words typed" in (w8.get("search_note") or "")
+          and {r["code"] for r in p200["rows"]} == {two[0]} and "first 200 of the 252 entries pasted" in (p200.get("search_note") or "")
+          and w4.get("search_note") is None and lk.get("search_note") is None,
+          f"{w8['total']}/{lk['total']} {w8.get('search_note')!r}; {sorted({r['code'] for r in p200['rows']})} {p200.get('search_note')!r}; {w4.get('search_note')!r}")
     lib_codes = codes[:2]
     lex = c.get("/api/fab-library/search", params={"q": lib_codes[0].lower() + "\n" + lib_codes[1] + "\nNOPE-F3C", "match": "exact", "limit": 50}).json()
     llist = c.get("/api/fab-library/search", params={"q": ", ".join(lib_codes), "limit": 50}).json()

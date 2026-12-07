@@ -80,7 +80,7 @@ def _where(f, types):
     # holds every word typed (a pasted list: any entry); "exact" the lines of the fabric codes typed, exactly
     q = str(f.get("q") or "").strip()[:table_tool.Q_MAX]
     if q:
-        ts = [t.lower() for t in table_tool.terms(q)]
+        ts = search_terms(q, f)[0]
         if table_tool.match_of(f) == "exact":
             sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) IN " + store._in(len(ts)) + ")")
             args += ts
@@ -100,6 +100,30 @@ def _where(f, types):
     elif cnt == "apart":
         sql.append(f"NOT (l.removed_upload_id IS NULL AND {dp._NOT_OUTLIER})")
     return " AND ".join(sql), args
+
+
+# a search read at most this far (the cold review of F3-C, 7 Dec 2026): words typed (as the Fab library's search) and the
+# entries of a pasted list; what is left out is said (search_terms' second value, the listing's "search_note")
+MOST_WORDS, MOST_ENTRIES = 8, 200
+
+
+def search_terms(q, f):
+    """The search's terms, lower case, cut to MOST_WORDS words typed (a like search) or MOST_ENTRIES entries (a pasted list,
+    or an exact search), and the words saying what was left out (None when nothing was)."""
+    from rules import table_tool
+    ts = [t.lower() for t in table_tool.terms(q)]
+    listed = table_tool.is_list(q) or table_tool.match_of(f) == "exact"
+    most = MOST_ENTRIES if listed else MOST_WORDS
+    if len(ts) <= most:
+        return ts, None
+    return ts[:most], (f"Searched for the first {most} of the {len(ts)} entries pasted; the other {len(ts) - most} were left out." if listed
+                       else f"Searched for the first {most} of the {len(ts)} words typed; the other {len(ts) - most} were left out.")
+
+
+def _search_note(p):
+    from rules import table_tool
+    q = str(p.get("q") or "").strip()[:table_tool.Q_MAX]
+    return search_terms(q, p)[1] if q else None
 
 
 COLS = ("l.id, l.po_number, l.item, l.doc_date, l.doc_type, l.qty_po, l.unit, l.price_po, l.currency, l.qty_m, l.price, l.not_counted, "
@@ -244,7 +268,7 @@ def listing(params):
         fabs, mills = _gather(c, rows)
     shaped = _shape(rows, fabs, mills, types, rates, groups)
     return {"rows": shaped, "total": total, "page": page, "size": size, "offset": offset, "pages": max(1, -(-total // size)), "filters": {k: p.get(k) for k in FILTERS if p.get(k)},
-            "facets": facets(), "excel_max": EXCEL_MAX,
+            "facets": facets(), "excel_max": EXCEL_MAX, "search_note": _search_note(p),
             "note": "Only domestic bulk orders per metre count in prices, ranges and verdicts; letters of intent (ZLOI) are kept apart; imports are shown in rupees on "
                     "their month's exchange rate (blank, with why, where none is entered); lines per kg have their own per-kg figures."}
 

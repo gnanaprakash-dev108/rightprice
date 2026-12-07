@@ -789,6 +789,11 @@
   const facet = L => (L.data && L.data.facets) || {};
   const linesTable = () => pl.table || (pl.table = plMake());
   function plMake() {
+    // the table tool's earlier view of this list (part F3, "rp-grid:purchase-lines:v1"), read once by RP.table: its "all"
+    // (every line chosen, no filter) is no filter of the new table, so it is read here first and opens All lines
+    let wasAll = false;
+    try { const old = localStorage.getItem("rp-table:purchase-lines:v1") === null && JSON.parse(localStorage.getItem("rp-grid:purchase-lines:v1") || "null");
+      wasAll = !!(old && old.v === 1 && old.filters && typeof old.filters === "object" && old.filters.all); } catch (e) { wasAll = false; }
     const L = RP.table({
       id: "purchase-lines", label: "Purchase lines", code: "code",
       key: r => `${r.po}/${r.item}`, title: r => `order ${r.po}/${r.item}`,
@@ -842,7 +847,8 @@
       empty: () => "No purchase line yet.",
     });
     // a browser that never chose (or whose kept view was damaged, or emptied by hand): the lines that count
-    if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.saved = "Lines that count"; L.keep(); }
+    if (wasAll) { L.filters = {}; L.saved = "All lines"; L.keep(); }
+    else if (!Object.keys(L.filters).length && L.saved === "Default") { L.filters = JSON.parse(JSON.stringify(PL_DEFAULT)); L.saved = "Lines that count"; L.keep(); }
     return L;
   }
   // what the table's answer or filters change on the page (the words above it), without drawing the table again (its scroll kept)
@@ -867,6 +873,11 @@
   }
   // what is shown, said plainly above the list, with the way to the rest
   function plShown(L) {
+    const p = plShownLine(L), cut = L.search.active && L.data && L.data.search_note;          // a search cut short by the server: said
+    if (cut) p.append(h("span", { class: "muted plcut" }, cut));
+    return p;
+  }
+  function plShownLine(L) {
     const f = L.filters, allBtn = h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("All lines") }, "All lines");
     const words = (k, v) => (Array.isArray(v) ? v : [v]).map(x => k === "counts" ? (x === "counts" ? "yes" : "no (kept apart)") : k === "month" ? monthWords(x) : x).join(", ");
     return plIsDefault(f) ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files. ", allBtn)

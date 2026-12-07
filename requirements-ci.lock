@@ -1,6 +1,7 @@
 # GitHub's checks' packages, every one pinned (never the deploy's: that reads requirements.txt).
 # Made by: python tools/blocks_check.py --lock   (uv pip compile requirements-ci.in --universal --python-version 3.11)
 # from: requirements.txt requirements-ci.in sha256 c0f1060b12e6eca22ce845da5be082568435e94b51f2da93f9fb757404c91cc1
+# pins: sha256 9f7f5a2edbcbeb1f41f4d9964eaf9a15380a7c53523b96f4da0f48a02858c8a6
 annotated-doc==0.0.7
     # via fastapi
 annotated-types==0.8.0
