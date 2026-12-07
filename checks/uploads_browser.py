@@ -17,6 +17,8 @@ import time
 
 URL = "/api/lists/uploads/download"
 LISTS = (("uploads", "uploads"), ("rate-cards", "rate_cards"), ("layouts", "mappings"))
+# GP (7 Dec 2026): each list starts newest first, the sort named in the toolbar: its column, its heading, the row's date
+SORT = {"uploads": ("uploaded_at", "Uploaded", "uploaded_at"), "rate-cards": ("at", "Worked out", "at"), "layouts": ("saved_at", "Saved", "saved_at")}
 # the made-up own layout's columns, as GP's synonyms read them (when a layout already kept reads the sheet, no guess is given)
 LAYOUT = {"Fab Code": "Article", "EPI": "Ends", "PPI": "Picks", "Ex mill price": "Rate", "Total order qnty": "Qty", "F.W.": "Finished width",
           "Warp": "Warp", "Weft": "Weft", "Weave": "Weave", "YD/NYD": "YD/NYD"}
@@ -81,7 +83,14 @@ def run(browser, app, p, check, cb):
     page.evaluate("() => { for (const k of Object.keys(localStorage)) if (k.startsWith('rp-table:') || k.startsWith('rp-grid:')) localStorage.removeItem(k); }")
     _open(page, app)
     want = ["Search: contains the words", None, "vdiv", "search", "Search", "count", "spacer", "Cards", "List", "saved", "sort", "Filters", "More"]
-    for t, _ in LISTS:
+    for t, k in LISTS:
+        col, name, field = SORT[t]
+        sort_label = page.get_attribute(f".rpt[data-table='{t}'] .rctool button[aria-label^='Sort by:']", "aria-label")
+        aria = page.get_attribute(f".rpt[data-table='{t}'] thead th[data-col='{col}']", "aria-sort")
+        newest = sorted((str(x.get(field) or "") for x in v[k]), reverse=True)[0]
+        first = page.evaluate(f"""() => document.querySelector(".rpt[data-table='{t}'] tbody tr td[data-col='{col}']").textContent.trim()""")
+        check(f"Uploads, {t} (1366 px): starts sorted by {name}, newest first, the sort named in the toolbar and on its heading",
+              sort_label == f"Sort by: {name}" and aria == "descending" and newest[:10].split("-")[-1].lstrip("0") in first, f"{sort_label!r} {aria} {first!r} {newest!r}")
         bar = page.evaluate(TOOLBAR, t)
         count = page.inner_text(f".rpt[data-table='{t}'] .rctool .count")
         ok_bar = bar is not None and len(bar) == len(want) and all(w is None or b == w for b, w in zip(bar, want)) and bar[1].startswith("Exact search")
@@ -113,7 +122,7 @@ def run(browser, app, p, check, cb):
     page.click(".colpanel button[aria-label='Close']")
     check("Uploads (1366 px): the Columns panel at the right edge: a column unticked goes, Reset to default brings it back", gone and back, f"{gone} {back}")
     # ⋮ Export CSV, as shown: POSTed to the page's own address, the headings and the rows as shown
-    heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].filter(x => x.dataset.col !== 'acts').map(x => x.querySelector('.hl').textContent.trim())""")
+    heads = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid thead th[data-col]")].filter(x => x.dataset.col !== 'acts').map(x => x.querySelector('.hl').textContent.replace(/[▲▼]/g, '').trim())""")
     with page.expect_download() as dl:
         page.click(f"{T} .rctool button[aria-label='More']")
         page.click(".menu button:has-text('Export CSV, as shown')")
@@ -126,10 +135,13 @@ def run(browser, app, p, check, cb):
     page.click(f"{T} .rctool button[aria-label='Cards']")
     page.wait_for_selector(f"{T} .cards .card.rpt-own .upl")
     cards = page.locator(f"{T} .cards .card.rpt-own .upl").count()
+    widths = page.evaluate(f"""() => [...document.querySelectorAll("{T} .cards > .card")].map(c => Math.round(c.getBoundingClientRect().width))""")
+    whole = page.evaluate(f"""() => [...document.querySelectorAll("{T} .cards .upl-top b")].every(b => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= b.closest('.card').getBoundingClientRect().right + 1)""")
     dl_btns = page.locator(f"{T} .cards .upl-acts button:has-text('Download the file')").count()
     page.click(f"{T} .rctool button[aria-label='List']")
-    check("Uploads (1366 px): the card view is the page's own card (its Download the file kept), a tick box each; no error on the page",
-          cards == n["uploads"] and dl_btns >= 1 and page.locator(f"{T} .cards .card input.cb").count() == 0 and not page.errors, f"{cards} {dl_btns} {page.errors[:3]}")
+    check("Uploads (1366 px): the card view is the page's own card (its Download the file kept), a tick box each, each card at least 300 px wide, "
+          "each file's name whole; no error on the page",
+          cards == n["uploads"] and dl_btns >= 1 and min(widths) >= 300 and whole and page.locator(f"{T} .cards .card input.cb").count() == 0 and not page.errors, f"{cards} {dl_btns} {widths} {whole} {page.errors[:3]}")
     page.context.close()
     # an iPhone 13: each list as rows of the page's own cards, a tick box each, Sort and filter, nothing sideways
     page = _tab(browser, p.devices["iPhone 13"], cb)

@@ -11,7 +11,8 @@
   // and exact search, "Showing X of Y records", card and list views, saved views, the sort, the Filters drawer, ⋮ with
   // Export as shown: POST /api/lists/uploads/download), the tick boxes, the Columns panel at the right edge, a phone's
   // rows. Each list is made once and reads its rows from the page's latest answer (D); its buttons act through the page's
-  // latest drawing (P).
+  // latest drawing (P). GP's answers (7 Dec 2026): each list starts newest first (the sort named in the toolbar), its
+  // cards at least 300 px wide (cfg.cardMin, and calculator.css), a file's name shown whole.
   let D = { uploads: [], rate_cards: [], mappings: [] };
   const P = {}, T = {};
   const save = async (path, name) => {
@@ -35,7 +36,7 @@
       `by ${u.uploaded_by || "someone"}, ${when(u.uploaded_at)}`].filter(Boolean).join(" · ")),
     h("div", { class: "upl-terms" }, u.terms_words), uplActs(u));
   const uploadsTable = () => T.uploads || (T.uploads = RP.table({ id: "uploads", label: "Uploads", code: "file", key: u => u.id, title: u => u.filename || u.label,
-    local: { rows: () => D.uploads }, exportShown: exp("Uploads"),
+    local: { rows: () => D.uploads }, exportShown: exp("Uploads"), cardMin: 300, sort: { field: "uploaded_at", dir: "desc" },
     search: search("Search a file, mill or person", "Search the uploads", "file"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(u => u.mill) }, { id: "kind", label: "Kind", options: sorted_(u => u.kind) }],
     columns: [
@@ -49,7 +50,7 @@
       { id: "acts", header: "Actions", width: 240, sort: false, export: false, cell: uplActs }],
     card: uplCard, empty: () => "No upload yet." }));
   const cardsTable = () => T.cards || (T.cards = RP.table({ id: "rate-cards", label: "Mills' rate cards", code: "mill", key: c => c.id, title: c => c.mill,
-    local: { rows: () => D.rate_cards || [] }, exportShown: exp("Mills' rate cards"),
+    local: { rows: () => D.rate_cards || [] }, exportShown: exp("Mills' rate cards"), cardMin: 300, sort: { field: "at", dir: "desc" },
     search: search("Search a mill", "Search the rate cards", "mill"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(c => c.mill) }],
     columns: [{ id: "mill", header: "Mill", pin: true, width: 180, cell: c => h("b", {}, c.mill) }, { id: "upload", header: "From", width: 200, value: c => c.upload || "an upload" },
@@ -61,7 +62,7 @@
     empty: () => "No rate card yet." }));
   const mapWords = m => Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ");
   const layoutsTable = () => T.layouts || (T.layouts = RP.table({ id: "layouts", label: "Layouts kept", code: "name", key: m => m.mill_key || m.name || m.mill, title: m => m.name || m.mill,
-    local: { rows: () => D.mappings || [] }, exportShown: exp("Layouts kept"),
+    local: { rows: () => D.mappings || [] }, exportShown: exp("Layouts kept"), cardMin: 300, sort: { field: "saved_at", dir: "desc" },
     search: search("Search a layout or mill", "Search the layouts", "layout"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(m => m.mill) }],
     columns: [{ id: "name", header: "Layout", pin: true, width: 200, value: m => m.name || m.mill, cell: m => h("b", {}, m.name || m.mill) },

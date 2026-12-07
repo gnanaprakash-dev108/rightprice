@@ -157,3 +157,7 @@
 .pg .rpt .cards > .card { padding: 0; margin-top: 0; box-shadow: none; }
 .rpt .rpt-own .upl { border: 0; background: none; padding: 0; border-radius: 0; }
 .rpt .crow .ck { position: static; opacity: 1; }
+/* GP, 7 Dec 2026: the cards at least 300 px wide (as RP.table's cfg.cardMin; here too, whichever is in place), a file's
+   or a mill's name shown whole, wrapped */
+.pg .rpt .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important; }
+.rpt .rpt-own .upl-top { white-space: normal; overflow-wrap: anywhere; }
