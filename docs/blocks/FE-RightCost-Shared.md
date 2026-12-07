@@ -1,8 +1,12 @@
-# FE-Calculator: history
+# FE-RightCost-Shared: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-calculator). Right cost as the Calculator: tiles, Upload quotes (checked, then kept; any layout mapped), Download Excel, Mills, What-if, the Uploads page.
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-rightcost-shared). Not a page: what Right cost's pages share: the page's head and tabs, the Calculator's data and tiles, Upload quotes, Download Excel, the negotiation parts' helpers, and Right cost's CSS. Was FE-Calculator until 7 Dec 2026; its history before that is below (FE-Calculator's, which also covered Mills, What-if and Uploads).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
+
+GP: each page its own front-end block, its code moved as is. FE-Calculator is split: `web/pages/rightcost-calc.js` became `rightcost-shared.js` (this block: the data, the tiles, Upload quotes, Download Excel, the tabs' body, What-if's request body and sign that Download Excel reads too), `rightcost-mills.js` (FE-RightCost-Mills), `rightcost-whatif.js` (FE-RightCost-WhatIf), and the fabric's cost break-up went to `rightcost-item.js` (FE-Fabric-Page); `uploads.js` is FE-RightCost-Uploads. From `rightcost-nego.js` this block took `negoWhenShown`, `negoRival`, `negoSupplierLink` and the helpers the pages #meeting and #club share (`shown`, `notYet`, now `RP_RC`). The Right cost page's head and tabs, drawn by the shell's render() in `web/rightcost.js`, moved here as `renderRightCost(main)`. `calculator.css` and `nego.css` are this block's (they mix the pages' rules). Nothing a person sees or does changed.
 
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 

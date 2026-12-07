@@ -130,6 +130,7 @@ and error state, the grey outline while a page comes, the date box, the requests
 **Files:**
 - `web/pages/common.js` (RP.page, RP.kit)
 - `web/pages/common.css`
+- `web/pages/rightcost-table.js` (RP.table, Right cost's table, the one table design of every list page; in FE-RightCost-List until 7 Dec 2026)
 - `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
 - `web/pages/grid.css` (part F3: the table tool's look)
 - `web/fonts.css`
@@ -145,10 +146,11 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: 1, phones, package_d, package_e, p2, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
 
-### FE-Dashboard
+### FE-Home
 
-**Purpose:** Home: the Dashboard (general knowledge, part F1: what to look at first: money above the range, mills, alerts,
-negotiations won; the fit by fabric type on every purchase costed). Pilot results was retired on 1 Dec 2026 (part F1).
+**Purpose:** Home (`#dashboard`): the Dashboard (general knowledge, part F1: what to look at first: money above the range,
+mills, alerts, negotiations won; the fit by fabric type on every purchase costed), with the money row and Negotiate first
+on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard until 7 Dec 2026 (one block per page).
 
 **Files:**
 - `web/pages/dashboard.js`
@@ -168,19 +170,18 @@ negotiations won; the fit by fabric type on every purchase costed). Pilot result
 
 ### FE-RightCost-List
 
-**Purpose:** Right cost's list: every fabric costed with its verdict, searched, filtered, sorted, as a table, cards or
-compact rows, ticked, downloaded; status and remarks.
+**Purpose:** Right cost's list (`#rightcost`, the Items tab): every fabric costed with its verdict, searched, filtered,
+sorted, as a table, cards or compact rows, ticked, downloaded; status and remarks; the Filters drawer.
 
 **Files:**
-- `web/pages/rightcost-filters.js`
-- `web/pages/rightcost-table.js`
+- `web/pages/rightcost-filters.js` (the rows shown, the sort, search and saved searches, the Filters drawer)
 - `web/pages/rightcost-list.js`
 
 **Requests:** calls `POST /api/costs/download`, `GET /api/item-status`, `POST /api/item-status`, `GET /api/item-status/log` (the rows themselves come through FE-Shell's `GET /api/costs`).
 
 **Tables:** none.
 
-**Depends on:** FE-Shell (CONFIG's columns, state), FE-Kit, FE-Fabric-Page (opens a row), FE-Purchases (the Fab group cell and the price popup), BE-RightCost.
+**Depends on:** FE-Shell (CONFIG's columns, state), FE-Kit (the shared table, `web/pages/rightcost-table.js`), FE-RightCost-Shared (the page's head and tabs, the tiles), FE-Fabric-Page (opens a row), FE-Purchases (the Fab group cell and the price popup), BE-RightCost.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
@@ -224,26 +225,27 @@ the supplier, questions for the next meeting). Split from FE-Suppliers (the bloc
 
 ### FE-Fabric-Page
 
-**Purpose:** a fabric's page: its tabs (Item, Costing, Negotiation), the quick view from the list, the negotiation
-tracker and the draft to the mill.
+**Purpose:** a fabric's page (`#item/<a fabric>`): its tabs (Item, Costing, Negotiation), the quick view from the list,
+the negotiation tracker and the draft to the mill; on the Negotiation tab, shown to admins first (the Calculator's feature
+switch), the counter ladder (part F2.5), the quote history (part F2.5) and the mill's own cost break-up (iFactory v2).
 
 **Files:**
-- `web/pages/rightcost-item.js`
+- `web/pages/rightcost-item.js` (since 7 Dec 2026 also the ladder, the quote history and the cost break-up, moved from `rightcost-nego.js` and `rightcost-calc.js`)
 
-**Requests:** calls `POST /api/cost`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `POST /api/draft`, `GET /api/purchases/history`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/brief`.
+**Requests:** calls `POST /api/cost`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `POST /api/draft`, `GET /api/purchases/history`, `GET /api/costs`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/brief`, `GET /api/walkaway`, `GET /api/quotes/history`, `GET /api/calculator/breakup`, `POST /api/calculator/breakup`, `POST /api/lists/rightcost/download` (part F3-B: the quote history as shown).
 
 **Tables:** none.
 
-**Depends on:** FE-Shell, FE-Kit, FE-Purchases (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases.
+**Depends on:** FE-Shell, FE-Kit, FE-RightCost-Shared (`calcJSON`, `calcShown`, `calcSign`, `negoWhenShown`, `negoRival`), FE-Purchases (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases, BE-NegoDesk, BE-Calculator.
 
-**Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:").
+**Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), 2-calc ("the mill's own cost break-up"), f25 ("F2.5 ...": the ladder and the quote history), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:"), calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, walkaway, quote_history, p2, p1, access; check_browser: 1, 2-fabric, 2-packageb, 2-groups, package_d, package_e, f25, p2, p1, f3b
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, walkaway, quote_history, calculator, p2, p1, f3b, access; check_browser: 1, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, f25, p2, p1, f3b
 
 ### FE-CreateCost
 
-**Purpose:** New cost > Create cost: one fabric costed step by step, with what may be typed, its rates, the waterfall,
-"Paid for similar cloth", Print and Add to list.
+**Purpose:** New cost > Create cost (`?new=cost`, in the popup): one fabric costed step by step, with what may be typed,
+its rates, the waterfall, "Paid for similar cloth", Print and Add to list.
 
 **Files:**
 - `web/pages/cost.js`
@@ -259,59 +261,168 @@ tracker and the draft to the mill.
 
 **Check tags:** check_server: brief, rightcost, package_d, p2, access; check_browser: 1, 2-create, 2-fabric, 2-prices, package_d
 
-### FE-Calculator
+### FE-RightCost-Shared
 
-**Purpose:** Right cost as the Calculator (part F2, GP 3 Dec 2026): the tiles over Right cost, Upload quotes (a sheet
-checked row by row, then kept with its terms: freight and GST ticked; a sheet in a mill's own layout mapped column by
-column, kept as a named template), the Download Excel menu, the Mills and What-if tabs, and the Uploads page (every upload
-kept, its file, Clear for an admin; the mills' rate cards, the templates, and an admin's settings: the price basis, the C2FO %,
-who sees the new tabs). The price basis is stated over the list; the C2FO price and the mill sheet's notes are columns of
-their own. The Negotiation desk, Mills, What-if and Uploads are shown to admins first (the feature switch). Replaces New
-cost > Bulk upload (its address opens Upload quotes). Stage two (iFactory v2): What-if as steps 1-5 (the switch, the move by %
-or Rs a kilo, the claim and its red line, the table with CSV and Excel, a rise asked, the index-linked clause with its
-reference indexes and readings), the mill's own cost break-up on a Right cost fabric's Negotiation tab, Mills' conversion
-price by construction, and the import check before saving (what the file holds, each row new, update, repeat or error;
-"Import N rows", off at 0).
+**Purpose:** not a page: what Right cost's pages share (one block per page, 7 Dec 2026). The page `#rightcost`'s head and
+tabs (Items, Mills, What-if, Negotiation desk; the new tabs shown to admins first, the feature switch) and the tab shown;
+the Calculator's data (`GET /api/calculator`) and the tiles over every tab (part F2, part P1: each tile opens the rows
+behind it); Upload quotes (a sheet checked row by row, then kept with its terms: freight and GST ticked; a sheet in a
+mill's own layout mapped column by column, kept as a named template; the import check before saving: what the file holds,
+each row new, update, repeat or error; "Import N rows", off at 0; replaces New cost > Bulk upload, whose address opens it);
+the Download Excel menu; the price basis stated over the list; the helpers the negotiation parts share (`negoWhenShown`,
+`negoRival`, the supplier page's link to its meeting sheet) and those of the pages #meeting and #club (`RP_RC`). Right cost's
+look and the negotiation parts' look (both CSS files, which mix the pages' rules).
 
 **Files:**
-- `web/pages/rightcost-calc.js`
-- `web/pages/uploads.js`
-- `web/pages/calculator.css`
+- `web/pages/rightcost-shared.js`
+- `web/pages/calculator.css` (the tiles, Upload quotes, Mills, What-if, the desk, Uploads, Plan purchases, a fabric's break-up)
+- `web/pages/nego.css` (part F2.5: the ladder, the quote history, the desk's links, the meeting sheet on paper, A4, club orders)
 
-**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`, `POST /api/calculator/whatif`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`, `GET /api/calculator/indexes`, `POST /api/calculator/indexes`, `POST /api/calculator/indexes/reading`, `GET /api/calculator/breakup`, `POST /api/calculator/breakup`, `GET /api/calculator/conversion`, `POST /api/lists/rightcost/download` and `POST /api/lists/uploads/download` (part F3-B: Mills and Uploads' lists as shown).
+**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-RightCost-List (the page it draws on), BE-Calculator.
+**Depends on:** FE-Kit, FE-Shell (its render() draws the page through `renderRightCost`), FE-RightCost-List (the Items tab), FE-RightCost-Mills, FE-RightCost-WhatIf, FE-NegoDesk (the other tabs), BE-Calculator.
 
-**Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Mills", "What-if", "Uploads on", "Right cost: the price basis"); check_server calculator_checks (`checks/calculator_checks.py`).
+**Checks:** check_browser 1 ("Right cost lists the costings"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Right cost: the price basis"), f25; check_server calculator_checks (`checks/calculator_checks.py`), negotiate_checks.
+
+**Check tags:** check_server: list, rightcost, alerts, calculator, walkaway, meeting, club, quote_history, package_b_before, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, package_e, f25, p2, p1, f3, f3b, suppliers, localtable
+
+### FE-RightCost-Mills
+
+**Purpose:** Right cost's Mills tab (on `#rightcost`, shown to admins first): one line a mill (current and older quotes,
+above the range sure and unsure, the Rs above the top of the range and above should-cost + freight), a mill opening its rows
+on the Items tab; Mills' conversion price by construction (iFactory v2). Both in the shared table held in the browser (part
+F3-B).
+
+**Files:**
+- `web/pages/rightcost-mills.js`
+
+**Requests:** calls `GET /api/calculator/conversion`, `POST /api/lists/rightcost/download` (part F3-B: the lists as shown); the mills come with FE-RightCost-Shared's `GET /api/calculator`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit (`RP.grid`), FE-Shell, FE-RightCost-Shared (`CALC`, `calcJSON`), BE-Calculator.
+
+**Checks:** check_browser 2-calc (`checks/calculator_browser.py`: "Mills"), f3b; check_server calculator_checks.
 
 **Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, p1, f3b, access; check_browser: 1, 2-calc, p1, f3b
 
-### FE-NegoDesk
+### FE-RightCost-WhatIf
 
-**Purpose:** Right cost's Negotiation desk tab (one row per Items group and mill: step, status, remarks, history, the
-draft mail and WhatsApp, Agree for an admin) and Purchases > Plan purchases.
+**Purpose:** Right cost's What-if tab (on `#rightcost`, shown to admins first), iFactory's steps 1-5: the switch, the move by
+% or Rs a kilo, the claim and its red line, the table with CSV and Excel, a rise asked, the index-linked clause with its
+reference indexes and readings.
 
 **Files:**
-- `web/pages/rightcost-desk.js`
-- `web/pages/plan.js`
-- `web/pages/rightcost-nego.js` (part F2.5: the counter ladder and quote history on a fabric's Negotiation tab, the desk's links, ladders and re-quote count, the pages `#meeting` and `#club`)
-- `web/pages/nego.css` (part F2.5: its look, and the meeting sheet on paper, A4)
+- `web/pages/rightcost-whatif.js`
 
-**Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/plan`, `GET /api/plan/download`, `GET /api/walkaway`, `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`, `POST /api/meeting/agreed`, `GET /api/quotes/history`, `GET /api/quotes/requote`, `GET /api/club`, `POST /api/lists/rightcost/download` (part F3-B: the desk's, the meeting sheets' and a fabric's quote history's lists as shown).
+**Requests:** calls `POST /api/calculator/whatif`, `POST /api/calculator/download`, `GET /api/calculator/indexes`, `POST /api/calculator/indexes`, `POST /api/calculator/indexes/reading`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-Calculator (`calcJSON`), BE-NegoDesk.
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (`CALC`, `calcJSON`, `calcWhatifBody`, `calcSign`, `calcTile`), BE-Calculator.
 
-**Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Negotiation desk", "Plan purchases on"), f25 ("F2.5 ..."); check_server calculator_checks, negotiate_checks.
+**Checks:** check_browser 2-calc (`checks/calculator_browser.py`: "What-if"); check_server calculator_checks.
+
+**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, p1, f3b, access; check_browser: 1, 2-calc, p1, f3b
+
+### FE-RightCost-Uploads
+
+**Purpose:** Right cost > Uploads (`#uploads`, shown to admins first): every upload kept, its file, Clear for an admin; the
+mills' rate cards, the templates, and an admin's settings (the price basis, the C2FO %, who sees the new tabs), each list in
+Right cost's table (GP, 7 Dec 2026).
+
+**Files:**
+- `web/pages/uploads.js`
+
+**Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`, `POST /api/lists/uploads/download` (the lists as shown).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit (`RP.table`), FE-Shell, FE-RightCost-Shared (Upload quotes: `calcUpload`), BE-Calculator.
+
+**Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Uploads on"), f3b, localtable; check_server calculator_checks.
+
+**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, p1, f3b, access; check_browser: 1, 2-calc, p1, f3b, localtable
+
+### FE-NegoDesk
+
+**Purpose:** Right cost's Negotiation desk tab (on `#rightcost`, shown to admins first): one row per Items group and mill
+(step, status, remarks, history, the draft mail and WhatsApp, Agree for an admin), with its links to the meeting sheets and
+club orders, each row's ladders and the count of quotes to re-quote (part F2.5).
+
+**Files:**
+- `web/pages/rightcost-desk.js` (since 7 Dec 2026 also the desk's part F2.5, moved from `rightcost-nego.js`)
+
+**Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/walkaway`, `GET /api/quotes/requote`, `POST /api/lists/rightcost/download` (part F3-B: the desk as shown).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (`calcJSON`, `onRightCost`), FE-Fabric-Page (`draftDialog`), BE-NegoDesk.
+
+**Checks:** check_browser 2-calc ("Negotiation desk"), f25 ("F2.5 ..."); check_server calculator_checks, negotiate_checks.
+
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
+
+### FE-Meeting
+
+**Purpose:** the meeting sheets (`#meeting`, `#meeting/<a mill>`, part F2.5; shown to admins first): every mill and the
+quotes to re-quote; one printable A4 page per mill (each fabric's quote, should-cost, the counter ladder and what to ask),
+the agreed prices typed back after the meeting.
+
+**Files:**
+- `web/pages/rightcost-meeting.js`
+
+**Requests:** calls `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`, `POST /api/meeting/agreed`, `GET /api/quotes/requote`, `GET /api/calculator` (the feature switch), `POST /api/lists/rightcost/download` (part F3-B: the lists as shown).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (`RP_RC`, `negoRival`), BE-NegoDesk.
+
+**Checks:** check_browser f25 ("F2.5 ...": the meeting sheet); check_server negotiate_checks.
+
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
+
+### FE-Club
+
+**Purpose:** club orders (`#club`, `#club/<an Items group>`, part F2.5; shown to admins first): fabrics of one Items group
+from one mill whose metres together reach a better band, with the saving the tool is sure of and, apart, unsure.
+
+**Files:**
+- `web/pages/rightcost-club.js`
+
+**Requests:** calls `GET /api/club`, `GET /api/calculator` (the feature switch).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (`RP_RC`), BE-NegoDesk.
+
+**Checks:** check_browser f25 ("F2.5 ...": club orders); check_server negotiate_checks.
+
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
+
+### FE-Purchases-Plan
+
+**Purpose:** Purchases > Plan purchases (`#plan`, shown to admins first): what was agreed on Right cost's Negotiation desk,
+one row per fabric code and mill, with the agreed price, the metres, who agreed it and when, and every change since.
+
+**Files:**
+- `web/pages/plan.js`
+
+**Requests:** calls `GET /api/calculator` (the feature switch), `GET /api/plan`, `GET /api/plan/download`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (its look: `web/pages/calculator.css`), BE-NegoDesk.
+
+**Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Plan purchases on"); check_server calculator_checks.
 
 **Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
 
 ### FE-Compare
 
-**Purpose:** New cost > Compare: two fabrics side by side.
+**Purpose:** New cost > Compare (`?new=compare`, in the popup): two fabrics side by side.
 
 **Files:**
 - `web/pages/compare.js`
@@ -328,8 +439,8 @@ draft mail and WhatsApp, Agree for an admin) and Purchases > Plan purchases.
 
 ### FE-Pack
 
-**Purpose:** New cost > Negotiation pack: one printable page for a mill sheet, an upload or the rows ticked, with the
-questions to ask.
+**Purpose:** New cost > Negotiation pack (`?new=pack`, in the popup): one printable page for a mill sheet, an upload or the
+rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/pack.js`

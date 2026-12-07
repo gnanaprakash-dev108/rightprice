@@ -1,7 +1,7 @@
 """Part F2.5's browser checks (GP, 4 Dec 2026), called from check_browser.py's section "f25" with one line: the walk-away
 ladder and quote history on a fabric's Negotiation tab, the Negotiation desk's links, ladders and re-quote count, the meeting
 sheet per mill (on a computer, on paper as A4, and on an iPhone 13, the agreed prices typed back and saved), the supplier
-page's link to it and club orders (web/pages/rightcost-nego.js). `cb` is check_browser itself (its App, the desktop size,
+page's link to it and club orders (web/pages/rightcost-meeting.js, rightcost-club.js, and the parts in rightcost-desk.js and rightcost-item.js). `cb` is check_browser itself (its App, the desktop size,
 the start-up script, the console messages ignored), so this file needs nothing else from it.
 
 The quotes are made up here (made-up mills and codes, as checks/negotiate_checks.py's, under names of their own so the two
