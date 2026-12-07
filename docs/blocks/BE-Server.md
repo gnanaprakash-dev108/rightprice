@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's decision "One table: Right cost's" (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP: "as per WFX toolbar and item column header with same functionality; FE Right cost list is having the same, so I want exactly as it is" (Purchase lines, the Fab library and the Supplier list on Right cost's table). `rules/table_tool.py`: the search of every list on Right cost's table reads as Right cost's own: `match` (like, the default, or exact; anything else 400), `terms` (a pasted list split on commas, tabs or new lines, else the words), `matcher` (like: every word, or any entry of a pasted list; exact: the code, or a supplier's name, one of the entries, case aside), `values` (a filter's several values, sent with new lines between them: any of them). `query` reads `q` up to 4,000 characters (a pasted list of codes) and answers `match`. The Supplier list's `against` takes several values and its search both kinds (exact: the name or the key). Two new addresses for the ticked rows' export, as the small lists': `POST /api/lists/purchase-lines/download` (page:purchase_lines) and `POST /api/lists/fab-library/download` (page:fab_library); the Supplier list's go to `POST /api/lists/rightcost/download` (its page's permission). `server.py`: `GET /api/fab-library/search` takes `match`. Nothing writes; no figure, rule or permission changed. Checked: check_server parts f3 (the new F3-C checks: exact and like on each list, two values ticked, the downloads following the search) and f3b (the two new addresses as the others: written as sent, the cap, refused without the page).
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `server.py`: at start, after the SQL files, rules/mill_rekey.run_once() (the one-time mill re-key; never raises, the app starts on the old keys if it fails).

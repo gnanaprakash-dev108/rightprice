@@ -10,7 +10,9 @@ import os
 
 GP = {"X-MS-CLIENT-PRINCIPAL-NAME": "gp@example.com"}
 VIEWER = {"X-MS-CLIENT-PRINCIPAL-NAME": "f3b-viewer@example.com"}     # a made-up Viewer, its role's pages unticked for a moment
-ROUTES = {"/api/lists/rightcost/download": "page:rightcost", "/api/lists/uploads/download": "page:list", "/api/lists/forecast/download": "page:forecast"}
+ROUTES = {"/api/lists/rightcost/download": "page:rightcost", "/api/lists/uploads/download": "page:list", "/api/lists/forecast/download": "page:forecast",
+          # part F3-C (7 Dec 2026): the rows ticked on Purchase lines and the Fab library
+          "/api/lists/purchase-lines/download": "page:purchase_lines", "/api/lists/fab-library/download": "page:fab_library"}
 
 
 def _csv(resp):

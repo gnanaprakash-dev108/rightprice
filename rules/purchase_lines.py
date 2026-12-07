@@ -17,48 +17,55 @@ import store
 
 PAGE, MAX_PAGE = 100, 500
 EXCEL_MAX = 1048575                 # rows an Excel sheet holds, below its headings
-FILTERS = ("order_type", "sourcing", "unit", "currency", "mill", "month", "group", "code", "counts")
+FILTERS = ("order_type", "sourcing", "unit", "currency", "mill", "month", "group", "code", "counts", "q", "match")
 
 
 def _where(f, types):
     """The SQL of the filters asked for: (where, params). Every filter is on purchase_line's own columns, so the count and
     the page are read straight from the table."""
+    from rules import table_tool
     sql, args = ["l.fabric_id IS NOT NULL", "l.doc_date IS NOT NULL"], []
-    ot = f.get("order_type")
-    if ot:
-        if ot not in purchases.CATEGORIES:
+    many = table_tool.values          # part F3-C: a filter may hold several values (the Filters panel's ticks): any of them
+    ots = many(f.get("order_type"))
+    if ots:
+        if any(ot not in purchases.CATEGORIES for ot in ots):
             raise common.Refused(400, "The order type is one of " + ", ".join(purchases.CATEGORIES) + ".")
         held = sorted(types)
-        mine = sorted(t for t, c in types.items() if c == ot)
-        if ot == "Other":
-            sql.append("(l.doc_type IS NULL OR l.doc_type NOT IN " + store._in(len(held)) + (" OR l.doc_type IN " + store._in(len(mine)) if mine else "") + ")")
-            args += held + mine
-        elif mine:
-            sql.append("l.doc_type IN " + store._in(len(mine)))
+        mine = sorted(t for t, c in types.items() if c in ots)
+        parts = []
+        if "Other" in ots:
+            parts.append("l.doc_type IS NULL OR l.doc_type NOT IN " + store._in(len(held)))
+            args += held
+        if mine:
+            parts.append("l.doc_type IN " + store._in(len(mine)))
             args += mine
-        else:
-            sql.append("1 = 0")
-    src = f.get("sourcing")
+        sql.append("(" + " OR ".join(parts) + ")" if parts else "1 = 0")
+    src = many(f.get("sourcing"))
     if src:
-        if src not in ("Domestic", "Import"):
+        if any(v not in ("Domestic", "Import") for v in src):
             raise common.Refused(400, "Mode of sourcing is Domestic or Import.")
-        sql.append("l.currency = 'INR'" if src == "Domestic" else "(l.currency IS NULL OR l.currency <> 'INR')")
+        if len(src) == 1:
+            sql.append("l.currency = 'INR'" if src[0] == "Domestic" else "(l.currency IS NULL OR l.currency <> 'INR')")
     for k, col in (("unit", "l.unit"), ("currency", "l.currency")):
-        v = str(f.get(k) or "").strip()
-        if v:
-            sql.append(f"{col} = %s")
-            args.append(v)
-    if f.get("mill"):
-        sql.append("l.mill_id IN (SELECT id FROM mill WHERE key = %s OR name = %s)")
-        args += [str(f["mill"]), str(f["mill"])]
-    m = str(f.get("month") or "").strip()
-    if m:
-        if not re.fullmatch(r"\d{4}-\d{2}", m):
-            raise common.Refused(400, "Give the month as YYYY-MM.")
-        d = dt.date.fromisoformat(m + "-01")
-        nxt = (d.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
-        sql.append("l.doc_date >= %s AND l.doc_date < %s")
-        args += [d.isoformat(), nxt.isoformat()]
+        vs = many(f.get(k))
+        if vs:
+            sql.append(f"{col} IN " + store._in(len(vs)))
+            args += vs
+    mills = many(f.get("mill"))
+    if mills:
+        sql.append("l.mill_id IN (SELECT id FROM mill WHERE key IN " + store._in(len(mills)) + " OR name IN " + store._in(len(mills)) + ")")
+        args += mills + mills
+    months = many(f.get("month"))
+    if months:
+        ranges = []
+        for m in months:
+            if not re.fullmatch(r"\d{4}-\d{2}", m):
+                raise common.Refused(400, "Give the month as YYYY-MM.")
+            d = dt.date.fromisoformat(m + "-01")
+            nxt = (d.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+            ranges.append("(l.doc_date >= %s AND l.doc_date < %s)")
+            args += [d.isoformat(), nxt.isoformat()]
+        sql.append("(" + " OR ".join(ranges) + ")")
     g = str(f.get("group") or "").strip()
     if g:
         sql.append("l.fabric_id IN (SELECT f.id FROM fabric f JOIN fab_group fg ON fg.id = f.fab_group_id WHERE lower(fg.code) = %s OR fg.merged_into IN "
@@ -69,9 +76,25 @@ def _where(f, types):
     if code:
         sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE code = %s OR code = %s)")
         args += [code, code.upper()]
+    # part F3-C (GP, 7 Dec 2026): the search, as Right cost's: "like" finds the lines whose fabric code, mill or order
+    # holds every word typed (a pasted list: any entry); "exact" the lines of the fabric codes typed, exactly
+    q = str(f.get("q") or "").strip()[:table_tool.Q_MAX]
+    if q:
+        ts = [t.lower() for t in table_tool.terms(q)]
+        if table_tool.match_of(f) == "exact":
+            sql.append("l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) IN " + store._in(len(ts)) + ")")
+            args += ts
+        else:
+            one = ("(lower(l.po_number) LIKE %s ESCAPE '\\' OR l.fabric_id IN (SELECT id FROM fabric WHERE lower(code) LIKE %s ESCAPE '\\') "
+                   "OR l.mill_id IN (SELECT id FROM mill WHERE lower(name) LIKE %s ESCAPE '\\'))")
+            pats = ["%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for t in ts]
+            sql.append("(" + (" OR " if table_tool.is_list(q) else " AND ").join([one] * len(pats)) + ")")
+            for pt in pats:
+                args += [pt, pt, pt]
     # what counts is what Purchase files counts (data_purchases.counts "lines"): not removed, not a letter of intent (ZLOI),
     # not a price held to check in SAP (package D: the two pages said 23,778 and 15,677 for the same words)
-    cnt = f.get("counts")
+    cnt = many(f.get("counts"))
+    cnt = cnt[0] if len(cnt) == 1 else None          # both ticked: every line
     if cnt == "counts":
         sql.append(f"(l.removed_upload_id IS NULL AND {dp._NOT_OUTLIER})")
     elif cnt == "apart":

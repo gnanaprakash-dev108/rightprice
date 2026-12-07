@@ -1120,9 +1120,11 @@ def fab_library_status():
 
 
 @app.get("/api/fab-library/search")
-def fab_library_search(q: str = "", limit: int = 50, offset: int = 0, sort: str = "", dir: str = "desc", bought: str = ""):
-    # part F3: a page of the codes (offset, limit), sorted (bought first, or by code), filtered (bought or not), with total
-    return fab_library.search(q, limit, offset=offset, sort=sort, dir=dir, bought=bought or None)
+def fab_library_search(q: str = "", limit: int = 50, offset: int = 0, sort: str = "", dir: str = "desc", bought: str = "", match: str = "like"):
+    # part F3: a page of the codes (offset, limit), sorted (bought first, or by code), filtered (bought or not), with total;
+    # part F3-C: match "exact" (the codes typed, exactly) or "like" (Right cost's two searches)
+    from rules import table_tool
+    return fab_library.search(str(q or "")[:table_tool.Q_MAX], limit, offset=offset, sort=sort, dir=dir, bought=bought or None, match=match or "like")
 
 
 @app.get("/api/fab-library/code/{code}")

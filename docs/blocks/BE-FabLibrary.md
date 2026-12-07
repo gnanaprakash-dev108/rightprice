@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's decision "One table: Right cost's" (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP: "as per WFX toolbar and item column header with same functionality; FE Right cost list is having the same, so I want exactly as it is" (Purchase lines, the Fab library and the Supplier list on Right cost's table). `search` takes `match`: exact finds the codes typed exactly (a pasted list too, case aside); like with a pasted list finds the codes holding any entry; the words typed work as before (the code typed first). `bought` takes both values (both ticked: every code). The download follows the same search. Checked: check_server part f3 (F3-C checks).
+
 ## Part F3-A, the second cold review of 3239262..0be19ab (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 The bought-codes cache is gone (its key missed lines moved to another code, removed and put back in one upload, and others). Whether a code is bought is asked afresh each time, exactly as before part F3 (a line of it not removed), as each fabric's own lines (a correlated EXISTS), joined only when the list is sorted or filtered by it: about 60 ms over 100,000 lines and 100,000 codes in a made-up test (the EXISTS written inside the list's ORDER BY was costed so high that PostgreSQL compiled it first: 2 s). Checked: check_server part f3 (a code's lines removed, then moved to another code: the Bought filter follows at once).

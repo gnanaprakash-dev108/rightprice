@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's decision "One table: Right cost's" (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP: "as per WFX toolbar and item column header with same functionality; FE Right cost list is having the same, so I want exactly as it is" (Purchase lines, the Fab library and the Supplier list on Right cost's table). `checks/f3_checks.py`: F3-C's server checks (like and exact search on Purchase lines, the Fab library and the Supplier list; several values ticked in a filter; the downloads following the search). `checks/f3b_checks.py`: the two new addresses for the ticked rows' export checked as the others.
+
 ## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 check_server `made_up_data_checks`: a real market file copied into the data folder is used with no restart (the data
