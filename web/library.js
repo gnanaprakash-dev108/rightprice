@@ -35,10 +35,11 @@
     }
     return h("span", { class: "muted" }, g.how === "none yet" ? "No group yet" : "Not grouped: " + String(g.why || "").replace(/^PLM specification /, ""));
   };
-  const boughtCell = (code, b) => !b ? h("span", { class: "muted" }, "Not bought") :
-    h("span", { class: "fgcell" }, `${n0(b.lines)} ${b.lines === 1 ? "line" : "lines"}, ${n0(b.metres)} m` + (b.last_price !== null ? `; last Rs ${n2(b.last_price)} on ${day(b.last)}` : "")
+  // inline: in a table cell that wraps over two lines (the one table's), the words and the chart button flow as text
+  const boughtCell = (code, b, inline) => !b ? h("span", { class: "muted" }, "Not bought") :
+    h("span", { class: inline ? null : "fgcell" }, `${n0(b.lines)} ${b.lines === 1 ? "line" : "lines"}, ${n0(b.metres)} m` + (b.last_price !== null ? `; last Rs ${n2(b.last_price)} on ${day(b.last)}` : "")
       + (b.other_lines ? `; ${n0(b.other_lines)} other order ${b.other_lines === 1 ? "line" : "lines"} in no figure` : ""),
-      popupOk() && (b.lines || b.other_lines) && window.RP_PURCH ? tipOn(h("button", { type: "button", class: "ib pib", onclick: e => { e.stopPropagation(); RP_PURCH.openHistory(code); }, html: svg("chart") }), "Price over time for " + code) : null);
+      popupOk() && (b.lines || b.other_lines) && window.RP_PURCH ? tipOn(h("button", { type: "button", class: "ib pib", style: inline ? { display: "inline-grid", verticalAlign: "middle" } : null, onclick: e => { e.stopPropagation(); RP_PURCH.openHistory(code); }, html: svg("chart") }), "Price over time for " + code) : null);
 
   // TOO BIG: what a file over the limit is told on the screen at once, before it is sent (as rules/fab_library.py too_big;
   // check_server.py runs this function and compares the two). A .zip is checked by the server as soon as it arrives.
@@ -48,33 +49,48 @@
   // END TOO BIG
 
   // ---------------------------------------------------------------- #fab-library: search, and the uploads
-  // part F3 (GP, 4 Dec 2026): the codes in the shared table (web/pages/grid.js): every code from the start, searched,
-  // filtered (bought or not) and sorted on the server a page at a time, the columns chosen and kept, Export as shown
-  const lib = { data: null, error: null, grid: null, open: null, detail: null, timer: null };
-  const libGrid = () => lib.grid || (lib.grid = RP.grid({
-    id: "fab-library", label: "Fab library codes",
+  // part F3 (GP, 4 Dec 2026): every code from the start, searched, filtered (bought or not) and sorted on the server a page
+  // at a time. Part F3-C (GP, 7 Dec 2026, "One table: Right cost's"): on Right cost's table (RP.table, web/pages/
+  // rightcost-table.js): its toolbar (like and exact search, "Showing X of Y", cards or list, saved views, sort, the
+  // Filters panel with "Bought or not", ⋮ with Export as shown and the ticked rows), the tick column and the Columns panel.
+  const lib = { data: null, error: null, table: null, open: null, detail: null, timer: null };
+  const en = v => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  // the words a ticked row's export gives: as the server's "as shown" file has them (rules/table_tool.py LIBRARY_COLS)
+  const groupWords = g => !g ? null : g.code ? g.code : g.how === "none yet" ? "No group yet" : "Not grouped: " + String(g.why || "").replace(/^PLM specification /, "");
+  const boughtWords = b => !b ? "Not bought" : `${en(b.lines)} ${b.lines === 1 ? "line" : "lines"}, ${Number(b.metres).toLocaleString("en-US", { maximumFractionDigits: 0 })} m`
+    + (b.last_price !== null && b.last_price !== undefined ? `; last Rs ${Number(b.last_price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} on ${String(b.last).slice(0, 10)}` : "")
+    + (b.other_lines ? `; ${en(b.other_lines)} other order ${b.other_lines === 1 ? "line" : "lines"} in no figure` : "");
+  const libTable = () => lib.table || (lib.table = RP.table({
+    id: "fab-library", label: "Fab library", code: "code",
+    key: r => r.code, title: r => r.code,
+    open: r => { location.hash = "#fab-library/" + encodeURIComponent(r.code); },
     columns: [
-      { id: "code", head: "Fabric code", pin: true, firstDir: "asc", cell: r => codeLink(r.code) },
-      { id: "construction", head: "Construction", wide: true, sort: false, cell: r => r.construction || h("span", { class: "muted" }, "blank in the PLM") },
-      { id: "product", head: "Product", wide: true, sort: false, cell: r => h("span", { class: "muted" }, r.product) },
-      { id: "group", head: "Fab group", wide: true, sort: false, cell: r => groupCell(r.group) },
-      { id: "bought", head: "Purchases", wide: true, firstDir: "desc", cell: r => boughtCell(r.code, r.bought) },
-      { id: "lines", head: "Lines bought", num: true, hidden: true, sort: false, cell: r => r.bought ? n0(r.bought.lines) : "" },
-      { id: "bought_metres", head: "Metres bought", num: true, hidden: true, sort: false, cell: r => r.bought ? n0(r.bought.metres) : "" },
-      { id: "last_price", head: "Last price Rs/m", num: true, hidden: true, sort: false, cell: r => r.bought && r.bought.last_price !== null ? n2(r.bought.last_price) : "" },
-      { id: "last", head: "Last bought", hidden: true, sort: false, cell: r => r.bought ? day(r.bought.last) : "" },
+      { id: "code", header: "Fabric code", width: 130, pin: true, sort: true, firstDir: "asc", cell: r => codeLink(r.code), value: r => r.code },
+      { id: "construction", header: "Construction", width: 280, wrap: true, cell: r => r.construction || h("span", { class: "muted" }, "blank in the PLM"), value: r => r.construction || null },
+      { id: "product", header: "Product", width: 150, cell: r => h("span", { class: "muted" }, r.product || ""), value: r => r.product || null },
+      { id: "group", header: "Fab group", width: 220, wrap: true, cell: r => groupCell(r.group), value: r => groupWords(r.group) },
+      { id: "bought", header: "Purchases", width: 340, wrap: true, sort: true, firstDir: "desc", cell: r => boughtCell(r.code, r.bought, true), value: r => boughtWords(r.bought) },
+      { id: "lines", header: "Lines bought", width: 100, num: true, hidden: true, cell: r => r.bought ? n0(r.bought.lines) : "", value: r => r.bought ? r.bought.lines : null },
+      { id: "bought_metres", header: "Metres bought", width: 110, num: true, hidden: true, cell: r => r.bought ? n0(r.bought.metres) : "", value: r => r.bought ? r.bought.metres : null },
+      { id: "last_price", header: "Last price Rs/m", width: 110, num: true, hidden: true, cell: r => r.bought && r.bought.last_price !== null ? n2(r.bought.last_price) : "", value: r => r.bought ? r.bought.last_price : null },
+      { id: "last", header: "Last bought", width: 110, hidden: true, cell: r => r.bought ? day(r.bought.last) : "", value: r => r.bought && r.bought.last ? String(r.bought.last).slice(0, 10) : null },
     ],
-    sort: { id: "bought", dir: "desc" },
-    search: { placeholder: "A code, or words of its construction (twill 40s, 136 x 90)", label: "Search the Fab library" },
-    filters: [{ id: "bought", label: "Bought", all: "Bought or not", options: [["yes", "Bought"], ["no", "Not bought"]] }],
-    classes: { scroll: "sup pgt" },
     source: RP.grid.server("/api/fab-library/search", { rows: "results" }),
-    download: (q, p) => "/api/fab-library/download?" + p,
-    count: g => `${n0(g.total)} ${g.total === 1 ? "code" : "codes"}`,
-    empty: g => g.q ? `No code of the library matches “${g.q}”.` : g.filtersOn() ? "No code matches." : "No code in the library yet.",
-    card: r => ({ title: [codeLink(r.code), r.product ? h("span", { class: "muted" }, r.product) : null], sub: r.construction || "Construction blank in the PLM",
-      figs: [["Fab group", groupCell(r.group)], ["Purchases", boughtCell(r.code, r.bought)]] }),
-    onLoad: () => { if (state.page && state.page.id === "fab-library" && !state.page.arg) render(); },
+    download: p => "/api/fab-library/download?" + p,
+    exportShown: { url: "/api/lists/fab-library/download", method: "POST" },
+    search: { placeholder: "A code, or words of its construction (twill 40s, 136 x 90)", label: "Search the Fab library",
+      like: "Search: the code or its construction contains the words", exact: "Exact search: the fabric code is one of those typed", exactWord: "Exact code" },
+    sort: { field: "bought", dir: "desc" },
+    filters: [{ id: "bought", label: "Bought or not", values: () => [["yes", "Bought", null], ["no", "Not bought", null]] }],
+    views: [{ name: "Default", filters: {} }, { name: "Bought", filters: { bought: ["yes"] } }, { name: "Not bought", filters: { bought: ["no"] } }],
+    // the card (cards, a phone's Detailed) and a phone's compact row (the code, the first three figures, the first line):
+    // short figures, the purchases' sentence (with its price chart) on the line under them
+    card: r => { const b = r.bought, g = r.group || {};
+      return { code: r.code, side: r.product || null, desc: r.construction || "Construction blank in the PLM", icon: "fabric",
+        figs: [["Fab group", g.code ? groupCell(g) : g.how === "none yet" ? "No group yet" : "Not grouped"], ["Lines bought", b ? n0(b.lines) : "None"],
+          ["Metres", b ? n0(b.metres) : ""], ["Last Rs/m", b && b.last_price !== null ? n2(b.last_price) : ""]],
+        lines: [boughtCell(r.code, b, true)] }; },
+    empty: () => "No code in the library yet.",
   }));
   async function enterLibrary(p) {
     clearTimeout(lib.timer);
@@ -89,7 +105,7 @@
       if (u && (!lib.detail || lib.detail.id !== u.id || lib.detail.status !== u.status || busy)) { try { lib.detail = await api("/api/fab-library/uploads/" + u.id); } catch (e) { lib.detail = null; } }
     }
     if (busy) lib.timer = setTimeout(() => { if (state.page && state.page.id === "fab-library" && !state.page.arg) enterLibrary({ poll: true }); }, 2000);
-    if (lib.data && lib.data.available && (first || !p || !p.poll || (lib.wasBusy && !busy))) libGrid().reload();
+    if (lib.data && lib.data.available && (first || !p || !p.poll || (lib.wasBusy && !busy))) libTable().reload();
     lib.wasBusy = busy;
     render();
   }
@@ -116,7 +132,7 @@
       h("section", { class: "sec plmmissing" }, h("h2", {}, "Purchase codes to complete"),
         h("p", { class: "muted" }, "Every fabric code bought (bulk) or sampled that the Fab library does not have, or has without a construction field the costing needs (which ones are said), and the other codes not costed with why. Such a code is left un-costed until the library gives its construction."),
         h("a", { class: "btn line", href: "/api/purchases/plm-missing", download: "" }, "Download the list (Excel)")),
-      h("section", { class: "sec" }, h("h2", {}, "Find a code"), h("div", { class: "libfound" }, libGrid().node())),
+      h("section", { class: "sec" }, h("h2", {}, "Find a code"), h("div", { class: "libfound" }, libTable().node())),
       may("do:upload_fab_library") ? uploadBox(d) : h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the library but not upload a list: that is an admin action.`),
       h("section", { class: "sec" }, h("h2", {}, "Uploads"),
         d.uploads.length ? h("div", { class: "gridscroll sup pgt libups" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(uploadRow))))

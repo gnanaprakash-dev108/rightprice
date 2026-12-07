@@ -459,19 +459,12 @@ table.grid.rc th .hl { display: -webkit-box; -webkit-box-orient: vertical; -webk
 .card .bar.soft { opacity: .3; }
 .card .fig.range { font-size: 11.5px; color: var(--text2); margin-top: 5px; }
 .card .fig.range .pill { max-width: none; overflow: visible; vertical-align: middle; } .card .fig.range .pill .pt { white-space: normal; overflow: visible; }
-/* the Suppliers tab: names get their width, every header its two lines */
-.supscroll { overflow: auto; }
-table.grid.suptab { table-layout: auto; width: 100%; }
-table.grid.suptab th { white-space: normal; overflow: visible; text-overflow: clip; height: auto; padding: 8px 8px; line-height: 1.25; vertical-align: bottom; min-width: 70px; }
-table.grid.suptab th.name, table.grid.suptab td.name { min-width: 200px; white-space: normal; }
-table.grid.suptab td { padding-left: 8px; padding-right: 8px; }
-table.grid.suptab td { overflow: visible; text-overflow: clip; height: auto; padding-top: 7px; padding-bottom: 7px; }
-.suptab .name .code, .supcard .code { white-space: normal; overflow: visible; text-align: left; }
+/* the Supplier list, on Right cost's table (part F3-C, 7 Dec 2026): each column its width (the page's), every header its two
+   lines; a mill's name and its letters-of-intent note wrap in their cell, and its band's words go under the bar (below) */
+table.grid.suptab td[data-col=name], table.grid.suptab td[data-col=band] { white-space: normal; padding-top: 6px; padding-bottom: 6px; }
+table.grid.suptab td[data-col=name] .code { white-space: normal; overflow: visible; text-align: left; }
 .znote { font-size: 12px; white-space: normal; }
 .btn.inlist { height: 28px; font-size: 12px; flex: none; }
-.supcards { display: grid; gap: 10px; }
-.supcard .txt { padding: 10px 12px 12px; }
-.supcard .fig { color: var(--muted); }
 /* a phone's Sort and filter sheet */
 .sfsheet { display: grid; gap: 10px; }
 .dialog .sfrow, .dialog label.row.sfrow { display: grid; gap: 5px; margin: 0; font-size: 12px; font-weight: 700; color: var(--text2); }
@@ -557,7 +550,6 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .rctool .ib, .rctool .sfbtn { height: 44px; min-width: 44px; }
   .gridhead { top: 58px; }
   .btn.inlist { height: 44px; }
-  .supcard .ctop { align-items: flex-start; }
   .selbar { height: auto; min-height: 58px; padding: 4px 8px; gap: 6px; overflow: visible; right: 8px; }
   .selbar .lbl { font-size: 12px; }
   .selbar .selsum { font-size: 12px; }
@@ -581,8 +573,6 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .card .ctop .csup .code, .card .fgline .code { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }
   .card .fgline .fgcell .ib.pib { width: 44px; height: 44px; }
-  .supcard .ctop { flex-wrap: wrap; row-gap: 4px; }
-  .supcard .ctop > .code { min-width: 0; flex: 1 1 140px; }
 }
 @media (max-width: 419.98px) { .selbar .selm { display: none; } }
 /* a landscape phone: the toolbar scrolls away with the page (the list's header row alone stays), and the selection bar is lower */
@@ -748,9 +738,8 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .bb-words > span { white-space: nowrap; }       /* the gap and the band each stay whole; the band wraps under it if need be */
 .bandbar.above .bb-words { color: var(--above); font-weight: 700; }
 .bandbar-none { color: var(--text2); font-size: 12px; }
-td.bandcell { white-space: nowrap; }
-.supcard .bandbar { flex-wrap: wrap; }
-.supcard .bb-words { white-space: normal; }
+.rpt[data-table=suppliers] .card .bandbar, .rpt[data-table=suppliers] .crow .bandbar { flex-wrap: wrap; row-gap: 2px; }
+.rpt[data-table=suppliers] .card .bb-words > span { white-space: normal; }          /* a small card: the words wrap, never cut */
 /* Home: the mills furthest above their own band */
 .bandmini { display: grid; gap: 8px; margin-top: 6px; }
 .bandmini .bm-row { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr); gap: 10px; align-items: center; }

@@ -1,0 +1,7 @@
+# GitHub's checks only (.github/workflows/checks.yml), never the deploy: the app's packages and the checks' own tools.
+# requirements-ci.lock pins every package from this; after a change here or in requirements.txt run
+#   python tools/blocks_check.py --lock          (needs uv; tools/blocks_check.py fails until the lock is made again)
+-r requirements.txt
+playwright==1.65.2      # the browser jobs' image is the same version (mcr.microsoft.com/playwright/python:v1.65.2-noble)
+ruff==0.16.9
+pip-audit==2.9.0

@@ -977,16 +977,17 @@ def package_d(browser, p, app, check):
     # Purchase lines: the lines that count first, all lines one click away
     page = page_at()
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
-    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '')")      # part F3: the table's count once its rows came
-    first = [page.inner_text(".plshown"), page.inner_text(".main .rpg .count")]
+    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: Right cost's table's count ("Showing X of Y records") once its rows came
+    first = [page.inner_text(".plshown"), page.inner_text(".main .rpt .count")]
     page.click(".plshown button:has-text('All lines')")
-    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '') && (document.querySelector('.main .rpg .count') || {}).textContent !== t", arg=first[1])
-    after = [page.inner_text(".main .rpg .count"), page.url.split("#")[1]]
-    nums = lambda t: [int(x.replace(",", "")) for x in re.findall(r"[\d,]+", t)[:2]]
-    a, b = nums(first[1]), nums(after[0])
+    page.wait_for_function("t => /Showing all lines/.test((document.querySelector('.plshown') || {}).textContent || '') && /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '') && (document.querySelector('.main .rpt .count') || {}).textContent !== t", arg=first[1])
+    after = [page.inner_text(".main .rpt .count"), page.url.split("#")[1]]
+    total_ = lambda t: int(re.search(r"of ([\d,]+) records", t).group(1).replace(",", "")) if re.search(r"of ([\d,]+) records", t) else None
+    every_ = app.api("/api/purchases/lines?limit=1")["facets"]["total"]          # every line stored (the filters' counts are over all of them)
+    a, b = total_(first[1]), total_(after[0])
     check("Package D: Purchase lines opens on the lines that count (domestic bulk per metre), says so above the list, and \"All lines\" shows every line",
-          "Showing the lines that count in prices" in first[0] and a[0] < a[1] and b[0] == b[1] and after[1] == "purchase-lines/all" and not page.errors,
-          f"{first} {after} {page.errors[:3]}")
+          "Showing the lines that count in prices" in first[0] and a is not None and a < every_ and b == every_ and after[1] == "purchase-lines/all" and not page.errors,
+          f"{first} {after} of {every_} {page.errors[:3]}")
     page.context.close()
 
     # one style of figures and dates
@@ -1025,8 +1026,8 @@ def package_d(browser, p, app, check):
     page.goto(f"{app.base}/#purchase-files"); page.wait_for_selector(".stile")
     counted = page.evaluate("[...document.querySelectorAll('.stile')].find(t => /Purchase lines that count/.test(t.textContent)).querySelector('.sb').textContent")
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
-    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpg .count') || {}).textContent || '')")      # part F3: the table's count once its rows came
-    lines_count = page.inner_text(".main .rpg .count").split(" ")[0]
+    page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: the table's count ("Showing X of Y records") once its rows came
+    lines_count = (re.findall(r"of ([\d,]+) records", page.inner_text(".main .rpt .count")) or [page.inner_text(".main .rpt .count").split(" ")[0]])[0]
     page.goto(f"{app.base}/#users"); page.wait_for_timeout(1500)
     av = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
     page.goto(f"{app.base}/#rates"); page.wait_for_selector(".framehead .tab")
@@ -1081,7 +1082,7 @@ def package_d(browser, p, app, check):
         else:
             scan(addr)
     # Right cost's Suppliers tab, a supplier's page and a purchase order's page (each of its tabs)
-    page.goto(f"{app.base}/#suppliers"); page.wait_for_selector(".suptab, .supcards, .main .empty"); page.wait_for_timeout(1500); scan("suppliers")      # Purchases > Supplier (part F1)
+    page.goto(f"{app.base}/#suppliers"); page.wait_for_selector(".suptab td[data-col=name] .code, .rpt[data-table=suppliers] .card, .rpt[data-table=suppliers] .crow, .main .empty"); page.wait_for_timeout(1500); scan("suppliers")      # Purchases > Supplier (part F1)
     rows_ = app.api("/api/costs?source=*")["rows"]
     po_ = next((r for r in rows_ if r["source"] == "Purchase orders" and r.get("price") is not None and r.get("mill")), None)
     if po_:
@@ -1759,11 +1760,14 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "p2": 60,               # part P2 (checks/p2_browser.py)
             "p1": 60,               # part P1 (checks/p1_browser.py)
             "f3": 90,               # part F3 (checks/f3_browser.py)
-            "f3b": 150}             # part F3-B (checks/f3b_browser.py)
+            "f3b": 150,             # part F3-B (checks/f3b_browser.py)
+            "fablib": 60,           # the Fab library on the one table (checks/fablib_browser.py)
+            "suppliers": 60,        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
+            "plines": 60}           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1783,11 +1787,11 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
 # the job's own start each: 351 | 394 | 239 | 293 | 309 | 249 s of sections.
 # A new section goes in SECTIONS, CHECK_TAGS and one of these (the shortest, unless it leans on another section);
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
-SHARDS = (("3",),
+SHARDS = (("3", "plines"),          # plines (part F3-C) starts its own app
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
-          ("f3b", "p1"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order)
+          ("f3b", "p1", "fablib"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
-          ("package_e", "blocks", "f25", "p2"),
+          ("package_e", "blocks", "f25", "p2", "suppliers"),        # suppliers (part F3-C) starts its own app
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
@@ -1798,8 +1802,8 @@ CHECK_TAGS = {
     "setup": ["SMOKE", "BE-Purchases", "BE-FabLibrary", "DB-Store"],
     "smoke": ["SMOKE", "FE-Shell"],
     "1": ["FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
-    "1b": ["FE-RightCost-List", "FE-Suppliers"],
-    "1c": ["FE-RightCost-List", "FE-Suppliers"],
+    "1b": ["FE-RightCost-List", "FE-Suppliers", "FE-Shell"],
+    "1c": ["FE-RightCost-List", "FE-Suppliers", "FE-Shell"],
     "2-create": ["FE-CreateCost", "BE-Engine", "BE-RightCost"],
     "2-calc": ["FE-Calculator", "FE-NegoDesk", "BE-Calculator", "BE-NegoDesk", "FE-Compare", "FE-Pack", "BE-Pack", "BE-RightCost", "FE-Shell"],
     "2-fabric": ["FE-Fabric-Page", "FE-RightCost-List", "FE-CreateCost", "FE-Shell"],
@@ -1827,6 +1831,12 @@ CHECK_TAGS = {
     "f3b": ["FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast", "FE-Fabric-Page", "FE-Purchases", "FE-Shell", "BE-Server",
             "BE-Calculator", "BE-NegoDesk", "BE-Forecast"],
     "blocks": ["FE-Shell"],
+    # part F3-C: the three pages on the one table (RP.table, web/pages/rightcost-table.js: FE-RightCost-List; it uses
+    # RP.grid.server and RP.grid.save, web/pages/grid.js: FE-Kit; the server's search, sort and downloads, rules/table_tool.py:
+    # BE-Server): a change to any of them runs all three
+    "fablib": ["FE-FabLibrary", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-FabLibrary", "BE-Server"],
+    "suppliers": ["FE-Suppliers", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Suppliers", "BE-Server"],
+    "plines": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Purchases", "BE-Server"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -1851,7 +1861,10 @@ import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meet
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
 import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
 import f3b_browser  # noqa: E402    part F3-B: the same table tool on the small lists
+import fablib_browser  # noqa: E402     the Fab library on the one table (RP.table)
 import p1_browser  # noqa: E402     part P1: one mill one record, one basis, totals that open their rows, honest quotes, the side panel
+import suppliers_browser  # noqa: E402     part F3-C: the Supplier list on Right cost's table
+import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -2142,24 +2155,25 @@ def main():
                         page = tab(theme, size)
                         open_at(page, "fab-library", None)
                         page.wait_for_selector(".main .rp-lib .stiles")
-                        hits = ".main .libfound .rpg-card" if size is PHONE else ".main .libfound .grid tbody tr"     # part F3: cards on a phone
+                        hits = ".main .libfound .crow" if size is PHONE else ".main .libfound .grid tbody tr"     # part F3-C: Right cost's table (a phone: its compact rows)
+                        code_at = ".ccode" if size is PHONE else "button.code"
                         for attempt in range(3):            # (a busy machine can drop the first search's answer, as in section 2-fabric)
                             page.fill(".main .toolbar input.search", rich["code"])
                             page.press(".main .toolbar input.search", "Enter")
                             try:
-                                page.wait_for_selector(f"{hits} button.code", timeout=20000 if attempt < 2 else 30000)
+                                page.wait_for_selector(f"{hits} {code_at}:has-text('{rich['code']}')", timeout=20000 if attempt < 2 else 30000)
                                 break
                             except Exception:
                                 if attempt == 2:
                                     raise
-                        first_hit = page.locator(hits).first.inner_text()
+                        first_hit = page.locator(hits).first.inner_text().strip()          # part F3-C: the row's first cell is its tick box
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile")
                         good = (page.inner_text(".main .ptitle") == "Fab library" and page.title() == "Fab library - RightPrice" and first_hit.startswith(rich["code"])
                                 and rich["group"] in first_hit and f"{len(made_up.library_rows()):,}" in page.inner_text(".main .stiles") and not page.errors and wide[0] <= 1 and hue)
                         check(f"The Fab library opens, and finds a code with its construction, Fab group and purchases ({look})", good,
                               "" if good else f"{page.title()!r} {first_hit[:200]!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                        page.click(f"{hits} button.code:has-text('{rich['code']}')")
+                        page.click(f"{hits} {code_at}:has-text('{rich['code']}')")
                         page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
                         page.wait_for_timeout(300)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
@@ -2170,21 +2184,21 @@ def main():
                               "" if good else f"{page.url} {page.locator('.main .gfields dt').count()} values, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
                     for addr, title, sel in (("groups", "Fab groups", ".main .toolbar"), ("purchase-files", "Purchase files", ".main .stiles"),
-                                             ("purchase-lines", "Purchase lines", ".main .plfilters")):
+                                             ("purchase-lines", "Purchase lines", ".main .rpt[data-table='purchase-lines'] .rctool")):
                         if not page_wanted(addr):
                             continue
                         page = tab(theme, size)
                         open_at(page, addr, None)
                         page.wait_for_selector(sel, state="attached")       # on a phone the filters are folded behind "Filters (n)"
-                        rows_at = ".main .rpg-card" if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3: cards on a phone
+                        rows_at = (".main .rpt .crow" if addr == "purchase-lines" else ".main .rpg-card") if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3: cards on a phone (Purchase lines, part F3-C: Right cost's compact rows)
                         page.wait_for_selector(rows_at)
                         page.wait_for_timeout(400)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile" if addr != "groups" else None)
-                        count_at = ".main .rpg .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3: the table's count (a phone: under its toolbar)
+                        count_at = ".main .rpt .count" if addr == "purchase-lines" else ".main .rpg .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3: the table's count (a phone: under its toolbar)
                         good = (page.inner_text(".main .ptitle") == title and page.title() == title + " - RightPrice" and not page.errors and wide[0] <= 1 and hue
                                 and (page.inner_text(count_at) == f"{n_groups:,} groups" if addr == "groups"
-                                     else " lines of " in page.inner_text(count_at) and page.locator(rows_at).count() >= 10 if addr == "purchase-lines"
+                                     else re.search(r"\d of [\d,]+ records", page.inner_text(count_at)) is not None and page.locator(rows_at).count() >= 10 if addr == "purchase-lines"
                                      else page.locator(".main .grid .upst.done").count() >= 1))
                         check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
@@ -2233,14 +2247,15 @@ def main():
                       and page.evaluate("localStorage.getItem('rc-colOrder')") in (None, "null") and page.evaluate("localStorage.getItem('rc-colShown')") == "[]",
                       f"{empty_note!r} {lead(g3['cols'])[:6]} {lead(g4['cols'])[:8]}")
                 open_at(page, "suppliers", None)            # part F1: the Suppliers tab is Purchases > Supplier now
-                page.wait_for_selector(".suptab tbody tr")
-                SUP = """() => ({ heads: [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim()),
-                    cut: [...document.querySelectorAll('.suptab th, .suptab td, .suptab td .code')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.slice(0, 30)),
-                    metres: [...document.querySelectorAll('.suptab tbody tr')].map(r => Number(r.children[2].textContent.replace(/,/g, ''))),
+                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
+                # part F3-C: Right cost's table (the tick column first; a header's two lines, the band bar's words, checked whole too)
+                SUP = """() => ({ heads: [...document.querySelectorAll('.suptab thead th[data-col]')].map(t => t.textContent.replace(/[▲▼]/g, '').trim()),
+                    cut: [...document.querySelectorAll('.suptab th, .suptab td, .suptab td .code, .suptab th .hl, .suptab .bb-words > span')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map(e => e.textContent.slice(0, 30)),
+                    metres: [...document.querySelectorAll('.suptab tbody td[data-col=metres]')].map(td => Number(td.textContent.replace(/,/g, ''))),
                     sideways: document.documentElement.scrollWidth - innerWidth })"""
                 sup = page.evaluate(SUP)
-                page.click(".suptab thead th:has-text('Metres')")
-                page.wait_for_timeout(300)
+                page.click(".suptab thead th[data-col=metres]")
+                page.wait_for_function("() => document.querySelector('.suptab th[data-col=metres]').getAttribute('aria-sort') && supList.L.loaded && !supList.L.loading && !document.querySelector('.suptab tr.skel')")
                 sup2 = page.evaluate(SUP)
                 check("Purchases > Supplier at 1280 px (moved from Right cost's Suppliers tab, part F1): Purchases' tabs with Supplier lit, a header for "
                       "every column, nothing cut short (names and headers whole), and a click on Metres sorts the rows by it",
@@ -2291,11 +2306,11 @@ def main():
                           gp["pinned"] == ["code"] and not gp["image"] and in_menu == 1 and gp["y"] > 300 and gp["bar"][0] == 0 and abs(gp["head"] - gp["bar"][1]) <= 8 and gp["title"] < 0 and gp["sideways"] == 0, str(gp))
                     page.evaluate("scrollTo(0, 0)")
                     open_at(page, "suppliers", None)
-                    page.wait_for_selector(".supcards .card")
-                    sc = page.evaluate("""() => [...document.querySelectorAll('.supcards .card')].slice(0, 20).map(c => [c.querySelector('.code') ? c.querySelector('.code').textContent : '',
-                        [...c.querySelectorAll('.mv small')].map(s => s.textContent).join('|'), /Push(, firm)? \\d/.test(c.textContent), [...c.querySelectorAll('.nw')].some(x => /\\d m$/.test(x.textContent)), c.getBoundingClientRect().right <= innerWidth])""")
+                    page.wait_for_selector(".rpt[data-table=suppliers] .crow")          # part F3-C: Right cost's compact rows (⋮ Rows > Detailed: its cards)
+                    sc = page.evaluate("""() => [...document.querySelectorAll('.rpt[data-table=suppliers] .crow')].slice(0, 20).map(c => [c.querySelector('.ccode') ? c.querySelector('.ccode').textContent : '',
+                        [...c.querySelectorAll('.cf small')].map(s => s.textContent).join('|'), /Push(, firm)? \\d/.test(c.textContent), /\\d m$/.test((c.querySelector('.csup2') || {}).textContent || ''), c.getBoundingClientRect().right <= innerWidth])""")
                     check(f"Purchases > Supplier on {dev}: a card per supplier with its name, metres, average paid against should-cost and its Push count",
-                          sc and all(c[0] and c[2] and c[3] and c[4] for c in sc)
+                          sc and all(c[0] and c[1].startswith("Paid Rs/m|Should-cost") and c[2] and c[3] and c[4] for c in sc)
                           and page.evaluate("document.documentElement.scrollWidth === innerWidth") and not page.errors, f"{sc[:3]} {page.errors[:3]}")
                     ctx.close()
 
@@ -2414,7 +2429,7 @@ def main():
                 # the supplier list's Rs paid above range (Push) adds up to what rules/supplier.py counts (Purchases > Supplier, part F1)
                 page = device({"width": 1280, "height": 800})
                 open_at(page, "suppliers", None)
-                page.wait_for_selector(".suptab tbody tr")
+                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
                 col = page.evaluate("() => [...document.querySelectorAll('.suptab thead th')].findIndex(t => /above range \\(Push, firm\\)/.test(t.textContent))")
                 tab_rs = page.evaluate("i => [...document.querySelectorAll('.suptab tbody tr')].map(r => Number(r.children[i].textContent.replace(/,/g, '')))", col)
                 api_rs = [x["bought_above_range"] for x in app.api("/api/suppliers")["suppliers"]]      # the Purchase orders view: purchases, firm verdicts
@@ -2453,8 +2468,8 @@ def main():
                     below_ok = "below range" in page.inner_text(".cards .card") and "check the spec or the should-cost" in page.inner_text(".cards .card")
                     page.evaluate("() => setView('list')")
                 open_at(page, "suppliers", None)
-                page.wait_for_selector(".suptab tbody tr")
-                whole = page.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1 && !!document.querySelector('.supscroll')")     # its own box scrolls (14 columns, part F1)
+                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
+                whole = page.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 1 && !!document.querySelector('.rpt[data-table=suppliers] .gridscroll')")     # its own box scrolls (14 columns, part F1)
                 check("Right cost at 1280 px: a Fab group code finds its fabrics; a price below the range says \"below range: check the spec or the should-cost\"; "
                       "the supplier is coloured as a link; the supplier list (Purchases > Supplier) scrolls in its own box, the page not sideways",
                       by_group >= 1 and below_ok and facts["link"][0] == facts["link"][1] and whole, f"{facts} {by_group} {below_ok} {whole}")
@@ -2539,8 +2554,8 @@ def main():
                 page.wait_for_function("() => /record/.test((document.querySelector('.chips .count') || {}).textContent || '')")
                 one = page.inner_text(".chips .count")
                 open_at(page, "suppliers", None)
-                page.wait_for_selector(".supcards .card")
-                sorted_note = page.locator(".supcards .card").count()
+                page.wait_for_selector(".rpt[data-table=suppliers] .crow, .rpt[data-table=suppliers] .card")
+                sorted_note = page.locator(".rpt[data-table=suppliers] .crow, .rpt[data-table=suppliers] .card").count()
                 check("Right cost on an iPhone SE: one record found says \"1 record\"; the supplier list (Purchases > Supplier) shows its mills as cards", one == "1 record" and sorted_note >= 1, f"{one!r} {sorted_note!r}")
                 page.context.close()
 
@@ -3078,17 +3093,17 @@ def main():
                 # 6. the Suppliers tab counts firm Push rows and their rupees, the unsure ones apart, as each supplier's page does
                 page = tab()
                 open_at(page, "suppliers", None)          # Purchases > Supplier (part F1)
-                page.wait_for_selector(".suptab tbody tr")
+                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
                 sup_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
                     const at = w => head.findIndex(t => t.startsWith(w)), num = t => Number(String(t).replace(/[^0-9.]/g, '') || 0);
-                    return { head, rows: [...document.querySelectorAll('.suptab tbody tr')].map(tr => ({ name: tr.children[0].querySelector('.code').textContent,
+                    return { head, rows: [...document.querySelectorAll('.suptab tbody tr')].map(tr => ({ name: tr.querySelector('td[data-col=name] .code').textContent,
                       push: num(tr.children[at('Push, firm')].textContent), rs: num(tr.children[at('Rs paid above range (Push, firm)')].textContent),
                       unsure: tr.children[at('Push, tool unsure')].textContent })) } }""")
                 api_s = {x["name"]: x for x in app.api("/api/suppliers")["suppliers"]}
                 agree = [r for r in sup_rows["rows"] if r["name"] in api_s]
-                page.click(".suptab thead th:has-text('Rs paid above range (Push, firm)')")
-                page.wait_for_timeout(300)
-                first = page.evaluate("() => [...document.querySelectorAll('.suptab tbody tr')].map(tr => tr.children[0].querySelector('.code').textContent)")
+                page.click(".suptab thead th[data-col=bought_above_range]")
+                page.wait_for_function("() => document.querySelector('.suptab th[data-col=bought_above_range]').getAttribute('aria-sort') && supList.L.loaded && !supList.L.loading && !document.querySelector('.suptab tr.skel')")
+                first = page.evaluate("() => [...document.querySelectorAll('.suptab tbody tr')].map(tr => tr.querySelector('td[data-col=name] .code').textContent)")
                 check("Package B: the Suppliers tab gives each mill's firm Push fabrics and their rupees above the range (the unsure ones in a column apart), "
                       "equal to the supplier page's figures, and sorts by them",
                       agree and all(r["push"] == api_s[r["name"]]["bought_push"] and abs(r["rs"] - api_s[r["name"]]["bought_above_range"]) <= 1
@@ -3116,10 +3131,10 @@ def main():
                 #    paisa as Python rounds, summed unrounded, rounded once); with "Tool sure?: Firm" on, the tab says the unsure are left out
                 page = tab()
                 open_at(page, "suppliers", None)          # Purchases > Supplier (part F1)
-                page.wait_for_selector(".suptab tbody tr")
+                page.wait_for_selector(".suptab tbody td[data-col=name] .code")
                 uns_rows = page.evaluate("""() => { const head = [...document.querySelectorAll('.suptab thead th')].map(t => t.textContent.replace(/[▲▼]/g, '').trim());
                     const at = head.findIndex(t => t.startsWith('Push, tool unsure'));
-                    return [...document.querySelectorAll('.suptab tbody tr')].map(tr => [tr.children[0].querySelector('.code').textContent, tr.children[at].textContent.trim()]); }""")
+                    return [...document.querySelectorAll('.suptab tbody tr')].map(tr => [tr.querySelector('td[data-col=name] .code').textContent, tr.children[at].textContent.trim()]); }""")
                 rounding = page.evaluate("() => [paisa(174.35 * 1.1), paisa(0.125), paisa(0.375), paisa(2.675), paisa(-1.005), paisa(191.785)]")
                 want_r = [round(174.35 * 1.1, 2), round(0.125, 2), round(0.375, 2), round(2.675, 2), round(-1.005, 2), round(191.785, 2)]
                 unsure_rs = {n: int(re.sub(r"[^0-9]", "", t.split("Rs")[1])) if "Rs" in t else 0 for n, t in uns_rows}
@@ -3389,7 +3404,7 @@ def main():
                 # with the redraw (GitHub's run of ff0908c): type it again until its results show, at most three times
                 for attempt in range(3):
                     page.fill(".main .toolbar input.search", rich["code"].lower())
-                    page.click(".main .toolbar button:has-text('Search')")
+                    page.click(".main .toolbar button[aria-label='Search']")          # part F3-C: Right cost's toolbar, its Search an arrow
                     try:
                         page.wait_for_selector(".main .libfound .grid tbody tr button.code", timeout=20000 if attempt < 2 else 30000)
                         break
@@ -3567,7 +3582,7 @@ def main():
                     seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
                     seen["purchase upload"] = at("purchase-files", ".main .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0
                     seen["library upload"] = at("fab-library", ".main .rp-lib .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
-                    seen["order types"] = at("purchase-lines", ".main .plfilters").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
+                    seen["order types"] = at("purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
                     seen["exchange rate entry"] = at("fx").locator("#fx-rate").count() > 0
                     page.context.close()
                     return seen, page.refused + page.errors
@@ -3577,7 +3592,7 @@ def main():
                              ("item", where["item"], ".dhead h1"), ("supplier", where["supplier"], ".dhead h1"),
                              ("users", "users", ".main .ua-card"), ("group", where["group"], ".main .dhead h1"), ("groups", "groups", ".main .toolbar"),
                              ("purchase-files", "purchase-files", ".main .stiles"), ("fab-library", "fab-library", ".main .rp-lib .stiles"),
-                             ("purchase-lines", "purchase-lines", ".main .plfilters")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]
+                             ("purchase-lines", "purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool")] + [(t, f"dashboard?new={t}", None) for t, _ in POPUP_TABS]
 
                 def walk(who):
                     """Every address as this person, each from a fresh load: what the role may open draws, what it may not says so
@@ -3700,6 +3715,24 @@ def main():
                 app.stop()          # an app of its own, on the setup's data, with quotes made up of its own
                 app = None
             f3b_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- fablib: the Fab library on the one table (checks/fablib_browser.py)
+        if run_section("fablib"):
+            if app:
+                app.stop()          # an app of its own, on the setup's data
+                app = None
+            fablib_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- suppliers: part F3-C (checks/suppliers_browser.py)
+        if run_section("suppliers"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded
+                app = None
+            suppliers_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- plines: part F3-C, Purchase lines (checks/plines_browser.py)
+        if run_section("plines"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded
+                app = None
+            plines_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

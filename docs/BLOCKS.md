@@ -44,6 +44,23 @@ iPhone 13, every GET address asked once, the example fabric costed). On GitHub a
 - **every check** otherwise: a DB- block, CHECKS, DEPLOY, DATA or TOOLS, this file, a file in no block, more than six
   blocks, or the label `full-checks`. Every push to main, the nightly run and a run by hand run every check too.
 
+**A page's checks run for that page** (GP, 7 Dec 2026). A check file in `checks/` (`checks/<feature>_checks.py`,
+`checks/<feature>_browser.py`, ...) counts as the blocks it checks, not as CHECKS: `tools/blocks_check.py` reads which
+parts of `check_server.py` and `check_browser.py` call it (directly, or through another check file that imports it) and
+takes those parts' blocks from `CHECK_TAGS`. So a change to a page and its check file runs that page's checks. Nothing is
+kept by hand: a check file no part calls fails `tools/blocks_check.py`. Still every check: `checks/fixtures/`,
+`checks/golden_costing.py`, a check file used outside any part, a check file whose parts cover more than six blocks
+(the AI assistant's part is left out when another part already runs it), and `check_server.py`, `check_browser.py`,
+`check_engine.py`, `tools/`, the workflow. One exception: a change to `check_server.py` or `check_browser.py` that only
+changes their tables `SECTIONS`, `CHECK_TAGS`, `CHECK_NEEDS` or `DEALT_LAST` (the rest of the file the same, as Python
+reads it) runs the blocks of the parts changed; a change to `SHARDS` runs every check (only a full run uses it). A new
+check file still runs every check the first time (it needs a line in `check_browser.py` or `check_server.py` and here).
+
+**Faster start** (GP, 7 Dec 2026). Every job installs `requirements-ci.lock` (every package pinned, made from
+`requirements.txt` and `requirements-ci.in`) with uv, from uv's cache on GitHub: nothing is resolved, little is downloaded.
+After changing either file run `python tools/blocks_check.py --lock` (needs uv); it fails until then. The deploy still
+reads `requirements.txt` alone.
+
 `python tools/blocks_check.py --changed` names the blocks a branch touches, `--plan` what GitHub runs for it, `--tags`
 each block's Check tags line.
 
@@ -103,7 +120,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, p2, p1, f3b, blocks
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, p2, p1, f3b, blocks, fablib, suppliers, plines
 
 ### FE-Kit
 
@@ -126,7 +143,7 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: 1, phones, package_d, package_e, p2, f3, f3b
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: 1, phones, package_d, package_e, p2, f3, f3b, fablib, suppliers, plines
 
 ### FE-Dashboard
 
@@ -167,7 +184,7 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3
+**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3, fablib, suppliers, plines
 
 ### FE-Suppliers
 
@@ -178,15 +195,15 @@ the supplier, questions for the next meeting).
 **Files:**
 - `web/pages/rightcost-suppliers.js`
 
-**Requests:** calls `GET /api/suppliers` (the list; part F3: a page at a time, searched, filtered and sorted), `GET /api/suppliers/download` (part F3: the list as shown, CSV or Excel), `GET /api/supplier` (a supplier's page).
+**Requests:** calls `GET /api/suppliers` (the list; part F3: a page at a time, searched, filtered and sorted), `GET /api/suppliers/download` (part F3: the list as shown, CSV or Excel), `POST /api/lists/rightcost/download` (part F3-C: the ticked rows), `GET /api/supplier` (a supplier's page).
 
 **Tables:** none.
 
 **Depends on:** FE-Shell, FE-Kit, BE-Suppliers, BE-RightCost.
 
-**Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
+**Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d, suppliers ("Suppliers F3-C": the list on Right cost's table); check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25, p2, f3
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25, p2, f3, suppliers
 
 ### FE-Fabric-Page
 
@@ -369,15 +386,15 @@ time for a code) opened from anywhere.
 - `web/purchases.js`
 - `web/purchases.css`
 
-**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/download` (part F3: the Fab groups as shown), `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `POST /api/lists/purchase-lines/download` (part F3-C: the ticked lines), `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/download` (part F3: the Fab groups as shown), `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
 
 **Tables:** none.
 
 **Depends on:** FE-Kit, FE-Shell, BE-Purchases, BE-FabGroups.
 
-**Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
+**Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"), plines ("Purchase lines", part F3-C: checks/plines_browser.py); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3, f3b
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3, f3b, plines
 
 ### FE-FabLibrary
 
@@ -387,15 +404,15 @@ purchases; a new list uploaded.
 **Files:**
 - `web/library.js`
 
-**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/download` (part F3: the codes as shown), `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
+**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/download` (part F3: the codes as shown), `POST /api/lists/fab-library/download` (the ticked codes), `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-Purchases (the price popup, a group's page), BE-FabLibrary.
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases (the price popup, a group's page), FE-RightCost-List (RP.table, Right cost's table), BE-FabLibrary.
 
-**Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"); check_server library_checks.
+**Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"), fablib ("Fab library (", checks/fablib_browser.py: the one table); check_server library_checks.
 
-**Check tags:** check_server: rightcost, library, brain, f3, access; check_browser: 1, 2-library, f3
+**Check tags:** check_server: rightcost, library, brain, f3, access; check_browser: 1, 2-library, f3, fablib
 
 ### FE-Users
 
@@ -456,7 +473,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access; check_browser: 2-classic, f3, f3b
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines
 
 ### BE-Engine
 
@@ -651,7 +668,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, assistant; check_browser: 2-supplier, 2-packageb, f3
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, assistant; check_browser: 2-supplier, 2-packageb, f3, suppliers
 
 ### BE-Purchases
 
@@ -675,7 +692,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3, plines
 
 ### BE-FabGroups
 
@@ -712,7 +729,7 @@ construction.
 
 **Checks:** check_server library_checks; check_browser 2 ("The Fab library:").
 
-**Check tags:** check_server: library, brain, f3, assistant; check_browser: setup, 2-library, f3
+**Check tags:** check_server: library, brain, f3, assistant; check_browser: setup, 2-library, f3, fablib
 
 ### BE-Forecast
 
@@ -1032,7 +1049,9 @@ git history.)
 
 ### CHECKS
 
-**Purpose:** the checks that must print ALL OK before a merge, and the cold UI review.
+**Purpose:** the checks that must print ALL OK before a merge, and the cold UI review. A change here runs every check,
+except a check file of `checks/` (it runs the blocks it checks) and a change to the tables alone of `check_server.py` or
+`check_browser.py` ("Checks by block" above).
 
 **Files:**
 - `check_engine.py`
@@ -1042,7 +1061,7 @@ git history.)
 - `checks/calculator_v2_checks.py` (part F2 stage two's server checks, iFactory's verify.js ported; called by calculator_checks.py)
 - `checks/calculator_browser.py` (part F2's browser checks, check_browser.py's section 2-calc)
 - `checks/check_blends.py` (blends' checks, 3 Dec 2026: called from check_server's "blends" and assistant parts, one line each)
-- `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
+- `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches; every check file of `checks/` called by a part; the CI lock made from requirements.txt as it is)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
@@ -1059,9 +1078,14 @@ git history.)
 - `checks/f3_browser.py` (check_browser.py's section "f3": the table tool on the five big lists, a computer and an iPhone 13, part F3)
 - `checks/f3b_checks.py` (check_server.py's part "f3b": the small lists' downloads as shown, on each page's own address, part F3-B)
 - `checks/f3b_browser.py` (check_browser.py's section "f3b": the table tool on the small lists, a computer and an iPhone 13, and the fourth review's findings, part F3-B)
+- `checks/fablib_browser.py` (check_browser.py's section "fablib": the Fab library on the one table, RP.table, a computer and an iPhone 13, 7 Dec 2026)
+- `checks/suppliers_browser.py` (check_browser.py's section "suppliers": the Supplier list on Right cost's table, a computer and an iPhone 13, part F3-C)
+- `checks/plines_browser.py` (check_browser.py's section "plines": Purchase lines on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
+- `requirements-ci.in` (GitHub's checks' packages: requirements.txt, and Playwright, ruff and pip-audit pinned; never the deploy)
+- `requirements-ci.lock` (every package of requirements-ci.in pinned, made by `python tools/blocks_check.py --lock`; every job installs it)
 - `.claude/skills/elephant-goldfish/SKILL.md` (the cold review, rule 7)
 
 **Check tags:** check_server: suite; a change here runs every check
@@ -1087,6 +1111,7 @@ git history.)
 **Purpose:** what the tool is, where it stands, the questions for GP, and the history (one note per block).
 
 **Files:**
+- `CLAUDE.md` (GP's standing instructions, read first by every build session: ask before assuming, corrections, how the work runs)
 - `README.md`
 - `PROGRESS.md` (the short status page: what is live, GP's open decisions, the nine rules, how to work by blocks)
 - `docs/BLOCKS.md`

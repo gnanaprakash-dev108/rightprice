@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
+
+RP.table: `exactKey` (the Supplier list) — an exact search that the server also matches by the row's key shows no "No Results For" chip for a key typed. Checked: check_browser suppliers.
+
+## GP's decision "One table: Right cost's" (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP: "as per WFX toolbar and item column header with same functionality; FE Right cost list is having the same, so I want exactly as it is" (Purchase lines, the Fab library and the Supplier list on Right cost's table). Right cost's table made the one table (`RP.table`, in `web/pages/rightcost-table.js`, so no file was added): its toolbar (`RP.table.toolbar`), its table with the tick column, the pinned columns, two-line headers, sort by a header click and widths dragged (`RP.table.grid`), the right-edge Columns rail and panel (`RP.table.columnsPanel`), the Filters panel (`RP.table.filterDrawer`, Right cost's "Costed only" as its own switch) and a phone's Sort and filter sheet (`RP.table.sortSheet`) moved there as they were; Right cost's list hands them its own state, so it looks and behaves as before. `RP.table(cfg)` is the same table for a list on the server, a page at a time (the big lists of Purchases: Purchase lines, the Fab library, the Supplier list, wired by their own blocks): like and exact search, saved views (Default and the page's presets, searches saved under a name), sort, the Filters panel, ⋮ with Columns…, Export CSV/Excel as shown and the ticked rows' export, cards and a phone's compact rows, the selection bar, the next page only on the reader's own scroll; its view kept per list in `rp-table:<id>:v1` (the table tool's `rp-grid:<id>:v1` read once into it and removed). Checked: check_browser with RIGHTPRICE_CHECK_BLOCKS=FE-RightCost-List (Right cost's sections unchanged).
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/pages/rightcost-filters.js`: the placeholder example names no mill.

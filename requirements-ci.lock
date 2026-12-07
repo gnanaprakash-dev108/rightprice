@@ -1,0 +1,453 @@
+# GitHub's checks' packages, every one pinned (never the deploy's: that reads requirements.txt).
+# Made by: python tools/blocks_check.py --lock   (uv pip compile requirements-ci.in --universal --python-version 3.11)
+# from: requirements.txt requirements-ci.in sha256 c0f1060b12e6eca22ce845da5be082568435e94b51f2da93f9fb757404c91cc1
+# pins: sha256 9f7f5a2edbcbeb1f41f4d9964eaf9a15380a7c53523b96f4da0f48a02858c8a6
+annotated-doc==0.0.7
+    # via fastapi
+annotated-types==0.8.0
+    # via pydantic
+anthropic==2.17.0
+    # via -r requirements.txt
+anyio==4.16.0
+    # via
+    #   anthropic
+    #   httpx
+    #   httpx2
+    #   mcp
+    #   sse-starlette
+    #   starlette
+asgiref==3.13.0
+    # via opentelemetry-instrumentation-asgi
+attrs==26.1.0
+    # via
+    #   jsonschema
+    #   referencing
+azure-core==1.41.0
+    # via
+    #   azure-core-tracing-opentelemetry
+    #   azure-identity
+    #   azure-monitor-opentelemetry
+    #   azure-monitor-opentelemetry-exporter
+    #   msrest
+azure-core-tracing-opentelemetry==1.0.0b13
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+azure-identity==1.27.1
+    # via azure-monitor-opentelemetry-exporter
+azure-monitor-opentelemetry==1.6.13
+    # via -r requirements.txt
+azure-monitor-opentelemetry-exporter==1.0.0b45
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+beautifulsoup4==4.15.0
+    # via -r requirements.txt
+boolean-py==5.0
+    # via license-expression
+cachecontrol==0.15.0
+    # via pip-audit
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+    #   msrest
+    #   requests
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+    # via cryptography
+charset-normalizer==3.5.3
+    # via requests
+click==8.5.1
+    # via uvicorn
+cloudpickle==3.1.3
+    # via joblib
+cryptography==50.0.2
+    # via
+    #   azure-identity
+    #   msal
+    #   pyjwt
+cyclonedx-python-lib==9.1.0
+    # via pip-audit
+defusedxml==0.7.1
+    # via py-serializable
+docstring-parser==0.18.0
+    # via anthropic
+et-xmlfile==2.0.0
+    # via openpyxl
+fastapi==0.141.1
+    # via -r requirements.txt
+filelock==4.3.3
+    # via cachecontrol
+flatbuffers==25.12.19
+    # via onnxruntime
+greenlet==3.5.6
+    # via playwright
+h11==0.16.0
+    # via
+    #   httpcore
+    #   httpcore2
+    #   uvicorn
+httpcore==1.0.9
+    # via httpx
+httpcore2==2.18.0 ; sys_platform != 'emscripten'
+    # via httpx2
+httpx==0.29.0
+    # via -r requirements.txt
+httpx2==2.18.0
+    # via
+    #   anthropic
+    #   mcp
+httpx2-jsfetch==1.0 ; python_full_version >= '3.12' and sys_platform == 'emscripten'
+    # via httpx2
+idna==3.21
+    # via
+    #   anyio
+    #   httpx
+    #   httpx2
+    #   requests
+importlib-metadata==8.7.1
+    # via opentelemetry-api
+isodate==0.7.2
+    # via msrest
+jiter==0.19.0
+    # via anthropic
+joblib==1.6.0
+    # via scikit-learn
+jsonschema==4.26.0
+    # via mcp
+jsonschema-specifications==2025.9.1
+    # via jsonschema
+license-expression==30.4.4
+    # via cyclonedx-python-lib
+lxml==6.2.1
+    # via -r requirements.txt
+markdown-it-py==4.3.0
+    # via rich
+mcp==2.3.0
+    # via -r requirements.txt
+mcp-types==2.3.0
+    # via mcp
+mdurl==0.1.2
+    # via markdown-it-py
+msal==1.39.0
+    # via
+    #   azure-identity
+    #   msal-extensions
+msal-extensions==1.3.1
+    # via azure-identity
+msgpack==1.2.4
+    # via cachecontrol
+msrest==0.7.1
+    # via azure-monitor-opentelemetry-exporter
+narwhals==2.30.0
+    # via scikit-learn
+networkx==3.6.1 ; python_full_version < '3.12'
+    # via pymupdf
+networkx==3.7 ; python_full_version >= '3.12'
+    # via pymupdf
+numpy==2.4.6 ; python_full_version < '3.12'
+    # via
+    #   onnxruntime
+    #   pandas
+    #   pymupdf
+    #   scikit-learn
+    #   scipy
+numpy==2.5.5 ; python_full_version >= '3.12'
+    # via
+    #   onnxruntime
+    #   pandas
+    #   pymupdf
+    #   scikit-learn
+    #   scipy
+oauthlib==4.0.1
+    # via requests-oauthlib
+onnxruntime==1.32.0
+    # via pymupdf
+openpyxl==3.1.5
+    # via -r requirements.txt
+opentelemetry-api==1.36.0
+    # via
+    #   -r requirements.txt
+    #   anthropic
+    #   azure-core-tracing-opentelemetry
+    #   azure-monitor-opentelemetry-exporter
+    #   mcp
+    #   opentelemetry-instrumentation
+    #   opentelemetry-instrumentation-asgi
+    #   opentelemetry-instrumentation-dbapi
+    #   opentelemetry-instrumentation-django
+    #   opentelemetry-instrumentation-fastapi
+    #   opentelemetry-instrumentation-flask
+    #   opentelemetry-instrumentation-psycopg2
+    #   opentelemetry-instrumentation-requests
+    #   opentelemetry-instrumentation-urllib
+    #   opentelemetry-instrumentation-urllib3
+    #   opentelemetry-instrumentation-wsgi
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+opentelemetry-instrumentation==0.57b0
+    # via
+    #   -r requirements.txt
+    #   opentelemetry-instrumentation-asgi
+    #   opentelemetry-instrumentation-dbapi
+    #   opentelemetry-instrumentation-django
+    #   opentelemetry-instrumentation-fastapi
+    #   opentelemetry-instrumentation-flask
+    #   opentelemetry-instrumentation-psycopg2
+    #   opentelemetry-instrumentation-requests
+    #   opentelemetry-instrumentation-urllib
+    #   opentelemetry-instrumentation-urllib3
+    #   opentelemetry-instrumentation-wsgi
+opentelemetry-instrumentation-asgi==0.57b0
+    # via
+    #   -r requirements.txt
+    #   opentelemetry-instrumentation-fastapi
+opentelemetry-instrumentation-dbapi==0.57b0
+    # via
+    #   -r requirements.txt
+    #   opentelemetry-instrumentation-psycopg2
+opentelemetry-instrumentation-django==0.57b0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-instrumentation-fastapi==0.57b0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-instrumentation-flask==0.57b0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-instrumentation-psycopg2==0.57b0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-instrumentation-requests==0.57b0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-instrumentation-urllib==0.57b0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-instrumentation-urllib3==0.57b0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-instrumentation-wsgi==0.57b0
+    # via
+    #   -r requirements.txt
+    #   opentelemetry-instrumentation-django
+    #   opentelemetry-instrumentation-flask
+opentelemetry-resource-detector-azure==0.1.5
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+opentelemetry-sdk==1.36.0
+    # via
+    #   -r requirements.txt
+    #   azure-monitor-opentelemetry
+    #   azure-monitor-opentelemetry-exporter
+    #   opentelemetry-resource-detector-azure
+opentelemetry-semantic-conventions==0.57b0
+    # via
+    #   -r requirements.txt
+    #   opentelemetry-instrumentation
+    #   opentelemetry-instrumentation-asgi
+    #   opentelemetry-instrumentation-dbapi
+    #   opentelemetry-instrumentation-django
+    #   opentelemetry-instrumentation-fastapi
+    #   opentelemetry-instrumentation-flask
+    #   opentelemetry-instrumentation-requests
+    #   opentelemetry-instrumentation-urllib
+    #   opentelemetry-instrumentation-urllib3
+    #   opentelemetry-instrumentation-wsgi
+    #   opentelemetry-sdk
+opentelemetry-util-http==0.57b0
+    # via
+    #   -r requirements.txt
+    #   opentelemetry-instrumentation-asgi
+    #   opentelemetry-instrumentation-django
+    #   opentelemetry-instrumentation-fastapi
+    #   opentelemetry-instrumentation-flask
+    #   opentelemetry-instrumentation-requests
+    #   opentelemetry-instrumentation-urllib
+    #   opentelemetry-instrumentation-urllib3
+    #   opentelemetry-instrumentation-wsgi
+packageurl-python==0.17.6
+    # via cyclonedx-python-lib
+packaging==26.4
+    # via
+    #   onnxruntime
+    #   opentelemetry-instrumentation
+    #   opentelemetry-instrumentation-flask
+    #   pip-audit
+    #   pip-requirements-parser
+pandas==3.1.2
+    # via -r requirements.txt
+pip==26.3
+    # via pip-api
+pip-api==0.0.35
+    # via pip-audit
+pip-audit==2.9.0
+    # via -r requirements-ci.in
+pip-requirements-parser==32.0.1
+    # via pip-audit
+platformdirs==4.14.9
+    # via pip-audit
+playwright==1.65.2
+    # via -r requirements-ci.in
+protobuf==7.36.2
+    # via onnxruntime
+psutil==7.2.2
+    # via
+    #   azure-monitor-opentelemetry-exporter
+    #   pymupdf
+psycopg==3.3.9
+    # via -r requirements.txt
+psycopg-binary==3.3.9 ; implementation_name != 'pypy'
+    # via psycopg
+py-serializable==2.2.0
+    # via cyclonedx-python-lib
+pycparser==3.12 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
+pydantic==2.14.4
+    # via
+    #   anthropic
+    #   fastapi
+    #   mcp
+    #   mcp-types
+pydantic-core==2.50.5
+    # via pydantic
+pygments==2.21.0
+    # via rich
+pyjwt==2.15.1
+    # via
+    #   mcp
+    #   msal
+pymupdf==2.2
+    # via
+    #   -r requirements.txt
+    #   pymupdf-layout
+    #   pymupdf4llm
+pymupdf-layout==2.2
+    # via
+    #   pymupdf
+    #   pymupdf4llm
+pymupdf4llm==2.2
+    # via
+    #   pymupdf
+    #   pymupdf-layout
+pyparsing==3.3.3
+    # via pip-requirements-parser
+python-dateutil==4.0.0
+    # via pandas
+python-multipart==0.0.34
+    # via
+    #   -r requirements.txt
+    #   mcp
+pywin32==312 ; sys_platform == 'win32'
+    # via mcp
+pyyaml==6.0.4
+    # via pymupdf
+referencing==0.37.0
+    # via
+    #   jsonschema
+    #   jsonschema-specifications
+requests==2.34.2
+    # via
+    #   -r requirements.txt
+    #   azure-core
+    #   cachecontrol
+    #   msal
+    #   msrest
+    #   pip-audit
+    #   requests-oauthlib
+requests-oauthlib==2.0.0
+    # via msrest
+rich==15.0.0
+    # via pip-audit
+rpds-py==2026.9.1
+    # via
+    #   jsonschema
+    #   referencing
+ruff==0.16.9
+    # via -r requirements-ci.in
+scikit-learn==1.9.1
+    # via -r requirements.txt
+scipy==1.17.1 ; python_full_version < '3.12'
+    # via scikit-learn
+scipy==1.18.1 ; python_full_version >= '3.12'
+    # via scikit-learn
+sniffio==1.3.1
+    # via anthropic
+sortedcontainers==2.4.0
+    # via cyclonedx-python-lib
+soupsieve==2.10 ; python_full_version < '3.11.5'
+    # via beautifulsoup4
+soupsieve==4.1.4 ; python_full_version >= '3.11.5'
+    # via beautifulsoup4
+sse-starlette==3.7.1
+    # via mcp
+starlette==1.10.0
+    # via
+    #   fastapi
+    #   mcp
+    #   sse-starlette
+tabulate==0.10.0
+    # via pymupdf
+threadpoolctl==3.8.0
+    # via scikit-learn
+toml==0.10.2
+    # via pip-audit
+truststore==0.10.5 ; sys_platform != 'emscripten'
+    # via
+    #   httpcore2
+    #   httpx2
+typing-extensions==4.16.0
+    # via
+    #   anthropic
+    #   anyio
+    #   azure-core
+    #   azure-identity
+    #   beautifulsoup4
+    #   fastapi
+    #   httpx2
+    #   mcp
+    #   mcp-types
+    #   opentelemetry-api
+    #   opentelemetry-sdk
+    #   opentelemetry-semantic-conventions
+    #   psycopg
+    #   pydantic
+    #   pydantic-core
+    #   referencing
+    #   starlette
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via
+    #   fastapi
+    #   mcp
+    #   pydantic
+tzdata==2026.6
+    # via
+    #   pandas
+    #   psycopg
+    #   python-dateutil
+urllib3==2.8.0
+    # via requests
+uvicorn==0.55.0
+    # via
+    #   -r requirements.txt
+    #   mcp
+wrapt==1.17.3
+    # via
+    #   opentelemetry-instrumentation
+    #   opentelemetry-instrumentation-dbapi
+    #   opentelemetry-instrumentation-urllib3
+xlrd==2.0.2
+    # via -r requirements.txt
+xlsxwriter==3.3.5
+    # via -r requirements.txt
+zipp==4.1.2
+    # via importlib-metadata

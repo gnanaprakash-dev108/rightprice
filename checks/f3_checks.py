@@ -184,6 +184,60 @@ def run(c, check, server):
           and [(r[0], r[1]) for r in lc[1:]] == [(r["code"], r["mill"]) for r in every_l] == [(r[0], r[1]) for r in lx[1:]]
           and _xlsx(c.get("/api/purchases/lines/download", params=base))[0][0][0] == "Purchasing Document", f"{lc[:3]}")
 
+    # ---------------------------------------------------------------- part F3-C: Right cost's two searches and the Filters panel's ticks
+    # (GP, 7 Dec 2026, "One table: Right cost's"): like (every word; a pasted list: any entry) and exact (the codes typed,
+    # exactly, case aside) on each of the three lists; a filter with several values ticked keeps the rows of any of them
+    lines_all = []
+    for off in range(0, c.get("/api/purchases/lines", params={"limit": 1}).json()["total"], 500):
+        lines_all += c.get("/api/purchases/lines", params={"offset": off, "limit": 500}).json()["rows"]
+    two = sorted({r["code"] for r in lines_all if r["code"]})[:2]
+    ex = c.get("/api/purchases/lines", params={"q": ", ".join(t.lower() for t in two) + ", NOPE-F3C", "match": "exact", "limit": 500}).json()
+    part = two[0][:4].lower()
+    lk = c.get("/api/purchases/lines", params={"q": part, "limit": 500}).json()
+    want_lk = [r for r in lines_all if part in (r["code"] or "").lower() or part in (r["mill"] or "").lower() or part in str(r["po"]).lower()]
+    exd = _csv(c.get("/api/purchases/lines/download", params={"q": two[0], "match": "exact", "cols": "code", "fmt": "csv"}))
+    mills = sorted({r["mill"] for r in lines_all if r["mill"]})[:2]
+    mm = c.get("/api/purchases/lines", params={"mill": "\n".join(mills), "limit": 1}).json()["total"]
+    each = sum(c.get("/api/purchases/lines", params={"mill": m, "limit": 1}).json()["total"] for m in mills)
+    both = c.get("/api/purchases/lines", params={"counts": "counts\napart", "limit": 1}).json()["total"]
+    check(f"{k} F3-C Purchase lines: an exact search finds the lines of the codes typed (in small letters too), and nothing for a code no line has; a like "
+          "search finds every line whose code, mill or order holds the words; the download follows the search; two mills ticked keep the lines of "
+          "either; both Counts ticked keep every line; a bad match refused (400)",
+          len(two) == 2 and {r["code"] for r in ex["rows"]} == set(two) and ex["total"] == sum(1 for r in lines_all if r["code"] in two)
+          and lk["total"] == len(want_lk) >= 1 and len(exd) - 1 == sum(1 for r in lines_all if r["code"] == two[0]) and all(r[0] == two[0] for r in exd[1:])
+          and len(mills) == 2 and mm == each > 0 and both == len(lines_all)
+          and c.get("/api/purchases/lines", params={"q": "x", "match": "nearly"}).status_code == 400,
+          f"{two} exact {ex['total']} like {lk['total']}/{len(want_lk)} mills {mm}/{each} both {both}/{len(lines_all)}")
+    # the cold review of F3-C: a search is read up to 8 words typed and 200 entries pasted, and says what it left out
+    many_words = " ".join([part] * 8 + ["zz-left-out"] * 3)           # the 3 words past the 8th, which no line holds, are not searched
+    w8 = c.get("/api/purchases/lines", params={"q": many_words, "limit": 1}).json()
+    w4 = c.get("/api/purchases/lines", params={"q": " ".join([part] * 4), "limit": 1}).json()
+    pasted = ", ".join([two[0]] + [f"NOPE-{i}" for i in range(250)] + [two[1]])           # the 2nd code is the 252nd entry: left out
+    p200 = c.get("/api/purchases/lines", params={"q": pasted, "match": "exact", "limit": 500}).json()
+    check(f"{k} F3-C Purchase lines: a like search reads the first 8 words typed and an exact search or a pasted list the first 200 entries, "
+          "each saying in words what was left out; a search within the limits says nothing",
+          w8["total"] == lk["total"] and "first 8 of the 11 words typed" in (w8.get("search_note") or "")
+          and {r["code"] for r in p200["rows"]} == {two[0]} and "first 200 of the 252 entries pasted" in (p200.get("search_note") or "")
+          and w4.get("search_note") is None and lk.get("search_note") is None,
+          f"{w8['total']}/{lk['total']} {w8.get('search_note')!r}; {sorted({r['code'] for r in p200['rows']})} {p200.get('search_note')!r}; {w4.get('search_note')!r}")
+    lib_codes = codes[:2]
+    lex = c.get("/api/fab-library/search", params={"q": lib_codes[0].lower() + "\n" + lib_codes[1] + "\nNOPE-F3C", "match": "exact", "limit": 50}).json()
+    llist = c.get("/api/fab-library/search", params={"q": ", ".join(lib_codes), "limit": 50}).json()
+    lboth = c.get("/api/fab-library/search", params={"bought": "yes\nno", "limit": 1}).json()["total"]
+    lexd = _csv(c.get("/api/fab-library/download", params={"q": lib_codes[0], "match": "exact", "cols": "code", "fmt": "csv"}))
+    check(f"{k} F3-C the Fab library: an exact search finds exactly the codes typed (a pasted list, small letters too); a like search of a pasted "
+          "list finds the codes holding any entry; Bought and Not bought both ticked keep every code; the download follows the exact search",
+          sorted(r["code"] for r in lex["results"]) == sorted(lib_codes) and lex["total"] == 2 and set(lib_codes) <= {r["code"] for r in llist["results"]}
+          and lboth == lib["total"] and [r[0] for r in lexd[1:]] == [lib_codes[0]], f"{[r['code'] for r in lex['results']]} {lboth}")
+    sname = listed[0]["name"]
+    sex = c.get("/api/suppliers", params={"q": sname.upper(), "match": "exact", "limit": 500}).json()
+    spart = c.get("/api/suppliers", params={"q": sname[:-1], "match": "exact", "limit": 500}).json()
+    sag = c.get("/api/suppliers", params={"against": "above\nbelow", "limit": 500}).json()
+    check(f"{k} F3-C the Supplier list: an exact search finds the mill named exactly (case aside) and not on part of its name; two places "
+          "against the band ticked (above, below) keep the mills of either",
+          [x["name"] for x in sex["suppliers"]] == [sname] and spart["total"] == sum(1 for x in listed if x["name"].casefold() == sname[:-1].casefold())
+          and sag["total"] == sum(1 for x in listed if x.get("against") in ("above", "below")), f"{sex['total']} {spart['total']} {sag['total']}")
+
     # ---------------------------------------------------------------- a formula never run, a bad request refused in words
     cells = ["=1+1", "+SUM(A1)", "-2+3", "@cmd", "\tTab", "\rCR", "Plain", 12.5, None, "-3.2% against 1.0% to 4.0%", "-12.5", "-x", "-1+cmd|' /C calc'!A0", "-1,234.5", "-1 -2", "-1 *A1", "-5 / 2", "-3% to -1%"]
     heads = ["F" + str(i) for i in range(len(cells))]

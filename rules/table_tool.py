@@ -40,11 +40,14 @@ FORMATS = {"csv": "text/csv; charset=utf-8", "xlsx": common.Download.XLSX}
 # part F3-B: the small lists held in the browser (the Negotiation desk, Mills, Uploads, the meeting sheets, Yarn forecast's
 # lists) send what they show to their own page's address, which writes it (shown_file): one per page, its permission the
 # page's own, so no one downloads a list from a page they cannot open, and nothing leaves that the page did not show
+# part F3-C (7 Dec 2026): the ticked rows of Purchase lines and the Fab library, exported from the selection (the Supplier
+# list's go to Right cost's address: its page's permission is page:rightcost)
 SHOWN_LISTS = {"/api/lists/rightcost/download": "page:rightcost", "/api/lists/uploads/download": "page:list",
-               "/api/lists/forecast/download": "page:forecast"}
+               "/api/lists/forecast/download": "page:forecast", "/api/lists/purchase-lines/download": "page:purchase_lines",
+               "/api/lists/fab-library/download": "page:fab_library"}
 READS = {"page:rightcost": ["GET /api/suppliers/download", "POST /api/lists/rightcost/download"], "page:groups": ["GET /api/groups/download"],
-         "page:fab_library": ["GET /api/fab-library/download"], "page:list": ["POST /api/lists/uploads/download"],
-         "page:forecast": ["POST /api/lists/forecast/download"]}
+         "page:fab_library": ["GET /api/fab-library/download", "POST /api/lists/fab-library/download"], "page:list": ["POST /api/lists/uploads/download"],
+         "page:forecast": ["POST /api/lists/forecast/download"], "page:purchase_lines": ["POST /api/lists/purchase-lines/download"]}
 
 
 def install(app):
@@ -95,13 +98,66 @@ def query(params, cols=None, sort="", dir="desc"):
     d = str(p.get("dir") or "").strip().lower() or dir
     if d not in ("asc", "desc"):
         raise common.Refused(400, "dir is asc or desc.")
-    return {"q": str(p.get("q") or "").strip()[:200], "sort": s, "dir": d, "offset": _int(p.get("offset"), "offset", 0, 10_000_000, 0),
+    return {"q": str(p.get("q") or "").strip()[:Q_MAX], "match": match_of(p), "sort": s, "dir": d, "offset": _int(p.get("offset"), "offset", 0, 10_000_000, 0),
             "limit": _int(p.get("limit"), "limit", 1, MAX_PAGE, PAGE)}
+
+
+# part F3-C (GP, 7 Dec 2026, "One table: Right cost's"): the search of every list on Right cost's table works as Right
+# cost's own (web/pages/rightcost-filters.js terms and filtered): "like" (the default) finds a row containing every word
+# typed, or any entry of a pasted list (commas, tabs or new lines); "exact" finds the rows whose code (a supplier: its name)
+# is one of the entries exactly, case aside. A pasted list of codes can be long: the search is read up to Q_MAX characters.
+Q_MAX = 4000
+TERMS_MAX = 500
+
+
+def match_of(params):
+    m = str((params or {}).get("match") or "").strip().lower() or "like"
+    if m not in ("like", "exact"):
+        raise common.Refused(400, "match is like or exact.")
+    return m
+
+
+def terms(text):
+    """The entries of a search as Right cost reads them: a list (commas, tabs or new lines) split on those, else the words."""
+    t = str(text or "")
+    parts = re.split(r"[\n,\t]+", t) if re.search(r"[\n,\t]", t) else t.split(" ")
+    return [x.strip() for x in parts if x.strip()][:TERMS_MAX]
+
+
+def is_list(text):
+    return bool(re.search(r"[\n,\t]", str(text or "")))
+
+
+def matcher(q, hay, key, words=True):
+    """A row test for the search asked (q from query()): `hay(row)` the text a like search looks in, `key(row)` the code
+    an exact search compares. None when nothing is searched."""
+    if not q.get("q"):
+        return None
+    ts = [t.casefold() for t in terms(q["q"])]
+    if q.get("match") == "exact":
+        want = exact_set(q["q"], words)
+        return lambda r: str(key(r) or "").strip().casefold() in want
+    if is_list(q["q"]):
+        return lambda r: any(t in str(hay(r) or "").casefold() for t in ts)
+    return lambda r: all(t in str(hay(r) or "").casefold() for t in ts)
+
+
+def exact_set(text, words=True):
+    """What an exact search compares, case aside: each entry of a pasted list; else each word (codes typed with spaces
+    between them, as Right cost's), or with `words` False the whole text typed (a supplier's name has spaces in it)."""
+    if is_list(text) or words:
+        return {t.casefold() for t in terms(text)}
+    return {re.sub(r"\s+", " ", str(text or "")).strip().casefold()}
+
+
+def values(v):
+    """A filter's values: one, or several sent with new lines between them (the Filters panel's ticks), blanks left out."""
+    return list(dict.fromkeys(x.strip() for x in str(v or "").split("\n") if x.strip()))
 
 
 def asked(params):
     """Whether the list was asked for as the table tool asks (a page of it), not whole as before."""
-    return any(k in (params or {}) for k in ("offset", "limit", "sort", "q"))
+    return any(k in (params or {}) for k in ("offset", "limit", "sort", "q", "match"))
 
 
 def _key(v):
@@ -405,7 +461,7 @@ def _shown_route(path, page):
     def route(payload: dict = Body(default={})):
         shown = (payload or {}).get("shown")
         return _file(shown_file(shown, file_name(shown.get("name") if isinstance(shown, dict) else None)))
-    route.__name__ = "shown_" + path.split("/")[3]
+    route.__name__ = "shown_" + path.split("/")[3].replace("-", "_")
     route.__doc__ = f"A list of the page ({page}) as it shows it, written as CSV or Excel: POST {{shown: {{fmt, name, heads, rows}}}}."
     router.post(path, page)(route)
 
@@ -457,13 +513,14 @@ def _suppliers(params):
     d = supplier.suppliers()
     q = query(params, SUPPLIER_COLS, "bought", "desc")
     rows = [x for x in d["suppliers"] if x.get("bought") or x.get("quoted")]
-    a = str((params or {}).get("against") or "").strip()
+    a = values((params or {}).get("against"))
     if a:
-        if a not in AGAINST:
+        if any(v not in AGAINST for v in a):
             raise common.Refused(400, "against is above, inside or below.")
-        rows = [x for x in rows if x.get("against") == a]
-    words = q["q"].casefold().split()
-    page, every, total = window(rows, q, SUPPLIER_COLS, (lambda x, _: all(w in str(x.get("name") or "").casefold() for w in words)) if words else None)
+        rows = [x for x in rows if x.get("against") in a]
+    hit = matcher(q, lambda x: x.get("name"), lambda x: x.get("name"), words=False)
+    exact = (lambda x: hit(x) or str(x.get("key") or "").casefold() in exact_set(q["q"], False)) if hit and q["match"] == "exact" else hit
+    page, every, total = window(rows, q, SUPPLIER_COLS, (lambda x, _: exact(x)) if exact else None)
     return d, q, page, every, total
 
 
@@ -594,7 +651,7 @@ def library_download(request: Request):
     from rules import fab_library
     p = dict(request.query_params)
     q = query(p, LIBRARY_COLS, "bought", "desc")
-    found = fab_library.search(q["q"], MAX_ROWS + 1, offset=0, sort=q["sort"], dir=q["dir"], bought=p.get("bought"), whole=True)
+    found = fab_library.search(q["q"], MAX_ROWS + 1, offset=0, sort=q["sort"], dir=q["dir"], bought=p.get("bought"), whole=True, match=q["match"])
     return _file(file(found["results"], chosen(p, LIBRARY_COLS, ["code", "construction", "product", "group", "bought"]), fmt_of(p), "Fab library"))
 
 

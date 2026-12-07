@@ -717,7 +717,7 @@ def status():
             "who_may": "Uploading is an admin action (Admin and Rates editor: do:upload_fab_library, rules/access.py)."}
 
 
-def search(q, limit=50, offset=0, sort="", dir="desc", bought=None, whole=False):
+def search(q, limit=50, offset=0, sort="", dir="desc", bought=None, whole=False, match="like"):
     """Codes of the library matching every word typed (the code, or any part of its construction: 'twill 40s', '136 x 90'),
     each with its construction, its Fab group and its purchases. As the table tool asks (part F3, 4 Dec 2026): from
     `offset`, sorted by `sort` ("bought": the codes bought first, as before; "code"), `bought` "yes" or "no" for the codes
@@ -727,12 +727,22 @@ def search(q, limit=50, offset=0, sort="", dir="desc", bought=None, whole=False)
     offset = max(0, int(offset or 0))
     if sort not in ("", "bought", "code") or dir not in ("asc", "desc"):
         raise common.Refused(400, "The Fab library is sorted by bought or code, asc or desc.")
-    if bought not in (None, "", "yes", "no"):
+    from rules import table_tool
+    both = table_tool.values(bought)
+    if any(b not in ("yes", "no") for b in both):
         raise common.Refused(400, "bought is yes or no.")
+    bought = both[0] if len(both) == 1 else None          # both ticked: every code
+    if match not in ("like", "exact"):
+        raise common.Refused(400, "match is like or exact.")
     text = str(q or "").strip()
-    words = [w for w in re.split(r"\s+", text.lower()) if w][:8]
+    if match == "exact" or table_tool.is_list(text):
+        entries = [t.lower() for t in table_tool.terms(text)]
+        words = None
+    else:
+        entries = None
+        words = [w for w in re.split(r"\s+", text.lower()) if w][:8]
     with st.tx() as c:
-        rows, matching = _find(c, words, text, offset, limit, sort or "bought", dir, bought or None)
+        rows, matching = _find(c, words, text, offset, limit, sort or "bought", dir, bought or None, entries, match)
         total = dl.total(c)
         b = dl.bought(c, [r["code"] for r in rows])
         groups, by_rest = _groups_index(c)
@@ -749,11 +759,22 @@ BOUGHT_JOIN = ("LEFT JOIN (SELECT f.code FROM fabric f WHERE EXISTS (SELECT 1 FR
                "AND l.removed_upload_id IS NULL)) b ON b.code = fab_code.code")
 
 
-def _find(c, words, typed, offset, limit, sort, dir, bought):
+def _find(c, words, typed, offset, limit, sort, dir, bought, entries=None, match="like"):
     """The codes matching every word, with the code typed first when it is one (the first page only), then sorted; and
-    how many match. Whether a code is bought is asked afresh (BOUGHT_JOIN), never kept."""
-    pats = ["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words]
-    where = ["fab_code.search LIKE %s ESCAPE '\\'"] * len(pats)
+    how many match. Whether a code is bought is asked afresh (BOUGHT_JOIN), never kept. `entries` (a pasted list, or an
+    exact search): the codes holding any entry (like), or whose code is one of them (exact)."""
+    esc = lambda w: "%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    if entries is not None:
+        if not entries:
+            where, pats = [], []
+        elif match == "exact":
+            where, pats = ["lower(fab_code.code) IN " + store._in(len(entries))], list(entries)
+        else:
+            where, pats = ["(" + " OR ".join(["fab_code.search LIKE %s ESCAPE '\\'"] * len(entries)) + ")"], [esc(e) for e in entries]
+        words = []
+    else:
+        pats = [esc(w) for w in words]
+        where = ["fab_code.search LIKE %s ESCAPE '\\'"] * len(pats)
     if bought:
         where.append("b.code IS " + ("NOT NULL" if bought == "yes" else "NULL"))
     w = " AND ".join(where) or "1 = 1"

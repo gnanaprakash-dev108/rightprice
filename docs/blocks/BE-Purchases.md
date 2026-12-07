@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
+
+`GET /api/purchases/lines`: a like search reads the first 8 words typed (as the Fab library's), an exact search or a pasted list the first 200 entries; what was left out is said in `search_note`. Checked: check_server f3 ("F3-C Purchase lines: a like search reads the first 8 words").
+
+## GP's decision "One table: Right cost's" (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
+
+GP: "as per WFX toolbar and item column header with same functionality; FE Right cost list is having the same, so I want exactly as it is" (Purchase lines, the Fab library and the Supplier list on Right cost's table). `rules/purchase_lines.py`: Purchase lines are searched on the server as Right cost's list is: `q` like (every word in the fabric code, the mill or the order; a pasted list: any entry) or `match=exact` (the lines of the fabric codes typed, exactly). Each filter (order type, sourcing, unit, currency, mill, month, counts) takes several values sent with new lines between them (any of them; both Counts or both sourcing ticked: every line). The download as shown follows the search and the filters (the same `_where`). Checked: check_server part f3 (F3-C checks).
+
 ## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 `rules/freight.py`: the example vendor number is the obviously fake 1999999. Per-mill rupee totals in this note

@@ -116,6 +116,10 @@ NOT_MIRRORED = {
                                           "sent by the page and given back as a CSV or Excel file; nothing in it the page did not have",
     "POST /api/lists/uploads/download": "the Uploads page's lists as the screen shows them, sent by the page and given back as a CSV or Excel file",
     "POST /api/lists/forecast/download": "a Yarn forecast list as the screen shows it, sent by the page and given back as a CSV or Excel file",
+    # part F3-C: the rows ticked on Purchase lines and the Fab library, sent by the page and given back as a file;
+    # purchase_lines and find_in_fab_library give the same rows
+    "POST /api/lists/purchase-lines/download": "the Purchase lines ticked on the screen, sent by the page and given back as a CSV or Excel file",
+    "POST /api/lists/fab-library/download": "the Fab library codes ticked on the screen, sent by the page and given back as a CSV or Excel file",
 }
 
 
