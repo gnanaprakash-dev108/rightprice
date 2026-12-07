@@ -137,7 +137,7 @@ function openFly(name, anchor, hover, keep) {
       h("div", { class: "g" }, "Settings"),
       h("div", { class: "themerow" }, h("span", { class: "themelbl", id: "themelbl" }, "Colours"), themePicker(() => openFly("profile", null, false, true))),
       can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
-      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines", "page:rightcost") ? h("div", { class: "g" }, "Purchases") : null,      // stage 2: web/purchases.js (also the rail's Purchases)
+      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines", "page:rightcost") ? h("div", { class: "g" }, "Purchases") : null,      // stage 2: web/pages/purchases-*.js (also the rail's Purchases)
       // in the order of the rail's Purchases menu: Order, Fabric, Supplier (part F1, 1 Dec 2026)
       can("page:purchase_lines") ? link("Purchase lines", "#purchase-lines") : null,         // every purchase line (GP, 28 Nov 2026)
       can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
@@ -182,7 +182,7 @@ function route() {
   else state.detail = null;
   if (id === "rightcost" && CLS_OF[rest[0]]) { state.cls = CLS_OF[rest[0]]; store.set("cls", state.cls); }       // #rightcost/fabric-list, #rightcost/all
   state.users = id === "users";            // Users and roles (web/access.js)
-  state.page = typeof RP_PAGES !== "undefined" && RP_PAGES[id] ? { id, arg: rest.join("/") } : null;      // stage 2: web/purchases.js; the Fab library: web/library.js
+  state.page = typeof RP_PAGES !== "undefined" && RP_PAGES[id] ? { id, arg: rest.join("/") } : null;      // stage 2: web/pages/purchases-*.js, the Fab library among them
   if (CONFIG.frames[id]) state.frame = hsh;
   else if (id !== "rightcost" && id !== "item" && !state.supplier && !state.users && !state.page) { state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard"); }
   $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");
@@ -245,17 +245,7 @@ function render() {
   if (state.page) return RP_PAGES[state.page.id].render(main);
   if (state.detail) return renderDetail(main);
   clsAddress();
-  const mod = CONFIG.modules.costs, rows = filtered(), cls = mod.classes.find(c => c[0] === state.cls) || mod.classes[0];
-  const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", CONFIG.appName, "\u00A0\u203A\u00A0", h("span", {}, cls[1]));
-  const title = h("button", { type: "button", class: "title", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, mod.classes.map(([k, label]) => ({ label: `${label} (${k === "*" ? state.rows.length : state.counts[k] || 0})`, on: k === state.cls, run: () => { state.cls = k; store.set("cls", k); state.selection.clear(); rerunWithSkeleton(); } }))) },
-    CONFIG.appName, h("span", { class: "caret" }, "▾"));
-  if (state.tab !== "items" && !calcShown()) state.tab = "items";          // part F2: the new tabs are an admin's first (the feature switch)
-  const tabs = h("div", { class: "tabs", role: "tablist" }, mod.tabs.filter(([k]) => k === "items" || calcShown()).map(([k, label]) => h("button", { type: "button", role: "tab", class: "tab" + (state.tab === k ? " on" : ""), "aria-selected": String(state.tab === k), onclick: () => { state.tab = k; if (k === "desk") deskLoad(); render(); } }, label)));
-  // part F2: the Calculator's tiles and actions over every tab; the Items tab is the list, the others web/pages/rightcost-calc.js and -desk.js
-  const items = state.tab === "items";
-  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()),
-    calcHead(), items ? toolbar(rows) : null, items ? chipsRow(rows) : null, items ? body(rows) : h("div", { class: "calc-body" }, calcTabBody()));
-  renderSelbar();
+  renderRightCost(main);
 }
 
 // ------------------------------------------------------------------ quote alerts: the count on the rail, the column and the filter

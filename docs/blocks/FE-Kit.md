@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
+
+GP: each page its own front-end block. `web/pages/rightcost-table.js` (RP.table, the one table design of every list page) is listed here now (it was FE-RightCost-List's); the file is unchanged.
+
 ## Part F3-B, the table tool on the small lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP's decision (4 Dec 2026): the small lists get the same table tool as the big ones, so every list looks and works the same. RP.grid has a local mode (`local: { rows }`): the rows read once from the page's own answer, then sorted, filtered and searched in the browser (the search as it is typed), every row shown at once, no request for any of it and no paging; a column's `value` is what it sorts, searches and exports by; `export: { url, method, name }` posts what the table shows (the rows the search and filters keep, in their order, the columns shown in theirs, a column of buttons left out) to the list's own page's download address. `onRow` (a row or card that opens something) and `rowClass`. `RP.kit.dataGrid` is dataTable's list in the shared table. And the fourth review of F3-A: keys aimed at a control (a box, a drop-down, a button, a link, a sheet), a wheel over a box, a drop-down or a sheet (a wheel over a button still scrolls the list under it), and a swipe towards the start ask for no page; times by performance.now(); a further page answered from the offline copy (X-RP-Saved) is refused with Try again (asked with cache: no-store); a refusal's detail given as a list (a 422) is said in words, never [object Object]. Checked: check_browser section f3b.

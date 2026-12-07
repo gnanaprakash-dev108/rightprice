@@ -390,3 +390,97 @@ function draftDialog(scope, title, millKey) {
   s.querySelector(".dialog").classList.add("wide");
 }
 
+
+// The parts of a fabric's Negotiation tab drawn with the Calculator's switch (moved here on 7 Dec 2026, as they were, from
+// web/pages/rightcost-calc.js and rightcost-nego.js): the mill's own cost break-up, the counter ladder and the quote history.
+// ------------------------------------------------------------------ a fabric's page: the mill's own cost break-up (iFactory v2)
+/* On a Right cost fabric's Negotiation tab: the should-cost's lines beside the mill's own Rs a metre, typed line by line; the
+   gap per line (red where the mill is higher, green where lower); the totals over the lines given only; saved with the
+   mill's quote, with who and when (rules/whatif.py breakup_*). */
+const CALC_BU = {};
+function calcBreakup(r) {
+  if (!calcShown() || r.source !== "Fabric list" || !r.choices || r.band === NOT_RELIABLE_BAND) return null;
+  const k = keyOf(r), box = h("section", { class: "brief calc-bu" }, h("h3", {}, "Mill's own cost break-up"), h("p", { class: "muted" }, "Loading…"));
+  const draw = v => {
+    const typed = CALC_BU[k] || (CALC_BU[k] = {});
+    const last = v.saved[0] ? v.saved[0].lines : {};
+    const val = name => name in typed ? typed[name] : (last[name] ?? "");
+    const gapCell = l => { const m = val(l.name); if (m === "" || isNaN(Number(m))) return h("span", { class: "muted" }, "–"); const g = Number(m) - l.should; return h("span", { class: g > 0.004 ? "calc-up" : g < -0.004 ? "calc-down" : "" }, calcSign(g)); };
+    const given = v.lines.filter(l => val(l.name) !== "" && !isNaN(Number(val(l.name))));
+    const tm = given.reduce((a, l) => a + Number(val(l.name)), 0), ts = given.reduce((a, l) => a + l.should, 0);
+    const inputs = v.lines.map(l => { const inp = h("input", { type: "number", step: "0.01", inputmode: "decimal", value: val(l.name), "aria-label": `${l.name}: the mill's Rs a metre`, disabled: !can("do:record_steps") || null });
+      inp.addEventListener("change", () => { typed[l.name] = inp.value; fill(box, ...draw(v)); }); return inp; });
+    const save = can("do:record_steps") ? h("button", { type: "button", class: "btn fill", disabled: !given.length || null, onclick: async () => {
+      try { const lines = Object.fromEntries(given.map(l => [l.name, Number(val(l.name))]));
+        const nv = await calcJSON("/api/calculator/breakup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, lines }) });
+        delete CALC_BU[k]; fill(box, ...draw(nv)); toast("Break-up saved with " + (v.mill || "the mill") + "'s quote"); } catch (e) { toast(e.message, false); } } }, `Save with ${v.mill || "the mill"}'s quote`) : null;
+    const rows = v.lines.map((l, i) => phone()
+      ? h("div", { class: "calc-burow" }, h("div", {}, h("b", {}, l.name), h("small", { class: "muted" }, ` ${l.group} · should-cost Rs ${n2(l.should)}`)), h("div", { class: "calc-row" }, inputs[i], gapCell(l)))
+      : h("tr", {}, h("td", {}, l.name, h("small", { class: "muted" }, ` ${l.group}`)), h("td", { class: "n" }, n2(l.should)), h("td", { class: "n" }, inputs[i]), h("td", { class: "n" }, gapCell(l))));
+    const tot = given.length ? `Lines given (${given.length} of ${v.lines.length}): the mill Rs ${n2(tm)} against should-cost Rs ${n2(ts)}, ${calcSign(tm - ts)} a metre` : "Type the mill's Rs a metre on the lines it gave: the totals cover those lines only.";
+    return [h("h3", {}, "Mill's own cost break-up"),
+      h("p", { class: "muted" }, `${v.mill || "The mill"}'s quote` + (v.quote != null ? ` Rs ${n2(v.quote)} a metre` : "") + ": its cost lines as the mill gives them, against the should-cost's (Rs a metre)."),
+      phone() ? h("div", { class: "calc-bulist" }, rows) : h("div", { class: "calc-tablebox" }, h("table", { class: "grid rc calc-butable" }, h("thead", {}, h("tr", {}, ["Cost line", "Should-cost Rs/m", "Mill Rs/m", "Gap Rs/m"].map((c, i) => h("th", { class: i ? "n" : null }, c)))), h("tbody", {}, rows))),
+      h("p", { class: "calc-butot" + (given.length && tm - ts > 0.004 ? " red" : "") }, tot), save,
+      v.saved.length ? h("p", { class: "muted" }, `Saved ${v.saved.length} ${v.saved.length === 1 ? "time" : "times"}; last by ${v.saved[0].by_whom || "someone"} on ${calcDay(String(v.saved[0].at).slice(0, 10))}.`) : null];
+  };
+  calcJSON("/api/calculator/breakup?key=" + encodeURIComponent(k)).then(v => fill(box, ...draw(v))).catch(e => fill(box, h("h3", {}, "Mill's own cost break-up"), h("p", { class: "muted" }, e.message)));
+  return box;
+}
+const NOT_RELIABLE_BAND = "Not reliable (data conflict)";
+
+// ---------------------------------------------------------------- the ladder, as words and three figures
+function negoLadderFigs(x) {
+  const step = (label, v, sub) => h("div", { class: "ng-step" }, h("span", { class: "ng-l" }, label), h("b", {}, `Rs ${n2(v)}`), sub ? h("small", { class: "muted" }, sub) : null);
+  return h("div", { class: "ng-ladder" }, step("Opening", x.opening, "the tool's counter"), h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→"),
+    step("Aim", x.aim, x.capped.includes("aim") ? "held at the walk-away" : "top of the range"), h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→"),
+    step("Walk-away", x.walk_away, x.walk_from.kind === "other mill" ? (x.walk_from.over_range ? `top of the range: ${x.walk_from.mill}'s quote is itself above its range` : `${x.walk_from.mill}'s ${x.walk_from.same === "code" ? "quote" : "quote, same group"}`) : "no other quote the tool is sure of: top of the range"));
+}
+function negoLadderCard(r) {
+  if (r.source !== "Fabric list") return null;
+  return negoWhenShown(() => negoLadder(r));
+}
+function negoLadder(r) {
+  const box = h("section", { class: "brief ng-card" }, h("h3", {}, "Counter ladder"), h("p", { class: "muted" }, "Loading…"));
+  calcJSON("/api/walkaway?key=" + encodeURIComponent(keyOf(r))).then(v => {
+    const x = v.rows[0];
+    fill(box, h("h3", {}, "Counter ladder"), x.none ? h("p", { class: "muted" }, `No ladder: ${x.none}.`) : [negoRival(x), negoLadderFigs(x), h("p", { class: "ng-words" }, negoWordsAfterRival(x)), negoApart(x),
+      h("p", { class: "muted" }, `Rs a metre, delivered, before GST, as the quote; against ${x.basis_label || "should-cost + freight"} Rs ${n2(x.should_delivered)}. ` + (x.sure ? "" : "The tool is unsure of this fabric's verdict: its rupees are kept apart from the sure ones."))]);
+  }).catch(e => fill(box, h("h3", {}, "Counter ladder"), h("p", { class: "muted" }, e.message)));
+  return box;
+}
+
+// ---------------------------------------------------------------- a fabric's quote history
+function negoHistoryCard(r) {
+  if (r.source !== "Fabric list" || !r.code || r.code === "(no code)") return null;
+  return negoWhenShown(() => negoHistory(r));
+}
+function negoHistory(r) {
+  const box = h("section", { class: "brief ng-card" }, h("h3", {}, "Quote history"), h("p", { class: "muted" }, "Loading…"));
+  calcJSON("/api/quotes/history?code=" + encodeURIComponent(r.code)).then(v => {
+    const flag = x => x.requote ? h("span", { class: "tag warn", title: x.reasons.map(y => y.words).join(" ") }, "Re-quote") : x.latest ? h("span", { class: "tag" }, "Latest") : !x.in_right_cost ? h("span", { class: "muted" }, "cleared") : null;
+    const why = x => [x.requote ? h("div", { class: "calc-why" }, x.reasons.map(y => y.words).join(" ")) : null, (x.notes || []).length ? h("div", { class: "muted" }, x.notes.map(y => y.words).join(" ")) : null];
+    const fig = (x, k) => x[k] === null || x[k] === undefined ? "" : n2(x[k]);
+    // part F3-B: the quotes in RP.grid held in the browser (this answer): sort, Columns…, Export as shown, a phone's rows
+    const list = RP.grid({ id: "quote-history", label: "Quote history", unit: ["quote", "quotes"], local: { rows: () => v.rows },
+      export: { url: "/api/lists/rightcost/download", method: "POST", name: `Quote history ${v.code}` },
+      classes: { table: "rc ng-htable", cards: "ng-hist" },
+      filters: [{ id: "mill", label: "Mill", options: g => [...new Set(g.all.map(x => x.mill))].sort().map(x => [x, x]) }],
+      columns: [
+        { id: "mill", head: "Mill", pin: true },
+        { id: "quoted_on", head: "Quoted on", cell: x => x.quoted_on ? RP.kit.day(x.quoted_on) : "" },
+        { id: "price", head: "Quote Rs/m", num: true, cell: x => fig(x, "price") },
+        { id: "should_delivered", head: "Should-cost + freight Rs/m", num: true, cell: x => fig(x, "should_delivered") },
+        { id: "gap", head: "Gap Rs/m", num: true, cell: x => fig(x, "gap") },
+        { id: "metres", head: "Metres", num: true, value: x => x.metres || null, cell: x => x.metres ? n0(x.metres) : "" },
+        { id: "upload", head: "Upload", cell: x => h("span", { class: "muted" }, x.upload || "") },
+        { id: "flag", head: "Flag", value: x => x.requote ? "Re-quote" : x.latest ? "Latest" : !x.in_right_cost ? "cleared" : null, cell: x => [flag(x), why(x)] }],
+      rowClass: x => x.key === keyOf(r) ? "on" : null,
+      card: x => h("div", { class: "ng-hrow" + (x.key === keyOf(r) ? " on" : "") },
+        h("div", {}, h("b", {}, x.mill), " · ", x.quoted_on ? RP.kit.day(x.quoted_on) : "no date", " ", flag(x)),
+        h("div", {}, `Rs ${n2(x.price)}` + (x.should_delivered !== null ? ` · should-cost + freight Rs ${n2(x.should_delivered)} · gap Rs ${n2(x.gap)}` : "") + (x.metres ? ` · ${n0(x.metres)} m` : "")), why(x)) }).node();
+    fill(box, h("h3", {}, "Quote history"), h("p", { class: "muted" }, `Every quote of ${v.code} from ${v.mills} ${v.mills === 1 ? "mill" : "mills"}, the newest first; a quote cleared from Right cost stays here with its figures then. ` +
+      `A mill's latest quote is flagged Re-quote when it is older than ${v.days} days, or the yarn rates or an index it rests on moved beyond ±${v.band_pct}% since.`), list);
+  }).catch(e => fill(box, h("h3", {}, "Quote history"), h("p", { class: "muted" }, e.message)));
+  return box;
+}

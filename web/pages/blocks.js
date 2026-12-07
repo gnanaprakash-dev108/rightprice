@@ -1,5 +1,6 @@
 /* Block names (step 1 of rebuilding the app as named blocks, GP's approval of 1 Dec 2026): each part of the app has a
-   name (docs/BLOCKS.md), so a change can be asked for by it ("FE-Fabric-Page: ...") and touch only that block.
+   name (docs/BLOCKS.md), so a change can be asked for by it ("FE-Fabric-Page: ...") and touch only that block. Since
+   7 Dec 2026 each page is a block of its own, with its own file (GP's list of pages and their names: docs/PAGES.md).
    For an admin only, and only while "Show block names" is on (the account menu; off at first, kept in this browser), a
    small label names the block of the page shown (top right) and of the big panels over it (the New cost popup's tab,
    the price popup, the quick view, the Filters drawer). Nobody else sees anything, and nothing else changes: no label
@@ -11,24 +12,24 @@ window.RP_BLOCKS = (() => {
   const KEY = "rp-show-blocks";
   // the first part of the address -> the block that draws the page (docs/BLOCKS.md, "Pages and their blocks")
   const PAGES = {
-    dashboard: "FE-Dashboard",
-    rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", supplier: "FE-Suppliers", suppliers: "FE-Suppliers",
-    yarn: "FE-Prices", cotton: "FE-Prices", fx: "FE-Prices", intake: "FE-Prices", rates: "FE-Prices", ratecard: "FE-Prices",
-    costsheets: "FE-Prices", settings: "FE-Prices", "cost-checks": "FE-Prices", freight: "FE-Prices", blendyarns: "FE-Prices",
-    forecast: "FE-Forecast", budget: "FE-Forecast",
-    "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases", groups: "FE-Purchases", group: "FE-Purchases", samples: "FE-Purchases",
-    "fab-library": "FE-FabLibrary", users: "FE-Users",
-    uploads: "FE-Calculator", plan: "FE-NegoDesk", meeting: "FE-NegoDesk", club: "FE-NegoDesk",       // part F2.5: meeting sheets, club orders
-    audit: "FE-Admin", errors: "FE-Admin", switches: "FE-Admin", health: "FE-Admin",
+    dashboard: "FE-Home",
+    rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", uploads: "FE-RightCost-Uploads", meeting: "FE-Meeting", club: "FE-Club",
+    yarn: "FE-Prices-Yarn", cotton: "FE-Prices-Cotton", fx: "FE-Prices-FX", freight: "FE-Prices-Freight", blendyarns: "FE-Prices-BlendYarns",
+    intake: "FE-Prices-Intake", rates: "FE-Prices-RateTables", ratecard: "FE-Prices-RateCard", costsheets: "FE-Prices-CostSheets",
+    settings: "FE-Prices-Settings", "cost-checks": "FE-Prices-CostChecks", forecast: "FE-Forecast", budget: "FE-Budget",
+    "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", groups: "FE-Purchases-FabGroups", group: "FE-Purchases-FabGroup",
+    samples: "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", plan: "FE-Purchases-Plan",
+    suppliers: "FE-Suppliers", supplier: "FE-Supplier-Page", users: "FE-Users",
+    audit: "FE-Admin-ChangeRecord", errors: "FE-Admin-ErrorLog", switches: "FE-Admin-Switches", health: "FE-Admin-Health",
   };
   // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address
   const SUPPLIERS_TAB = "FE-Suppliers";
-  // Right cost's Calculator tabs (part F2): the Negotiation desk, the mills and what-if, on the list's own address
-  const CALC_TABS = { desk: "FE-NegoDesk", mills: "FE-Calculator", whatif: "FE-Calculator" };
+  // Right cost's tabs on the list's own address (part F2): the Negotiation desk, Mills and What-if, each its own block
+  const CALC_TABS = { desk: "FE-NegoDesk", mills: "FE-RightCost-Mills", whatif: "FE-RightCost-WhatIf" };
   // the tabs of the New cost popup
   const POPUP = { cost: "FE-CreateCost", compare: "FE-Compare", pack: "FE-Pack" };
   // the big panels drawn over a page, and the block that draws each
-  const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"]];
+  const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases-PricePopup"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"]];
 
   const on = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
   // an admin: this person may manage users (with permissions off everyone may, as everywhere in the app)
@@ -39,7 +40,7 @@ window.RP_BLOCKS = (() => {
     const id = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
     if (id === "rightcost" && typeof state !== "undefined" && state && state.tab === "suppliers") return SUPPLIERS_TAB;
     if (id === "rightcost" && typeof state !== "undefined" && state && CALC_TABS[state.tab]) return CALC_TABS[state.tab];
-    return PAGES[id] || "FE-Dashboard";          // an address the shell does not know opens the Dashboard
+    return PAGES[id] || "FE-Home";          // an address the shell does not know opens Home (the Dashboard)
   }
   const tag = (name, cls) => { const s = document.createElement("span"); s.className = "rp-block " + cls; s.dataset.block = name; s.textContent = name;
     s.title = "Block " + name + ": ask for a change as “" + name + ": …”"; return s; };

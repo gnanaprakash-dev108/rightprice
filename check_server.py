@@ -57,56 +57,95 @@ CHECK_TAGS = {
     # the suite (main(), in the order it runs)
     "smoke": ["SMOKE", "BE-Engine", "BE-Server", "BE-Rates", "BE-Dashboard", "FE-Shell", "FE-Kit"],
     "saved": ["BE-RightCost", "BE-Dashboard", "BE-Engine"],
-    "list": ["BE-RightCost", "BE-Pack", "BE-Dashboard", "BE-Engine", "FE-Calculator", "DB-Calculator", "BE-Calculator", "FE-Pack"],
-    "rates": ["BE-Rates", "BE-Dashboard", "FE-Prices"],
+    "list": ["BE-RightCost", "BE-Pack", "BE-Dashboard", "BE-Engine", "DB-Calculator", "BE-Calculator", "FE-RightCost-Shared",
+             "FE-RightCost-Uploads", "FE-Pack"],
+    "rates": ["BE-Rates", "BE-Dashboard", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-RateTables",
+              "FE-Prices-RateCard", "FE-Prices-Settings"],
     "brief": ["BE-Engine", "BE-RightCost", "FE-CreateCost"],
-    "rightcost": ["BE-RightCost", "BE-Server", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
-    "costsheets": ["BE-Rates", "FE-Prices"],
-    "tracker": ["BE-RightCost", "DB-RightCost", "BE-Suppliers", "BE-Server", "FE-Fabric-Page"],
-    "supplier": ["BE-Suppliers", "BE-RightCost", "FE-Suppliers"],
-    "drafts": ["BE-Suppliers", "FE-Fabric-Page"],
-    "alerts": ["BE-RightCost", "DB-RightCost", "FE-Shell", "FE-Dashboard", "FE-Calculator"],
+    "rightcost": ["BE-RightCost", "BE-Server", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page",
+                  "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+                  "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
+                  "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-FX", "FE-Prices-Freight", "FE-Prices-BlendYarns",
+                  "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings",
+                  "FE-Prices-CostChecks", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-PricePopup",
+                  "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk",
+                  "FE-Purchases-FabLibrary", "FE-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog",
+                  "FE-Admin-Switches", "FE-Admin-Health"],
+    "costsheets": ["BE-Rates", "FE-Prices-CostSheets"],
+    "tracker": ["BE-RightCost", "DB-RightCost", "BE-Suppliers", "BE-Server", "FE-Fabric-Page", "FE-RightCost-Shared"],
+    "supplier": ["BE-Suppliers", "BE-RightCost", "FE-Suppliers", "FE-Supplier-Page", "FE-Purchases-Shared"],
+    "drafts": ["BE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared"],
+    "alerts": ["BE-RightCost", "DB-RightCost", "FE-Shell", "FE-Home", "FE-RightCost-Shared", "FE-RightCost-Uploads"],
     "mcp": ["BE-Assistant", "BE-RightCost"],
     "alerts_end": ["BE-RightCost", "DB-RightCost"],
     "tracker_end": ["BE-RightCost", "DB-RightCost"],
-    "intake": ["BE-Rates", "FE-Prices"],
+    "intake": ["BE-Rates", "FE-Prices-Shared", "FE-Prices-Intake"],
     "package_b_before": ["BE-RightCost", "DB-RightCost", "BE-Settings", "DB-Settings", "BE-Suppliers", "BE-Forecast", "BE-Purchases",
-                         "BE-Engine", "FE-RightCost-List", "FE-Fabric-Page", "FE-Suppliers", "FE-Forecast"],
-    "dated": ["BE-Rates", "DB-Rates", "BE-Purchases", "FE-Prices"],
-    "forecast": ["BE-Forecast", "DB-Forecast", "FE-Forecast"],
-    "stage2": ["BE-Purchases", "DB-Purchases", "BE-FabGroups", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "FE-Purchases", "FE-Suppliers"],
+                         "BE-Engine", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
+                         "FE-Prices-Shared", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared"],
+    "dated": ["BE-Rates", "DB-Rates", "BE-Purchases", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Intake"],
+    "forecast": ["BE-Forecast", "DB-Forecast", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
+    "stage2": ["BE-Purchases", "DB-Purchases", "BE-FabGroups", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "FE-Suppliers",
+               "FE-Supplier-Page", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
+               "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
     "period": ["BE-FabGroups", "BE-Purchases", "BE-Rates", "BE-Dashboard", "DB-Purchases"],
-    "library": ["BE-FabLibrary", "DB-Library", "BE-Purchases", "FE-FabLibrary", "TOOLS"],
-    "every_line": ["BE-Purchases", "DB-Purchases", "BE-FabGroups", "FE-Purchases"],
-    "every_line_extra": ["BE-Purchases", "DB-Purchases", "BE-Rates", "DB-Rates", "FE-Purchases"],
-    "upgrade": ["BE-Purchases", "DB-Purchases", "FE-Purchases"],
-    "package_d": ["BE-Settings", "DB-Settings", "BE-FabGroups", "BE-Pack", "BE-Assistant", "BE-Suppliers", "FE-CreateCost", "FE-Prices", "FE-Kit"],
+    "library": ["BE-FabLibrary", "DB-Library", "BE-Purchases", "TOOLS", "FE-Purchases-Shared", "FE-Purchases-FabLibrary"],
+    "every_line": ["BE-Purchases", "DB-Purchases", "BE-FabGroups", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
+                   "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
+    "every_line_extra": ["BE-Purchases", "DB-Purchases", "BE-Rates", "DB-Rates", "FE-Purchases-Shared", "FE-Purchases-PricePopup",
+                         "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
+                         "FE-Purchases-SamplesBulk"],
+    "upgrade": ["BE-Purchases", "DB-Purchases", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
+                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
+    "package_d": ["BE-Settings", "DB-Settings", "BE-FabGroups", "BE-Pack", "BE-Assistant", "BE-Suppliers", "FE-Kit", "FE-Home",
+                  "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared",
+                  "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-Pack", "FE-Prices-Freight", "FE-Prices-CostChecks", "FE-Purchases-Shared",
+                  "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
+                  "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary", "FE-Users"],
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
     "brain": ["BE-Purchases", "DB-Purchases", "DB-RightCost", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "BE-FabGroups", "BE-Settings",
-              "BE-FabLibrary", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "FE-Dashboard", "DB-Settings"],
-    "calculator": ["BE-Calculator", "BE-NegoDesk", "DB-Calculator", "FE-Calculator", "FE-NegoDesk", "BE-RightCost", "BE-Purchases", "BE-FabGroups", "BE-Access"],
-    "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "FE-Prices", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard"],     # blends (3 Dec 2026)
-    "foundation": ["BE-Platform", "DB-Platform", "FE-Admin", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases", "DB-Users"],
-    "home_money": ["BE-Dashboard", "FE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant"],     # part Home money: checks/home_money_checks.py
+              "BE-FabLibrary", "DB-Settings", "FE-Home", "FE-Suppliers", "FE-Supplier-Page", "FE-Purchases-Shared",
+              "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
+              "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary"],
+    "calculator": ["BE-Calculator", "BE-NegoDesk", "DB-Calculator", "BE-RightCost", "BE-Purchases", "BE-FabGroups", "BE-Access",
+                   "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-RightCost-Uploads",
+                   "FE-NegoDesk", "FE-Purchases-Plan"],
+    "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "BE-FabGroups", "BE-Suppliers",
+               "BE-Dashboard", "FE-Prices-BlendYarns"],     # blends (3 Dec 2026)
+    "foundation": ["BE-Platform", "DB-Platform", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases",
+                   "DB-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health"],
+    "home_money": ["BE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant", "FE-Home"],     # part Home money: checks/home_money_checks.py
     # part F2.5 (checks/negotiate_checks.py): the walk-away price, the meeting sheet per mill, quote history and re-quote, club orders
-    "walkaway": ["BE-NegoDesk", "FE-NegoDesk", "FE-Fabric-Page", "BE-Assistant"],
-    "meeting": ["BE-NegoDesk", "FE-NegoDesk", "FE-Suppliers", "BE-RightCost", "BE-Assistant"],
-    "quote_history": ["BE-NegoDesk", "DB-Calculator", "BE-Calculator", "FE-Fabric-Page", "FE-Calculator", "BE-Assistant"],
-    "club": ["BE-NegoDesk", "FE-NegoDesk", "FE-Purchases", "BE-Assistant"],
-    "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-Fabric-Page", "FE-CreateCost",
-           "FE-RightCost-List", "FE-Suppliers", "FE-Prices"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
+    "walkaway": ["BE-NegoDesk", "BE-Assistant", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting"],
+    "meeting": ["BE-NegoDesk", "BE-RightCost", "BE-Assistant", "FE-Supplier-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting",
+                "FE-Purchases-Shared"],
+    "quote_history": ["BE-NegoDesk", "DB-Calculator", "BE-Calculator", "BE-Assistant", "FE-Fabric-Page", "FE-RightCost-Shared",
+                      "FE-NegoDesk", "FE-Meeting"],
+    "club": ["BE-NegoDesk", "BE-Assistant", "FE-RightCost-Shared", "FE-Club"],
+    "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-RightCost-List", "FE-Suppliers",
+           "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-Prices-Freight", "FE-Prices-RateTables",
+           "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings", "FE-Purchases-Shared"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
     # part P1 (checks/p1_checks.py): one mill one record, one cost basis, reconciled totals, an honest quote comparison
-    "p1": ["BE-RightCost", "BE-Calculator", "BE-NegoDesk", "BE-Suppliers", "BE-Dashboard", "BE-Assistant", "DB-Calculator",
-           "FE-Fabric-Page", "FE-RightCost-List", "FE-Calculator", "FE-NegoDesk", "FE-Dashboard"],
+    "p1": ["BE-RightCost", "BE-Calculator", "BE-NegoDesk", "BE-Suppliers", "BE-Dashboard", "BE-Assistant", "DB-Calculator", "FE-Home",
+           "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-NegoDesk", "FE-Meeting", "FE-Club"],
     # part F3 (checks/f3_checks.py): the big lists as the one table tool asks them, and their downloads as shown
     "f3": ["BE-Server", "BE-Suppliers", "BE-FabGroups", "BE-FabLibrary", "BE-Purchases", "BE-RightCost", "BE-Access", "FE-Kit",
-           "FE-RightCost-List", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary"],
+           "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabGroups", "FE-Purchases-Lines",
+           "FE-Purchases-FabLibrary"],
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
-    "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast"],
+    "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads",
+            "FE-NegoDesk", "FE-Meeting", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
-    "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
+    "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers",
+               "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+               "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
+               "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-FX", "FE-Prices-Freight", "FE-Prices-BlendYarns",
+               "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings",
+               "FE-Prices-CostChecks", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
+               "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
+               "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk"],
     "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
@@ -133,6 +172,16 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
 import made_up  # noqa: E402     the made-up purchases and PLM list (part F1: GP's files are no longer the checks' data)
+
+# Purchases' pages, one file a page since the block split (GP, 7 Dec 2026; web/purchases.js and web/library.js until then):
+# the shared file first, as web/rightcost.html loads them
+PURCHASES_JS = ["web/pages/purchases-shared.js"] + sorted("web/pages/" + f for f in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "pages"))
+                                                        if f.startswith("purchases-") and f.endswith(".js") and f != "purchases-shared.js")
+
+
+def purchases_js():
+    """The text of every Purchases page file (PURCHASES_JS), one after another: for the checks that read the pages' words."""
+    return "\n".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), encoding="utf8").read() for f in PURCHASES_JS)
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 if STORE:
     os.environ.pop("ANTHROPIC_API_KEY", None)
@@ -1094,12 +1143,12 @@ def package_d_checks(c, check):
           c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
     check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
           common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
-    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-calc.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-shared.js", "web/pages/rightcost-mills.js", "web/pages/rightcost-whatif.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
     left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
     check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
           "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
-    shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
-                                                                 "web/pages/rightcost-suppliers.js", "web/pages/rightcost-item.js", "web/purchases.js", "web/library.js", "web/pages/freight.js")}
+    shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/users.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
+                                                                 "web/pages/suppliers.js", "web/pages/supplier-page.js", "web/pages/rightcost-item.js", *PURCHASES_JS, "web/pages/freight.js")}
     dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
     check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
 
@@ -1501,7 +1550,7 @@ def brain_checks(c, check):
           and lines_new["total"] == lines_old["total"] > 0 and all(re.fullmatch(r"F\d{4,}", r["fab_group"]) for r in po.values() if r.get("fab_group")),
           f"{g_new.status_code} {g_old.status_code} {lines_new.get('total')} {lines_old.get('total')}")
     if shutil.which("node"):
-        js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+        js = open(os.path.join(HERE, "web", "pages", "purchases-shared.js"), encoding="utf8").read()
         fn_s = js[js.index("// GROUP SEARCH") - 200:js.index("// END GROUP SEARCH")]
         fn_s = fn_s[fn_s.index("  // a group number typed"):]
         g_ = {"code": "F0001", "name": "100% Cotton · Piece Dyed · Twill-2/1 · 40s x 40s"}
@@ -2191,7 +2240,7 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nile):
     ups = c.get("/api/purchases/uploads").json()["uploads"]
     sums = [u["id"] for u in ups if u["status"] == "done" and u["rows_loaded"] != u["rows_new"] + u["rows_changed"] + u["rows_same"] + u["rows_older"] + (u["rows_disagree"] or 0)]
     check(f"{k} every upload's order lines kept add up in their brackets (new, changed, already in, not used: older, not used: disagreeing)", not sums, str(sums))
-    page_js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+    page_js = purchases_js()
     check(f"{k} Purchase files: a settled disagreement says how it was settled (the file's figures taken, or the history's kept); the uploads with "
           "open disagreements are always listed, with the count open",
           "Settled: this file's figures were taken." in page_js and "Settled: the history's figures were kept." in page_js
@@ -2235,19 +2284,22 @@ def stage2_checks(c, check):
     r_before, yarn_before = c.post("/api/cost", json=masters.EXAMPLE_ROW).json(), c.get("/api/table/Yarn_Rates").json()
     versions = lambda: (c.get("/api/store").json().get("counts") or {}).get("rate versions")
     versions_before = versions()
-    for css in ("web/purchases.css",):
+    for css in ("web/pages/purchases-shared.css",):
         txt = open(os.path.join(HERE, css), encoding="utf8").read()
         check(f"{css}: every brace closed", txt.count("{") == txt.count("}"))
         loose = [ln for ln in txt.splitlines() if re.match(r"\s*(:root\[[^]]*\]\s*)?\.(note|err|btn)\b", ln)]
         check(f"{css}: its notes, errors and buttons are styled on stage 2's own pages only (.rp-purch), never on other pages'",
               not loose and ".rp-purch .note" in txt and ".rp-purch .err" in txt
-              and "fillP(main, " in open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read(), str(loose))
+              and "fillP(main, " in purchases_js(), str(loose))
     if shutil.which("node"):
-        p = subprocess.run(["node", "--check", os.path.join(HERE, "web", "purchases.js")], capture_output=True, text=True)
-        check("web/purchases.js parses", p.returncode == 0, p.stderr[-300:])
+        for f_ in PURCHASES_JS:
+            p = subprocess.run(["node", "--check", os.path.join(HERE, f_)], capture_output=True, text=True)
+            check(f"{f_} parses", p.returncode == 0, p.stderr[-300:])
     shell = c.get("/").text
-    check("Stage 2: the shell loads the purchase-history page script before its own", shell.index('src="purchases.js') < shell.index('src="rightcost.js')
-          and c.get("/purchases.js").status_code == 200 and c.get("/purchases.css").status_code == 200)
+    check("Stage 2: the shell loads the purchase-history page scripts before its own (what they share first)",
+          shell.index('src="pages/purchases-shared.js') < min(shell.index(f'src="{f_[4:]}') for f_ in PURCHASES_JS if f_ != "web/pages/purchases-shared.js")
+          and max(shell.index(f'src="{f_[4:]}') for f_ in PURCHASES_JS) < shell.index('src="rightcost.js')
+          and all(c.get("/" + f_[4:]).status_code == 200 for f_ in PURCHASES_JS) and c.get("/pages/purchases-shared.css").status_code == 200)
     # the rules on their own: counts written many ways, widths, ranges on separate orders, dates
     same = lambda a, b: fab_groups.tidy_count(a) == fab_groups.tidy_count(b)
     check("Stage 2: a count written several ways is one (40sspandex/40sspx, 20spx/20sspx, 36nm/36snm, 2/50p/v / 2/50pv, 25/1+40d / 25s/1+40d, "
@@ -2269,7 +2321,7 @@ def stage2_checks(c, check):
           w("145", "cm") == 57.09 and w("57", "in") == 57 and all(spans[x] == (57, 57.9) for x in widths[:5]) and spans[59] == (59, 59)
           and spans[61.2] == (61.2, 61.2) and fab_groups.width_spans(mixed) == spans and fab_groups.width_spans([57, 57.6]) == {57: (57, 57), 57.6: (57.6, 57.6)},
           str(spans))
-    po_text = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+    po_text = purchases_js()
     check("Stage 2: the group page's closing note says what its should-cost tile says (the yarn rates of the order month), not today's rates alone",
           "Should-cost is on today's rates" not in po_text and "Should-cost is as Right cost has it" in po_text)
     rng5 = fab_groups.price_range([(100 + i, "one order") for i in range(6)])
@@ -2363,7 +2415,7 @@ def stage2_checks(c, check):
     big = c.post("/api/purchases/upload", files={"file": ("big.xlsx", io.BytesIO(b"x" * (purchases.MAX_BYTES + 1)))})
     on_screen = None
     if shutil.which("node"):            # the page says it at once, before sending the file: its own function, run here
-        js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+        js = open(os.path.join(HERE, "web", "pages", "purchases-files.js"), encoding="utf8").read()
         fn = js[js.index("// TOO BIG"):js.index("// END TOO BIG")]
         run_ = subprocess.run(["node", "-e", fn + f"\nconsole.log(JSON.stringify([tooBig({purchases.MAX_BYTES + 1}, {purchases.MAX_BYTES}, 'big.xlsx'), "
                                                   f"tooBig({purchases.MAX_BYTES}, {purchases.MAX_BYTES}, 'big.xlsx')]))"], capture_output=True, text=True)
@@ -2821,7 +2873,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           counted_.status_code == 200 and h_counted["metres"] == before_h["metres"] + 300 and any(x["counted_by"] == "gp@example.com" for x in h_counted["to_check"])
           and twice_.status_code == 409 and back_.status_code == 200 and bad_ == [400, 400, 404] and h_back["metres"] == before_h["metres"],
           f"{counted_.text[:200]} {twice_.status_code} {bad_}")
-    page_js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+    page_js = purchases_js()
     if shutil.which("node"):            # the Fab groups search, the page's own function: every word, anywhere
         fn_s = page_js[page_js.index("// GROUP SEARCH"):page_js.index("// END GROUP SEARCH")]
         g_ = {"code": "F0001", "name": "100% Cotton · Piece Dyed · Twill-2/1 · 40s x 40s · 136 x 90 · 57 in · Normal Soft"}
@@ -2829,10 +2881,10 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
                                capture_output=True, text=True)
         check(f"{k} Fab groups' search finds its own example (Twill 40s): every word, anywhere in the code or the name", run_s.returncode == 0
               and json.loads(run_s.stdout) == [True, True, True, True, False, True], run_s.stdout + run_s.stderr[-200:])
-    css_ = open(os.path.join(HERE, "web", "purchases.css"), encoding="utf8").read()
+    css_ = open(os.path.join(HERE, "web", "pages", "purchases-shared.css"), encoding="utf8").read()
     check(f"{k} the page's words and print: one price for every purchase said once (never 'Rs 208.00 to 208.00'); one group in the singular; a "
           "printed chart in light colours whatever the theme",
-          "(every purchase)" in page_js and 'g.total === 1 ? "group" : "groups"' in page_js and "@media print" in css_          # part F3: the table's count (and checks/f3_browser.py sees "1 group")
+          "(every purchase)" in page_js and 'c.groups === 1 ? "group" : "groups"' in page_js and "@media print" in css_          # the intro's count (part F3-C: the table's is Right cost's "Showing X of Y records")
           and css_.index("@media print") < css_.rindex("--pgrid: #ECE8DD"))
     check(f"{k} the page's words: no stray separator on a group of ZLOI lines only, one letter of intent in the singular, the PLM extract said to be "
           "the fabric list that came with RightPrice (no file path)",
@@ -2958,7 +3010,7 @@ def library_checks(c, check):
     check(f"{k} it keeps exactly the 26 columns of the made-up PLM list (checks/fixtures/made_up.py, the PLM extract's columns)",
           fab_library.COLUMNS == made_up.COLUMNS)
     if shutil.which("node"):            # the page says a list is too large at once, before sending it: its own function, run here
-        js = open(os.path.join(HERE, "web", "library.js"), encoding="utf8").read()
+        js = open(os.path.join(HERE, "web", "pages", "purchases-fab-library.js"), encoding="utf8").read()
         fn = js[js.index("  function tooBig"):js.index("  // END TOO BIG")]
         size = 250 * 1048576
         p = subprocess.run(["node", "-e", fn + f"; console.log(tooBig({size}, {fab_library.MAX_BYTES}, 'list.csv')); console.log(String(tooBig(5, {fab_library.MAX_BYTES}, 'x')))"],
@@ -2967,11 +3019,12 @@ def library_checks(c, check):
         check(f"{k} a list over the limit ({fab_library.MAX_BYTES // 1048576} MB, large enough for the real one unzipped, 80 MB) is refused on the "
               "screen as soon as it is chosen, in the server's own words", len(out) == 2 and out[0] == fab_library.too_big(size, "list.csv") and out[1] == "null"
               and fab_library.MAX_BYTES >= 200 * 1048576, p.stdout + p.stderr)
-        p = subprocess.run(["node", "--check", os.path.join(HERE, "web", "library.js")], capture_output=True, text=True)
-        check("web/library.js parses", p.returncode == 0, p.stderr[-300:])
+        p = subprocess.run(["node", "--check", os.path.join(HERE, "web", "pages", "purchases-fab-library.js")], capture_output=True, text=True)
+        check("web/pages/purchases-fab-library.js parses", p.returncode == 0, p.stderr[-300:])
     shell = c.get("/").text
     check(f"{k} the shell loads the page's script after the purchase-history one and before its own",
-          shell.index('src="purchases.js') < shell.index('src="library.js') < shell.index('src="rightcost.js') and c.get("/library.js").status_code == 200)
+          shell.index('src="pages/purchases-shared.js') < shell.index('src="pages/purchases-fab-library.js') < shell.index('src="rightcost.js')
+          and c.get("/pages/purchases-fab-library.js").status_code == 200)
     st = store.get()
 
     def wait(uid, limit=900):
@@ -4195,7 +4248,8 @@ def front_end_calls(routes):
     web/pages/<page>.js: each page of the shell (stage 4), with what it uses of web/pages/common.js and the drop-down lists
     every page loads first (common.js show); the permission of each page is the one web/access.js PAGE_NEEDS (pages) or
     TAB_NEEDS (the New cost popup's tabs) names for it, so a page file it does not name fails here. web/rightcost.js, web/shell-base.js and
-    web/pages/rightcost-*.js: Right cost (the list, fabric and supplier pages, and the rail's alert count); web/access.js: Users and roles."""
+    web/pages/rightcost-*.js: Right cost (the list, fabric and supplier pages, and the rail's alert count); web/access.js and
+    web/pages/users.js: Users and roles; web/pages/forecast-shared.js: what Yarn forecast and Budget share."""
     templates = sorted({k.split(" ", 1)[1] for k in routes if " /api/" in k}, key=len, reverse=True)
 
     def address(literal):
@@ -4254,19 +4308,22 @@ def front_end_calls(routes):
     per.setdefault("page:rightcost", set()).update(calls(read("rightcost.js")))
     for f in ["shell-base.js"] + sorted("pages/" + f for f in os.listdir(os.path.join(HERE, "web", "pages")) if f.startswith("rightcost-") and f.endswith(".js")):
         per["page:rightcost"].update(calls(read(f)))           # Right cost's screens, split from rightcost.js (1 Dec 2026)
-    per.setdefault("page:users", set()).update(calls(access_js) - {"GET /api/me"})
-    # stage 2, web/purchases.js: the price popup (opened from Right cost and from the Fab group pages), the Fab group pages,
-    # and the purchase files page, each a section of the file
-    pj = read("purchases.js")
-    part = lambda a, b: calls(pj[pj.index("// ---------------------------------------------------------------- " + a):pj.index("// ---------------------------------------------------------------- " + b)])
-    popup = part("the price popup", "#group/")
+    for f in ("pages/suppliers.js", "pages/supplier-page.js"):     # Purchases > Supplier (rightcost-suppliers.js until the block split, 7 Dec 2026)
+        per["page:rightcost"].update(calls(read(f)))
+    per.setdefault("page:users", set()).update((calls(access_js) | calls(read("pages/users.js"))) - {"GET /api/me"})     # Users and roles: web/pages/users.js (7 Dec 2026)
+    per.setdefault("page:forecast", set()).update(calls(read("pages/forecast-shared.js")))      # Yarn forecast's and Budget's helpers (7 Dec 2026)
+    # stage 2, Purchases (one file a page since the block split, 7 Dec 2026): the price popup (opened from Right cost and from
+    # the Fab group pages), the Fab group pages, the purchase files page
+    # the price popup and what the Purchases pages share (purchases-shared.js: the prices held apart to check, counted from the
+    # popup, a Fab group's page and a supplier's page)
+    popup = calls(read("pages/purchases-price-popup.js")) | calls(read("pages/purchases-shared.js"))
     per.setdefault("page:rightcost", set()).update(popup)
-    per.setdefault("page:groups", set()).update(popup | part("#group/", "#purchase-files"))
-    per.setdefault("page:purchase_files", set()).update(part("#purchase-files", "#purchase-lines"))
-    per.setdefault("page:purchase_lines", set()).update(part("#purchase-lines", "what the shell sees"))      # every purchase line (GP, 28 Nov 2026)
-    per["page:groups"].update(calls(pj[pj.index("// ---------------------------------------------------------------- Purchases > Samples vs bulk"):]))     # part F1
-    # the Fab library, web/library.js: its page (the price popup it opens is purchases.js's, which needs page:groups or page:rightcost)
-    per.setdefault("page:fab_library", set()).update(calls(read("library.js")))
+    per.setdefault("page:groups", set()).update(popup | calls(read("pages/purchases-fab-group.js")) | calls(read("pages/purchases-fab-groups.js")))
+    per.setdefault("page:purchase_files", set()).update(calls(read("pages/purchases-files.js")))
+    per.setdefault("page:purchase_lines", set()).update(calls(read("pages/purchases-lines.js")))      # every purchase line (GP, 28 Nov 2026)
+    per["page:groups"].update(calls(read("pages/purchases-samples.js")))     # part F1
+    # the Fab library: its page (the price popup it opens is purchases-price-popup.js's, which needs page:groups or page:rightcost)
+    per.setdefault("page:fab_library", set()).update(calls(read("pages/purchases-fab-library.js")))
     dj = read("dated.js")           # stage 5: the Yarn prices card (page:prices) and Bring in prices' dated step (do:edit_rates)
     cut = dj.index("async function fromIntake")
     per.setdefault("page:prices", set()).update(calls(dj[:cut]))
@@ -4684,8 +4741,8 @@ def access_checks():
         check(tag + "Setting taken off again: everything open as before, the list of people kept",
               c.get("/api/meta").status_code == 200 and c.get("/api/meta", headers=H("stranger@example.com")).status_code == 200
               and len(store.get()._read(data_users.people)) == 5 and c.get("/api/users", headers=gp).status_code == 403)
-    txt = open(os.path.join(HERE, "web", "access.css"), encoding="utf8").read()
-    check(tag + "web/access.css: every brace closed", txt.count("{") == txt.count("}"))
+    txt = "".join(open(os.path.join(HERE, "web", f), encoding="utf8").read() for f in ("access.css", "pages/users.css"))      # the page's own look: web/pages/users.css
+    check(tag + "web/access.css and web/pages/users.css: every brace closed", txt.count("{") == txt.count("}"))
     TAGS.report(check)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1

@@ -1,0 +1,338 @@
+/* FE-Purchases-Shared (the block split, GP, 7 Dec 2026): what the pages of Purchases share, moved as is from
+   web/purchases.js and web/pages/rightcost-suppliers.js; each page of Purchases is a file of its own in web/pages/
+   (purchases-*.js, suppliers.js, supplier-page.js), and reads this file's helpers from window.RP_PUR. Loaded first.
+   web/purchases.js's own note, as it was:
+   Stage 2: purchase history and Fab groups. Loaded before rightcost.js and kept apart from it: everything here is
+   inside one function, and only RP_PAGES (the pages this file draws) and RP_PURCH (the price popup, the Fab group cell)
+   are seen outside. It uses the shell's own helpers (h, fill, svg, ib, tipOn, n0, n2, pc, toast, dayOf, state ...)
+   when it runs, never while it loads.
+   Pages: #group/<Fab code> (a Fab group), #groups (every Fab group; the admin merge), #purchase-files (the admin
+   upload). Charts are plain SVG drawn here. Prices and supplier names come from this server only. */
+"use strict";
+// from web/pages/rightcost-suppliers.js (global, as there): Right cost's pages use these too
+// to the paisa exactly as Python's round(v, 2) does it on the server (the number's exact decimal value, a tie to even),
+// so a figure worked out here and on the server gives the same rupee (174.35 x 1.1 is 191.78, not 191.79)
+function paisa(v) {
+  if (!isFinite(v)) return v;
+  const neg = v < 0, [ip, fp = ""] = Math.abs(v).toFixed(100).split("."), d3 = +fp[2], rest = /[1-9]/.test(fp.slice(3));
+  let n = BigInt(ip + fp.slice(0, 2));
+  if (d3 > 5 || (d3 === 5 && (rest || n % 2n === 1n))) n += 1n;
+  const out = Number(n) / 100;
+  return neg ? -out : out;
+}
+const isFirm = r => !!r.trust && r.trust.level === "firm";
+// a rupee figure said as phone.js says a tile's big figure (Rs 12.3 lakh on a phone, the full figure a tap away), so a
+// tile's line beside its big figure reads the same way (cold review of 9c19945)
+const rsShort = v => { const full = `Rs ${n0(v)}`, s = phone() && window.RPPhone ? RPPhone.short(full) : null;
+  return s ? h("span", { class: "figshort", "data-full": full, "data-abbr": s, title: full + " (tap for the full figure)" }, s) : full; };
+// big sums the Indian way in words (the cold review of 2 Dec 2026): Rs 8.31 lakh, Rs 5.34 crore; under a lakh in full
+const lakh = v => { const a = Math.abs(v || 0); return a >= 1e7 ? `Rs ${(v / 1e7).toFixed(2)} crore` : a >= 1e5 ? `Rs ${(v / 1e5).toFixed(2)} lakh` : `Rs ${n0(v || 0)}`; };
+// the basis of every comparison of a price paid (GP, 1 Dec 2026): prices paid include freight and exclude GST; with freight
+// not set, the difference includes freight, said plainly with the way to set it
+function freightNote(f) {
+  if (!f) return null;
+  return h("p", { class: (f.set ? "muted" : "note warn") + " basis" }, f.words + " ", !f.set && can("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null);
+}
+// lines returned to the supplier (series 930: the construction could not be made to standard): learning, never prices (GP,
+// 1 Dec 2026). Shown on a supplier's page and a Fab group's page (web/purchases.js calls it too)
+function returnedSection(x, whose) {
+  return h("section", { class: "sec returned" }, h("h2", {}, "Returned to supplier"),
+    h("p", { class: "note warn" }, x.text + (whose ? ` (${whose})` : "") + "."),
+    h("div", { class: "gridscroll sup" }, h("table", { class: "grid", style: { width: "100%" } },
+      h("thead", {}, h("tr", {}, ["Construction", "Codes", "Mill", "Lines", "Last"].map((t, i) => h("th", { class: i === 3 ? "n" : "" }, t)))),
+      h("tbody", {}, x.constructions.map(c => h("tr", {},
+        h("td", { class: "w" }, c.group ? h("a", { href: "#group/" + encodeURIComponent(c.group) }, c.group) : "Not in a Fab group", c.name ? h("div", { class: "muted" }, c.name) : null),
+        h("td", { class: "w" }, c.codes.join(", ")), h("td", { class: "w" }, c.mills.map(millName).join(", ")), h("td", { class: "n" }, n0(c.lines)), h("td", {}, c.last ? dayOf(String(c.last).slice(0, 10)) : "")))))));
+}
+
+(function () {
+  // ---------------------------------------------------------------- small helpers
+  // why a line is in no figure, in a buyer's words (the server's words stay its keys: recheck 2)
+  const WHY_WORDS = { "Deleted or blocked in SAP": "Cancelled order", "No PLM specification for this code": "No fabric spec for this code" };
+  const plainWhy = w => WHY_WORDS[w] || String(w || "").replace(/\bPLM specification\b/g, "fabric spec").replace(/\bin SAP\b/g, "");
+  // who may (stage 3, web/access.js): a page's data is asked for only once the person's permissions are known
+  const may = perm => typeof can !== "function" || can(perm);
+  const known = async () => { if (typeof RPA !== "undefined") await RPA.ready; };
+  const api = async (path, opts) => {
+    const r = await fetch(path, opts);
+    let body = null; try { body = await r.json(); } catch (e) { /* not JSON */ }
+    if (!r.ok) throw new Error((body && body.detail) || r.statusText || "Request failed");
+    return body;
+  };
+  const day = iso => iso ? dayOf(String(iso).slice(0, 10)) : "";
+  // the crumb: home › Purchases (the rail's entry these pages are under) › the page
+  const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
+    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
+  // the brain (part F1, 1 Dec 2026): every purchase costed in the background (rules/brain.py), how far it is
+  const costingNote = x => {
+    const last = x.last_done, run = x.run;
+    if (run) return h("p", { class: "note costing", role: "status" }, `Costing every purchase: ${run.step || "starting"}. The figures shown meanwhile are the last worked out.`);
+    if (x.pending) return h("p", { class: "note costing", role: "status" }, "A change was made: every purchase it touches is costed again in a moment.");
+    return last ? h("p", { class: "muted costing" }, `Every purchase costed: ${n0(last.codes)} fabric codes on ${n0(last.costs_total)} constructions, last worked out ${day(last.finished_at)} in ${n0(last.seconds)} s.`) : null;
+  };
+  const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
+  const table = (heads, rows, numeric) => h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } },
+    h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
+    h("tbody", {}, rows.map(cells => h("tr", {}, cells.map((c, i) => h("td", { class: numeric.includes(i) ? "n" : (c && c.wide ? "w" : "") }, c && c.wide ? c.el : c)))))));
+  const wide = el => ({ wide: true, el });
+  const groupLink = code => may("page:groups") ? h("button", { type: "button", class: "code", onclick: () => leave("#group/" + encodeURIComponent(code)) }, code) : code;
+  // the price popup is web/pages/purchases-price-popup.js (loaded next): asked for when a code is clicked
+  const openHistory = (...a) => window.RP_PUR.openHistory(...a);
+  const codeLink = code => h("button", { type: "button", class: "code", title: "Price over time for this code", onclick: () => openHistory(code) }, code);
+  const closePopups = () => { document.querySelectorAll(".scrim.pdlg").forEach(e => e.remove()); tip.hidden = true; };
+  addEventListener("hashchange", () => closePopups());          // Back, or a link: the price popup goes with the page it was over
+  /* The price popup is a step in the history (package C): opening it adds one, so Back closes the popup and only the popup
+     (on Android the home-screen app would otherwise close); × and a tap beside it give the step back; a link out of it
+     takes the step's place, so Back from there returns to the page under the popup. */
+  const popStep = () => !!(history.state && history.state.rpPop);
+  const closeByUser = () => { if (popStep() && document.querySelector(".scrim.pdlg")) history.back(); else closePopups(); };
+  const leave = hash => { closePopups(); if (popStep()) { history.replaceState(null, "", hash); dispatchEvent(new HashChangeEvent("hashchange")); } else location.hash = hash; };
+  addEventListener("popstate", e => {
+    const open = document.querySelector(".scrim.pdlg");
+    if (!(e.state && e.state.rpPop)) { if (open) closePopups(); }
+    else if (!open) history.back();            // a popup's step whose popup has gone (Back from a page opened out of it): passed over
+  });
+  // a mill's page (Purchases > Supplier: every mill bought from has one, part F1)
+  const millLink = (name, key) => key && may("page:rightcost") ? h("button", { type: "button", class: "code", title: name, onclick: () => leave("#supplier/" + encodeURIComponent(key)) }, millName(name)) : name;
+  const needsDb = msg => /kept in the database/.test(msg || "");
+  // a page's explanation and its filters fold on a phone (web/phone.js); on a computer they are as they were
+  const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
+  // a page's method, folded under its one-line lead ("How this is worked out", web/phone.js)
+  const how = (...kids) => typeof RPPhone !== "undefined" ? RPPhone.how(...kids) : h("div", {}, kids);
+
+  // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
+  // series: [{key, name, cls}] in a fixed order; points: [{date, price, metres, series, text}]; band: {lower, upper, label};
+  // marks: [{y, label, cls}] horizontal lines (should-cost, median). Drawn at the width the box has, again when it changes.
+  function priceChart(o) {
+    const box = h("div", { class: "pchart" });
+    const legend = h("div", { class: "plegend" }, o.series.filter(s => o.points.some(p => p.series === s.key)).map(s => h("span", {}, h("i", { class: "dot " + s.cls }), s.name)),
+      (o.marks || []).filter(m => m.y).map(m => h("span", {}, h("i", { class: "key " + m.cls }), o.legendMarks ? `${m.label}: Rs ${n2(m.y)}${o.unit || ""}` : m.label)),
+      o.band ? h("span", {}, h("i", { class: "bandkey" }), o.band.label) : null,
+      o.points.some(p => p.inside === false) ? h("span", {}, h("i", { class: "dot s0 faded" }), "Faded: bought outside the period chosen") : null);
+    const draw = () => {
+      const W = Math.max(240, box.clientWidth || 600), H = o.height || 260, m = { l: 52, r: 16, t: 12, b: 28 };
+      const t = p => new Date(p + "T00:00:00").getTime();
+      const xs = o.points.map(p => t(p.date)), DAY = 86400000;
+      let x0 = Math.min(...xs), x1 = Math.max(...xs);
+      if (x1 - x0 < 30 * DAY) { const mid = (x0 + x1) / 2; x0 = mid - 20 * DAY; x1 = mid + 20 * DAY; } else { const pad = (x1 - x0) * 0.04; x0 -= pad; x1 += pad; }
+      const ys = o.points.map(p => p.price).concat((o.marks || []).filter(k => k.y).map(k => k.y), o.band ? [o.band.lower, o.band.upper] : []);
+      let y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const span = Math.max(y1 - y0, y1 * 0.06, 1); y0 -= span * 0.12; y1 += span * 0.12; y0 = Math.max(0, y0);
+      const step = niceStep((y1 - y0) / 4), yt = []; y0 = Math.max(0, Math.floor(y0 / step) * step); y1 = Math.ceil(y1 / step) * step;
+      for (let v = y0; v <= y1 + step / 1000; v += step) yt.push(v);
+      const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+      const NS = "http://www.w3.org/2000/svg", el = (tag, a, ...kids) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(a || {})) if (v !== null && v !== undefined) e.setAttribute(k, v); kids.forEach(k => e.append(k)); return e; };
+      const s = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.label || "Price over time" });
+      for (const v of yt) { s.append(el("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), class: "grid" }), el("text", { x: m.l - 6, y: Y(v) + 4, class: "tick", "text-anchor": "end" }, n0(v))); }
+      const months = []; const d = new Date(x0); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() + 1);
+      while (d.getTime() <= x1) { months.push(new Date(d)); d.setMonth(d.getMonth() + 1); }
+      const every = Math.max(1, Math.ceil(months.length / Math.max(1, Math.floor((W - m.l - m.r) / 70))));
+      months.forEach((mo, i) => { if (i % every) return; s.append(el("line", { x1: X(mo.getTime()), x2: X(mo.getTime()), y1: H - m.b, y2: H - m.b + 4, class: "axis" }), el("text", { x: X(mo.getTime()), y: H - m.b + 16, class: "tick", "text-anchor": "middle" }, MON[mo.getMonth()] + (months.length > 10 ? " " + String(mo.getFullYear()).slice(2) : ""))); });
+      s.append(el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "axis" }));
+      // the band is the usual range of the period chosen (the last 12 months by default): drawn over that period only
+      const bx0 = o.period ? Math.max(m.l, Math.min(W - m.r, X(t(o.period.from)))) : m.l, bx1 = o.period ? Math.max(m.l, Math.min(W - m.r, X(t(o.period.to)))) : W - m.r;
+      if (o.band && bx1 > bx0) s.append(el("rect", { x: bx0, width: bx1 - bx0, y: Y(o.band.upper), height: Math.max(1, Y(o.band.lower) - Y(o.band.upper)), class: "band" }));
+      for (const k of (o.marks || []).filter(k => k.y)) s.append(el("line", { x1: m.l, x2: W - m.r, y1: Y(k.y), y2: Y(k.y), class: "mark " + k.cls }));
+      // one dot per date, price and series: lines of one order at one price sit on one dot
+      const dots = {};
+      for (const p of o.points) { const key = p.series + "|" + p.date + "|" + p.price + "|" + (p.inside === false ? "out" : "in"); (dots[key] = dots[key] || Object.assign({ n: 0, metres: 0, texts: [] }, p)).n++; dots[key].metres += p.metres || 0; dots[key].texts.push(p.text); }
+      const order = o.series.map(x => x.key);
+      const drawn = Object.values(dots).sort((a, b) => order.indexOf(b.series) - order.indexOf(a.series)).map(p => Object.assign(p, { cx: X(t(p.date)), cy: Y(p.price),
+        words: `${day(p.date)} · Rs ${n2(p.price)}${o.unit || ""} · ${n0(p.metres)} m` + (p.n > 1 ? ` (${p.n} lines)` : "") + " · " + [...new Set(p.texts)].slice(0, 3).join("; ") + (p.inside === false ? " · outside the period chosen" : "") }));
+      // points that sit on one another (within 7 px): one pile, that says how many purchases it holds (package C, 30 Nov 2026)
+      const piles = [];
+      for (const p of drawn) { const near = piles.find(q => Math.hypot(q.cx - p.cx, q.cy - p.cy) < 7); if (near) { near.dots.push(p); near.n += p.n; } else piles.push({ cx: p.cx, cy: p.cy, n: p.n, dots: [p] }); }
+      const pileOf = p => piles.find(q => q.dots.includes(p));
+      const pileWords = q => q.dots.length === 1 ? q.dots[0].words : `${q.n} purchases here:\n` + q.dots.slice(0, 8).map(d => d.words).join("\n") + (q.dots.length > 8 ? `\n… and ${q.dots.length - 8} more (in the table below)` : "");
+      for (const p of drawn) {
+        const ser = o.series.find(x => x.key === p.series) || {}, cx = p.cx, cy = p.cy;
+        const g = el("g", { class: "pt" + (p.inside === false ? " out" : "") }, el("circle", { cx, cy, r: ser.big ? 5.5 : 4.5, class: "dotm " + (ser.cls || "") }), el("circle", { cx, cy, r: 10, class: "hit" }));
+        g.addEventListener("mouseenter", ev => { tip.classList.remove("tapped"); tip.textContent = p.words; tip.hidden = false; tip.style.left = Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; });
+        g.addEventListener("mouseleave", () => { if (!tip.classList.contains("tapped")) tip.hidden = true; });
+        // a tap (a phone has no pointer to rest on a point): the value of the point, or of every purchase in its pile
+        g.addEventListener("click", ev => {
+          ev.stopPropagation();
+          const r = g.getBoundingClientRect();
+          tip.classList.add("tapped"); tip.style.whiteSpace = "pre-line"; tip.textContent = pileWords(pileOf(p)); tip.hidden = false;
+          tip.style.left = Math.max(8, Math.min(r.left + r.width / 2 - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8)) + "px";
+          tip.style.top = (r.top - tip.offsetHeight - 8 > 8 ? r.top - tip.offsetHeight - 8 : r.bottom + 8) + "px";
+          const off = e2 => { if (!g.contains(e2.target)) { tip.hidden = true; tip.classList.remove("tapped"); tip.style.whiteSpace = ""; removeEventListener("pointerdown", off, true); } };
+          setTimeout(() => addEventListener("pointerdown", off, true), 0);
+        });
+        s.append(g);
+      }
+      fill(box, legend, s);          // drawn first, so the labels below are measured as they are set, not guessed
+      // labels of the lines, on the right, inside the plot; kept apart if two are close
+      let lastY = -99; const taken = [];
+      const wide = (t, words, per) => { let w = 0; try { w = t.getComputedTextLength(); } catch (e) { w = 0; } return w > 0 ? w : words.length * per; };
+      // how far a label reaches above and below its baseline, as drawn (or a 12 px font's, before it is drawn)
+      const tall = t => { try { const b = t.getBBox(), y = Number(t.getAttribute("y")); if (b.height > 0) return [y - b.y, b.y + b.height - y]; } catch (e) { /* not drawn yet */ } return [12, 4]; };
+      // (o.legendMarks: the lines are named in the legend with their values instead, the cold review of 2 Dec 2026)
+      for (const k of (o.legendMarks ? [] : o.marks || []).filter(k => k.y).sort((a, b) => Y(a.y) - Y(b.y))) {
+        let y = Y(k.y) - 5; if (y - lastY < 16) y = lastY + 16; lastY = y;          // 16 px apart: two lines close together never print over each other
+        const words = `${k.label} ${n2(k.y)}`, t = el("text", { x: W - m.r - 4, y, class: "mlabel", "text-anchor": "end" }, words);
+        s.append(t);
+        const [up, down] = tall(t);
+        taken.push({ x0: W - m.r - 4 - wide(t, words, 6.6) - 4, x1: W - m.r, y0: y - up - 1, y1: y + down + 1 });
+      }
+      // how many purchases a pile holds: over the pile, inside the plot, never on a line's label nor on another count (moved
+      // under the pile, beside it, or further off; where every place is taken, the one that covers least)
+      const cover = b => taken.reduce((a, t) => a + Math.max(0, Math.min(b.x1, t.x1) - Math.max(b.x0, t.x0)) * Math.max(0, Math.min(b.y1, t.y1) - Math.max(b.y0, t.y0)), 0);
+      for (const q of piles) if (q.n > 1 && W >= (o.countsFrom || 0)) {          // (o.countsFrom: no counts on a narrower chart, where they cover the dots)
+        const words = "×" + q.n, t = el("text", { x: q.cx, y: q.cy - 9, class: "pcount", "text-anchor": "middle" }, words);
+        s.append(t);
+        const w = wide(t, words, 7) + 4, [up, down] = tall(t);
+        const at = (cx, cy) => { const x = Math.max(m.l + w / 2 + 2, Math.min(W - m.r - w / 2 - 2, cx)); return { x, y: cy, x0: x - w / 2, x1: x + w / 2, y0: cy - up - 1, y1: cy + down + 1 }; };
+        const tries = [at(q.cx, q.cy - 9), at(q.cx, q.cy + 19), at(q.cx - w / 2 - 9, q.cy + 4), at(q.cx + w / 2 + 9, q.cy + 4), at(q.cx, q.cy - 23), at(q.cx, q.cy + 33),
+          at(q.cx - w / 2 - 9, q.cy - 12), at(q.cx - w / 2 - 9, q.cy + 20)].filter(b => b.y0 >= m.t - 4 && b.y1 <= H - m.b);
+        const b = tries.find(b => !cover(b)) || tries.sort((a, c) => cover(a) - cover(c))[0] || at(q.cx, q.cy - 9);
+        taken.push(b);
+        t.setAttribute("x", b.x); t.setAttribute("y", b.y);
+      }
+    };
+    box.redraw = draw;
+    requestAnimationFrame(draw);
+    if (window.ResizeObserver) { let w = 0; new ResizeObserver(() => { if (box.isConnected && Math.abs(box.clientWidth - w) > 20) { w = box.clientWidth; draw(); } }).observe(box); }
+    return box;
+  }
+  function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+  // mills: the three with the most metres in their own colours, the rest together (four or more colours on one scatter
+  // cannot all be told apart); the legend and the table below name every mill
+  function millSeries(mills) {
+    const top = mills.slice(0, 3).map((m, i) => ({ key: m.key, name: millName(m.name), cls: "s" + (i + 1) }));
+    return mills.length > 3 ? top.concat([{ key: "*", name: `${mills.length - 3} other ${mills.length - 3 === 1 ? "mill" : "mills"}`, cls: "s0" }]) : top;
+  }
+  // one price for every purchase is said once: "Rs 208.00 (every purchase)", never "Rs 208.00 to 208.00"
+  const priceSpan = (lo, hi) => n2(lo) === n2(hi) ? `Rs ${n2(lo)} (every purchase)` : `Rs ${n2(lo)} to ${n2(hi)}`;
+  // GROUP SEARCH: every word of the search, anywhere in the code or the name ("Twill 40s" finds "Twill-2/1 · 40s x 40s")
+  // a group number typed the old way (Fab-0012, fab-12) or short (F12) is read as the number shown, F0012 (part F1)
+  const groupWord = w => { const m = /^(?:fab-?|f)0*(\d{1,6})$/.exec(w); return m ? "f" + m[1].padStart(4, "0") : w; };
+  function groupMatches(g, q) {
+    const t = (g.code + " " + g.name).toLowerCase();
+    return String(q || "").toLowerCase().split(/\s+/).filter(Boolean).map(groupWord).every(w => t.includes(w));
+  }
+  // END GROUP SEARCH
+  const rangeWords = r => r.enough ? `Rs ${n2(r.lower)} to ${n2(r.upper)}` : "Too few purchases";
+  const rangeSub = (r, min) => r.enough ? `${pc(r.lo)} to ${pc(r.hi)} round the median` + ((r.lo !== r.p25 || r.hi !== r.p75) && r.p25 !== r.p75 ? `: half its prices fall ${pc(r.p25)} to ${pc(r.p75)} from the median, and the range is never narrower than 5% or wider than 10% either side` : ": where the middle half of its prices fall")
+    : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}; a Fab group price range needs at least ${min}`;
+  // ---------------------------------------------------------------- the period: what we usually pay over time (GP, 28 Nov 2026)
+  // By default the last 12 months, ending today; the slider runs over the months the purchase history holds and chooses
+  // another period, from the start of a month to the end of a month. A view only: every verdict elsewhere (Right cost, the
+  // brief, alerts, supplier pages, the dashboard) stays on the last 12 months.
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthWords = ym => `${MON[+String(ym).slice(5, 7) - 1]} ${String(ym).slice(0, 4)}`;
+  function periodBar(d, choose) {
+    const per = d.period, months = d.months || [];
+    const said = h("span", { class: "pwords" }, `What we usually pay rests on ${per.label}`);
+    const reset = per.default ? null : h("button", { type: "button", class: "btn line", onclick: () => choose(null) }, "Last 12 months");
+    const view = h("p", { class: "muted pnote" }, "A view only: Right cost, the negotiation brief, quote alerts, supplier pages and the Dashboard stay on the last 12 months. Every purchase stays on the chart.");
+    if (months.length < 2) return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, reset), view);
+    const at = (day, end) => { const i = months.indexOf(String(day).slice(0, 7)); return i >= 0 ? i : end ? months.length - 1 : day < months[0] ? 0 : months.length - 1; };
+    const a = h("input", { type: "range", min: "0", max: String(months.length - 1), step: "1", value: String(at(per.from, false)), "aria-label": "From the month" });
+    const b = h("input", { type: "range", min: "0", max: String(months.length - 1), step: "1", value: String(at(per.to, true)), "aria-label": "To the month" });
+    const shown = h("b", { class: "pmonths" });
+    // the exact days: the period in force until a slider moves (the default runs from a day, not a month's start), then the
+    // first day of the first month chosen to the last day of the last
+    const a0 = a.value, b0 = b.value;
+    const monthEnd = ym => { const [y, m] = ym.split("-").map(Number); return `${ym}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`; };
+    const show = () => { const i = Math.min(+a.value, +b.value), j = Math.max(+a.value, +b.value), still = a.value === a0 && b.value === b0;
+      shown.textContent = `${day(still && per.from > "0001-01-01" ? per.from : months[i] + "-01")} to ${day(still ? per.to : monthEnd(months[j]))}`; };
+    const go = () => { const i = Math.min(+a.value, +b.value), j = Math.max(+a.value, +b.value); choose({ from: months[i], to: months[j] }); };
+    for (const x of [a, b]) { x.addEventListener("input", show); x.addEventListener("change", go); }
+    show();
+    return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, reset),
+      h("div", { class: "prow" }, h("span", { class: "muted" }, "Period:"), shown, h("span", { class: "muted" }, `(the history holds ${monthWords(months[0])} to ${monthWords(months[months.length - 1])})`)),
+      h("div", { class: "pslide" }, h("label", {}, "From ", a), h("label", {}, "To ", b)), view);
+  }
+  const periodQuery = per => per ? `from=${encodeURIComponent(per.from)}&to=${encodeURIComponent(per.to)}` : "";
+
+  // every other row of the purchase files (GP, 28 Nov 2026): stored and shown by its type, in no rupees-per-metre figure;
+  // imports converted on their month's exchange rate, kept apart; domestic bulk lines per kg with their own per-kg figures
+  const OTHER_WORDS = "Every row of the purchase files is stored: samples, stock transfers, returns, cancelled orders, imports, other units. Only domestic bulk orders per metre count in prices, ranges and verdicts; letters of intent are kept apart; imports are shown in rupees on their month's exchange rate, apart; lines per kg have their own per-kg figures.";
+  // a unit as the filter offers it: blank said so, and SAP's sign for inches (") said in words
+  const unitLabel = u => !u ? "(no unit given)" : u === '"' ? '" (inch, as in the order)' : u;
+  const unitWords = u => u === "M" ? "m" : u === "KG" ? "kg" : (u || "").toLowerCase();
+  const qtyWords = o => o.qty === null ? "" : `${n0(o.qty)} ${unitWords(o.unit)}`.trim();
+  const priceWords = o => o.price === null ? "" : (o.currency && o.currency !== "INR" ? `${o.currency} ` : "Rs ") + n2(o.price) + (o.unit && o.unit !== "M" ? ` per ${unitWords(o.unit)}` : "");
+  const rsWords = o => o.currency && o.currency !== "INR" ? (o.price_rs === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : `Rs ${n2(o.price_rs)}` + (o.unit && o.unit !== "M" ? ` per ${unitWords(o.unit)}` : "") + ` (at ${n2(o.rate)})`) : "";
+  function otherTable(list, whose, withCode, total) {
+    if (!list || !list.length) return null;
+    // a buyer's words (recheck 3): no SAP type column; the order's kind, the mill's whole name (the admin's Purchase lines keep SAP's)
+    const heads = ["Date", "Order", "Kind of order"].concat(withCode ? ["Fabric code"] : [], ["Mill", "Sourcing", "Quantity", "Price", "In rupees", "Why it counts in no figure"]);
+    return h("div", { class: "othl" }, h("h3", {}, `Other order lines of ${whose}, in no rupees-per-metre figure: ${n0(total || list.length)}`),
+      h("p", { class: "muted" }, OTHER_WORDS),
+      table(heads, list.map(o => [day(o.date), `${o.po}/${o.item}`, o.order_type || ""].concat(withCode ? [codeLink(o.code)] : [], [millName(o.mill), o.sourcing + (o.currency && o.currency !== "INR" ? `, ${o.currency}` : ""), qtyWords(o), priceWords(o), rsWords(o),
+        wide(h("span", { class: "muted" }, plainWhy(o.why)))])), withCode ? [6, 7] : [5, 6]),
+      total && total > list.length ? h("p", { class: "muted" }, `The newest ${list.length} are shown.`) : null);
+  }
+  // what is kept apart, in tiles: the per-kg figures (their own range; no should-cost per kg yet) and the imports
+  function apartTiles(d) {
+    const k = d.per_kg, im = d.imports;
+    if (!k || !im || (!k.lines && !im.lines)) return null;
+    const r = k.range || {};
+    return h("div", { class: "stiles apart" },
+      k.lines ? tile("Bought per kg (domestic bulk)", r.median ? `Rs ${n2(r.median)} per kg` : `${n0(k.lines)} lines`, `${n0(k.lines)} ${k.lines === 1 ? "line" : "lines"}, ${n0(k.kg)} kg in the period; ` +
+        (r.enough ? `Fab group price range Rs ${n2(r.lower)} to ${n2(r.upper)} per kg` + (r.above ? `, ${r.above} above it` : "") : `${r.orders || 0} separate ${r.orders === 1 ? "order" : "orders"}: too few for a range`) + `. Never mixed with metres; ${k.should}.`) : null,
+      im.lines ? tile("Imports, kept apart", im.median_rs_m !== null && im.median_rs_m !== undefined ? `Rs ${n2(im.median_rs_m)} a metre` : `${n0(im.in_period)} ${im.in_period === 1 ? "line" : "lines"}`,
+        (im.in_period ? `the median in rupees, converted on each line's month (${n0(im.with_rs)} of ${n0(im.in_period)} with a rate); ${n0(im.in_period)} ${im.in_period === 1 ? "line" : "lines"} on ${n0(im.orders)} ${im.orders === 1 ? "order" : "orders"}, ${n0(im.metres)} m in the period` +
+          ((im.median_by_currency || []).length ? "; as ordered: " + im.median_by_currency.map(x => `${x.currency} ${n2(x.median)} per ${unitWords(x.unit) || "unit"} (median of ${x.lines})`).join(", ") : "")
+          : `none in the period (${n0(im.lines)} in all)`) +
+        `. ${im.no_rate ? `${n0(im.no_rate)} with no exchange rate yet (Prices > Exchange rates). ` : ""}${im.note}`, im.no_rate ? "amber" : "") : null);
+  }
+  const imports = (list, whose) => list && list.length ? h("div", { class: "othl" }, h("h3", {}, `Imports of ${whose}: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"}, kept apart`),
+    h("p", { class: "muted" }, "Bulk orders priced in another currency, shown in rupees on their order month's exchange rate (Prices > Exchange rates; blank where none is entered). They are in none of the rupee figures on this page."),
+    table(["Date", "Order", "Fabric code", "Quantity", "Price", "Exchange rate", "In rupees", "Value Rs"], list.map(o => [day(o.date), `${o.po}/${o.item}`, codeLink(o.code), qtyWords(o), priceWords(o),
+      o.rate === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : n2(o.rate), rsWords(o), o.value_rs === null ? "" : n0(o.value_rs)]), [3, 4, 5, 7])) : null;
+
+  // ZLOI order lines: kept, in no figure, listed apart (GP, 27 Nov 2026)
+  const ZLOI_WORDS = "Letters of intent are left out of every figure on this page (price paid, metres, medians, ranges, should-cost).";
+  // prices held apart to check in SAP (more than ten times, or under a tenth of, the code's other purchases): counted
+  // nowhere until an admin counts them (the build lead's guard, 28 Nov 2026)
+  function toCheck(list, whose, withCode, after) {
+    if (!list || !list.length) return null;
+    const count = async (x, yes) => {
+      try { await api("/api/purchases/price-check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ line_id: x.id, count: yes }) });
+        toast(yes ? `Counted: ${x.po}/${x.item} at Rs ${n2(x.price)}` : `Held apart again: ${x.po}/${x.item}`); if (after) after(); }
+      catch (e) { toast(e.message, false); }
+    };
+    const act = x => may("do:upload_purchases") ? h("button", { type: "button", class: "btn line", onclick: () => count(x, !x.counted_by) }, x.counted_by ? "Hold apart again" : "Count it") : "";
+    const heads = (withCode ? ["Date", "Order", "Fabric code", "Mill"] : ["Date", "Order", "Mill"]).concat(["Metres", "Price Rs/m", "Why", ""]);
+    const cells = x => (withCode ? [day(x.date), `${x.po}/${x.item}`, codeLink(x.code), x.mill] : [day(x.date), `${x.po}/${x.item}`, x.mill])
+      .concat([n0(x.metres), n2(x.price), wide(x.counted_by ? `counted by ${x.counted_by} (${x.why})` : x.why), act(x)]);
+    return h("div", { class: "outl" }, h("h3", {}, `Prices to check in SAP: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
+      h("p", { class: "muted" }, "A price more than ten times, or under a tenth of, the code's other purchases is held apart: it is in no figure (price paid, metres, ranges) until an admin, having checked it in SAP, counts it."),
+      table(heads, list.map(cells), withCode ? [4, 5] : [3, 4]));
+  }
+  function outliers(list, whose, withCode) {
+    if (!list || !list.length) return null;
+    const heads = withCode ? ["Date", "Order", "Fabric code", "Mill", "Metres", "Price Rs/m"] : ["Date", "Order", "Mill", "Metres", "Price Rs/m"];
+    const cells = o => withCode ? [day(o.date), `${o.po}/${o.item}`, codeLink(o.code), o.mill, n0(o.metres), n2(o.price)] : [day(o.date), `${o.po}/${o.item}`, o.mill, n0(o.metres), n2(o.price)];
+    return h("div", { class: "outl" }, h("h3", {}, `Letters of intent, kept apart: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
+      h("p", { class: "muted" }, ZLOI_WORDS), table(heads, list.map(cells), withCode ? [4, 5] : [3, 4]));
+  }
+
+  // #group/<code>'s state (web/pages/purchases-fab-group.js); the Fab groups, Purchase files and order types pages clear it
+  const page = { group: null };
+  // a benchmark far below the tool's own should-cost is more likely another quality or a one-off than a price to quote
+  const BENCH_FAR = 15;           // % below should-cost
+  // GP, 1 Dec 2026: a price paid includes freight and excludes GST: it is set against should-cost + freight (FR, from the
+  // page's own answer); with freight not set the page says the difference includes freight
+  const FR = { per_m: 0, words: "" };
+  const takeFreight = d => { if (d && d.freight) Object.assign(FR, d.freight); };
+  const basisNote = () => FR.words ? h("p", { class: "muted basis" }, FR.words + " ", !FR.set && may("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null) : null;
+  const benchFar = (median, should) => { const s = should ? should + (FR.per_m || 0) : should; return s && median && (median / s - 1) * 100 <= -BENCH_FAR ? (median / s - 1) * 100 : null; };
+  // part P2: the shell's one confirm box (web/shell-base.js), its words in this file's styles
+  const confirmBox = (title, body, yes, opts) => window.confirmBox(title, body, yes, Object.assign({ wrap: "rp-purch" }, opts || {}));
+  // stage 2's pages draw inside a wrapper of their own, so this file's styles (.note, .err ...) never reach other pages
+  const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch" }, ...kids));
+  const reloadCosts = () => { try { load(); } catch (e) { /* the list reloads at its next look */ } };
+
+  // what the pages of Purchases read from here (each page's file takes the names it uses)
+  window.RP_PUR = { WHY_WORDS, plainWhy, may, known, api, day, crumbs, costingNote, tile, table, wide, groupLink,
+    openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, priceChart,
+    niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
+    periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, priceWords, rsWords, otherTable, apartTiles, imports,
+    ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,
+    reloadCosts
+  };
+})();

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
+
+GP: each page its own front-end block, its code moved as is. `web/rightcost.js`: render() hands the Right cost page to `renderRightCost(main)` (FE-RightCost-Shared, `web/pages/rightcost-shared.js`), its head and tabs moved there as they were. `web/rightcost.html` loads `rightcost-shared.js`, `rightcost-mills.js`, `rightcost-whatif.js` where `rightcost-calc.js` was and `rightcost-meeting.js`, `rightcost-club.js` where `rightcost-nego.js` was (the same order).
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/shell-base.js`: comments only (made-up names).

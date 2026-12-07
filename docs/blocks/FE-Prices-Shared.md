@@ -1,8 +1,12 @@
-# FE-Prices: history
+# FE-Prices-Shared: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-prices). The Prices menu's pages: yarn and cotton prices, exchange rates, bringing prices in, dated yarn rates, the rate tables, the mill rate card, mill cost sheets, calculation settings and Create cost checks (limits, weave merges).
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-prices-shared). What several Prices pages share: the dated yarn rates card and Bring in prices' dated step (`web/dated.js`, `web/dated.css`), and Yarn forecast's and Budget's helpers (`web/pages/forecast-shared.js`). Until 7 Dec 2026 this was FE-Prices, every Prices page in one block: its history below is of all of them (each page's block now has its own note).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## One block per page (7 Dec 2026, branch split-prc; GP: "one block per page"; not merged)
+
+FE-Prices split into one block per page, moved as is (nothing on screen changed): FE-Prices-Yarn, -Cotton, -FX, -Freight, -BlendYarns, -Intake, -RateTables, -RateCard, -CostSheets, -Settings, -CostChecks; this block keeps `web/dated.js` and `web/dated.css`, and takes `web/pages/forecast-shared.js` (exp, sgn, err, note, stat moved from `web/pages/forecast.js`, read as `window.RP_FC` by Yarn forecast and Budget).
 
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 

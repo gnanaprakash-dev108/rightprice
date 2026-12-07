@@ -23,7 +23,9 @@ says what the tables say) and, for GitHub's checks, works out which blocks a cha
 GP, 7 Dec 2026: a check file of checks/ counts toward the blocks of the parts that call it (check_file_blocks), a change
 to check_server.py's or check_browser.py's tables alone toward the parts changed (table_change_blocks); every job of
 GitHub's checks installs requirements-ci.lock, and this file fails when the lock is older than requirements.txt, or when
-its pins were edited by hand (the lock records their own hash)."""
+its pins were edited by hand (the lock records their own hash). One block per page (GP, 7 Dec 2026): web/pages/blocks.js
+names each page address, Right cost tab and New cost tab with a block of the map, never two with the same block
+(page_block_problems)."""
 import ast
 import functools
 import hashlib
@@ -70,7 +72,9 @@ def blocks(text):
 SMOKE = "SMOKE"            # the smoke test: not a block of the map, a tag every limited run runs
 TAGGED = ("check_server.py", "check_browser.py")
 # a change to any of these runs everything (the data's shape, the checks themselves, how the app is put up, the data)
-FULL_BLOCKS = ("CHECKS", "DEPLOY", "DATA", "TOOLS")
+# FE-Shell and FE-Kit are on every page (7 Dec 2026, one block a page): their checks are every browser section, so a
+# change to them takes GitHub's full six-shard run rather than every section crowded into three shards
+FULL_BLOCKS = ("CHECKS", "DEPLOY", "DATA", "TOOLS", "FE-Shell", "FE-Kit")
 MOST_BLOCKS = 6             # a change touching more blocks than this runs everything
 FULL_LABEL = "full-checks"  # a pull request with this label runs everything
 
@@ -522,8 +526,8 @@ _FAKE_BROWSER = '''
 SECTIONS = {"smoke": 90, "1": 100, "2-prices": 60, "fablib": 60}
 DEALT_LAST = ("fablib",)
 SHARDS = (("smoke", "1"), ("2-prices", "fablib"))
-CHECK_TAGS = {"setup": ["SMOKE"], "smoke": ["SMOKE", "FE-Shell"], "1": ["FE-Shell", "FE-Prices"], "2-prices": ["FE-Prices"],
-              "fablib": ["FE-FabLibrary", "BE-FabLibrary"]}
+CHECK_TAGS = {"setup": ["SMOKE"], "smoke": ["SMOKE", "FE-Shell"], "1": ["FE-Shell", "FE-Prices-Yarn"], "2-prices": ["FE-Prices-Yarn"],
+              "fablib": ["FE-Purchases-FabLibrary", "BE-FabLibrary"]}
 CHECK_NEEDS = {}
 import fablib_browser
 import orphan_browser
@@ -560,10 +564,10 @@ def self_check_problems():
         if p["mode"] != mode or (blocks_ is not None and p["blocks"] != blocks_) or (sections is not None and p["parts"].get("check_browser.py") != sections):
             out.append(f"self-check: {what} should plan {mode} {blocks_ or ''} {sections or ''}, not {p['mode']} {p['blocks']} {p['parts']} ({p['why']})")
 
-    want("a change to checks/fablib_browser.py alone (section fablib, FE-FabLibrary and BE-FabLibrary)",
-         plan(["checks/fablib_browser.py"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-FabLibrary", ["smoke", "fablib"])
-    want("checks/fablib_browser.py with the page it checks (web/library.js)",
-         plan(["checks/fablib_browser.py", "web/library.js"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-FabLibrary")
+    want("a change to checks/fablib_browser.py alone (section fablib, FE-Purchases-FabLibrary and BE-FabLibrary)",
+         plan(["checks/fablib_browser.py"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-Purchases-FabLibrary", ["smoke", "fablib"])
+    want("checks/fablib_browser.py with the page it checks (web/pages/purchases-fab-library.js)",
+         plan(["checks/fablib_browser.py", "web/pages/purchases-fab-library.js"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-Purchases-FabLibrary")
     want("a fixture (checks/fixtures/made_up.py)", plan(["checks/fixtures/made_up.py"]), "full")
     want("a check file used by no part (checks/orphan_browser.py)", plan(["checks/orphan_browser.py"], mapped=mapped, src=fake), "full")
     if not any("checks/orphan_browser.py" in x for x in check_file_problems(src=fake)):
@@ -576,9 +580,9 @@ def self_check_problems():
     for what, head, mode, bl in (
             ("check_browser.py, a change to its harness code", _FAKE_BROWSER.replace("        pass\n", "        print('x')\n", 1), "full", None),
             ("check_browser.py, the seconds of the section fablib in SECTIONS alone", _FAKE_BROWSER.replace('"fablib": 60}', '"fablib": 75}'),
-             "blocks", "BE-FabLibrary,FE-FabLibrary"),
+             "blocks", "BE-FabLibrary,FE-Purchases-FabLibrary"),
             ("check_browser.py, a block added to the section 2-prices in CHECK_TAGS alone",
-             _FAKE_BROWSER.replace('"2-prices": ["FE-Prices"]', '"2-prices": ["FE-Prices", "BE-Rates"]'), "blocks", "BE-Rates,FE-Prices"),
+             _FAKE_BROWSER.replace('"2-prices": ["FE-Prices-Yarn"]', '"2-prices": ["FE-Prices-Yarn", "BE-Rates"]'), "blocks", "BE-Rates,FE-Prices-Yarn"),
             ("check_browser.py, a comment alone", _FAKE_BROWSER.replace("CHECK_NEEDS = {}", "CHECK_NEEDS = {}    # none"), "blocks", SMOKE),
             ("check_browser.py, a section moved to another shard in SHARDS", _FAKE_BROWSER.replace('("smoke", "1"), ("2-prices", "fablib")',
                                                                                                   '("smoke", "1", "2-prices"), ("fablib",)'), "full", None),
@@ -732,6 +736,27 @@ def tag_problems(mapped):
     return problems
 
 
+def page_block_problems(js, mapped):
+    """One block per page (GP, 7 Dec 2026): in web/pages/blocks.js every page address (PAGES), Right cost's tabs (CALC_TABS)
+    and the New cost popup's tabs (POPUP) name a block of the map, and no two of them name the same block. A page's own
+    sub-addresses (forecast/sources, item/<a fabric>) are its address's, and the panels over a page (PANELS) may name the
+    page's block, so neither is counted."""
+    problems, seen = [], {}
+    for table in ("PAGES", "CALC_TABS", "POPUP"):
+        m = re.search(r"const " + table + r" = \{(.*?)\};", js, re.S)
+        if not m:
+            problems.append(f"web/pages/blocks.js has no {table}")
+            continue
+        for addr, name in re.findall(r'([\w-]+|"[^"]+")\s*:\s*"([^"]+)"', m.group(1)):
+            addr = f"{table}.{addr.strip(chr(34))}"
+            if name not in mapped:
+                problems.append(f"web/pages/blocks.js: {addr} names {name}, which is no block of the map")
+            if name in seen:
+                problems.append(f"web/pages/blocks.js: {seen[name]} and {addr} both name {name} (one block per page)")
+            seen.setdefault(name, addr)
+    return problems
+
+
 def tracked():
     """The files git keeps (as they are in the working tree: a file deleted and not yet committed is not counted)."""
     raw = subprocess.run(["git", "ls-files", "-z"], cwd=HERE, capture_output=True, check=True).stdout.decode("utf8")
@@ -790,12 +815,14 @@ def main():
     with open(MAP, encoding="utf8") as f:
         table = re.findall(r"^\|[^|\n]*\|[^|\n]*\|\s*((?:FE|BE|DB)-[A-Za-z-]+)\s*\|\s*$", f.read(), re.M)
     with open(os.path.join(HERE, "web", "pages", "blocks.js"), encoding="utf8") as f:
-        shown = re.findall(r"""["']((?:FE|BE|DB)-[A-Za-z-]+)["']""", f.read())
+        shown_js = f.read()
+    shown = re.findall(r"""["']((?:FE|BE|DB)-[A-Za-z-]+)["']""", shown_js)
     for n in sorted(set(table) | set(shown)):
         if n not in mapped:
             problems.append(f"{n} is named {'on the screens (web/pages/blocks.js)' if n in shown else 'in the table of pages'} but is no block of the map")
     if not table:
         problems.append("docs/BLOCKS.md has no table of pages and their blocks")
+    problems += page_block_problems(shown_js, mapped)
     problems += tag_problems(mapped)
     problems += check_file_problems()
     problems += lock_problems()

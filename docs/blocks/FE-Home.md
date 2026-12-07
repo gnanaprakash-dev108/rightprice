@@ -1,8 +1,12 @@
-# FE-Dashboard: history
+# FE-Home: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-dashboard). Home: the Dashboard (what to look at first: money above the range, mills, alerts, negotiations won) and Pilot results.
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-home). Home (`#dashboard`): the Dashboard, with the money row and Negotiate first. Was FE-Dashboard until 7 Dec 2026; its history before that is below.
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
+
+GP: each page its own front-end block, its code moved as is. FE-Dashboard is renamed FE-Home (the page `#dashboard`); its files are unchanged (`dashboard.js`, `dashboard.css`, `home-money.js`, `home-money.css`). Nothing a person sees or does changed.
 
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 

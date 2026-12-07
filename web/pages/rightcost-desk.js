@@ -48,9 +48,11 @@ function deskNotes(r) {
   if (!r.live) out.push(`Uploads cleared: the figures as last seen${r.seen_at ? " on " + RP.kit.day(r.seen_at.slice(0, 10)) : ""}`);
   return out;
 }
-// part F3-B (GP, 4 Dec 2026: every list the same table tool): the desk's rows in RP.grid, held in the browser (the answer
-// of /api/desk, read as before): sort by a heading, Status, Step and Mill in the toolbar, the search, Columns…, Export as
-// shown (POST /api/lists/rightcost/download), a phone's cards (the controls on each card, as before), the view kept
+// GP, 7 Dec 2026 (every list page on Right cost's table): the desk's rows in Right cost's own table (RP.table, the rows
+// held in the browser: web/pages/rightcost-table.js cfg.local), the answer of /api/desk read as before: the toolbar (like
+// and exact search, "Showing X of Y records", cards or list, saved views, sort, Filters, ⋮ with Export as shown, POST
+// /api/lists/rightcost/download), the tick box column, the Columns panel; Status, Step, Mill and Against the range in the
+// Filters panel; the card view and a phone's rows: the desk's own card, its controls kept; the view kept in this browser
 const DESK_GRID = { g: null, data: null };
 function deskCard(r) {
   const k = deskControls(r), notes = deskNotes(r), lad = typeof negoDeskLadders === "function" ? negoDeskLadders(r) : null;
@@ -67,32 +69,34 @@ function deskGrid() {
   if (DESK_GRID.g) return DESK_GRID.g;
   const lad = r => typeof negoDeskLadders === "function" ? negoDeskLadders(r) : null;
   const when = r => (r.updated_by || "someone") + ", " + RP.kit.day(String(r.updated_at).slice(0, 10));
-  const g = RP.grid({ id: "desk", label: "Negotiation desk", unit: ["row", "rows"],
-    local: { rows: () => (DESK.data && DESK.data.rows) || [] },
-    export: { url: "/api/lists/rightcost/download", method: "POST", name: "Negotiation desk" },
-    classes: { table: "rc desk-table", scroll: "calc-grid", cards: "crows" },
-    search: { placeholder: "Search Items group, mill, code, remarks", label: "Search the Negotiation desk" },
+  const g = RP.table({ id: "desk", label: "Negotiation desk", code: "items_group", key: r => r.id, tableClass: "desk-table", cardMin: 330,
+    // GP, 7 Dec 2026: an exact search finds a row by its Items group or by any of its fabric codes ("N0003 MUS11")
+    local: { rows: () => (DESK.data && DESK.data.rows) || [], exact: r => (r.codes || []).map(c => c && c.code) },
+    sort: { field: "gap", dir: "desc" },          // GP, 7 Dec 2026: the biggest Gap Rs/m first, a blank gap last; a sort the reader chose wins
+    exportShown: { url: "/api/lists/rightcost/download", method: "POST", name: "Negotiation desk" },          // the method named for check_server's reading of the calls
+    search: { placeholder: "Search Items group, mill, code, remarks", label: "Search the Negotiation desk", like: "Search: Items group, mill, code or remarks contains",
+      exact: "Exact search: the Items group or a fabric code matches exactly", exactWord: "Exact Items group or code" },
     filters: [
       { id: "status", label: "Status", options: [["Open", "Open"], ["Negotiation completed", "Negotiation completed"], ["Agreed", "Agreed"]], test: (r, v) => r.status === v },          // the status itself, not "Agreed at Rs …" shown
       { id: "step", label: "Step", options: () => ((DESK.data && DESK.data.steps) || []).map(x => [x, x]) },
-      { id: "mill", label: "Mill", options: g_ => [...new Set(g_.all.map(r => r.mill))].sort().map(x => [x, x]) },
+      { id: "mill", label: "Mill" },          // its values and counts from the rows
       { id: "above", label: "Against the range", options: [["above", "Above the range"], ["not", "Not above"]], test: (r, v) => deskAbove(r) === (v === "above") }],
     columns: [
-      { id: "items_group", head: "Items group", pin: true, cell: r => [h("b", {}, r.items_group), r.group_name ? h("div", { class: "muted desk-gname" }, r.group_name) : null] },
-      { id: "mill", head: "Mill" },
-      { id: "codes", head: "Fabric codes", wide: true, tdClass: "wrap", value: r => r.codes_text, cell: r => { const n = deskNotes(r); return [r.codes_text, lad(r), n.length ? h("div", { class: "calc-why" }, n.join(". ")) : null]; } },
-      { id: "quote", head: "Quote Rs/m", num: true, cell: r => deskFig(r.quote) },
-      { id: "should_delivered", head: "Should-cost + freight Rs/m", num: true, cell: r => deskFig(r.should_delivered) },
-      { id: "gap", head: "Gap Rs/m", num: true, cell: r => h("span", { class: deskAbove(r) ? "calc-up" : null }, deskFig(r.gap)) },
-      { id: "metres", head: "Metres", num: true, value: r => r.metres || null, cell: r => r.metres ? n0(r.metres) : "" },
-      { id: "rs_above_range", head: "Rs above the top of the range (sure)", num: true, value: r => r.rs_above_range || null, cell: r => r.rs_above_range ? n0(r.rs_above_range) : "" },
-      { id: "stake", head: "Rs above should-cost + freight, quotes above the range (sure)", num: true, value: r => r.stake || null, cell: r => r.stake ? n0(r.stake) : "" },
-      { id: "stake_unsure", head: "Rs above should-cost + freight, quotes above the range (unsure, apart)", num: true, value: r => r.stake_unsure || null, cell: r => r.stake_unsure ? h("span", { class: "muted" }, n0(r.stake_unsure)) : "" },
-      { id: "step", head: "Step", cell: r => deskControls(r).step },
-      { id: "status", head: "Status", value: r => r.status === "Agreed" && r.agreed_price !== null ? `Agreed at Rs ${n2(r.agreed_price)}` : r.status, cell: r => deskControls(r).status },
-      { id: "remarks", head: "Remarks", cell: r => deskControls(r).remarks },
-      { id: "updated_at", head: "Last changed", value: r => String(r.updated_at || "") || null, cell: r => h("span", { class: "muted" }, when(r)) },
-      { id: "acts", head: "Actions", sort: false, export: false, cell: r => deskControls(r).acts }],
+      { id: "items_group", header: "Items group", pin: true, width: 170, cell: r => [h("b", {}, r.items_group), r.group_name ? h("div", { class: "muted desk-gname" }, r.group_name) : null] },
+      { id: "mill", header: "Mill", width: 150 },
+      { id: "codes", header: "Fabric codes", width: 280, tdClass: "wrap", value: r => r.codes_text, cell: r => { const n = deskNotes(r); return [r.codes_text, lad(r), n.length ? h("div", { class: "calc-why" }, n.join(". ")) : null]; } },
+      { id: "quote", header: "Quote Rs/m", num: true, width: 100, cell: r => deskFig(r.quote) },
+      { id: "should_delivered", header: "Should-cost + freight Rs/m", num: true, width: 130, cell: r => deskFig(r.should_delivered) },
+      { id: "gap", header: "Gap Rs/m", num: true, width: 100, cell: r => h("span", { class: deskAbove(r) ? "calc-up" : null }, deskFig(r.gap)) },
+      { id: "metres", header: "Metres", num: true, width: 100, value: r => r.metres || null, cell: r => r.metres ? n0(r.metres) : "" },
+      { id: "rs_above_range", header: "Rs above the top of the range (sure)", num: true, width: 150, value: r => r.rs_above_range || null, cell: r => r.rs_above_range ? n0(r.rs_above_range) : "" },
+      { id: "stake", header: "Rs above should-cost + freight, quotes above the range (sure)", num: true, width: 190, value: r => r.stake || null, cell: r => r.stake ? n0(r.stake) : "" },
+      { id: "stake_unsure", header: "Rs above should-cost + freight, quotes above the range (unsure, apart)", num: true, width: 200, value: r => r.stake_unsure || null, cell: r => r.stake_unsure ? h("span", { class: "muted" }, n0(r.stake_unsure)) : "" },
+      { id: "step", header: "Step", width: 180, cell: r => deskControls(r).step },
+      { id: "status", header: "Status", width: 200, value: r => r.status === "Agreed" && r.agreed_price !== null ? `Agreed at Rs ${n2(r.agreed_price)}` : r.status, cell: r => deskControls(r).status },
+      { id: "remarks", header: "Remarks", width: 190, keepEmpty: true, cell: r => deskControls(r).remarks },
+      { id: "updated_at", header: "Last changed", width: 160, tdClass: "wrap", value: r => String(r.updated_at || "") || null, cell: r => h("span", { class: "muted" }, when(r)) },
+      { id: "acts", header: "Actions", sort: false, export: false, width: 280, tdClass: "wrap", cell: r => deskControls(r).acts }],
     rowClass: r => r.status === "Agreed" ? "desk-agreed" : null,
     card: deskCard,
     empty: () => "No row matches: clear the search or a filter." });
@@ -108,9 +112,9 @@ function deskBody() {
     "The quote is delivered, before GST; it is set against should-cost + freight. Only an admin marks a row Agreed; it then moves to Purchases › Plan purchases.");
   const bar = typeof negoDeskHead === "function" ? negoDeskHead() : null;     // part F2.5
   const g = deskGrid();
-  // the desk's answer changed (a change saved, the ladders come): its rows read again, in place
+  // the desk's answer changed (a change saved, the ladders come): its rows read again in place (the rows drawn, the ticks and the scroll kept)
   if (DESK_GRID.data !== DESK.data || DESK_GRID.ladders !== (typeof NEGO === "object" ? NEGO.ladders : null)) {
-    DESK_GRID.data = DESK.data; DESK_GRID.ladders = typeof NEGO === "object" ? NEGO.ladders : null; g.reload();
+    DESK_GRID.data = DESK.data; DESK_GRID.ladders = typeof NEGO === "object" ? NEGO.ladders : null; g.refresh();
   }
   return h("div", {}, head, bar, g.node());
 }
@@ -158,3 +162,28 @@ function deskAgree(r, undo) {
       : [h("p", {}, `Its fabric codes (${r.codes_text}) move to Purchases › Plan purchases, one row per code and mill.`), h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Agreed price Rs/m (delivered, before GST; blank: the quote)"), price)],
     [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: go }, undo ? "Open again" : "Agree")]);
 }
+
+// part F2.5 (moved here on 7 Dec 2026, as it was, from web/pages/rightcost-nego.js)
+const NEGO = { ladders: null, requote: null, asked: false };
+
+// ---------------------------------------------------------------- the Negotiation desk: the ladders, links, the re-quote count
+async function negoDeskLoad() {
+  if (NEGO.asked) return;
+  NEGO.asked = true;
+  try { const [w, q] = await Promise.all([calcJSON("/api/walkaway"), calcJSON("/api/quotes/requote")]); NEGO.ladders = Object.fromEntries(w.rows.map(x => [x.key, x])); NEGO.requote = q; }
+  catch (e) { NEGO.ladders = {}; NEGO.requote = { count: null, error: e.message }; }
+  if (onRightCost() && state.tab === "desk") render();
+}
+function negoDeskHead() {
+  if (!NEGO.asked) negoDeskLoad();
+  const q = NEGO.requote;
+  return h("div", { class: "ng-deskbar noprint" }, h("a", { class: "btn line small", href: "#meeting" }, "Meeting sheets"), h("a", { class: "btn line small", href: "#club" }, "Club orders"),
+    q && q.count !== null && q.count !== undefined ? h("a", { class: "ng-requote" + (q.count ? " warn" : ""), href: "#meeting", title: q.line }, `${n0(q.count)} ${q.count === 1 ? "quote" : "quotes"} to re-quote`) : null);
+}
+function negoDeskLadders(r) {
+  if (!NEGO.ladders) return null;
+  const xs = (r.codes || []).map(c => NEGO.ladders[c.key]).filter(x => x && !x.none);
+  if (!xs.length) return null;
+  return h("div", { class: "ng-dl" }, xs.map(x => h("div", {}, h("b", {}, x.code), ` open ${n2(x.opening)} · aim ${n2(x.aim)} · walk-away ${n2(x.walk_away)}`)));
+}
+const negoMeetingLink = r => h("a", { class: "btn small", href: "#meeting/" + encodeURIComponent(r.mill_key) }, "Meeting sheet");

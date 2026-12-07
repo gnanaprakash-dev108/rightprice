@@ -72,7 +72,12 @@ function sortSheet() {
 // ================================================================== EVENTS (actions)
 function runSearch(mode) { state.search.mode = mode; store.set("searchMode", mode); const t = state.search.text.trim(); state.search.active = t ? { text: t, mode } : null; rerunWithSkeleton(); }
 function setView(v) { state.view = v; store.set(viewKey(), v); state.shown = CONFIG.pageSize; render(); }
-function applySaved(x) { state.saved = x.name; state.filters = JSON.parse(JSON.stringify(x.filters || {})); if (x.codes) state.filters._codes = x.codes; if (x.search) { state.search.active = x.search; state.search.text = x.search.text; } rerunWithSkeleton(); }
+// GP, 7 Dec 2026: a saved search's filter value no row has any more is dropped without a word (the rows loaded, whatever the
+// other filters). GP, 7 Dec 2026: only the reader's own saved searches (and the state kept from a visit); a built-in view
+// (CONFIG.modules.costs.savedSearches) is never pruned: one no row matches shows 0 records
+const prunedFilters = f => { if (!state.rows.length) return f; for (const [id, v] of Object.entries(f)) { if (id === "_codes" || !Array.isArray(v)) continue;
+  const now = v.filter(x => state.rows.some(r => String(val(r, id) ?? "") === x)); if (now.length) f[id] = now; else delete f[id]; } return f; };
+function applySaved(x) { state.saved = x.name; const f = JSON.parse(JSON.stringify(x.filters || {})); state.filters = CONFIG.modules.costs.savedSearches.includes(x) ? f : prunedFilters(f); if (x.codes) state.filters._codes = x.codes; if (x.search) { state.search.active = x.search; state.search.text = x.search.text; } rerunWithSkeleton(); }
 function deleteSaved() {
   const sel = h("select", {}, state.userSearches.map(s => h("option", {}, s.name)));
   const d = dialog("Delete a saved search", sel, [h("button", { type: "button", class: "btn", onclick: () => d.remove() }, "Cancel"), h("button", { type: "button", class: "btn fill", onclick: () => { state.userSearches = state.userSearches.filter(s => s.name !== sel.value); store.set("searches", state.userSearches); if (state.saved === sel.value) state.saved = "Default"; d.remove(); toast("Deleted"); render(); } }, "Delete")]);

@@ -1,5 +1,5 @@
-"""The Fab library on the one table (GP, 7 Dec 2026, "One table: Right cost's"; block FE-FabLibrary, web/library.js), called
-from check_browser.py's section "fablib" with one line. Purchases > Fabric > Fab library's codes on RP.table (web/pages/
+"""The Fab library on the one table (GP, 7 Dec 2026, "One table: Right cost's"; block FE-Purchases-FabLibrary,
+web/pages/purchases-fab-library.js), called from check_browser.py's section "fablib" with one line. Purchases > Fabric > Fab library's codes on RP.table (web/pages/
 rightcost-table.js), Right cost's own table, a page at a time from the server. On a computer (1366 px) and an iPhone 13:
 - the toolbar: Right cost's elements in Right cost's order (like search, exact search, the box, Search, "Showing X of Y
   records", cards, list, the saved views, the sort and its direction, the Filters funnel, ⋮); the header's tick box and the

@@ -229,6 +229,40 @@ def run(c, check, server):
           "list finds the codes holding any entry; Bought and Not bought both ticked keep every code; the download follows the exact search",
           sorted(r["code"] for r in lex["results"]) == sorted(lib_codes) and lex["total"] == 2 and set(lib_codes) <= {r["code"] for r in llist["results"]}
           and lboth == lib["total"] and [r[0] for r in lexd[1:]] == [lib_codes[0]], f"{[r['code'] for r in lex['results']]} {lboth}")
+    # the Fab groups (7 Dec 2026, on Right cost's table too): exact on the group codes typed (F1 as F0001, small letters too), a pasted
+    # list like any entry, both "bought in the last 12 months" ticked every group, the download following the exact search
+    gcodes = [g["code"] for g in groups[:2]]
+    gex = c.get("/api/groups", params={"q": gcodes[0].lower() + ", F" + gcodes[1][1:].lstrip("0") + ", F9999", "match": "exact", "limit": 500}).json() if len(gcodes) == 2 else {"groups": [], "total": 0}
+    gword = c.get("/api/groups", params={"q": q, "match": "exact", "limit": 500}).json()
+    glist = c.get("/api/groups", params={"q": ", ".join(gcodes), "limit": 500}).json()
+    gboth = c.get("/api/groups", params={"recent": "yes\nno", "limit": 1}).json()["total"]
+    gexd = _csv(c.get("/api/groups/download", params={"q": gcodes[0], "match": "exact", "cols": "code", "fmt": "csv"})) if gcodes else []
+    check(f"{k} F3-C the Fab groups: an exact search finds exactly the group codes typed (small letters, F1 as F0001), and none on a word of the "
+          "construction; a like search of a pasted list finds the groups holding any entry; both \"bought in the last 12 months\" ticked keep every "
+          "group; the download follows the exact search; a bad value refused (400)",
+          len(gcodes) == 2 and sorted(g["code"] for g in gex["groups"]) == sorted(gcodes) and gex["total"] == 2 and gword["total"] == 0
+          and set(gcodes) <= {g["code"] for g in glist["groups"]} and gboth == len(groups) and [r[0] for r in gexd[1:]] == [gcodes[0]]
+          and c.get("/api/groups", params={"recent": "yes\nmaybe"}).status_code == 400,
+          f"{gcodes} {[g['code'] for g in gex['groups']]} {gword['total']} {gboth}/{len(groups)} {gexd[:3]}")
+    # exact_missing (7 Dec 2026, the page's "No Results For"): the entries typed, as typed, that found no row after the list's
+    # own reading (F12 as F0012) and its filters; every list doing exact search sends it
+    short = "F12" if any(g["code"] == "F0012" for g in groups) else "F" + groups[0]["code"][1:].lstrip("0")
+    gm = c.get("/api/groups", params={"q": f"{short} F9999", "match": "exact", "limit": 5}).json()
+    # the "bought in the last 12 months" value that leaves out short's own group (a median: bought, so "no" leaves it out)
+    short_group = next(g for g in groups if g["code"] == ("F0012" if short == "F12" else groups[0]["code"]))
+    gm_none = c.get("/api/groups", params={"q": short, "match": "exact", "recent": "no" if short_group.get("median") is not None else "yes", "limit": 5}).json()
+    lm = c.get("/api/fab-library/search", params={"q": f"{lib_codes[0].lower()}, NOPE-F3C", "match": "exact", "limit": 5}).json()
+    pm = c.get("/api/purchases/lines", params={"q": f"{two[0].lower()}, NOPE-F3C", "match": "exact", "limit": 5}).json()
+    sm = c.get("/api/suppliers", params={"q": listed[0]["name"].upper(), "match": "exact", "limit": 5}).json()
+    smiss = c.get("/api/suppliers", params={"q": "No Such Mill F3C", "match": "exact", "limit": 5}).json()
+    check(f"{k} F3-C exact_missing: an exact search of {short!r} and F9999 says only F9999 found nothing (Fab groups; {short} read as its group); "
+          "the Fab library, Purchase lines and the Supplier list say the same of an entry no row has; a like search sends none",
+          gm.get("exact_missing") == ["F9999"] and lm.get("exact_missing") == ["NOPE-F3C"] and pm.get("exact_missing") == ["NOPE-F3C"]
+          and sm.get("exact_missing") == [] and smiss.get("exact_missing") == ["No Such Mill F3C"]
+          and "exact_missing" not in c.get("/api/groups", params={"q": short, "limit": 1}).json()
+          and gm_none["total"] == 0 and gm_none.get("exact_missing") == [short],
+          f"{short} {gm.get('exact_missing')} {lm.get('exact_missing')} {pm.get('exact_missing')} {sm.get('exact_missing')} {smiss.get('exact_missing')} "
+          f"{gm_none.get('exact_missing')} {gm_none.get('total')}")
     sname = listed[0]["name"]
     sex = c.get("/api/suppliers", params={"q": sname.upper(), "match": "exact", "limit": 500}).json()
     spart = c.get("/api/suppliers", params={"q": sname[:-1], "match": "exact", "limit": 500}).json()
