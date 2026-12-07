@@ -77,7 +77,7 @@
     ],
     source: RP.grid.server("/api/fab-library/search", { rows: "results" }),
     download: p => "/api/fab-library/download?" + p,
-    exportShown: { url: "/api/lists/fab-library/download" },
+    exportShown: { url: "/api/lists/fab-library/download", method: "POST" },
     search: { placeholder: "A code, or words of its construction (twill 40s, 136 x 90)", label: "Search the Fab library",
       like: "Search: the code or its construction contains the words", exact: "Exact search: the fabric code is one of those typed", exactWord: "Exact code" },
     sort: { field: "bought", dir: "desc" },
