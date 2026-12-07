@@ -1,5 +1,5 @@
 """Part F0's browser checks (3 Dec 2026), called from check_browser.py's section "admin" with one line: the admin's pages
-under Settings and account (web/pages/admin.js). `cb` is check_browser itself (its App, the desktop size, the start-up
+under Settings and account (web/pages/admin-*.js). `cb` is check_browser itself (its App, the desktop size, the start-up
 script, the console messages ignored, the "page ready" test), so this file needs nothing else from it."""
 import time
 import urllib.error

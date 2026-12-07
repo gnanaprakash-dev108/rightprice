@@ -1,5 +1,5 @@
-"""The Fab groups on the one table (GP, 7 Dec 2026, "One table: Right cost's", part F3-C; block FE-Purchases, web/purchases.js),
-called from check_browser.py's section "fabgroups" with one line. Purchases > Fabric > Fab groups' list on RP.table (web/pages/
+"""The Fab groups on the one table (GP, 7 Dec 2026, "One table: Right cost's", part F3-C; block FE-Purchases-FabGroups,
+web/pages/purchases-fab-groups.js), called from check_browser.py's section "fabgroups" with one line. Purchases > Fabric > Fab groups' list on RP.table (web/pages/
 rightcost-table.js), Right cost's own table, a page at a time from the server (GET /api/groups), as the Fab library, Purchase
 lines and the Supplier list. On a computer (1366 px) and an iPhone 13:
 - the page's own parts as they were (the title, the intro, How this is worked out, the admin merge box) and the old table

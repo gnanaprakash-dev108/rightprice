@@ -20,7 +20,7 @@
 .stile .sb, .pg .stat .val { overflow-wrap: normal; }
 .figshort { cursor: pointer; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 
-/* ---------- a chart's points that sit on one another: how many (web/purchases.js) */
+/* ---------- a chart's points that sit on one another: how many (web/pages/purchases-shared.js) */
 .pchart .pcount { fill: var(--text); font-size: 12px; font-weight: 800; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; pointer-events: none; }
 .tip.tapped { white-space: normal; max-width: min(320px, calc(100vw - 16px)); line-height: 1.45; }
 
@@ -29,7 +29,7 @@
 .pdialog .phead { position: sticky; top: 0; z-index: 6; background: var(--panel); margin: 0 -22px; padding: 16px 22px 10px; }
 .pdialog .gridscroll.sup { max-width: 100%; }
 
-/* ---------- the About and Filters folds (web/pages/common.js, web/purchases.js): shown only on a phone */
+/* ---------- the About and Filters folds (web/pages/common.js, web/pages/purchases-shared.js): shown only on a phone */
 .about-btn, .fold-btn { display: none; }
 
 /* ---------- "How this is worked out" (package D): a page's or a panel's method, folded under its one-line lead, on

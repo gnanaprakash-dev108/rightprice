@@ -1,5 +1,5 @@
 """Purchase lines on the one table, Right cost's (part F3-C, GP's decision of 7 Dec 2026, "One table: Right cost's"), called
-from check_browser.py's section "plines" with one line. The page (web/purchases.js) is RP.table (web/pages/rightcost-table.js)
+from check_browser.py's section "plines" with one line. The page (web/pages/purchases-lines.js) is RP.table (web/pages/rightcost-table.js)
 in its server-paged list mode. On a computer: the toolbar's elements in Right cost's own order; the Columns panel (a column
 ticked off, one dragged, both kept over a reload; Reset to default, kept too); a like and an exact search; the saved views
 (Default, Lines that count, All lines; the lines that count the same number as Purchase files' "Purchase lines that count";

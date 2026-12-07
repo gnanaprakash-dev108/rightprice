@@ -19,8 +19,8 @@ def _shown(request):
 
 
 def install(app):
-    """What Right cost's pages read (web/pages/rightcost-nego.js: the desk, fabric and supplier pages, and its own pages
-    #meeting and #club, which load the drop-down lists first as every page does), so the check that access.PAGE_USES is
+    """What Right cost's pages read (the desk, fabric and supplier pages, and the pages #meeting and #club: web/pages/rightcost-desk.js,
+    rightcost-item.js, rightcost-shared.js, rightcost-meeting.js and rightcost-club.js, which load the drop-down lists first as every page does), so the check that access.PAGE_USES is
     what each page's code calls holds. The agreed prices' POST is a change (do:record_steps), not a read: not listed."""
     from rules import access
     uses = access.PAGE_USES.setdefault("page:rightcost", [])

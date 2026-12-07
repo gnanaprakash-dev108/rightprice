@@ -216,7 +216,7 @@ const fill = (el, ...kids) => { el.replaceChildren(...kids.flat(Infinity).filter
 const keyOf = r => `${r.source}|${r.id || r.code}`;
 /* Purchases' tabs (part F1, GP 1 Dec 2026): Order (purchase lines and files) · Fabric (Fab library, Fab groups) · Supplier (the
    supplier list and a supplier's page, moved from Right cost), each tab with its pages under it. Drawn under the crumb of
-   every page of Purchases (web/purchases.js, web/library.js, web/pages/rightcost-suppliers.js); a tab this role may not
+   every page of Purchases (web/pages/purchases-*.js, suppliers.js, supplier-page.js); a tab this role may not
    open is not offered. */
 const PURCH_TABS = [
   { id: "order", label: "Order", pages: [["purchase-lines", "Purchase lines", "page:purchase_lines"], ["purchase-files", "Purchase files", "page:purchase_files"]] },

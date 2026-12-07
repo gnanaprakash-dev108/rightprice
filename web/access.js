@@ -13,13 +13,13 @@ const canAny = (...perms) => perms.some(can);
 // which permission each page of the shell, and each costing screen of the "New cost" popup, needs
 const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
   settings: "page:prices", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices", blendyarns: "page:prices",
-  group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/purchases.js
-  "fab-library": "page:fab_library",                                                           // the Fab library: web/library.js
-  "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/purchases.js); Prices > Exchange rates (web/pages/fx.js)
+  group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
+  "fab-library": "page:fab_library",                                                           // the Fab library: web/pages/purchases-fab-library.js
+  "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
   "cost-checks": "do:edit_rates",
-  uploads: "page:list", plan: "page:plan_purchases", meeting: "page:rightcost", club: "page:rightcost",   // part F2.5: web/pages/rightcost-nego.js                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
-  audit: "page:users", errors: "page:users", switches: "page:users", health: "page:users" };   // part F0: web/pages/admin.js                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  uploads: "page:list", plan: "page:plan_purchases", meeting: "page:rightcost", club: "page:rightcost",   // part F2.5: web/pages/rightcost-meeting.js, rightcost-club.js                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  audit: "page:users", errors: "page:users", switches: "page:users", health: "page:users" };   // part F0: web/pages/admin-*.js                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" };
 const ACTION_NEEDS = { "Upload quotes": "do:upload", "Uploads": "page:list" };        // part F2: Right cost's ⋮ actions
@@ -95,7 +95,7 @@ function profileExtras() {
   const me = RPA.me; if (!me) return [];
   return [me.permissions_on && me.role ? h("div", { class: "note" }, "Role: " + me.role + (me.from_setting ? " (from the app setting)" : "")) : null,
     can("page:users") ? h("button", { type: "button", class: "lnk", onclick: () => go("#users") }, "Users and roles") : null,
-    // part F0 (web/pages/admin.js): the change record, the error log, the feature switches, the database's health
+    // part F0 (web/pages/admin-*.js): the change record, the error log, the feature switches, the database's health
     ...(can("page:users") ? [["Change record", "#audit"], ["Error log", "#errors"], ["Feature switches", "#switches"], ["Database health", "#health"]]
       .map(([t, a]) => h("button", { type: "button", class: "lnk", onclick: () => go(a) }, t)) : []),
     // admins: "Show block names" (web/pages/blocks.js, docs/BLOCKS.md)

@@ -28,6 +28,11 @@ standing instructions), then this file, then
 - Sign-in: setup A, guest invites (GP, 7 Dec 2026).
 - GP is adding a "Protect main" ruleset (pull request + green `checks`, no force push or deletion, admin bypass). A
   history rewrite needs it paused first.
+- **One block per page (GP, 7 Dec 2026):** the front end is one block per page, each page's code in its own file (moved
+  as is); what several pages of an area share is its `FE-<Area>-Shared` block. [PAGES.md](PAGES.md) is GP's copy-ready
+  list of the pages and their block names. **Every new page gets its own block and its own file from the start**, a line
+  in PAGES.md, a row in BLOCKS.md's "Pages and their blocks" and in `web/pages/blocks.js` (`tools/blocks_check.py` fails
+  when two pages share a block or a page names no block).
 
 ## Next work
 

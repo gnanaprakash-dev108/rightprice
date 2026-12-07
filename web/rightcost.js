@@ -137,7 +137,7 @@ function openFly(name, anchor, hover, keep) {
       h("div", { class: "g" }, "Settings"),
       h("div", { class: "themerow" }, h("span", { class: "themelbl", id: "themelbl" }, "Colours"), themePicker(() => openFly("profile", null, false, true))),
       can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
-      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines", "page:rightcost") ? h("div", { class: "g" }, "Purchases") : null,      // stage 2: web/purchases.js (also the rail's Purchases)
+      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines", "page:rightcost") ? h("div", { class: "g" }, "Purchases") : null,      // stage 2: web/pages/purchases-*.js (also the rail's Purchases)
       // in the order of the rail's Purchases menu: Order, Fabric, Supplier (part F1, 1 Dec 2026)
       can("page:purchase_lines") ? link("Purchase lines", "#purchase-lines") : null,         // every purchase line (GP, 28 Nov 2026)
       can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
@@ -182,7 +182,7 @@ function route() {
   else state.detail = null;
   if (id === "rightcost" && CLS_OF[rest[0]]) { state.cls = CLS_OF[rest[0]]; store.set("cls", state.cls); }       // #rightcost/fabric-list, #rightcost/all
   state.users = id === "users";            // Users and roles (web/access.js)
-  state.page = typeof RP_PAGES !== "undefined" && RP_PAGES[id] ? { id, arg: rest.join("/") } : null;      // stage 2: web/purchases.js; the Fab library: web/library.js
+  state.page = typeof RP_PAGES !== "undefined" && RP_PAGES[id] ? { id, arg: rest.join("/") } : null;      // stage 2: web/pages/purchases-*.js, the Fab library among them
   if (CONFIG.frames[id]) state.frame = hsh;
   else if (id !== "rightcost" && id !== "item" && !state.supplier && !state.users && !state.page) { state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard"); }
   $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");

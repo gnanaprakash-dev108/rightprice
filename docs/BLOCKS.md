@@ -23,7 +23,10 @@ Name the block, then say what you want, in your own words:
 The change is then made in that block's files and checked with that block's checks (each block lists them). If it
 needs another block too (a new figure on a page usually needs the BE block that works it out), the build says so first.
 Not sure which block? Name the page (Dashboard, a fabric's page, Yarn prices ...): the table "Pages and their blocks"
-says which block draws it. **To see the names on the screens:** the user icon (bottom of the side panel) >
+says which block draws it. Since 7 Dec 2026 every page is a block of its own; GP's copy-ready list of the pages, each with
+its block and the logic (BE-) blocks it uses, is [PAGES.md](PAGES.md). A page's block changes that page only; a BE- block
+changes every page that uses it (listed first, before the build); a shared block (FE-<Area>-Shared, FE-Kit, FE-Shell)
+changes several pages at once. **To see the names on the screens:** the user icon (bottom of the side panel) >
 **Show block names** (admins only; off at first; kept in that browser only). A small label then shows at the top right of
 every page and on the big panels over it (the New cost popup, the price popup, the quick view, the Filters drawer).
 The side panel and its menus are **FE-Shell**.
@@ -66,10 +69,22 @@ each block's Check tags line.
 
 ## Contents
 
-- Front end: [FE-Shell](#fe-shell), [FE-Kit](#fe-kit), [FE-Dashboard](#fe-dashboard), [FE-RightCost-List](#fe-rightcost-list),
-  [FE-Suppliers](#fe-suppliers), [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-Calculator](#fe-calculator), [FE-NegoDesk](#fe-negodesk),
-  [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Prices](#fe-prices), [FE-Forecast](#fe-forecast),
-  [FE-Purchases](#fe-purchases), [FE-FabLibrary](#fe-fablibrary), [FE-Users](#fe-users), [FE-Admin](#fe-admin)
+- Front end (one block per page since 7 Dec 2026; GP's list: [PAGES.md](PAGES.md)): [FE-Shell](#fe-shell), [FE-Kit](#fe-kit),
+  [FE-Home](#fe-home), [FE-RightCost-List](#fe-rightcost-list), [FE-Suppliers](#fe-suppliers), [FE-Supplier-Page](#fe-supplier-page),
+  [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-RightCost-Shared](#fe-rightcost-shared),
+  [FE-RightCost-Mills](#fe-rightcost-mills), [FE-RightCost-WhatIf](#fe-rightcost-whatif), [FE-RightCost-Uploads](#fe-rightcost-uploads),
+  [FE-NegoDesk](#fe-negodesk), [FE-Meeting](#fe-meeting), [FE-Club](#fe-club), [FE-Purchases-Plan](#fe-purchases-plan),
+  [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Prices-Shared](#fe-prices-shared), [FE-Prices-Yarn](#fe-prices-yarn),
+  [FE-Prices-Cotton](#fe-prices-cotton), [FE-Prices-FX](#fe-prices-fx), [FE-Prices-Freight](#fe-prices-freight),
+  [FE-Prices-BlendYarns](#fe-prices-blendyarns), [FE-Prices-Intake](#fe-prices-intake), [FE-Prices-RateTables](#fe-prices-ratetables),
+  [FE-Prices-RateCard](#fe-prices-ratecard), [FE-Prices-CostSheets](#fe-prices-costsheets), [FE-Prices-Settings](#fe-prices-settings),
+  [FE-Prices-CostChecks](#fe-prices-costchecks), [FE-Forecast](#fe-forecast), [FE-Budget](#fe-budget),
+  [FE-Purchases-Shared](#fe-purchases-shared), [FE-Purchases-PricePopup](#fe-purchases-pricepopup),
+  [FE-Purchases-FabGroup](#fe-purchases-fabgroup), [FE-Purchases-FabGroups](#fe-purchases-fabgroups),
+  [FE-Purchases-Files](#fe-purchases-files), [FE-Purchases-Lines](#fe-purchases-lines),
+  [FE-Purchases-SamplesBulk](#fe-purchases-samplesbulk), [FE-Purchases-FabLibrary](#fe-purchases-fablibrary), [FE-Users](#fe-users),
+  [FE-Admin-Shared](#fe-admin-shared), [FE-Admin-ChangeRecord](#fe-admin-changerecord), [FE-Admin-ErrorLog](#fe-admin-errorlog),
+  [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
@@ -122,7 +137,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-calc, 2-fabric, 2-classic, phones, package_d, package_e, 3, p2, p1, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups
 
 ### FE-Kit
 
@@ -146,7 +161,7 @@ and error state, the grey outline while a page comes, the date box, the requests
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: 1, phones, package_d, package_e, p2, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups
 
 ### FE-Home
 
@@ -168,7 +183,7 @@ on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard unti
 
 **Checks:** check_browser 1 ("Dashboard opens"), 2 ("Dashboard: a mill's name opens its supplier page"), package_d, package_e; check_server brain ("Part F1, the brain: the fit by fabric type").
 
-**Check tags:** check_server: rightcost, alerts, brain, home_money, p1, access; check_browser: 1, 2-supplier, 2-pilot, package_d, home_money, p2
+**Check tags:** check_server: rightcost, alerts, package_d, brain, home_money, p1, access; check_browser: 1, 2-supplier, 2-pilot, phones, package_d, package_e, home_money, p2
 
 ### FE-RightCost-List
 
@@ -183,11 +198,11 @@ sorted, as a table, cards or compact rows, ticked, downloaded; status and remark
 
 **Tables:** none.
 
-**Depends on:** FE-Shell (CONFIG's columns, state), FE-Kit (the shared table, `web/pages/rightcost-table.js`), FE-RightCost-Shared (the page's head and tabs, the tiles), FE-Fabric-Page (opens a row), FE-Purchases (the Fab group cell and the price popup), BE-RightCost.
+**Depends on:** FE-Shell (CONFIG's columns, state), FE-Kit (the shared table, `web/pages/rightcost-table.js`), FE-RightCost-Shared (the page's head and tabs, the tiles), FE-Fabric-Page (opens a row), FE-Purchases-PricePopup (the Fab group cell and the price popup), BE-RightCost.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups
 
 ### FE-Suppliers
 
@@ -205,7 +220,7 @@ a mill, the server's figures). A supplier's page is FE-Supplier-Page (the block 
 
 **Checks:** check_browser 1b ("Right cost's Suppliers tab"), package_d, suppliers ("Suppliers F3-C": the list on Right cost's table); check_server suite ("Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, p2, f3, suppliers
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, package_d, brain, p2, f3, access; check_browser: 1b, 1c, 2-packageb, phones, package_d, p2, suppliers
 
 ### FE-Supplier-Page
 
@@ -223,7 +238,7 @@ the supplier, questions for the next meeting). Split from FE-Suppliers (the bloc
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:").
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 2-supplier, 2-packageb, package_d, f25, p2, f3
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, package_d, brain, meeting, p2, access; check_browser: 1c, 2-supplier, package_d, f25, suppliers
 
 ### FE-Fabric-Page
 
@@ -238,11 +253,11 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 **Tables:** none.
 
-**Depends on:** FE-Shell, FE-Kit, FE-RightCost-Shared (`calcJSON`, `calcShown`, `calcSign`, `negoWhenShown`, `negoRival`), FE-Purchases (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases, BE-NegoDesk, BE-Calculator.
+**Depends on:** FE-Shell, FE-Kit, FE-RightCost-Shared (`calcJSON`, `calcShown`, `calcSign`, `negoWhenShown`, `negoRival`), FE-Purchases-PricePopup (the price popup), BE-Engine, BE-RightCost, BE-Suppliers (drafts), BE-Purchases, BE-NegoDesk, BE-Calculator.
 
 **Checks:** check_browser 1 ("A fabric's page opens"), 2 ("a Right cost row opened in Create cost, from the fabric's page"), 2-calc ("the mill's own cost break-up"), f25 ("F2.5 ...": the ladder and the quote history), package_b ("A purchase order whose PLM pattern says print ... its page says why"), package_d ("A fabric's page: Paid and Should-cost come first"); check_server suite ("Tracker:", "Draft:"), calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, walkaway, quote_history, calculator, p2, p1, f3b, access; check_browser: 1, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, f25, p2, p1, f3b
+**Check tags:** check_server: rightcost, tracker, drafts, package_b_before, package_d, calculator, walkaway, quote_history, p2, p1, f3b, access; check_browser: 1, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, package_d, package_e, home_money, f25, p2, p1, f3b
 
 ### FE-CreateCost
 
@@ -288,7 +303,7 @@ look and the negotiation parts' look (both CSS files, which mix the pages' rules
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Right cost: the price basis"), f25; check_server calculator_checks (`checks/calculator_checks.py`), negotiate_checks.
 
-**Check tags:** check_server: list, rightcost, alerts, calculator, walkaway, meeting, club, quote_history, package_b_before, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, package_e, f25, p2, p1, f3, f3b, suppliers, localtable
+**Check tags:** check_server: list, rightcost, tracker, drafts, alerts, package_b_before, package_d, calculator, walkaway, meeting, quote_history, club, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, phones, package_d, package_e, home_money, f25, p2, p1, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
 
 ### FE-RightCost-Mills
 
@@ -308,7 +323,7 @@ F3-B).
 
 **Checks:** check_browser 2-calc (`checks/calculator_browser.py`: "Mills"), f3b; check_server calculator_checks.
 
-**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, p1, f3b, access; check_browser: 1, 2-calc, p1, f3b
+**Check tags:** check_server: rightcost, package_d, calculator, p1, f3b, access; check_browser: 2-calc, f3b
 
 ### FE-RightCost-WhatIf
 
@@ -327,7 +342,7 @@ reference indexes and readings.
 
 **Checks:** check_browser 2-calc (`checks/calculator_browser.py`: "What-if"); check_server calculator_checks.
 
-**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, p1, f3b, access; check_browser: 1, 2-calc, p1, f3b
+**Check tags:** check_server: rightcost, package_d, calculator, access; check_browser: 2-calc
 
 ### FE-RightCost-Uploads
 
@@ -346,7 +361,7 @@ Right cost's table (GP, 7 Dec 2026).
 
 **Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Uploads on"), f3b, localtable; check_server calculator_checks.
 
-**Check tags:** check_server: list, rightcost, alerts, calculator, quote_history, p1, f3b, access; check_browser: 1, 2-calc, p1, f3b, localtable
+**Check tags:** check_server: list, rightcost, alerts, calculator, f3b, access; check_browser: 1, 2-calc, f3b
 
 ### FE-NegoDesk
 
@@ -365,7 +380,7 @@ club orders, each row's ladders and the count of quotes to re-quote (part F2.5).
 
 **Checks:** check_browser 2-calc ("Negotiation desk"), f25 ("F2.5 ..."); check_server calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, quote_history, p1, f3b, access; check_browser: 2-calc, f25, p1, f3b
 
 ### FE-Meeting
 
@@ -384,7 +399,7 @@ the agreed prices typed back after the meeting.
 
 **Checks:** check_browser f25 ("F2.5 ...": the meeting sheet); check_server negotiate_checks.
 
-**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
+**Check tags:** check_server: rightcost, walkaway, meeting, quote_history, p1, f3b, access; check_browser: f25, p1, f3b
 
 ### FE-Club
 
@@ -402,7 +417,7 @@ from one mill whose metres together reach a better band, with the saving the too
 
 **Checks:** check_browser f25 ("F2.5 ...": club orders); check_server negotiate_checks.
 
-**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
+**Check tags:** check_server: rightcost, club, p1, access; check_browser: f25, p1
 
 ### FE-Purchases-Plan
 
@@ -420,7 +435,7 @@ one row per fabric code and mill, with the agreed price, the metres, who agreed 
 
 **Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Plan purchases on"); check_server calculator_checks.
 
-**Check tags:** check_server: rightcost, calculator, walkaway, meeting, club, p1, f3b, access; check_browser: 1, 2-calc, f25, p1, f3b
+**Check tags:** check_server: rightcost, calculator, access; check_browser: 1, 2-calc
 
 ### FE-Compare
 
@@ -456,7 +471,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("New cost > Negotiation pack opens"), 2 ("Negotiation pack:"); check_server suite ("Pack:").
 
-**Check tags:** check_server: list, rightcost, access; check_browser: 1, 2-calc
+**Check tags:** check_server: list, rightcost, package_d, access; check_browser: 1, 2-calc
 
 ### FE-Prices-Shared
 
@@ -475,7 +490,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 2 ("Yarn prices:", "The dated rate moves the purchase orders"), 2-forecast, 2-packageb (Budget); check_server dated_checks.
 
-**Check tags:** check_server: rates, rightcost, intake, dated, forecast, f3b, access; check_browser: 1, 2-prices, 2-packageb, 2-forecast, f3b
+**Check tags:** check_server: rates, rightcost, intake, package_b_before, dated, forecast, f3b, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, 2-forecast, phones, package_d, package_e, f3b
 
 ### FE-Prices-Yarn
 
@@ -492,7 +507,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"); check_server suite ("Yarn rate edit").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rates, rightcost, dated, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e
 
 ### FE-Prices-Cotton
 
@@ -509,7 +524,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Cotton prices opens"), 2 ("Cotton prices:"); check_server suite ("Cotton price added").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rates, rightcost, access; check_browser: 1, 2-prices, package_d
 
 ### FE-Prices-FX
 
@@ -526,7 +541,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Exchange rates opens").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rightcost, access; check_browser: 1, package_d
 
 ### FE-Prices-Freight
 
@@ -543,7 +558,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Freight rates opens").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rightcost, package_d, p2, access; check_browser: package_d
 
 ### FE-Prices-BlendYarns
 
@@ -560,7 +575,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Blend yarns opens"); check_server blends.
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rightcost, blends, access
 
 ### FE-Prices-Intake
 
@@ -577,7 +592,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Bring in prices opens"), 2 ("Bring in prices:"); check_server suite ("Bring in prices:").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rightcost, intake, dated, access; check_browser: 1, 2-prices, package_d
 
 ### FE-Prices-RateTables
 
@@ -594,7 +609,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Rate tables opens"), 2 ("Rate tables:").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, package_d, package_e, p2
 
 ### FE-Prices-RateCard
 
@@ -611,7 +626,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Mill rate card opens").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-prices, package_d
 
 ### FE-Prices-CostSheets
 
@@ -628,7 +643,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Mill cost sheets opens"), 2 ("Mill cost sheets:"), p2; check_server suite ("Cost sheet:").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rightcost, costsheets, p2, access; check_browser: 1, 2-prices, package_d
 
 ### FE-Prices-Settings
 
@@ -645,7 +660,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Calculation settings opens").
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-packageb, package_d, p2
 
 ### FE-Prices-CostChecks
 
@@ -662,7 +677,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser package_d (Create cost checks); check_server package_d_checks.
 
-**Check tags:** check_server: rates, rightcost, costsheets, intake, dated, package_d, blends, p2, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, package_d, p2
+**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d
 
 ### FE-Forecast
 
@@ -680,7 +695,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Yarn forecast opens"), 2 ("Yarn forecast:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast ... before any training").
 
-**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, f3b
+**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d, f3b
 
 ### FE-Budget
 
@@ -698,7 +713,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Budget opens"), 2 ("Budget:"); check_server package_b_checks ("... Budget before any training").
 
-**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, f3b
+**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d
 
 ### FE-Purchases-Shared
 
@@ -716,7 +731,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_server stage2_checks (the Fab groups search, its CSS kept on `.rp-purch`, every Purchases file parses and loads before the shell's own); check_browser 1, 2 ("Stage 2:").
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, 2-groups, 2-files, phones, package_d, f25, p2, f3, f3b, plines, fabgroups, suppliers
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, library, every_line, every_line_extra, upgrade, package_d, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, 2-groups, 2-library, 2-files, phones, package_d, f25, p2, f3, f3b, fablib, suppliers, plines, fabgroups
 
 ### FE-Purchases-PricePopup
 
@@ -733,7 +748,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: the price popup opens"), 2 ("The usual range over time:"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, phones, package_d, f3, f3b
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, access; check_browser: 1, 2-groups, phones
 
 ### FE-Purchases-FabGroup
 
@@ -750,7 +765,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: a Fab group opens"), 2 ("Stage 2:"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, phones, package_d, f3, f3b
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, access; check_browser: 1, 1c, 2-packageb, 2-groups, 2-library, 2-files, package_d, fabgroups
 
 ### FE-Purchases-FabGroups
 
@@ -767,7 +782,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: {title} opens"), fabgroups ("Fab groups (", part F3-C: checks/fabgroups_browser.py); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, phones, package_d, f3, f3b, fabgroups
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, f3, access; check_browser: 1, 2-files, phones, package_d, f3, fabgroups
 
 ### FE-Purchases-Files
 
@@ -784,7 +799,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: {title} opens"), 2 ("Purchase files:"); check_server stage2_checks (the file box and TOO BIG run under node).
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-files, phones, package_d, f3, f3b
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, access; check_browser: 1, 2-groups, 2-files, phones, package_d, plines
 
 ### FE-Purchases-Lines
 
@@ -801,7 +816,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: {title} opens"), 2 ("Every purchase-order line stored"), plines ("Purchase lines", part F3-C: checks/plines_browser.py); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, phones, package_d, f3, f3b, plines
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, f3, access; check_browser: 1, phones, package_d, f3b, plines
 
 ### FE-Purchases-SamplesBulk
 
@@ -818,7 +833,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: {title} opens"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, phones, package_d, f3, f3b
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, access; check_browser: 1c
 
 ### FE-Purchases-FabLibrary
 
@@ -835,7 +850,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"), fablib ("Fab library (", checks/fablib_browser.py: the one table); check_server library_checks.
 
-**Check tags:** check_server: rightcost, library, brain, f3, access; check_browser: 1, 2-library, f3, fablib
+**Check tags:** check_server: rightcost, library, package_d, brain, f3, access; check_browser: 1, 2-library, phones, package_d, f3, fablib
 
 ### FE-Users
 
@@ -853,7 +868,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 3 ("Roles:", "Someone not let in", "The profile's notes"); check_server access part (access_checks).
 
-**Check tags:** check_server: rightcost, access; check_browser: 1, 3, admin, p2
+**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d, 3
 
 ### FE-Admin-Shared
 
@@ -870,7 +885,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser admin ("F0 pages:"); check_server foundation ("F0:").
 
-**Check tags:** check_server: foundation; check_browser: admin
+**Check tags:** check_server: rightcost, foundation; check_browser: admin
 
 ### FE-Admin-ChangeRecord
 
@@ -887,7 +902,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
 
-**Check tags:** check_server: foundation; check_browser: admin
+**Check tags:** check_server: rightcost, foundation; check_browser: admin
 
 ### FE-Admin-ErrorLog
 
@@ -904,7 +919,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
 
-**Check tags:** check_server: foundation; check_browser: admin
+**Check tags:** check_server: rightcost, foundation; check_browser: admin
 
 ### FE-Admin-Switches
 
@@ -921,7 +936,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
 
-**Check tags:** check_server: foundation; check_browser: admin
+**Check tags:** check_server: rightcost, foundation; check_browser: admin
 
 ### FE-Admin-Health
 
@@ -938,7 +953,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser admin ("F0 pages:"), blocks (the labels), smoke (each page opened); check_server foundation ("F0:").
 
-**Check tags:** check_server: foundation; check_browser: admin
+**Check tags:** check_server: rightcost, foundation; check_browser: admin
 
 ---
 
@@ -1611,6 +1626,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `docs/BLOCKS.md`
 - `docs/HISTORY.md` (the history that belongs to no one block, and the record of the handovers)
 - `docs/HANDOVER.md` (the handover for the next build session: state, next work, how the tracks work, gotchas)
+- `docs/PAGES.md` (GP's copy-ready list of the pages: each page's block, name, address and the logic blocks it uses)
 - `docs/blocks/` (one note per block: what changed and why, newest first)
 - `docs/HELD_BACK_SPLITS.md`
 - `docs/INPUT_FILES.md`
@@ -1643,48 +1659,52 @@ holds the same list).
 
 | Address | Page | Block |
 |---|---|---|
-| `#dashboard` | Dashboard | FE-Dashboard |
+| `#dashboard` | Home (the Dashboard) | FE-Home |
 | `#rightcost` | Right cost (Items) | FE-RightCost-List |
 | `#rightcost`, its Negotiation desk tab | Right cost > Negotiation desk | FE-NegoDesk |
-| `#rightcost`, its Mills and What-if tabs | Right cost > Mills, What-if | FE-Calculator |
-| `#uploads` | Right cost's uploads | FE-Calculator |
-| `#plan` | Purchases > Plan purchases | FE-NegoDesk |
-| `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-NegoDesk |
-| `#club`, `#club/<an Items group>` | Club orders | FE-NegoDesk |
-| `#suppliers` | Purchases > Supplier: the supplier list | FE-Suppliers |
+| `#rightcost`, its Mills tab | Right cost > Mills | FE-RightCost-Mills |
+| `#rightcost`, its What-if tab | Right cost > What-if | FE-RightCost-WhatIf |
+| `#uploads` | Right cost > Uploads | FE-RightCost-Uploads |
+| `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-Meeting |
+| `#club`, `#club/<an Items group>` | Club orders | FE-Club |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
-| `#supplier/<a mill>` | a supplier's page | FE-Suppliers |
-| `#yarn` | Yarn prices | FE-Prices |
-| `#cotton` | Cotton prices | FE-Prices |
-| `#fx` | Exchange rates | FE-Prices |
-| `#freight` | Freight rates | FE-Prices |
-| `#blendyarns` | Blend yarns | FE-Prices |
-| `#intake` | Bring in prices | FE-Prices |
-| `#rates` | Rate tables | FE-Prices |
-| `#ratecard` | Mill rate card | FE-Prices |
-| `#costsheets` | Mill cost sheets | FE-Prices |
-| `#settings` | Calculation settings | FE-Prices |
-| `#cost-checks` | Create cost checks | FE-Prices |
-| `#forecast` | Yarn forecast | FE-Forecast |
-| `#budget` | Budget | FE-Forecast |
-| `#purchase-files` | Purchase files | FE-Purchases |
-| `#purchase-lines` | Purchase lines | FE-Purchases |
-| `#groups` | Fab groups | FE-Purchases |
-| `#samples` | Samples vs bulk | FE-Purchases |
-| `#group/<a Fab group>` | a Fab group's page | FE-Purchases |
-| `#fab-library` | Fab library | FE-FabLibrary |
-| `#users` | Users and roles | FE-Users |
-| `#audit` | Settings and account > Change record | FE-Admin |
-| `#errors` | Settings and account > Error log | FE-Admin |
-| `#switches` | Settings and account > Feature switches | FE-Admin |
-| `#health` | Settings and account > Database health | FE-Admin |
+| `#yarn` | Prices > Yarn prices | FE-Prices-Yarn |
+| `#cotton` | Prices > Cotton prices | FE-Prices-Cotton |
+| `#fx` | Prices > Exchange rates | FE-Prices-FX |
+| `#intake` | Prices > Bring in prices | FE-Prices-Intake |
+| `#forecast`, `#forecast/<sources, mills, report or settings>` | Prices > Yarn forecast | FE-Forecast |
+| `#budget` | Prices > Budget | FE-Budget |
+| `#rates` | Prices > Rate tables | FE-Prices-RateTables |
+| `#ratecard` | Prices > Mill rate card | FE-Prices-RateCard |
+| `#costsheets` | Prices > Mill cost sheets | FE-Prices-CostSheets |
+| `#freight` | Prices > Freight rates | FE-Prices-Freight |
+| `#blendyarns` | Prices > Blend yarns | FE-Prices-BlendYarns |
+| `#settings` | Prices > Calculation settings | FE-Prices-Settings |
+| `#cost-checks` | Prices > Calculation settings > Create cost checks | FE-Prices-CostChecks |
+| `#purchase-lines` | Purchases > Purchase lines | FE-Purchases-Lines |
+| `#purchase-files` | Purchases > Purchase files | FE-Purchases-Files |
+| `#fab-library`, `#fab-library/<a code>` | Purchases > Fab library | FE-Purchases-FabLibrary |
+| `#groups` | Purchases > Fab groups | FE-Purchases-FabGroups |
+| `#group/<a Fab group>` | a Fab group's page | FE-Purchases-FabGroup |
+| `#samples` | Purchases > Samples vs bulk | FE-Purchases-SamplesBulk |
+| `#suppliers` | Purchases > Supplier list | FE-Suppliers |
+| `#supplier/<a mill>` | a supplier's page | FE-Supplier-Page |
+| `#plan` | Purchases > Plan purchases | FE-Purchases-Plan |
+| `#users` | Settings and account > Users and roles | FE-Users |
+| `#audit` | Settings and account > Change record | FE-Admin-ChangeRecord |
+| `#errors` | Settings and account > Error log | FE-Admin-ErrorLog |
+| `#switches` | Settings and account > Feature switches | FE-Admin-Switches |
+| `#health` | Settings and account > Database health | FE-Admin-Health |
 | `?new=cost` (popup) | New cost > Create cost | FE-CreateCost |
 | `?new=compare` (popup) | New cost > Compare | FE-Compare |
 | `?new=pack` (popup) | New cost > Negotiation pack | FE-Pack |
-| (panel) | the price popup (price over time) | FE-Purchases |
+| (panel) | the price popup (price over time) | FE-Purchases-PricePopup |
 | (panel) | Right cost's quick view | FE-Fabric-Page |
 | (panel) | Right cost's Filters drawer | FE-RightCost-List |
 | (menu) | the side panel, its menus, the account menu | FE-Shell |
+
+Not pages, so no label: FE-Kit (what every page shares) and the shared parts of an area, FE-RightCost-Shared,
+FE-Prices-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready list of the pages: [PAGES.md](PAGES.md).
 
 ## Tables and their blocks
 
@@ -1717,12 +1737,16 @@ holds the same list).
 
 ## Changes from the proposal
 
-- **FE-FabGroups is in FE-Purchases, and FE-Budget in FE-Forecast:** one file draws each pair (`web/purchases.js`: Purchase
-  files, Purchase lines, Fab groups, a group's page and the price popup; `web/pages/forecast.js`: Yarn forecast and Budget).
-  A block owns whole files, so each pair is one block until a later step splits the file. Likewise **BE-Budget is in
-  BE-Forecast** (`rules/forecast.py` works out both).
-- **New FE blocks for the other New cost tabs:** FE-Bulk (retired by part F2 into FE-Calculator), FE-Compare, FE-Pack (each its own file; Create cost stays
-  FE-CreateCost). Pilot results is in FE-Dashboard (Home).
+- **One block per page (GP, 7 Dec 2026):** the front end's area blocks were split, their code moved as is into one file
+  per page: FE-Purchases became FE-Purchases-Files, -Lines, -FabGroups, -FabGroup, -SamplesBulk and -PricePopup (and
+  FE-Purchases-Plan, from FE-NegoDesk); FE-FabLibrary became FE-Purchases-FabLibrary; FE-Dashboard is FE-Home; FE-Calculator
+  became FE-RightCost-Mills, -WhatIf and -Uploads; FE-NegoDesk gave FE-Meeting and FE-Club; FE-Suppliers gave
+  FE-Supplier-Page; FE-Prices became one block per Prices page; FE-Forecast gave FE-Budget; FE-Admin became one block per
+  admin page. What several pages of an area share is its FE-<Area>-Shared block. So **FE-FabGroups and FE-Budget, which
+  the proposal had, are pages of their own now** (FE-Purchases-FabGroups, FE-Budget). **BE-Budget stays in BE-Forecast**
+  (`rules/forecast.py` works out both): logic is not split per page.
+- **New FE blocks for the other New cost tabs:** FE-Bulk (retired by part F2 into Right cost's Upload quotes), FE-Compare,
+  FE-Pack (each its own file; Create cost stays FE-CreateCost). Pilot results was retired (part F1).
 - **New BE blocks:** BE-Server (`server.py` and what every rule shares: no other block fits the request layer),
   BE-Dashboard (`rules/dashboard.py`: the Dashboard and the fabric-type statistics), BE-Pack (`rules/pack.py`).
 - **New DB blocks:** DB-Store (`store.py` itself, its bookkeeping tables and `db/schema.sql`) and DB-RightCost (quotes,
@@ -1743,5 +1767,6 @@ holds the same list).
 
 None: every file of the repository is in exactly one block above (`tools/blocks_check.py`). A file whose code serves two
 blocks is listed under the one that owns most of it, and the other block depends on it: `web/rightcost.css` (the shell
-and Right cost's look; FE-Shell), `web/purchases.js` (above), `rules/dashboard.py` (the Dashboard and the verdicts'
+and Right cost's look; FE-Shell), `web/pages/calculator.css` and `web/pages/nego.css` (the looks of several Right cost
+pages; FE-RightCost-Shared), `rules/dashboard.py` (the Dashboard and the verdicts'
 fabric-type statistics; BE-Dashboard), `db/001_files_moved_in.sql` (tables of three blocks; DB-RightCost).

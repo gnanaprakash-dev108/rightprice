@@ -67,7 +67,8 @@ Section 2 runs in parts (2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-pac
 2-library, 2-pilot, 2-files), each setting up its own data, so that any of them can run without the others.
 
 Some blocks only: RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page runs the sections tagged with those blocks (CHECK_TAGS below) and
-the smoke test; section 1 then opens only those blocks' pages. Not set: every section.
+the smoke test; section 1 then opens only those blocks' pages (every page for FE-Shell, FE-Kit and a shared block). Not
+set: every section.
 One shard only: RIGHTPRICE_CHECK_SHARD=2/3 python check_browser.py runs the second of three shares of the sections above
 (smoke, 1, 1b, 1c, 2's parts, package C's phones and offline, package D, package E, 3, blocks), shared out by the time each
 takes (SECTIONS below); the shards of one n together run every section once. Each shard starts the app and loads the purchase file and the Fab library
@@ -164,8 +165,8 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "ratecard": "page:prices", "settings": "page:prices", "costsheets": "page:costsheets", "intake": "do:edit_rates",
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
          "cost": "page:cost", "compare": "page:cost", "uploads": "page:list", "plan": "page:plan_purchases", "pack": "page:pack",
-         "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/purchases.js)
-         "fab-library": "page:fab_library",                                                               # the Fab library (web/library.js)
+         "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/pages/purchases-*.js)
+         "fab-library": "page:fab_library",                                                               # the Fab library (web/pages/purchases-fab-library.js)
          "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Prices > Exchange rates
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
@@ -1678,7 +1679,7 @@ def block_labels(data, check):
                         for k, v in fill.items():
                             hsh = hsh.replace(k, v)
                         go(page, hsh)
-                        tab = next((t for t in ("Suppliers", "Negotiation desk", "Mills") if f"{t} tab" in addr or f"its {t} and" in addr), None)
+                        tab = next((t for t in ("Suppliers", "Negotiation desk", "Mills", "What-if") if f"{t} tab" in addr), None)
                         if tab:             # a tab on the list's own address (Suppliers; part F2's Negotiation desk, Mills and What-if)
                             page.click(f".main .tabs .tab:has-text('{tab}')")
                             page.wait_for_function(f"() => (document.getElementById('rp-block-page') || {{}}).dataset?.block === {json.dumps(block)}", timeout=15000)
@@ -1813,64 +1814,92 @@ SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
-# section 1 then opens only the pages of the blocks chosen (all of them for FE-Shell and FE-Kit, which every page uses).
+# section 1 then opens only the pages of the blocks chosen (all of them for FE-Shell, FE-Kit and a shared block). One block
+# per page since 7 Dec 2026: a section is tagged with the page blocks whose pages it opens or drives, with the shared blocks
+# of those pages (FE-<Area>-Shared), and FE-Shell and FE-Kit, which every page uses.
 # Not set: every section, as before. tools/blocks_check.py checks these tables against the map.
 CHECK_TAGS = {
     "setup": ["SMOKE", "BE-Purchases", "BE-FabLibrary", "DB-Store"],
-    "smoke": ["SMOKE", "FE-Shell"],
-    "1": ["FE-Shell", "FE-Kit", "FE-Dashboard", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Calculator", "FE-NegoDesk", "FE-Compare", "FE-Pack", "FE-Prices", "FE-Forecast", "FE-Purchases", "FE-FabLibrary", "FE-Users"],
-    "1b": ["FE-RightCost-List", "FE-Suppliers", "FE-Shell"],
-    "1c": ["FE-RightCost-List", "FE-Suppliers", "FE-Shell"],
-    "2-create": ["FE-CreateCost", "BE-Engine", "BE-RightCost"],
-    "2-calc": ["FE-Calculator", "FE-NegoDesk", "BE-Calculator", "BE-NegoDesk", "FE-Compare", "FE-Pack", "BE-Pack", "BE-RightCost", "FE-Shell"],
-    "2-fabric": ["FE-Fabric-Page", "FE-RightCost-List", "FE-CreateCost", "FE-Shell"],
-    "2-supplier": ["FE-Dashboard", "FE-Suppliers", "FE-Prices", "BE-Suppliers"],
-    "2-prices": ["FE-Prices", "BE-Rates", "FE-CreateCost", "BE-RightCost", "BE-Purchases"],
-    "2-packageb": ["FE-RightCost-List", "FE-Fabric-Page", "FE-Suppliers", "FE-Purchases", "FE-Forecast", "FE-Prices", "BE-RightCost", "BE-Settings",
-                   "BE-Suppliers", "BE-FabGroups"],
-    "2-forecast": ["FE-Forecast", "BE-Forecast"],
-    "2-classic": ["FE-Shell", "BE-Server"],
-    "2-groups": ["FE-Purchases", "FE-Fabric-Page", "BE-Purchases", "BE-FabGroups"],
-    "2-library": ["FE-FabLibrary", "BE-FabLibrary"],
-    "2-pilot": ["FE-Dashboard"],
-    "2-files": ["FE-Purchases", "BE-Purchases"],
-    "phones": ["FE-Shell", "FE-Kit", "FE-Purchases"],
-    "package_d": ["FE-Kit", "FE-Shell", "FE-Dashboard", "FE-Suppliers", "FE-Fabric-Page", "FE-CreateCost", "FE-Prices", "FE-Purchases", "BE-Settings"],
-    "package_e": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page"],
-    "3": ["FE-Users", "BE-Access", "FE-Shell"],
-    "admin": ["FE-Admin", "BE-Platform", "FE-Users"],
-    "home_money": ["FE-Dashboard", "BE-Dashboard"],
-    "f25": ["FE-NegoDesk", "FE-Fabric-Page", "FE-Suppliers", "BE-NegoDesk"],
-    "p2": ["FE-Fabric-Page", "FE-RightCost-List", "FE-Suppliers", "FE-Dashboard", "FE-Prices", "FE-Shell", "FE-Kit", "FE-Users", "BE-RightCost", "BE-Rates"],
-    "p1": ["FE-Fabric-Page", "FE-RightCost-List", "FE-Calculator", "FE-NegoDesk", "FE-Shell", "BE-RightCost", "BE-Calculator", "BE-NegoDesk"],
-    "f3": ["FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Purchases", "FE-FabLibrary", "BE-Server", "BE-Suppliers", "BE-FabGroups",
-           "BE-FabLibrary", "BE-Purchases", "BE-RightCost"],
-    "f3b": ["FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast", "FE-Fabric-Page", "FE-Purchases", "FE-Shell", "BE-Server",
-            "BE-Calculator", "BE-NegoDesk", "BE-Forecast"],
-    "blocks": ["FE-Shell"],
-    # part F3-C: the three pages on the one table (RP.table, web/pages/rightcost-table.js: FE-RightCost-List; it uses
-    # RP.grid.server and RP.grid.save, web/pages/grid.js: FE-Kit; the server's search, sort and downloads, rules/table_tool.py:
-    # BE-Server): a change to any of them runs all three
-    "fablib": ["FE-FabLibrary", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-FabLibrary", "BE-Server"],
-    "suppliers": ["FE-Suppliers", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Suppliers", "BE-Server"],
-    "plines": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Purchases", "BE-Server"],
+    "smoke": ["SMOKE", "FE-Shell", "FE-Kit"],
+    "1": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared",
+          "FE-RightCost-Uploads", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton",
+          "FE-Prices-FX", "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings",
+          "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
+          "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary"],
+    "1b": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared"],
+    "1c": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
+           "FE-Purchases-Shared", "FE-Purchases-FabGroup", "FE-Purchases-SamplesBulk"],
+    "2-create": ["FE-Shell", "FE-Kit", "FE-CreateCost", "BE-Engine", "BE-RightCost"],
+    "2-calc": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+               "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "BE-Calculator", "BE-NegoDesk",
+               "BE-Pack", "BE-RightCost"],
+    "2-fabric": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared"],
+    "2-supplier": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Supplier-Page", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Purchases-Shared",
+                   "BE-Suppliers"],
+    "2-prices": ["FE-Shell", "FE-Kit", "FE-CreateCost", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-Intake",
+                 "FE-Prices-RateCard", "FE-Prices-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
+    "2-packageb": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Prices-Shared",
+                   "FE-Prices-Settings", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-FabGroup", "BE-RightCost",
+                   "BE-Settings", "BE-Suppliers", "BE-FabGroups"],
+    "2-forecast": ["FE-Shell", "FE-Kit", "FE-Prices-Shared", "FE-Forecast", "FE-Budget", "BE-Forecast"],
+    "2-classic": ["FE-Shell", "FE-Kit", "BE-Server"],
+    "2-groups": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-PricePopup",
+                 "FE-Purchases-FabGroup", "FE-Purchases-Files", "BE-Purchases", "BE-FabGroups"],
+    "2-library": ["FE-Shell", "FE-Kit", "FE-Purchases-Shared", "FE-Purchases-FabGroup", "FE-Purchases-FabLibrary", "BE-FabLibrary"],
+    "2-pilot": ["FE-Shell", "FE-Kit", "FE-Home"],
+    "2-files": ["FE-Shell", "FE-Kit", "FE-Purchases-Shared", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files",
+                "BE-Purchases"],
+    "phones": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Prices-Shared",
+               "FE-Prices-Yarn", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroups", "FE-Purchases-Files",
+               "FE-Purchases-Lines", "FE-Purchases-FabLibrary"],
+    "package_d": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page",
+                  "FE-CreateCost", "FE-RightCost-Shared", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-FX",
+                  "FE-Prices-Freight", "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets",
+                  "FE-Prices-Settings", "FE-Prices-CostChecks", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-FabGroup",
+                  "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-Users", "BE-Settings"],
+    "package_e": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Prices-Shared",
+                  "FE-Prices-Yarn", "FE-Prices-RateTables"],
+    "3": ["FE-Shell", "FE-Kit", "FE-Users", "BE-Access"],
+    "admin": ["FE-Shell", "FE-Kit", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
+              "BE-Platform"],
+    "home_money": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Fabric-Page", "FE-RightCost-Shared", "BE-Dashboard"],
+    "f25": ["FE-Shell", "FE-Kit", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club",
+            "FE-Purchases-Shared", "BE-NegoDesk"],
+    "p2": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared",
+           "FE-Prices-RateTables", "FE-Prices-Settings", "FE-Purchases-Shared", "BE-RightCost", "BE-Rates"],
+    "p1": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club",
+           "BE-RightCost", "BE-Calculator", "BE-NegoDesk"],
+    "f3": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabGroups",
+           "FE-Purchases-FabLibrary", "BE-Server", "BE-Suppliers", "BE-FabGroups", "BE-FabLibrary", "BE-Purchases", "BE-RightCost"],
+    "f3b": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads", "FE-NegoDesk",
+            "FE-Meeting", "FE-Prices-Shared", "FE-Forecast", "FE-Purchases-Shared", "FE-Purchases-Lines", "BE-Server", "BE-Calculator",
+            "BE-NegoDesk", "BE-Forecast"],
+    "blocks": ["FE-Shell", "FE-Kit"],
+    # part F3-C: the pages on the one table (RP.table, web/pages/rightcost-table.js, and RP.grid.server and RP.grid.save,
+    # web/pages/grid.js: FE-Kit; the server's search, sort and downloads, rules/table_tool.py: BE-Server), each set beside
+    # Right cost's own list (FE-RightCost-List)
+    "fablib": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabLibrary",
+               "BE-FabLibrary", "BE-Server"],
+    "suppliers": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-RightCost-Shared",
+                  "FE-Purchases-Shared", "BE-Suppliers", "BE-Server"],
+    "plines": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-Files",
+               "FE-Purchases-Lines", "BE-Purchases", "BE-Server"],
     # RP.table with the rows in the browser (cfg.local): made-up rows on a page of the check's own; the export POSTs to
     # Right cost's own address (rules/table_tool.py shown_file: BE-Server)
-    "localtable": ["FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Server"],
-    "fabgroups": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-FabGroups", "BE-Server"],
+    "localtable": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "BE-Server"],
+    "fabgroups": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabGroup",
+                  "FE-Purchases-FabGroups", "BE-FabGroups", "BE-Server"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
-PAGE_BLOCK = {"dashboard": "FE-Dashboard", "suppliers": "FE-Suppliers", "yarn": "FE-Prices", "cotton": "FE-Prices", "intake": "FE-Prices", "rates": "FE-Prices",
-              "ratecard": "FE-Prices", "settings": "FE-Prices", "costsheets": "FE-Prices", "fx": "FE-Prices", "cost-checks": "FE-Prices",
-              "forecast": "FE-Forecast", "budget": "FE-Forecast", "forecast/sources": "FE-Forecast", "forecast/mills": "FE-Forecast",
-              "forecast/report": "FE-Forecast", "forecast/settings": "FE-Forecast", "cost": "FE-CreateCost", "uploads": "FE-Calculator", "plan": "FE-NegoDesk", "compare": "FE-Compare",
-              "pack": "FE-Pack", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "supplier": "FE-Suppliers",
-              "groups": "FE-Purchases", "group": "FE-Purchases", "purchase-files": "FE-Purchases", "purchase-lines": "FE-Purchases",
-              "fab-library": "FE-FabLibrary", "users": "FE-Users",
-              "audit": "FE-Admin", "errors": "FE-Admin", "switches": "FE-Admin", "health": "FE-Admin"}       # part F0: web/pages/admin.js
-PAGE_BLOCK["blendyarns"] = "FE-Prices"         # Prices > Blend yarns (3 Dec 2026)
-PAGE_BLOCK.update(meeting="FE-NegoDesk", club="FE-NegoDesk")      # part F2.5: web/pages/rightcost-nego.js
+PAGE_BLOCK = {"dashboard": "FE-Home", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "uploads": "FE-RightCost-Uploads",
+              "meeting": "FE-Meeting", "club": "FE-Club", "plan": "FE-Purchases-Plan", "cost": "FE-CreateCost", "compare": "FE-Compare", "pack": "FE-Pack",
+              "yarn": "FE-Prices-Yarn", "cotton": "FE-Prices-Cotton", "fx": "FE-Prices-FX", "freight": "FE-Prices-Freight", "blendyarns": "FE-Prices-BlendYarns",
+              "intake": "FE-Prices-Intake", "rates": "FE-Prices-RateTables", "ratecard": "FE-Prices-RateCard", "costsheets": "FE-Prices-CostSheets",
+              "settings": "FE-Prices-Settings", "cost-checks": "FE-Prices-CostChecks", "forecast": "FE-Forecast", "budget": "FE-Budget",
+              "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", "groups": "FE-Purchases-FabGroups", "group": "FE-Purchases-FabGroup",
+              "samples": "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", "suppliers": "FE-Suppliers", "supplier": "FE-Supplier-Page",
+              "users": "FE-Users", "audit": "FE-Admin-ChangeRecord", "errors": "FE-Admin-ErrorLog", "switches": "FE-Admin-Switches", "health": "FE-Admin-Health"}
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
@@ -1892,9 +1921,10 @@ TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
 def page_wanted(addr):
-    """Whether this run opens this page: every page in a run of every block, or of FE-Shell or FE-Kit (which every page uses);
-    otherwise the pages of the blocks chosen."""
-    return TAGS.chosen is None or bool(TAGS.chosen & {"FE-Shell", "FE-Kit"}) or TAGS.block(page_block(addr))
+    """Whether this run opens this page: every page in a run of every block, of FE-Shell or FE-Kit (which every page uses) or
+    of a shared block (FE-<Area>-Shared: several pages use it); otherwise the pages of the blocks chosen."""
+    return (TAGS.chosen is None or bool(TAGS.chosen & {"FE-Shell", "FE-Kit"}) or any(b.endswith("-Shared") for b in TAGS.chosen)
+            or TAGS.block(page_block(addr)))
 
 
 def page_block(addr):
@@ -2135,8 +2165,8 @@ def main():
                         check(f"A fabric's page opens ({look})", not page.errors and page.locator(".main .tabs .tab").count() == 4 and wide[0] <= 1, f"{wide} {page.errors[:3]}")
                         page.context.close()
 
-                    if page_wanted("group"):
-                        # stage 2 (web/purchases.js), in the shell with no frame: a Fab group opened from Right cost's Fab group column,
+                    if page_wanted("group") or TAGS.block("FE-Purchases-PricePopup"):
+                        # stage 2 (web/pages/purchases-*.js), in the shell with no frame: a Fab group opened from Right cost's Fab group column,
                         # the price popup from the same row, the list of Fab groups, Purchase files
                         page = tab(theme, size)
                         # part F1: Right cost's own page lists the fabric list; a purchase's Fab group is found on Purchases > Fab groups
@@ -2174,7 +2204,7 @@ def main():
                               "" if good else f"{head!r}, {dots} dots, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
                     if page_wanted("fab-library"):
-                        # the Fab library (web/library.js): its page, a search, a code's page
+                        # the Fab library (web/pages/purchases-fab-library.js): its page, a search, a code's page
                         page = tab(theme, size)
                         open_at(page, "fab-library", None)
                         page.wait_for_selector(".main .rp-lib .stiles")
@@ -3694,7 +3724,7 @@ def main():
                     check(f"Roles: a Buyer with {perm} unticked walks every address as the role now says, nothing refused", not wrong, "; ".join(wrong[:4]))
                 browser.close()
 
-        # ---------------------------------------------------------------- admin: part F0's pages (web/pages/admin.js)
+        # ---------------------------------------------------------------- admin: part F0's pages (web/pages/admin-*.js)
         if run_section("admin"):
             if app:
                 app.stop()          # an app of its own, with users and roles on
@@ -3708,7 +3738,7 @@ def main():
                 app = None
             home_money_browser.run(data, check, sys.modules[__name__])
 
-        # ---------------------------------------------------------------- f25: part F2.5 (web/pages/rightcost-nego.js)
+        # ---------------------------------------------------------------- f25: part F2.5 (web/pages/rightcost-meeting.js, rightcost-club.js, the desk's and a fabric's parts)
         if run_section("f25"):
             if app:
                 app.stop()          # an app of its own, on the purchases the setup loaded and its own made-up quotes
