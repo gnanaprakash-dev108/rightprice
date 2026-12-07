@@ -45,6 +45,9 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
+0. **Page-by-page rebuild (GP, 7 Dec 2026; in progress):** look, ease of use and some logic, one page at a time, GP
+   names the next page from docs/PAGES.md. Done and live: Fab groups, Negotiation desk, Uploads (PR 72).
+
 1. **Close the SWOT items on GP's side** (guided by Claude): a second Admin on Users and roles (done 7 Dec 2026);
    two-step sign-in on GP's GitHub account (done); the "Protect main" ruleset is Active (done 7 Dec 2026). No preview site for now (GP, 7 Dec 2026: keep B1; GP looks by eye after each merge).
 2. **First real quote round:** GP uploads one real round of mill quotes (Right cost > Upload quotes); Claude follows it end
