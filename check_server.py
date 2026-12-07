@@ -1108,7 +1108,7 @@ def package_d_checks(c, check):
     left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
     check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
           "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
-    shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
+    shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/users.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
                                                                  "web/pages/suppliers.js", "web/pages/supplier-page.js", "web/pages/rightcost-item.js", *PURCHASES_JS, "web/pages/freight.js")}
     dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
     check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
@@ -4209,7 +4209,8 @@ def front_end_calls(routes):
     web/pages/<page>.js: each page of the shell (stage 4), with what it uses of web/pages/common.js and the drop-down lists
     every page loads first (common.js show); the permission of each page is the one web/access.js PAGE_NEEDS (pages) or
     TAB_NEEDS (the New cost popup's tabs) names for it, so a page file it does not name fails here. web/rightcost.js, web/shell-base.js and
-    web/pages/rightcost-*.js: Right cost (the list, fabric and supplier pages, and the rail's alert count); web/access.js: Users and roles."""
+    web/pages/rightcost-*.js: Right cost (the list, fabric and supplier pages, and the rail's alert count); web/access.js and
+    web/pages/users.js: Users and roles; web/pages/forecast-shared.js: what Yarn forecast and Budget share."""
     templates = sorted({k.split(" ", 1)[1] for k in routes if " /api/" in k}, key=len, reverse=True)
 
     def address(literal):
@@ -4270,7 +4271,8 @@ def front_end_calls(routes):
         per["page:rightcost"].update(calls(read(f)))           # Right cost's screens, split from rightcost.js (1 Dec 2026)
     for f in ("pages/suppliers.js", "pages/supplier-page.js"):     # Purchases > Supplier (rightcost-suppliers.js until the block split, 7 Dec 2026)
         per["page:rightcost"].update(calls(read(f)))
-    per.setdefault("page:users", set()).update(calls(access_js) - {"GET /api/me"})
+    per.setdefault("page:users", set()).update((calls(access_js) | calls(read("pages/users.js"))) - {"GET /api/me"})     # Users and roles: web/pages/users.js (7 Dec 2026)
+    per.setdefault("page:forecast", set()).update(calls(read("pages/forecast-shared.js")))      # Yarn forecast's and Budget's helpers (7 Dec 2026)
     # stage 2, Purchases (one file a page since the block split, 7 Dec 2026): the price popup (opened from Right cost and from
     # the Fab group pages), the Fab group pages, the purchase files page
     popup = calls(read("pages/purchases-price-popup.js"))
@@ -4698,8 +4700,8 @@ def access_checks():
         check(tag + "Setting taken off again: everything open as before, the list of people kept",
               c.get("/api/meta").status_code == 200 and c.get("/api/meta", headers=H("stranger@example.com")).status_code == 200
               and len(store.get()._read(data_users.people)) == 5 and c.get("/api/users", headers=gp).status_code == 403)
-    txt = open(os.path.join(HERE, "web", "access.css"), encoding="utf8").read()
-    check(tag + "web/access.css: every brace closed", txt.count("{") == txt.count("}"))
+    txt = "".join(open(os.path.join(HERE, "web", f), encoding="utf8").read() for f in ("access.css", "pages/users.css"))      # the page's own look: web/pages/users.css
+    check(tag + "web/access.css and web/pages/users.css: every brace closed", txt.count("{") == txt.count("}"))
     TAGS.report(check)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1

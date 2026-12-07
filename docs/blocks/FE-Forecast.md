@@ -1,8 +1,12 @@
 # FE-Forecast: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-forecast). Prices > Yarn forecast (its sources, our mills' prices, the report, its settings) and Budget.
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-forecast). Prices > Yarn forecast (its sources, our mills' prices, the report, its settings); Budget until 7 Dec 2026 (now FE-Budget).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## One block per page (7 Dec 2026, branch split-prc; GP: "one block per page"; not merged)
+
+Budget moved out to its own block, FE-Budget (`web/pages/budget.js`, `web/pages/budget.css`), as is; the helpers both use (exp, sgn, err, note, stat) to `web/pages/forecast-shared.js` (FE-Prices-Shared).
 
 ## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
