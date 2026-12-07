@@ -65,7 +65,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   exact search runs on Enter or the Search button. The count reads "Showing X of Y records". A filter kept from an
   earlier visit that now matches no row is dropped silently.
 - **One block per page (GP, 7 Dec 2026):** a front-end block name means exactly one page, each page's code in its own
-  file. GP copies the names from docs/PAGES.md.
+  file. GP copies the names from docs/PAGES.md. A look or flow change names the page's block. **Logic stays shared**
+  (one rule in one place, in its BE- block); PAGES.md lists the rules each page uses, and a logic change first tells GP
+  every page it also changes. Every new page is planned and built this way from the start, so later changes stay small.
 
 ## 6. Reporting
 
