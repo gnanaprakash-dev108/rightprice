@@ -41,11 +41,11 @@ FORMATS = {"csv": "text/csv; charset=utf-8", "xlsx": common.Download.XLSX}
 # lists) send what they show to their own page's address, which writes it (shown_file): one per page, its permission the
 # page's own, so no one downloads a list from a page they cannot open, and nothing leaves that the page did not show
 # part F3-C (7 Dec 2026): the ticked rows of Purchase lines and the Fab library, exported from the selection (the Supplier
-# list's go to Right cost's address: its page's permission is page:rightcost)
+# list's go to Right cost's address: its page's permission is page:rightcost); the Fab groups' too (7 Dec 2026)
 SHOWN_LISTS = {"/api/lists/rightcost/download": "page:rightcost", "/api/lists/uploads/download": "page:list",
                "/api/lists/forecast/download": "page:forecast", "/api/lists/purchase-lines/download": "page:purchase_lines",
-               "/api/lists/fab-library/download": "page:fab_library"}
-READS = {"page:rightcost": ["GET /api/suppliers/download", "POST /api/lists/rightcost/download"], "page:groups": ["GET /api/groups/download"],
+               "/api/lists/fab-library/download": "page:fab_library", "/api/lists/fab-groups/download": "page:groups"}
+READS = {"page:rightcost": ["GET /api/suppliers/download", "POST /api/lists/rightcost/download"], "page:groups": ["GET /api/groups/download", "POST /api/lists/fab-groups/download"],
          "page:fab_library": ["GET /api/fab-library/download", "POST /api/lists/fab-library/download"], "page:list": ["POST /api/lists/uploads/download"],
          "page:forecast": ["POST /api/lists/forecast/download"], "page:purchase_lines": ["POST /api/lists/purchase-lines/download"]}
 
@@ -579,23 +579,37 @@ def _groups(params):
     d = fab_groups.listing()
     q = query(params, GROUP_COLS, "purchases", "desc")
     rows = d["groups"]
-    recent = str((params or {}).get("recent") or "").strip()
+    recent = values((params or {}).get("recent"))           # part F3-C: one, or both (the Filters panel's ticks)
     if recent:
-        if recent not in ("yes", "no"):
+        if any(v not in ("yes", "no") for v in recent):
             raise common.Refused(400, "recent is yes or no.")
-        rows = [g for g in rows if (g.get("median") is not None) == (recent == "yes")]
+        rows = [g for g in rows if ("yes" if g.get("median") is not None else "no") in recent]
     code = str((params or {}).get("code") or "").strip().lower()
     if code:                                # one group by its code exactly (the merge box's names), F12 as F0012
         rows = [g for g in rows if str(g.get("code") or "").lower() == group_word(code)]
     if q["sort"] == "purchases":            # as before: the most bought first, then by code
         rows = sorted(rows, key=lambda g: _key(g.get("code")))
-    page, every, total = window(rows, q, GROUP_COLS, group_matches)
+    page, every, total = window(rows, q, GROUP_COLS, group_search(q))
     return d, q, page, every, total
 
 
+def group_search(q):
+    """The Fab groups' search (part F3-C, Right cost's two): like, every word anywhere in the code or the construction (a
+    pasted list: any entry); exact, the group codes typed (F12 as F0012), case aside. None when nothing is searched."""
+    if not q.get("q"):
+        return None
+    if q.get("match") == "exact":
+        want = {group_word(t.casefold()) for t in terms(q["q"])}
+        return lambda g, _: str(g.get("code") or "").casefold() in want
+    if is_list(q["q"]):
+        entries = terms(q["q"])
+        return lambda g, _: any(group_matches(g, t) for t in entries)
+    return group_matches
+
+
 def groups_view(params):
-    """GET /api/groups: as before (every group), or as the table tool asks (a page, searched, filtered by bought in the last
-    12 months, sorted on the server), with `total`."""
+    """GET /api/groups: as before (every group), or as the table tool asks (a page, searched like or exact, filtered by bought
+    in the last 12 months, sorted on the server), with `total`."""
     from rules import fab_groups
     if not asked(params) and not (params or {}).get("recent") and not (params or {}).get("code"):
         return fab_groups.listing()

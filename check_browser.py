@@ -1763,11 +1763,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "f3b": 150,             # part F3-B (checks/f3b_browser.py)
             "fablib": 60,           # the Fab library on the one table (checks/fablib_browser.py)
             "suppliers": 60,        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
-            "plines": 60}           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
+            "plines": 60,           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
+            "fabgroups": 60}        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "fabgroups")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1792,7 +1793,7 @@ SHARDS = (("3", "plines"),          # plines (part F3-C) starts its own app
           ("f3b", "p1", "fablib"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
           ("package_e", "blocks", "f25", "p2", "suppliers"),        # suppliers (part F3-C) starts its own app
-          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))
+          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "fabgroups"))        # fabgroups (part F3-C) starts its own app
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -1837,6 +1838,7 @@ CHECK_TAGS = {
     "fablib": ["FE-FabLibrary", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-FabLibrary", "BE-Server"],
     "suppliers": ["FE-Suppliers", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Suppliers", "BE-Server"],
     "plines": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-Purchases", "BE-Server"],
+    "fabgroups": ["FE-Purchases", "FE-RightCost-List", "FE-Kit", "FE-Shell", "BE-FabGroups", "BE-Server"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -1865,6 +1867,7 @@ import fablib_browser  # noqa: E402     the Fab library on the one table (RP.tab
 import p1_browser  # noqa: E402     part P1: one mill one record, one basis, totals that open their rows, honest quotes, the side panel
 import suppliers_browser  # noqa: E402     part F3-C: the Supplier list on Right cost's table
 import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
+import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right cost's table (RP.table)
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -2118,10 +2121,10 @@ def main():
                         page = tab(theme, size)
                         # part F1: Right cost's own page lists the fabric list; a purchase's Fab group is found on Purchases > Fab groups
                         open_at(page, "groups", None)
-                        page.wait_for_selector(".main .toolbar input.search")
-                        page.fill(".main .toolbar input.search", rich["group"])
-                        page.press(".main .toolbar input.search", "Enter")
-                        link = page.locator(f".main .grid tbody tr button.code:has-text('{rich['group']}'), .main .rpg-card button.code:has-text('{rich['group']}')").first      # part F3: cards on a phone
+                        page.wait_for_selector(".main .rpt[data-table='groups'] .rctool input.search")
+                        page.fill(".main .rpt[data-table='groups'] .rctool input.search", rich["group"])
+                        page.press(".main .rpt[data-table='groups'] .rctool input.search", "Enter")
+                        link = page.locator(f".main .rpt .grid tbody tr button.code:has-text('{rich['group']}'), .main .rpt .crow .ccode:has-text('{rich['group']}')").first      # part F3-C: Right cost's table (a phone: its compact rows)
                         link.wait_for()
                         in_cell = link.inner_text()
                         link.click()
@@ -2183,21 +2186,21 @@ def main():
                         check(f"The Fab library: a code's page, its 26 values and its Fab group ({look})", good,
                               "" if good else f"{page.url} {page.locator('.main .gfields dt').count()} values, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
-                    for addr, title, sel in (("groups", "Fab groups", ".main .toolbar"), ("purchase-files", "Purchase files", ".main .stiles"),
+                    for addr, title, sel in (("groups", "Fab groups", ".main .rpt[data-table='groups'] .rctool"), ("purchase-files", "Purchase files", ".main .stiles"),
                                              ("purchase-lines", "Purchase lines", ".main .rpt[data-table='purchase-lines'] .rctool")):
                         if not page_wanted(addr):
                             continue
                         page = tab(theme, size)
                         open_at(page, addr, None)
                         page.wait_for_selector(sel, state="attached")       # on a phone the filters are folded behind "Filters (n)"
-                        rows_at = (".main .rpt .crow" if addr == "purchase-lines" else ".main .rpg-card") if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3: cards on a phone (Purchase lines, part F3-C: Right cost's compact rows)
+                        rows_at = ".main .rpt .crow" if size is PHONE and addr != "purchase-files" else ".main .grid tbody tr"      # part F3-C: Right cost's table (a phone: its compact rows)
                         page.wait_for_selector(rows_at)
                         page.wait_for_timeout(400)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile" if addr != "groups" else None)
-                        count_at = ".main .rpt .count" if addr == "purchase-lines" else ".main .rpg .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3: the table's count (a phone: under its toolbar)
+                        count_at = ".main .rpt .count" if addr != "purchase-files" else ".main .toolbar .count"            # part F3-C: the table's count (a phone: under its toolbar)
                         good = (page.inner_text(".main .ptitle") == title and page.title() == title + " - RightPrice" and not page.errors and wide[0] <= 1 and hue
-                                and (page.inner_text(count_at) == f"{n_groups:,} groups" if addr == "groups"
+                                and (page.inner_text(count_at).endswith(f" of {n_groups:,} records") if addr == "groups"
                                      else re.search(r"\d of [\d,]+ records", page.inner_text(count_at)) is not None and page.locator(rows_at).count() >= 10 if addr == "purchase-lines"
                                      else page.locator(".main .grid .upst.done").count() >= 1))
                         check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
@@ -3446,12 +3449,12 @@ def main():
             if run_section("2-files"):
                 page = tab()
                 open_at(page, "groups", None)
-                page.wait_for_selector(".main .toolbar")
-                page.fill(".main .toolbar input.search", rich["group"])
-                page.press(".main .toolbar input.search", "Enter")
+                page.wait_for_selector(".main .rpt[data-table='groups'] .rctool")          # part F3-C: Right cost's table
+                page.fill(".main .rpt[data-table='groups'] .rctool input.search", rich["group"])
+                page.press(".main .rpt[data-table='groups'] .rctool input.search", "Enter")
                 # the group's own row (other groups may hold the same letters: how many there are depends on the sections run before, part F0)
-                page.wait_for_function("g => [...document.querySelectorAll('.main .grid tbody tr button.code')].some(b => b.textContent.trim() === g)", arg=rich["group"])
-                page.evaluate("g => [...document.querySelectorAll('.main .grid tbody tr button.code')].find(b => b.textContent.trim() === g).click()", rich["group"])
+                page.wait_for_function("g => [...document.querySelectorAll('.main .rpt .grid tbody tr button.code')].some(b => b.textContent.trim() === g)", arg=rich["group"])
+                page.evaluate("g => [...document.querySelectorAll('.main .rpt .grid tbody tr button.code')].find(b => b.textContent.trim() === g).click()", rich["group"])
                 page.wait_for_function("g => (document.querySelector('.main .dhead h1') || {}).textContent === g", arg=rich["group"])
                 check("Stage 2: the list of Fab groups finds a group by its code and opens its page", page.inner_text(".main .dhead h1") == rich["group"]
                       and not page.errors, str(page.errors[:3]))
@@ -3733,6 +3736,12 @@ def main():
                 app.stop()          # an app of its own, on the purchases the setup loaded
                 app = None
             plines_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- fabgroups: part F3-C, the Fab groups (checks/fabgroups_browser.py)
+        if run_section("fabgroups"):
+            if app:
+                app.stop()          # an app of its own, on the purchases the setup loaded
+                app = None
+            fabgroups_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

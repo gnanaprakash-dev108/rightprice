@@ -229,6 +229,21 @@ def run(c, check, server):
           "list finds the codes holding any entry; Bought and Not bought both ticked keep every code; the download follows the exact search",
           sorted(r["code"] for r in lex["results"]) == sorted(lib_codes) and lex["total"] == 2 and set(lib_codes) <= {r["code"] for r in llist["results"]}
           and lboth == lib["total"] and [r[0] for r in lexd[1:]] == [lib_codes[0]], f"{[r['code'] for r in lex['results']]} {lboth}")
+    # the Fab groups (7 Dec 2026, on Right cost's table too): exact on the group codes typed (F1 as F0001, small letters too), a pasted
+    # list like any entry, both "bought in the last 12 months" ticked every group, the download following the exact search
+    gcodes = [g["code"] for g in groups[:2]]
+    gex = c.get("/api/groups", params={"q": gcodes[0].lower() + ", F" + gcodes[1][1:].lstrip("0") + ", F9999", "match": "exact", "limit": 500}).json() if len(gcodes) == 2 else {"groups": [], "total": 0}
+    gword = c.get("/api/groups", params={"q": q, "match": "exact", "limit": 500}).json()
+    glist = c.get("/api/groups", params={"q": ", ".join(gcodes), "limit": 500}).json()
+    gboth = c.get("/api/groups", params={"recent": "yes\nno", "limit": 1}).json()["total"]
+    gexd = _csv(c.get("/api/groups/download", params={"q": gcodes[0], "match": "exact", "cols": "code", "fmt": "csv"})) if gcodes else []
+    check(f"{k} F3-C the Fab groups: an exact search finds exactly the group codes typed (small letters, F1 as F0001), and none on a word of the "
+          "construction; a like search of a pasted list finds the groups holding any entry; both \"bought in the last 12 months\" ticked keep every "
+          "group; the download follows the exact search; a bad value refused (400)",
+          len(gcodes) == 2 and sorted(g["code"] for g in gex["groups"]) == sorted(gcodes) and gex["total"] == 2 and gword["total"] == 0
+          and set(gcodes) <= {g["code"] for g in glist["groups"]} and gboth == len(groups) and [r[0] for r in gexd[1:]] == [gcodes[0]]
+          and c.get("/api/groups", params={"recent": "yes\nmaybe"}).status_code == 400,
+          f"{gcodes} {[g['code'] for g in gex['groups']]} {gword['total']} {gboth}/{len(groups)} {gexd[:3]}")
     sname = listed[0]["name"]
     sex = c.get("/api/suppliers", params={"q": sname.upper(), "match": "exact", "limit": 500}).json()
     spart = c.get("/api/suppliers", params={"q": sname[:-1], "match": "exact", "limit": 500}).json()
