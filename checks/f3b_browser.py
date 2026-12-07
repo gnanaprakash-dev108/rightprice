@@ -1,6 +1,6 @@
 """Part F3-B's browser checks (GP, 4 Dec 2026: the one table tool on the small lists too), called from check_browser.py's
 section "f3b" with one line. The small lists are held in the browser (RP.grid's local mode, web/pages/grid.js): on a
-computer and an iPhone 13, for Right cost's Mills tab, Uploads, the meeting sheets' mills, a
+computer and an iPhone 13, for Right cost's Mills tab, the meeting sheets' mills, a
 fabric's quote history, Yarn forecast's every yarn and our mills' prices: the rows as cards on a phone (every one: no
 paging), a sort and a filter (or the search) made in the browser (nothing asked of the server), a column hidden (and kept
 over a reload) and shown again, Export as CSV and as Excel matching what is shown (the headings in their order, every row,
@@ -74,8 +74,6 @@ def lists(app, key):
     return [
         {"name": "Mills", "addr": "rightcost", "then": tab("Mills"), "gid": "calc-mills", "idcol": "mill", "sort": "rows", "hide": "quoted",
          "search": MILL_A, "keeps": sum(m["mill"] == MILL_A for m in calc["mills"]), "all": len(calc["mills"])},
-        {"name": "Uploads", "addr": "uploads", "gid": "uploads", "idcol": "file", "sort": "rows_now", "hide": "terms_words",
-         "filter": ("mill", MILL_A), "keeps": sum(u.get("mill") == MILL_A for u in calc["uploads"]), "all": len(calc["uploads"])},
         {"name": "Meeting sheets", "addr": "meeting", "gid": "meeting-mills", "idcol": "mill", "sort": "mill", "hide": "fabrics",
          "search": MILL_A, "keeps": sum(m["mill"] == MILL_A for m in mills), "all": len(mills)},
         {"name": "Quote history", "addr": "item/" + urllib.parse.quote(key, safe=""), "then": lambda page: page.click(".dtabs .tab:has-text('Negotiation')"),
@@ -486,6 +484,7 @@ def worker(browser, app, INIT, check):
 
 def run(data, check, cb):
     from playwright.sync_api import sync_playwright
+    import uploads_browser
     App, DESK, INIT, IGNORE = cb.App, cb.DESK, cb.INIT, cb.IGNORE
     app = App(data)
     try:
@@ -511,6 +510,7 @@ def run(data, check, cb):
                 review4(page, app, look, phone, check)
                 ctx.close()
             worker(browser, app, INIT, check)
+            uploads_browser.run(browser, app, p, check, cb)          # Uploads on Right cost's table (GP, 7 Dec 2026): last, as it uploads sheets of its own
             browser.close()
     finally:
         app.stop()

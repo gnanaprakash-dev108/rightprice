@@ -138,3 +138,26 @@
 /* part P1 (4 Dec 2026): a tile that opens the rows behind its figure */
 .stile.open { cursor: pointer; }
 .stile.open:hover, .stile.open:focus-visible { outline: 2px solid var(--link, #2563eb); outline-offset: 1px; }
+/* GP, 7 Dec 2026: Uploads' three lists on Right cost's table (RP.table) inside this page's box (.pg): the box's own table,
+   card and chip rules (web/pages/common.css) kept off it, so it looks as on Right cost; the page's own card is the card's
+   text (one border, the tick box beside it); a phone's tick box in its place inside a card of the page */
+.pg .rpt { font-size: 13px; line-height: normal; }
+.pg .rpt table.grid { display: table; gap: 0; border-collapse: separate; font-size: 12.5px; }
+.pg .rpt .grid th, .pg .rpt .grid td { text-align: left; border-bottom: 1px solid var(--border); }
+.pg .rpt .grid th { padding-left: 10px; padding-right: 10px; color: var(--text2); font-weight: 800; z-index: 3; font-variant-numeric: normal; }
+.pg .rpt .grid th.pin { z-index: 4; }
+.pg .rpt .grid td { padding: 0 10px; }
+.pg .rpt .grid th.n, .pg .rpt .grid td.n { text-align: right; }
+.pg .rpt .grid td.wrap { min-width: 0; }
+.pg .rpt .grid tr:hover td { background: var(--hover); }
+.pg .rpt .grid tr.picked td { background: var(--selected); }
+.pg .rpt .chips { gap: 6px; margin: 0 0 10px; }
+.pg .rpt .chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--selected); color: var(--text); padding: 3px 8px 3px 11px; font-size: 12px; font-weight: inherit; white-space: nowrap; min-height: 0; cursor: auto; }
+.pg .rpt .chip.bad { background: #FBE3DD; color: #8E2A17; }
+.pg .rpt .cards > .card { padding: 0; margin-top: 0; box-shadow: none; }
+.rpt .rpt-own .upl { border: 0; background: none; padding: 0; border-radius: 0; }
+.rpt .crow .ck { position: static; opacity: 1; }
+/* GP, 7 Dec 2026: the cards at least 300 px wide (as RP.table's cfg.cardMin; here too, whichever is in place), a file's
+   or a mill's name shown whole, wrapped */
+.pg .rpt .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important; }
+.rpt .rpt-own .upl-top { white-space: normal; overflow-wrap: anywhere; }

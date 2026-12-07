@@ -131,6 +131,7 @@ def desk(browser, app, check, cb):
     page.goto(f"{app.base}/?at={time.time()}#rightcost")
     page.wait_for_selector(".main .toolbar.rctool #search")
     page.evaluate("() => { if (typeof setView === 'function') setView('list'); }")
+    page.wait_for_selector(".main .toolbar.rctool:has(#search) .count")          # Right cost's rows come (its count shows once they have)
     page.wait_for_timeout(300)
     rc = page.evaluate(SIG, ".main .toolbar.rctool:has(#search)")
     open_list(page, app, fresh=True)
