@@ -150,6 +150,16 @@ def exact_set(text, words=True):
     return {re.sub(r"\s+", " ", str(text or "")).strip().casefold()}
 
 
+def exact_missing(text, found, read=None, words=True):
+    """The entries of an exact search, exactly as typed, that found no row (after the list's own reading of an entry, `read`:
+    F12 as F0012, and its filters): `found` the matching rows' codes (or names), case aside. Every list doing exact search
+    sends it as `exact_missing` (an empty list: every entry found something), so the page can say which found nothing."""
+    read = read or (lambda t: t.casefold())
+    have = {str(x).casefold() for x in found if x is not None}
+    typed = terms(text) if is_list(text) or words else [re.sub(r"\s+", " ", str(text or "")).strip()]
+    return [t for t in dict.fromkeys(typed) if t and read(t) not in have]
+
+
 def values(v):
     """A filter's values: one, or several sent with new lines between them (the Filters panel's ticks), blanks left out."""
     return list(dict.fromkeys(x.strip() for x in str(v or "").split("\n") if x.strip()))
@@ -530,14 +540,18 @@ def suppliers_view(params):
     from rules import supplier
     if not asked(params) and not (params or {}).get("against"):
         return supplier.suppliers()
-    d, q, page, _, total = _suppliers(params)
+    d, q, page, every, total = _suppliers(params)
     rows = [x for x in d["suppliers"] if x.get("bought") or x.get("quoted")]
     # the bars of the list share one scale over every mill (the largest gap or band edge, 5% to 40%), so a page of them
     # compares with the next; a column empty for every mill is said, so the page leaves it out (recheck 2, 2 Dec 2026)
     edges = [abs(v) for x in rows for v in (x.get("gap"), x.get("band_lo"), x.get("band_hi")) if v is not None]
     span = min(40, max([5, *edges]))
     empty = [k for k in ("quoted", "returned", "metres_uncosted") if not any(x.get(k) for x in rows)]
-    return dict(d, suppliers=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"], span=span, empty_cols=empty)
+    out = dict(d, suppliers=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"], span=span, empty_cols=empty)
+    if q["match"] == "exact":                 # a mill found by its whole name or its key (exact_set's reading)
+        out["exact_missing"] = exact_missing(q["q"], [v for x in every for v in (x.get("name"), x.get("key"))],
+                                             lambda t: re.sub(r"\s+", " ", t).strip().casefold(), words=False)
+    return out
 
 
 @router.get("/api/suppliers/download", "page:rightcost")
@@ -613,8 +627,11 @@ def groups_view(params):
     from rules import fab_groups
     if not asked(params) and not (params or {}).get("recent") and not (params or {}).get("code"):
         return fab_groups.listing()
-    d, q, page, _, total = _groups(params)
-    return dict(d, groups=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"])
+    d, q, page, every, total = _groups(params)
+    out = dict(d, groups=page, total=total, offset=q["offset"], limit=q["limit"], sort=q["sort"], dir=q["dir"])
+    if q["match"] == "exact":                 # a group code typed the old way or short (F12) read as F0012
+        out["exact_missing"] = exact_missing(q["q"], [g.get("code") for g in every], lambda t: group_word(t.casefold()))
+    return out
 
 
 @router.get("/api/groups/download", "page:groups")
