@@ -46,7 +46,7 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
 1. **Close the SWOT items on GP's side** (guided by Claude): a second Admin on Users and roles (done 7 Dec 2026);
-   two-step sign-in on GP's GitHub account; the "Protect main" ruleset is Active (done 7 Dec 2026). A preview site needs the Standard plan: GP's call.
+   two-step sign-in on GP's GitHub account (done); the "Protect main" ruleset is Active (done 7 Dec 2026). A preview site needs the Standard plan: GP's call.
 2. **First real quote round:** GP uploads one real round of mill quotes (Right cost > Upload quotes); Claude follows it end
    to end and fixes what trips him up. Until then the desk, meeting sheets, walk-away and quote history are empty.
 3. **Fibre Dyed** (open decision 2): cost about 795 codes as Yarn Dyed, or leave them uncosted.
