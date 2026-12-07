@@ -1,6 +1,6 @@
 # Handover for the next build session
 
-Written 4 December 2026, updated 7 December 2026 (`main` at 62c208b). Read [CLAUDE.md](../CLAUDE.md) first (GP's
+Written 4 December 2026, updated 7 December 2026 (`main` at 65487b6). Read [CLAUDE.md](../CLAUDE.md) first (GP's
 standing instructions), then this file, then
 [PROGRESS.md](../PROGRESS.md) (what is live, GP's open decisions, the nine rules) and [BLOCKS.md](BLOCKS.md).
 
@@ -23,10 +23,17 @@ standing instructions), then this file, then
 
 - PR 70 merged: Fab library, Purchase lines and Suppliers use Right cost's table (WFX toolbar, item column header,
   Columns panel), each page with its own data; per-page checks; CLAUDE.md.
+- PR 72 merged and live (7 Dec 2026): Fab groups, the Negotiation desk and Uploads on Right cost's table; the
+  one-block-per-page split ([PAGES.md](PAGES.md)); like search as you type, exact search on Enter; "Showing X of Y
+  records"; stale saved filters dropped silently, built-in views never pruned. Live deep health OK.
+- Builder choices still to show GP: where the small shared helpers sit (paisa, isFirm, rsShort, lakh in
+  `purchases-shared.js` versus Right cost's shared file; bandPill); access.js under FE-Shell; calculator.css and nego.css
+  kept shared. `checks/fablib_browser.py` uses Playwright `drag_and_drop`, which can pick the wrong row in a scrolling
+  Columns list (fixed for Fab groups only).
 - First fast deploy confirmed (about 5 minutes); live deep health OK, 24 migrations, 129 tools.
 - History rewrite done and force-pushed (PROGRESS.md, open decision 5). Only `main` remains; old clones must be replaced.
 - Sign-in: setup A, guest invites (GP, 7 Dec 2026).
-- GP is adding a "Protect main" ruleset (pull request + green `checks`, no force push or deletion, admin bypass). A
+- "Protect main" ruleset is Active (pull request + green `checks`, no force push or deletion, admin bypass). A
   history rewrite needs it paused first.
 - **One block per page (GP, 7 Dec 2026):** the front end is one block per page, each page's code in its own file (moved
   as is); what several pages of an area share is its `FE-<Area>-Shared` block. [PAGES.md](PAGES.md) is GP's copy-ready
