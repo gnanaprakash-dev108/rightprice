@@ -409,8 +409,8 @@ def review_b1(page, app, look, phone, check):
 # ---------------------------------------------------------------- the fourth review's findings, on Purchase lines (a server list)
 def lines_page(page, app, phone):
     page.goto(f"{app.base}/?at={time.time()}#purchase-lines/all")
-    page.wait_for_function("""ph => { const e = document.querySelector('.rpg[data-grid="purchase-lines"]');
-        return e && e.querySelectorAll(ph ? '.rpg-card' : 'table.rpg-t tbody tr').length >= 100; }""", arg=phone, timeout=60000)
+    page.wait_for_function("""ph => { const e = document.querySelector('.rpt[data-table="purchase-lines"]');          // part F3-C: Right cost's table (RP.table)
+        return e && e.querySelectorAll(ph ? '.crows .crow' : 'table.grid tbody tr').length >= 100; }""", arg=phone, timeout=60000)
     page.wait_for_timeout(800)
 
 
@@ -419,7 +419,7 @@ def lines_asked(page):
 
 
 def review4(page, app, look, phone, check):
-    rows_at = ".rpg[data-grid='purchase-lines'] " + (".rpg-card" if phone else "tbody tr")
+    rows_at = ".rpt[data-table='purchase-lines'] " + (".crows .crow" if phone else "table.grid tbody tr")
     errors0 = len(page.errors)
     # 1. a further page answered from the offline copy (X-RP-Saved): refused, the rows kept, Try again asks the network
     page.asked.clear()
@@ -435,17 +435,17 @@ def review4(page, app, look, phone, check):
     if phone:
         page.mouse.move(195, 600)           # over the cards (not a control the last step left the pointer on)
     else:
-        page.hover(".rpg[data-grid='purchase-lines'] .rpg-scroll")
+        page.hover(".rpt[data-table='purchase-lines'] .gridscroll")
     page.mouse.wheel(0, 200000)
     try:
-        page.wait_for_selector(".rpg[data-grid='purchase-lines'] .rpg-moreerr button", timeout=30000)
+        page.wait_for_selector(".rpt[data-table='purchase-lines'] .rpt-moreerr button", timeout=30000)
     except Exception:  # noqa: BLE001 - said by the check
         pass
-    after = [page.locator(rows_at).count(), page.locator(".rpg[data-grid='purchase-lines'] .rpg-moreerr").count(), saved["n"]]
-    words = page.inner_text(".rpg[data-grid='purchase-lines'] .rpg-moreerr") if after[1] else ""
+    after = [page.locator(rows_at).count(), page.locator(".rpt[data-table='purchase-lines'] .rpt-moreerr").count(), saved["n"]]
+    words = page.inner_text(".rpt[data-table='purchase-lines'] .rpt-moreerr") if after[1] else ""
     page.unroute(at_lines)
     if after[1]:
-        page.click(".rpg[data-grid='purchase-lines'] .rpg-moreerr button")
+        page.click(".rpt[data-table='purchase-lines'] .rpt-moreerr button")
         try:
             page.wait_for_function("s => document.querySelectorAll(s).length >= 200", arg=rows_at, timeout=30000)
         except Exception:  # noqa: BLE001 - said by the check
@@ -457,18 +457,15 @@ def review4(page, app, look, phone, check):
 
     # 2. keys, a wheel or a swipe aimed at a control, or a swipe towards the start, ask for no page; the reader's own towards the end, one
     lines_page(page, app, phone)
-    fold = page.locator(".rpg .rpg-extra button.fold-btn").first          # a phone: the filters folded
-    if fold.count() and not page.locator(".plfilters").is_visible():
-        fold.click()
-        page.wait_for_timeout(300)
     if phone:
         page.evaluate("() => scrollTo(0, 1e9)")
     else:
-        page.evaluate("() => { const s = document.querySelector('.rpg[data-grid=\"purchase-lines\"] .rpg-scroll'); s.scrollTop = 1e9; }")
+        page.evaluate("() => { const s = document.querySelector('.rpt[data-table=\"purchase-lines\"] .gridscroll'); s.scrollTop = 1e9; }")
     page.wait_for_timeout(1600)
     n0 = len(lines_asked(page))
-    # a text box of the list's own (its filters'), focused where it is (the end kept in view): keys typed in it, a wheel on it
-    box = ".rpg[data-grid='purchase-lines'] .plfilters input[type=text]"
+    # a text box of the list's own (its search box: part F3-C moved its filters' text boxes into the Filters panel), focused where
+    # it is (the end kept in view): keys typed in it, a wheel on it
+    box = ".rpt[data-table='purchase-lines'] .rctool input.search"
     page.evaluate("s => document.querySelector(s).focus({ preventScroll: true })", box)
     for key in ("End", "ArrowDown", "PageDown"):          # (a letter or a space typed would bring the box into view: the page's own scroll)
         page.keyboard.press(key)
@@ -476,7 +473,7 @@ def review4(page, app, look, phone, check):
     touch = """([sel, y0, y1]) => { const t = document.querySelector(sel); const at = y => new Touch({ identifier: 7, target: t, clientX: 100, clientY: y });
         t.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [at(y0)], changedTouches: [at(y0)] }));
         t.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [at(y1)], changedTouches: [at(y1)] })); }"""
-    area = ".rpg[data-grid='purchase-lines'] " + (".rpg-cards" if phone else ".rpg-scroll")
+    area = ".rpt[data-table='purchase-lines'] " + (".crows" if phone else ".gridscroll")
     if phone:
         page.evaluate("() => scrollTo(0, 1e9)")
         page.wait_for_timeout(1600)
@@ -491,7 +488,7 @@ def review4(page, app, look, phone, check):
     page.wait_for_timeout(2500)
     n_own = len(lines_asked(page)) - n0 - n_aimed
     page.keyboard.press("Escape")
-    check(f"F3-B Purchase lines ({look}): with the end in view, keys and a wheel aimed at a filter's text box" + (", or a swipe towards the start," if phone else "")
+    check(f"F3-B Purchase lines ({look}): with the end in view, keys and a wheel aimed at the list's search box" + (", or a swipe towards the start," if phone else "")
           + " ask for no page; the reader's own " + ("swipe" if phone else "wheel") + " towards the end asks for one",
           n_aimed == 0 and n_own == 1 and len(page.errors) == errors0, f"aimed {n_aimed} own {n_own} {page.errors[errors0:][:3]}")
 
@@ -505,6 +502,7 @@ def review4(page, app, look, phone, check):
         page.wait_for_timeout(500)
     except Exception:  # noqa: BLE001 - said by the check
         pass
+    page.evaluate("() => document.querySelectorAll('.main details').forEach(d => { d.open = true; })")          # part F3-C: the table's error state folds the detail under Details
     said = page.inner_text(".main")
     page.unroute(the_list)
     check(f"F3-B Purchase lines ({look}): a refusal whose detail is a list (a 422) is said in words (\"Input should be a valid integer: limit\"), never [object Object]",

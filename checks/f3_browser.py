@@ -18,8 +18,7 @@ import urllib.parse
 LISTS = [
     {"name": "Fab groups", "addr": "groups", "gid": "groups", "api": "/api/groups", "rows": "groups", "idcol": "code",
      "sort": "code", "hide": "name", "filter": ("recent", "yes")},
-    {"name": "Purchase lines", "addr": "purchase-lines", "gid": "purchase-lines", "api": "/api/purchases/lines", "rows": "rows", "idcol": "code",
-     "sort": "code", "hide": "mill", "filter": ("counts", "apart")},
+    # Purchase lines: Right cost's table since part F3-C (7 Dec 2026): its checks, and next_page's, are checks/plines_browser.py
 ]
 # the lists on Right cost's table (RP.table, web/pages/rightcost-table.js; GP, 7 Dec 2026, "One table: Right cost's"): the same
 # checks on its DOM (.rpt[data-table=...], .rctool, the Filters panel, ⋮ Export, the Columns panel, rp-table:<id>:v1)
@@ -54,7 +53,6 @@ def run(data, check, cb):
                 for lst in TABLES:
                     one_table(page, app, lst, look, phone, check)
                 one_group(page, app, look, phone, check)
-                next_page(page, app, look, phone, check)
                 right_cost(page, app, look, phone, check, openpyxl)
                 ctx.close()
             browser.close()

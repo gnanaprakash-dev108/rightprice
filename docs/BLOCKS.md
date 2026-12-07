@@ -184,7 +184,7 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3, fablib
+**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3, fablib, plines
 
 ### FE-Suppliers
 
@@ -386,15 +386,15 @@ time for a code) opened from anywhere.
 - `web/purchases.js`
 - `web/purchases.css`
 
-**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/download` (part F3: the Fab groups as shown), `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `POST /api/lists/purchase-lines/download` (part F3-C: the ticked lines), `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/download` (part F3: the Fab groups as shown), `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
 
 **Tables:** none.
 
 **Depends on:** FE-Kit, FE-Shell, BE-Purchases, BE-FabGroups.
 
-**Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"); check_server stage2_checks.
+**Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"), plines ("Purchase lines", part F3-C: checks/plines_browser.py); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3, f3b
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3, f3b, plines
 
 ### FE-FabLibrary
 
@@ -692,7 +692,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3, plines
 
 ### BE-FabGroups
 
@@ -1080,6 +1080,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/f3b_browser.py` (check_browser.py's section "f3b": the table tool on the small lists, a computer and an iPhone 13, and the fourth review's findings, part F3-B)
 - `checks/fablib_browser.py` (check_browser.py's section "fablib": the Fab library on the one table, RP.table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/suppliers_browser.py` (check_browser.py's section "suppliers": the Supplier list on Right cost's table, a computer and an iPhone 13, part F3-C)
+- `checks/plines_browser.py` (check_browser.py's section "plines": Purchase lines on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
