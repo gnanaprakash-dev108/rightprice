@@ -41,9 +41,12 @@ function toolbar(rows) {
   if (state.loaded && !state.rows.length && !state.loadError) return h("div", { class: "toolbar rctool" }, h("span", { class: "spacer" }), ib("dots", "More", moreMenu(rows)));
   const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
   const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
-  input.addEventListener("input", () => { s.text = input.value; });
-  input.addEventListener("keydown", e => { if (e.key === "Enter") runSearch(s.mode); });
-  input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); s.text = terms(t).join(", "); input.value = s.text; } });
+  input.addEventListener("input", () => { s.text = input.value; searchTyped(); });
+  input.addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(searchTyped.t); runSearch(s.mode); } });
+  input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); s.text = terms(t).join(", "); input.value = s.text; searchTyped(); } });
+  // a search being typed when the page is drawn again: the new box keeps the focus and the caret
+  const was = document.activeElement && document.activeElement.id === "search" ? document.activeElement : null;
+  if (was) { const at = [was.selectionStart, was.selectionEnd]; setTimeout(() => { if (input.isConnected && document.activeElement !== input) { input.focus(); try { input.setSelectionRange(at[0], at[1]); } catch (e) { /* not a text box */ } } }, 0); }
   const sch = s.active ? RP.table.searchChip(s.active, 40, () => { s.active = null; s.text = ""; rerunWithSkeleton(); }) : null;
   const slider = items && state.view === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(state.cardSize), "aria-label": "Card size", oninput: e => { state.cardSize = Number(e.target.value); store.set("cardSize", state.cardSize); const c = $(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))`; } }) : null;
   // part F3-C: the one table's toolbar (web/pages/rightcost-table.js RP.table.toolbar), handed Right cost's own state
@@ -54,6 +57,16 @@ function toolbar(rows) {
     sort: { name: sortName(), tip: st.dir === "asc" ? (st.field === "added" ? "Oldest to latest" : "Ascending") + ": click for descending" : (st.field === "added" ? "Latest to oldest" : "Descending") + ": click for ascending", flip: flipSort,
       menu: e => menu(e.currentTarget, sortFields().map(([k, l]) => ({ label: l, on: st.field === k, run: () => setSort(k) }))) },
     filtersOn: filtersOn(), openFilters: openDrawer, more: moreMenu(rows), sheet: sortSheet });
+}
+// GP, 7 Dec 2026: a like search runs as it is typed, 300 ms after the last key (an exact one on Enter or Search, as before)
+function searchTyped() {
+  clearTimeout(searchTyped.t);
+  if (state.search.mode !== "like") return;
+  searchTyped.t = setTimeout(() => {
+    const s = state.search, t = s.text.trim(), a = s.active;
+    if (s.mode !== "like" || (a ? a.mode === "like" && a.text === t : !t)) return;
+    runSearch("like");
+  }, 300);
 }
 // "Showing 100 of 1,696 records", "1 record"
 const countWords = (n, showing) => n === 1 ? "1 record" : `${showing ? "Showing " : ""}${Math.min(state.shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;

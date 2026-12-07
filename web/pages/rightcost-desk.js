@@ -92,7 +92,7 @@ function deskGrid() {
       { id: "stake_unsure", header: "Rs above should-cost + freight, quotes above the range (unsure, apart)", num: true, width: 200, value: r => r.stake_unsure || null, cell: r => r.stake_unsure ? h("span", { class: "muted" }, n0(r.stake_unsure)) : "" },
       { id: "step", header: "Step", width: 180, cell: r => deskControls(r).step },
       { id: "status", header: "Status", width: 200, value: r => r.status === "Agreed" && r.agreed_price !== null ? `Agreed at Rs ${n2(r.agreed_price)}` : r.status, cell: r => deskControls(r).status },
-      { id: "remarks", header: "Remarks", width: 190, cell: r => deskControls(r).remarks },
+      { id: "remarks", header: "Remarks", width: 190, keepEmpty: true, cell: r => deskControls(r).remarks },
       { id: "updated_at", header: "Last changed", width: 160, tdClass: "wrap", value: r => String(r.updated_at || "") || null, cell: r => h("span", { class: "muted" }, when(r)) },
       { id: "acts", header: "Actions", sort: false, export: false, width: 280, tdClass: "wrap", cell: r => deskControls(r).acts }],
     rowClass: r => r.status === "Agreed" ? "desk-agreed" : null,

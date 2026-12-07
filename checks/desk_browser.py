@@ -147,18 +147,16 @@ def run(page, app, look, phone, check, mill_a):
     page.unroute(re.compile(r".*/api/desk(\?.*)?$"))
 
     # ---- 6. the table tool's earlier saved view (rp-grid:desk:v1): read once into Right cost's table's, then removed; a mill
-    # no row has stays applied with its chip, and taking it off shows the rows the other filter keeps
+    # no row has any more is dropped without a word (GP, 7 Dec 2026), the other filter kept
     page.evaluate("ks => { localStorage.removeItem(ks[0]); localStorage.setItem(ks[1], JSON.stringify({ v: 1, filters: { mill: 'MU Gone Mill', status: 'Open' } })); }", [KEY, OLD])
     open_desk(page, app, phone)
-    gone = [page.locator(rows_at(phone)).count(), page.inner_text(f"{T} .chips")]
+    page.wait_for_timeout(300)
+    got = [page.locator(rows_at(phone)).count(), page.inner_text(f"{T} .chips")]
     kept = json.loads(page.evaluate("k => localStorage.getItem(k)", KEY) or "{}")
     old = page.evaluate("k => localStorage.getItem(k)", OLD)
-    page.click(f"{T} .chips .chip:has-text('Mill: MU Gone Mill') button")
-    page.wait_for_timeout(500)
     opens = sum(r["status"] == "Open" for r in app.api("/api/desk")["rows"])
-    back = page.locator(rows_at(phone)).count()
-    check(f"Desk on Right cost's table ({look}): the earlier saved view (rp-grid:desk:v1) is read once into rp-table:desk:v1 and removed; a mill no row has "
-          "shows no row with its chip (\"Mill: MU Gone Mill\"), and taking the chip off shows the Open rows",
-          gone[0] == 0 and "Mill: MU Gone Mill" in gone[1] and "Status: Open" in gone[1] and kept.get("filters") == {"mill": ["MU Gone Mill"], "status": ["Open"]}
-          and old is None and back == opens > 0 and len(page.errors) == errors0, f"{gone} {kept} {old} {back} vs {opens} {page.errors[errors0:][:3]}")
+    check(f"Desk on Right cost's table ({look}): the earlier saved view (rp-grid:desk:v1) is read once into rp-table:desk:v1 and removed; its mill no "
+          "row has any more is dropped without a word (no chip, no error), its Status: Open kept (the Open rows)",
+          got[0] == opens > 0 and "Mill:" not in got[1] and "Status: Open" in got[1] and kept.get("filters") == {"status": ["Open"]}
+          and old is None and len(page.errors) == errors0, f"{got} vs {opens} {kept.get('filters')} {old} {page.errors[errors0:][:3]}")
     page.evaluate("ks => ks.forEach(k => localStorage.removeItem(k))", [KEY, OLD])

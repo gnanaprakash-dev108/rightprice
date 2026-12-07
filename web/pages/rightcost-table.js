@@ -157,7 +157,8 @@ function itemsGroupCell(r) {
      cfg: { id, label, columns: [{ id, header, width, pin, num, hidden, sort (true: the server sorts by it), firstDir, wrap,
             help, cell: r => text or node, value: r => its plain value (a ticked row's export), can: () => shown to this
             person }], code: the key column's id (pinned on a phone; exactKey: an exact search finds a row by its key too, so no
-            "No Results For" chip for a key typed), key: r => the row's key, open: r => what opening a row
+            "No Results For" chip for a key typed; an answer's exact_missing, when the server gives it, names the entries that
+            found no row instead), key: r => the row's key, open: r => what opening a row
             does, source: RP.grid.server(...), download: params => the download's address (cols and fmt added),
             exportShown: { url, name } (the ticked rows: POST {shown}), search: { placeholder, label, like, exact, exactWord },
             sort: { field, dir }, filters: [{ id, label, text, values: L => [[value, words, count]] }], views: [{ name,
@@ -174,7 +175,7 @@ function itemsGroupCell(r) {
             keeps the row (instead of the like and exact rules) }
      key    r => the row's key (default r.id)
      columns  sortable unless sort: false (any column: the browser sorts); sortBy: r => the value it sorts by instead of
-            its value (a month in time order); tdClass: the cell's own class
+            its value (a month in time order); tdClass: the cell's own class; keepEmpty: shown even when empty for every row (a box to type in)
      filters  [{ id, label, text, options: [[value, words]] or L => them (each counted on the rows), test: (r, value) =>
             whether the row stays (default: the row's field of that id, else value: r => its value, else the column's value
             equals it), values: L => [[value, words, count]] (instead of options) }]; with neither options nor values, the
@@ -189,6 +190,9 @@ function itemsGroupCell(r) {
      L.all  every row read; L.matched every row the search and filters keep, in order
      L.refresh()  the rows read again in place (the page's rows changed): the rows drawn, the ticks and the scroll kept;
             L.reload() from the first page. The first L.node() reads the rows.
+   GP, 7 Dec 2026, both modes: a like search runs as it is typed (300 ms after the last key; on the server only the latest
+   answer is drawn), an exact one on Enter or Search; a filter value kept from an earlier visit that no longer exists is
+   dropped without a word (in the browser: no row has it; on the server: its filter's values no longer hold it).
    The view is kept in this browser, per list: localStorage "rp-table:<id>:v1" (the columns, their order and widths, the
    view, a phone's rows, the sort, the filters, the saved view, the search's mode, the searches saved under a name); a
    damaged or older value gives the default, without a word. The table tool's earlier key ("rp-grid:<id>:v1") is read once
@@ -384,6 +388,7 @@ function itemsGroupCell(r) {
     s.firstElementChild.classList.add("sheet");
   }
 
+  const TYPE_PAUSE = 300;          // ms after the last key before a like search runs (GP, 7 Dec 2026)
   // "Showing 100 of 1,696 records", "1 record" (Right cost's words)
   const showing = (shown, n, lead) => n === 1 ? "1 record" : `${lead ? "Showing " : ""}${Math.min(shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;
   const searchChip = (active, max, clear) => h("span", { class: "chip" }, `${active.mode === "exact" ? "Exact" : "Search"}: ${active.text.length > max ? active.text.slice(0, max) + "…" : active.text}`,
@@ -493,7 +498,7 @@ function itemsGroupCell(r) {
       const out = new Set();
       if (!L.rows.length) return out;
       for (const c of usable()) {
-        if (fixedCol(c)) continue;
+        if (fixedCol(c) || c.keepEmpty) continue;
         if (!L.rows.some(r => { const v = valueOf(r, c); return v !== null && v !== undefined && v !== ""; })) out.add(c.id);
       }
       return out;
@@ -596,6 +601,8 @@ function itemsGroupCell(r) {
     // more: the next page added under the rows shown (nothing else drawn again, the scroll kept); fresh: the rows shown asked
     // again in place (a list being worked out again); else the first page
     async function load(more, fresh) {
+      // a list on the server: a kept value its filter's values already rule out (a fixed list) dropped before asking
+      if (!more && L.pruneNext && !local && prune()) { save(); if (cfg.onFilters) cfg.onFilters(L); }
       const my = ++L.seq;
       L.loading = true; L.error = null; L.moreError = null;
       if (!more && !fresh) { L.rows = []; L.total = null; L.selection.clear(); paint(); }
@@ -616,6 +623,7 @@ function itemsGroupCell(r) {
           rows = d.rows;
         }
         L.rows = more ? L.rows.concat(rows) : rows; L.total = d.total; L.data = d.data; L.loaded = true; L.loading = false;
+        if (!more && L.pruneNext) { L.pruneNext = false; if (prune()) { save(); changed(); return; } }          // asked again without them
         if (!(more && appendRows(rows))) paint();
         else tailState();
       } catch (e) {
@@ -625,20 +633,55 @@ function itemsGroupCell(r) {
         if (more) { L.moreError = e.message || String(e); tailState(); }
         else { L.error = e.message || String(e); L.loaded = true; paint(); }
       }
-      if (cfg.onLoad) cfg.onLoad(L);
+      if (cfg.onLoad) keepCaret(() => cfg.onLoad(L));          // a page that draws itself again around the table: the search box keeps the focus
     }
+    // GP, 7 Dec 2026: a filter's value kept from an earlier visit (the view kept in this browser, a saved search) that no
+    // longer exists is dropped without a word: a list in the browser, a value no row has (whatever the other filters); a list
+    // on the server, a value its filter's values (the server's, over the whole list) no longer hold. Never for an empty page
+    // the other filters make. True when one was dropped.
+    function prune() {
+      let gone = false;
+      for (const [id, v] of Object.entries(L.filters)) {
+        const f = filterOf(id);
+        if (!f || !Array.isArray(v)) continue;
+        let keep;
+        if (local) keep = x => (L.all || []).some(r => passes(f, r, [x]));
+        else {
+          let known = []; try { known = f.values(L) || []; } catch (e) { known = []; }
+          if (!known.length) continue;          // the values not known: nothing dropped
+          keep = x => known.some(y => String(y[0]) === x);
+        }
+        const now = v.filter(keep);
+        if (now.length === v.length) continue;
+        gone = true;
+        if (now.length) L.filters[id] = now; else delete L.filters[id];
+      }
+      return gone;
+    }
+    L.pruneNext = Object.keys(L.filters).length > 0;
     L.reload = () => load(false);
     L.refresh = () => (!L.loaded || L.error ? load(false) : load(false, true));
     L.more = () => { if (!L.loading && L.total !== null && L.rows.length < L.total) load(true); };
     const changed = () => { if (cfg.onFilters) cfg.onFilters(L); load(false); };
 
     // ---------------------------------------------------------------- the search, the saved views, the sort, the filters
-    function runSearch(mode) { L.search.mode = mode; const t = L.search.text.trim(); L.search.active = t ? { text: t, mode } : null; save(); changed(); }
+    // GP, 7 Dec 2026: a like search runs as it is typed, after a short pause (an exact one on Enter or Search, as before); on
+    // the server only the latest answer is drawn (load's seq)
+    function typed() {
+      clearTimeout(L.typing);
+      if (L.search.mode !== "like") return;
+      L.typing = setTimeout(() => {
+        const t = L.search.text.trim(), a = L.search.active;
+        if (L.search.mode !== "like" || (a ? a.mode === "like" && a.text === t : !t)) return;
+        runSearch("like");
+      }, TYPE_PAUSE);
+    }
+    function runSearch(mode) { clearTimeout(L.typing); L.search.mode = mode; const t = L.search.text.trim(); L.search.active = t ? { text: t, mode } : null; save(); changed(); }
     L.runSearch = runSearch;
     const views = () => [...(cfg.views || [{ name: "Default", filters: {} }]), ...L.searches];
     function applySaved(x) {
       if (!x) return;
-      L.saved = x.name; L.filters = JSON.parse(JSON.stringify(x.filters || {}));
+      L.saved = x.name; L.filters = JSON.parse(JSON.stringify(x.filters || {})); L.pruneNext = true;
       if (x.sort) L.sort = Object.assign({}, x.sort);
       if (x.search) { L.search.active = Object.assign({}, x.search); L.search.text = x.search.text; } else if (x.search === null || x.name === "Default") { L.search.active = null; L.search.text = ""; }
       if (L.input) L.input.value = L.search.text;
@@ -925,9 +968,9 @@ function itemsGroupCell(r) {
     function bar() {
       if (!L.input) {
         L.input = h("input", { class: "search", type: "search", enterkeyhint: "search", "aria-label": cfg.search.label });
-        L.input.addEventListener("input", () => { L.search.text = L.input.value; });
-        L.input.addEventListener("keydown", e => { if (e.key === "Enter") runSearch(L.search.mode); });
-        L.input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); L.search.text = terms(t).join(", "); L.input.value = L.search.text; } });
+        L.input.addEventListener("input", () => { L.search.text = L.input.value; typed(); });
+        L.input.addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(L.typing); runSearch(L.search.mode); } });
+        L.input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); L.search.text = terms(t).join(", "); L.input.value = L.search.text; typed(); } });
       }
       L.input.placeholder = isPhone() ? "Search" : cfg.search.placeholder;
       if (L.input.value !== L.search.text && document.activeElement !== L.input) L.input.value = L.search.text;
@@ -951,8 +994,12 @@ function itemsGroupCell(r) {
         if (L.rows.length) chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(false)));
         if (s.active) chips.push(searchChip(s.active, 24, clear));
       }
-      // codes of an exact search that no row has (every row loaded): said, as Right cost's "No Results For"
-      if (s.active && s.active.mode === "exact" && L.loaded && !L.error && L.total !== null && L.rows.length >= L.total && cfg.code) {
+      // codes of an exact search that no row has: said, as Right cost's "No Results For". The server's own word where it gives
+      // one (exact_missing: the entries as typed that found no row, its own reading of a code applied, "F12" as F0012; GP,
+      // 7 Dec 2026: a term that found a row is never named); else worked out here once every row is loaded
+      const missing = !local && L.data && Array.isArray(L.data.exact_missing) ? L.data.exact_missing : null;
+      if (s.active && s.active.mode === "exact" && L.loaded && !L.error && missing) for (const t of missing) chips.push(h("span", { class: "chip bad" }, `No Results For: ${t}`));
+      else if (s.active && s.active.mode === "exact" && L.loaded && !L.error && L.total !== null && L.rows.length >= L.total && cfg.code) {
         const have = new Set(L.rows.map(r => String(valueOf(r, allCols.find(c => c.id === cfg.code)) || "").toLowerCase()));
         if (cfg.exactKey) for (const r of L.rows) have.add(keyOf_(r).toLowerCase());          // the Supplier list: an exact search finds a mill by its key too (rules/table_tool.py)
         const ts = cfg.exactWhole && !/[\n,\t]/.test(s.active.text) ? [s.active.text.trim().replace(/\s+/g, " ")] : terms(s.active.text);
@@ -979,14 +1026,22 @@ function itemsGroupCell(r) {
       }
       return view() === "list" ? grid(Object.assign(gridOpts(false), { onScroll: null })) : cardsView();
     }
+    // the search box's focus and caret, put back after a redraw that moved or replaced it
+    function caretOf() {
+      const typing = !!L.input && document.activeElement === L.input, caret = typing ? [L.input.selectionStart, L.input.selectionEnd] : null;
+      return () => { if (typing && L.input.isConnected && document.activeElement !== L.input) { L.input.focus(); try { L.input.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text box */ } } };
+    }
+    function keepCaret(fn) { const back = caretOf(); fn(); back(); }
     function paint() {
       const open = L.el.querySelector(".colpanel");
+      const back = caretOf();
       const sc = L.el.querySelector(".gridscroll"), sx = sc ? sc.scrollLeft : 0, sy = sc ? sc.scrollTop : 0, cd = L.el.querySelector(".cards"), ct = cd ? cd.scrollTop : 0;
       fill(L.el, bar(), chipsRow(), body());
       L.el.classList.toggle("rpt-phone", isPhone());
       const sc2 = L.el.querySelector(".gridscroll"); if (sc2) { sc2.scrollLeft = sx; if (L.rows.length) sc2.scrollTop = sy; const hd = L.el.querySelector(".gridhead"); if (hd) hd.scrollLeft = sx; }
       const cd2 = L.el.querySelector(".cards"); if (cd2 && ct) cd2.scrollTop = ct;
       if (open && !isPhone()) { const w = L.el.querySelector(".gridwrap"); if (w) w.append(open); }
+      back();          // a search typed: the box keeps the caret
       L.painted = L.seq; L.paintedPhone = isPhone();
       selbar();
       watchEnd();

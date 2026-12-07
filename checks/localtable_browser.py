@@ -212,6 +212,32 @@ def desk(browser, app, check, cb):
           and agree and exact[0] == ["LT-003", "LT-011"] and "No Results For: LT-099" in exact[1] and exact_none == 0 and len(page.errors) == errors0,
           f"{like} {want_like} {pasted} {agree} {exact} {exact_none} {page.errors[errors0:][:3]}")
 
+    # ---- GP, 7 Dec 2026: a like search runs as it is typed (after a short pause), an exact one only on Enter or Search
+    page.click(f"{T} .rctool button[aria-label='Search: contains']")
+    drawn(page)
+    page.click(f"{T} input.search")
+    page.keyboard.type("gamma", delay=40)
+    page.wait_for_function("T => document.querySelectorAll(T + ' table.grid tbody tr').length === 4", arg=T, timeout=10000)
+    typed = [sorted(page.evaluate(CODES)), page.evaluate("T => document.activeElement === document.querySelector(T + ' input.search')", T),
+             page.input_value(f"{T} input.search")]
+    page.fill(f"{T} input.search", "")
+    page.wait_for_function("T => document.querySelectorAll(T + ' table.grid tbody tr').length === 5", arg=T, timeout=10000)
+    page.click(f"{T} .rctool button[aria-label='Exact search: the code']")
+    drawn(page)
+    page.click(f"{T} input.search")
+    page.keyboard.type("LT-002", delay=40)
+    page.wait_for_timeout(1000)
+    before_enter = page.locator(f"{T} table.grid tbody tr").count()
+    page.keyboard.press("Enter")
+    page.wait_for_function("T => document.querySelectorAll(T + ' table.grid tbody tr').length === 1", arg=T, timeout=10000)
+    page.fill(f"{T} input.search", "")
+    page.click(f"{T} .rctool button[aria-label='Search: contains']")
+    drawn(page)
+    gamma = sorted(r["code"] for r in ROWS if r["mill"] == "Mill Gamma")
+    check("Local table: like search runs as it is typed, after a short pause (\"gamma\": the 4 rows of Mill Gamma), the box keeping the focus and the "
+          "text; emptied, every row again; exact search waits for Enter (\"LT-002\": nothing until Enter, then that row)",
+          typed == [gamma, True, "gamma"] and before_enter == 5 and len(page.errors) == errors0, f"{typed} {gamma} {before_enter} {page.errors[errors0:][:3]}")
+
     # ---- the Filters panel: values and counts from the rows; a filter with its own test; a chip; saved under a name, kept over a reload
     page.click(f"{T} .rctool button[aria-label='Filters']")
     page.wait_for_selector("#drawer:not([hidden]) .attr[data-attr=status]")
@@ -239,6 +265,19 @@ def desk(browser, app, check, cb):
           "it; the search saved as \"Fifty or less\" is the saved view after a reload, its filter applied",
           sorted(mills) == want_m and statuses == want_s and filt[0] == sorted(r["code"] for r in order(lo, "price", False)[:5]) and "Against 50: 50 or less" in filt[1]
           and kept == [filt[0], "Fifty or less"] and len(page.errors) == errors0, f"{mills} {want_m} {statuses} {want_s} {filt} {kept} {page.errors[errors0:][:3]}")
+
+    # ---- GP, 7 Dec 2026: a filter value kept from an earlier visit that no row has any more is dropped without a word
+    page.evaluate("""k => { const v = JSON.parse(localStorage.getItem(k)); v.filters = { mill: ['Mill Omega', 'Mill Beta'], status: ['Done'] }; v.saved = 'Default';
+        localStorage.setItem(k, JSON.stringify(v)); delete window.LT; }""", KEY)
+    open_list(page, app)
+    stale = [sorted(page.evaluate(CODES)), page.inner_text(f"{T} .chips"), json.loads(page.evaluate("k => localStorage.getItem(k)", KEY))["filters"]]
+    want_st = sorted(r["code"] for r in ROWS if r["mill"] == "Mill Beta" and r["status"] == "Done")
+    check("Local table: a filter value kept in this browser that no row has any more (Mill Omega) is dropped without a word: no chip, no error; the "
+          "values still found (Mill Beta, Status Done) kept",
+          stale[0] == want_st[:5] and "Omega" not in stale[1] and "Mill: Mill Beta" in stale[1] and stale[2] == {"mill": ["Mill Beta"], "status": ["Done"]}
+          and len(page.errors) == errors0, f"{stale} {want_st} {page.errors[errors0:][:3]}")
+    page.evaluate("k => { const v = JSON.parse(localStorage.getItem(k)); v.filters = { band: ['lo'] }; v.saved = 'Fifty or less'; localStorage.setItem(k, JSON.stringify(v)); delete window.LT; }", KEY)
+    open_list(page, app)
 
     # ---- ⋮ Export as shown: every row kept (not only the page drawn), in the order shown, the columns shown; the ticked rows
     page.click(f"{T} table.grid thead th[data-col=price]")          # largest first
