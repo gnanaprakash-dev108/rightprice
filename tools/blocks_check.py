@@ -72,7 +72,9 @@ def blocks(text):
 SMOKE = "SMOKE"            # the smoke test: not a block of the map, a tag every limited run runs
 TAGGED = ("check_server.py", "check_browser.py")
 # a change to any of these runs everything (the data's shape, the checks themselves, how the app is put up, the data)
-FULL_BLOCKS = ("CHECKS", "DEPLOY", "DATA", "TOOLS")
+# FE-Shell and FE-Kit are on every page (7 Dec 2026, one block a page): their checks are every browser section, so a
+# change to them takes GitHub's full six-shard run rather than every section crowded into three shards
+FULL_BLOCKS = ("CHECKS", "DEPLOY", "DATA", "TOOLS", "FE-Shell", "FE-Kit")
 MOST_BLOCKS = 6             # a change touching more blocks than this runs everything
 FULL_LABEL = "full-checks"  # a pull request with this label runs everything
 
