@@ -4,6 +4,24 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Part F3-C, the Supplier list on Right cost's table (7 Dec 2026, branch tbl-suppliers; GP's decision "One table: Right cost's"; not merged)
+
+GP: the Supplier list's table has exactly the Right cost list's structure and functions (the WFX layout); only its data and
+columns are its own. `web/pages/rightcost-suppliers.js` now draws the list with `RP.table` (web/pages/rightcost-table.js), on
+the server a page at a time as before (`GET /api/suppliers`): Right cost's toolbar (like search, exact search on the whole
+supplier name, the search box, "Showing X of Y records", card and list views, the saved views Default / Above / Inside /
+Below its own band, the sort and its direction, the Filters panel, ⋮ More), the header row with the tick box, the Columns
+rail and panel (tick, drag, Reset to default, kept in this browser under `rp-table:suppliers:v1`; the old `rp-grid:suppliers:v1`
+is read once), cards and a phone's compact rows, the selection bar. Its RP.grid toolbar and table are gone. "Against its
+band" is in the Filters panel; Export CSV and Excel as shown are in ⋮ (`GET /api/suppliers/download`), the ticked rows'
+export in ⋮ and the selection bar (`POST /api/lists/rightcost/download`). Kept: the band bar in "Gap against its own band"
+(each column has its width, so every header reads on two lines and nothing is cut short at 1280 px), the supplier's name to
+its page, the intro text, the ZLOI note, the 8-second refresh while the purchases are costed again, the freight note, the
+columns empty for every mill left out. `web/rightcost.css`: the Supplier table's rules follow the new table (the old
+`.supscroll`, `.supcards`, `.supcard` ones gone). Checked: check_browser section suppliers (new, `checks/suppliers_browser.py`,
+pages of 5 on the made-up data) and the existing supplier checks moved to the new table (1b, 1c, 2-packageb, package_d, p2;
+the Supplier list's entry of f3 moved into section suppliers).
+
 ## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 `web/pages/common.js` bandBar, `web/rightcost.css`: a mill's "gap against its own band" words are two whole pieces (the
