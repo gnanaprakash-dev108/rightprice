@@ -13,6 +13,12 @@
 # the data layer; the engine, the map and the front end's scripts with the suite) and the browser checks in six shards
 # (GP, 4 Dec 2026: six instead of three; check_browser.py's SHARDS, a fixed table that runs every section exactly once,
 # which tools/blocks_check.py proves; a run of a few blocks uses up to three shards, dealt by time).
+# A page's checks belong to that page (GP, 7 Dec 2026): a check file of checks/ counts toward the blocks of the parts that
+# call it, and a change to check_server.py's or check_browser.py's tables alone toward the blocks of the parts changed.
+# Faster start (GP, 7 Dec 2026): every job installs requirements-ci.lock (every package pinned, made from requirements.txt
+# and requirements-ci.in by python tools/blocks_check.py --lock, which fails until the lock is made again after either
+# changes) with uv, from uv's cache on GitHub (keyed on the lock): nothing is resolved, little is downloaded. The browser
+# jobs keep Playwright's image, whose Chromium comes installed (nothing to download or cache). The deploy is not touched.
 # The last job, "checks", passes only if every job that ran passed: it is the check that gates a merge. A failed nightly
 # run fails like any other: it shows red under Actions > Checks (filter: event "schedule"), and GitHub e-mails it.
 name: Checks
@@ -87,14 +93,20 @@ jobs:
       RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@localhost:5432/postgres     # without it check_server.py fails
       RIGHTPRICE_CHECK_PARTS: ${{ matrix.parts }}
       RIGHTPRICE_CHECK_BLOCKS: ${{ needs.plan.outputs.blocks }}                              # empty: every check
+      UV_LINK_MODE: copy                # uv's cache and Python's folder are on different disks: copy, without a warning
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
-      - name: Install packages
-        run: pip install -r requirements.txt
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements-ci.lock     # a new lock, a new cache
+          cache-suffix: py311
+          prune-cache: false            # keep the downloaded wheels: the point of the cache
+      - name: Install packages (requirements-ci.lock, every one pinned)
+        run: uv pip install --system -r requirements-ci.lock
       - name: Engine matches the V1 workbook
         if: ${{ matrix.engine }}
         run: python check_engine.py
@@ -112,8 +124,8 @@ jobs:
     needs: plan
     runs-on: ubuntu-latest
     # Playwright's own image: Chromium and the fonts it needs come installed, so nothing is fetched from apt (the runner's
-    # mirrors timed out on 1 Dec 2026 and failed every run). The image's version and the pip package below are the same,
-    # pinned together: change both at once.
+    # mirrors timed out on 1 Dec 2026 and failed every run). The image's version and playwright in requirements-ci.in are
+    # the same, pinned together: change both at once (tools/blocks_check.py fails if they differ).
     container:
       image: mcr.microsoft.com/playwright/python:v1.65.2-noble
     strategy:
@@ -135,11 +147,21 @@ jobs:
       RIGHTPRICE_CHECK_BLOCKS: ${{ needs.plan.outputs.blocks }}
       # inside a job's container a service is reached by its name, not localhost
       RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@postgres:5432/postgres
-      PIP_BREAK_SYSTEM_PACKAGES: "1"    # the image's own Python (3.12); the container is thrown away after the job
     steps:
       - uses: actions/checkout@v4
-      - name: Install packages (Playwright pinned to the image's version)
-        run: python3 -m pip install -r requirements.txt playwright==1.65.2
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements-ci.lock
+          cache-suffix: playwright-image          # the image's Python (3.12): wheels of its own
+          prune-cache: false
+      - name: Install packages (requirements-ci.lock, Playwright the image's version) into a venv on the image's Python
+        # a venv of our own: the image's Python is the system's; its Chromium stays where the image put it
+        # (PLAYWRIGHT_BROWSERS_PATH), and the venv's playwright, the same version, finds it there
+        run: |
+          uv venv --python "$(command -v python3)" "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -r requirements-ci.lock
       - name: Every page opens in a browser, light and dark and at phone width, and the main paths work (this shard's share)
         run: python3 check_browser.py
 
@@ -166,13 +188,21 @@ jobs:
           --health-retries 20
     env:
       RIGHTPRICE_TEST_DATABASE_URL: postgresql://postgres:checks@postgres:5432/postgres
-      PIP_BREAK_SYSTEM_PACKAGES: "1"
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Install packages (Playwright pinned to the image's version)
-        run: python3 -m pip install -r requirements.txt playwright==1.65.2
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements-ci.lock
+          cache-suffix: playwright-image
+          prune-cache: false
+      - name: Install packages (requirements-ci.lock, as the browser jobs) into a venv on the image's Python
+        run: |
+          uv venv --python "$(command -v python3)" "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          VIRTUAL_ENV="$RUNNER_TEMP/venv" uv pip install -r requirements-ci.lock
       - name: Main's code beside the change
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -195,6 +225,8 @@ jobs:
     # report-only: they never fail the run.
     name: lint
     runs-on: ubuntu-latest
+    env:
+      UV_LINK_MODE: copy
     steps:
       - uses: actions/checkout@v4
         with:
@@ -202,9 +234,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
-      - name: Install packages and the linters (pinned)
-        run: pip install -r requirements.txt ruff==0.16.9 pip-audit==2.9.0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements-ci.lock
+          cache-suffix: py311
+          prune-cache: false
+      - name: Install packages and the linters (requirements-ci.lock, ruff and pip-audit pinned there too)
+        run: uv pip install --system -r requirements-ci.lock
       - name: Python faults (ruff, pyflakes level)
         run: ruff check .
       - name: Every front-end script parses
