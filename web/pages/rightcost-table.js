@@ -164,6 +164,30 @@ function itemsGroupCell(r) {
             filters, sort }] (the first is "Default"), card: r => { code, side, desc, figs: [[label, value]], lines: [nodes],
             bar, icon }, more: L => [{ label, run }] (the page's own ⋮ entries), params: () => the page's own query,
             onLoad: L => after each answer, onFilters: L => after the filters or the search changed, empty: L => words }
+   RP.table(cfg) with cfg.local instead of cfg.source (GP, 7 Dec 2026, every list page on Right cost's table): a list whose
+   rows the page holds in the browser (the Negotiation desk, Uploads), on the same structure and the same code paths; only
+   the rows come from the page instead of the server. The search (like or exact, the same words as rules/table_tool.py
+   matcher and Right cost's own), the filters, the sort and the paging are done here, by the same page size and the same
+   "Scroll for the next N…" (the reader's own scroll only). What changes from the server mode:
+     local: { rows: () => the rows (or a promise of them), read again at each load; hay: r => the text a like search looks
+            in (default: every column's value but those with export: false); match: (r, text, mode) => whether a search
+            keeps the row (instead of the like and exact rules) }
+     key    r => the row's key (default r.id)
+     columns  sortable unless sort: false (any column: the browser sorts); sortBy: r => the value it sorts by instead of
+            its value (a month in time order); tdClass: the cell's own class
+     filters  [{ id, label, text, options: [[value, words]] or L => them (each counted on the rows), test: (r, value) =>
+            whether the row stays (default: the row's field of that id, else value: r => its value, else the column's value
+            equals it), values: L => [[value, words, count]] (instead of options) }]; with neither options nor values, the
+            values and their counts are worked out from the rows. A count is of the rows the search and the other filters
+            (as being picked) keep, as on Right cost's list
+     exportShown  { url, name }: Export as shown and the ticked rows both POST {shown: {fmt, name, heads, rows}} there
+            (every row the search and filters keep, in the order shown; rules/table_tool.py shown_file); no exportShown: no
+            Export
+     card   as the server mode's, or r => a node of the page's own (its controls kept), with the tick box beside it
+     rowClass  r => the row's own class (the table row; an own-node card)
+     L.all  every row read; L.matched every row the search and filters keep, in order
+     L.refresh()  the rows read again in place (the page's rows changed): the rows drawn, the ticks and the scroll kept;
+            L.reload() from the first page. The first L.node() reads the rows.
    The view is kept in this browser, per list: localStorage "rp-table:<id>:v1" (the columns, their order and widths, the
    view, a phone's rows, the sort, the filters, the saved view, the search's mode, the searches saved under a name); a
    damaged or older value gives the default, without a word. The table tool's earlier key ("rp-grid:<id>:v1") is read once
@@ -376,6 +400,7 @@ function itemsGroupCell(r) {
 .rpt .more .morebtn { background: none; border: 0; padding: 4px 8px; font: inherit; color: var(--text2); cursor: pointer; text-decoration: underline dotted; }
 .rpt .more .morebtn:disabled { text-decoration: none; cursor: default; }
 .rpt .more .err { color: var(--above); }
+.rpt .card.rpt-own .txt { padding-left: 36px; }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .rpt .gridwrap.paged { display: block; overflow: clip; }
   .rpt .gridscroll { max-height: none; min-height: 0; overflow-x: auto; overflow-y: hidden; }
@@ -389,7 +414,8 @@ function itemsGroupCell(r) {
     const pageSize = Math.max(5, Math.min(500, Number(window.RP_TABLE_PAGE_SIZE) || cfg.pageSize || 100));
     const allCols = [{ id: "select", header: "", width: 40, pinned: true, type: "select" }].concat(cfg.columns.map(c => Object.assign({ width: 120 }, c, { pinned: !!c.pin, type: c.type || (c.num ? "num" : null) })));
     const colIds = allCols.map(c => c.id), attrIds = (cfg.filters || []).map(f => f.id), viewNames = (cfg.views || []).map(v => v.name);
-    const sortable = c => !!c.sort;
+    const local = !!cfg.local;          // the rows held in the browser (the page's), not asked of the server
+    const sortable = c => local ? c.type !== "select" && c.sort !== false : !!c.sort;
     // ---------------------------------------------------------------- the view kept in this browser
     function clean(raw) {
       if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.v !== VERSION) return {};
@@ -448,7 +474,7 @@ function itemsGroupCell(r) {
     L.keep = save;
     const view = () => isPhone() ? L.viewPhone : L.view;
     const setView = v => { if (isPhone()) L.viewPhone = v; else L.view = v; save(); paint(); };
-    const keyOf_ = r => String(cfg.key(r));
+    const keyOf_ = r => String(cfg.key ? cfg.key(r) : r.id);
 
     // ---------------------------------------------------------------- the columns (Right cost's rules)
     const usable = () => allCols.filter(c => !c.can || c.can());
@@ -500,6 +526,72 @@ function itemsGroupCell(r) {
       return { q: L.search.active ? L.search.active.text : "", sort: L.sort.field || "", dir: L.sort.dir || "desc", offset, limit: pageSize, filters: f };
     };
     L.query = () => query(0);
+
+    // ---------------------------------------------------------------- the rows held in the browser (cfg.local)
+    // the same answer as the server's ({ rows: a page, total }), worked out here from the page's rows: the filters, the
+    // search and the sort as the view has them, then the page asked (offset, limit)
+    const filterOf = id => (cfg.filters || []).find(x => x.id === id);
+    function fieldOf(f, r) {
+      let v;
+      try { v = f.value ? f.value(r) : r[f.id] !== undefined && r[f.id] !== null && typeof r[f.id] !== "object" ? r[f.id] : (c => c ? valueOf(r, c) : null)(allCols.find(x => x.id === f.id)); } catch (e) { v = null; }
+      return v === null || v === undefined ? "" : String(v);
+    }
+    // a row kept by a filter: a text filter, the text in its value (or its test); else one of the values ticked
+    const passes = (f, r, v) => f.text ? (f.test ? !!f.test(r, v) : fieldOf(f, r).toLowerCase().includes(String(v).toLowerCase()))
+      : v.some(x => f.test ? !!f.test(r, x) : fieldOf(f, r) === x);
+    function keptBy(rows, filters, skip) {
+      for (const [id, v] of Object.entries(filters || {})) { const f = filterOf(id); if (f && id !== skip) rows = rows.filter(r => passes(f, r, v)); }
+      return rows;
+    }
+    // the search, as Right cost's and the server's (rules/table_tool.py matcher): "like" finds every word typed, or any
+    // entry of a pasted list; "exact" the rows whose code is one of the entries (cfg.exactWhole: the whole text typed)
+    function searched(rows, s) {
+      if (!s) return rows;
+      if (cfg.local.match) return rows.filter(r => cfg.local.match(r, s.text, s.mode));
+      const list = /[\n,\t]/.test(s.text), ts = terms(s.text).map(t => t.toLowerCase());
+      if (s.mode === "exact") {
+        const want = new Set(list || !cfg.exactWhole ? ts : [s.text.trim().replace(/\s+/g, " ").toLowerCase()]), code = allCols.find(c => c.id === cfg.code);
+        return rows.filter(r => want.has(String((code ? valueOf(r, code) : keyOf_(r)) ?? "").trim().toLowerCase()) || (cfg.exactKey && want.has(keyOf_(r).toLowerCase())));
+      }
+      const hayCols = usable().filter(c => c.type !== "select" && c.export !== false);
+      const hay = r => (cfg.local.hay ? String(cfg.local.hay(r) ?? "") : hayCols.map(c => valueOf(r, c)).filter(v => v !== null).join(" \u0001 ")).toLowerCase();
+      return rows.filter(r => { const t = hay(r); return list ? ts.some(x => t.includes(x)) : ts.every(x => t.includes(x)); });
+    }
+    // the sort: a blank last whichever way, numbers before words, words as a person reads them (9 before 10); ties as they came
+    function sorted(rows) {
+      const c = usable().find(x => x.id === L.sort.field && sortable(x));
+      if (!c) return rows;
+      const by = r => { let v; try { v = c.sortBy ? c.sortBy(r) : valueOf(r, c); } catch (e) { v = null; } return v === undefined || v === "" || (typeof v === "number" && !Number.isFinite(v)) ? null : v; };
+      const sign = L.sort.dir === "asc" ? 1 : -1, keyed = rows.map((r, i) => [by(r), i, r]);
+      keyed.sort((a, b) => {
+        if (a[0] === null || b[0] === null) return a[0] === b[0] ? a[1] - b[1] : a[0] === null ? 1 : -1;
+        if ((typeof a[0] === "number") !== (typeof b[0] === "number")) return typeof a[0] === "number" ? -1 : 1;
+        const d = typeof a[0] === "number" ? a[0] - b[0] : String(a[0]).localeCompare(String(b[0]), "en", { numeric: true, sensitivity: "base" });
+        return d ? d * sign : a[1] - b[1];
+      });
+      return keyed.map(x => x[2]);
+    }
+    // a filter's values and how many rows have each: of the rows the search and the other filters (as being picked) keep
+    function localValues(f, draft) {
+      if (f.text) return [];
+      const pool = searched(keptBy(L.all || [], draft || L.filters, f.id), L.search.active);
+      const opts = f.options ? (typeof f.options === "function" ? f.options(L) : f.options) || [] : null;
+      if (opts) return opts.map(([v, w]) => [String(v), w === undefined ? String(v) : w, pool.filter(r => passes(f, r, [String(v)])).length]);
+      const counts = new Map();
+      for (const r of pool) { const v = fieldOf(f, r); if (v) counts.set(v, (counts.get(v) || 0) + 1); }
+      return [...counts.keys()].sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b, "en", { numeric: true })).map(v => [v, v, counts.get(v)]);
+    }
+    const valuesOf = (f, draft) => !local || f.values ? f.values(L) || [] : localValues(f, draft);
+    const source = !local ? cfg.source : {
+      async load(q) {
+        let all = cfg.local.rows();
+        if (all && typeof all.then === "function") all = await all;
+        L.all = Array.isArray(all) ? all : [];
+        for (const r of L.all) { const k = keyOf_(r); if (L.selection.has(k)) L.selection.set(k, r); }          // a ticked row: as read now
+        L.matched = sorted(searched(keptBy(L.all, L.filters), L.search.active));
+        return { rows: L.matched.slice(q.offset, q.offset + q.limit), total: L.matched.length, data: null };
+      },
+    };
     // more: the next page added under the rows shown (nothing else drawn again, the scroll kept); fresh: the rows shown asked
     // again in place (a list being worked out again); else the first page
     async function load(more, fresh) {
@@ -513,12 +605,12 @@ function itemsGroupCell(r) {
           const want = Math.max(pageSize, L.rows.length);
           rows = [];
           do {
-            d = await cfg.source.load(Object.assign(query(rows.length), { limit: Math.min(500, want - rows.length) }));
+            d = await source.load(Object.assign(query(rows.length), { limit: Math.min(500, want - rows.length) }));
             if (my !== L.seq) return;
             rows = rows.concat(d.rows);
           } while (d.rows.length && rows.length < want && rows.length < d.total);
         } else {
-          d = await cfg.source.load(query(more ? L.rows.length : 0));
+          d = await source.load(query(more ? L.rows.length : 0));
           if (my !== L.seq) return;
           rows = d.rows;
         }
@@ -556,7 +648,7 @@ function itemsGroupCell(r) {
     const sameFilters = (a, b) => JSON.stringify(Object.entries(a || {}).sort()) === JSON.stringify(Object.entries(b || {}).sort());
     // the saved view the filters are now, else Default (as Right cost: a filter changed by hand is "Default")
     const sortFields = () => cfg.sortFields || usable().filter(sortable).map(c => [c.id, c.sortLabel || c.header]);
-    const sortName = () => { const f = sortFields().find(x => x[0] === L.sort.field); if (f) return f[1]; const c = allCols.find(x => x.id === L.sort.field); return c ? c.header : L.sort.field; };
+    const sortName = () => { const f = sortFields().find(x => x[0] === L.sort.field); if (f) return f[1]; const c = allCols.find(x => x.id === L.sort.field); return c ? c.header : L.sort.field || "Sort"; };
     const firstDir = c => c.firstDir || (c.num ? "desc" : "asc");
     function setSort(k) { const c = allCols.find(x => x.id === k); L.sort = { field: k, dir: c ? firstDir(c) : "asc" }; save(); load(false); }
     function flipSort() { L.sort = { field: L.sort.field, dir: L.sort.dir === "asc" ? "desc" : "asc" }; save(); load(false); }
@@ -581,7 +673,7 @@ function itemsGroupCell(r) {
     const attrs = () => (cfg.filters || []).map(f => ({ id: f.id, label: f.label, text: !!f.text, placeholder: f.placeholder }));
     function openFilters() {
       filterDrawer({ attrs: attrs(), current: L.filters, memo: L.memo,
-        values: a => { const f = cfg.filters.find(x => x.id === a.id); let v = []; try { v = f.values(L) || []; } catch (e) { v = []; }
+        values: (a, draft) => { const f = cfg.filters.find(x => x.id === a.id); let v = []; try { v = valuesOf(f, draft); } catch (e) { v = []; }
           // a value applied that the list no longer offers stays tickable, so it can be taken off
           for (const x of L.filters[a.id] || []) if (!v.some(y => y[0] === x)) v = v.concat([[x, x, null]]);
           return v; },
@@ -591,12 +683,13 @@ function itemsGroupCell(r) {
     function filterWords(id, v) {
       const f = (cfg.filters || []).find(x => x.id === id); if (!f) return "";
       if (f.text) return `${f.label}: ${v}`;
-      let opts = []; try { opts = f.values(L) || []; } catch (e) { opts = []; }
+      let opts = []; try { opts = valuesOf(f); } catch (e) { opts = []; }
       return `${f.label}: ${v.map(x => { const o = opts.find(y => y[0] === x); return o ? o[1] : x; }).join(", ")}`;
     }
 
     // ---------------------------------------------------------------- export: as shown, and the ticked rows
     async function exportShown(fmt) {
+      if (local) return postShown(fmt, L.matched || L.rows, (cfg.exportShown || {}).name || cfg.label);
       const cols = L.columns().filter(c => c.export !== false).map(c => c.id);
       try {
         toast("Preparing the download…");
@@ -607,20 +700,25 @@ function itemsGroupCell(r) {
       } catch (e) { toast(e.message || String(e), false); }
     }
     async function exportPicked(fmt) {
-      const cols = L.columns().filter(c => c.export !== false), picked = L.rows.filter(r => L.selection.has(keyOf_(r)));
+      return postShown(fmt, (local ? L.matched || L.rows : L.rows).filter(r => L.selection.has(keyOf_(r))), `${cfg.label} ticked`);
+    }
+    // the rows given, as shown (the columns shown, in their order), written by the page's own address (POST {shown})
+    async function postShown(fmt, list_, name_) {
+      const cols = L.columns().filter(c => c.export !== false);
       try {
         toast("Preparing the download…");
-        const shown = { fmt, name: `${cfg.label} ticked`, heads: cols.map(c => c.header), rows: picked.map(r => cols.map(c => valueOf(r, c))) };
+        const shown = { fmt, name: name_, heads: cols.map(c => c.header), rows: list_.map(r => cols.map(c => valueOf(r, c))) };
         const name = await RP.grid.save(await fetch(cfg.exportShown.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shown }) }), `${shown.name}.${fmt}`);
         toast(`Downloaded ${name}`);
       } catch (e) { toast(e.message || String(e), false); }
     }
     L.exportShown = exportShown; L.exportPicked = exportPicked;
+    const canExport = !local || !!cfg.exportShown;          // a list in the browser exports through its page's own address
     const moreMenu = e => menu(e.currentTarget, [...(cfg.more ? cfg.more(L) : []).filter(Boolean),
       view() === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
-      L.rows.length ? "-" : null,
-      L.rows.length ? { label: "Export CSV, as shown", run: () => exportShown("csv") } : null,
-      L.rows.length ? { label: "Export Excel, as shown", run: () => exportShown("xlsx") } : null,
+      L.rows.length && canExport ? "-" : null,
+      L.rows.length && canExport ? { label: "Export CSV, as shown", run: () => exportShown("csv") } : null,
+      L.rows.length && canExport ? { label: "Export Excel, as shown", run: () => exportShown("xlsx") } : null,
       L.selection.size && cfg.exportShown ? { label: `Export the ${words(L.selection.size)} ticked, CSV`, run: () => exportPicked("csv") } : null,
       L.selection.size && cfg.exportShown ? { label: `Export the ${words(L.selection.size)} ticked, Excel`, run: () => exportPicked("xlsx") } : null,
       // a phone's one control for how the rows look (package E): compact rows, the detailed cards, or the table
@@ -666,7 +764,7 @@ function itemsGroupCell(r) {
       const st = pinStyle(c);
       if (c.type === "select") { const b = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${cfg.title ? cfg.title(r) : keyOf_(r)}` }); b.checked = picked(r); b.addEventListener("change", () => { pick(r, b.checked); ticked(); }); return h("td", { class: cls(c), style: st }, b); }
       const v = cellNode(r, c), txt = v instanceof Node ? null : String(v);
-      return h("td", { class: cls(c, c.wrap ? "wrap" : ""), style: st, "data-col": c.id, title: txt && txt.length > 18 ? txt : null }, c.wrap ? h("span", { class: "c2" }, v) : v);
+      return h("td", { class: cls(c, [c.wrap ? "wrap" : "", c.tdClass || ""].filter(Boolean).join(" ")), style: st, "data-col": c.id, title: txt && txt.length > 18 ? txt : null }, c.wrap ? h("span", { class: "c2" }, v) : v);
     }
     const left = () => L.total === null ? 0 : L.total - L.rows.length;
     function tail() {
@@ -684,8 +782,16 @@ function itemsGroupCell(r) {
     }
     const fig = (label, v, cls) => h("span", { class: "mv" + (cls ? " " + cls : "") }, h("small", {}, label), h("b", {}, v === "" || v === null || v === undefined ? "—" : v));
     const openRow = r => { if (cfg.open) cfg.open(r); };
+    // a card that is a node of the page's own (its controls kept): the tick box beside it (a list in the browser)
+    function ownCard(r, node, compact) {
+      const k = keyOf_(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${cfg.title ? cfg.title(r) : k}` }); ck.checked = picked(r);
+      ck.addEventListener("change", () => { pick(r, ck.checked); ticked(); });
+      const cls = [compact ? "crow" : "card", "rpt-own", picked(r) ? "picked" : "", cfg.rowClass ? cfg.rowClass(r) || "" : ""].filter(Boolean).join(" ");
+      return h("div", { class: cls, role: compact ? "listitem" : null, "data-key": k }, h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck), h("div", { class: compact ? "ctext" : "txt" }, node));
+    }
     function cardOf(r) {
-      const k = keyOf_(r), c = cfg.card(r) || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
+      const own = cfg.card(r); if (own instanceof Node) return ownCard(r, own, false);
+      const k = keyOf_(r), c = own || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
       ck.addEventListener("change", () => { pick(r, ck.checked); ticked(); });
       const card = h("div", { class: "card" + (picked(r) ? " picked" : ""), "data-key": k, role: "link", tabindex: "0", "aria-label": `Open ${c.code || k}`, onclick: () => openRow(r), onkeydown: e => { if (e.key === "Enter" && e.target === card) openRow(r); } },
         h("div", { class: "img", style: { background: (c.tint || "#B9BEC7") + "22" }, html: svg(c.icon || "fabric") }), h("div", { class: "bar", style: { background: c.bar || "#B9BEC7" } }),
@@ -697,7 +803,8 @@ function itemsGroupCell(r) {
       return card;
     }
     function crowOf(r) {
-      const k = keyOf_(r), c = cfg.card(r) || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
+      const own = cfg.card(r); if (own instanceof Node) return ownCard(r, own, true);
+      const k = keyOf_(r), c = own || {}, ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${c.code || k}` }); ck.checked = picked(r);
       ck.addEventListener("change", () => { pick(r, ck.checked); ticked(); });
       const part = (label, v) => h("span", { class: "cf" }, h("small", {}, label), " ", h("b", {}, v === "" || v === null || v === undefined ? "—" : v));
       const row_ = h("div", { class: "crow" + (picked(r) ? " picked" : ""), role: "listitem", "data-key": k },
@@ -883,6 +990,7 @@ function itemsGroupCell(r) {
     L.paint = paint;
     // the list as it stands, for the page to put where it draws (drawn again only when something changed since)
     L.node = () => {
+      if (local && !L.loaded && !L.loading && L.seq === 0) load(false);          // a list in the browser: its rows read at its first drawing
       if (L.painted !== L.seq || L.paintedPhone !== isPhone() || !L.el.firstChild) paint(); else selbar();
       requestAnimationFrame(watchEnd);
       return L.el;
