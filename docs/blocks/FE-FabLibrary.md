@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One table: Right cost's (7 Dec 2026, branch tbl-fablib; GP's decision "One table: Right cost's")
+
+GP: the Fab library's table is to have exactly the Right cost list's structure and functions, as WFX lays them out; only
+its data and columns are its own. The codes under Find a code are now on Right cost's table, `RP.table(cfg)` (web/pages/
+rightcost-table.js, server-paged list mode), in place of the table tool's toolbar and table (RP.grid): the toolbar is Right
+cost's (like search, exact search, the box, Search, "Showing X of Y records", cards, list, the saved views Default / Bought /
+Not bought and searches saved under a name, the sort and its direction, the Filters funnel, ⋮), the column header starts
+with the select tick box, the Columns panel is the rail at the right edge (tick, drag, Reset to default), kept in this
+browser under `rp-table:fab-library:v1` (the old `rp-grid:fab-library:v1` is read once and removed). "Bought or not" moved
+from the toolbar's drop-down into the Filters panel; Export (CSV and Excel as shown, and the ticked rows,
+`POST /api/lists/fab-library/download`) is in ⋮ and the selection bar. Cards and a phone's compact rows show short figures
+(Fab group, Lines bought, Metres, Last Rs/m) with the purchases' sentence and its price chart under them. The title, tabs,
+sub-tabs, intro, tiles, Purchase codes to complete, Upload and Uploads are as they were; no figure, rule or permission
+changed. Checked: check_browser section fablib (checks/fablib_browser.py, a page of 20 on the made-up codes), f3 (the Fab
+library's entry moved to the new table), 1 and 2-library.
+
 ## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. The Fab library's codes are the shared table (`web/library.js`), under Find a code: every code from the start (it used to wait for a search), searched, filtered (bought or not), sorted by code or by purchases on the server, paged, the purchases' figures as columns to tick (lines, metres, last price, last bought), Export as shown (`GET /api/fab-library/download`). The code typed exactly still comes first. A phone shows cards. Checked: check_browser section f3 and sections 1, 2-library.

@@ -1759,11 +1759,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "p2": 60,               # part P2 (checks/p2_browser.py)
             "p1": 60,               # part P1 (checks/p1_browser.py)
             "f3": 90,               # part F3 (checks/f3_browser.py)
-            "f3b": 150}             # part F3-B (checks/f3b_browser.py)
+            "f3b": 150,             # part F3-B (checks/f3b_browser.py)
+            "fablib": 60}           # the Fab library on the one table (checks/fablib_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1785,7 +1786,7 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1")
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
 SHARDS = (("3",),
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
-          ("f3b", "p1"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order)
+          ("f3b", "p1", "fablib"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
           ("package_e", "blocks", "f25", "p2"),
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3"))
@@ -1827,6 +1828,7 @@ CHECK_TAGS = {
     "f3b": ["FE-Kit", "FE-NegoDesk", "FE-Calculator", "FE-Forecast", "FE-Fabric-Page", "FE-Purchases", "FE-Shell", "BE-Server",
             "BE-Calculator", "BE-NegoDesk", "BE-Forecast"],
     "blocks": ["FE-Shell"],
+    "fablib": ["FE-FabLibrary", "FE-RightCost-List", "BE-FabLibrary"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -1851,6 +1853,7 @@ import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meet
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
 import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
 import f3b_browser  # noqa: E402    part F3-B: the same table tool on the small lists
+import fablib_browser  # noqa: E402     the Fab library on the one table (RP.table)
 import p1_browser  # noqa: E402     part P1: one mill one record, one basis, totals that open their rows, honest quotes, the side panel
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
@@ -2142,24 +2145,25 @@ def main():
                         page = tab(theme, size)
                         open_at(page, "fab-library", None)
                         page.wait_for_selector(".main .rp-lib .stiles")
-                        hits = ".main .libfound .rpg-card" if size is PHONE else ".main .libfound .grid tbody tr"     # part F3: cards on a phone
+                        hits = ".main .libfound .crow" if size is PHONE else ".main .libfound .grid tbody tr"     # part F3-C: Right cost's table (a phone: its compact rows)
+                        code_at = ".ccode" if size is PHONE else "button.code"
                         for attempt in range(3):            # (a busy machine can drop the first search's answer, as in section 2-fabric)
                             page.fill(".main .toolbar input.search", rich["code"])
                             page.press(".main .toolbar input.search", "Enter")
                             try:
-                                page.wait_for_selector(f"{hits} button.code", timeout=20000 if attempt < 2 else 30000)
+                                page.wait_for_selector(f"{hits} {code_at}:has-text('{rich['code']}')", timeout=20000 if attempt < 2 else 30000)
                                 break
                             except Exception:
                                 if attempt == 2:
                                     raise
-                        first_hit = page.locator(hits).first.inner_text()
+                        first_hit = page.locator(hits).first.inner_text().strip()          # part F3-C: the row's first cell is its tick box
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
                         hue, got = stage2_colours(page, theme, ".main", ".main .stile")
                         good = (page.inner_text(".main .ptitle") == "Fab library" and page.title() == "Fab library - RightPrice" and first_hit.startswith(rich["code"])
                                 and rich["group"] in first_hit and f"{len(made_up.library_rows()):,}" in page.inner_text(".main .stiles") and not page.errors and wide[0] <= 1 and hue)
                         check(f"The Fab library opens, and finds a code with its construction, Fab group and purchases ({look})", good,
                               "" if good else f"{page.title()!r} {first_hit[:200]!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
-                        page.click(f"{hits} button.code:has-text('{rich['code']}')")
+                        page.click(f"{hits} {code_at}:has-text('{rich['code']}')")
                         page.wait_for_function("c => (document.querySelector('.main .dhead h1') || {}).textContent === c", arg=rich["code"])
                         page.wait_for_timeout(300)
                         wide = page.evaluate(SIDEWAYS, ".main") if size is PHONE else [0, ""]
@@ -3389,7 +3393,7 @@ def main():
                 # with the redraw (GitHub's run of ff0908c): type it again until its results show, at most three times
                 for attempt in range(3):
                     page.fill(".main .toolbar input.search", rich["code"].lower())
-                    page.click(".main .toolbar button:has-text('Search')")
+                    page.click(".main .toolbar button[aria-label='Search']")          # part F3-C: Right cost's toolbar, its Search an arrow
                     try:
                         page.wait_for_selector(".main .libfound .grid tbody tr button.code", timeout=20000 if attempt < 2 else 30000)
                         break
@@ -3700,6 +3704,12 @@ def main():
                 app.stop()          # an app of its own, on the setup's data, with quotes made up of its own
                 app = None
             f3b_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- fablib: the Fab library on the one table (checks/fablib_browser.py)
+        if run_section("fablib"):
+            if app:
+                app.stop()          # an app of its own, on the setup's data
+                app = None
+            fablib_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

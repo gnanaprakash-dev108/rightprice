@@ -167,7 +167,7 @@ compact rows, ticked, downloaded; status and remarks.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3
+**Check tags:** check_server: rightcost, package_b_before, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, package_e, p2, p1, f3, fablib
 
 ### FE-Suppliers
 
@@ -387,15 +387,15 @@ purchases; a new list uploaded.
 **Files:**
 - `web/library.js`
 
-**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/download` (part F3: the codes as shown), `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
+**Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/download` (part F3: the codes as shown), `POST /api/lists/fab-library/download` (the ticked codes), `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-Purchases (the price popup, a group's page), BE-FabLibrary.
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases (the price popup, a group's page), FE-RightCost-List (RP.table, Right cost's table), BE-FabLibrary.
 
-**Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"); check_server library_checks.
+**Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"), fablib ("Fab library (", checks/fablib_browser.py: the one table); check_server library_checks.
 
-**Check tags:** check_server: rightcost, library, brain, f3, access; check_browser: 1, 2-library, f3
+**Check tags:** check_server: rightcost, library, brain, f3, access; check_browser: 1, 2-library, f3, fablib
 
 ### FE-Users
 
@@ -712,7 +712,7 @@ construction.
 
 **Checks:** check_server library_checks; check_browser 2 ("The Fab library:").
 
-**Check tags:** check_server: library, brain, f3, assistant; check_browser: setup, 2-library, f3
+**Check tags:** check_server: library, brain, f3, assistant; check_browser: setup, 2-library, f3, fablib
 
 ### BE-Forecast
 
@@ -1059,6 +1059,7 @@ git history.)
 - `checks/f3_browser.py` (check_browser.py's section "f3": the table tool on the five big lists, a computer and an iPhone 13, part F3)
 - `checks/f3b_checks.py` (check_server.py's part "f3b": the small lists' downloads as shown, on each page's own address, part F3-B)
 - `checks/f3b_browser.py` (check_browser.py's section "f3b": the table tool on the small lists, a computer and an iPhone 13, and the fourth review's findings, part F3-B)
+- `checks/fablib_browser.py` (check_browser.py's section "fablib": the Fab library on the one table, RP.table, a computer and an iPhone 13, 7 Dec 2026)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

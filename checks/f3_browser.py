@@ -21,6 +21,10 @@ LISTS = [
      "sort": "code", "hide": "name", "filter": ("recent", "yes")},
     {"name": "Purchase lines", "addr": "purchase-lines", "gid": "purchase-lines", "api": "/api/purchases/lines", "rows": "rows", "idcol": "code",
      "sort": "code", "hide": "mill", "filter": ("counts", "apart")},
+]
+# the lists on Right cost's table (RP.table, web/pages/rightcost-table.js; GP, 7 Dec 2026, "One table: Right cost's"): the same
+# checks on its DOM (.rpt[data-table=...], .rctool, the Filters panel, ⋮ Export, the Columns panel, rp-table:<id>:v1)
+TABLES = [
     {"name": "Fab library", "addr": "fab-library", "gid": "fab-library", "api": "/api/fab-library/search", "rows": "results", "idcol": "code",
      "sort": "code", "hide": "product", "filter": ("bought", "yes")},
 ]
@@ -48,6 +52,8 @@ def run(data, check, cb):
                 page.on("request", lambda r: page.asked.append(r.url))
                 for lst in LISTS:
                     one_list(page, app, lst, look, phone, check, openpyxl)
+                for lst in TABLES:
+                    one_table(page, app, lst, look, phone, check)
                 one_group(page, app, look, phone, check)
                 next_page(page, app, look, phone, check)
                 right_cost(page, app, look, phone, check, openpyxl)
@@ -268,6 +274,154 @@ def one_list(page, app, lst, look, phone, check, openpyxl):
         if not ok:
             break
     page.evaluate("k => localStorage.removeItem(k)", f"rp-grid:{gid}:v1")
+
+
+def table_drawn(page, gid):
+    page.wait_for_function("""g => { const e = document.querySelector(`.rpt[data-table="${g}"]`);
+        return e && !e.querySelector('.skel, .rp-skel') && !!e.querySelector('table.grid tbody tr, .cards .card, .crows .crow'); }""", arg=gid, timeout=60000)
+    page.wait_for_timeout(300)
+
+
+def one_table(page, app, lst, look, phone, check):
+    """one_list's checks on a list on Right cost's table (RP.table): a phone's rows first, a sort, a filter (the Filters panel),
+    Export as shown (⋮), a column hidden under Columns and kept over a reload, a damaged saved view."""
+    gid, name, idcol, fid, fval = lst["gid"], lst["name"], lst["idcol"], *lst["filter"]
+    t = f".rpt[data-table='{gid}']"
+    key = f"rp-table:{gid}:v1"
+    heads = """t => [...document.querySelectorAll(t + ' table.grid thead th')].filter(x => x.dataset.col).map(x => x.textContent.replace(/[▲▼]/g, '').trim())"""
+    cells = """([t, c]) => [...document.querySelectorAll(t + ` table.grid tbody td[data-col="${c}"]`)].map(x => x.textContent.trim())"""
+    page.goto(f"{app.base}/?at={time.time()}#dashboard")
+    page.evaluate("k => localStorage.removeItem(k)", key)
+    open_at = lambda: (page.asked.clear(), page.goto(f"{app.base}/?at={time.time()}#{lst['addr']}"), table_drawn(page, gid))  # noqa: E731
+    open_at()
+    errors0 = len(page.errors)
+
+    def more(label):
+        page.click(f"{t} .rctool button[aria-label='More']")
+        page.click((".bsheet .menu" if phone else ".menu") + f" button:has-text('{label}')")
+
+    def changed(fn):
+        before = n_asked(page, lst)
+        fn()
+        for _ in range(200):
+            if n_asked(page, lst) > before:
+                break
+            page.wait_for_timeout(100)
+        table_drawn(page, gid)
+
+    # ---- phone: compact rows first, inside the screen; Right cost's toolbar (the search, Sort and filter, ⋮); then the table (⋮ > Rows)
+    if phone:
+        rows = page.evaluate("t => [...document.querySelectorAll(t + ' .crows .crow')].map(c => c.getBoundingClientRect().right <= innerWidth + 1)", t)
+        _, d = asked_last(page, app, lst["api"])
+        check(f"F3 {name} on an iPhone 13: the rows as compact rows (as many as the first page the server gave), inside the screen, the page not "
+              "scrolling sideways, and the toolbar's one row: the search, Sort and filter, ⋮",
+              d is not None and len(rows) == len(d[lst["rows"]]) and len(rows) > 0 and all(rows)
+              and page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1") and page.locator(f"{t} .rctool .sfbtn").count() == 1
+              and len(page.errors) == errors0, f"{len(rows)} rows {page.errors[errors0:][:3]}")
+        more("Table")
+        page.wait_for_selector(f"{t} table.grid tbody tr")
+
+    # ---- sort: a heading clicked (a computer) or Sort by in the sheet (a phone); the rows as the server sorted them
+    if phone:
+        page.click(f"{t} .rctool .sfbtn")
+        changed(lambda: page.select_option(".bsheet .sfsheet select[aria-label='Sort by']", lst["sort"]))
+        page.click(".bsheet button:has-text('Done')")
+        page.wait_for_function("() => !document.querySelector('.bsheet')")
+    else:
+        changed(lambda: page.click(f"{t} table.grid thead th[data-col='{lst['sort']}']"))
+    u, d = asked_last(page, app, lst["api"])
+    q = dict(urllib.parse.parse_qsl(u.query)) if u else {}
+    aria = page.get_attribute(f"{t} th[data-col='{lst['sort']}']", "aria-sort")
+    shown = page.evaluate(cells, [t, idcol])
+    want = [shown_text(r.get(idcol)) for r in d[lst["rows"]]] if d else []
+    check(f"F3 {name} ({look}): a sort by {lst['sort']} is asked of the server (sort and dir in the address), its heading says so "
+          "(aria-sort), and the rows shown are the server's, in its order",
+          q.get("sort") == lst["sort"] and q.get("dir") in ("asc", "desc") and aria == {"asc": "ascending", "desc": "descending"}.get(q.get("dir"))
+          and shown and shown[:20] == want[:20] and len(page.errors) == errors0, f"{q} {aria} {shown[:4]} {want[:4]} {page.errors[errors0:][:3]}")
+    if not phone:
+        changed(lambda: page.click(f"{t} table.grid thead th[data-col='{lst['sort']}']"))
+        u2, _ = asked_last(page, app, lst["api"])
+        q2 = dict(urllib.parse.parse_qsl(u2.query))
+        check(f"F3 {name} ({look}): a second click on the heading turns the order round", q2.get("sort") == lst["sort"] and q2.get("dir") != q.get("dir")
+              and page.get_attribute(f"{t} th[data-col='{lst['sort']}']", "aria-sort") == {"asc": "ascending", "desc": "descending"}[q2.get("dir")], f"{q} {q2}")
+
+    # ---- a filter: the Filters panel (a phone: from Sort and filter), its value ticked, Apply
+    if phone:
+        page.click(f"{t} .rctool .sfbtn")
+        page.click(".bsheet .sfsheet button:has-text('Filter the rows')")
+    else:
+        page.click(f"{t} .rctool button[aria-label='Filters']")
+    page.wait_for_selector(f"#drawer:not([hidden]) .attr[data-attr='{fid}']")
+    page.click(f"#drawer .attr[data-attr='{fid}'] > button")
+    page.check(f"#drawer .attr[data-attr='{fid}'] input[value='{fval}']")
+    changed(lambda: page.click("#drawer .ft button:has-text('Apply')"))
+    u, d = asked_last(page, app, lst["api"])
+    q = dict(urllib.parse.parse_qsl(u.query)) if u else {}
+    count = page.inner_text(f"{t} .count")
+    total = d.get("total") if d else None
+    check(f"F3 {name} ({look}): the filter {fid} = {fval} is asked of the server and the count beside the toolbar is its total",
+          q.get(fid) == fval and total is not None and total > 0 and re.search(rf"(^|\D){total}(\D|$)", count.replace(",", "")) is not None and len(page.errors) == errors0,
+          f"{q} total {total} count {count!r}")
+
+    # ---- Export as shown (⋮), CSV and Excel: the headings shown, in order; every row the filter keeps; the first rows the same
+    hs = page.evaluate(heads, t)
+    first = page.evaluate(cells, [t, idcol])[:10]
+    for fmt in ("csv", "xlsx"):
+        fname, fh, frows = export(page, fmt, phone, lambda f: more("Export CSV, as shown" if f == "csv" else "Export Excel, as shown"))
+        idx = hs.index(page.evaluate("([t, c]) => document.querySelector(t + ` th[data-col=\"${c}\"]`).textContent.replace(/[▲▼]/g, '').trim()", [t, idcol]))
+        got = [shown_text(r[idx]) for r in frows[:10]] if frows and idx < len(frows[0]) else []
+        check(f"F3 {name} ({look}): Export, {fmt.upper()} as shown: a .{fmt} file whose headings are the columns shown, in their order, with every row "
+              "the filter keeps (not only the rows loaded), sorted as shown",
+              fname.endswith("." + fmt) and [shown_text(x) for x in fh] == hs and len(frows) == total and got == first,
+              f"{fname} {fh[:6]} vs {hs[:6]}; {len(frows)} rows vs {total}; {got[:4]} vs {first[:4]}")
+
+    # ---- a column hidden under Columns (a computer: the rail at the right edge; a phone: ⋮ Columns…), kept over a reload; shown again
+    def columns_panel():
+        if phone:
+            more("Columns")
+        else:
+            page.click(f"{t} .colside button")
+        page.wait_for_selector(".colpanel")
+
+    def tick(on):
+        box = page.locator(f".colpanel label[data-col='{lst['hide']}'] input[type=checkbox]")
+        if box.is_checked() != on:
+            box.click()
+        page.wait_for_timeout(200)
+        page.click(".colpanel button[aria-label='Close']")
+    th = f"{t} table.grid th[data-col='{lst['hide']}']"
+    was = page.locator(th).count()
+    columns_panel()
+    tick(False)
+    gone = page.locator(th).count()
+    kept = json.loads(page.evaluate("k => localStorage.getItem(k)", key) or "{}")
+    page.reload()
+    table_drawn(page, gid)
+    if phone and not page.locator(f"{t} table.grid").count():
+        page.errors.append("the phone's choice of the table was not kept over the reload")
+    after_reload = page.locator(th).count()
+    columns_panel()
+    tick(True)
+    back = page.locator(th).count()
+    check(f"F3 {name} ({look}): Columns hides a column, the view is kept in this browser under {key} (a reload keeps it hidden), and "
+          "ticking it shows it again", was == 1 and gone == 0 and after_reload == 0 and back == 1 and lst["hide"] in kept.get("hidden", []) and kept.get("v") == 1
+          and len(page.errors) == errors0, f"{was} {gone} {after_reload} {back} {kept} {page.errors[errors0:][:3]}")
+
+    # ---- a damaged or older saved view: the default, without a word
+    for bad in ("{not json", json.dumps({"v": 0, "hidden": ["code", "name"], "sort": {"field": "nope", "dir": "up"}}), json.dumps([1, 2]),
+                json.dumps({"v": 1, "order": "x", "hidden": 5, "sort": {"field": lst["sort"], "dir": "sideways"}, "filters": {fid: "<b>"}, "mode": 7})):
+        page.evaluate("([k, v]) => localStorage.setItem(k, v)", [key, bad])
+        page.asked.clear()
+        page.reload()
+        table_drawn(page, gid)
+        u, _ = asked_last(page, app, lst["api"])
+        q = dict(urllib.parse.parse_qsl(u.query)) if u else {}
+        ok = len(page.errors) == errors0 and page.locator(f"{t} " + (".crows .crow" if phone else "table.grid tbody tr")).count() > 0 and q.get("dir") in ("asc", "desc") and not q.get(fid)
+        check(f"F3 {name} ({look}): a damaged or older saved view in this browser ({bad[:30]}) gives the default view, without an error", ok,
+              f"{q} {page.errors[errors0:][:3]}")
+        if not ok:
+            break
+    page.evaluate("k => localStorage.removeItem(k)", key)
 
 
 def next_page(page, app, look, phone, check):
