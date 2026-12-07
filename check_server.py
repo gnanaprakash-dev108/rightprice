@@ -133,6 +133,16 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
 import made_up  # noqa: E402     the made-up purchases and PLM list (part F1: GP's files are no longer the checks' data)
+
+# Purchases' pages, one file a page since the block split (GP, 7 Dec 2026; web/purchases.js and web/library.js until then):
+# the shared file first, as web/rightcost.html loads them
+PURCHASES_JS = ["web/pages/purchases-shared.js"] + sorted("web/pages/" + f for f in os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "pages"))
+                                                        if f.startswith("purchases-") and f.endswith(".js") and f != "purchases-shared.js")
+
+
+def purchases_js():
+    """The text of every Purchases page file (PURCHASES_JS), one after another: for the checks that read the pages' words."""
+    return "\n".join(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f), encoding="utf8").read() for f in PURCHASES_JS)
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 if STORE:
     os.environ.pop("ANTHROPIC_API_KEY", None)
@@ -1099,7 +1109,7 @@ def package_d_checks(c, check):
     check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
           "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
     shown = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("web/access.js", "web/pages/cost.js", "web/rightcost.js", "web/shell-base.js", "web/pages/rightcost-filters.js", "web/pages/rightcost-table.js", "web/pages/rightcost-list.js",
-                                                                 "web/pages/rightcost-suppliers.js", "web/pages/rightcost-item.js", "web/purchases.js", "web/library.js", "web/pages/freight.js")}
+                                                                 "web/pages/suppliers.js", "web/pages/supplier-page.js", "web/pages/rightcost-item.js", *PURCHASES_JS, "web/pages/freight.js")}
     dev = [f"{f}: {m}" for f, t in shown.items() for m in re.findall(r'"[^"\n]*(?:GP\'s decision|\(GP, \d|pilot slabs?\)|not used: the quantity band|plm_extract\.py keeps)[^"\n]*"', t)]
     check("Package D: no process words on screen (GP's decisions and dates, \"pilot slab\", \"(not used: the quantity band is)\", plm_extract.py)", not dev, str(dev[:3]))
 
@@ -1501,7 +1511,7 @@ def brain_checks(c, check):
           and lines_new["total"] == lines_old["total"] > 0 and all(re.fullmatch(r"F\d{4,}", r["fab_group"]) for r in po.values() if r.get("fab_group")),
           f"{g_new.status_code} {g_old.status_code} {lines_new.get('total')} {lines_old.get('total')}")
     if shutil.which("node"):
-        js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+        js = open(os.path.join(HERE, "web", "pages", "purchases-shared.js"), encoding="utf8").read()
         fn_s = js[js.index("// GROUP SEARCH") - 200:js.index("// END GROUP SEARCH")]
         fn_s = fn_s[fn_s.index("  // a group number typed"):]
         g_ = {"code": "F0001", "name": "100% Cotton · Piece Dyed · Twill-2/1 · 40s x 40s"}
@@ -2191,7 +2201,7 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nile):
     ups = c.get("/api/purchases/uploads").json()["uploads"]
     sums = [u["id"] for u in ups if u["status"] == "done" and u["rows_loaded"] != u["rows_new"] + u["rows_changed"] + u["rows_same"] + u["rows_older"] + (u["rows_disagree"] or 0)]
     check(f"{k} every upload's order lines kept add up in their brackets (new, changed, already in, not used: older, not used: disagreeing)", not sums, str(sums))
-    page_js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+    page_js = purchases_js()
     check(f"{k} Purchase files: a settled disagreement says how it was settled (the file's figures taken, or the history's kept); the uploads with "
           "open disagreements are always listed, with the count open",
           "Settled: this file's figures were taken." in page_js and "Settled: the history's figures were kept." in page_js
@@ -2235,19 +2245,22 @@ def stage2_checks(c, check):
     r_before, yarn_before = c.post("/api/cost", json=masters.EXAMPLE_ROW).json(), c.get("/api/table/Yarn_Rates").json()
     versions = lambda: (c.get("/api/store").json().get("counts") or {}).get("rate versions")
     versions_before = versions()
-    for css in ("web/purchases.css",):
+    for css in ("web/pages/purchases-shared.css",):
         txt = open(os.path.join(HERE, css), encoding="utf8").read()
         check(f"{css}: every brace closed", txt.count("{") == txt.count("}"))
         loose = [ln for ln in txt.splitlines() if re.match(r"\s*(:root\[[^]]*\]\s*)?\.(note|err|btn)\b", ln)]
         check(f"{css}: its notes, errors and buttons are styled on stage 2's own pages only (.rp-purch), never on other pages'",
               not loose and ".rp-purch .note" in txt and ".rp-purch .err" in txt
-              and "fillP(main, " in open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read(), str(loose))
+              and "fillP(main, " in purchases_js(), str(loose))
     if shutil.which("node"):
-        p = subprocess.run(["node", "--check", os.path.join(HERE, "web", "purchases.js")], capture_output=True, text=True)
-        check("web/purchases.js parses", p.returncode == 0, p.stderr[-300:])
+        for f_ in PURCHASES_JS:
+            p = subprocess.run(["node", "--check", os.path.join(HERE, f_)], capture_output=True, text=True)
+            check(f"{f_} parses", p.returncode == 0, p.stderr[-300:])
     shell = c.get("/").text
-    check("Stage 2: the shell loads the purchase-history page script before its own", shell.index('src="purchases.js') < shell.index('src="rightcost.js')
-          and c.get("/purchases.js").status_code == 200 and c.get("/purchases.css").status_code == 200)
+    check("Stage 2: the shell loads the purchase-history page scripts before its own (what they share first)",
+          shell.index('src="pages/purchases-shared.js') < min(shell.index(f'src="{f_[4:]}') for f_ in PURCHASES_JS if f_ != "web/pages/purchases-shared.js")
+          and max(shell.index(f'src="{f_[4:]}') for f_ in PURCHASES_JS) < shell.index('src="rightcost.js')
+          and all(c.get("/" + f_[4:]).status_code == 200 for f_ in PURCHASES_JS) and c.get("/pages/purchases-shared.css").status_code == 200)
     # the rules on their own: counts written many ways, widths, ranges on separate orders, dates
     same = lambda a, b: fab_groups.tidy_count(a) == fab_groups.tidy_count(b)
     check("Stage 2: a count written several ways is one (40sspandex/40sspx, 20spx/20sspx, 36nm/36snm, 2/50p/v / 2/50pv, 25/1+40d / 25s/1+40d, "
@@ -2269,7 +2282,7 @@ def stage2_checks(c, check):
           w("145", "cm") == 57.09 and w("57", "in") == 57 and all(spans[x] == (57, 57.9) for x in widths[:5]) and spans[59] == (59, 59)
           and spans[61.2] == (61.2, 61.2) and fab_groups.width_spans(mixed) == spans and fab_groups.width_spans([57, 57.6]) == {57: (57, 57), 57.6: (57.6, 57.6)},
           str(spans))
-    po_text = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+    po_text = purchases_js()
     check("Stage 2: the group page's closing note says what its should-cost tile says (the yarn rates of the order month), not today's rates alone",
           "Should-cost is on today's rates" not in po_text and "Should-cost is as Right cost has it" in po_text)
     rng5 = fab_groups.price_range([(100 + i, "one order") for i in range(6)])
@@ -2363,7 +2376,7 @@ def stage2_checks(c, check):
     big = c.post("/api/purchases/upload", files={"file": ("big.xlsx", io.BytesIO(b"x" * (purchases.MAX_BYTES + 1)))})
     on_screen = None
     if shutil.which("node"):            # the page says it at once, before sending the file: its own function, run here
-        js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+        js = open(os.path.join(HERE, "web", "pages", "purchases-files.js"), encoding="utf8").read()
         fn = js[js.index("// TOO BIG"):js.index("// END TOO BIG")]
         run_ = subprocess.run(["node", "-e", fn + f"\nconsole.log(JSON.stringify([tooBig({purchases.MAX_BYTES + 1}, {purchases.MAX_BYTES}, 'big.xlsx'), "
                                                   f"tooBig({purchases.MAX_BYTES}, {purchases.MAX_BYTES}, 'big.xlsx')]))"], capture_output=True, text=True)
@@ -2821,7 +2834,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           counted_.status_code == 200 and h_counted["metres"] == before_h["metres"] + 300 and any(x["counted_by"] == "gp@example.com" for x in h_counted["to_check"])
           and twice_.status_code == 409 and back_.status_code == 200 and bad_ == [400, 400, 404] and h_back["metres"] == before_h["metres"],
           f"{counted_.text[:200]} {twice_.status_code} {bad_}")
-    page_js = open(os.path.join(HERE, "web", "purchases.js"), encoding="utf8").read()
+    page_js = purchases_js()
     if shutil.which("node"):            # the Fab groups search, the page's own function: every word, anywhere
         fn_s = page_js[page_js.index("// GROUP SEARCH"):page_js.index("// END GROUP SEARCH")]
         g_ = {"code": "F0001", "name": "100% Cotton · Piece Dyed · Twill-2/1 · 40s x 40s · 136 x 90 · 57 in · Normal Soft"}
@@ -2829,7 +2842,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
                                capture_output=True, text=True)
         check(f"{k} Fab groups' search finds its own example (Twill 40s): every word, anywhere in the code or the name", run_s.returncode == 0
               and json.loads(run_s.stdout) == [True, True, True, True, False, True], run_s.stdout + run_s.stderr[-200:])
-    css_ = open(os.path.join(HERE, "web", "purchases.css"), encoding="utf8").read()
+    css_ = open(os.path.join(HERE, "web", "pages", "purchases-shared.css"), encoding="utf8").read()
     check(f"{k} the page's words and print: one price for every purchase said once (never 'Rs 208.00 to 208.00'); one group in the singular; a "
           "printed chart in light colours whatever the theme",
           "(every purchase)" in page_js and 'c.groups === 1 ? "group" : "groups"' in page_js and "@media print" in css_          # the intro's count (part F3-C: the table's is Right cost's "Showing X of Y records")
@@ -2958,7 +2971,7 @@ def library_checks(c, check):
     check(f"{k} it keeps exactly the 26 columns of the made-up PLM list (checks/fixtures/made_up.py, the PLM extract's columns)",
           fab_library.COLUMNS == made_up.COLUMNS)
     if shutil.which("node"):            # the page says a list is too large at once, before sending it: its own function, run here
-        js = open(os.path.join(HERE, "web", "library.js"), encoding="utf8").read()
+        js = open(os.path.join(HERE, "web", "pages", "purchases-fab-library.js"), encoding="utf8").read()
         fn = js[js.index("  function tooBig"):js.index("  // END TOO BIG")]
         size = 250 * 1048576
         p = subprocess.run(["node", "-e", fn + f"; console.log(tooBig({size}, {fab_library.MAX_BYTES}, 'list.csv')); console.log(String(tooBig(5, {fab_library.MAX_BYTES}, 'x')))"],
@@ -2967,11 +2980,12 @@ def library_checks(c, check):
         check(f"{k} a list over the limit ({fab_library.MAX_BYTES // 1048576} MB, large enough for the real one unzipped, 80 MB) is refused on the "
               "screen as soon as it is chosen, in the server's own words", len(out) == 2 and out[0] == fab_library.too_big(size, "list.csv") and out[1] == "null"
               and fab_library.MAX_BYTES >= 200 * 1048576, p.stdout + p.stderr)
-        p = subprocess.run(["node", "--check", os.path.join(HERE, "web", "library.js")], capture_output=True, text=True)
-        check("web/library.js parses", p.returncode == 0, p.stderr[-300:])
+        p = subprocess.run(["node", "--check", os.path.join(HERE, "web", "pages", "purchases-fab-library.js")], capture_output=True, text=True)
+        check("web/pages/purchases-fab-library.js parses", p.returncode == 0, p.stderr[-300:])
     shell = c.get("/").text
     check(f"{k} the shell loads the page's script after the purchase-history one and before its own",
-          shell.index('src="purchases.js') < shell.index('src="library.js') < shell.index('src="rightcost.js') and c.get("/library.js").status_code == 200)
+          shell.index('src="pages/purchases-shared.js') < shell.index('src="pages/purchases-fab-library.js') < shell.index('src="rightcost.js')
+          and c.get("/pages/purchases-fab-library.js").status_code == 200)
     st = store.get()
 
     def wait(uid, limit=900):
@@ -4254,19 +4268,19 @@ def front_end_calls(routes):
     per.setdefault("page:rightcost", set()).update(calls(read("rightcost.js")))
     for f in ["shell-base.js"] + sorted("pages/" + f for f in os.listdir(os.path.join(HERE, "web", "pages")) if f.startswith("rightcost-") and f.endswith(".js")):
         per["page:rightcost"].update(calls(read(f)))           # Right cost's screens, split from rightcost.js (1 Dec 2026)
+    for f in ("pages/suppliers.js", "pages/supplier-page.js"):     # Purchases > Supplier (rightcost-suppliers.js until the block split, 7 Dec 2026)
+        per["page:rightcost"].update(calls(read(f)))
     per.setdefault("page:users", set()).update(calls(access_js) - {"GET /api/me"})
-    # stage 2, web/purchases.js: the price popup (opened from Right cost and from the Fab group pages), the Fab group pages,
-    # and the purchase files page, each a section of the file
-    pj = read("purchases.js")
-    part = lambda a, b: calls(pj[pj.index("// ---------------------------------------------------------------- " + a):pj.index("// ---------------------------------------------------------------- " + b)])
-    popup = part("the price popup", "#group/")
+    # stage 2, Purchases (one file a page since the block split, 7 Dec 2026): the price popup (opened from Right cost and from
+    # the Fab group pages), the Fab group pages, the purchase files page
+    popup = calls(read("pages/purchases-price-popup.js"))
     per.setdefault("page:rightcost", set()).update(popup)
-    per.setdefault("page:groups", set()).update(popup | part("#group/", "#purchase-files"))
-    per.setdefault("page:purchase_files", set()).update(part("#purchase-files", "#purchase-lines"))
-    per.setdefault("page:purchase_lines", set()).update(part("#purchase-lines", "what the shell sees"))      # every purchase line (GP, 28 Nov 2026)
-    per["page:groups"].update(calls(pj[pj.index("// ---------------------------------------------------------------- Purchases > Samples vs bulk"):]))     # part F1
-    # the Fab library, web/library.js: its page (the price popup it opens is purchases.js's, which needs page:groups or page:rightcost)
-    per.setdefault("page:fab_library", set()).update(calls(read("library.js")))
+    per.setdefault("page:groups", set()).update(popup | calls(read("pages/purchases-fab-group.js")) | calls(read("pages/purchases-fab-groups.js")))
+    per.setdefault("page:purchase_files", set()).update(calls(read("pages/purchases-files.js")))
+    per.setdefault("page:purchase_lines", set()).update(calls(read("pages/purchases-lines.js")))      # every purchase line (GP, 28 Nov 2026)
+    per["page:groups"].update(calls(read("pages/purchases-samples.js")))     # part F1
+    # the Fab library: its page (the price popup it opens is purchases-price-popup.js's, which needs page:groups or page:rightcost)
+    per.setdefault("page:fab_library", set()).update(calls(read("pages/purchases-fab-library.js")))
     dj = read("dated.js")           # stage 5: the Yarn prices card (page:prices) and Bring in prices' dated step (do:edit_rates)
     cut = dj.index("async function fromIntake")
     per.setdefault("page:prices", set()).update(calls(dj[:cut]))

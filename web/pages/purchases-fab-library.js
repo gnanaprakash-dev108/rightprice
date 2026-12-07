@@ -1,3 +1,4 @@
+/* FE-Purchases-FabLibrary (the block split, GP, 7 Dec 2026): moved as is from web/library.js; its own note follows. */
 /* The Fab library (GP's decision, 28 Nov 2026): the PLM fabric code list, every code with its construction, its Fab group
    and its purchases; and the admin upload of the list (read in the background, like purchase files). Loaded after
    purchases.js (it adds its pages to RP_PAGES and uses RP_PURCH's price popup) and before rightcost.js; it uses the

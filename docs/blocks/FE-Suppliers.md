@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The block split (7 Dec 2026, branch split-pur; GP approved: one front-end block a page)
+
+web/pages/rightcost-suppliers.js became two blocks: FE-Suppliers (the list, web/pages/suppliers.js) and FE-Supplier-Page (a supplier's page, web/pages/supplier-page.js); the helpers at its top (paisa, isFirm, rsShort, lakh) and freightNote and returnedSection moved to FE-Purchases-Shared (web/pages/purchases-shared.js), still global. This note keeps the history of both. Moved as is: nothing a person sees or does changed (the same HTML, CSS, behaviour, addresses and server calls). Checked: node --check of every moved file, ruff, tools/blocks_check.py; check_browser sections 1, 2-groups, 2-files, plines, fablib, suppliers, fabgroups; check_server's stage 2, library and access checks read the new files.
+
 ## Part F3-C, the Supplier list on Right cost's table (7 Dec 2026, branch tbl-suppliers; GP's decision "One table: Right cost's"; not merged)
 
 GP: the Supplier list's table has exactly the Right cost list's structure and functions (the WFX layout); only its data and

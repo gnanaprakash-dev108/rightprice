@@ -523,7 +523,7 @@ SECTIONS = {"smoke": 90, "1": 100, "2-prices": 60, "fablib": 60}
 DEALT_LAST = ("fablib",)
 SHARDS = (("smoke", "1"), ("2-prices", "fablib"))
 CHECK_TAGS = {"setup": ["SMOKE"], "smoke": ["SMOKE", "FE-Shell"], "1": ["FE-Shell", "FE-Prices"], "2-prices": ["FE-Prices"],
-              "fablib": ["FE-FabLibrary", "BE-FabLibrary"]}
+              "fablib": ["FE-Purchases-FabLibrary", "BE-FabLibrary"]}
 CHECK_NEEDS = {}
 import fablib_browser
 import orphan_browser
@@ -560,10 +560,10 @@ def self_check_problems():
         if p["mode"] != mode or (blocks_ is not None and p["blocks"] != blocks_) or (sections is not None and p["parts"].get("check_browser.py") != sections):
             out.append(f"self-check: {what} should plan {mode} {blocks_ or ''} {sections or ''}, not {p['mode']} {p['blocks']} {p['parts']} ({p['why']})")
 
-    want("a change to checks/fablib_browser.py alone (section fablib, FE-FabLibrary and BE-FabLibrary)",
-         plan(["checks/fablib_browser.py"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-FabLibrary", ["smoke", "fablib"])
-    want("checks/fablib_browser.py with the page it checks (web/library.js)",
-         plan(["checks/fablib_browser.py", "web/library.js"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-FabLibrary")
+    want("a change to checks/fablib_browser.py alone (section fablib, FE-Purchases-FabLibrary and BE-FabLibrary)",
+         plan(["checks/fablib_browser.py"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-Purchases-FabLibrary", ["smoke", "fablib"])
+    want("checks/fablib_browser.py with the page it checks (web/pages/purchases-fab-library.js)",
+         plan(["checks/fablib_browser.py", "web/pages/purchases-fab-library.js"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-Purchases-FabLibrary")
     want("a fixture (checks/fixtures/made_up.py)", plan(["checks/fixtures/made_up.py"]), "full")
     want("a check file used by no part (checks/orphan_browser.py)", plan(["checks/orphan_browser.py"], mapped=mapped, src=fake), "full")
     if not any("checks/orphan_browser.py" in x for x in check_file_problems(src=fake)):
@@ -576,7 +576,7 @@ def self_check_problems():
     for what, head, mode, bl in (
             ("check_browser.py, a change to its harness code", _FAKE_BROWSER.replace("        pass\n", "        print('x')\n", 1), "full", None),
             ("check_browser.py, the seconds of the section fablib in SECTIONS alone", _FAKE_BROWSER.replace('"fablib": 60}', '"fablib": 75}'),
-             "blocks", "BE-FabLibrary,FE-FabLibrary"),
+             "blocks", "BE-FabLibrary,FE-Purchases-FabLibrary"),
             ("check_browser.py, a block added to the section 2-prices in CHECK_TAGS alone",
              _FAKE_BROWSER.replace('"2-prices": ["FE-Prices"]', '"2-prices": ["FE-Prices", "BE-Rates"]'), "blocks", "BE-Rates,FE-Prices"),
             ("check_browser.py, a comment alone", _FAKE_BROWSER.replace("CHECK_NEEDS = {}", "CHECK_NEEDS = {}    # none"), "blocks", SMOKE),
