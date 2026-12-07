@@ -4314,7 +4314,9 @@ def front_end_calls(routes):
     per.setdefault("page:forecast", set()).update(calls(read("pages/forecast-shared.js")))      # Yarn forecast's and Budget's helpers (7 Dec 2026)
     # stage 2, Purchases (one file a page since the block split, 7 Dec 2026): the price popup (opened from Right cost and from
     # the Fab group pages), the Fab group pages, the purchase files page
-    popup = calls(read("pages/purchases-price-popup.js"))
+    # the price popup and what the Purchases pages share (purchases-shared.js: the prices held apart to check, counted from the
+    # popup, a Fab group's page and a supplier's page)
+    popup = calls(read("pages/purchases-price-popup.js")) | calls(read("pages/purchases-shared.js"))
     per.setdefault("page:rightcost", set()).update(popup)
     per.setdefault("page:groups", set()).update(popup | calls(read("pages/purchases-fab-group.js")) | calls(read("pages/purchases-fab-groups.js")))
     per.setdefault("page:purchase_files", set()).update(calls(read("pages/purchases-files.js")))

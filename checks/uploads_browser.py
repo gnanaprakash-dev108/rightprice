@@ -109,10 +109,34 @@ def run(browser, app, p, check, cb):
     page.click("#drawer button:has-text('Apply')")
     page.wait_for_function(f"""() => document.querySelectorAll("{T} table.grid tbody tr").length === {keeps}""")
     chip = page.locator(f"{T} .chips .chip").all_inner_texts()
+    # the chip as the page shows it: a mill named as SAP writes it ("1290002    TUNGA COTTON MILLS", from the p1 section's
+    # sheet when it ran first) reads with single spaces on the page
+    one = lambda x: " ".join(str(x).split())
     check("Uploads (1366 px): the Mill and Kind filters in the Filters drawer; a mill ticked keeps its uploads only, said in a chip",
-          _rows(page, "uploads") == keeps < n["uploads"] and any(mill in c for c in chip), f"{_rows(page, 'uploads')} of {keeps} {chip}")
+          _rows(page, "uploads") == keeps < n["uploads"] and any(one(mill) in one(c) for c in chip), f"{_rows(page, 'uploads')} of {keeps} {chip}")
     page.click(f"{T} .chips .chip button")
     page.wait_for_function(f"""() => document.querySelectorAll("{T} table.grid tbody tr").length === {n['uploads']}""")
+    # the cold review (7 Dec 2026): an exact search takes a name with spaces in it whole ("Mill Alpha" one entry, as the
+    # Supplier list), a pasted comma list still each entry: on the rate cards (a mill's name) or else the layouts (a name)
+    t2, k2, f2 = next(((t, k, f) for t, k, f in (("rate-cards", "rate_cards", "mill"), ("layouts", "mappings", "name")) if any(" " in one(x.get(f) or "") for x in v[k])), (None, None, None))
+    X = f".rpt[data-table='{t2}']"
+    name = next(one(x[f2]) for x in v[k2] if " " in one(x.get(f2) or "")) if t2 else ""
+    want_n = sum(one(x.get(f2) or "").casefold() == name.casefold() for x in v[k2]) if t2 else 0
+
+    def exact(text):
+        page.fill(f"{X} .rctool input.search", text)
+        page.click(f"{X} .rctool button[aria-label^='Exact search']")
+        page.wait_for_timeout(500)
+        return _rows(page, t2), page.locator(f"{X} .chips .chip.bad").all_inner_texts()
+    whole = exact(name.upper()) if t2 else (0, [])
+    listed = exact(f"{name}, No such mill (made up)") if t2 else (0, [])
+    if t2:
+        page.fill(f"{X} .rctool input.search", "")
+        page.click(f"{X} .rctool button[aria-label^='Exact search']")
+        page.wait_for_function(f"""() => document.querySelectorAll("{X} table.grid tbody tr").length === {n[t2]}""")
+    check(f"Uploads (1366 px): an exact search of a name with a space ({name!r}, {t2}) finds it whole, case aside; a pasted comma list "
+          "still each entry, the one no row has named in a No Results For chip",
+          bool(t2) and whole == (want_n, []) and want_n > 0 and listed[0] == want_n and listed[1] == ["No Results For: No such mill (made up)"], f"{t2} {whole} {listed} {want_n}")
     # Columns: Terms unticked goes; Reset to default brings it back
     page.click(f"{T} .colside button")
     page.uncheck(".colpanel label[data-col='terms_words'] input")

@@ -206,4 +206,23 @@ def run(page, app, look, phone, check, mill_a):
               "and says the entry no row has; an Items group and a fabric code typed together find the rows of either",
               got1[0] == want1 and "No Results For: MUNOPE9" in got1[1] and f"No Results For: {code}" not in got1[1]
               and got2[0] == want2 and "No Results For" not in got2[1] and len(page.errors) == errors0, f"{got1} {want1} {got2} {want2} {page.errors[errors0:][:3]}")
+        # the cold review (7 Dec 2026): rows ticked, the selection bar's "Search for exactly these" searches their Items groups
+        # (the code column, what the exact search reads), not the rows' inner ids, and finds those rows
+        page.fill(f"{T} input.search", "")
+        page.click(f"{T} .rctool button[aria-label='Exact search: the Items group or a fabric code matches exactly']")
+        page.wait_for_function(f"""() => document.querySelectorAll("{T} table.grid tbody tr").length === {n}""")
+        ticked = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].slice(0, 2).map(t => t.querySelector('td[data-col=items_group] b').textContent)""")
+        for i in (1, 2):
+            page.check(f"{T} table.grid tbody tr:nth-child({i}) td.pin input.cb")
+        page.click("#selbar button[aria-label='Actions on the selected rows']")
+        page.click(".menu button:has-text('Search for exactly these')")
+        page.wait_for_timeout(500)
+        typed = page.input_value(f"{T} input.search")
+        found = sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].map(t => t.querySelector('td[data-col=items_group] b').textContent
+            + ' | ' + t.querySelector('td[data-col=mill]').textContent.trim())"""))
+        want3 = sorted(f"{r['items_group']} | {r['mill']}" for r in rows if r["items_group"] in ticked)
+        check(f"Desk on Right cost's table ({look}): two rows ticked, the selection bar's \"Search for exactly these\" searches their Items groups "
+              "(not the rows' inner ids) and finds those rows, no \"No Results For\"",
+              sorted(x.strip() for x in typed.split(",")) == sorted(ticked) and found == want3 and len(want3) >= 2
+              and "No Results For" not in page.inner_text(f"{T} .chips") and len(page.errors) == errors0, f"{typed!r} {ticked} {found} {want3} {page.errors[errors0:][:3]}")
     page.evaluate("ks => ks.forEach(k => localStorage.removeItem(k))", [KEY, OLD])

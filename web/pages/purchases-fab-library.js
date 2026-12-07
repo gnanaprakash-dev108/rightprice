@@ -1,7 +1,8 @@
 /* FE-Purchases-FabLibrary (the block split, GP, 7 Dec 2026): moved as is from web/library.js; its own note follows. */
 /* The Fab library (GP's decision, 28 Nov 2026): the PLM fabric code list, every code with its construction, its Fab group
    and its purchases; and the admin upload of the list (read in the background, like purchase files). Loaded after
-   purchases.js (it adds its pages to RP_PAGES and uses RP_PURCH's price popup) and before rightcost.js; it uses the
+   purchases-shared.js and purchases-price-popup.js (it adds its pages to RP_PAGES and uses RP_PURCH's price popup) and
+   before rightcost.js; it uses the
    shell's own helpers (h, fill, svg, ib, tipOn, n0, n2, toast, dayOf, state ...) when it runs, never while it loads.
    Pages: #fab-library (search, uploads) and #fab-library/<code> (one code). Drawn inside .rp-purch, with stage 2's look. */
 "use strict";

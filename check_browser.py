@@ -2299,6 +2299,23 @@ def main():
                       "empty here" in empty_note and [c for c in lead(g3["cols"]) if c != "alert"][:5] == ["code", "supplier", "band", "nego", "status"] and lead(g4["cols"])[:len(MONEY)] == MONEY
                       and page.evaluate("localStorage.getItem('rc-colOrder')") in (None, "null") and page.evaluate("localStorage.getItem('rc-colShown')") == "[]",
                       f"{empty_note!r} {lead(g3['cols'])[:6]} {lead(g4['cols'])[:8]}")
+                # GP, 7 Dec 2026: a filter value no row has is dropped from the reader's own saved search, never from a built-in
+                # view (CONFIG.modules.costs.savedSearches): one no row matches shows 0 records
+                views = page.evaluate("""async () => {
+                    const f = { supplier: ['No such mill (made up)'] }, mine = { name: 'Mine, made up', filters: JSON.parse(JSON.stringify(f)) };
+                    const built = { name: 'Built-in, made up', filters: JSON.parse(JSON.stringify(f)) };
+                    const settle = () => new Promise(r => setTimeout(r, 900));
+                    applySaved(mine); await settle();
+                    const own = { filters: Object.keys(state.filters), n: filtered().length, all: state.rows.filter(r => state.cls === '*' || r.source === state.cls).length };
+                    CONFIG.modules.costs.savedSearches.push(built);
+                    try { applySaved(built); await settle(); } finally { CONFIG.modules.costs.savedSearches.pop(); }
+                    const b = { filters: state.filters.supplier || null, n: filtered().length, count: (document.querySelector('.rctool .count') || {}).textContent || '' };
+                    applySaved(CONFIG.modules.costs.savedSearches[0]); await settle();
+                    return { own, b }; }""")
+                check("Right cost's saved searches: a filter value no row has is dropped from the reader's own saved search (every row shown), "
+                      "never from a built-in view, which keeps it and shows 0 records",
+                      views["own"]["filters"] == [] and views["own"]["n"] == views["own"]["all"] > 0 and views["b"]["filters"] == ["No such mill (made up)"]
+                      and views["b"]["n"] == 0 and not page.errors, str(views)[:400])
                 open_at(page, "suppliers", None)            # part F1: the Suppliers tab is Purchases > Supplier now
                 page.wait_for_selector(".suptab tbody td[data-col=name] .code")
                 # part F3-C: Right cost's table (the tick column first; a header's two lines, the band bar's words, checked whole too)

@@ -176,6 +176,9 @@ function calcCheckTable(rows) {
       h("td", { class: "n" }, r.should == null ? "" : n2(r.should)), h("td", { class: "n" }, r.metres === null ? "" : n0(r.metres)), h("td", {}, mark(r.mark)), h("td", {}, tag(r.status)), h("td", { class: "wrap" }, r.messages.join("; "), r.info ? h("div", { class: "muted" }, r.info) : null))))));
 }
 
+// a date as "7 Dec 2026" (the What-if tab, a fabric's page)
+const CALC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const calcDay = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${Number(m[3])} ${CALC_MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso || ""); };
 // the What-if tab's sign and request body (web/pages/rightcost-whatif.js), also read by Download Excel and a fabric's break-up
 const calcSign = v => (v >= 0 ? "+" : "−") + "Rs " + n2(Math.abs(v));
 function calcWhatifBody(w) {
@@ -218,6 +221,15 @@ function negoWhenShown(make) {
 function negoRival(x) {
   const c = x.walk_from && x.walk_from.cheaper_not_counted;
   return c ? h("p", { class: "ng-rival", role: "note" }, h("b", {}, `Rival offers Rs ${n2(c.price)}`), ` (not counted: ${c.why}): ${c.mill}, ${c.code}.`) : null;
+}
+// the ladder's words without the "Rival offers ..." sentence negoRival already shows above it: said once (the cold review of PR 68)
+function negoWordsAfterRival(x) {
+  const c = x.walk_from && x.walk_from.cheaper_not_counted, w = x.words || "";
+  return c && c.words && w.startsWith(c.words) ? w.slice(c.words.length).trim() : w;
+}
+function negoApart(x) {
+  const ls = (x.walk_from && x.walk_from.not_counted) || [];
+  return ls.length ? h("p", { class: "muted ng-apart" }, `Set aside, not counted (${x.walk_from.not_counted_n} from ${x.walk_from.not_counted_mills} ${x.walk_from.not_counted_mills === 1 ? "mill" : "mills"}): ` + ls.map(y => `${y.mill} ${y.code} Rs ${n2(y.price)} (${y.why})`).join("; ") + (x.walk_from.not_counted_n > ls.length ? "; …" : "") + ".") : null;
 }
 // a supplier's page: its link to the mill's meeting sheet (web/pages/rightcost-suppliers.js)
 const negoSupplierLink = key => negoWhenShown(() => h("a", { class: "btn line", href: "#meeting/" + encodeURIComponent(key) }, "Meeting sheet"));

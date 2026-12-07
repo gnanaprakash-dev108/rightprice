@@ -436,15 +436,6 @@ function negoLadderFigs(x) {
     step("Aim", x.aim, x.capped.includes("aim") ? "held at the walk-away" : "top of the range"), h("span", { class: "ng-arrow", "aria-hidden": "true" }, "→"),
     step("Walk-away", x.walk_away, x.walk_from.kind === "other mill" ? (x.walk_from.over_range ? `top of the range: ${x.walk_from.mill}'s quote is itself above its range` : `${x.walk_from.mill}'s ${x.walk_from.same === "code" ? "quote" : "quote, same group"}`) : "no other quote the tool is sure of: top of the range"));
 }
-// the ladder's words without the "Rival offers ..." sentence negoRival already shows above it: said once (the cold review of PR 68)
-function negoWordsAfterRival(x) {
-  const c = x.walk_from && x.walk_from.cheaper_not_counted, w = x.words || "";
-  return c && c.words && w.startsWith(c.words) ? w.slice(c.words.length).trim() : w;
-}
-function negoApart(x) {
-  const ls = (x.walk_from && x.walk_from.not_counted) || [];
-  return ls.length ? h("p", { class: "muted ng-apart" }, `Set aside, not counted (${x.walk_from.not_counted_n} from ${x.walk_from.not_counted_mills} ${x.walk_from.not_counted_mills === 1 ? "mill" : "mills"}): ` + ls.map(y => `${y.mill} ${y.code} Rs ${n2(y.price)} (${y.why})`).join("; ") + (x.walk_from.not_counted_n > ls.length ? "; …" : "") + ".") : null;
-}
 function negoLadderCard(r) {
   if (r.source !== "Fabric list") return null;
   return negoWhenShown(() => negoLadder(r));

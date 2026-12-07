@@ -35,7 +35,7 @@
     h("div", { class: "muted" }, [u.mill ? "Mill: " + u.mill : null, u.plant ? "Plant: " + u.plant : null, `${fmt(u.rows_now, 0)} ${u.rows_now === 1 ? "row" : "rows"} now` + (u.rows_total ? ` (of ${fmt(u.rows_total, 0)} in the file)` : ""),
       `by ${u.uploaded_by || "someone"}, ${when(u.uploaded_at)}`].filter(Boolean).join(" · ")),
     h("div", { class: "upl-terms" }, u.terms_words), uplActs(u));
-  const uploadsTable = () => T.uploads || (T.uploads = RP.table({ id: "uploads", label: "Uploads", code: "file", key: u => u.id, title: u => u.filename || u.label,
+  const uploadsTable = () => T.uploads || (T.uploads = RP.table({ id: "uploads", label: "Uploads", code: "file", exactWhole: true, key: u => u.id, title: u => u.filename || u.label,
     local: { rows: () => D.uploads }, exportShown: exp("Uploads"), cardMin: 300, sort: { field: "uploaded_at", dir: "desc" },
     search: search("Search a file, mill or person", "Search the uploads", "file"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(u => u.mill) }, { id: "kind", label: "Kind", options: sorted_(u => u.kind) }],
@@ -49,7 +49,7 @@
       { id: "uploaded_at", header: "Uploaded", width: 140, value: u => String(u.uploaded_at || "") || null, cell: u => when(u.uploaded_at) },
       { id: "acts", header: "Actions", width: 240, sort: false, export: false, cell: uplActs }],
     card: uplCard, empty: () => "No upload yet." }));
-  const cardsTable = () => T.cards || (T.cards = RP.table({ id: "rate-cards", label: "Mills' rate cards", code: "mill", key: c => c.id, title: c => c.mill,
+  const cardsTable = () => T.cards || (T.cards = RP.table({ id: "rate-cards", label: "Mills' rate cards", code: "mill", exactWhole: true, key: c => c.id, title: c => c.mill,
     local: { rows: () => D.rate_cards || [] }, exportShown: exp("Mills' rate cards"), cardMin: 300, sort: { field: "at", dir: "desc" },
     search: search("Search a mill", "Search the rate cards", "mill"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(c => c.mill) }],
@@ -61,7 +61,7 @@
       h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(String(c.at).slice(0, 10))}`)),
     empty: () => "No rate card yet." }));
   const mapWords = m => Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ");
-  const layoutsTable = () => T.layouts || (T.layouts = RP.table({ id: "layouts", label: "Layouts kept", code: "name", key: m => m.mill_key || m.name || m.mill, title: m => m.name || m.mill,
+  const layoutsTable = () => T.layouts || (T.layouts = RP.table({ id: "layouts", label: "Layouts kept", code: "name", exactWhole: true, key: m => m.mill_key || m.name || m.mill, title: m => m.name || m.mill,
     local: { rows: () => D.mappings || [] }, exportShown: exp("Layouts kept"), cardMin: 300, sort: { field: "saved_at", dir: "desc" },
     search: search("Search a layout or mill", "Search the layouts", "layout"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(m => m.mill) }],

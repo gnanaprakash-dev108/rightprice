@@ -608,7 +608,8 @@ function itemsGroupCell(r) {
       if (!more && L.pruneNext && !local && prune()) { save(); if (cfg.onFilters) cfg.onFilters(L); }
       const my = ++L.seq;
       L.loading = true; L.error = null; L.moreError = null;
-      if (!more && !fresh) { L.rows = []; L.total = null; L.selection.clear(); paint(); }
+      // a new search asked: the last answer's "No Results For" words go (they were for the search before)
+      if (!more && !fresh) { L.rows = []; L.total = null; L.selection.clear(); if (L.data && L.data.exact_missing) L.data = Object.assign({}, L.data, { exact_missing: null }); paint(); }
       if (more) tailState();
       try {
         let rows, d;
@@ -954,9 +955,13 @@ function itemsGroupCell(r) {
       if (!n) { bar.hidden = true; delete bar.dataset.table; return; }
       bar.hidden = false; bar.dataset.table = cfg.id;
       const narrow = isPhone() || innerWidth < 900;
+      // a ticked row's code: the server's card code first; else (a list in the browser, whose card is drawn) the code column's
+      // value, the one its exact search reads; else the row's key
+      const codeCol = allCols.find(c => c.id === cfg.code);
+      const codeOf = r => { const c = local ? null : (cfg.card(r) || {}).code; if (c) return c; const v = codeCol ? valueOf(r, codeCol) : null; return v === null ? keyOf_(r) : String(v); };
       const acts = () => [cfg.exportShown ? { label: "Export the ticked rows, CSV", run: () => exportPicked("csv") } : null, cfg.exportShown ? { label: "Export the ticked rows, Excel", run: () => exportPicked("xlsx") } : null,
-        { label: "Copy the codes", run: async () => { const t = [...L.selection.values()].map(r => (cfg.card(r) || {}).code || keyOf_(r)).join(", "); try { await navigator.clipboard.writeText(t); toast("Copied"); } catch (e) { toast("The codes: " + t.slice(0, 300), true); } } },
-        { label: "Search for exactly these", run: () => { L.search.text = [...L.selection.values()].map(r => (cfg.card(r) || {}).code || keyOf_(r)).join(", "); if (L.input) L.input.value = L.search.text; runSearch("exact"); } }].filter(Boolean);
+        { label: "Copy the codes", run: async () => { const t = [...L.selection.values()].map(r => codeOf(r)).join(", "); try { await navigator.clipboard.writeText(t); toast("Copied"); } catch (e) { toast("The codes: " + t.slice(0, 300), true); } } },
+        { label: "Search for exactly these", run: () => { L.search.text = [...L.selection.values()].map(r => codeOf(r)).join(", "); if (L.input) L.input.value = L.search.text; runSearch("exact"); } }].filter(Boolean);
       fill(bar,
         tipOn(h("button", { type: "button", class: "clear", "aria-label": "Clear the selection", onclick: () => { L.selection.clear(); paint(); } }, h("span", { class: "box" }, "✓")), "Clear the selection"),
         h("span", { class: "n" }, String(n)), h("span", { class: "lbl" }, narrow ? "selected" : n === 1 ? "row selected" : "rows selected"),

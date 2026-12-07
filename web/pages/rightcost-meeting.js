@@ -1,6 +1,6 @@
 /* The meeting sheets, #meeting and #meeting/<mill> (block FE-Meeting; part F2.5): one printable A4 page per mill, the
    agreed prices typed back after the meeting. Split from web/pages/rightcost-nego.js on 7 Dec 2026, moved as it was; it
-   uses web/pages/rightcost-shared.js (RP_RC, negoRival). */
+   uses web/pages/rightcost-shared.js (RP_RC, negoRival, negoApart, negoWordsAfterRival). */
 /* Part F2.5 (GP, 4 Dec 2026): the walk-away price, the meeting sheet per mill, quote history and re-quote, and clubbing
    orders to the next band. The counter ladder (opening, aim, walk-away) on a fabric's Negotiation tab and on the Negotiation
    desk; a fabric's quote history on its Negotiation tab; the desk's links and its count of quotes to re-quote; and two pages:

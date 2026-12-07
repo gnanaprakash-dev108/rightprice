@@ -248,7 +248,9 @@ def run(c, check, server):
     # own reading (F12 as F0012) and its filters; every list doing exact search sends it
     short = "F12" if any(g["code"] == "F0012" for g in groups) else "F" + groups[0]["code"][1:].lstrip("0")
     gm = c.get("/api/groups", params={"q": f"{short} F9999", "match": "exact", "limit": 5}).json()
-    gm_none = c.get("/api/groups", params={"q": short, "match": "exact", "recent": "no" if gex["groups"] and gex["groups"][0]["median"] is not None else "yes", "limit": 5}).json()
+    # the "bought in the last 12 months" value that leaves out short's own group (a median: bought, so "no" leaves it out)
+    short_group = next(g for g in groups if g["code"] == ("F0012" if short == "F12" else groups[0]["code"]))
+    gm_none = c.get("/api/groups", params={"q": short, "match": "exact", "recent": "no" if short_group.get("median") is not None else "yes", "limit": 5}).json()
     lm = c.get("/api/fab-library/search", params={"q": f"{lib_codes[0].lower()}, NOPE-F3C", "match": "exact", "limit": 5}).json()
     pm = c.get("/api/purchases/lines", params={"q": f"{two[0].lower()}, NOPE-F3C", "match": "exact", "limit": 5}).json()
     sm = c.get("/api/suppliers", params={"q": listed[0]["name"].upper(), "match": "exact", "limit": 5}).json()
@@ -258,7 +260,7 @@ def run(c, check, server):
           gm.get("exact_missing") == ["F9999"] and lm.get("exact_missing") == ["NOPE-F3C"] and pm.get("exact_missing") == ["NOPE-F3C"]
           and sm.get("exact_missing") == [] and smiss.get("exact_missing") == ["No Such Mill F3C"]
           and "exact_missing" not in c.get("/api/groups", params={"q": short, "limit": 1}).json()
-          and (gm_none.get("exact_missing") == ([short] if gm_none["total"] == 0 else [])),
+          and gm_none["total"] == 0 and gm_none.get("exact_missing") == [short],
           f"{short} {gm.get('exact_missing')} {lm.get('exact_missing')} {pm.get('exact_missing')} {sm.get('exact_missing')} {smiss.get('exact_missing')} "
           f"{gm_none.get('exact_missing')} {gm_none.get('total')}")
     sname = listed[0]["name"]

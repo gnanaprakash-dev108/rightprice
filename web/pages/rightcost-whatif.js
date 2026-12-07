@@ -1,8 +1,6 @@
 /* Right cost > What-if tab (block FE-RightCost-WhatIf): iFactory's steps 1-5. Split from web/pages/rightcost-calc.js on
-   7 Dec 2026, moved as it was; it uses web/pages/rightcost-shared.js (CALC, calcWhatifBody, calcSign, calcTile). */
+   7 Dec 2026, moved as it was; it uses web/pages/rightcost-shared.js (CALC, calcWhatifBody, calcSign, calcTile, calcDay). */
 "use strict";
-const CALC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const calcDay = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${Number(m[3])} ${CALC_MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso || ""); };
 
 // ------------------------------------------------------------------ the What-if tab: iFactory's steps 1-5 (GP's order of 3 Dec 2026)
 /* Step 1 the move (yarn by a % or + Rs a kilo on every count, a count's new price, conversion by a %) with the switch

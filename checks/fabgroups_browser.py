@@ -205,6 +205,24 @@ def toolbar(page, app, look, check, total):
 
 
 # ---------------------------------------------------------------- Columns: tick, drag, Reset to default; kept over a reload
+def drag(page, source, target):
+    """A drag from one item to another by the items' own elements. Not page.drag_and_drop: with a page of 5 rows the
+    Columns panel is short and its list scrolls, and drag_and_drop presses on the source, scrolls the target into view, and
+    only then does the drag start, at the pressed point, on whichever item the scroll brought there (on GitHub, Metres for
+    the median). Here the drag starts on the source before the list scrolls to the target."""
+    src, tgt = page.locator(source), page.locator(target)
+    src.scroll_into_view_if_needed()
+    b = src.bounding_box()
+    x, y = b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y + 12, steps=3)          # the drag starts here, on the source
+    tgt.scroll_into_view_if_needed()
+    t = tgt.bounding_box()
+    page.mouse.move(t["x"] + t["width"] / 2, t["y"] + t["height"] / 2, steps=5)
+    page.mouse.up()
+
+
 def columns(page, app, look, check):
     fresh(page, app)
     errors0 = len(page.errors)
@@ -215,7 +233,7 @@ def columns(page, app, look, check):
     page.wait_for_timeout(200)
     page.locator(".colpanel label[data-col='orders'] input").check()
     page.wait_for_timeout(200)
-    page.drag_and_drop(".colpanel label[data-col='median']", ".colpanel label[data-col='name']")
+    drag(page, ".colpanel label[data-col='median']", ".colpanel label[data-col='name']")
     page.wait_for_timeout(400)
     now = page.evaluate(COLS, T)
     kept = json.loads(page.evaluate("k => localStorage.getItem(k)", KEY) or "{}")
