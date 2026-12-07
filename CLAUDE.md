@@ -63,7 +63,8 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   Each page keeps its own data and columns; only the structure and functions are the same.
 - **Search and filters on every table page (GP, 7 Dec 2026):** like search runs as you type (after a short pause);
   exact search runs on Enter or the Search button. The count reads "Showing X of Y records". A filter kept from an
-  earlier visit that now matches no row is dropped silently.
+  earlier visit that now matches no row is dropped silently. A built-in view picked now is never pruned: with no
+  matching row it shows "0 records" (GP, 7 Dec 2026).
 - **One block per page (GP, 7 Dec 2026):** a front-end block name means exactly one page, each page's code in its own
   file. GP copies the names from docs/PAGES.md. A look or flow change names the page's block. **Logic stays shared**
   (one rule in one place, in its BE- block); PAGES.md lists the rules each page uses, and a logic change first tells GP
