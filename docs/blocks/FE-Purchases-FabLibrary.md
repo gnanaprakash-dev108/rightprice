@@ -1,8 +1,12 @@
-# FE-FabLibrary: history
+# FE-Purchases-FabLibrary: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-fablibrary). Purchases > Fab library: every PLM fabric code, found by its code, with its construction, Fab group and purchases; a new list uploaded.
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-purchases-fablibrary). Purchases > Fab library: every PLM fabric code, found by its code, with its construction, Fab group and purchases; a new list uploaded.
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## The block split (7 Dec 2026, branch split-pur; GP approved: one front-end block a page)
+
+FE-FabLibrary is now FE-Purchases-FabLibrary: web/library.js moved to web/pages/purchases-fab-library.js. Moved as is: nothing a person sees or does changed (the same HTML, CSS, behaviour, addresses and server calls). Checked: node --check of every moved file, ruff, tools/blocks_check.py; check_browser sections 1, 2-groups, 2-files, plines, fablib, suppliers, fabgroups; check_server's stage 2, library and access checks read the new files.
 
 ## One table: Right cost's (7 Dec 2026, branch tbl-fablib; GP's decision "One table: Right cost's")
 

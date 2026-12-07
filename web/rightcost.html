@@ -47,7 +47,7 @@
 <link rel="stylesheet" href="pages/nego.css">
 <link rel="stylesheet" href="pages/pack.css">
 <link rel="stylesheet" href="pages/forecast.css">
-<link rel="stylesheet" href="purchases.css">
+<link rel="stylesheet" href="pages/purchases-shared.css">
 <!-- phones and touch screens, for every page (package C): last, so it wins where it must -->
 <link rel="stylesheet" href="phone.css">
 </head>
@@ -92,14 +92,22 @@
 <script src="pages/blocks.js" defer></script>
 <script src="pages/admin.js" defer></script>
 <script src="access.js" defer></script>
-<script src="purchases.js" defer></script>
-<script src="library.js" defer></script>
+<!-- Purchases, one file a page (the block split, 7 Dec 2026): what they share first, then the price popup, then the pages -->
+<script src="pages/purchases-shared.js" defer></script>
+<script src="pages/purchases-price-popup.js" defer></script>
+<script src="pages/purchases-samples.js" defer></script>
+<script src="pages/purchases-fab-group.js" defer></script>
+<script src="pages/purchases-fab-groups.js" defer></script>
+<script src="pages/purchases-files.js" defer></script>
+<script src="pages/purchases-lines.js" defer></script>
+<script src="pages/purchases-fab-library.js" defer></script>
 <!-- the shell's base, then Right cost's screens (split from rightcost.js on 1 Dec 2026), then the shell itself -->
 <script src="shell-base.js" defer></script>
 <script src="pages/rightcost-filters.js" defer></script>
 <script src="pages/rightcost-table.js" defer></script>
 <script src="pages/rightcost-list.js" defer></script>
-<script src="pages/rightcost-suppliers.js" defer></script>
+<script src="pages/suppliers.js" defer></script>
+<script src="pages/supplier-page.js" defer></script>
 <script src="pages/rightcost-item.js" defer></script>
 <script src="pages/rightcost-calc.js" defer></script>
 <script src="pages/rightcost-desk.js" defer></script>

@@ -189,21 +189,38 @@ compact rows, ticked, downloaded; status and remarks.
 ### FE-Suppliers
 
 **Purpose:** Purchases > Supplier (part F1, 1 Dec 2026: moved from Right cost's Suppliers tab): the supplier list (one line
-a mill, the server's figures) and a supplier's page (one mill, for the meeting with it: firm and unsure evidence, returns to
-the supplier, questions for the next meeting).
+a mill, the server's figures). A supplier's page is FE-Supplier-Page (the block split, GP, 7 Dec 2026).
 
 **Files:**
-- `web/pages/rightcost-suppliers.js`
+- `web/pages/suppliers.js`
 
-**Requests:** calls `GET /api/suppliers` (the list; part F3: a page at a time, searched, filtered and sorted), `GET /api/suppliers/download` (part F3: the list as shown, CSV or Excel), `POST /api/lists/rightcost/download` (part F3-C: the ticked rows), `GET /api/supplier` (a supplier's page).
+**Requests:** calls `GET /api/suppliers` (the list; part F3: a page at a time, searched, filtered and sorted), `GET /api/suppliers/download` (part F3: the list as shown, CSV or Excel), `POST /api/lists/rightcost/download` (part F3-C: the ticked rows).
 
 **Tables:** none.
 
-**Depends on:** FE-Shell, FE-Kit, BE-Suppliers, BE-RightCost.
+**Depends on:** FE-Shell, FE-Kit, FE-Purchases-Shared (freightNote), FE-RightCost-List (RP.table, Right cost's table), BE-Suppliers, BE-RightCost.
 
-**Checks:** check_browser 1 ("A supplier's page opens"), 1b ("Right cost's Suppliers tab"), 2 ("The supplier page prints ..."), package_d, suppliers ("Suppliers F3-C": the list on Right cost's table); check_server suite ("Supplier page:", "Suppliers:"; SUPPLIER COUNTS run on the server's rows).
+**Checks:** check_browser 1b ("Right cost's Suppliers tab"), package_d, suppliers ("Suppliers F3-C": the list on Right cost's table); check_server suite ("Suppliers:"; SUPPLIER COUNTS run on the server's rows).
 
-**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, f25, p2, f3, suppliers
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, package_d, p2, f3, suppliers
+
+### FE-Supplier-Page
+
+**Purpose:** a supplier's page (`#supplier/<a mill>`; one mill, for the meeting with it: firm and unsure evidence, returns to
+the supplier, questions for the next meeting). Split from FE-Suppliers (the block split, GP, 7 Dec 2026).
+
+**Files:**
+- `web/pages/supplier-page.js`
+
+**Requests:** calls `GET /api/supplier` (a supplier's page).
+
+**Tables:** none.
+
+**Depends on:** FE-Shell, FE-Kit, FE-Purchases-Shared (lakh, freightNote, returnedSection), FE-Purchases-PricePopup (RP_PURCH: the outliers, the lines to check, the imports), FE-Fabric-Page (opens a fabric), BE-Suppliers, BE-RightCost.
+
+**Checks:** check_browser 1 ("A supplier's page opens"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:").
+
+**Check tags:** check_server: rightcost, supplier, package_b_before, stage2, brain, meeting, p2, f3, access; check_browser: 1, 2-supplier, 2-packageb, package_d, f25, p2, f3
 
 ### FE-Fabric-Page
 
@@ -376,39 +393,138 @@ rate tables, the mill rate card, mill cost sheets, calculation settings and Crea
 
 **Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, f3b
 
-### FE-Purchases
+### FE-Purchases-Shared
 
-**Purpose:** the purchase history (the brain, part F1): Purchases' tabs Order (Purchase lines, Purchase files), Fabric (Fab
-library, Fab groups) and Supplier; the list of Fab groups (F0001 ...) and a Fab group's page, and the price popup (price over
-time for a code) opened from anywhere.
+**Purpose:** what the pages of Purchases share (the block split, GP, 7 Dec 2026: FE-Purchases and FE-FabLibrary became one block a page): the crumb and Purchases' tabs, the tiles and tables, the price chart (plain SVG), the period bar, the lines kept apart (imports, letters of intent, other orders, the lines to check), the price popup's place in the history (Back closes it), the freight basis, `.rp-purch`'s look (`purchases-shared.css`), and the helpers the supplier pages and Right cost's pages use too (paisa, isFirm, rsShort, lakh, freightNote, returnedSection). Not a page. The pages read it from `window.RP_PUR`.
 
 **Files:**
-- `web/purchases.js`
-- `web/purchases.css`
+- `web/pages/purchases-shared.js`
+- `web/pages/purchases-shared.css`
 
-**Requests:** calls `GET /api/purchases/status`, `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `POST /api/purchases/price-check`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/history`, `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `POST /api/lists/purchase-lines/download` (part F3-C: the ticked lines), `GET /api/purchases/order-types`, `POST /api/purchases/order-types`, `GET /api/groups`, `GET /api/groups/download` (part F3: the Fab groups as shown), `POST /api/lists/fab-groups/download` (part F3-C: the ticked groups), `GET /api/groups/{code}`, `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+**Requests:** calls `POST /api/purchases/price-check` (a line to check: counted, or held apart again).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Purchases, BE-FabGroups.
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-PricePopup (a code's button opens it), BE-Purchases.
 
-**Checks:** check_browser 1 ("Stage 2: a Fab group opens", "Stage 2: the price popup opens", "Stage 2: {title} opens"), 2 ("Stage 2:", "Purchase files:", "The usual range over time:", "Every purchase-order line stored"), plines ("Purchase lines", part F3-C: checks/plines_browser.py), fabgroups ("Fab groups (", part F3-C: checks/fabgroups_browser.py); check_server stage2_checks.
+**Checks:** check_server stage2_checks (the Fab groups search, its CSS kept on `.rp-purch`, every Purchases file parses and loads before the shell's own); check_browser 1, 2 ("Stage 2:").
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, 2-files, phones, package_d, f3, f3b, plines, fabgroups
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 1b, 1c, 2-supplier, 2-packageb, 2-groups, 2-files, phones, package_d, f25, p2, f3, f3b, plines, fabgroups, suppliers
 
-### FE-FabLibrary
+### FE-Purchases-PricePopup
 
-**Purpose:** Purchases > Fab library: every PLM fabric code, found by its code, with its construction, Fab group and
-purchases; a new list uploaded.
+**Purpose:** the price popup (price over time for one fabric code), opened from anywhere (Right cost, a Fab group, Purchase lines, the Fab library, a supplier's page), and Right cost's Fab group cell (`RP_PURCH`).
 
 **Files:**
-- `web/library.js`
+- `web/pages/purchases-price-popup.js`
+
+**Requests:** calls `GET /api/purchases/history`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared, BE-Purchases, BE-FabGroups.
+
+**Checks:** check_browser 1 ("Stage 2: the price popup opens"), 2 ("The usual range over time:"); check_server stage2_checks.
+
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, phones, package_d, f3, f3b
+
+### FE-Purchases-FabGroup
+
+**Purpose:** Purchases > Fab group, one Fab group's page (`#group/<code>`): its usual range over time, its mills, the cheapest regular mill, its codes and the lines kept apart.
+
+**Files:**
+- `web/pages/purchases-fab-group.js`
+
+**Requests:** calls `GET /api/groups/{code}`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared, FE-Purchases-PricePopup, FE-Supplier-Page (a mill opens its page), BE-FabGroups.
+
+**Checks:** check_browser 1 ("Stage 2: a Fab group opens"), 2 ("Stage 2:"); check_server stage2_checks.
+
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, phones, package_d, f3, f3b
+
+### FE-Purchases-FabGroups
+
+**Purpose:** Purchases > Fab groups (`#groups`): every Fab group (F0001 ...) on Right cost's table, and the admin merge.
+
+**Files:**
+- `web/pages/purchases-fab-groups.js`
+
+**Requests:** calls `GET /api/groups`, `GET /api/groups/download` (part F3: the Fab groups as shown), `POST /api/lists/fab-groups/download` (part F3-C: the ticked groups), `POST /api/groups/merge`, `POST /api/groups/unmerge`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared, FE-RightCost-List (RP.table, Right cost's table), BE-FabGroups.
+
+**Checks:** check_browser 1 ("Stage 2: {title} opens"), fabgroups ("Fab groups (", part F3-C: checks/fabgroups_browser.py); check_server stage2_checks.
+
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-groups, phones, package_d, f3, f3b, fabgroups
+
+### FE-Purchases-Files
+
+**Purpose:** Purchases > Purchase files (`#purchase-files`): the admin upload of purchase-order files, read in the background, the disagreements, the lines skipped and the purge.
+
+**Files:**
+- `web/pages/purchases-files.js`
+
+**Requests:** calls `GET /api/purchases/uploads`, `GET /api/purchases/uploads/{upload_id}`, `POST /api/purchases/upload`, `POST /api/purchases/read-again`, `POST /api/purchases/disagreements`, `GET /api/purchases/skipped/{upload_id}`, `GET /api/purchases/purge`, `POST /api/purchases/purge`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared, BE-Purchases.
+
+**Checks:** check_browser 1 ("Stage 2: {title} opens"), 2 ("Purchase files:"); check_server stage2_checks (the file box and TOO BIG run under node).
+
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, 2-files, phones, package_d, f3, f3b
+
+### FE-Purchases-Lines
+
+**Purpose:** Purchases > Purchase lines (`#purchase-lines`): every stored purchase-order line on Right cost's table, filtered (the filters in the address), and the table of order types.
+
+**Files:**
+- `web/pages/purchases-lines.js`
+
+**Requests:** calls `GET /api/purchases/lines`, `GET /api/purchases/lines/download`, `POST /api/lists/purchase-lines/download` (part F3-C: the ticked lines), `GET /api/purchases/order-types`, `POST /api/purchases/order-types`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared, FE-Purchases-PricePopup, FE-RightCost-List (RP.table, Right cost's table), BE-Purchases.
+
+**Checks:** check_browser 1 ("Stage 2: {title} opens"), 2 ("Every purchase-order line stored"), plines ("Purchase lines", part F3-C: checks/plines_browser.py); check_server stage2_checks.
+
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, phones, package_d, f3, f3b, plines
+
+### FE-Purchases-SamplesBulk
+
+**Purpose:** Purchases > Samples vs bulk (`#samples`, GP, 1 Dec 2026): samples against the bulk purchases of a Fab group (or a mill) and should-cost, over time; samples are in no price, range or verdict.
+
+**Files:**
+- `web/pages/purchases-samples.js`
+
+**Requests:** calls `GET /api/purchases/samples`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared, BE-Purchases, BE-FabGroups.
+
+**Checks:** check_browser 1 ("Stage 2: {title} opens"); check_server stage2_checks.
+
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, brain, club, f3, access; check_browser: 1, 2-packageb, phones, package_d, f3, f3b
+
+### FE-Purchases-FabLibrary
+
+**Purpose:** Purchases > Fab library (`#fab-library`, `#fab-library/<code>`): every PLM fabric code, found by its code, with its construction, Fab group and purchases; a new list uploaded.
+
+**Files:**
+- `web/pages/purchases-fab-library.js`
 
 **Requests:** calls `GET /api/fab-library`, `GET /api/fab-library/search`, `GET /api/fab-library/download` (part F3: the codes as shown), `POST /api/lists/fab-library/download` (the ticked codes), `GET /api/fab-library/code/{code}`, `GET /api/fab-library/uploads/{upload_id}`, `POST /api/fab-library/upload`, `GET /api/purchases/plm-missing` (the purchase codes to complete, an Excel).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-Purchases (the price popup, a group's page), FE-RightCost-List (RP.table, Right cost's table), BE-FabLibrary.
+**Depends on:** FE-Kit, FE-Shell, FE-Purchases-Shared (`.rp-purch`'s look), FE-Purchases-PricePopup (the price popup), FE-Purchases-FabGroup (a group's page), FE-RightCost-List (RP.table, Right cost's table), BE-FabLibrary.
 
 **Checks:** check_browser 1 ("The Fab library opens", "The Fab library: a code's page"), 2 ("The Fab library:"), fablib ("Fab library (", checks/fablib_browser.py: the one table); check_server library_checks.
 

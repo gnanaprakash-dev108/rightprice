@@ -1,8 +1,12 @@
-# FE-Purchases: history
+# FE-Purchases-Shared: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-purchases). The purchase history: Purchase files, Purchase lines, the list of Fab groups and a Fab group's page, and the price popup (price over time for a code) opened from anywhere.
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-purchases-shared). The purchase history: Purchase files, Purchase lines, the list of Fab groups and a Fab group's page, and the price popup (price over time for a code) opened from anywhere.
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## The block split (7 Dec 2026, branch split-pur; GP approved: one front-end block a page)
+
+FE-Purchases (web/purchases.js and web/purchases.css) became one block a page: FE-Purchases-Shared (web/pages/purchases-shared.js and .css: what the pages share, on `window.RP_PUR`), FE-Purchases-PricePopup, FE-Purchases-FabGroup, FE-Purchases-FabGroups, FE-Purchases-Files, FE-Purchases-Lines and FE-Purchases-SamplesBulk (web/pages/purchases-*.js). The helpers at the top of web/pages/rightcost-suppliers.js (paisa, isFirm, rsShort, lakh) and the two the supplier pages and a Fab group's page share (freightNote, returnedSection) moved here too, still global. This note keeps FE-Purchases' history (below) for every one of those blocks. Moved as is: nothing a person sees or does changed (the same HTML, CSS, behaviour, addresses and server calls). Checked: node --check of every moved file, ruff, tools/blocks_check.py; check_browser sections 1, 2-groups, 2-files, plines, fablib, suppliers, fabgroups; check_server's stage 2, library and access checks read the new files.
 
 ## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
 
