@@ -69,6 +69,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   file. GP copies the names from docs/PAGES.md. A look or flow change names the page's block. **Logic stays shared**
   (one rule in one place, in its BE- block); PAGES.md lists the rules each page uses, and a logic change first tells GP
   every page it also changes. Every new page is planned and built this way from the start, so later changes stay small.
+- **Each page has its own style file; number helpers live once (GP, 7 Dec 2026):** a page's look is in its own CSS file
+  in its own block, never a style file shared by several pages. How figures are written (lakh/crore, short rupees, the
+  "firm" check, paisa rounding) is one copy in FE-Kit for every page, never kept inside one area's file.
 
 ## 6. Reporting
 

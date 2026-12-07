@@ -12,7 +12,7 @@
   // Export as shown: POST /api/lists/uploads/download), the tick boxes, the Columns panel at the right edge, a phone's
   // rows. Each list is made once and reads its rows from the page's latest answer (D); its buttons act through the page's
   // latest drawing (P). GP's answers (7 Dec 2026): each list starts newest first (the sort named in the toolbar), its
-  // cards at least 300 px wide (cfg.cardMin, and calculator.css), a file's name shown whole.
+  // cards at least 300 px wide (cfg.cardMin, and uploads.css), a file's name shown whole.
   let D = { uploads: [], rate_cards: [], mappings: [] };
   const P = {}, T = {};
   const save = async (path, name) => {

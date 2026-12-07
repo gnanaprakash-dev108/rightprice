@@ -54,7 +54,7 @@ function calcHead() {
   // the price basis in use (a setting, GP 3 Dec 2026): every gap, tile, draft and Excel is on it
   const basis = d.basis ? h("p", { class: "calc-basis" }, d.basis.line) : null;
   // a phone's Items tab shows the list alone, so five rows come up above the bar (package E): the figures are on the other
-  // tabs, the actions in ⋮ (web/pages/calculator.css)
+  // tabs, the actions in ⋮ (web/pages/rightcost-shared.css)
   return h("div", { class: "calc-head" + (state.tab === "items" ? " items" : "") }, tiles, basis, acts);
 }
 

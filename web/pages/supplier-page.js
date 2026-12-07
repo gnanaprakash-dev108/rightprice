@@ -1,6 +1,6 @@
 /* FE-Supplier-Page (the block split, GP, 7 Dec 2026): a supplier's page (#supplier/<mill>), one mill, for the meeting
    with it. Moved as is from web/pages/rightcost-suppliers.js; the supplier list is web/pages/suppliers.js, and what both
-   use (lakh, freightNote, returnedSection) is web/pages/purchases-shared.js. */
+   use (freightNote, returnedSection) is web/pages/purchases-shared.js; lakh is FE-Kit's (web/pages/common.js). */
 "use strict";
 // ------------------------------------------------------------------ supplier page: one mill, for the meeting with it
 async function loadSupplier() {

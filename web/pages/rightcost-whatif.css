@@ -1,0 +1,33 @@
+/* FE-RightCost-WhatIf: the What-if tab's own look (web/pages/rightcost-whatif.js; cut from calculator.css, 7 Dec 2026):
+   the sliders, the counts, the steps' heads, the claim, the index-linked clause. */
+.calc-whatif .calc-sliders { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 8px 0; }
+.calc-slider { display: grid; gap: 4px; min-width: 240px; }
+.calc-slider input[type="range"] { width: 100%; min-height: 32px; }
+.calc-risebox { margin: 14px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.calc-risebox h3 { margin: 0 0 6px; font-size: 14px; }
+.calc-counts { margin: 6px 0 10px; }
+.calc-counts summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.calc-count { display: grid; gap: 4px; }
+.calc-count input { min-height: 44px; }
+.calc-rise { margin: 8px 0 0; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .calc-slider { min-width: 0; width: 100%; }
+}
+.calc-step > h3 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.calc-stepno { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #1E5B8B); color: #fff; font-size: 12px; font-weight: 700; flex: none; }
+.calc-ixf select { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; max-width: 100%; }
+.calc-keep { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--border); }
+.calc-keep small { display: block; font-size: 12px; }
+.calc-claimline { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
+.calc-claimline.red, .calc-rise.red { background: rgba(192, 57, 43, .10); color: var(--down, #C0392B); font-weight: 600; }
+.calc-ixf { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 14px; }
+.calc-ixf .calc-wide { grid-column: 1 / -1; }
+.calc-ixf > * { min-width: 0; }
+.calc-ixverdict { margin: 8px 0; padding: 8px 12px; border-radius: 10px; background: var(--panel2); }
+.calc-ixadd { margin: 8px 0; }
+.calc-ixadd summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.calc-ixread { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .calc-ixf select, .calc-ixadd summary { min-height: 44px; }
+  .calc-ixf { grid-template-columns: minmax(0, 1fr); }
+}

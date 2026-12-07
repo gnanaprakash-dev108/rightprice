@@ -1,0 +1,106 @@
+/* FE-RightCost-Shared: the look Right cost's pages share (one style file per page, GP, 7 Dec 2026; cut from
+   calculator.css and nego.css, nothing changed): the page's head and tabs, the tiles, the actions over the list, Upload
+   quotes (the check of a sheet, the column mapping, the import check), and the parts two or more pages use (the cards,
+   the steps' boxes, the counter ladder, the figures above and below). Each page's own look is in its own file. */
+.calc-head { margin: 4px 0 8px; }
+.calc-tiles { margin: 6px 0 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.stile.red .sb { color: var(--down, #C0392B); }
+.calc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }
+.calc-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.calc-body { margin-top: 6px; }
+.calc-grid .gridscroll { max-height: none; }
+.calc-grid td.wrap { white-space: normal; }
+.calc-up { color: var(--down, #C0392B); font-weight: 700; }
+.calc-why { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.calc-basis { font-size: 12.5px; color: var(--text2); margin: 0 0 6px; }
+.calc-crow { padding: 10px 12px; border-top: 1px solid var(--border); display: grid; gap: 4px; }
+.calc-crow:first-child { border-top: 0; }
+.calc-crow[role="button"] { cursor: pointer; }
+.calc-dlg .dialog { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
+.calc-dlg .dialog textarea, .calc-dlg .dialog input[type="text"] { width: 100%; box-sizing: border-box; font: inherit; }
+.calc-dlg .dialog h3 { margin: 12px 0 4px; font-size: 14px; }
+.calc-f { display: grid; gap: 2px; margin: 8px 0; min-width: 0; }
+.calc-f select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.calc-f .cl { font-weight: 700; font-size: 13px; }
+.calc-f small, .calc-terms small { color: var(--text2); font-size: 12px; }
+.calc-f input[type="text"], .calc-f input[type="number"] { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
+.calc-terms { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin: 10px 0; display: grid; gap: 6px; }
+.calc-terms legend { font-weight: 700; font-size: 13px; padding: 0 4px; }
+.calc-tick { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.calc-check { margin-top: 10px; }
+.calc-sum { margin: 6px 0; }
+.calc-tablebox { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.calc-table { width: 100%; }
+.calc-table td.wrap { white-space: normal; min-width: 220px; }
+.calc-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.calc-row select, .calc-row input { height: 36px; max-width: 100%; }
+.upl { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; display: grid; gap: 4px; }
+.btn.danger { color: var(--down, #C0392B); border-color: currentColor; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  /* a phone's Items tab: the title and the four tabs on one row (the tabs scroll within it), the list alone (the figures on
+     the other tabs, the actions in ⋮: Upload quotes, Uploads, Download Excel), so five rows come up above the bar (package E) */
+  .main.listpage .tabsrow > div:first-child { flex-wrap: nowrap; min-width: 0; }
+  .main.listpage .tabsrow > div:first-child .tabs { margin-top: 0; flex: 0 1 auto; min-width: 0; margin-right: 52px; }   /* clear of the avatar at the top right */
+  .main.listpage .tabsrow .tabs .tab { flex: none; padding: 0 12px; }
+  .calc-head.items { display: none; }
+  .calc-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .calc-tiles .stile .ss { font-size: 12px; }
+  .calc-tiles.compact .stile .ss { display: none; }          /* the list on a phone: each figure alone (its words on the other tabs) */
+  .calc-tiles.compact .stile { padding: 8px 10px; }
+  .calc-tiles.compact .stile .sb { font-size: 20px; }
+  .calc-acts .btn, .calc-row .btn, .calc-row select, .calc-row input, .calc-f input, .calc-dlg .dialog .acts .btn { min-height: 44px; }
+  .calc-tick { min-height: 44px; }
+  .calc-dlg .dialog { width: calc(100vw - 16px); }
+  .calc-row > * { flex: 1 1 120px; }
+}
+.calc-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 14px; }
+.calc-map select { height: 36px; max-width: 100%; width: 100%; min-width: 0; }
+.calc-map > .calc-f { min-width: 0; }
+@media (max-width: 699.98px) {
+  .calc-map select, .calc-tick input[type="number"] { min-height: 44px; }
+}
+/* the import check before saving (What this file holds; each row new, an update, a repeat or an error) */
+.calc-holds h4 { margin: 4px 0; font-size: 14px; }
+.calc-holds ul { margin: 0 0 4px; padding-left: 18px; font-size: 13px; }
+.calc-marks { margin: 0 0 6px; font-size: 13px; }
+.calc-mark { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: var(--panel2); color: var(--text); white-space: nowrap; }
+.calc-mark.new { color: var(--up, #1E7B4B); }
+.calc-mark.update { color: var(--accent, #1E5B8B); }
+.calc-mark.error { color: var(--down, #C0392B); }
+/* What-if as iFactory's steps 1-5 (GP's order of 3 Dec 2026) */
+.calc-step { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); min-width: 0; }
+.calc-step > p { margin: 4px 0; }
+.calc-step select { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; max-width: 100%; }
+.calc-step input[type="date"] { height: 36px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
+.calc-down { color: var(--up, #1E7B4B); font-weight: 700; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .calc-step { padding: 10px; }
+  .calc-step select, .calc-step input[type="date"], .calc-step input[type="number"], .calc-step .btn { min-height: 44px; }
+  .calc-step input[type="number"] { width: 100% !important; box-sizing: border-box; }
+}
+/* part F3-B: the desk's and Mills' cards in the shared table (grid.js): one panel, a line between cards, as before */
+.rpg-cards.crows { gap: 0; }
+.rpg-cards.crows > .rpg-card { border-radius: 0; }
+/* part P1 (4 Dec 2026): a tile that opens the rows behind its figure */
+.stile.open { cursor: pointer; }
+.stile.open:hover, .stile.open:focus-visible { outline: 2px solid var(--link, #2563eb); outline-offset: 1px; }
+/* a phone's tick box in its place inside a card of Right cost's table (RP.table), on every page that has one */
+.rpt .crow .ck { position: static; opacity: 1; }
+/* part F2.5: the counter ladder, on a fabric's Negotiation tab and on the meeting sheet */
+.ng-ladder { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 6px 0; }
+.ng-step { display: grid; gap: 1px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel2); min-width: 0; }
+.ng-step b { font-size: 16px; }
+.ng-step small { font-size: 11.5px; }
+.ng-l { font-size: 11.5px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .03em; }
+.ng-arrow { align-self: center; color: var(--text2); }
+.ng-words { font-size: 13px; margin: 4px 0; }
+@media (max-width: 700px) {
+  .ng-step { flex: 1 1 100%; }
+  .ng-arrow { display: none; }
+}
+@media print {
+  .ng-step { border-color: #999; background: #fff !important; }
+}
+/* part P1 (4 Dec 2026): a cheaper rival not counted, said above the ladder; the quotes set aside, listed apart */
+.ng-rival { font-size: 13px; margin: 4px 0; padding: 6px 8px; border-left: 3px solid #B07A00; background: #B07A0012; }
+.ng-apart { font-size: 12px; margin: 2px 0 6px; }

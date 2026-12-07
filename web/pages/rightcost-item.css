@@ -1,0 +1,20 @@
+/* FE-Fabric-Page: a fabric's page's own look (web/pages/rightcost-item.js; cut from calculator.css and nego.css,
+   7 Dec 2026): the mill's own cost break-up, the quote history, every mill's quote. */
+/* a fabric's page: the mill's own cost break-up (iFactory v2) */
+.calc-bu h3 { margin: 0 0 6px; font-size: 15px; }
+.calc-butable input { width: 100px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 6px; text-align: right; }
+.calc-butot { margin: 8px 0; font-weight: 600; }
+.calc-butot.red { color: var(--down, #C0392B); }
+.calc-burow { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.calc-burow input { width: 140px; min-height: 44px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 0 8px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .calc-bu .btn { min-height: 44px; }
+}
+.ng-card h3 { margin: 0 0 6px; font-size: 15px; }
+.ng-htable tr.on td { background: var(--selected); }
+.ng-hist { display: grid; gap: 6px; }
+.ng-hrow { padding: 6px 0; border-top: 1px solid var(--border); }
+.ng-hrow.on { background: var(--selected); }
+/* part P1: every mill's quote on a fabric's page: the quotes set aside under their own heading */
+.qside .qapart { margin: 12px 0 6px; font-size: 13px; color: var(--text2); }
+.qside .qgrid-apart .qcard { border-style: dashed; }

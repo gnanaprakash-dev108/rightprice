@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Number helpers in one place (7 Dec 2026, branch claude/page-styles-179666801320071; GP's rule "number helpers live once"; not merged)
+
+`paisa`, `isFirm`, `rsShort` and `lakh` moved as they were from `web/pages/purchases-shared.js` (FE-Purchases-Shared) to
+`web/pages/common.js`: global as before (Right cost's pages and the supplier pages call them by name) and in `RP.kit`. They
+use the shell's `n0`, `h` and `phone` when they run (common.js loads before every file that calls them). Nothing on screen
+changed.
+
 ## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
 
 GP: each page its own front-end block. `web/pages/rightcost-table.js` (RP.table, the one table design of every list page) is listed here now (it was FE-RightCost-List's); the file is unchanged.

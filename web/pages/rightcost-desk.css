@@ -1,0 +1,22 @@
+/* FE-NegoDesk: the Negotiation desk tab's own look (web/pages/rightcost-desk.js; cut from calculator.css and nego.css,
+   7 Dec 2026): the desk's table and cards, its links and the count of quotes to re-quote. */
+.desk-table td { vertical-align: top; }
+.desk-table select, .desk-table input[type="text"] { height: 32px; max-width: 100%; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font: inherit; }
+.desk-table input[type="text"] { width: 160px; padding: 0 6px; }
+.desk-table select { min-width: 150px; }
+.desk-gname { font-size: 12px; max-width: 220px; white-space: normal; }
+.desk-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.desk-agreed td { background: rgba(46, 139, 87, 0.06); }
+.desk-crow .desk-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.desk-log { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .desk-acts .btn, .desk-crow select, .desk-crow input[type="text"] { min-height: 44px; }
+  .desk-crow input[type="text"] { width: 100%; box-sizing: border-box; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--text); font: inherit; }
+  .desk-crow select { flex: 1 1 140px; border-radius: 8px; }
+}
+.ng-deskbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.ng-deskbar .btn { text-decoration: none; }
+.ng-requote { font-weight: 700; font-size: 13px; }
+.ng-requote.warn { color: var(--above); }
+.ng-dl { font-size: 12.5px; margin-top: 3px; color: var(--muted); }
+.desk-acts a.btn { text-decoration: none; }
