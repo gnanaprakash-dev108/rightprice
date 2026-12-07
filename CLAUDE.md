@@ -9,6 +9,8 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   "the same" means, and what to keep.
 - Ask as a **select-an-option question**, with your recommended option first and marked "(Recommended)".
 - If GP's words can be read two ways, ask. Don't pick one and build.
+- **A block or page GP names covers every page under it** (GP, 7 Dec 2026: "FE-Purchases" includes Fab groups). If
+  a question narrows GP's words, say plainly what is left out.
 - Before building, say the plan back in short, plain words: what changes, on which pages, and what stays as it is.
   Build only after GP confirms.
 
@@ -26,6 +28,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   1. a builder agent in its own worktree and branch;
   2. a fresh cold reviewer on the diff;
   3. fixes until the reviewer finds nothing serious.
+- **The day's rhythm (GP, 7 Dec 2026):** through the day, build a page, send GP desktop and phone screenshots, then go to
+  the next correction on GP's word. At the end of the day, all together: one cold review of the day's work, fixes until
+  nothing serious, GitHub checks, one merge, one deploy and the live check.
 - **Split independent work across agents in parallel from the start**, e.g. one page per agent, so their files don't
   clash.
 - One deep review per track. Run a second only if the first found something serious.
@@ -56,6 +61,8 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   - column header with a select checkbox, and the Columns panel on the right edge.
 
   Each page keeps its own data and columns; only the structure and functions are the same.
+- **One block per page (GP, 7 Dec 2026):** a front-end block name means exactly one page, each page's code in its own
+  file. GP copies the names from docs/PAGES.md.
 
 ## 6. Reporting
 
@@ -81,7 +88,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 
 - **Memory lost between sessions:** update this file and docs/HANDOVER.md at the end of every job, not only at the end
   of a session.
-- **Speed pressure skipping review:** one review per track always stays.
+- **Speed pressure skipping review:** the end-of-day cold review always stays.
 - **One admin only:** remind GP to make a second Admin.
 - **Backups never restored:** guide GP through one test restore.
 - **Mistakes on live:** read-only tools on live; merge only on green checks.
