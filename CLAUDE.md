@@ -61,6 +61,9 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
   - column header with a select checkbox, and the Columns panel on the right edge.
 
   Each page keeps its own data and columns; only the structure and functions are the same.
+- **Search and filters on every table page (GP, 7 Dec 2026):** like search runs as you type (after a short pause);
+  exact search runs on Enter or the Search button. The count reads "Showing X of Y records". A filter kept from an
+  earlier visit that now matches no row is dropped silently.
 - **One block per page (GP, 7 Dec 2026):** a front-end block name means exactly one page, each page's code in its own
   file. GP copies the names from docs/PAGES.md.
 
