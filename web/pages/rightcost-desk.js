@@ -70,10 +70,12 @@ function deskGrid() {
   const lad = r => typeof negoDeskLadders === "function" ? negoDeskLadders(r) : null;
   const when = r => (r.updated_by || "someone") + ", " + RP.kit.day(String(r.updated_at).slice(0, 10));
   const g = RP.table({ id: "desk", label: "Negotiation desk", code: "items_group", key: r => r.id, tableClass: "desk-table", cardMin: 330,
-    local: { rows: () => (DESK.data && DESK.data.rows) || [] },
+    // GP, 7 Dec 2026: an exact search finds a row by its Items group or by any of its fabric codes ("N0003 MUS11")
+    local: { rows: () => (DESK.data && DESK.data.rows) || [], exact: r => (r.codes || []).map(c => c && c.code) },
+    sort: { field: "gap", dir: "desc" },          // GP, 7 Dec 2026: the biggest Gap Rs/m first, a blank gap last; a sort the reader chose wins
     exportShown: { url: "/api/lists/rightcost/download", name: "Negotiation desk" },
     search: { placeholder: "Search Items group, mill, code, remarks", label: "Search the Negotiation desk", like: "Search: Items group, mill, code or remarks contains",
-      exact: "Exact search: the Items group matches exactly", exactWord: "Exact Items group" },
+      exact: "Exact search: the Items group or a fabric code matches exactly", exactWord: "Exact Items group or code" },
     filters: [
       { id: "status", label: "Status", options: [["Open", "Open"], ["Negotiation completed", "Negotiation completed"], ["Agreed", "Agreed"]], test: (r, v) => r.status === v },          // the status itself, not "Agreed at Rs …" shown
       { id: "step", label: "Step", options: () => ((DESK.data && DESK.data.steps) || []).map(x => [x, x]) },

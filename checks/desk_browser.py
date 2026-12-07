@@ -4,7 +4,8 @@ Right cost's table), called from checks/f3b_browser.py (section "f3b") on its ma
 Against the range in the Filters panel, made in the browser (nothing asked of the server); Status: Agreed keeps a row agreed
 at a price (shown as "Agreed at Rs …"); ⋮ Export as shown; a remark saved from its row, the rows and the ticks kept (read
 again in place); the table tool's earlier saved view read once into the new one; a phone's rows: the desk's own card with
-its controls."""
+its controls; the biggest Gap Rs/m first unless the reader chose a sort, and an exact search by a fabric code (GP, 7 Dec
+2026)."""
 import csv
 import io
 import json
@@ -159,4 +160,50 @@ def run(page, app, look, phone, check, mill_a):
           "row has any more is dropped without a word (no chip, no error), its Status: Open kept (the Open rows)",
           got[0] == opens > 0 and "Mill:" not in got[1] and "Status: Open" in got[1] and kept.get("filters") == {"status": ["Open"]}
           and old is None and len(page.errors) == errors0, f"{got} vs {opens} {kept.get('filters')} {old} {page.errors[errors0:][:3]}")
+    page.evaluate("ks => ks.forEach(k => localStorage.removeItem(k))", [KEY, OLD])
+
+    # ---- 7. GP, 7 Dec 2026: the desk opens sorted by the biggest Gap Rs/m first (a blank gap last), the toolbar naming it; a sort
+    # the reader chose wins; an exact search finds a row by its Items group or any of its fabric codes
+    rows = app.api("/api/desk")["rows"]
+    by_gap = [r for _, r in sorted(enumerate(rows), key=lambda x: (x[1]["gap"] is None, -(x[1]["gap"] or 0), x[0]))]
+    want = [(r["items_group"], r["mill"]) for r in by_gap]
+    open_desk(page, app, phone)
+    if phone:
+        got = page.evaluate(f"""() => [...document.querySelectorAll("{T} .crows .crow .desk-crow > div:first-child")].map(d => [...d.querySelectorAll('b')].map(b => b.textContent))""")
+        named = None
+    else:
+        got = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].map(t => [t.querySelector('td[data-col=items_group] b').textContent,
+            t.querySelector('td[data-col=mill]').textContent.trim()])""")
+        named = [page.get_attribute(f"{T} .rctool .selbtn[aria-label^='Sort by']", "aria-label"), page.get_attribute(f"{T} th[data-col=gap]", "aria-sort")]
+    gaps = [r["gap"] for r in by_gap]
+    check(f"Desk on Right cost's table ({look}): it opens sorted by the biggest Gap Rs/m first, a blank gap last"
+          + ("" if phone else ", the toolbar naming the sort (Sort by: Gap Rs/m, descending)"),
+          [tuple(x) for x in got] == want and len(want) == n and any(g is not None for g in gaps)
+          and (phone or named == ["Sort by: Gap Rs/m", "descending"]) and len(page.errors) == errors0, f"{got} vs {want} {gaps} {named} {page.errors[errors0:][:3]}")
+    if not phone:
+        page.click(f"{T} th[data-col=mill]")
+        page.wait_for_timeout(400)
+        open_desk(page, app, phone)
+        named = page.get_attribute(f"{T} .rctool .selbtn[aria-label^='Sort by']", "aria-label")
+        mills = page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody td[data-col=mill]")].map(t => t.textContent.trim())""")
+        check(f"Desk on Right cost's table ({look}): a sort the reader chose (Mill) is kept over the default when the desk opens again",
+              named == "Sort by: Mill" and mills == sorted(mills, key=str.lower) and len(page.errors) == errors0, f"{named} {mills} {page.errors[errors0:][:3]}")
+
+        def exact(text):
+            page.fill(f"{T} input.search", text)
+            page.click(f"{T} .rctool button[aria-label='Exact search: the Items group or a fabric code matches exactly']")
+            page.wait_for_timeout(500)
+            return [sorted(page.evaluate(f"""() => [...document.querySelectorAll("{T} table.grid tbody tr")].map(t => t.querySelector('td[data-col=items_group] b').textContent
+                + ' | ' + t.querySelector('td[data-col=mill]').textContent.trim())""")), page.inner_text(f"{T} .chips")]
+        codes = lambda r: {str(c["code"]).lower() for c in r["codes"]}
+        one = next(r for r in rows if len(codes(r)) and not any(codes(r) & codes(x) for x in rows if x is not r))
+        code = sorted(codes(one))[0].upper()
+        other = next(r for r in rows if r["items_group"] != one["items_group"])
+        got1, got2 = exact(f"{code} MUNOPE9"), exact(f"{other['items_group'].lower()} {code}")
+        want1 = [f"{one['items_group']} | {one['mill']}"]
+        want2 = sorted({f"{r['items_group']} | {r['mill']}" for r in rows if r["items_group"] == other["items_group"]} | set(want1))
+        check(f"Desk on Right cost's table ({look}): exact search finds a row by one of its fabric codes ({code}: its one row, no \"No Results For\" for it) "
+              "and says the entry no row has; an Items group and a fabric code typed together find the rows of either",
+              got1[0] == want1 and "No Results For: MUNOPE9" in got1[1] and f"No Results For: {code}" not in got1[1]
+              and got2[0] == want2 and "No Results For" not in got2[1] and len(page.errors) == errors0, f"{got1} {want1} {got2} {want2} {page.errors[errors0:][:3]}")
     page.evaluate("ks => ks.forEach(k => localStorage.removeItem(k))", [KEY, OLD])

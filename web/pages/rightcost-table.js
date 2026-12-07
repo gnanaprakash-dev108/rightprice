@@ -172,7 +172,8 @@ function itemsGroupCell(r) {
    "Scroll for the next N…" (the reader's own scroll only). What changes from the server mode:
      local: { rows: () => the rows (or a promise of them), read again at each load; hay: r => the text a like search looks
             in (default: every column's value but those with export: false); match: (r, text, mode) => whether a search
-            keeps the row (instead of the like and exact rules) }
+            keeps the row (instead of the like and exact rules); exact: r => more values an exact search finds the row by
+            (beside its code: the desk's fabric codes), none of them named "No Results For" }
      key    r => the row's key (default r.id)
      columns  sortable unless sort: false (any column: the browser sorts); sortBy: r => the value it sorts by instead of
             its value (a month in time order); tdClass: the cell's own class; keepEmpty: shown even when empty for every row (a box to type in)
@@ -557,12 +558,14 @@ function itemsGroupCell(r) {
       const list = /[\n,\t]/.test(s.text), ts = terms(s.text).map(t => t.toLowerCase());
       if (s.mode === "exact") {
         const want = new Set(list || !cfg.exactWhole ? ts : [s.text.trim().replace(/\s+/g, " ").toLowerCase()]), code = allCols.find(c => c.id === cfg.code);
-        return rows.filter(r => want.has(String((code ? valueOf(r, code) : keyOf_(r)) ?? "").trim().toLowerCase()) || (cfg.exactKey && want.has(keyOf_(r).toLowerCase())));
+        return rows.filter(r => want.has(String((code ? valueOf(r, code) : keyOf_(r)) ?? "").trim().toLowerCase()) || (cfg.exactKey && want.has(keyOf_(r).toLowerCase()))
+          || (cfg.local.exact && alsoExact(r).some(v => want.has(v))));
       }
       const hayCols = usable().filter(c => c.type !== "select" && c.export !== false);
       const hay = r => (cfg.local.hay ? String(cfg.local.hay(r) ?? "") : hayCols.map(c => valueOf(r, c)).filter(v => v !== null).join(" \u0001 ")).toLowerCase();
       return rows.filter(r => { const t = hay(r); return list ? ts.some(x => t.includes(x)) : ts.every(x => t.includes(x)); });
     }
+    const alsoExact = r => { let a; try { a = cfg.local.exact(r); } catch (e) { a = null; } return (Array.isArray(a) ? a : []).filter(v => v !== null && v !== undefined).map(v => String(v).trim().toLowerCase()); };
     // the sort: a blank last whichever way, numbers before words, words as a person reads them (9 before 10); ties as they came
     function sorted(rows) {
       const c = usable().find(x => x.id === L.sort.field && sortable(x));
@@ -1002,6 +1005,7 @@ function itemsGroupCell(r) {
       else if (s.active && s.active.mode === "exact" && L.loaded && !L.error && L.total !== null && L.rows.length >= L.total && cfg.code) {
         const have = new Set(L.rows.map(r => String(valueOf(r, allCols.find(c => c.id === cfg.code)) || "").toLowerCase()));
         if (cfg.exactKey) for (const r of L.rows) have.add(keyOf_(r).toLowerCase());          // the Supplier list: an exact search finds a mill by its key too (rules/table_tool.py)
+        if (local && cfg.local.exact) for (const r of L.rows) for (const v of alsoExact(r)) have.add(v);          // the desk: its fabric codes too
         const ts = cfg.exactWhole && !/[\n,\t]/.test(s.active.text) ? [s.active.text.trim().replace(/\s+/g, " ")] : terms(s.active.text);
         for (const t of ts) if (!have.has(t.toLowerCase())) chips.push(h("span", { class: "chip bad" }, `No Results For: ${t}`));
       }
