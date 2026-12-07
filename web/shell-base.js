@@ -182,6 +182,12 @@ const store = {
 // a phone (under 700 px wide or 500 px high): the page scrolls as a whole, cards are the first view, only the fabric code stays put in the list
 const PHONE_Q = matchMedia("(max-width: 699.98px), (max-height: 499.98px)"), phone = () => PHONE_Q.matches;      // landscape phones too
 const priceHead = () => ({ "Purchase orders": "Paid Rs/m", "Fabric list": "Quoted Rs/m" })[state.cls] || "Paid or quoted Rs/m";
+// a phone (GP, 7 Dec 2026): the account's round button floats at the top right of the screen; once the page is scrolled it
+// steps aside (phone.css, body.scrolled), so it never lies over a control scrolled under it (a list's ⋮), and comes back at
+// the top of the page, where the page leaves it room. A computer's side panel is untouched.
+const scrolledMark = () => document.body && document.body.classList.toggle("scrolled", scrollY > 4);
+addEventListener("scroll", scrolledMark, { passive: true });
+addEventListener("hashchange", () => setTimeout(scrolledMark, 0));
 const viewKey = () => phone() ? "viewPhone" : "view", viewFirst = () => store.get(viewKey(), phone() ? "card" : "list");
 const state = {
   module: "costs", cls: store.get("cls", "Purchase orders"), tab: "items", view: viewFirst(), supSort: { field: "n", dir: "desc" },

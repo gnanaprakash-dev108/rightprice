@@ -696,6 +696,21 @@ def phones_and_offline(browser, p, app, rich, check):
               all(grids.values()) and groups_lit and all(crumb) and all(title) and rtips == 0 and tall and min(tall) >= 44 and all(x >= 12 for x in sizes)
               and (cols[0] >= 2 if wide_enough else True) and cols[1] and (cols[2] if wide_enough else True) and edge and not page.errors,
               f"grids {grids} lit {groups_lit} crumb {crumb} title {title} tips {rtips} tall {tall} counts {sizes} cols {cols} edge {edge} {page.errors[:3]}")
+        # GP, 7 Dec 2026: the account's round button never lies over a list's ⋮: each list on Right cost's table, its toolbar scrolled
+        # to the top of the screen, has its ⋮ the element at its own centre (the button stepped aside); at the page's top the
+        # account's button is there to tap
+        tappable = """sel => { const m = [...document.querySelectorAll(sel)].find(b => b.offsetParent); if (!m) return null;
+            const r = m.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (e === m || m.contains(e)); }"""
+        dots = {}
+        for addr in ("rightcost", "fab-library", "purchase-lines", "suppliers", "groups"):
+            page.goto(f"{app.base}/?at={time.time()}#{addr}"); page.wait_for_selector(".rctool button[aria-label=More]"); page.wait_for_timeout(1000)
+            at_top = [page.evaluate(tappable, ".rctool button[aria-label=More]"), page.evaluate(tappable, "#avatar")]
+            page.evaluate("() => { const t = [...document.querySelectorAll('.rctool')].find(b => b.offsetParent); scrollTo(0, Math.max(0, t.getBoundingClientRect().top + scrollY - 10)); }")
+            page.wait_for_timeout(500)
+            dots[addr] = at_top + [page.evaluate(tappable, ".rctool button[aria-label=More]"), round(page.evaluate("document.querySelector('.rctool button[aria-label=More]').getBoundingClientRect().top"))]
+        check(f"Phones: on each list on Right cost's table (Right cost, Fab library, Purchase lines, Suppliers, Fab groups) the toolbar's ⋮ is never under the "
+              f"account's round button: tappable at the top of the screen; at the page's top the account's button is tappable ({device})",
+              all(v[1] and v[2] for v in dots.values()) and not page.errors, f"{dots} {page.errors[:3]}")
         page.context.close()
 
     # nothing scrolls sideways on a small phone or a phone on its side
