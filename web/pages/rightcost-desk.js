@@ -73,7 +73,7 @@ function deskGrid() {
     // GP, 7 Dec 2026: an exact search finds a row by its Items group or by any of its fabric codes ("N0003 MUS11")
     local: { rows: () => (DESK.data && DESK.data.rows) || [], exact: r => (r.codes || []).map(c => c && c.code) },
     sort: { field: "gap", dir: "desc" },          // GP, 7 Dec 2026: the biggest Gap Rs/m first, a blank gap last; a sort the reader chose wins
-    exportShown: { url: "/api/lists/rightcost/download", name: "Negotiation desk" },
+    exportShown: { url: "/api/lists/rightcost/download", method: "POST", name: "Negotiation desk" },          // the method named for check_server's reading of the calls
     search: { placeholder: "Search Items group, mill, code, remarks", label: "Search the Negotiation desk", like: "Search: Items group, mill, code or remarks contains",
       exact: "Exact search: the Items group or a fabric code matches exactly", exactWord: "Exact Items group or code" },
     filters: [

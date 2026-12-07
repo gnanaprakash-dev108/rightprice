@@ -25,7 +25,7 @@
     catch (e) { toast(e.message, false); }
   };
   const when = (at) => `${day(String(at).slice(0, 10))} ${String(at).slice(11, 16)}`;
-  const exp = name => ({ url: "/api/lists/uploads/download", name });
+  const exp = name => ({ url: "/api/lists/uploads/download", method: "POST", name });          // RP.table POSTs it; the method named for check_server's reading of the calls
   const search = (placeholder, label, what) => ({ placeholder, label, like: "Search: contains the words", exact: `Exact search: the ${what} is one of those typed`, exactWord: `Exact ${what}` });
   const sorted_ = key => L => [...new Set(L.all.map(key).filter(Boolean))].sort().map(x => [x, x]);
   const uplActs = u => h("div", { class: "upl-acts" }, u.has_file ? h("button", { type: "button", class: "btn small", onclick: () => save(`/api/calculator/uploads/${u.id}/file`, u.filename || "upload.xlsx") }, "Download the file") : null,
