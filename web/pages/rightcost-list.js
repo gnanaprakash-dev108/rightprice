@@ -44,27 +44,16 @@ function toolbar(rows) {
   input.addEventListener("input", () => { s.text = input.value; });
   input.addEventListener("keydown", e => { if (e.key === "Enter") runSearch(s.mode); });
   input.addEventListener("paste", e => { const t = e.clipboardData.getData("text"); if (/[\n\t]/.test(t)) { e.preventDefault(); s.text = terms(t).join(", "); input.value = s.text; } });
-  const sch = s.active ? h("span", { class: "chip" }, `${s.active.mode === "exact" ? "Exact" : "Search"}: ${s.active.text.length > 40 ? s.active.text.slice(0, 40) + "…" : s.active.text}`, tipOn(h("button", { type: "button", onclick: () => { s.active = null; s.text = ""; rerunWithSkeleton(); } }, "✕"), "Clear the search")) : null;
-  const more = ib("dots", "More", moreMenu(rows));
-  if (phone()) {
-    // a phone: one row, the search and a button for the rest; the count and the search's chip go on the line below
-    const sf = h("button", { type: "button", class: "selbtn sfbtn", "aria-haspopup": "dialog", onclick: sortSheet, "aria-label": "Sort and filter" }, h("span", { html: svg("filter") }), h("span", { class: "sft" }, "Sort and filter"), filtersOn() ? h("span", { class: "dot" }) : null);
-    return h("div", { class: "toolbar rctool" }, input, sf, more);      // New cost is in the ⋮ menu (Create cost)
-  }
-  const views = items ? [ib("cards", "Cards", () => setView("card"), { class: "ib" + (state.view === "card" ? " on" : ""), "aria-pressed": String(state.view === "card") }),
-    ib("rows", "List", () => setView("list"), { class: "ib" + (state.view === "list" ? " on" : ""), "aria-pressed": String(state.view === "list") })] : [];
+  const sch = s.active ? RP.table.searchChip(s.active, 40, () => { s.active = null; s.text = ""; rerunWithSkeleton(); }) : null;
   const slider = items && state.view === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(state.cardSize), "aria-label": "Card size", oninput: e => { state.cardSize = Number(e.target.value); store.set("cardSize", state.cardSize); const c = $(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))`; } }) : null;
-  const saved = h("button", { type: "button", class: "selbtn", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, [...mod.savedSearches, ...state.userSearches].map(x => ({ label: x.name, on: state.saved === x.name, run: () => applySaved(x) })).concat(state.userSearches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])) }, state.saved, h("span", {}, "▾"));
-  const sortNm = sortName();
-  const sortIcon = tipOn(h("button", { type: "button", class: "selbtn", html: svg("sort"), onclick: flipSort }), st.dir === "asc" ? (st.field === "added" ? "Oldest to latest" : "Ascending") + ": click for descending" : (st.field === "added" ? "Latest to oldest" : "Descending") + ": click for ascending");
-  const sortSel = h("button", { type: "button", class: "selbtn", "aria-haspopup": "menu", "aria-label": "Sort by: " + sortNm, onclick: e => menu(e.currentTarget, sortFields().map(([k, l]) => ({ label: l, on: st.field === k, run: () => setSort(k) }))) }, sortNm, h("span", {}, "▾"));
-  const filt = ib("filter", "Filters", () => openDrawer()); if (filtersOn()) filt.append(h("span", { class: "dot" }));
-  return h("div", { class: "toolbar rctool" },
-    ib("search", "Search: code, description or supplier contains", () => runSearch("like"), { class: "ib" + (s.mode === "like" ? " on" : "") }),
-    ib("exact", "Exact search: the fabric code matches exactly", () => runSearch("exact"), { class: "ib" + (s.mode === "exact" ? " on" : "") }),
-    h("span", { class: "vdiv" }), input, ib("arrow", "Search", () => runSearch(s.mode)),
-    !items || !state.rows.length ? null : h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, true)), sch,
-    h("span", { class: "spacer" }), slider, ...views, saved, h("span", { style: "display:inline-flex;align-items:center" }, sortIcon, sortSel), filt, more);
+  // part F3-C: the one table's toolbar (web/pages/rightcost-table.js RP.table.toolbar), handed Right cost's own state
+  return RP.table.toolbar({ input, mode: s.mode, run: runSearch, likeTip: "Search: code, description or supplier contains", exactTip: "Exact search: the fabric code matches exactly",
+    count: !items || !state.rows.length ? null : countWords(rows.length, true), afterCount: [sch],
+    views: items ? { view: state.view, set: setView } : null, slider,
+    saved: { name: state.saved, menu: e => menu(e.currentTarget, [...mod.savedSearches, ...state.userSearches].map(x => ({ label: x.name, on: state.saved === x.name, run: () => applySaved(x) })).concat(state.userSearches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])) },
+    sort: { name: sortName(), tip: st.dir === "asc" ? (st.field === "added" ? "Oldest to latest" : "Ascending") + ": click for descending" : (st.field === "added" ? "Latest to oldest" : "Descending") + ": click for ascending", flip: flipSort,
+      menu: e => menu(e.currentTarget, sortFields().map(([k, l]) => ({ label: l, on: st.field === k, run: () => setSort(k) }))) },
+    filtersOn: filtersOn(), openFilters: openDrawer, more: moreMenu(rows), sheet: sortSheet });
 }
 // "Showing 100 of 1,696 records", "1 record"
 const countWords = (n, showing) => n === 1 ? "1 record" : `${showing ? "Showing " : ""}${Math.min(state.shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;
