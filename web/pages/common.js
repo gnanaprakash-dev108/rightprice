@@ -21,7 +21,7 @@
    This file is what the pages share: the page list, the state they share (the fabric open in Create cost, the
    list's ticks), small helpers, tables, and the requests to the server. Every number comes from the server; nothing
    is costed here. Plain JavaScript, no build step. Each file is wrapped in a function, so its names stay its own;
-   what is shared is under RP. */
+   what is shared is under RP. The exception is the four figure helpers just below, global on purpose. */
 "use strict";
 // How figures are written, one copy for every page (FE-Kit; GP, 7 Dec 2026: moved as they were from
 // web/pages/purchases-shared.js). Global, as there, for the shell's pages (Right cost's, the supplier pages), and in RP.kit.
