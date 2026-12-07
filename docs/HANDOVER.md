@@ -26,9 +26,13 @@ standing instructions), then this file, then
 - PR 72 merged and live (7 Dec 2026): Fab groups, the Negotiation desk and Uploads on Right cost's table; the
   one-block-per-page split ([PAGES.md](PAGES.md)); like search as you type, exact search on Enter; "Showing X of Y
   records"; stale saved filters dropped silently, built-in views never pruned. Live deep health OK.
-- Builder choices still to show GP: where the small shared helpers sit (paisa, isFirm, rsShort, lakh in
-  `purchases-shared.js` versus Right cost's shared file; bandPill); access.js under FE-Shell; calculator.css and nego.css
-  kept shared. `checks/fablib_browser.py` uses Playwright `drag_and_drop`, which can pick the wrong row in a scrolling
+- GP's answers on the builders' choices (7 Dec 2026): access.js stays in FE-Shell; the number helpers (paisa, isFirm,
+  rsShort, lakh) live once in FE-Kit; each Right cost page has its own style file (calculator.css and nego.css cut per
+  page; rules several pages use stay in rightcost-shared.css). Done in PR 74.
+- Questions for GP from PR 74 (ask when GP is back): bandPill (in supplier-page.js, used by two other pages) to FE-Kit?
+  home-money.js `money` and plan.js `lakhs` are near-copies of `lakh` (differ only on a tiny negative): use FE-Kit's?
+  `.rpt .crow .ck` (phone cards of every table page) to FE-Kit's table style? Unused rules `.calc-risebox`, `.upl-list`:
+  delete? `checks/fablib_browser.py` uses Playwright `drag_and_drop`, which can pick the wrong row in a scrolling
   Columns list (fixed for Fab groups only).
 - First fast deploy confirmed (about 5 minutes); live deep health OK, 24 migrations, 129 tools.
 - History rewrite done and force-pushed (PROGRESS.md, open decision 5). Only `main` remains; old clones must be replaced.
