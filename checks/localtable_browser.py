@@ -48,6 +48,8 @@ SETUP = """() => {
   CONFIG.frames.ltcheck = [null, "Local table check"];          // a page of the shell's (as rightcost.js lists those registered at its start)
   location.hash = "#ltcheck";
 }""" % (json.dumps(MILLS), URL)
+WANT_SIG = ["button.ib", "button.ib", "span.vdiv", "input.search", "button.ib[Search]", "span.count", "span.spacer", "button.ib[Cards]", "button.ib[List]",
+            "button.selbtn", "span.(flip,menu)", "button.ib[Filters]", "button.ib[More]"]          # Right cost's toolbar's pieces, in its order
 SIG = """sel => { const t = document.querySelector(sel); return t ? [...t.children].map(e => e.tagName.toLowerCase() + '.' + [...e.classList].filter(c => c !== 'on').join('.')
   + (['Cards', 'List', 'Filters', 'More', 'Search'].includes(e.getAttribute('aria-label')) ? '[' + e.getAttribute('aria-label') + ']' : '')
   + (e.tagName === 'SPAN' && e.querySelector('button') ? '(' + [...e.querySelectorAll('button')].map(b => b.getAttribute('aria-haspopup') || 'flip').join(',') + ')' : '')) : null; }"""
@@ -145,7 +147,7 @@ def desk(browser, app, check, cb):
     check("Local table at 1280 px: a list held in the browser gets Right cost's toolbar, its pieces in the same order; the tick box column pinned "
           "with the code; the Columns rail; \"Showing 5 of 12 records\" (pages of 5); a cell's live control and a row's own class kept; the hidden "
           "column not shown",
-          sig == rc and len(sig) == 13 and head["tick"] and head["rail"] and head["pinned"] == ["select", "code"] and head["boxes"] == head["rows"] == 5
+          sig == WANT_SIG and head["tick"] and head["rail"] and head["pinned"] == ["select", "code"] and head["boxes"] == head["rows"] == 5
           and head["selects"] == 5 and head["done"] == sum(1 for r in ROWS[:5] if r["status"] == "Done") and head["count"] == "Showing 5 of 12 records"
           and head["heads"] == ["code", "mill", "status", "price", "acts"] and page.evaluate(CODES) == first5 and len(page.errors) == errors0,
           f"Right cost {rc}\nlocal {sig}\n{head} {page.errors[errors0:][:3]}")

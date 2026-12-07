@@ -183,7 +183,8 @@ function itemsGroupCell(r) {
      exportShown  { url, name }: Export as shown and the ticked rows both POST {shown: {fmt, name, heads, rows}} there
             (every row the search and filters keep, in the order shown; rules/table_tool.py shown_file); no exportShown: no
             Export
-     card   as the server mode's, or r => a node of the page's own (its controls kept), with the tick box beside it
+     card   as the server mode's, or r => a node of the page's own (its controls kept), with the tick box beside it;
+            cardMin: a card's least width in px (the card size slider never goes below it)
      rowClass  r => the row's own class (the table row; an own-node card)
      L.all  every row read; L.matched every row the search and filters keep, in order
      L.refresh()  the rows read again in place (the page's rows changed): the rows drawn, the ticks and the scroll kept;
@@ -816,9 +817,12 @@ function itemsGroupCell(r) {
       row_.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openRow(r); });
       return row_;
     }
+    // a card's least width: the size chosen (the slider), never below the list's own (cfg.cardMin: a card of the page's own
+    // with its controls, the Negotiation desk's)
+    const cardWidth = () => Math.max(Math.round(L.cardSize * 1.3), cfg.cardMin || 0);
     function cardsView() {
       if (isPhone() && L.density === "compact") return h("div", { class: "crows", role: "list" }, L.rows.map(crowOf), tail());
-      const g = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${Math.round(L.cardSize * 1.3)}px, 1fr))` } }, L.rows.map(cardOf), tail());
+      const g = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${cardWidth()}px, 1fr))` } }, L.rows.map(cardOf), tail());
       return g;
     }
     // the rows of a further page added where they belong; false when the list must be drawn again
@@ -928,7 +932,7 @@ function itemsGroupCell(r) {
       L.input.placeholder = isPhone() ? "Search" : cfg.search.placeholder;
       if (L.input.value !== L.search.text && document.activeElement !== L.input) L.input.value = L.search.text;
       const s = L.search, clear = () => { s.active = null; s.text = ""; L.input.value = ""; save(); changed(); };
-      const slider = view() === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(L.cardSize), "aria-label": "Card size", oninput: e => { L.cardSize = Number(e.target.value); save(); const c = L.el.querySelector(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(L.cardSize * 1.3)}px, 1fr))`; } }) : null;
+      const slider = view() === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(L.cardSize), "aria-label": "Card size", oninput: e => { L.cardSize = Number(e.target.value); save(); const c = L.el.querySelector(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${cardWidth()}px, 1fr))`; } }) : null;
       return toolbar({ input: L.input, mode: s.mode, run: runSearch, likeTip: cfg.search.like, exactTip: cfg.search.exact,
         count: L.rows.length ? countWords(true) : null, afterCount: s.active ? [searchChip(s.active, 40, clear)] : [],
         views: { view: view(), set: setView }, slider,

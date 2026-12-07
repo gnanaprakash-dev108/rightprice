@@ -1,10 +1,12 @@
 """Part F3-B's browser checks (GP, 4 Dec 2026: the one table tool on the small lists too), called from check_browser.py's
 section "f3b" with one line. The small lists are held in the browser (RP.grid's local mode, web/pages/grid.js): on a
-computer and an iPhone 13, for the Negotiation desk, Right cost's Mills tab, Uploads, the meeting sheets' mills, a
+computer and an iPhone 13, for Right cost's Mills tab, Uploads, the meeting sheets' mills, a
 fabric's quote history, Yarn forecast's every yarn and our mills' prices: the rows as cards on a phone (every one: no
 paging), a sort and a filter (or the search) made in the browser (nothing asked of the server), a column hidden (and kept
 over a reload) and shown again, Export as CSV and as Excel matching what is shown (the headings in their order, every row,
 the rows in their order), and a damaged saved view falling back to the default without a word.
+The Negotiation desk is on Right cost's table now (RP.table, its rows in the browser): checks/desk_browser.py, called from
+here on the same made-up quotes.
 
 And the fourth review's findings on the big lists' table (Purchase lines): a further page answered from the offline copy is
 refused, with Try again (and the service worker never keeps or serves such a page); keys, a wheel or a swipe aimed at a
@@ -19,6 +21,8 @@ import json
 import re
 import time
 import urllib.parse
+
+import desk_browser
 
 MILL_A, MILL_B = "MU Grid Weaving Co", "MU Grid Looms"
 G1, G2 = dict(EPI=132, PPI=76), dict(EPI=144, PPI=88)
@@ -61,7 +65,6 @@ def lists(app, key):
     """Each small list: where it is, its table's id, the column shown as its own value (compared with the file), the column
     sorted, a column hidden, its filter (a drop-down, or the search) and how many rows the filter keeps (from the server's
     answer the page reads), and every row."""
-    desk = app.api("/api/desk")["rows"]
     calc = app.api("/api/calculator")
     mills = app.api("/api/meeting/mills")["mills"]
     hist = app.api("/api/quotes/history?code=MUG1")["rows"]
@@ -69,8 +72,6 @@ def lists(app, key):
     prices = app.api("/api/yarn-data/prices?scope=mills")["rows"]
     tab = lambda name: lambda page: (page.click(f".main .tabs .tab:has-text('{name}')"))
     return [
-        {"name": "Negotiation desk", "addr": "rightcost", "then": tab("Negotiation desk"), "gid": "desk", "idcol": "mill", "sort": "quote", "hide": "metres",
-         "filter": ("mill", MILL_A), "keeps": sum(r["mill"] == MILL_A for r in desk), "all": len(desk)},
         {"name": "Mills", "addr": "rightcost", "then": tab("Mills"), "gid": "calc-mills", "idcol": "mill", "sort": "rows", "hide": "quoted",
          "search": MILL_A, "keeps": sum(m["mill"] == MILL_A for m in calc["mills"]), "all": len(calc["mills"])},
         {"name": "Uploads", "addr": "uploads", "gid": "uploads", "idcol": "file", "sort": "rows_now", "hide": "terms_words",
@@ -286,68 +287,8 @@ def one_small(page, app, lst, look, phone, check):
 
 # ---------------------------------------------------------------- the first review of F3-B
 def review_b1(page, app, look, phone, check):
-    """A filter's value against the row's own field (Status: Agreed keeps a row agreed at a price, shown as "Agreed at
-    Rs …"); a saved filter value its drop-down no longer offers dropped (not filtering unseen behind "all"); a month column
-    in time order and a figure said in words by its number; a phone's card without the columns hidden."""
+    """A month column in time order and a figure said in words by its number; a phone's card without the columns hidden."""
     errors0 = len(page.errors)
-    # ---- 1. Status: Agreed. The desk's answer as the page reads it, one made-up mill's row agreed at a price (nothing saved)
-    real = app.api("/api/desk")
-    mine = [r for r in real["rows"] if r["mill"] == MILL_A]
-    agreed_id = mine[0]["id"]
-
-    def desk_answer(route):
-        d = json.loads(json.dumps(real))
-        for r in d["rows"]:
-            if r["id"] == agreed_id:
-                r.update(status="Agreed", agreed_price=250.5)
-        route.fulfill(status=200, content_type="application/json", body=json.dumps(d))
-    page.route(re.compile(r".*/api/desk(\?.*)?$"), desk_answer)
-    page.goto(f"{app.base}/?at={time.time()}#dashboard")
-    page.evaluate("() => { for (const k of Object.keys(localStorage)) if (k.startsWith('rp-grid:')) localStorage.removeItem(k); }")
-
-    def desk():
-        page.goto(f"{app.base}/?at={time.time()}#rightcost")
-        page.wait_for_selector(".main .tabs", timeout=60000)
-        page.click(".main .tabs .tab:has-text('Negotiation desk')")
-        drawn(page, "desk", phone)
-
-    def pick(fid, v):
-        if phone:
-            sheet(page, "desk")
-            page.select_option(f".bsheet .rpg-sheet select[data-filter='{fid}']", v)
-            page.wait_for_timeout(200)
-            close_sheet(page)
-        else:
-            page.select_option(f".rpg[data-grid='desk'] .rpg-bar select[data-filter='{fid}']", v)
-        page.wait_for_timeout(400)
-    desk()
-    pick("status", "Agreed")
-    rows_at = ".rpg[data-grid='desk'] " + (".rpg-card" if phone else "table.rpg-t tbody tr")
-    n = page.locator(rows_at).count()
-    shown = " ".join(page.evaluate("s => [...document.querySelectorAll(s)].map(r => r.textContent)", rows_at))
-    want = sum(r["status"] == "Agreed" for r in real["rows"]) + (mine[0]["status"] != "Agreed")
-    check(f"F3-B review ({look}): the desk's Status: Agreed keeps a row agreed at a price (shown as \"Agreed at Rs …\"), filtered by its status itself",
-          n == want >= 1 and MILL_A in shown and "250.50" in shown and len(page.errors) == errors0, f"{n} vs {want} {shown[:160]!r} {page.errors[errors0:][:3]}")
-    page.unroute(re.compile(r".*/api/desk(\?.*)?$"))
-
-    # ---- 3. a saved filter value no longer offered: dropped (every row, the drop-down at all, the view kept without it)
-    page.evaluate("k => localStorage.setItem(k, JSON.stringify({ v: 1, filters: { mill: 'MU Gone Mill', status: 'Open' } }))", "rp-grid:desk:v1")
-    desk()
-    opens = sum(r["status"] == "Open" for r in real["rows"])
-    n = page.evaluate(ROWS, ["desk", phone])
-    if phone:
-        sheet(page, "desk")
-    at = ".bsheet .rpg-sheet" if phone else ".rpg[data-grid='desk'] .rpg-bar"
-    sel = page.evaluate("s => [...document.querySelectorAll(s + ' select[data-filter]')].map(x => [x.dataset.filter, x.value])", at)
-    if phone:
-        close_sheet(page)
-    kept = json.loads(page.evaluate("k => localStorage.getItem(k)", "rp-grid:desk:v1") or "{}")
-    check(f"F3-B review ({look}): a saved filter value its drop-down no longer offers (a mill gone) is dropped, not filtering unseen behind \"Mill: all\"; "
-          "one still offered (Status: Open) kept",
-          n == opens and dict(sel).get("mill") == "" and dict(sel).get("status") == "Open" and kept.get("filters") == {"status": "Open"} and len(page.errors) == errors0,
-          f"{n} vs {opens} {sel} {kept} {page.errors[errors0:][:3]}")
-    page.evaluate("k => localStorage.removeItem(k)", "rp-grid:desk:v1")
-
     # ---- 2. a month column in time order (Our mills' prices, Month: "Sep 2026" before "Oct 2026", not as text)
     page.goto(f"{app.base}/?at={time.time()}#forecast/mills")
     drawn(page, "forecast-mill-prices", phone)
@@ -565,6 +506,7 @@ def run(data, check, cb):
                 page.on("request", lambda r: page.asked.append(r.url))
                 for lst in small:
                     one_small(page, app, lst, look, phone, check)
+                desk_browser.run(page, app, look, phone, check, MILL_A)          # the Negotiation desk, on Right cost's table (RP.table)
                 review_b1(page, app, look, phone, check)
                 review4(page, app, look, phone, check)
                 ctx.close()
