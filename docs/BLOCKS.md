@@ -1110,6 +1110,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 **Purpose:** what the tool is, where it stands, the questions for GP, and the history (one note per block).
 
 **Files:**
+- `CLAUDE.md` (GP's standing instructions, read first by every build session: ask before assuming, corrections, how the work runs)
 - `README.md`
 - `PROGRESS.md` (the short status page: what is live, GP's open decisions, the nine rules, how to work by blocks)
 - `docs/BLOCKS.md`

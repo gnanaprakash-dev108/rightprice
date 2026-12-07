@@ -1,0 +1,69 @@
+# Working with GP on RightPrice
+
+These are GP's standing instructions. Read this file first in every session, before any work, and follow it without
+being reminded. When GP gives a new standing instruction, add it here in the same PR as the work it came with.
+
+## 1. Ask before you assume
+
+- **Never assume. Ask GP first**, and not only about logic: also about the build plan, the scope, which pages, what
+  "the same" means, and what to keep.
+- Ask as a **select-an-option question**, with your recommended option first and marked "(Recommended)".
+- If GP's words can be read two ways, ask. Don't pick one and build.
+- Before building, say the plan back in short, plain words: what changes, on which pages, and what stays as it is.
+  Build only after GP confirms.
+
+## 2. Corrections
+
+- When GP corrects something, **save the instruction first**: add it to this file, then fix.
+- Don't make your own extra "improvements" around a correction. Change only what GP asked. Anything more is a question
+  to GP, not a change.
+- Don't decide on GP's behalf what GP "really meant". If unsure, ask (rule 1).
+
+## 3. How the work runs
+
+- Act as a senior engineer: a strong foundation, no rework.
+- Each piece of work is a track:
+  1. a builder agent in its own worktree and branch;
+  2. a fresh cold reviewer on the diff;
+  3. fixes until the reviewer finds nothing serious.
+- **Split independent work across agents in parallel from the start**, e.g. one page per agent, so their files don't
+  clash.
+- One deep review per track. Run a second only if the first found something serious.
+- Builders run **focused checks only**. GitHub CI is the full run. Don't run the same checks twice.
+- Keep a change inside the blocks it truly touches, so GitHub checks only those pages
+  (`python tools/blocks_check.py --plan <files>`).
+- **Test with a few rows of made-up data, never the full-size database.** Prove paging with a small page size.
+- Merge only when the CI "checks" job is green, then confirm the live deploy (`/mcp/health`, the build header, and
+  `deep_health`).
+- On the live site use read-only tools only, unless GP asks.
+- Give honest time estimates, and say so early when one slips.
+
+## 4. Data and safety
+
+- Never commit GP's real data (purchases, PLM, quotes, rates) or real mill/supplier names. Checks use made-up data
+  (`checks/fixtures/made_up.py`).
+- Never paste secrets in chat.
+- Never change a rate unless GP asks. Calibration proposals stay drafts.
+- Never change the seed database `rp_seed` (copy it with TEMPLATE). Never run `tools/build_masters.py --force`.
+
+## 5. Look and feel
+
+- Keep GP's desktop side panel as it is.
+- **One table design on every list page.** Right cost's list is the model, following the WFX layout:
+  - module name, then the menu bar (tabs), then Create new;
+  - toolbar: like search, search bar, exact search, "Showing X of Y", card view, list view, saved views (Default…),
+    sort, filter, ⋮ more actions;
+  - column header with a select checkbox, and the Columns panel on the right edge.
+
+  Each page keeps its own data and columns; only the structure and functions are the same.
+
+## 6. Reporting
+
+- Report to GP in **short, plain words**. No jargon, file paths or commit hashes unless asked.
+- Say what is done, what is live, what waits on GP, and the time left.
+
+## 7. Sign-in
+
+- Ask GP which setup is in place (guest invites or any Microsoft account) before advising on sign-in.
+
+More detail on how sessions have worked: docs/HANDOVER.md, PROGRESS.md and docs/BLOCKS.md.
