@@ -141,11 +141,13 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 ### FE-Kit
 
-**Purpose:** what every page shares: how figures, rupees, dates and percentages are written, tables, buttons, the empty
-and error state, the grey outline while a page comes, the date box, the requests to the server, the font.
+**Purpose:** what every page shares: how figures, rupees, dates and percentages are written (since 7 Dec 2026 also the
+one copy of lakh/crore, short rupees, the "firm" check and paisa rounding: `lakh`, `rsShort`, `isFirm`, `paisa`, moved from
+FE-Purchases-Shared), tables, buttons, the empty and error state, the grey outline while a page comes, the date box, the
+requests to the server, the font.
 
 **Files:**
-- `web/pages/common.js` (RP.page, RP.kit)
+- `web/pages/common.js` (RP.page, RP.kit; `lakh`, `rsShort`, `isFirm`, `paisa`, global and in RP.kit)
 - `web/pages/common.css`
 - `web/pages/rightcost-table.js` (RP.table, Right cost's table, the one table design of every list page; in FE-RightCost-List until 7 Dec 2026)
 - `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
@@ -234,7 +236,7 @@ the supplier, questions for the next meeting). Split from FE-Suppliers (the bloc
 
 **Tables:** none.
 
-**Depends on:** FE-Shell, FE-Kit, FE-Purchases-Shared (lakh, freightNote, returnedSection), FE-Purchases-PricePopup (RP_PURCH: the outliers, the lines to check, the imports), FE-Fabric-Page (opens a fabric), BE-Suppliers, BE-RightCost.
+**Depends on:** FE-Shell, FE-Kit (lakh), FE-Purchases-Shared (freightNote, returnedSection), FE-Purchases-PricePopup (RP_PURCH: the outliers, the lines to check, the imports), FE-Fabric-Page (opens a fabric), BE-Suppliers, BE-RightCost.
 
 **Checks:** check_browser 1 ("A supplier's page opens"), 2 ("The supplier page prints ..."), package_d; check_server suite ("Supplier page:").
 
@@ -248,6 +250,7 @@ switch), the counter ladder (part F2.5), the quote history (part F2.5) and the m
 
 **Files:**
 - `web/pages/rightcost-item.js` (since 7 Dec 2026 also the ladder, the quote history and the cost break-up, moved from `rightcost-nego.js` and `rightcost-calc.js`)
+- `web/pages/rightcost-item.css` (the page's own look: the cost break-up, the quote history, every mill's quote; cut from calculator.css and nego.css, 7 Dec 2026)
 
 **Requests:** calls `POST /api/cost`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `POST /api/draft`, `GET /api/purchases/history`, `GET /api/costs`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/brief`, `GET /api/walkaway`, `GET /api/quotes/history`, `GET /api/calculator/breakup`, `POST /api/calculator/breakup`, `POST /api/lists/rightcost/download` (part F3-B: the quote history as shown).
 
@@ -287,13 +290,13 @@ behind it); Upload quotes (a sheet checked row by row, then kept with its terms:
 mill's own layout mapped column by column, kept as a named template; the import check before saving: what the file holds,
 each row new, update, repeat or error; "Import N rows", off at 0; replaces New cost > Bulk upload, whose address opens it);
 the Download Excel menu; the price basis stated over the list; the helpers the negotiation parts share (`negoWhenShown`,
-`negoRival`, the supplier page's link to its meeting sheet) and those of the pages #meeting and #club (`RP_RC`). Right cost's
-look and the negotiation parts' look (both CSS files, which mix the pages' rules).
+`negoRival`, the supplier page's link to its meeting sheet) and those of the pages #meeting and #club (`RP_RC`). The look
+these share (`rightcost-shared.css`); each page's own look is in its own block's file (7 Dec 2026: calculator.css and
+nego.css, which mixed the pages' rules, cut into one file per page).
 
 **Files:**
 - `web/pages/rightcost-shared.js`
-- `web/pages/calculator.css` (the tiles, Upload quotes, Mills, What-if, the desk, Uploads, Plan purchases, a fabric's break-up)
-- `web/pages/nego.css` (part F2.5: the ladder, the quote history, the desk's links, the meeting sheet on paper, A4, club orders)
+- `web/pages/rightcost-shared.css` (the head and tabs, the tiles, the actions, Upload quotes, and the rules two or more of Right cost's pages use: the cards, the steps' boxes, the counter ladder, the figures above and below)
 
 **Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`.
 
@@ -314,6 +317,7 @@ F3-B).
 
 **Files:**
 - `web/pages/rightcost-mills.js`
+- `web/pages/rightcost-mills.css` (the tab's own look, 7 Dec 2026)
 
 **Requests:** calls `GET /api/calculator/conversion`, `POST /api/lists/rightcost/download` (part F3-B: the lists as shown); the mills come with FE-RightCost-Shared's `GET /api/calculator`.
 
@@ -333,6 +337,7 @@ reference indexes and readings.
 
 **Files:**
 - `web/pages/rightcost-whatif.js`
+- `web/pages/rightcost-whatif.css` (the tab's own look, 7 Dec 2026)
 
 **Requests:** calls `POST /api/calculator/whatif`, `POST /api/calculator/download`, `GET /api/calculator/indexes`, `POST /api/calculator/indexes`, `POST /api/calculator/indexes/reading`.
 
@@ -352,6 +357,7 @@ Right cost's table (GP, 7 Dec 2026).
 
 **Files:**
 - `web/pages/uploads.js`
+- `web/pages/uploads.css` (the page's own look, 7 Dec 2026)
 
 **Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `GET /api/calculator/uploads/{upload_id}/file`, `POST /api/calculator/clear`, `GET /api/calculator/settings`, `POST /api/calculator/settings`, `POST /api/list/download`, `POST /api/lists/uploads/download` (the lists as shown).
 
@@ -371,6 +377,7 @@ club orders, each row's ladders and the count of quotes to re-quote (part F2.5).
 
 **Files:**
 - `web/pages/rightcost-desk.js` (since 7 Dec 2026 also the desk's part F2.5, moved from `rightcost-nego.js`)
+- `web/pages/rightcost-desk.css` (the tab's own look, 7 Dec 2026)
 
 **Requests:** calls `GET /api/desk`, `GET /api/desk/log`, `POST /api/desk/change`, `POST /api/desk/draft`, `POST /api/desk/agree`, `GET /api/walkaway`, `GET /api/quotes/requote`, `POST /api/lists/rightcost/download` (part F3-B: the desk as shown).
 
@@ -390,6 +397,7 @@ the agreed prices typed back after the meeting.
 
 **Files:**
 - `web/pages/rightcost-meeting.js`
+- `web/pages/rightcost-meeting.css` (the sheets' own look, on screen and on paper, 7 Dec 2026)
 
 **Requests:** calls `GET /api/meeting/mills`, `GET /api/meeting`, `GET /api/meeting/download`, `POST /api/meeting/agreed`, `GET /api/quotes/requote`, `GET /api/calculator` (the feature switch), `POST /api/lists/rightcost/download` (part F3-B: the lists as shown).
 
@@ -408,6 +416,7 @@ from one mill whose metres together reach a better band, with the saving the too
 
 **Files:**
 - `web/pages/rightcost-club.js`
+- `web/pages/rightcost-club.css` (the page's own look, 7 Dec 2026)
 
 **Requests:** calls `GET /api/club`, `GET /api/calculator` (the feature switch).
 
@@ -426,12 +435,13 @@ one row per fabric code and mill, with the agreed price, the metres, who agreed 
 
 **Files:**
 - `web/pages/plan.js`
+- `web/pages/plan.css` (the page's own look, 7 Dec 2026)
 
 **Requests:** calls `GET /api/calculator` (the feature switch), `GET /api/plan`, `GET /api/plan/download`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (its look: `web/pages/calculator.css`), BE-NegoDesk.
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (the look it shares: `web/pages/rightcost-shared.css`), BE-NegoDesk.
 
 **Checks:** check_browser 1 ("Plan purchases opens"), 2-calc ("Plan purchases on"); check_server calculator_checks.
 
@@ -717,7 +727,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Purchases-Shared
 
-**Purpose:** what the pages of Purchases share (the block split, GP, 7 Dec 2026: FE-Purchases and FE-FabLibrary became one block a page): the crumb and Purchases' tabs, the tiles and tables, the price chart (plain SVG), the period bar, the lines kept apart (imports, letters of intent, other orders, the lines to check), the price popup's place in the history (Back closes it), the freight basis, `.rp-purch`'s look (`purchases-shared.css`), and the helpers the supplier pages and Right cost's pages use too (paisa, isFirm, rsShort, lakh, freightNote, returnedSection). Not a page. The pages read it from `window.RP_PUR`.
+**Purpose:** what the pages of Purchases share (the block split, GP, 7 Dec 2026: FE-Purchases and FE-FabLibrary became one block a page): the crumb and Purchases' tabs, the tiles and tables, the price chart (plain SVG), the period bar, the lines kept apart (imports, letters of intent, other orders, the lines to check), the price popup's place in the history (Back closes it), the freight basis, `.rp-purch`'s look (`purchases-shared.css`), and the helpers the supplier pages use too (freightNote, returnedSection; paisa, isFirm, rsShort and lakh moved to FE-Kit on 7 Dec 2026). Not a page. The pages read it from `window.RP_PUR`.
 
 **Files:**
 - `web/pages/purchases-shared.js`
@@ -1767,6 +1777,5 @@ FE-Prices-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 
 None: every file of the repository is in exactly one block above (`tools/blocks_check.py`). A file whose code serves two
 blocks is listed under the one that owns most of it, and the other block depends on it: `web/rightcost.css` (the shell
-and Right cost's look; FE-Shell), `web/pages/calculator.css` and `web/pages/nego.css` (the looks of several Right cost
-pages; FE-RightCost-Shared), `rules/dashboard.py` (the Dashboard and the verdicts'
+and Right cost's look; FE-Shell), `rules/dashboard.py` (the Dashboard and the verdicts'
 fabric-type statistics; BE-Dashboard), `db/001_files_moved_in.sql` (tables of three blocks; DB-RightCost).

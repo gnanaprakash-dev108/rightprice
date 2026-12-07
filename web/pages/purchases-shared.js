@@ -9,24 +9,7 @@
    Pages: #group/<Fab code> (a Fab group), #groups (every Fab group; the admin merge), #purchase-files (the admin
    upload). Charts are plain SVG drawn here. Prices and supplier names come from this server only. */
 "use strict";
-// from web/pages/rightcost-suppliers.js (global, as there): Right cost's pages use these too
-// to the paisa exactly as Python's round(v, 2) does it on the server (the number's exact decimal value, a tie to even),
-// so a figure worked out here and on the server gives the same rupee (174.35 x 1.1 is 191.78, not 191.79)
-function paisa(v) {
-  if (!isFinite(v)) return v;
-  const neg = v < 0, [ip, fp = ""] = Math.abs(v).toFixed(100).split("."), d3 = +fp[2], rest = /[1-9]/.test(fp.slice(3));
-  let n = BigInt(ip + fp.slice(0, 2));
-  if (d3 > 5 || (d3 === 5 && (rest || n % 2n === 1n))) n += 1n;
-  const out = Number(n) / 100;
-  return neg ? -out : out;
-}
-const isFirm = r => !!r.trust && r.trust.level === "firm";
-// a rupee figure said as phone.js says a tile's big figure (Rs 12.3 lakh on a phone, the full figure a tap away), so a
-// tile's line beside its big figure reads the same way (cold review of 9c19945)
-const rsShort = v => { const full = `Rs ${n0(v)}`, s = phone() && window.RPPhone ? RPPhone.short(full) : null;
-  return s ? h("span", { class: "figshort", "data-full": full, "data-abbr": s, title: full + " (tap for the full figure)" }, s) : full; };
-// big sums the Indian way in words (the cold review of 2 Dec 2026): Rs 8.31 lakh, Rs 5.34 crore; under a lakh in full
-const lakh = v => { const a = Math.abs(v || 0); return a >= 1e7 ? `Rs ${(v / 1e7).toFixed(2)} crore` : a >= 1e5 ? `Rs ${(v / 1e5).toFixed(2)} lakh` : `Rs ${n0(v || 0)}`; };
+// how figures are written (paisa, isFirm, rsShort, lakh) is FE-Kit's, one copy for every page: web/pages/common.js
 // the basis of every comparison of a price paid (GP, 1 Dec 2026): prices paid include freight and exclude GST; with freight
 // not set, the difference includes freight, said plainly with the way to set it
 function freightNote(f) {

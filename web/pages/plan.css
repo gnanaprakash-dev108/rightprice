@@ -1,0 +1,3 @@
+/* FE-Purchases-Plan: Plan purchases' own look (web/pages/plan.js; cut from calculator.css, 7 Dec 2026). */
+.plan-list { display: grid; gap: 10px; margin: 8px 0 16px; }
+.plan-hist summary { cursor: pointer; font-size: 13px; }

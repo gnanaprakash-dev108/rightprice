@@ -23,6 +23,26 @@
    is costed here. Plain JavaScript, no build step. Each file is wrapped in a function, so its names stay its own;
    what is shared is under RP. */
 "use strict";
+// How figures are written, one copy for every page (FE-Kit; GP, 7 Dec 2026: moved as they were from
+// web/pages/purchases-shared.js). Global, as there, for the shell's pages (Right cost's, the supplier pages), and in RP.kit.
+// They use the shell's own n0, h and phone (web/shell-base.js) when they run, never while this file loads.
+// to the paisa exactly as Python's round(v, 2) does it on the server (the number's exact decimal value, a tie to even),
+// so a figure worked out here and on the server gives the same rupee (174.35 x 1.1 is 191.78, not 191.79)
+function paisa(v) {
+  if (!isFinite(v)) return v;
+  const neg = v < 0, [ip, fp = ""] = Math.abs(v).toFixed(100).split("."), d3 = +fp[2], rest = /[1-9]/.test(fp.slice(3));
+  let n = BigInt(ip + fp.slice(0, 2));
+  if (d3 > 5 || (d3 === 5 && (rest || n % 2n === 1n))) n += 1n;
+  const out = Number(n) / 100;
+  return neg ? -out : out;
+}
+const isFirm = r => !!r.trust && r.trust.level === "firm";
+// a rupee figure said as phone.js says a tile's big figure (Rs 12.3 lakh on a phone, the full figure a tap away), so a
+// tile's line beside its big figure reads the same way (cold review of 9c19945)
+const rsShort = v => { const full = `Rs ${n0(v)}`, s = phone() && window.RPPhone ? RPPhone.short(full) : null;
+  return s ? h("span", { class: "figshort", "data-full": full, "data-abbr": s, title: full + " (tap for the full figure)" }, s) : full; };
+// big sums the Indian way in words (the cold review of 2 Dec 2026): Rs 8.31 lakh, Rs 5.34 crore; under a lakh in full
+const lakh = v => { const a = Math.abs(v || 0); return a >= 1e7 ? `Rs ${(v / 1e7).toFixed(2)} crore` : a >= 1e5 ? `Rs ${(v / 1e5).toFixed(2)} lakh` : `Rs ${n0(v || 0)}`; };
 window.RP = (function () {
   // ------------------------------------------------------------------ the page list
   const pages = {};
@@ -467,5 +487,6 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, tabbed, GROUP_COLOR, bandBar } };
+      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, tabbed, GROUP_COLOR, bandBar,
+      paisa, isFirm, rsShort, lakh } };
 })();

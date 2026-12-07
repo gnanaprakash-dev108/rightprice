@@ -1,6 +1,7 @@
 /* FE-Suppliers (the block split, GP, 7 Dec 2026): Purchases > Supplier, the supplier list (#suppliers). Moved as is from
-   web/pages/rightcost-suppliers.js; a supplier's page is web/pages/supplier-page.js, and what both use (lakh, freightNote,
-   returnedSection) is web/pages/purchases-shared.js. rightcost-suppliers.js's own note, as it was:
+   web/pages/rightcost-suppliers.js; a supplier's page is web/pages/supplier-page.js, and what both use (freightNote,
+   returnedSection) is web/pages/purchases-shared.js (lakh is FE-Kit's, web/pages/common.js). rightcost-suppliers.js's
+   own note, as it was:
    Purchases > Supplier: the supplier list (one line a mill) and a supplier's page (one mill, for the meeting with it).
    Split from web/rightcost.js on 1 Dec 2026; moved from Right cost's Suppliers tab to Purchases the same day (part F1, GP:
    the purchases are the brain). The list's figures are the server's (/api/suppliers, rules/supplier.py), over every

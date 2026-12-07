@@ -1,0 +1,10 @@
+/* FE-Club: club orders' own look (web/pages/rightcost-club.js; cut from nego.css, 7 Dec 2026). */
+.ng-clubs { display: grid; gap: 10px; }
+.ng-club { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--panel); }
+@media (max-width: 700px) {
+  .ng-ctable thead { display: none; }
+  .ng-ctable, .ng-ctable tbody, .ng-ctable tr, .ng-ctable td { display: block; width: 100%; }
+  .ng-ctable tr { border-top: 1px solid var(--border); padding: 6px 0; }
+  .ng-ctable td { text-align: left !important; border: 0 !important; padding: 2px 0 !important; }
+  .ng-ctable td::before { content: attr(data-l) ": "; color: var(--text2); font-size: 12px; }
+}

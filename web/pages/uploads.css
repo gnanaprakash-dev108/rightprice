@@ -1,0 +1,36 @@
+/* FE-RightCost-Uploads: Right cost > Uploads' own look (web/pages/uploads.js; cut from calculator.css, 7 Dec 2026). */
+.upl-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.upl-set { display: grid; gap: 8px; max-width: 640px; }
+.upl-set select, .upl-set input { min-height: 36px; font: inherit; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 700px) {
+  .upl-set select, .upl-set input, .upl-set .btn { min-height: 44px; }
+}
+.upl-list { display: grid; gap: 10px; margin: 8px 0 16px; }
+.upl-terms { font-size: 13px; }
+.upl-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .upl-acts .btn { min-height: 44px; }
+}
+.rpg-cards.upl-list { margin: 0; }
+/* GP, 7 Dec 2026: Uploads' three lists on Right cost's table (RP.table) inside this page's box (.pg): the box's own table,
+   card and chip rules (web/pages/common.css) kept off it, so it looks as on Right cost; the page's own card is the card's
+   text (one border, the tick box beside it) */
+.pg .rpt { font-size: 13px; line-height: normal; }
+.pg .rpt table.grid { display: table; gap: 0; border-collapse: separate; font-size: 12.5px; }
+.pg .rpt .grid th, .pg .rpt .grid td { text-align: left; border-bottom: 1px solid var(--border); }
+.pg .rpt .grid th { padding-left: 10px; padding-right: 10px; color: var(--text2); font-weight: 800; z-index: 3; font-variant-numeric: normal; }
+.pg .rpt .grid th.pin { z-index: 4; }
+.pg .rpt .grid td { padding: 0 10px; }
+.pg .rpt .grid th.n, .pg .rpt .grid td.n { text-align: right; }
+.pg .rpt .grid td.wrap { min-width: 0; }
+.pg .rpt .grid tr:hover td { background: var(--hover); }
+.pg .rpt .grid tr.picked td { background: var(--selected); }
+.pg .rpt .chips { gap: 6px; margin: 0 0 10px; }
+.pg .rpt .chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--selected); color: var(--text); padding: 3px 8px 3px 11px; font-size: 12px; font-weight: inherit; white-space: nowrap; min-height: 0; cursor: auto; }
+.pg .rpt .chip.bad { background: #FBE3DD; color: #8E2A17; }
+.pg .rpt .cards > .card { padding: 0; margin-top: 0; box-shadow: none; }
+.rpt .rpt-own .upl { border: 0; background: none; padding: 0; border-radius: 0; }
+/* GP, 7 Dec 2026: the cards at least 300 px wide (as RP.table's cfg.cardMin; here too, whichever is in place), a file's
+   or a mill's name shown whole, wrapped */
+.pg .rpt .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important; }
+.rpt .rpt-own .upl-top { white-space: normal; overflow-wrap: anywhere; }

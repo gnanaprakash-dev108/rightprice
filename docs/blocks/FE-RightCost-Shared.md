@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Each page its own style file (7 Dec 2026, branch claude/page-styles-179666801320071; GP's rule "each page has its own style file"; not merged)
+
+`web/pages/calculator.css` and `web/pages/nego.css` (this block's, mixing the rules of several pages) are cut into one file
+per page, each rule moved as it was: `rightcost-shared.css` (this block: the head and tabs, the tiles, the actions, Upload
+quotes, and every rule two or more pages use), `rightcost-mills.css`, `rightcost-whatif.css`, `rightcost-desk.css`
+(FE-NegoDesk), `uploads.css`, `plan.css`, `rightcost-item.css` (FE-Fabric-Page), `rightcost-meeting.css`,
+`rightcost-club.css`. A selector list naming two pages' parts is cut into each page's part, the same declarations. The
+shell links them where the two files were, Uploads' first (its rules must come before the shared phone rules that win over
+them), so no rule changed its place against a rule it meets. Checked: every page's screenshots, a computer and an iPhone 13
+(and the meeting sheet printed), the same pixel for pixel before and after, and every element's computed style the same.
+
 ## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
 
 GP: each page its own front-end block, its code moved as is. FE-Calculator is split: `web/pages/rightcost-calc.js` became `rightcost-shared.js` (this block: the data, the tiles, Upload quotes, Download Excel, the tabs' body, What-if's request body and sign that Download Excel reads too), `rightcost-mills.js` (FE-RightCost-Mills), `rightcost-whatif.js` (FE-RightCost-WhatIf), and the fabric's cost break-up went to `rightcost-item.js` (FE-Fabric-Page); `uploads.js` is FE-RightCost-Uploads. From `rightcost-nego.js` this block took `negoWhenShown`, `negoRival`, `negoSupplierLink` and the helpers the pages #meeting and #club share (`shown`, `notYet`, now `RP_RC`). The Right cost page's head and tabs, drawn by the shell's render() in `web/rightcost.js`, moved here as `renderRightCost(main)`. `calculator.css` and `nego.css` are this block's (they mix the pages' rules). Nothing a person sees or does changed.
