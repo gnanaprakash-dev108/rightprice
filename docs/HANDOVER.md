@@ -87,6 +87,12 @@ Right after a deploy the old instance may answer for a minute or two, so check a
   blocks, dealt by time) and the shortest shard of `SHARDS`.
 - Some sections depend on what an earlier one in their shard did: "2-supplier" needs "2-calc" (once "2-bulk") first, and
   "2-packageb" must not come after "1", "2-calc" or "2-prices". `SHARDS` keeps both; keep them when you move a section.
+- A page's checks run for that page (7 Dec 2026): a pull request that changes a check file of `checks/` runs the blocks
+  of the parts that call it (worked out by `tools/blocks_check.py`; `--plan FILE` shows it). A new check file must be
+  called in a part, or blocks_check fails. Fixtures, the harness and `SHARDS` still run everything.
+- Packages (7 Dec 2026): every job installs `requirements-ci.lock` with uv, from a cache. After changing
+  `requirements.txt` or `requirements-ci.in`, run `python tools/blocks_check.py --lock` and commit the lock; blocks_check
+  fails until you do. Playwright's version is pinned in `requirements-ci.in` and the image tag in checks.yml: change both.
 
 **Deploy.** Since 4 Dec 2026 GitHub builds the packages (antenv, in the App Service's own Python image) once the app setting
 `SCM_DO_BUILD_DURING_DEPLOYMENT` is false; while it is true Azure builds them as before. docs/AZURE_DEPLOY.md, "How a

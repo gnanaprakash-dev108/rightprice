@@ -18,8 +18,14 @@ block named is a block of the map, every FE-, BE- and DB- block has checks, each
 says what the tables say) and, for GitHub's checks, works out which blocks a change touches:
     python tools/blocks_check.py --changed [FILE ...]   the blocks of the files changed (no FILE: git diff origin/main...HEAD)
     python tools/blocks_check.py --plan [FILE ...]      what GitHub runs for that change (a full run, or those blocks)
-    python tools/blocks_check.py --tags                 each block's "Check tags" line, as the tables give it"""
+    python tools/blocks_check.py --tags                 each block's "Check tags" line, as the tables give it
+    python tools/blocks_check.py --lock                 requirements-ci.lock made again (uv) after requirements.txt changed
+GP, 7 Dec 2026: a check file of checks/ counts toward the blocks of the parts that call it (check_file_blocks), a change
+to check_server.py's or check_browser.py's tables alone toward the parts changed (table_change_blocks); every job of
+GitHub's checks installs requirements-ci.lock, and this file fails when the lock is older than requirements.txt."""
 import ast
+import functools
+import hashlib
 import json
 import os
 import re
@@ -90,12 +96,25 @@ def chosen_blocks(raw=None):
     return got
 
 
-def tables(name):
+def _read(name, src=None):
+    """A file's text: from `src` ({path: text}, the self-checks' made-up files) when it has it, else from the repository."""
+    if src is not None and name in src:
+        return src[name]
+    with open(os.path.join(HERE, name), encoding="utf8") as f:
+        return f.read()
+
+
+@functools.lru_cache(maxsize=64)
+def _parse(text):
+    """A Python file's text parsed (kept: the plan reads check_server.py's 6,000 lines more than once)."""
+    return ast.parse(text)
+
+
+def tables(name, src=None):
     """A check file's CHECK_TAGS (part: its blocks), CHECK_NEEDS (part: the parts it needs) and SECTIONS (check_browser:
     part: seconds), read from the file without running it."""
-    with open(os.path.join(HERE, name), encoding="utf8") as f:
-        tree = ast.parse(f.read())
-    out = {"CHECK_TAGS": {}, "CHECK_NEEDS": {}, "SECTIONS": {}, "PARTS": (), "SHARDS": ()}
+    tree = _parse(_read(name, src))
+    out = {"CHECK_TAGS": {}, "CHECK_NEEDS": {}, "SECTIONS": {}, "PARTS": (), "SHARDS": (), "DEALT_LAST": ()}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and getattr(node.targets[0], "id", None) in out:
             out[node.targets[0].id] = ast.literal_eval(node.value)
@@ -195,10 +214,408 @@ def changed_blocks(files, mapped=None):
     return out
 
 
-def plan(files, event="pull_request", labels=()):
+# A page's checks belong to that page (GP, 7 Dec 2026). A check file of checks/ (checks/<feature>_checks.py,
+# checks/<feature>_browser.py, ...) runs only inside the parts of check_server.py and check_browser.py that call it
+# (an "if TAGS.unit(part):" or "if run_section(part):", or the rest of a function after "TAGS.unit(part)"), directly or
+# through another check file that imports it. A change to it counts toward the blocks those parts are tagged with
+# (CHECK_TAGS), like a change to the page itself, instead of CHECKS. Worked out from the files, so nothing is kept by
+# hand: a check file used by no part, or used outside any part (by the harness itself), fails this file's checks (no
+# part) or runs every check (the harness). What stays shared runs every check: SHARED_CHECKS below, check_server.py and
+# check_browser.py themselves (except a change to their tables alone, below), check_engine.py, this file, the workflow.
+SHARED_CHECKS = ("checks/fixtures/",            # the made-up data and certificates every part runs on
+                 "checks/golden_costing.py")    # run by check_engine.py and the lint job, in no part
+HARNESS = "(the harness)"           # a check file used outside any part: every check
+TABLES = ("SECTIONS", "CHECK_TAGS", "CHECK_NEEDS", "DEALT_LAST", "SHARDS")
+
+
+def check_modules(files):
+    """{module name: path} of the check files of checks/ that belong to the parts that call them."""
+    return {os.path.basename(f)[:-3]: f for f in files if f.startswith("checks/") and f.endswith(".py")
+            and not f.startswith(SHARED_CHECKS) and f not in SHARED_CHECKS and "/" not in f[len("checks/"):]}
+
+
+def _module_named(node, mods):
+    """The check module an expression is, or None: a module's name, __import__("checks.<m>") or "<m>", and .<m> of it."""
+    if isinstance(node, ast.Name):
+        return node.id if node.id in mods else None
+    if isinstance(node, ast.Attribute):
+        return node.attr if node.attr in mods else _module_named(node.value, mods)
+    if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "__import__" and node.args
+            and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)):
+        m = node.args[0].value.split(".")[-1]
+        return m if m in mods else None
+    return None
+
+
+def _part_called(node):
+    """The part a test or a statement starts: TAGS.unit("x") or run_section("x") with a literal name, else None."""
+    if isinstance(node, ast.Expr):
+        node = node.value
+    if (isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)
+            and ((isinstance(node.func, ast.Attribute) and node.func.attr == "unit") or (isinstance(node.func, ast.Name) and node.func.id == "run_section"))):
+        return node.args[0].value
+    return None
+
+
+def module_parts(text, mods):
+    return _module_parts(text, frozenset(mods))
+
+
+@functools.lru_cache(maxsize=64)
+def _module_parts(text, mods):
+    """{check module: the parts of a check_server.py / check_browser.py text that use it (HARNESS: used outside any part)}.
+    An import of a module, or a name given to it (f25 = __import__("checks.negotiate_checks").negotiate_checks), is not a
+    use; what is done with it is, in the part it is done in."""
+    tree = _parse(text)
+    names = {m: m for m in mods}
+    for node in ast.walk(tree):         # the names given to a module anywhere in the file
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            m = _module_named(node.value, mods)
+            if m:
+                names[node.targets[0].id] = m
+    out = {}
+
+    def used(m, part):
+        out.setdefault(m, set()).add(part or HARNESS)
+
+    def visit(node, part):
+        if isinstance(node, ast.Name) and node.id in names:
+            used(names[node.id], part)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.split(".")[-1] in mods \
+                and node.value in (node.value.split(".")[-1], "checks." + node.value.split(".")[-1]):
+            used(node.value.split(".")[-1], part)
+        for _, value in ast.iter_fields(node):
+            if isinstance(value, list) and value and all(isinstance(v, ast.stmt) for v in value):
+                walk(value, part)
+            elif isinstance(value, list):
+                for v in value:
+                    if isinstance(v, ast.AST):
+                        visit(v, part)
+            elif isinstance(value, ast.AST):
+                visit(value, part)
+
+    def walk(stmts, part):
+        for st in stmts:
+            if isinstance(st, ast.Expr) and _part_called(st):
+                part = _part_called(st)             # the rest of this block of statements is that part's
+                continue
+            if isinstance(st, (ast.Import, ast.ImportFrom)):
+                continue
+            if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name) and _module_named(st.value, mods):
+                continue
+            if isinstance(st, ast.If) and _part_called(st.test):
+                walk(st.body, _part_called(st.test))
+                walk(st.orelse, part)
+                continue
+            visit(st, part)
+
+    walk(tree.body, None)
+    return out
+
+
+def module_imports(text, mods):
+    return _module_imports(text, frozenset(mods))
+
+
+@functools.lru_cache(maxsize=64)
+def _module_imports(text, mods):
+    """The check modules a check file imports or names."""
+    got = set()
+    for node in ast.walk(_parse(text)):
+        if isinstance(node, ast.Import):
+            got |= {a.name.split(".")[-1] for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            got |= {(node.module or "").split(".")[-1]} | {a.name for a in node.names}
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            got.add(node.value.split(".")[-1])
+        elif isinstance(node, ast.Name):
+            got.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            got.add(node.attr)
+    return got & set(mods)
+
+
+def check_file_parts(files=None, src=None):
+    """{check file: {(check_server.py | check_browser.py, part), ...}} for the check files of checks/: the parts that use
+    it, directly or through the check files that import it; (file, HARNESS) when used outside any part."""
+    mods = check_modules((tracked() if files is None else list(files)) + sorted(src or ()))
+    direct = {m: set() for m in mods}
+    for f in TAGGED:
+        for m, parts in module_parts(_read(f, src), mods).items():
+            direct[m] |= {(f, p) for p in parts}
+    imports = {a: module_imports(_read(mods[a], src), mods) for a in mods}
+    users = {m: {a for a in mods if a != m and m in imports[a]} for m in mods}
+    out = {}
+    for m in mods:
+        seen, todo, got = {m}, [m], set()
+        while todo:
+            x = todo.pop()
+            got |= direct[x]
+            for a in users[x] - seen:
+                seen.add(a)
+                todo.append(a)
+        out[mods[m]] = got
+    return out
+
+
+def _cover(parts, src=None):
+    """The blocks a change to a check file used by these parts counts toward: each part's blocks, a part's skipped when
+    the blocks already taken run it (the AI assistant's part, tagged with 15 BE- blocks, runs with any of them)."""
+    tags = {f: tables(f, src)["CHECK_TAGS"] for f in TAGGED}
+    got = set()
+    for f, p in sorted(parts, key=lambda fp: (len(tags[fp[0]].get(fp[1], ())), fp)):
+        b = set(tags[f].get(p, ())) - {SMOKE}
+        if not b & got:
+            got |= b
+    return got
+
+
+def check_file_blocks(path, files=None, src=None):
+    """The blocks a change to this check file counts toward, or None when it runs every check (shared, used outside any
+    part or by no part)."""
+    parts = check_file_parts(files, src).get(path)
+    if not parts or any(p == HARNESS for _, p in parts):
+        return None
+    return _cover(parts, src) or None
+
+
+def _base_text(path):
+    """The file as it is where the change starts (the merge base of RIGHTPRICE_BASE, or origin/main, and HEAD), or None."""
+    base = os.environ.get("RIGHTPRICE_BASE", "origin/main")
+    try:
+        mb = subprocess.run(["git", "merge-base", base, "HEAD"], cwd=HERE, capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(["git", "show", f"{mb}:{path}"], cwd=HERE, capture_output=True, text=True, check=True).stdout
+    except (subprocess.CalledProcessError, OSError):
+        return None
+
+
+def _split_tables(text):
+    """(the tables of TABLES, the rest of the file as the parser reads it: comments and spacing left out)."""
+    tabs, rest = {}, []
+    for node in _parse(text).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and getattr(node.targets[0], "id", None) in TABLES:
+            tabs[node.targets[0].id] = ast.literal_eval(node.value)
+        else:
+            rest.append(ast.dump(node))
+    return tabs, rest
+
+
+def table_change_blocks(path, base_text, head_text):
+    """For check_server.py or check_browser.py: the blocks a change that only registers parts in its tables counts
+    toward (the parts whose entry in SECTIONS, CHECK_TAGS, CHECK_NEEDS or DEALT_LAST changed, their blocks before and
+    after), or None when anything else changed (every check). SHARDS is used only by the full run, which a run of a few
+    blocks never exercises: a change to it runs every check. A change to comments alone counts toward no block."""
+    if base_text is None:
+        return None
+    try:
+        (bt, brest), (ht, hrest) = _split_tables(base_text), _split_tables(head_text)
+    except (SyntaxError, ValueError):
+        return None
+    if brest != hrest or bt.get("SHARDS") != ht.get("SHARDS") or set(bt) != set(ht):
+        return None
+    b, h = bt.get("SECTIONS", {}), ht.get("SECTIONS", {})
+    if [k for k in b if k in h] != [k for k in h if k in b]:
+        return None             # the sections' order (a run of a few blocks deals them out by it)
+    changed = set()
+    for name in ("SECTIONS", "CHECK_TAGS", "CHECK_NEEDS"):
+        b, h = bt.get(name, {}), ht.get(name, {})
+        changed |= {k for k in set(b) | set(h) if b.get(k) != h.get(k)}
+    changed |= set(bt.get("DEALT_LAST", ())) ^ set(ht.get("DEALT_LAST", ()))
+    got = set()
+    for p in changed:
+        tagged = set(bt.get("CHECK_TAGS", {}).get(p, ())) | set(ht.get("CHECK_TAGS", {}).get(p, ()))
+        if not tagged:
+            return None
+        got |= tagged - {SMOKE}
+    return got
+
+
+def check_file_problems(files=None, src=None):
+    """Every check file of checks/ is used by a part of check_server.py or check_browser.py (so a change to it runs the
+    right blocks), or listed in SHARED_CHECKS."""
+    out = []
+    for f, parts in sorted(check_file_parts(files, src).items()):
+        if not parts:
+            out.append(f"{f} is called in no part of check_server.py or check_browser.py (an \"if TAGS.unit(...)\" or \"if run_section(...)\"), "
+                       "so no block owns its checks: call it there, or add it to SHARED_CHECKS in tools/blocks_check.py (a change to it then runs every check)")
+    return out
+
+
+# Faster start for GitHub's jobs (GP, 7 Dec 2026): every job installs the same pinned packages, requirements-ci.lock,
+# made from requirements-ci.in (requirements.txt and the checks' own tools) by uv, so nothing is resolved on GitHub and
+# the downloads come from uv's cache. The deploy still reads requirements.txt alone. The lock records what it was made
+# from; this file fails when requirements.txt or requirements-ci.in changed and the lock was not made again, and when
+# Playwright's version in the lock is not the browser jobs' image's.
+LOCK_IN, LOCK = "requirements-ci.in", "requirements-ci.lock"
+LOCK_FROM = ("requirements.txt", LOCK_IN)
+WORKFLOW = ".github/workflows/checks.yml"
+
+
+def lock_inputs_hash(src=None):
+    """sha256 of what the lock is made from (line ends as on Linux, so a Windows checkout gives the same)."""
+    h = hashlib.sha256()
+    for f in LOCK_FROM:
+        h.update(f.encode() + b"\0" + _read(f, src).replace("\r\n", "\n").encode("utf8") + b"\0")
+    return h.hexdigest()
+
+
+def make_lock():
+    """requirements-ci.lock made again with uv (every Python the jobs use: 3.11 on the runner, 3.12 in Playwright's image)."""
+    import shutil
+    uv = shutil.which("uv") or os.path.expanduser("~/.local/bin/uv")
+    out = subprocess.run([uv, "pip", "compile", LOCK_IN, "--universal", "--python-version", "3.11", "--quiet", "--no-header"],
+                         cwd=HERE, capture_output=True, text=True)
+    if out.returncode:
+        raise SystemExit(f"uv pip compile failed:\n{out.stderr}")
+    head = (f"# GitHub's checks' packages, every one pinned (never the deploy's: that reads requirements.txt).\n"
+            f"# Made by: python tools/blocks_check.py --lock   (uv pip compile {LOCK_IN} --universal --python-version 3.11)\n"
+            f"# from: {' '.join(LOCK_FROM)} sha256 {lock_inputs_hash()}\n")
+    with open(os.path.join(HERE, LOCK), "w", encoding="utf8", newline="\n") as f:
+        f.write(head + out.stdout)
+    print(f"{LOCK} made: {sum(1 for x in out.stdout.splitlines() if x and not x.startswith((' ', '#')))} packages")
+    return 0
+
+
+def _pin(text, name):
+    """The versions `name==...` is pinned to in a requirements text."""
+    return set(re.findall(rf"^{re.escape(name)}==([^\s;#]+)", text, re.M))
+
+
+def lock_problems(src=None):
+    """The lock made from requirements.txt and requirements-ci.in as they are now; Playwright the same in the lock, its
+    input and every Playwright image of the workflow."""
+    try:
+        lock = _read(LOCK, src)
+    except OSError:
+        return [f"{LOCK} is missing: python tools/blocks_check.py --lock"]
+    out = []
+    got = re.search(r"^# from: .* sha256 ([0-9a-f]{64})$", lock, re.M)
+    if not got or got.group(1) != lock_inputs_hash(src):
+        out.append(f"{LOCK} was not made again after {' or '.join(LOCK_FROM)} changed: run python tools/blocks_check.py --lock "
+                   "(needs uv) and commit it")
+    want = _pin(_read(LOCK_IN, src), "playwright")
+    images = set(re.findall(r"mcr\.microsoft\.com/playwright/python:v([0-9.]+)", _read(WORKFLOW, src)))
+    if len(want) != 1 or _pin(lock, "playwright") != want or images != want:
+        out.append(f"Playwright's version differs: {LOCK_IN} {sorted(want)}, {LOCK} {sorted(_pin(lock, 'playwright'))}, "
+                   f"the images of {WORKFLOW} {sorted(images)} (change them together)")
+    return out
+
+
+# The self-checks of the plan (7 Dec 2026), on made-up files given as `src`, so they never depend on today's tables.
+_FAKE_BROWSER = '''
+SECTIONS = {"smoke": 90, "1": 100, "2-prices": 60, "fablib": 60}
+DEALT_LAST = ("fablib",)
+SHARDS = (("smoke", "1"), ("2-prices", "fablib"))
+CHECK_TAGS = {"setup": ["SMOKE"], "smoke": ["SMOKE", "FE-Shell"], "1": ["FE-Shell", "FE-Prices"], "2-prices": ["FE-Prices"],
+              "fablib": ["FE-FabLibrary", "BE-FabLibrary"]}
+CHECK_NEEDS = {}
+import fablib_browser
+import orphan_browser
+
+
+def main():
+    TAGS.unit("setup")
+    if run_section("smoke"):
+        pass
+    if run_section("2-prices"):
+        pass
+    if run_section("fablib"):
+        fablib_browser.run(data, check)
+'''
+_FAKE_SERVER = '''
+CHECK_TAGS = {"smoke": ["SMOKE", "BE-Engine"], "suite": ["SMOKE", "CHECKS"]}
+CHECK_NEEDS = {}
+PARTS = ("suite",)
+'''
+
+
+def self_check_problems():
+    """The plan, on made-up check files: a change to one page's check file alone runs that page's blocks (its sections and
+    the smoke test); a fixture or a change to the harness runs everything; a change to the tables alone runs the blocks
+    of the parts changed (SHARDS: everything); a check file used by no part fails these checks. And, on the real files,
+    each check file's plan runs every part that uses it."""
+    out = []
+    fake = {"check_browser.py": _FAKE_BROWSER, "check_server.py": _FAKE_SERVER, "checks/fablib_browser.py": "def run(data, check):\n    pass\n",
+            "checks/orphan_browser.py": "def run(data, check):\n    pass\n"}
+    mapped = blocks(_map_text())
+    mapped["CHECKS"] = mapped["CHECKS"] + [("checks/fablib_browser.py", False), ("checks/orphan_browser.py", False)]
+
+    def want(what, p, mode, blocks_=None, sections=None):
+        if p["mode"] != mode or (blocks_ is not None and p["blocks"] != blocks_) or (sections is not None and p["parts"].get("check_browser.py") != sections):
+            out.append(f"self-check: {what} should plan {mode} {blocks_ or ''} {sections or ''}, not {p['mode']} {p['blocks']} {p['parts']} ({p['why']})")
+
+    want("a change to checks/fablib_browser.py alone (section fablib, FE-FabLibrary and BE-FabLibrary)",
+         plan(["checks/fablib_browser.py"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-FabLibrary", ["smoke", "fablib"])
+    want("checks/fablib_browser.py with the page it checks (web/library.js)",
+         plan(["checks/fablib_browser.py", "web/library.js"], mapped=mapped, src=fake), "blocks", "BE-FabLibrary,FE-FabLibrary")
+    want("a fixture (checks/fixtures/made_up.py)", plan(["checks/fixtures/made_up.py"]), "full")
+    want("a check file used by no part (checks/orphan_browser.py)", plan(["checks/orphan_browser.py"], mapped=mapped, src=fake), "full")
+    if not any("checks/orphan_browser.py" in x for x in check_file_problems(src=fake)):
+        out.append("self-check: a check file used by no part (checks/orphan_browser.py) should fail tools/blocks_check.py")
+    if any("checks/fablib_browser.py" in x for x in check_file_problems(src=fake)):
+        out.append("self-check: checks/fablib_browser.py, used by the section fablib, should not fail tools/blocks_check.py")
+    used_outside = dict(fake, **{"check_browser.py": _FAKE_BROWSER + "\nfablib_browser.prepare()\n"})
+    want("a check file the harness uses outside any part", plan(["checks/fablib_browser.py"], mapped=mapped, src=used_outside), "full")
+    base = {"check_browser.py": _FAKE_BROWSER}
+    for what, head, mode, bl in (
+            ("check_browser.py, a change to its harness code", _FAKE_BROWSER.replace("        pass\n", "        print('x')\n", 1), "full", None),
+            ("check_browser.py, the seconds of the section fablib in SECTIONS alone", _FAKE_BROWSER.replace('"fablib": 60}', '"fablib": 75}'),
+             "blocks", "BE-FabLibrary,FE-FabLibrary"),
+            ("check_browser.py, a block added to the section 2-prices in CHECK_TAGS alone",
+             _FAKE_BROWSER.replace('"2-prices": ["FE-Prices"]', '"2-prices": ["FE-Prices", "BE-Rates"]'), "blocks", "BE-Rates,FE-Prices"),
+            ("check_browser.py, a comment alone", _FAKE_BROWSER.replace("CHECK_NEEDS = {}", "CHECK_NEEDS = {}    # none"), "blocks", SMOKE),
+            ("check_browser.py, a section moved to another shard in SHARDS", _FAKE_BROWSER.replace('("smoke", "1"), ("2-prices", "fablib")',
+                                                                                                  '("smoke", "1", "2-prices"), ("fablib",)'), "full", None),
+            ("check_browser.py, the sections' order in SECTIONS", _FAKE_BROWSER.replace('"2-prices": 60, "fablib": 60', '"fablib": 60, "2-prices": 60'),
+             "full", None)):
+        if head == _FAKE_BROWSER:
+            out.append(f"self-check: {what}: the made-up change changed nothing")
+        want(what, plan(["check_browser.py"], mapped=mapped, src=dict(fake, **{"check_browser.py": head}), base_src=base), mode, bl)
+    # the real check files: when a change to one alone runs a few blocks, every part that uses it runs
+    for f, parts in sorted(check_file_parts().items()):
+        p = plan([f])
+        if p["mode"] != "blocks":
+            continue
+        jobs = ",".join(j["parts"] for j in p["server"]).split(",")
+        for tf, part in sorted(parts):
+            ran = part in p["parts"].get(tf, ()) and (tf != "check_server.py" or part not in ("access", "assistant", "move", "layer") or part in jobs)
+            if not ran:
+                out.append(f"self-check: a change to {f} alone plans {p['blocks']}, which does not run {tf}'s part {part} that uses it")
+    if not lock_problems({"requirements.txt": _read("requirements.txt") + "made-up-package>=1\n"}):
+        out.append("self-check: requirements.txt changed without the lock made again should fail tools/blocks_check.py")
+    return out
+
+
+def changed_with_checks(files, mapped=None, src=None, base_src=None):
+    """changed_blocks(), with the check files of checks/ (and a change to check_server.py's or check_browser.py's tables
+    alone) moved from CHECKS to the blocks they count toward; and {file: those blocks}."""
+    by, moved = changed_blocks(files, mapped), {}
+    mods = set(check_modules(tracked() + sorted(src or ())).values())
+    for f in list(by.get("CHECKS", [])):
+        try:
+            if f in TAGGED:
+                base = base_src[f] if base_src is not None and f in base_src else _base_text(f)
+                got = table_change_blocks(f, base, _read(f, src))
+            else:
+                got = check_file_blocks(f, src=src) if f in mods else None
+        except (OSError, SyntaxError, ValueError):
+            got = None          # deleted, or does not parse: every check
+        if got is None:
+            continue
+        moved[f] = sorted(got)
+        by["CHECKS"].remove(f)
+        for x in got:
+            by.setdefault(x, []).append(f)
+    if not by.get("CHECKS"):
+        by.pop("CHECKS", None)
+    return by, moved
+
+
+def plan(files, event="pull_request", labels=(), mapped=None, src=None, base_src=None):
     """What GitHub's checks run for a change: {"mode": "full" | "blocks", "why", "blocks", "server": [job, ...],
-    "shards": ["i/n", ...], "screens", "parts": {file: [parts run]}}."""
-    by = changed_blocks(files)
+    "shards": ["i/n", ...], "screens", "parts": {file: [parts run]}, "check_files": {check file: the blocks it counts
+    toward}}. mapped, src and base_src stand in for the map, files and the files where the change starts (self-checks)."""
+    by, moved = changed_with_checks(files, mapped, src, base_src)
     names = sorted(by)
     why = None
     if event != "pull_request":
@@ -215,11 +632,11 @@ def plan(files, event="pull_request", labels=()):
             why = f"it touches {len(names)} blocks (more than {MOST_BLOCKS})"
     full_server = [{"parts": "suite", "engine": True}, {"parts": "assistant"}, {"parts": "access,move,layer"}]
     if why:         # every browser section, in check_browser.py's fixed shards (six since 4 Dec 2026)
-        n = len(tables("check_browser.py")["SHARDS"]) or 3
+        n = len(tables("check_browser.py", src)["SHARDS"]) or 3
         return {"mode": "full", "why": why, "blocks": "", "changed": names, "server": full_server,
-                "shards": [f"{i}/{n}" for i in range(1, n + 1)], "screens": False, "parts": {}}
+                "shards": [f"{i}/{n}" for i in range(1, n + 1)], "screens": False, "parts": {}, "check_files": moved}
     chosen = {n for n in names if n != "DOCS"} or {SMOKE}
-    s, b = tables("check_server.py"), tables("check_browser.py")
+    s, b = tables("check_server.py", src), tables("check_browser.py", src)
     srv = run_parts(s["CHECK_TAGS"], s["CHECK_NEEDS"], chosen)
     brw = run_parts(b["CHECK_TAGS"], b["CHECK_NEEDS"], chosen)
     parts = [p for p in ("access", "assistant") if p in srv]          # the suite runs always: the smoke test is in it
@@ -227,9 +644,12 @@ def plan(files, event="pull_request", labels=()):
     secs = [x for x in b["SECTIONS"] if x in brw]
     weight = sum(b["SECTIONS"][x] for x in secs)
     n = max(1, min(3, len(secs), -(-weight // 240)))
-    return {"mode": "blocks", "why": f"only {', '.join(names)} changed", "blocks": ",".join(sorted(chosen)), "changed": names,
+    why = f"only {', '.join(names) or 'files of no block'} changed"
+    if moved:
+        why += f" (checks counted toward the blocks they check: {', '.join(moved)})"
+    return {"mode": "blocks", "why": why, "blocks": ",".join(sorted(chosen)), "changed": names,
             "server": server, "shards": [f"{i}/{n}" for i in range(1, n + 1)], "screens": any(x.startswith("FE-") for x in chosen),
-            "parts": {"check_server.py": sorted(p for p in srv if p in s["CHECK_TAGS"]), "check_browser.py": secs}}
+            "parts": {"check_server.py": sorted(p for p in srv if p in s["CHECK_TAGS"]), "check_browser.py": secs}, "check_files": moved}
 
 
 def tag_lines():
@@ -358,6 +778,9 @@ def main():
     if not table:
         problems.append("docs/BLOCKS.md has no table of pages and their blocks")
     problems += tag_problems(mapped)
+    problems += check_file_problems()
+    problems += lock_problems()
+    problems += self_check_problems()
     problems += compile_problems(sorted(p for p in files if p.endswith(".py")))
     # each block's history is its note, docs/blocks/<NAME>.md (since 1 Dec 2026, blocks step 3)
     notes_dir = os.path.join(HERE, "docs", "blocks")
@@ -380,7 +803,7 @@ def main():
 
 def cli(argv):
     if argv[:1] == ["--changed"]:
-        for name, files in changed_blocks(changed_files(argv[1:])).items():
+        for name, files in changed_with_checks(changed_files(argv[1:]))[0].items():
             print(name)
         return 0
     if argv[:1] == ["--plan"]:
@@ -393,12 +816,14 @@ def cli(argv):
                     f.write(f"{k}={p[k]}\n")
                 f.write(f"server={json.dumps(p['server'])}\nshards={json.dumps(p['shards'])}\nscreens={str(p['screens']).lower()}\n")
         return 0
+    if argv == ["--lock"]:
+        return make_lock()
     if argv[:1] == ["--tags"]:
         for name, line in tag_lines().items():
             print(f"{name}: {line}")
         return 0
     if argv:
-        raise SystemExit("usage: python tools/blocks_check.py [--changed [FILE ...] | --plan [FILE ...] | --tags]")
+        raise SystemExit("usage: python tools/blocks_check.py [--changed [FILE ...] | --plan [FILE ...] | --tags | --lock]")
     return main()
 
 

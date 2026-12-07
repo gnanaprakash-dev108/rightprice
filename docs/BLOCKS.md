@@ -44,6 +44,23 @@ iPhone 13, every GET address asked once, the example fabric costed). On GitHub a
 - **every check** otherwise: a DB- block, CHECKS, DEPLOY, DATA or TOOLS, this file, a file in no block, more than six
   blocks, or the label `full-checks`. Every push to main, the nightly run and a run by hand run every check too.
 
+**A page's checks run for that page** (GP, 7 Dec 2026). A check file in `checks/` (`checks/<feature>_checks.py`,
+`checks/<feature>_browser.py`, ...) counts as the blocks it checks, not as CHECKS: `tools/blocks_check.py` reads which
+parts of `check_server.py` and `check_browser.py` call it (directly, or through another check file that imports it) and
+takes those parts' blocks from `CHECK_TAGS`. So a change to a page and its check file runs that page's checks. Nothing is
+kept by hand: a check file no part calls fails `tools/blocks_check.py`. Still every check: `checks/fixtures/`,
+`checks/golden_costing.py`, a check file used outside any part, a check file whose parts cover more than six blocks
+(the AI assistant's part is left out when another part already runs it), and `check_server.py`, `check_browser.py`,
+`check_engine.py`, `tools/`, the workflow. One exception: a change to `check_server.py` or `check_browser.py` that only
+changes their tables `SECTIONS`, `CHECK_TAGS`, `CHECK_NEEDS` or `DEALT_LAST` (the rest of the file the same, as Python
+reads it) runs the blocks of the parts changed; a change to `SHARDS` runs every check (only a full run uses it). A new
+check file still runs every check the first time (it needs a line in `check_browser.py` or `check_server.py` and here).
+
+**Faster start** (GP, 7 Dec 2026). Every job installs `requirements-ci.lock` (every package pinned, made from
+`requirements.txt` and `requirements-ci.in`) with uv, from uv's cache on GitHub: nothing is resolved, little is downloaded.
+After changing either file run `python tools/blocks_check.py --lock` (needs uv); it fails until then. The deploy still
+reads `requirements.txt` alone.
+
 `python tools/blocks_check.py --changed` names the blocks a branch touches, `--plan` what GitHub runs for it, `--tags`
 each block's Check tags line.
 
@@ -1032,7 +1049,9 @@ git history.)
 
 ### CHECKS
 
-**Purpose:** the checks that must print ALL OK before a merge, and the cold UI review.
+**Purpose:** the checks that must print ALL OK before a merge, and the cold UI review. A change here runs every check,
+except a check file of `checks/` (it runs the blocks it checks) and a change to the tables alone of `check_server.py` or
+`check_browser.py` ("Checks by block" above).
 
 **Files:**
 - `check_engine.py`
@@ -1042,7 +1061,7 @@ git history.)
 - `checks/calculator_v2_checks.py` (part F2 stage two's server checks, iFactory's verify.js ported; called by calculator_checks.py)
 - `checks/calculator_browser.py` (part F2's browser checks, check_browser.py's section 2-calc)
 - `checks/check_blends.py` (blends' checks, 3 Dec 2026: called from check_server's "blends" and assistant parts, one line each)
-- `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches)
+- `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches; every check file of `checks/` called by a part; the CI lock made from requirements.txt as it is)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
@@ -1062,6 +1081,8 @@ git history.)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
+- `requirements-ci.in` (GitHub's checks' packages: requirements.txt, and Playwright, ruff and pip-audit pinned; never the deploy)
+- `requirements-ci.lock` (every package of requirements-ci.in pinned, made by `python tools/blocks_check.py --lock`; every job installs it)
 - `.claude/skills/elephant-goldfish/SKILL.md` (the cold review, rule 7)
 
 **Check tags:** check_server: suite; a change here runs every check

@@ -4,6 +4,23 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Checks: a page's checks run for that page; faster start (7 Dec 2026, branch tbl-ci; GP's decision "Checks: a page's checks run for that page; faster start"; not merged)
+
+GP approved two changes to GitHub's checks. (1) A check file of `checks/` counts as the blocks it checks, not as CHECKS:
+`tools/blocks_check.py` reads which parts of check_server.py and check_browser.py call it (directly or through another
+check file) and takes their blocks from CHECK_TAGS, so a pull request that changes one page and its checks runs only that
+page's checks and the smoke test. A check file no part calls fails blocks_check. A change to check_server.py's or
+check_browser.py's tables alone (SECTIONS, CHECK_TAGS, CHECK_NEEDS, DEALT_LAST; the rest the same as Python reads it)
+runs the blocks of the parts changed. Still every check: fixtures, golden_costing.py, the harness, SHARDS, check files
+whose parts cover more than six blocks, the workflow, every push to main, the nightly run, a run by hand, `full-checks`.
+(2) Faster start: `requirements-ci.lock` (every package pinned by `uv pip compile`, made by `python tools/blocks_check.py
+--lock`) installed with uv from its cache in every job; blocks_check fails if requirements.txt or requirements-ci.in
+changed and the lock was not made again, or if Playwright's version differs between the lock and the image. The deploy
+is not touched. New self-checks in blocks_check (made-up check files: one page's check file plans its blocks; a fixture
+or harness change plans everything; a check file no part calls fails).
+Checked: tools/blocks_check.py (and its self-checks), `--plan` on sample changes, ruff, the workflow's YAML and actionlint.
+Not checked: a run on GitHub (the cache and the image's venv are reasoned, not seen).
+
 ## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 check_server `made_up_data_checks`: a real market file copied into the data folder is used with no restart (the data
