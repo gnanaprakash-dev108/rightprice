@@ -106,6 +106,24 @@ def _run(c, check, server, access, connector, fetched):
     check("Claude sign-in: fetching an app's identity document has one deadline for the whole fetch, not only for each wait on the socket",
           slow == "fetch_timeout" and took < 1.0 and connector._fetching._value == connector.CIMD_AT_ONCE, f"{slow} {took:.2f}s")
 
+    # the real fetch names itself: claude.ai answers 403 to Python's own "Python-urllib/3.x" (no network: the opener is stood in)
+    seen = {}
+
+    class _Opener:
+        def open(self, req, timeout=None):
+            seen["agent"] = req.get_header("User-agent")
+            raise OSError("stood in")
+    kept_build = connector.urllib.request.build_opener
+    connector.urllib.request.build_opener = lambda *a: _Opener()
+    try:
+        connector._fetch(CLAUDE, time.monotonic() + 5)
+    except connector.ClientError:
+        pass
+    finally:
+        connector.urllib.request.build_opener = kept_build
+    check("Claude sign-in: fetching an app's identity document sends RightPrice's own User-Agent, not Python's (refused by claude.ai)",
+          (seen.get("agent") or "").startswith("RightPrice/"), seen.get("agent"))
+
     os.environ["RIGHTPRICE_MCP_TOKEN"] = TOKEN
     fixed = {"Authorization": "Bearer " + TOKEN, "Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
 
