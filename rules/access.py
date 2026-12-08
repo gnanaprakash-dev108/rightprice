@@ -31,11 +31,16 @@ decision of 27 Nov 2026: it holds the Admin role's permissions, so through it an
 can in the app, user admin included. Each of its tools names the address it mirrors (mcp_server.py) and goes through
 assistant_refusal() with that address's permission before it runs; every change it makes is recorded as "AI assistant".
 It is a fixed role in code, not changed on the admin page; switching the token off (the app setting) is how it is cut off.
+Claude's own sign-in (BE-Connect, 8 Dec 2026) is the other way in: a person on this list allows Claude, and the tools then
+act as that person (assistant_caller, person_caller): only their role's permissions, read again at every request, and
+their changes recorded as "<name> via Claude". Without the token setting that way is off too (one switch for all Claude
+access), and it needs permissions on.
 
 Each person's own marks (Status and Remarks in Right cost, saved searches, Library lists) stay in their browser in this
 stage; moving them to the server is a separate choice for GP.
 """
 import base64
+import contextvars
 import json
 import os
 import re
@@ -535,8 +540,19 @@ def _before_database(me, setting):
 
 def person(headers):
     """The person asking and what they may do. let_in False comes with the status and the words of the refusal."""
+    return _person_of(identity(headers))
+
+
+def person_by_email(email):
+    """What person() says of the person with this sign-in address, as if they were asking now: the role and permissions
+    they hold today (Claude's sign-in, BE-Connect: a connection acts as the person who allowed it, so a role changed or a
+    person switched off counts at once). The same rules as a request, App Service sign-in's check included."""
+    email = str(email or "").strip().lower()[:254]
+    return _person_of({"signed_in": bool(email), "email": email, "name": ""})
+
+
+def _person_of(me):
     setting = admins_setting()
-    me = identity(headers)
     out = dict(me, on=setting is not None, role=None, from_setting=False, let_in=False, allowed=[], status=None, why=None,
                why_kind=None)          # sign_in | person (not added, switched off) | database (try again) | setup
     if setting is None:
@@ -598,13 +614,54 @@ def check(headers, need):
     return 403, f"Your role ({p['role']}) may not {VERB.get(_needs(need)[0], need)}. Ask an admin if you need to."
 
 
+# who is using the AI assistant's tools in this request (BE-Connect, Claude's sign-in): the fixed token's role (the default:
+# a laptop's stdio, the checks' own calls, and /mcp with RIGHTPRICE_MCP_TOKEN), or a person who allowed Claude, with the
+# role and permissions they hold today. server.py's McpGate sets it for each /mcp request; a tool reads it, and runs in a
+# worker thread with it (contextvars follow the thread).
+TOKEN_CALLER = {"kind": "token", "name": ASSISTANT, "email": "", "role": ASSISTANT, "allowed": frozenset(ASSISTANT_ALLOWED)}
+_CALLER = contextvars.ContextVar("rightprice_assistant_caller", default=None)
+VIA_CLAUDE = "{name} via Claude"            # how a person's changes through Claude are recorded (a question for GP)
+
+
+def assistant_caller():
+    """Who the AI assistant's tools act for in this request: TOKEN_CALLER, or a person's (person_caller)."""
+    return _CALLER.get() or TOKEN_CALLER
+
+
+def assistant_as(caller):
+    """The AI assistant's tools act for `caller` from here on in this context; give the result to assistant_reset."""
+    return _CALLER.set(caller)
+
+
+def assistant_reset(mark):
+    _CALLER.reset(mark)
+
+
+def person_caller(email):
+    """The caller for a person who allowed Claude, as they are today: (caller, None), or (None, why) when they may not use
+    RightPrice now (switched off, removed, permissions off, or the database away). Only a person in the list with a role,
+    or an admin named in RIGHTPRICE_ADMINS, with permissions on."""
+    p = person_by_email(email)
+    if not p["on"]:
+        return None, OFF_WORDS
+    if not p["let_in"] or not p["role"]:
+        return None, p["why"] or "This person may not use RightPrice now."
+    shown = p["name"] or p["email"]
+    return {"kind": "person", "name": VIA_CLAUDE.format(name=shown)[:120], "email": p["email"], "role": p["role"],
+            "allowed": frozenset(p["allowed"]), "shown": shown}, None
+
+
 def assistant_refusal(route):
-    """The AI assistant's tools: None if its fixed role may use the address the tool mirrors; else the words."""
+    """The AI assistant's tools: None if the caller (the fixed token's role, or the person who allowed Claude) may use the
+    address the tool mirrors; else the words."""
     need = ROUTES.get(route)
     if need is None:
         return f"This tool mirrors {route}, which has no permission assigned, so it is refused. Nothing was done."
-    if opens(need, ASSISTANT_ALLOWED):
+    who = assistant_caller()
+    if opens(need, who["allowed"]):
         return None
+    if who["kind"] == "person":
+        return f"Your role ({who['role']}) may not {VERB.get(_needs(need)[0], need)}, through Claude or on the screens. Nothing was done."
     return f"The AI assistant may not {VERB.get(_needs(need)[0], need)}. Nothing was done."
 
 
@@ -640,9 +697,10 @@ def _admin(headers, assistant=False):
         raise Refused(409, f"Permissions are off, so RightPrice cannot tell an admin from anyone else: changes here are "
                            f"refused until the app setting {ADMINS_ENV} is added (see docs/AZURE_DEPLOY.md, \"Users and roles\").")
     if assistant:
-        if "do:manage_users" not in ASSISTANT_ALLOWED:
-            raise Refused(403, f"The AI assistant may not {VERB['do:manage_users']}.")
-        return ASSISTANT
+        who = assistant_caller()
+        if "do:manage_users" not in who["allowed"]:
+            raise Refused(403, f"{'The AI assistant' if who['kind'] == 'token' else 'Your role (' + who['role'] + ')'} may not {VERB['do:manage_users']}.")
+        return who["name"]
     p = person(headers)
     if not p["let_in"] or "do:manage_users" not in p["allowed"]:
         raise Refused(403, f"Your role ({p['role'] or 'none'}) may not change who may use RightPrice.")
@@ -658,8 +716,9 @@ def users_view(headers=None, assistant=False):
         raise Refused(403, f"Permissions are off, so this page is not shown: anyone signed in could read it. It opens to "
                            f"the admins once the app setting {ADMINS_ENV} is added (docs/AZURE_DEPLOY.md, \"Users and roles\").")
     if assistant:
-        if "page:users" not in ASSISTANT_ALLOWED:
-            raise Refused(403, f"The AI assistant may not {VERB['page:users']}.")
+        who = assistant_caller()
+        if "page:users" not in who["allowed"]:
+            raise Refused(403, f"{'The AI assistant' if who['kind'] == 'token' else 'Your role (' + who['role'] + ')'} may not {VERB['page:users']}.")
     else:
         p = person(headers or {})
         if not p["let_in"] or "page:users" not in p["allowed"]:

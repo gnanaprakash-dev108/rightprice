@@ -122,8 +122,8 @@ def tools(tool, assistant):
         (with the mill's quote as its first step when none is recorded) and a line on the Negotiation desk row's history (its
         step moves to Confirm), in one transaction. THIS CHANGES WHAT EVERYONE SEES; the person must confirm each price.
         Recorded as "AI assistant"."""
-        out = meeting.agreed({"mill": mill, "stamp": stamp, "prices": prices, "date": date or None, "note": note}, who=assistant)
-        return dict(out, recorded_as=assistant)
+        out = meeting.agreed({"mill": mill, "stamp": stamp, "prices": prices, "date": date or None, "note": note}, who=assistant())
+        return dict(out, recorded_as=assistant())
 
     @tool(mirrors="GET /api/quotes/history")
     def quote_history_of(code: str) -> dict:

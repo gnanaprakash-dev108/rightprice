@@ -1,4 +1,4 @@
-"""The AI assistant's tools for part F0 (registered by mcp_server.py at its end: register(tool, ASSISTANT)). Each
+"""The AI assistant's tools for part F0 (registered by mcp_server.py at its end: register(tool, caller_name)). Each
 mirrors the screen's address and goes through its permission, as every tool does (mcp_server.tool).
 
 - recent_errors(limit, since): the error log, newest first: after each deploy, the assistant checks that nothing broke.
@@ -44,7 +44,7 @@ def register(tool, assistant):
         """Switch a feature on (enabled true) or off (false), or back to its default (null), for everyone, at once
         (within 15 seconds on every server). THIS CHANGES WHAT EVERYONE SEES. The person must confirm the switch and the
         new state first. Recorded in the change record as "AI assistant"."""
-        return dict(flags.change({"name": name, "enabled": enabled, "note": note}, who=assistant), recorded_as=assistant)
+        return dict(flags.change({"name": name, "enabled": enabled, "note": note}, who=assistant()), recorded_as=assistant())
 
     return [recent_errors, change_record, deep_health, feature_switches, set_feature_switch]
 tools = register      # the name foundation.parts.tools() calls (docs/adr/0017)
