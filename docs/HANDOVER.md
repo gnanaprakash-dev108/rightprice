@@ -51,6 +51,12 @@ standing instructions), then this file, then
   check); claude.ai refuses Python's default User-Agent, so the client fetch names RightPrice; the consent pages must
   not say `no-referrer` (header or `<meta>`), or Allow posts `Origin: null` and Azure's front layer answers a blank 403.
 
+- **Costing method v2 (8 Dec 2026, waiting for GP's look before merge):** GP's corrected method (CLAUDE.md §12):
+  shrinkage on the warp kg only, wastage and overhead on base; Qlty-1 = Rs 177.43. Settings "PPI is" and "Overhead on".
+  Every should-cost falls about 2% (made-up rates). The Create cost print rebuilt to GP's 8 sections, 2 A4 pages; the
+  bar chart prints only with "with chart". Open for GP: a mill break-up saved before the change with a "Finishing
+  shrinkage" figure no longer shows it; old list snapshots still name "Losses"; the builders' choices in the PR.
+
 ## Next work
 
 The ranked to-do list is in PROGRESS.md ("To-do, ranked"). Take the top item, one at a time; GP sets the order.
