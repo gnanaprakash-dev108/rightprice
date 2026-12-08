@@ -27,6 +27,9 @@ choices into rates is done in masters.resolve().
 """
 
 K_DEFAULT = 0.00059  # kg per end-metre for Ne 1, as in the V1 workbook
+# changes whenever the arithmetic here changes, so the saved costings (rules/brain.py) are worked out again once; an internal
+# key, not a version shown to anyone (GP, 8 Dec 2026: no method versions)
+ARITHMETIC = "2026-12-08 finished EPI/PPI, shrinkage on warp only"
 UPCHARGE_BUCKET = "Upcharges and quantity terms"
 
 

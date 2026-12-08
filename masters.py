@@ -76,7 +76,7 @@ def _add_missing_tables(m):
     log, card, terms = up_to_date(m, None if store.missing() else newest_terms)
     if log:
         import datetime as dt
-        what = "rate card" if card else ("mill sheet terms" if terms else ("method settings" if all(x.startswith("Settings:") for x in log) else "blend yarns"))
+        what = "rate card" if card else ("mill sheet terms" if terms else "blend yarns")
         kept = save(m, reason="Brought up to date: " + "; ".join(log), backup=f" before {what} {dt.datetime.now():%Y%m%d-%H%M}")
         print("Rate master brought up to date:", "; ".join(log), "| Backup:", kept)
     return m
@@ -93,7 +93,9 @@ def up_to_date(m, terms_from=None):
     # per-mill sheet terms; an older version taken back carries the newest table forward (terms_from: () -> (table, where))
     terms = mill_sheet.apply(m, terms_from() if terms_from is not None and mill_sheet.TERMS_SHEET not in m else None)
     log += terms
-    log += method_settings(m)             # GP's two method settings (CLAUDE.md section 12), added once at the default
+    # GP's two method settings (CLAUDE.md section 12): put in the table read, at their defaults, where missing, and never
+    # saved on their own (no new rate version, nothing written on a read); an admin's save of Settings keeps them
+    method_settings(m)
     return log, card, terms
 
 
@@ -143,8 +145,8 @@ ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Settings", "Warp
 
 
 def method_settings(m):
-    """Bring the Settings table up to date, once: GP's two method settings (PPI is, Overhead on), at their defaults, where
-    they are missing. Their defaults are the method itself, so adding them changes no figure."""
+    """GP's two method settings (PPI is, Overhead on) in the Settings table read, at their defaults, where they are missing.
+    Their defaults are the method itself, so adding them changes no figure; they are saved only with an admin's own save."""
     st = m["Settings"]
     have = set(st["Setting"].astype(str))
     new = [{"Setting": n, "Value": v, "Note": note} for n, v, note in METHOD_SETTINGS if n not in have]
