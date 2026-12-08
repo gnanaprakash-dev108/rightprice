@@ -277,6 +277,58 @@ def paper_edges(data):
     return [tuple(pix.pixel(x, y)[:3]) for x, y in ((1, 1), (pix.width - 2, 1), (1, pix.height - 2), (pix.width - 2, pix.height - 2))]
 
 
+def method_v2_answer(real):
+    """Create cost's answer for the example (Qlty-1) as Method v2 gives it (GP, 8 Dec 2026: Rs 177.43 a metre), for the
+    print's check while the engine's Method v2 is not in this code: the answer the server gave, its cost lines replaced by
+    Method v2's (no "Losses"; the calculation on each line; the base, process wastage, overhead and margin) and the new
+    sections' fields added (the yarn weight step by step, the constants, each rate's table). Made-up rates. An answer that
+    already carries Method v2's fields is kept as it is."""
+    if real.get("yarn_steps") and real.get("constants"):
+        return real
+    warp_kg, weft_kg, greige_kg = 0.1272, 0.0847, 0.2068
+    line = lambda name, calc, amount: {"name": name, "basis": calc, "calc": calc, "amount": amount}
+    direct = [("Yarn", [line("Warp yarn", "0.1272 kg x Rs 345/kg", warp_kg * 345), line("Weft yarn", "0.0847 kg x Rs 330/kg", weft_kg * 330)]),
+              ("Yarn dyeing", [line("Warp yarn dyeing", "0.1272 kg x Rs 120/kg", warp_kg * 120), line("Weft yarn dyeing", "0.0847 kg x Rs 120/kg", weft_kg * 120)]),
+              ("Sizing and weaving", [line("Sizing", "0.1272 kg warp x Rs 30/kg", warp_kg * 30), line("Weaving", "84 picks x Rs 0.45/pick", 84 * 0.45)]),
+              ("Dyeing and finishing", [line("Piece dyeing", "0.2068 kg greige x Rs 0/kg", 0.0), line("Finishing", "0.2068 kg greige x Rs 77.84/kg", greige_kg * 77.84),
+                                        line("Extra charge", "fixed Rs/m, not marked up", 0.0)])]
+    base = sum(l["amount"] for _, ls in direct for l in ls)
+    wastage, overhead = base * 0.03, base * 0.04
+    margin = (base + wastage + overhead) * 0.07
+    buckets = [{"name": n, "lines": ls} for n, ls in direct] + [
+        {"name": "Process wastage and overhead", "lines": [line("Process wastage", f"3% x base {base:.2f}", wastage), line("Mill overhead", f"4% x base {base:.2f}", overhead),
+                                                           line("Order size overhead", "None, 0% of conversion (not yarn)", 0.0)]},
+        {"name": "Margin", "lines": [line("Mill margin", f"7% x {base + wastage + overhead:.2f} (base + wastage + overhead)", margin)]},
+        {"name": "Upcharges and quantity terms", "lines": [line("Print method", "Not selected, Rs/m, not marked up", 0.0), line("Dobby shafts", "Up to 8, Rs/m, not marked up", 0.0),
+                                                           line("Volume discount", "Not applied, Rs/m off the price", 0.0)]}]
+    total = base + wastage + overhead + margin
+    for b in buckets:
+        b["amount"] = sum(l["amount"] for l in b["lines"])
+        b["pct"] = b["amount"] / total
+    step = lambda s, label, calc, result: {"step": s, "label": label, "calc": calc, "result": result}
+    tables = {"Warp yarn": "Yarn_Rates", "Weft yarn": "Yarn_Rates", "Warp yarn dyeing": "Yarn_Dyeing", "Weft yarn dyeing": "Yarn_Dyeing", "Sizing": "Sizing_Rates",
+              "Weaving": "Weaving_Rates", "Finishing": "Finishing_Rates", "Piece dyeing": "Finishing_Rates"}
+    used = [dict(u, table=tables.get(u.get("Item"), "Class_Defaults"), placeholder=str(u.get("Basis") or "").startswith("Placeholder")) for u in real.get("rates_used") or []]
+    if used and not any(u["placeholder"] for u in used):
+        used[-1]["placeholder"] = True          # one placeholder rate, so its badge is seen
+    return dict(real, total_per_m=total, buckets=buckets, base=base, process_wastage=wastage, overhead=overhead, margin=margin,
+                warp_kg_finished=0.1221, warp_kg=warp_kg, weft_kg=weft_kg, greige_kg=greige_kg, rates_used=used,
+                yarn_steps={"warp": [step("a", "ends", "132 x 58", 7656), step("b", "x K", "7656 x 0.00059", 4.517), step("c", "/ count", "4.517 / 40", 0.1129),
+                                     step("d", "x crimp", "0.1129 x 1.05", 0.1186), step("e", "x wastage", "0.1186 x 1.03", 0.1221), step("f", "/ shrinkage", "0.1221 / 0.96", 0.1272)],
+                            "weft": [step("a", "picks", "84 x 67", 5628), step("b", "x K", "5628 x 0.00059", 3.321), step("c", "/ count", "3.321 / 40", 0.0830),
+                                     step("d", "x wastage", "0.0830 x 1.02", 0.0847)]},
+                constants=[{"name": "K", "value": 0.00059, "unit": "", "source": "Settings"},
+                           {"name": "Warp crimp", "value": 0.05, "unit": "", "source": "Class_Defaults: Dobby/Matt, Yarn Dyed"},
+                           {"name": "Warp wastage", "value": 0.03, "unit": "", "source": "Class_Defaults: Dobby/Matt, Yarn Dyed"},
+                           {"name": "Weft wastage", "value": 0.02, "unit": "", "source": "Class_Defaults: Dobby/Matt, Yarn Dyed"},
+                           {"name": "Process wastage", "value": 0.03, "unit": "", "source": "Settings"},
+                           {"name": "Overhead", "value": 0.04, "unit": "", "source": "Settings"},
+                           {"name": "Margin", "value": 0.07, "unit": "", "source": "Settings"},
+                           {"name": "Finishing shrinkage", "value": 0.04, "unit": "", "source": "Settings (applied to warp only)"},
+                           {"name": "PPI is", "value": "Finished", "unit": "", "source": "Settings"},
+                           {"name": "Overhead on", "value": "Base", "unit": "", "source": "Settings"}])
+
+
 def white(colours):
     return all(min(c) >= 245 for c in colours)
 
@@ -2753,18 +2805,69 @@ def main():
                 page.mouse.move(5, 5)
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
-                during = page.evaluate("""() => [document.body.classList.contains('printing'), !!document.querySelector('.cost-out .print-stamp'),
-                    [...document.querySelectorAll('style')].some(s => /@page \\{ margin: 14mm/.test(s.textContent))]""") + page.evaluate(look)
+                during = page.evaluate("""() => [document.body.classList.contains('printing'), !!document.querySelector('.cost-out .print-report'),
+                    [...document.querySelectorAll('style')].some(s => /@page \\{ size: A4 portrait; margin: 12mm/.test(s.textContent))]""") + page.evaluate(look)
                 count, _, text = pdf_text(page.pdf())
                 edges = paper_edges(page.pdf(print_background=True))
                 page.evaluate("dispatchEvent(new Event('afterprint'))")
                 after = page.evaluate("""() => [document.body.classList.contains('printing'), [...document.querySelectorAll('style')].some(s => /@page/.test(s.textContent))]""") + page.evaluate(look)
-                check("Create cost: Print lays out the cost alone (stamped, every table open), in light colours on white paper (no dark edge with background graphics "
-                      "ticked) while the screen stays dark, then puts the page back",
+                check("Create cost: Print lays out the should-cost report alone (A4 portrait, its footer with the date it was printed), in light colours on white "
+                      "paper (no dark edge with background graphics ticked) while the screen stays dark, then puts the page back; an answer without Method v2's "
+                      "fields still prints (no yarn steps or constants)",
                       during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 181.47" in text and "printed" in text and "Load the example" not in text
-                      and "Settings and account" not in text and "Table of every line" in text and white(edges) and after == [False, False, "dark", THEME["dark"][0], THEME["dark"][1]],
+                      and "Settings and account" not in text and "Cost lines" in text and "Table of every line" not in text and white(edges)
+                      and after == [False, False, "dark", THEME["dark"][0], THEME["dark"][1]],
                       f"{during} {count} pages, paper's corners {edges}, {after}")
                 check("No error in the console in Create cost", not page.errors, str(page.errors[:3]))
+                page.context.close()
+
+                # Print / PDF, the should-cost report (GP, 8 Dec 2026), on Method v2's answer for Qlty-1 (method_v2_answer: Rs 177.43 a
+                # metre): GP's sections in GP's order, the page set up (A4, 12 mm, the footer with page n of N), a table's header row
+                # repeated and no row cut, no "Losses", a line at Rs 0 left out, a placeholder rate marked, two A4 pages at most
+                page = tab()
+                page.route("**/api/cost", lambda route: (lambda r: route.fulfill(response=r, json=method_v2_answer(r.json())))(route.fetch()))
+                open_at(page, "dashboard?new=cost", ".popup .pgbox > .pg")
+                page.click(".popup button:has-text('Load the example')")
+                page.wait_for_selector(".popup .hero .big")
+                page.wait_for_timeout(800)             # "Paid for similar cloth" read
+                page.click(".popup .hero button:has-text('Print')")
+                page.wait_for_function("() => window.__printed === 1")
+                page.emulate_media(media="print")
+                rep = page.evaluate("""() => { const r = document.querySelector('.cost-out .print-report'), cs = (sel, p) => r.querySelector(sel) ? getComputedStyle(r.querySelector(sel))[p] : null;
+                    const lines = [...r.querySelectorAll('.pr-lines tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
+                    return { order: [...r.children].map(e => e.classList.contains('pr-hero') ? 'hero' : (e.querySelector('h2') || {}).textContent || ''),
+                      screen: [...document.querySelectorAll('.cost-out > :not(.print-report)')].every(e => getComputedStyle(e).display === 'none'),
+                      thead: cs('.pr-lines thead', 'display'), row: cs('.pr-lines tbody tr', 'breakInside'), group: cs('.pr-lines tbody.pr-keep', 'breakInside'),
+                      sec: cs('.pr-lines', 'breakInside'), head: cs('.pr-lines .pr-h', 'breakAfter'), layout: cs('.pr-lines table', 'tableLayout'),
+                      cols: r.querySelectorAll('.pr-lines colgroup col').length, nowrap: cs('.pr-rates td.nw', 'whiteSpace'), num: cs('.pr-lines td.n', 'fontVariantNumeric'),
+                      lines, ph: [...r.querySelectorAll('.pr-rates .pr-ph')].map(e => e.textContent), constants: r.querySelectorAll('.pr-constants tbody tr').length,
+                      yarn: r.querySelector('.pr-yarn') ? r.querySelector('.pr-yarn').textContent : '',
+                      page: [...document.querySelectorAll('style')].map(s => s.textContent).find(t => /@page/.test(t)) || '' } }""")
+                pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+                count, _, text = pdf_text(pdf)
+                names = [x[1] for x in rep["lines"]]
+                want = ["hero", "Inputs", "Constants it uses", "Yarn weight per metre", "Cost lines (Rs per metre)", "Rates used and where each came from", "Paid for similar cloth",
+                        "Where the price comes from"]
+                check("Print / PDF: the should-cost report of Qlty-1 (Method v2, Rs 177.43 a metre) has GP's sections in GP's order, alone on paper",
+                      rep["order"] == want and rep["screen"] and "Rs 177.43 / m" in text, f"{rep['order']} {rep['screen']}")
+                check("Print / PDF: A4 portrait at 12 mm; a footer on every page with the fabric, its should-cost, when it was printed and page n of N (no method version)",
+                      "size: A4 portrait; margin: 12mm" in rep["page"] and "counter(pages)" in rep["page"] and "Qlty-1 · Should-cost Rs 177.43/m · printed" in rep["page"]
+                      and f"Page {count} of {count}" in text and "Qlty-1 · Should-cost Rs 177.43/m" in text and "Method" not in text, rep["page"][:300])
+                check("Print / PDF: a table's header row repeats on every page, no row is cut, a cost group never splits, a section moves whole with its heading, "
+                      "fixed column widths, figures in even columns, units kept on one line",
+                      rep["thead"] == "table-header-group" and rep["row"] == "avoid" and rep["group"] == "avoid" and rep["sec"] == "avoid" and rep["head"] == "avoid"
+                      and rep["layout"] == "fixed" and rep["cols"] == 6 and rep["nowrap"] == "nowrap" and "tabular-nums" in (rep["num"] or ""),
+                      str({k: rep[k] for k in ("thead", "row", "group", "sec", "head", "layout", "cols", "nowrap", "num")}))
+                check("Print / PDF: the cost lines with their calculation and running total, the base after the direct costs, then wastage, overhead and margin, and the "
+                      "should-cost; no \"Losses\"; a line at Rs 0 left out; a placeholder rate marked; every constant; the yarn weight step by step",
+                      "Losses" not in text and "Base" in names and "Mill margin" in names and names.index("Base") < names.index("Process wastage") < names.index("Mill overhead")
+                      < names.index("Mill margin") and names[-1] == "Should-cost" and rep["lines"][-1][3] == "177.43" and "Piece dyeing" not in names
+                      and "Extra charge" not in names and "Volume discount" not in names and any(x[2] == "84 picks x Rs 0.45/pick" for x in rep["lines"])
+                      and rep["ph"] == ["Placeholder"] and rep["constants"] == 10 and "0.2119 kg/m" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
+                      f"{names} {rep['ph']} {rep['constants']}")
+                check("Print / PDF: Qlty-1 prints on two A4 pages at most", count <= 2 and all(abs(p.rect.width - 595.3) < 2 and abs(p.rect.height - 841.9) < 2 for p in _pdf(pdf)),
+                      f"{count} pages")
+                check("No error in the console in Create cost's print", not page.errors, str(page.errors[:3]))
                 page.context.close()
 
                 page = tab()
