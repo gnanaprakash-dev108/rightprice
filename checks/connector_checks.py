@@ -2,12 +2,15 @@
 
 Made-up people only (b@example.com, v@example.com), on the part's own throwaway database, and a fake client-document
 fetcher (no network). Run by check_server.py connector_checks(): run(c, check, server)."""
+import asyncio
 import base64
+import contextvars
 import hashlib
 import json
 import os
 import re
 import secrets
+import time
 import urllib.parse
 
 CLAUDE = "https://claude.ai/oauth/mcp-oauth-client-metadata"
@@ -22,6 +25,7 @@ DOCS = {
 BASE = "http://testserver"
 TOKEN = "c" * 40
 GP, BEA, VIC = "gp@example.com", "b@example.com", "v@example.com"
+TWIN = "b2@example.com"            # a second person with the same display name as BEA
 
 
 def H(email):
@@ -67,6 +71,40 @@ def _run(c, check, server, access, connector, fetched):
                                                       c.post("/oauth/revoke", data={"token": "x"}).status_code, c.post("/mcp", json={}).status_code]
     check("Claude sign-in: switched off with /mcp (no RIGHTPRICE_MCP_TOKEN): the metadata, the sign-in, the token, the revoke and /mcp all answer 404",
           off == [404] * len(off), str(off))
+    # nobody named as the caller (a path that forgot to set one) is refused, never taken for the fixed key
+    bare = contextvars.Context().run(lambda: (access.assistant_refusal("GET /api/costs"), access.assistant_caller()["kind"]))
+    check("Claude sign-in: a tool call with nobody named as its caller is refused (it is not taken for the fixed key)",
+          bare[1] == "none" and "Nobody is named" in (bare[0] or ""), str(bare))
+    # sign-in headers sent to an address App Service lets through without its sign-in are dropped; elsewhere kept
+    def seen_by_app(path):
+        got = []
+
+        async def inner(scope, receive, send):
+            got.extend(k for k, _ in scope["headers"])
+        hd = [(b"x-ms-client-principal-name", GP.encode()), (b"X-MS-CLIENT-PRINCIPAL", b"e30="), (b"x-ms-client-principal-idp", b"aad"),
+              (b"accept", b"*/*")]
+        asyncio.run(server.NoSignInHeadersWhereSkipped(inner)({"type": "http", "path": path, "headers": hd}, None, None))
+        return got
+    skipped = [seen_by_app(p) for p in ("/mcp", "/mcp/health", "/.well-known/oauth-authorization-server", "/oauth/token", "/oauth/revoke")]
+    kept_on = [seen_by_app(p) for p in ("/oauth/authorize", "/oauth/consent", "/api/connections", "/")]
+    check("Claude sign-in: on the addresses let through without the Microsoft sign-in, sign-in headers a caller sends are dropped; "
+          "every other address keeps them as Azure sets them",
+          all(s == [b"accept"] for s in skipped) and all(len(k) == 4 for k in kept_on), str(skipped + kept_on)[:300])
+    # the real fetcher's overall deadline: a fetch still going after it is given up (no network: the fetch itself is stood in)
+    kept = connector._fetch, connector.CIMD_DEADLINE
+    connector._fetch, connector.CIMD_DEADLINE = (lambda url, deadline: time.sleep(1.5) or {}), 0.3
+    t0 = time.monotonic()
+    try:
+        connector.fetch_document(CLAUDE)
+        slow = "fetched"
+    except connector.ClientError as e:
+        slow = e.reason
+    finally:
+        connector._fetch, connector.CIMD_DEADLINE = kept
+    took = time.monotonic() - t0
+    time.sleep(1.4)                     # the stood-in fetch ends and gives its place back
+    check("Claude sign-in: fetching an app's identity document has one deadline for the whole fetch, not only for each wait on the socket",
+          slow == "fetch_timeout" and took < 1.0 and connector._fetching._value == connector.CIMD_AT_ONCE, f"{slow} {took:.2f}s")
 
     os.environ["RIGHTPRICE_MCP_TOKEN"] = TOKEN
     fixed = {"Authorization": "Bearer " + TOKEN, "Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
@@ -200,6 +238,45 @@ def _run(c, check, server, access, connector, fetched):
           added.get("added") is True and added.get("recorded_as") == "Bea Buyer via Claude"
           and refused.get("error", "").startswith("Your role (Buyer) may not") and by_key.get("recorded_as") == "AI assistant",
           f"{added} {refused}")
+    # the Calculator's "shown to admins first" switch counts for Claude as on the person's own screens
+    c.post("/api/calculator/settings", json={"values": {"calc_feature": "everyone"}}, headers=H(GP))
+    to_all = names(at)
+    c.post("/api/calculator/settings", json={"values": {"calc_feature": "admins"}}, headers=H(GP))
+    to_admins = names(at)
+    overview = call(at, "calculator_overview")
+    desk = call(at, "negotiation_desk")
+    moved = call(at, "desk_change", id=1, step="Negotiate")
+    screen = c.get("/api/desk", headers=H(BEA)).status_code
+    check("Claude sign-in: with the Calculator shown to admins first, a Buyer's Claude is refused the Negotiation desk (reading it and "
+          "changing a row) as their own screen is, and does not list it; shown to everyone, it is listed; the fixed key keeps it",
+          {"negotiation_desk", "desk_change"} <= to_all and not {"negotiation_desk", "desk_change"} & to_admins
+          and "shown to admins first" in desk.get("error", "") and "shown to admins first" in moved.get("error", "")
+          and "Nothing was done" in moved.get("error", "") and screen == 403 and "negotiation_desk" in names(TOKEN)
+          and "calculator_overview" in to_admins and "kpis" in overview and overview["uploads"] == [] and "shown to admins first" in overview.get("hidden", ""),
+          str([desk, moved, screen, sorted(overview)]))
+    # the switch's list of addresses is the one the routes hold back (each calls _shown)
+    from rules import calculator
+    held = set()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for name in ("calculator_routes.py", "negotiate_routes.py"):
+        text = open(os.path.join(root, "rules", name), encoding="utf8").read()
+        for block in text.split("@router.")[1:]:
+            m = re.match(r'(get|post)\("([^"]+)"', block)
+            if m and "_shown(request)" in block:
+                held.add(f"{m.group(1).upper()} {m.group(2)}")
+    check("Claude sign-in: the Calculator switch's list for Claude's tools is the very list of addresses its screens hold back",
+          held == set(calculator.FEATURE_ROUTES), str(held ^ set(calculator.FEATURE_ROUTES)))
+    # two people with the same name: each one's Claude removes only that person's own steps
+    c.post("/api/users/add", json={"email": TWIN, "name": "Bea Buyer", "role": "Buyer"}, headers=H(GP))
+    _, _, back, v, q = allow(TWIN)
+    twin = tokens(back["code"], v, q).json()["access_token"]
+    step = call(at, "record_tracker_step", key=added.get("key", ""), kind="Mill's quote", price_per_m=190)
+    not_theirs = call(twin, "remove_my_tracker_step", key=added.get("key", ""), kind="Mill's quote", price_per_m=190)
+    own = call(at, "remove_my_tracker_step", key=added.get("key", ""), kind="Mill's quote", price_per_m=190)
+    check("Claude sign-in: a step recorded through Claude is kept with the person's sign-in address beside \"<name> via Claude\": "
+          "another person of the same name cannot remove it as their own; its own person can",
+          step.get("recorded") is True and "No step" in not_theirs.get("error", "") and own.get("removed") is True,
+          str([step, not_theirs, own])[:400])
 
     # ---- refresh: rotated every time, the same pair within a minute, taken as stolen after
     r1 = refresh(rt)
@@ -315,13 +392,27 @@ def _run(c, check, server, access, connector, fetched):
 
     # ---- the person's role and switch count at the next request
     lt = loop_tokens["access_token"]
-    c.post("/api/users/change", json={"email": BEA, "active": False}, headers=H(GP))
-    off_now = mcp(lt, "tools/list", {}).status_code
-    c.post("/api/users/change", json={"email": BEA, "active": True, "role": "Viewer"}, headers=H(GP))
+    c.post("/api/users/change", json={"email": BEA, "role": "Viewer"}, headers=H(GP))
     as_viewer = names(lt)
     c.post("/api/users/change", json={"email": BEA, "role": "Buyer"}, headers=H(GP))
-    check("Claude sign-in: a person switched off is refused at the next request; switched on with another role, Claude has that role's tools",
-          off_now == 401 and "add_fabric_to_list" not in as_viewer and "cost_fabric" in as_viewer and "add_fabric_to_list" in names(lt))
+    check("Claude sign-in: a person's role changed on Users and roles counts at Claude's next request: that role's tools",
+          "add_fabric_to_list" not in as_viewer and "cost_fabric" in as_viewer and "add_fabric_to_list" in names(lt))
+    _, _, back, v, q = allow(BEA)
+    spare = tokens(back["code"], v, q).json()
+    c.post("/api/users/change", json={"email": BEA, "active": False}, headers=H(GP))
+    off_now = [mcp(lt, "tools/list", {}).status_code, mcp(spare["access_token"], "tools/list", {}).status_code]
+    c.post("/api/users/change", json={"email": BEA, "active": True}, headers=H(GP))
+    back_on = [mcp(lt, "tools/list", {}).status_code, mcp(spare["access_token"], "tools/list", {}).status_code,
+               refresh(spare["refresh_token"]).json()]
+    left = c.get("/api/connections", headers=H(BEA)).json()["connections"]
+    gone_why = c.get("/api/admin/audit", params={"entity": "claude_connection"}, headers=H(GP)).text
+    check("Claude sign-in: switching a person off withdraws every Claude connection of theirs for good: switched on again, the old "
+          "tokens stay refused and none is listed (they allow Claude again); the change record says why",
+          off_now == [401, 401] and back_on == [401, 401, {"error": "invalid_grant"}] and left == [] and "person switched off" in gone_why,
+          str([off_now, back_on, left]))
+    _, _, back, v, q = allow(BEA, client_id=CODE, redirect_uri="http://127.0.0.1:53111/callback")
+    loop_tokens = tokens(back["code"], v, q).json()
+    lt = loop_tokens["access_token"]
     os.environ.pop("RIGHTPRICE_ADMINS")
     perms_off = mcp(lt, "tools/list", {}).status_code
     os.environ["RIGHTPRICE_ADMINS"] = GP
@@ -332,7 +423,9 @@ def _run(c, check, server, access, connector, fetched):
     os.environ.pop("RIGHTPRICE_MCP_TOKEN")
     switched = [mcp(lt, "tools/list", {}).status_code, refresh(loop_tokens["refresh_token"], CODE).status_code, c.get(excluded[2]).status_code]
     os.environ["RIGHTPRICE_MCP_TOKEN"] = TOKEN
-    check("Claude sign-in: removing RIGHTPRICE_MCP_TOKEN turns all of Claude's access off at once: /mcp, the tokens and the metadata answer 404",
-          switched == [404, 404, 404], str(switched))
+    resumed = mcp(lt, "tools/list", {}).status_code
+    check("Claude sign-in: removing RIGHTPRICE_MCP_TOKEN pauses all of Claude's access at once (/mcp, the tokens and the metadata answer "
+          "404); putting it back resumes the connections still in force",
+          switched == [404, 404, 404] and resumed == 200, str([switched, resumed]))
     check("Claude sign-in: the client documents were fetched once each (kept a day), never by the token or revoke addresses",
           sorted(set(fetched)) == sorted(fetched) and set(fetched) <= set(DOCS) | {"https://evil.example/client"}, str(fetched))
