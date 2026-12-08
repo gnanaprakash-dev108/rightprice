@@ -2824,7 +2824,7 @@ def main():
                       < names.index("Mill margin") and names[-1] == "Should-cost" and rep["lines"][-1][3] == fig and "Piece dyeing" not in names
                       and "Extra charge" not in names and "Volume discount" not in names and any(x[2].startswith("84 picks x Rs ") and x[2].endswith("/pick") for x in rep["lines"])
                       and rep["ph"] == ["Placeholder"] and rep["constants"] == len(seen.get("constants") or [0, 0]) > 8 and "kg/m" in rep["yarn"] and "/ 0.96" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
-                      f"{names} {rep['ph']} {rep['constants']}")
+                      f"{names} {rep['ph']} {rep['constants']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
                 check("Print / PDF: Qlty-1 prints on two A4 pages at most", count <= 2 and all(abs(p.rect.width - 595.3) < 2 and abs(p.rect.height - 841.9) < 2 for p in _pdf(pdf)),
                       f"{count} pages")
                 check("No error in the console in Create cost's print", not page.errors, str(page.errors[:3]))
