@@ -203,12 +203,13 @@ def _run(c, check, server, access, connector, fetched):
     f = form_of(page)
     csp = page.headers.get("content-security-policy", "")
     check("Claude sign-in: the \"Allow Claude?\" page shows who is signed in, the app and where it sends back, and what the person's role may "
-          "do; it has Allow and Deny; it cannot be framed, is not kept, sends no Referer, and its form may go only here and back to Claude",
+          "do; it has Allow and Deny; it cannot be framed, is not kept, sends a Referer only here (header and page: no-referrer made Allow post Origin null, which Azure refused), and its form may go only here and back to Claude",
           page.status_code == 200 and "Bea Buyer" in page.text and BEA in page.text and "Buyer:" in page.text and "claude.ai" in page.text
           and "Recorded as “Bea Buyer via Claude”" in page.text and 'value="allow"' in page.text and 'value="deny"' in page.text
           and len(f.get("req", "")) == 32 and len(f.get("csrf", "")) >= 40 and "frame-ancestors 'none'" in csp
           and "form-action 'self' https://claude.ai" in csp and "script-src" not in csp and page.headers["x-frame-options"] == "DENY"
           and page.headers["cache-control"] == "no-store" and page.headers["referrer-policy"] == "same-origin"
+          and "no-referrer" not in page.text
           and page.headers["cross-origin-opener-policy"] == "unsafe-none" and fetched == [CLAUDE], csp)
     stolen = c.post("/oauth/consent", data=dict(f, choice="allow"), headers=H(VIC), follow_redirects=False)
     forged = c.post("/oauth/consent", data=dict(f, csrf="x" * 43, choice="allow"), headers=H(BEA), follow_redirects=False)
