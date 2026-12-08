@@ -156,6 +156,7 @@ CHECK_TAGS = {
 }
 # the parts whose data another part's checks rest on: run with it whenever it runs
 CHECK_NEEDS = {
+    "rightcost": ["list"],          # the fabric list rows the list's checks load (run for BE-Server alone, it found no row)
     "drafts": ["supplier"], "alerts": ["supplier"], "mcp": ["alerts"], "alerts_end": ["alerts"],
     "dated": ["list", "stage2"],    # the row the list's checks leave (the RightPrice template's); the made-up purchases stage 2 loads
     "period": ["stage2"], "library": ["stage2"], "every_line": ["stage2"], "every_line_extra": ["stage2"], "upgrade": ["stage2"],
