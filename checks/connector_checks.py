@@ -208,7 +208,7 @@ def _run(c, check, server, access, connector, fetched):
           and "Recorded as “Bea Buyer via Claude”" in page.text and 'value="allow"' in page.text and 'value="deny"' in page.text
           and len(f.get("req", "")) == 32 and len(f.get("csrf", "")) >= 40 and "frame-ancestors 'none'" in csp
           and "form-action 'self' https://claude.ai" in csp and "script-src" not in csp and page.headers["x-frame-options"] == "DENY"
-          and page.headers["cache-control"] == "no-store" and page.headers["referrer-policy"] == "no-referrer"
+          and page.headers["cache-control"] == "no-store" and page.headers["referrer-policy"] == "same-origin"
           and page.headers["cross-origin-opener-policy"] == "unsafe-none" and fetched == [CLAUDE], csp)
     stolen = c.post("/oauth/consent", data=dict(f, choice="allow"), headers=H(VIC), follow_redirects=False)
     forged = c.post("/oauth/consent", data=dict(f, csrf="x" * 43, choice="allow"), headers=H(BEA), follow_redirects=False)

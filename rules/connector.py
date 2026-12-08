@@ -391,12 +391,14 @@ def message_page(title, words):
 
 def page_headers(form_to=""):
     """The pages' own headers: no framing (clickjacking), the form may post here and be sent on only to Claude's way
-    back, nothing kept, no Referer (the address carries Claude's state), and a window Claude opened stays linked."""
+    back, nothing kept, no Referer to another site (the address carries Claude's state; "no-referrer" made the browser send
+    "Origin: null" with Allow, and that post met a blank 403 before reaching RightPrice: 8 Dec 2026, the first live
+    connect), and a window Claude opened stays linked."""
     action = "'self'" + (" " + form_to if form_to else "")
     csp = (f"default-src 'none'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; form-action {action}; "
            "frame-ancestors 'none'; base-uri 'none'")
     return {"Content-Security-Policy": csp, "X-Frame-Options": "DENY", "Cache-Control": "no-store",
-            "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "unsafe-none"}
+            "Referrer-Policy": "same-origin", "Cross-Origin-Opener-Policy": "unsafe-none"}
 
 
 def _origin(uri):
