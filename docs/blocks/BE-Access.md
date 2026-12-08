@@ -6,6 +6,13 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Claude's own sign-in: the caller (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
+
+The AI assistant's tools now act for a caller kept per request (`assistant_caller`, a context variable set by server.py's
+McpGate): the fixed key keeps the AI assistant's role and name; a person signed in through Claude (BE-Connect) gets their
+own role's permissions, read again on every request (`person_caller`, `person_by_email`), and is recorded as
+"<name> via Claude". `assistant_refusal` and the users tools read the caller. Checked: check_server access and connector parts.
+
 ## Part P1, figures a buyer can trust in a meeting (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 PAGE_USES: Right cost reads `GET /api/costs/brief` (its permission page:rightcost, as the fabric's other addresses).

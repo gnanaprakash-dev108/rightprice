@@ -64,6 +64,8 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Admin-ErrorLog` · Error log · `#errors` · Uses: BE-Platform
 - `FE-Admin-Switches` · Feature switches · `#switches` · Uses: BE-Platform
 - `FE-Admin-Health` · Database health · `#health` · Uses: BE-Platform
+- `FE-Connections` · Claude connections · `#connections` · Uses: BE-Connect
+- `FE-Connect-Allow` · "Allow Claude?" (Claude's sign-in, outside the app's screens) · `/oauth/authorize` · Uses: BE-Connect
 
 ## Panels (over a page)
 

@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Claude's own sign-in: its rate limit (8 Dec 2026, branch claude/claude-connector-179670146619623; not merged)
+
+RateLimit has a bucket for Claude's sign-in (`/oauth/`: OAUTH_PER_MIN, 120 a minute per caller, RIGHTPRICE_OAUTH_PER_MIN),
+and `foundation/parts.py` says a part's `assistant` is a function now. Checked: check_server connector part.
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `foundation/health.py`: tables.steps_not_applied lists rules/mill_rekey.py's step while it is not done (it failed at start: the error log says why).

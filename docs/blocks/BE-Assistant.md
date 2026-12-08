@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Claude's own sign-in: per-person tools (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
+
+Every tool records its change under `caller_name()` (the fixed key: "AI assistant"; a person through Claude: "<name> via
+Claude") instead of the fixed name, and tools/list shows only the tools the caller's role may use (the others are refused
+plainly when called). The parts' `tools(tool, assistant)` now get a function. Checked: check_server assistant, access and
+connector parts.
+
 ## GP's decision "One table: Right cost's" (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP: "as per WFX toolbar and item column header with same functionality; FE Right cost list is having the same, so I want exactly as it is" (Purchase lines, the Fab library and the Supplier list on Right cost's table). `mcp_server.py`: the two new addresses for the ticked rows' export (`POST /api/lists/purchase-lines/download`, `POST /api/lists/fab-library/download`) are in NOT_MIRRORED with why: files for the screen; `purchase_lines` and `find_in_fab_library` give the same rows. No tool changed.

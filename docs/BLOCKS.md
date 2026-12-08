@@ -84,13 +84,15 @@ each block's Check tags line.
   [FE-Purchases-Files](#fe-purchases-files), [FE-Purchases-Lines](#fe-purchases-lines),
   [FE-Purchases-SamplesBulk](#fe-purchases-samplesbulk), [FE-Purchases-FabLibrary](#fe-purchases-fablibrary), [FE-Users](#fe-users),
   [FE-Admin-Shared](#fe-admin-shared), [FE-Admin-ChangeRecord](#fe-admin-changerecord), [FE-Admin-ErrorLog](#fe-admin-errorlog),
-  [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health)
+  [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health), [FE-Connections](#fe-connections),
+  [FE-Connect-Allow](#fe-connect-allow)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
-  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform)
+  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform), [BE-Connect](#be-connect)
 - Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Calculator](#db-calculator), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
-  [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings), [DB-Platform](#db-platform)
+  [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings), [DB-Platform](#db-platform),
+  [DB-Connect](#db-connect)
 - Outside the app: [TOOLS](#tools), [CHECKS](#checks), [DEPLOY](#deploy), [DOCS](#docs), [DATA](#data)
 - [Pages and their blocks](#pages-and-their-blocks), [Tables and their blocks](#tables-and-their-blocks),
   [Changes from the proposal](#changes-from-the-proposal), [Files not placed](#files-not-placed)
@@ -101,7 +103,7 @@ each block's Check tags line.
 
 How to read a block: **Files** it owns; **Requests** the `/api/...` addresses it serves (BE: the rule behind the address
 in `server.py`) or calls (FE: from its scripts); **Tables** it owns; **Depends on** the blocks it uses; **Checks** the
-checks that cover it: `check_server.py` by part (`RIGHTPRICE_CHECK_PARTS`: suite, access, assistant, move, layer), function
+checks that cover it: `check_server.py` by part (`RIGHTPRICE_CHECK_PARTS`: suite, access, assistant, connector, move, layer), function
 or the first words of a check's name; `check_browser.py` by section (`RIGHTPRICE_CHECK_SHARD` shares them out: 1, 1b,
 1c, 2, phones, package_d, package_e, 3, blocks) or the first words of a check's name; **Check tags** the tagged parts that run when the block is changed (above).
 
@@ -137,7 +139,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
 
 ### FE-Kit
 
@@ -163,7 +165,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
 
 ### FE-Home
 
@@ -965,6 +967,49 @@ rows ticked, with the questions to ask.
 
 **Check tags:** check_server: rightcost, foundation; check_browser: admin
 
+### FE-Connections
+
+**Purpose:** Claude connections (`#connections`, in the account menu under the user icon, for anyone let in with Users
+and roles on): the Claude apps a person allowed into RightPrice (web, phone, desktop, Claude Code), when each was allowed
+and last used, and Withdraw for each; an admin sees everyone's and may withdraw any. A short list, not a table page (a
+person has a few connections at most).
+
+**Files:**
+- `web/pages/connections.js`
+- `web/pages/connections.css`
+
+**Requests:** calls `GET /api/connections`, `POST /api/connections/withdraw`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the account menu's entry and `OPEN_PAGES`: `web/access.js`), BE-Connect.
+
+**Checks:** check_browser connector ("Claude connections"), blocks (the label), smoke (the page opened); check_server
+connector part ("Claude sign-in:").
+
+**Check tags:** check_server: connector; check_browser: connector
+
+### FE-Connect-Allow
+
+**Purpose:** the "Allow Claude?" page Claude's sign-in opens (`/oauth/authorize`, behind the site's Microsoft sign-in, outside
+the shell): who is signed in, which app and where it sends back, what that person's role may do, Allow and Deny; and the
+plain-words page when Claude cannot be allowed. No script; filled by BE-Connect.
+
+**Files:**
+- `web/connect/consent.html`
+- `web/connect/message.html`
+- `web/connect/consent.css`
+
+**Requests:** posts the form to `POST /oauth/consent`.
+
+**Tables:** none.
+
+**Depends on:** BE-Connect.
+
+**Checks:** check_browser connector ("Claude sign-in page:"); check_server connector part ("Claude sign-in:").
+
+**Check tags:** check_server: connector; check_browser: connector
+
 ---
 
 ## Back end
@@ -988,7 +1033,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
 
 ### BE-Engine
 
@@ -1283,7 +1328,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, access, assistant; check_browser: 3
+**Check tags:** check_server: calculator, p2, f3, f3b, access, assistant, connector; check_browser: 3
 
 ### BE-Settings
 
@@ -1321,7 +1366,7 @@ laptop.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
 
-**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, walkaway, meeting, quote_history, club, p1, access, assistant
+**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, walkaway, meeting, quote_history, club, p1, access, assistant, connector
 
 ### BE-Platform
 
@@ -1341,7 +1386,34 @@ assistant's tools for them. Kept apart from the business rules; `server.py` call
 
 **Checks:** check_server foundation part ("F0:"), checks/foundation_checks.py; check_browser admin.
 
-**Check tags:** check_server: foundation, layer; check_browser: admin
+**Check tags:** check_server: foundation, connector, layer; check_browser: admin
+
+### BE-Connect
+
+**Purpose:** Claude's own sign-in to RightPrice (8 Dec 2026; MailHub's design, ported): an OAuth 2.1 sign-in for `/mcp`,
+so a person adds RightPrice as a connector in Claude, allows it on the "Allow Claude?" page, and Claude then works as that
+person with that person's role. Client documents only (CIMD: claude.ai, claude.com), PKCE S256, RFC 8707 resource, RFC 9207
+iss, hashed tokens (an hour; refresh tokens used once, 30 days sliding, at most 180 days), RFC 7009 revoke; Claude
+connections' list and withdraw. Everything answers 404 while the app setting RIGHTPRICE_MCP_TOKEN is not set (the one
+switch for all of Claude's access).
+
+**Files:**
+- `rules/connector.py` (the rules)
+- `rules/connector_routes.py` (the addresses, put on the app with one line in `server.py`)
+
+**Requests:** serves `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-protected-resource/mcp`,
+`GET /.well-known/oauth-authorization-server`, `POST /oauth/token`, `POST /oauth/revoke` (public: App Service sign-in's
+excluded paths, docs/AZURE_DEPLOY.md), `GET /oauth/authorize`, `POST /oauth/consent`, `GET /api/connections`,
+`POST /api/connections/withdraw` (anyone let in); `/mcp` reads an access token through `caller_for` (`server.py` McpGate).
+
+**Tables:** DB-Connect's; writes audit_log rows (entity claude_connection) for DB-Platform.
+
+**Depends on:** DB-Connect, DB-Store, BE-Access (who is asking, `person_caller`), BE-Assistant (`mcp_server.token()`, the
+switch), BE-Platform (the change record, the rate limit).
+
+**Checks:** check_server connector part (checks/connector_checks.py, "Claude sign-in:"); check_browser connector.
+
+**Check tags:** check_server: connector; check_browser: connector
 
 ---
 
@@ -1538,6 +1610,24 @@ indexes for ten years of purchase lines, the change record made generic, feature
 
 **Check tags:** check_server: foundation, move, layer; a change here runs every check
 
+### DB-Connect
+
+**Purpose:** Claude's own sign-in's tables (8 Dec 2026): an "Allow Claude?" page waiting for its answer, each connection
+(withdrawn, never deleted), its sign-in codes and its tokens, kept only as SHA-256 hashes. Not copied out to files or back
+in: a database begun from files has no connection.
+
+**Files:**
+- `db/080_claude_connections.sql`
+- `data_connect.py`
+
+**Tables:** claude_request, claude_grant, claude_code, claude_token.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server connector part.
+
+**Check tags:** check_server: connector; a change here runs every check
+
 ---
 
 ## Outside the app
@@ -1599,6 +1689,8 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/localtable_browser.py` (check_browser.py's section "localtable": Right cost's table with its rows in the browser, RP.table's local mode, on made-up rows)
 - `checks/desk_browser.py` (called from checks/f3b_browser.py, section "f3b": the Negotiation desk on Right cost's table, a computer and an iPhone 13)
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
+- `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
+- `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
@@ -1705,6 +1797,8 @@ holds the same list).
 | `#errors` | Settings and account > Error log | FE-Admin-ErrorLog |
 | `#switches` | Settings and account > Feature switches | FE-Admin-Switches |
 | `#health` | Settings and account > Database health | FE-Admin-Health |
+| `#connections` | Settings and account > Claude connections | FE-Connections |
+| `/oauth/authorize` (outside the shell) | "Allow Claude?" (Claude's sign-in) | FE-Connect-Allow |
 | `?new=cost` (popup) | New cost > Create cost | FE-CreateCost |
 | `?new=compare` (popup) | New cost > Compare | FE-Compare |
 | `?new=pack` (popup) | New cost > Negotiation pack | FE-Pack |
@@ -1743,6 +1837,7 @@ FE-Prices-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/030_integrity.sql` | no table: rules (f0_...) and indexes on DB-Purchases', DB-Library's, DB-Rates', DB-Forecast's and DB-Users' tables (DB-Platform) |
 | `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
 | `db/060_quote_history.sql` | quote_history (DB-Calculator) |
+| `db/080_claude_connections.sql` | claude_request, claude_grant, claude_code, claude_token (DB-Connect) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
 
 ## Changes from the proposal

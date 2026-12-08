@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Claude connections in the account menu (8 Dec 2026, branch claude/claude-connector-179670146619623; not merged)
+
+`web/access.js`: the account menu offers Claude connections (FE-Connections) to anyone let in with Users and roles on;
+`OPEN_PAGES` names the pages open to anyone let in (no permission of their own). `web/rightcost.html` loads its script and style; `web/pages/blocks.js` names FE-Connections.
+
 ## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
 
 GP: each page its own front-end block, its code moved as is. `web/rightcost.js`: render() hands the Right cost page to `renderRightCost(main)` (FE-RightCost-Shared, `web/pages/rightcost-shared.js`), its head and tabs moved there as they were. `web/rightcost.html` loads `rightcost-shared.js`, `rightcost-mills.js`, `rightcost-whatif.js` where `rightcost-calc.js` was and `rightcost-meeting.js`, `rightcost-club.js` where `rightcost-nego.js` was (the same order).
