@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Sign-in headers dropped where App Service skips its sign-in (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
+
+`NoSignInHeadersWhereSkipped`, the outermost layer: on /mcp*, /.well-known/oauth-*, /oauth/token* and /oauth/revoke*
+(the addresses Easy Auth lets through, by prefix) any X-MS-CLIENT-PRINCIPAL* header a caller sent is dropped before
+anything reads it. Every other address is untouched. Checked: check_server connector, access and assistant parts.
+
 ## Claude's own sign-in in McpGate (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
 
 /mcp also takes an access token from Claude's own sign-in (BE-Connect), which acts as the person who allowed it; without a

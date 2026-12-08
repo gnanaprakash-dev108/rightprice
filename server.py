@@ -421,6 +421,25 @@ app.add_middleware(BuildHeader)     # outside even NeedsDatabase: every answer o
 # layers above), and its addresses (the change record, the error log, feature switches, /api/health/deep)
 import foundation  # noqa: E402
 foundation.install(app)
+
+
+# the addresses App Service's sign-in lets through without the Microsoft screen (docs/AZURE_DEPLOY.md, excludedPaths;
+# it matches an address that only begins with one): there no sign-in header comes from Azure, so any that arrives was
+# sent by the caller, and it is dropped before anything reads it. Every other address is left exactly as it was.
+SIGN_IN_SKIPPED = ("/mcp", "/.well-known/oauth-", "/oauth/token", "/oauth/revoke")
+
+
+class NoSignInHeadersWhereSkipped:
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path", "").startswith(SIGN_IN_SKIPPED):
+            scope = dict(scope, headers=[(k, v) for k, v in scope.get("headers") or [] if not k.lower().startswith(b"x-ms-client-principal")])
+        return await self.inner(scope, receive, send)
+
+
+app.add_middleware(NoSignInHeadersWhereSkipped)     # the outermost of all: added last
 import foundation.parts; foundation.parts.include(app, "rules.home_money")  # noqa: E402,E702  part Home money: Home's money tiles and Negotiate first
 import foundation.parts; foundation.parts.include(app, "rules.negotiate_routes")  # noqa: E402,E702  part F2.5: walk-away, meeting sheet, quote history, club orders
 import foundation.parts; foundation.parts.include(app, "rules.fabric_detail")  # noqa: E402,E702  part P2: cost lines, quotes side by side, cost groups

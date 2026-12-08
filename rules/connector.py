@@ -53,7 +53,9 @@ CODE_TTL = 60                       # a sign-in code: a minute
 REQUEST_TTL = 600                   # an "Allow Claude?" page: ten minutes
 GRACE = 60                          # a refresh token asked with again within a minute gets the same new pair
 CIMD_MAX_BYTES = 16 * 1024
-CIMD_TIMEOUT = 5
+CIMD_TIMEOUT = 5                    # each wait on the socket
+CIMD_DEADLINE = 8                   # the whole fetch: connecting, the headers and the body together
+CIMD_AT_ONCE = 4                    # fetches running at one time (one that runs past its deadline ends on its socket timeout)
 CIMD_CACHE = 86400
 
 HOSTS_ENV = "RIGHTPRICE_CLAUDE_CLIENT_HOSTS"
@@ -273,17 +275,50 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+_fetching = threading.BoundedSemaphore(CIMD_AT_ONCE)
+
+
 def fetch_document(url):
-    """The real fetcher of a client document: https only, no redirects, 5 seconds, JSON, at most 16 KB."""
+    """The real fetcher of a client document: https only, no redirects, JSON, at most 16 KB, and done within
+    CIMD_DEADLINE seconds in all (each socket wait CIMD_TIMEOUT): a server that answers a byte at a time is cut off."""
     if not url.startswith("https://"):
         raise ClientError("client_id_not_https")
+    if not _fetching.acquire(blocking=False):
+        raise ClientError("fetch_busy")
+    box = {}
+
+    def work():
+        try:
+            box["doc"] = _fetch(url, time.monotonic() + CIMD_DEADLINE)
+        except BaseException as e:       # noqa: BLE001 - handed to the waiting request below
+            box["error"] = e
+        finally:
+            _fetching.release()
+    t = threading.Thread(target=work, name="rightprice-client-document", daemon=True)
+    t.start()
+    t.join(CIMD_DEADLINE)
+    if t.is_alive():
+        raise ClientError("fetch_timeout")
+    if "error" in box:
+        raise box["error"] if isinstance(box["error"], ClientError) else ClientError("fetch_failed")
+    return box["doc"]
+
+
+def _fetch(url, deadline):
     opener = urllib.request.build_opener(_NoRedirect)
     try:
         with opener.open(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=CIMD_TIMEOUT) as r:
             kind = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
             if kind != "application/json" and not re.match(r"^application/[\w.+-]*\+json$", kind):
                 raise ClientError("not_json")
-            body = r.read(CIMD_MAX_BYTES + 1)
+            body = b""
+            while len(body) <= CIMD_MAX_BYTES:
+                if time.monotonic() > deadline:
+                    raise ClientError("fetch_timeout")
+                part = r.read1(CIMD_MAX_BYTES + 1 - len(body))
+                if not part:
+                    break
+                body += part
     except ClientError:
         raise
     except urllib.error.HTTPError as e:
@@ -655,6 +690,12 @@ def connections(headers):
                            "host": g["redirect_host"], "device": g["device"], "allowed_at": _iso(g["created_at"]),
                            "last_used_at": _iso(g["last_used_at"]), "until": _iso(g["consent_until"])} for g in rows]
     return out
+
+
+def withdraw_person(cur, email, by=""):
+    """Every connection of a person switched off on Users and roles, withdrawn for good (in the caller's own users
+    transaction, cur): switched on again, they allow Claude again; none comes back. How many were withdrawn."""
+    return sum(_withdraw(cur, g["id"], "person switched off", by) for g in dc.grants(cur, email, now()))
 
 
 def withdraw(headers, gid):

@@ -354,7 +354,9 @@ through the sign-in, and is then protected by the token alone: every request mus
 - **At once, for everyone:** delete the app setting `RIGHTPRICE_MCP_TOKEN` (web app > Settings > Environment
   variables) and restart the app. `/mcp` then answers 404 to everything; nothing else on the site changes. This one
   switch also turns off Claude's own sign-in (below): its addresses answer 404 and no connection works until the
-  setting is back.
+  setting is back. **Deleting the setting pauses Claude's access; putting it back resumes it:** every connection
+  still in force (not withdrawn, not past its 180 days) works again as it was. To end a connection for good, withdraw
+  it on **Claude connections**, or switch the person off on Users and roles.
 - **If the token may have been seen by someone else:** make a new one (step 1), put it in the app setting in place
   of the old one, and restart. The old token stops working at once; put the new one in your Claude Desktop settings.
 - **To see what the assistant changed:** on the database (the live site), every change it makes is recorded as "AI
@@ -410,8 +412,9 @@ taken). The second must answer `401` with a `WWW-Authenticate` line naming `reso
 3. To withdraw it: RightPrice > the user icon > **Claude connections** > **Withdraw**. An admin sees everyone's there.
    Removing the connector in Claude withdraws it too.
 
-A connection lasts up to 180 days; Claude renews its access by itself until then. Someone switched off on Users and
-roles, or given another role, counts at Claude's next request. The site address Claude is given is
+A connection lasts up to 180 days; Claude renews its access by itself until then. Someone given another role on Users
+and roles has that role at Claude's next request. Someone switched off there has every Claude connection withdrawn for
+good: switched on again, they allow Claude again (the old connections do not come back). The site address Claude is given is
 `https://<WEBSITE_HOSTNAME>`; set the app setting `RIGHTPRICE_PUBLIC_URL` only if the site is reached at another
 address (a custom domain).
 

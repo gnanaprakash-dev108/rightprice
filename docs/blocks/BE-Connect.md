@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Claude sign-in: the cold review's fixes (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
+
+GP kept everything as built (one switch; "<name> via Claude"; 180 days / 30 days sliding; the page in the account menu;
+tools filtered by role; no MailHub "armed" step). Fixed after the review: a person switched off on Users and roles has
+every connection withdrawn for good (`withdraw_person`, in the same users transaction; switched on again, they allow
+Claude again); deleting RIGHTPRICE_MCP_TOKEN stays a pause (put back, the connections in force work again, as
+AZURE_DEPLOY.md now says); the client-document fetch has one deadline for the whole fetch (CIMD_DEADLINE, 8 s; at most
+CIMD_AT_ONCE fetches at a time), not only a socket timeout. Checked: check_server connector, access and assistant parts.
+
 ## Claude as a custom connector (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
 
 New block. GP's plan: RightPrice gets its own Claude sign-in, like MailHub; a person adds RightPrice in Claude > Settings >
