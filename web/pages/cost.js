@@ -503,7 +503,8 @@
      the constants, the yarn weight per metre, the cost lines, the rates used, what was paid for similar cloth, the bar
      chart. A section the answer does not carry (an older server) is left out; the rest still prints. */
   let printed = null;                      // the cost drawn last: { res, sel, hero, similar, chosen } (costView)
-  const num = v => typeof v === "number" ? v.toLocaleString("en-IN", { maximumFractionDigits: 5 }) : String(v ?? "");
+  // up to 5 decimals, trailing zeros dropped, written by FE-Kit's fmt (K 0.00059, a share 6.5%)
+  const num = v => typeof v === "number" ? fmt(v, 5).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : String(v ?? "");
   const stepNum = v => typeof v !== "number" ? String(v ?? "") : Number.isInteger(v) ? fmt(v, 0) : Math.abs(v) >= 1 ? fmt(v, 3) : fmt(v, 4);
   const cssString = t => '"' + String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ") + '"';
   const td = (text, cls) => h("td", { class: cls || null }, text);
@@ -544,7 +545,14 @@
     //    upcharges, and the should-cost. The running total adds the printed lines; a group never splits across pages.
     const bodies = [], hasBase = typeof res.base === "number";
     let run = 0, n = 0, baseDone = !hasBase;
-    for (const b of res.buckets) {
+    // the extra charge is not in the base (the engine adds it after the margin, not marked up): it prints on its own
+    // row after the margin, so the base row closes on the direct costs only
+    const isExtra = l => l.name === "Extra charge";
+    const extras = res.buckets.flatMap(b => b.lines.filter(l => isExtra(l) && shown(l)));
+    const order = res.buckets.map(b => ({ ...b, lines: b.lines.filter(l => !isExtra(l)) }));
+    const at = order.findIndex(b => b.name === "Margin");
+    if (extras.length) order.splice(at < 0 ? order.length : at + 1, 0, { name: "Extra charge (not marked up)", lines: extras });
+    for (const b of order) {
       const lines = b.lines.filter(shown);
       if (!lines.length) continue;
       const sum = lines.reduce((a, l) => a + l.amount, 0);
@@ -561,10 +569,11 @@
       }
     }
     // the should-cost said as its parts, each named with its value
-    const parts = [["base", res.base], ["process wastage", res.process_wastage], ["overhead", res.overhead], ["margin", res.margin]].filter(([, v]) => typeof v === "number");
+    const parts = [["base", res.base], ["process wastage", res.process_wastage], ["overhead", res.overhead], ["order-size overhead", res.order_size_overhead],
+      ["margin", res.margin], ["extra charge", extras.reduce((a, l) => a + l.amount, 0)]].filter(([k, v]) => typeof v === "number" && (Math.abs(v) >= 0.005 || ["base", "margin"].includes(k)));
     const rest = tot - parts.reduce((a, [, v]) => a + v, 0);
     if (parts.length && Math.abs(rest) >= 0.005) parts.push(["upcharges and terms", rest]);
-    bodies.push(h("tbody", { class: "pr-total" }, h("tr", {}, td(""), td("Should-cost"), td(parts.length === 4 || parts.length === 5 ? parts.map(([k, v]) => `${k} ${fmt(v)}`).join(" + ") : "every line above"),
+    bodies.push(h("tbody", { class: "pr-total" }, h("tr", {}, td(""), td("Should-cost"), td(parts.length >= 2 ? parts.map(([k, v]) => `${k} ${fmt(v)}`).join(" + ") : "every line above"),
       td(fmt(tot), "n"), td(fmt(run), "n"), td("100.0%", "n"))));
     const lines = prSection("pr-lines", "Cost lines (Rs per metre)",
       prTable("pr-lines-t", [["#", 5, "n"], ["Line", 22], ["Calculation", 38], ["Rs/m", 11, "n"], ["Running total", 14, "n"], ["Share", 10, "n"]], bodies));
