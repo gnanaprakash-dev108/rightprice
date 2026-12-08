@@ -401,7 +401,9 @@
         h("div", { class: "row-actions", style: "margin:0" },
           !can("do:upload") ? null : h("button", { class: "btn primary", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await (await postJSON("/api/list/add", Object.assign({}, payload(sel), state.listId ? { _id: state.listId } : {}))).json(); toast(state.listId ? "Row updated in the list" : "Added to Right cost"); state.listId = r.id; RP.shell.listChanged(); state.list = null; b.textContent = "Update in list"; } catch (err) { toast("Not added: " + err.message, false); } b.disabled = false; } }, state.listId ? "Update in list" : "Add to list"),
           h("button", { class: "btn", onclick: async () => { try { await download(await postJSON("/api/cost-sheet", payload(sel)), `Should cost ${sel["Fabric code"] || "fabric"}.xlsx`); } catch (err) { toast(err.message, false); } } }, "Download cost sheet"),
-          h("button", { class: "btn", onclick: printSheet }, "Print"))),
+          h("button", { class: "btn", onclick: printSheet }, "Print"),
+          // the bar chart repeats the cost lines' shares: printed only when asked, so the report keeps to two pages (GP, 8 Dec 2026)
+          h("label", { class: "pr-with-chart" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printChart; c.addEventListener("change", () => { printChart = c.checked; }); return c; })(), " with chart"))),
       h("div", { class: "facts" }, h("span", {}, [sel.Content, sel.Route, sel.Weave, `${yarnText(sel, "Warp")} × ${yarnText(sel, "Weft")}`, `${sel.EPI} × ${sel.PPI}`, `${sel["Finished width (in)"]} in wide`].filter(Boolean).join(" · "))),
       h("div", { class: "facts num" }, h("span", {}, `${rs(res.per_kg, 0)} / kg`), h("span", {}, `about ${fmt(res.gsm, 0)} g/m²`), h("span", {}, `${fmt(res.finished_g_per_m, 0)} g per running metre`),
         res.gsm_check ? h("span", { class: "gsmspec" + (res.gsm_check.warn ? " warn" : "") }, `spec sheet ${fmt(res.gsm_check.spec, 0)} g/m² (worked out ${pctSigned(res.gsm_check.gap_pct, 1)})`) : null),
@@ -514,6 +516,7 @@
     h("thead", {}, h("tr", {}, cols.map(([t, , c]) => h("th", { class: c || null }, t)))), bodies);
   const prSection = (cls, title, ...kids) => h("section", { class: "pr-sec " + cls }, h("h2", { class: "pr-h" }, title), kids);
 
+  let printChart = false;      // "with chart" beside Print
   function printReport() {
     const { res, sel, hero, similar, chosen } = printed, tot = res.total_per_m;
     const share = v => pct(tot ? v / tot : 0);
@@ -604,7 +607,7 @@
       groups.map(g => bar(g.b.name, g.amount, `background-color:var(${GROUP_COLOR[g.i % 8]})`)), bar("Should-cost", tot, "background-color:var(--total)")));
 
     const head = hero.cloneNode(true); head.classList.add("pr-hero");
-    return h("div", { class: "print-report" }, head, inputs, constants, yarn, lines, rates, paid, chart);
+    return h("div", { class: "print-report" }, head, inputs, constants, yarn, lines, rates, paid, printChart ? chart : null);
   }
 
   // the page the cost prints on, with its footer: set only while the cost prints, so no other page's print changes

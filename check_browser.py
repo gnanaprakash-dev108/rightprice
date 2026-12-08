@@ -2806,8 +2806,7 @@ def main():
                 count, _, text = pdf_text(pdf)
                 names = [x[1] for x in rep["lines"]]
                 fig = f"{seen.get('total_per_m', 0):.2f}"
-                want = ["hero", "Inputs", "Constants it uses", "Yarn weight per metre", "Cost lines (Rs per metre)", "Rates used and where each came from", "Paid for similar cloth",
-                        "Where the price comes from"]
+                want = ["hero", "Inputs", "Constants it uses", "Yarn weight per metre", "Cost lines (Rs per metre)", "Rates used and where each came from", "Paid for similar cloth"]  # the chart only with "with chart" ticked
                 check("Print / PDF: the should-cost report of Qlty-1 (Method v2) has GP's sections in GP's order, alone on paper",
                       rep["order"] == want and rep["screen"] and f"Rs {fig} / m" in text and fig == "177.16", f"{rep['order']} {rep['screen']}")
                 check("Print / PDF: A4 portrait at 12 mm; a footer on every page with the fabric, its should-cost, when it was printed and page n of N (no method version)",

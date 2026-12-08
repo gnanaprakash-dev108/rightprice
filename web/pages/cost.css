@@ -169,3 +169,6 @@
 .pg .print-report .pr-bars .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pg .print-report .pr-track { display: block; height: 3mm; }
 .pg .print-report .pr-bar { display: block; height: 100%; min-width: 0.6mm; border-radius: 0 1mm 1mm 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* "with chart" beside Print: the bar chart is printed only when ticked */
+.pr-with-chart { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); cursor: pointer; }
