@@ -3307,11 +3307,13 @@ def main():
                         page.wait_for_timeout(600)
                         apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
                     short = page.evaluate("() => { const e = rsShort(1234567); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
+                    # the unsure rupees are written as the firm figure is (lakh: "Rs 1.03 lakh" from one lakh up), never the tap-for-full
+                    # figure (rsShort); the made-up data first reached one lakh with the costing method of 8 Dec 2026
                     big = (mill_u or {}).get("bought_above_range_unsure", 0) >= 100000
                     check("Package B, third review: on a phone an unsure row's gap % and rupees are grey and its stripe muted; a fabric's page fits the iPhone SE, its tabs 44 px; "
                           "the supplier page says the unsure rupees short as it does the firm figure (Rs 12.3 lakh, the full figure a tap away)",
                           len(soft["soft"]) == 2 and all(g != soft["price"] for g in soft["gap"]) and soft["bar"] and not fits and min(tabs_b) >= 44
-                          and short == ["Rs 12.3 lakh", "Rs 12,34,567"] and (not mill_u or (apart and apart[1] == big)) and not page.errors,
+                          and short == ["Rs 12.3 lakh", "Rs 12,34,567"] and (not mill_u or (apart and ("lakh" in apart[0].split("apart: ")[1].split(" on ")[0]) == big)) and not page.errors,
                           f"card {soft} overflow {fits} tabs {tabs_b} short {short} apart {apart} ({mill_u and mill_u['bought_above_range_unsure']}) {page.errors[:3]}")
                     page.context.close()
                 # c. a price chart's counts of piled points never sit on a line's label nor on one another (measured, not guessed)
