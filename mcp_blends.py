@@ -1,5 +1,5 @@
 """The AI assistant's tools for Prices > Blend yarns (3 Dec 2026, blends.py, rules/blend_rates.py), in their own module:
-mcp_server.py registers them with one line (foundation.parts.tools(tool, ASSISTANT, "mcp_blends")), so each goes through
+mcp_server.py registers them with one line (foundation.parts.tools(tool, caller_name, "mcp_blends")), so each goes through
 the same decorator as every other tool (its mirrored address's permission first, read-only or not, the rate rule in its words)."""
 import sys
 
@@ -34,8 +34,8 @@ def tools(tool, assistant):
         large_change_confirmed is true: set it only after the person confirmed both figures. Recorded as "AI assistant"."""
         from rules import blend_rates
         out = blend_rates.set_rate({"key": yarn_key, "family": family, "count": count, "rate": rate_per_kg, "date": date, "source": source,
-                                    "based_on": based_on, "large_change_confirmed": large_change_confirmed}, who=assistant, how="assistant")
-        return {"saved": out["saved"], "rate_version": out["rate_version"], "stamp_now": out["stamp"], "recorded_as": assistant}
+                                    "based_on": based_on, "large_change_confirmed": large_change_confirmed}, who=assistant(), how="assistant")
+        return {"saved": out["saved"], "rate_version": out["rate_version"], "stamp_now": out["stamp"], "recorded_as": assistant()}
 
     @tool(mirrors="POST /api/blend-yarns/upload", writes=True)
     def upload_blend_yarn_prices(file_base64: str, file_name: str, large_change_confirmed: bool = False) -> dict:
@@ -48,7 +48,7 @@ def tools(tool, assistant):
         back marked large: tell the person the figures, and only after they confirm send the same file again with
         large_change_confirmed true (every good row is then saved at once). Recorded as "AI assistant"."""
         from rules import blend_rates
-        out = blend_rates.upload(file_name, file_bytes(file_base64, file_name), who=assistant,
+        out = blend_rates.upload(file_name, file_bytes(file_base64, file_name), who=assistant(),
                                  large_change_confirmed=large_change_confirmed, how="assistant")
         return {"taken": out["taken"], "saved": out["saved"], "held_back": out["held"], "refused": out["refused"],
-                "rate_version": out["rate_version"], "recorded_as": assistant}
+                "rate_version": out["rate_version"], "recorded_as": assistant()}

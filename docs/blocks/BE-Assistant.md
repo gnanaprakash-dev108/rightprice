@@ -4,6 +4,21 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Claude sign-in: the Calculator switch, and "mine" by address (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
+
+The tools mirroring an address held back by the Calculator's "shown to admins first" switch are refused, and left out of
+tools/list, for a person whose screens would refuse it (`calculator.feature_refusal` / `feature_shown_to`; the fixed key
+and an Admin keep them); calculator_overview hides what its screen hides. A step recorded through Claude keeps the
+person's sign-in address beside "<name> via Claude" (`by_email`, in the step's extra fields), and
+`remove_my_tracker_step` matches both, so two people of the same name cannot remove each other's steps. Checked: check_server connector, access and assistant parts.
+
+## Claude's own sign-in: per-person tools (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
+
+Every tool records its change under `caller_name()` (the fixed key: "AI assistant"; a person through Claude: "<name> via
+Claude") instead of the fixed name, and tools/list shows only the tools the caller's role may use (the others are refused
+plainly when called). The parts' `tools(tool, assistant)` now get a function. Checked: check_server assistant, access and
+connector parts.
+
 ## GP's decision "One table: Right cost's" (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP: "as per WFX toolbar and item column header with same functionality; FE Right cost list is having the same, so I want exactly as it is" (Purchase lines, the Fab library and the Supplier list on Right cost's table). `mcp_server.py`: the two new addresses for the ticked rows' export (`POST /api/lists/purchase-lines/download`, `POST /api/lists/fab-library/download`) are in NOT_MIRRORED with why: files for the screen; `purchase_lines` and `find_in_fab_library` give the same rows. No tool changed.

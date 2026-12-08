@@ -7,12 +7,12 @@ A part keeps its code in modules of its own and touches server.py, mcp_server.py
     router = Router("F2")
     @router.get("/api/negotiation/rounds", "page:rightcost")
     def rounds(): ...
-    def tools(tool, assistant):                 # optional: its AI assistant tools, each mirroring one of its routes
+    def tools(tool, assistant):                 # optional: its AI assistant tools, each mirroring one of its routes (who=assistant())
         @tool(mirrors="GET /api/negotiation/rounds")
         def negotiation_rounds() -> dict: ...
 
     server.py:      foundation.parts.include(app, "rules.negotiation_routes")
-    mcp_server.py:  foundation.parts.tools(tool, ASSISTANT, "rules.negotiation_routes")
+    mcp_server.py:  foundation.parts.tools(tool, caller_name, "rules.negotiation_routes")
     check_server.py, inside a tagged unit:  import <part>_checks; <part>_checks.run(c, check, server)
 
 Why not FastAPI's APIRouter and app.include_router: server.py's permission gate and its list of addresses
@@ -70,7 +70,10 @@ def include(app, module):
 
 
 def tools(tool, assistant, module):
-    """mcp_server.py's one line for a part: its module's `tools(tool, assistant)`, which adds its AI assistant tools."""
+    """mcp_server.py's one line for a part: its module's `tools(tool, assistant)`, which adds its AI assistant tools.
+    `assistant` is a function: assistant() is the name a change is recorded under in this request, "AI assistant" for
+    the fixed token or "<the person> via Claude" for Claude's sign-in (BE-Connect, 8 Dec 2026), so a tool passes
+    who=assistant()."""
     m = _module(module)
     m.tools(tool, assistant)
     return m

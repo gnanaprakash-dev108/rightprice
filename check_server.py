@@ -19,8 +19,8 @@ What it runs:
 3. The data layer itself (layer): tables added once, writers waiting for each other, a dropped connection made again.
 
 One part only (GitHub's checks run the parts in jobs side by side; not set, everything runs):
-    RIGHTPRICE_CHECK_PARTS=suite,move python check_server.py        the parts: suite, access, assistant, move, layer
-GitHub: suite, assistant, and access,move,layer in three jobs: together they run every check of a full run.
+    RIGHTPRICE_CHECK_PARTS=suite,move python check_server.py        the parts: suite, access, assistant, connector, move, layer
+GitHub: suite, assistant, and access,connector,move,layer in three jobs: together they run every check of a full run.
 
 Some blocks only (docs/BLOCKS.md; named blocks, step 2): every check is in a part tagged with the blocks it covers
 (CHECK_TAGS below), and RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the parts tagged with them, what
@@ -148,6 +148,8 @@ CHECK_TAGS = {
                "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk"],
+    # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py
+    "connector": ["BE-Connect", "DB-Connect", "FE-Connect-Allow", "FE-Connections", "BE-Access", "BE-Assistant", "BE-Server", "BE-Platform"],
     "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
     "layer": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform",
               "BE-Rates", "BE-Forecast", "BE-Platform"],      # with made_up_data_checks (repo clean-up, 4 Dec 2026)
@@ -210,6 +212,10 @@ if STORE:
     import masters  # noqa: E402
     import server  # noqa: E402
     from rules import common as rules_common, drafts as rules_drafts, mills as rules_mills  # noqa: E402
+    from rules import access as _access  # noqa: E402
+    # the checks' own calls of the AI assistant's tools (not through /mcp) act as the fixed token, as a laptop's stdio does;
+    # /mcp sets its caller per request (server.py McpGate). Unset, every tool is refused (checks/connector_checks.py)
+    _access.assistant_as(_access.TOKEN_CALLER)
 
 
 def _lap(label, since):
@@ -4297,6 +4303,9 @@ def front_end_calls(routes):
     for table in ("PAGE_NEEDS", "TAB_NEEDS"):
         body = re.search(table + r" = \{(.*?)\};", access_js, re.S).group(1)
         needs.update(dict(re.findall(r"""(\w+):\s*["']([\w:]+)["']""", body)))
+    # pages open to anyone let in (OPEN_PAGES: Claude connections, BE-Connect): every address they call must be too
+    opened = re.search(r"OPEN_PAGES = \[(.*?)\];", access_js, re.S)
+    needs.update({pid: "member" for pid in re.findall(r"""["'](\w+)["']""", opened.group(1) if opened else "")})
     per = {}
     for f in sorted(os.listdir(os.path.join(HERE, "web", "pages"))):
         if not f.endswith(".js") or f == "common.js":
@@ -4400,8 +4409,10 @@ def access_checks():
         check(tag + "Each page opens every address it reads (access.PAGE_USES), so unticking any one page, for any role, leaves every other page working",
               not broken and all(a in access.ROUTES for uses in access.PAGE_USES.values() for a in uses) and set(access.PAGE_USES) >= pages, "; ".join(broken[:5]))
         called = front_end_calls(access.ROUTES)
-        unnamed = [k for k in called if not (k.startswith("page:") or k.startswith("do:"))]
-        check(tag + "web/access.js names the permission of every page in web/pages/ (PAGE_NEEDS, or TAB_NEEDS for a New cost tab)", not unnamed, str(unnamed))
+        unnamed = [k for k in called if not (k.startswith("page:") or k.startswith("do:") or (k == "member" and all(
+            access.ROUTES.get(a) in (access.MEMBER, access.PUBLIC) for a in called[k])))]
+        check(tag + "web/access.js names the permission of every page in web/pages/ (PAGE_NEEDS, or TAB_NEEDS for a New cost tab; "
+                    "OPEN_PAGES for a page open to anyone let in, which calls only addresses open to anyone let in)", not unnamed, str(unnamed))
         is_read = lambda a: access.ROUTES.get(a) == access.MEMBER or all(str(n).startswith("page:") for n in access._needs(access.ROUTES.get(a)))
         differs = {perm: (sorted(set(access.PAGE_USES.get(perm, [])) - {a for a in got if is_read(a)}), sorted({a for a in got if is_read(a)} - set(access.PAGE_USES.get(perm, []))))
                    for perm, got in called.items() if perm.startswith("page:")}
@@ -5512,6 +5523,7 @@ def assistant_checks():
         pk, answers = f"Fabric list|{rows_web[0]['id']}", []
 
         def at_once():
+            _access.assistant_as(_access.TOKEN_CALLER)      # a new thread names its caller (none is ever assumed)
             got = asyncio.run(ms.mcp.call_tool("record_tracker_step", {"key": pk, "kind": "Mill's quote", "price_per_m": 185, "date": today}))
             answers.append(json.loads(got.content[0].text))
         racing = [threading.Thread(target=at_once) for _ in range(6)]
@@ -6020,12 +6032,31 @@ def dump(c):
     return out
 
 
+def connector_checks():
+    """Claude's own sign-in to RightPrice (BE-Connect): checks/connector_checks.py, on this part's own database, with
+    made-up people and a fake client-document fetcher."""
+    ok = True
+
+    def check(name, good, detail=""):
+        nonlocal ok
+        TAGS.seen(name)
+        ok &= bool(good)
+        print(f"{name}: {'OK' if good else 'MISMATCH'} {detail}")
+    TAGS.unit("connector")
+    sys.path.insert(0, os.path.join(HERE, "checks"))
+    import connector_checks as cc
+    with TestClient(server.app, raise_server_exceptions=False) as c:
+        cc.run(c, check, server)
+    print("ALL OK" if ok else "SOMETHING FAILED")
+    return 0 if ok else 1
+
+
 def child():
     """One run on one store: the checks, or one step of the proof. Answers go to RIGHTPRICE_CHECK_OUT."""
     task, out = os.environ.get("RIGHTPRICE_CHECK_TASK", "suite"), os.environ.get("RIGHTPRICE_CHECK_OUT")
-    if task in ("suite", "access", "assistant"):
+    if task in ("suite", "access", "assistant", "connector"):
         t0 = time.time()
-        run = {"suite": main, "access": access_checks, "assistant": assistant_checks}[task]
+        run = {"suite": main, "access": access_checks, "assistant": assistant_checks, "connector": connector_checks}[task]
         code = run()
         print(f"   ({task} on {STORE}: {time.time() - t0:.0f} s)")
         return code
@@ -6643,7 +6674,7 @@ def made_up_data_checks(check, url, url2):
 
 
 
-PARTS = ("suite", "access", "assistant", "move", "layer")
+PARTS = ("suite", "access", "assistant", "connector", "move", "layer")
 NEEDS_TEST_DB = ("check_server.py runs on PostgreSQL only: set RIGHTPRICE_TEST_DATABASE_URL to a test server (never the live "
                  "one), e.g. RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres (README, \"The checks\")")
 
@@ -6664,7 +6695,7 @@ def parent():
     # a part of the run, so that GitHub's checks can run the parts side by side (each in a job of its own); not set (as
     # when run by hand), everything:
     # RIGHTPRICE_CHECK_PARTS   which parts: suite (the checks), access (users and roles), assistant (the AI assistant and its
-    #                          MCP tools), move (data files copied into an empty database at a first start, proved, with
+    #                          MCP tools), connector (Claude's own sign-in), move (data files copied into an empty database at a first start, proved, with
     #                          the export and the guards), layer (the data layer on its own)
     # (RIGHTPRICE_CHECK_STORES, from when the files and SQLite were stores too: only "postgres" is taken now)
     if _chosen("RIGHTPRICE_CHECK_STORES", ("files", "sqlite", "postgres")) not in (None, ["postgres"]):
@@ -6702,6 +6733,8 @@ def _parent(pg):
         procs.append((("access", "postgres, users and roles"), _run("access", url=pg.new())))
     if "assistant" in parts:    # GP's decision of 27 Nov 2026: the AI assistant does what an Admin can, each tool set beside its web route
         procs.append((("assistant", "postgres, the AI assistant as an admin"), _run("assistant", url=pg.new())))
+    if "connector" in parts:    # Claude's own sign-in (BE-Connect, 8 Dec 2026)
+        procs.append((("connector", "postgres, Claude's own sign-in"), _run("connector", url=pg.new())))
     # 2a. meanwhile, a database filled through the app, and every answer kept (for the move)
     if "move" in parts:
         source = pg.new()

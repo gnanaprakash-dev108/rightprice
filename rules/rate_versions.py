@@ -212,6 +212,6 @@ def tools(tool, assistant):
         if confirm != "GO BACK":
             raise common.Refused(400, 'Going back changes every should-cost: confirm the version with the person, then call with '
                                       'confirm="GO BACK". Nothing was changed.')
-        return dict(restore({"version_id": version_id, "in_use_id": in_use_id}, who=assistant), recorded_as=assistant)
+        return dict(restore({"version_id": version_id, "in_use_id": in_use_id}, who=assistant()), recorded_as=assistant())
 
     return [rate_versions, go_back_to_rate_version]

@@ -121,7 +121,7 @@ On GitHub (`.github/workflows/checks.yml`), each with a throwaway PostgreSQL 16:
 - **Everything else runs everything, as before** (about 16 minutes): a DB- block, CHECKS, DEPLOY (`requirements.txt`),
   DATA, TOOLS, `docs/BLOCKS.md` itself, a file in no block, more than six blocks, the label `full-checks` on the pull
   request, every push to main, the nightly run (02:11 in India) and a run by hand. A full run is nine jobs: the server in
-  three (`suite` with the engine, the map and the scripts; `assistant`; `access,move,layer`) and the browser in six shards
+  three (`suite` with the engine, the map and the scripts; `assistant`; `access,connector,move,layer`) and the browser in six shards
   (`SHARDS` in check_browser.py, since 4 Dec 2026; the longest about 6 min of checks, so the server's `suite` is now the
   longest job).
 

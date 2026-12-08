@@ -36,6 +36,7 @@ from rules import (alerts, common, costing, costsheets, dashboard, drafts, fabri
 from rules import dated as dated_rules      # stage 5
 from rules import forecast as forecast_rules, yarn_data      # stage 6
 from rules import access
+from rules import connector                 # Claude's own sign-in to RightPrice (BE-Connect)
 from rules import items as item_rules       # each fabric's status and remarks, kept on the server
 from rules import app_settings              # the trust flag's thresholds (GP, 30 Nov 2026)
 
@@ -89,7 +90,9 @@ except Exception as _e:        # the package missing or changed must never take 
 
 class McpGate:
     """Everything under /mcp. Switched off (404) unless the app setting RIGHTPRICE_MCP_TOKEN is set; with it, every
-    request must carry "Authorization: Bearer <token>" (401 otherwise). /mcp/health tells a caller holding the token
+    request must carry "Authorization: Bearer <token>" (401 otherwise, saying where Claude signs in): the fixed token
+    (the AI assistant, the Admin role's permissions), or an access token from Claude's own sign-in (rules/connector.py),
+    which acts as the person who allowed it, with their role. /mcp/health tells a caller holding the token
     that the site is up and which code it runs. Nothing else on the site is touched by this."""
 
     def __init__(self, inner):
@@ -109,8 +112,15 @@ class McpGate:
         if mcp_server is None or mcp_server.token() is None:
             return await answer(404, {"detail": "The MCP endpoint is switched off on this server."})
         auth = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin1")
+        caller = None           # the fixed token: the AI assistant (access.TOKEN_CALLER)
         if not mcp_server.allowed(auth):
-            return await answer(401, {"detail": "A token is needed: send the header Authorization: Bearer <token>."}, [(b"www-authenticate", b"Bearer")])
+            # or Claude's own sign-in (BE-Connect): an access token that acts as the person who allowed it, read afresh
+            base = connector.base_url(str(Request(scope).base_url))
+            got = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
+            caller = await asyncio.to_thread(connector.caller_for, got, base) if got else None
+            if caller is None:
+                return await answer(401, {"detail": "A token is needed: send the header Authorization: Bearer <token>."},
+                                    [(b"www-authenticate", connector.challenge_header(base, presented=bool(got)).encode())])
         if path != "/mcp/health" and scope.get("method") != "POST":
             # one JSON answer per POST and no sessions: there is no stream to open and nothing to delete
             return await answer(405, {"detail": "The MCP endpoint takes POST requests only."}, [(b"allow", b"POST")])
@@ -139,7 +149,11 @@ class McpGate:
             if state["replaced"]:
                 return
             await send(message)
-        return await _mcp_app(dict(scope, path="/mcp", raw_path=b"/mcp"), receive, send_worded)
+        mark = access.assistant_as(caller or access.TOKEN_CALLER)      # the tools act for this caller in this request
+        try:
+            return await _mcp_app(dict(scope, path="/mcp", raw_path=b"/mcp"), receive, send_worded)
+        finally:
+            access.assistant_reset(mark)
 
 
 def _code_version():
@@ -407,11 +421,31 @@ app.add_middleware(BuildHeader)     # outside even NeedsDatabase: every answer o
 # layers above), and its addresses (the change record, the error log, feature switches, /api/health/deep)
 import foundation  # noqa: E402
 foundation.install(app)
+
+
+# the addresses App Service's sign-in lets through without the Microsoft screen (docs/AZURE_DEPLOY.md, excludedPaths;
+# it matches an address that only begins with one): there no sign-in header comes from Azure, so any that arrives was
+# sent by the caller, and it is dropped before anything reads it. Every other address is left exactly as it was.
+SIGN_IN_SKIPPED = ("/mcp", "/.well-known/oauth-", "/oauth/token", "/oauth/revoke")
+
+
+class NoSignInHeadersWhereSkipped:
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope.get("path", "").startswith(SIGN_IN_SKIPPED):
+            scope = dict(scope, headers=[(k, v) for k, v in scope.get("headers") or [] if not k.lower().startswith(b"x-ms-client-principal")])
+        return await self.inner(scope, receive, send)
+
+
+app.add_middleware(NoSignInHeadersWhereSkipped)     # the outermost of all: added last
 import foundation.parts; foundation.parts.include(app, "rules.home_money")  # noqa: E402,E702  part Home money: Home's money tiles and Negotiate first
 import foundation.parts; foundation.parts.include(app, "rules.negotiate_routes")  # noqa: E402,E702  part F2.5: walk-away, meeting sheet, quote history, club orders
 import foundation.parts; foundation.parts.include(app, "rules.fabric_detail")  # noqa: E402,E702  part P2: cost lines, quotes side by side, cost groups
 import foundation.parts; foundation.parts.include(app, "rules.rate_versions")  # noqa: E402,E702  part P2: the rates' versions, go back to one
 import foundation.parts; foundation.parts.include(app, "rules.table_tool")  # noqa: E402,E702  part F3: the big lists' downloads as shown
+import foundation.parts; foundation.parts.include(app, "rules.connector_routes")  # noqa: E402,E702  BE-Connect: Claude's own sign-in, the Claude connections page
 
 
 @app.exception_handler(store.StoreUnavailable)

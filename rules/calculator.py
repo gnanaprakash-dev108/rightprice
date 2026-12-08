@@ -171,10 +171,39 @@ def feature_for(headers):
     return {"state": state, "shown": bool(shown), "words": FEATURE_STATES[state]}
 
 
+# the addresses the switch holds back: each calls feature_or_403 (rules/calculator_routes.py, rules/negotiate_routes.py; the
+# connector checks hold this list to them). The AI assistant's tools mirroring one are held to the switch too
+# (mcp_server.tool); the Calculator's overview tool hides what its screen hides (feature_shown_to).
+FEATURE_ROUTES = frozenset({
+    "GET /api/calculator/uploads/{upload_id}/file", "POST /api/calculator/download", "POST /api/calculator/whatif",
+    "GET /api/calculator/indexes", "POST /api/calculator/indexes", "POST /api/calculator/indexes/reading",
+    "POST /api/calculator/indexes/reading/remove", "GET /api/calculator/breakup", "POST /api/calculator/breakup",
+    "GET /api/calculator/conversion", "GET /api/desk", "GET /api/desk/log", "POST /api/desk/change", "POST /api/desk/draft",
+    "GET /api/plan", "GET /api/plan/download", "GET /api/walkaway", "GET /api/meeting/mills", "GET /api/meeting",
+    "GET /api/meeting/download", "POST /api/meeting/agreed", "GET /api/quotes/history", "GET /api/quotes/requote", "GET /api/club"})
+FEATURE_WORDS = ("The Negotiation desk, Mills, What-if, Uploads and Plan purchases are shown to admins first: an admin can show "
+                 "them to everyone (Right cost > Uploads > Settings).")
+
+
+def feature_shown_to(caller):
+    """The switch for the AI assistant's caller (BE-Connect): the fixed token (the Admin role's permissions) and an Admin
+    through Claude see the new parts; anyone else only once an admin shows them to everyone, as on the screens."""
+    if caller.get("kind") == "token":
+        return True
+    from rules import access
+    return caller.get("role") == access.ADMIN or settings()["calc_feature"] == "everyone"
+
+
+def feature_refusal(route, caller):
+    """None if this caller may use a tool mirroring `route` (an address under the switch or not); else the words."""
+    if route not in FEATURE_ROUTES or feature_shown_to(caller):
+        return None
+    return FEATURE_WORDS + " Nothing was done."
+
+
 def feature_or_403(headers):
     if not feature_for(headers)["shown"]:
-        raise common.Refused(403, "The Negotiation desk, Mills, What-if, Uploads and Plan purchases are shown to admins first: "
-                                  "an admin can show them to everyone (Right cost > Uploads > Settings).")
+        raise common.Refused(403, FEATURE_WORDS)
 
 
 def settings_view():

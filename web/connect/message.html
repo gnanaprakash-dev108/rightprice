@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- FE-Connect-Allow: plain words when Claude cannot be allowed (a bad sign-in link, a page run out, a person without a
+     role). Filled by rules/connector.py (every value escaped there); style: web/connect/consent.css. -->
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>{{title}} · RightPrice</title>
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/connect/consent.css">
+</head>
+<body>
+  <main class="cc-card" aria-labelledby="cc-title">
+    <div class="cc-brand"><img src="/icons/icon-192.png" alt="" width="36" height="36"><span>RightPrice</span></div>
+    <h1 id="cc-title">{{title}}</h1>
+    <p class="cc-lead">{{words}}</p>
+    <p class="cc-small">You can close this window and go back to Claude.</p>
+  </main>
+</body>
+</html>

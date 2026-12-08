@@ -598,7 +598,7 @@ def self_check_problems():
             continue
         jobs = ",".join(j["parts"] for j in p["server"]).split(",")
         for tf, part in sorted(parts):
-            ran = part in p["parts"].get(tf, ()) and (tf != "check_server.py" or part not in ("access", "assistant", "move", "layer") or part in jobs)
+            ran = part in p["parts"].get(tf, ()) and (tf != "check_server.py" or part not in ("access", "assistant", "connector", "move", "layer") or part in jobs)
             if not ran:
                 out.append(f"self-check: a change to {f} alone plans {p['blocks']}, which does not run {tf}'s part {part} that uses it")
     if not lock_problems({"requirements.txt": _read("requirements.txt") + "made-up-package>=1\n"}):
@@ -653,7 +653,7 @@ def plan(files, event="pull_request", labels=(), mapped=None, src=None, base_src
             why = f"it touches {', '.join(wide)}"
         elif len([n for n in names if n != "DOCS"]) > MOST_BLOCKS:
             why = f"it touches {len(names)} blocks (more than {MOST_BLOCKS})"
-    full_server = [{"parts": "suite", "engine": True}, {"parts": "assistant"}, {"parts": "access,move,layer"}]
+    full_server = [{"parts": "suite", "engine": True}, {"parts": "assistant"}, {"parts": "access,connector,move,layer"}]
     if why:         # every browser section, in check_browser.py's fixed shards (six since 4 Dec 2026)
         n = len(tables("check_browser.py", src)["SHARDS"]) or 3
         return {"mode": "full", "why": why, "blocks": "", "changed": names, "server": full_server,
@@ -662,7 +662,7 @@ def plan(files, event="pull_request", labels=(), mapped=None, src=None, base_src
     s, b = tables("check_server.py", src), tables("check_browser.py", src)
     srv = run_parts(s["CHECK_TAGS"], s["CHECK_NEEDS"], chosen)
     brw = run_parts(b["CHECK_TAGS"], b["CHECK_NEEDS"], chosen)
-    parts = [p for p in ("access", "assistant") if p in srv]          # the suite runs always: the smoke test is in it
+    parts = [p for p in ("access", "assistant", "connector") if p in srv]          # the suite runs always: the smoke test is in it
     server = [{"parts": "suite", "engine": True}] + ([{"parts": ",".join(parts)}] if parts else [])
     secs = [x for x in b["SECTIONS"] if x in brw]
     weight = sum(b["SECTIONS"][x] for x in secs)

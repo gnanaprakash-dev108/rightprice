@@ -1,11 +1,11 @@
 """Part F2's assistant tools: the Calculator (Right cost's uploads), the Negotiation desk and Plan purchases. Kept in a module
 of their own (the merge-safety rule of 3 Dec 2026): mcp_server.py registers them with one line, register(its module), so
-they use its tool() (the AI assistant's fixed role must hold each address's permission), its file reading and its words."""
+they use its tool() (the caller's role must hold each address's permission), its file reading and its words."""
 
 
 def register(ms):
     """Define the tools on mcp_server's MCP (ms: the mcp_server module), and its NOT_MIRRORED entries for F2's addresses."""
-    tool, ASSISTANT = ms.tool, ms.ASSISTANT
+    tool, who = ms.tool, ms.caller_name        # who(): "AI assistant", or "<the person> via Claude" (BE-Connect)
     ms.NOT_MIRRORED.update({
         "POST /api/calculator/check": "Check the file keeps nothing: it is the screen's step before keeping a sheet; calculator_upload checks the "
                                       "same and names the rows left out",
@@ -24,11 +24,17 @@ def register(ms):
         above the range; the Rs above the top of the range and the Rs above should-cost + freight on them, the tool sure and unsure
         apart, never added; the average gap; `words` says each), each mill's figures on the same rule, the keys of the rows to negotiate first (the biggest gap in rupees times metres first), the
         price basis in use (Ex-mill + freight, or C2FO + freight), each mill's rate card worked back from its sheets, and the
-        column-mapping templates kept. Changes nothing."""
-        v = _calc()[0].view()
+        column-mapping templates kept. Changes nothing. While the Calculator's new parts are shown to admins first, someone
+        else's Claude gets what their screen shows: the tiles, the rows to negotiate first and the basis, without the uploads,
+        mills, rate cards and templates (`hidden` says so)."""
+        from rules import access
+        calculator = _calc()[0]
+        v = calculator.view()
+        if not calculator.feature_shown_to(access.assistant_caller()):
+            v = dict(v, mills=[], uploads=[], rate_cards=[], mappings=[], hidden=calculator.FEATURE_WORDS)
         return {"uploads": v["uploads"], "kpis": v["kpis"], "mills": v["mills"][:30], "negotiate_first": v["negotiate_first"][:30],
                 "basis": v["basis"], "rate_cards": v["rate_cards"][:30], "templates": [{k: m[k] for k in ("mill", "name", "whose", "mapping", "saved_by", "saved_at")}
-                                                                                     for m in v["mappings"]]}
+                                                                                     for m in v["mappings"]], **({"hidden": v["hidden"]} if "hidden" in v else {})}
 
     @tool(mirrors="POST /api/calculator/upload", writes=True)
     def calculator_upload(file_base64: str, file_name: str, mill: str = "", plant: str = "", freight_included: bool = True,
@@ -48,9 +54,9 @@ def register(ms):
         data = ms._file_bytes(file_base64, file_name)
         terms = {"mill": mill, "plant": plant, "freight_included": freight_included, "gst_included": gst_included, "gst_pct": gst_pct,
                  "mapping": mapping, "template": template, "per_kg": per_kg}
-        out = _calc()[0].accept(file_name, data, terms, who=ASSISTANT)
+        out = _calc()[0].accept(file_name, data, terms, who=who())
         return dict({k: out.get(k) for k in ("kind", "added", "already", "left_out", "not_costed", "upload_id", "rate_card", "template")},
-                    recorded_as=ASSISTANT)
+                    recorded_as=who())
 
     @tool(mirrors="POST /api/calculator/clear", writes=True)
     def calculator_clear(upload_id: int = 0, all_uploads: bool = False, confirm: str = "", dry_run: bool = False) -> dict:
@@ -60,10 +66,10 @@ def register(ms):
         to download) and cannot be undone from here; the person must confirm, then call with confirm="CLEAR". Recorded as "AI assistant"."""
         from rules.common import Refused
         if dry_run:
-            return _calc()[0].clear({"all": True, "dry_run": True} if all_uploads else {"upload_id": upload_id, "dry_run": True}, who=ASSISTANT)
+            return _calc()[0].clear({"all": True, "dry_run": True} if all_uploads else {"upload_id": upload_id, "dry_run": True}, who=who())
         if confirm != "CLEAR":
             raise Refused(400, 'Clearing removes the rows for good: confirm with the person, then call with confirm="CLEAR". Nothing was cleared.')
-        return dict(_calc()[0].clear({"all": True} if all_uploads else {"upload_id": upload_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+        return dict(_calc()[0].clear({"all": True} if all_uploads else {"upload_id": upload_id}, who=who()), recorded_as=who())
 
     @tool(mirrors="GET /api/calculator/settings")
     def calculator_settings() -> dict:
@@ -83,7 +89,7 @@ def register(ms):
         sees the new pages; the person must confirm. Recorded as "AI assistant"."""
         vals = {k: v for k, v in (("calc_price_basis", price_basis or None), ("calc_c2fo_pct", c2fo_pct), ("calc_feature", shown_to or None), ("calc_index_band", index_band or None),
                                                  ("calc_requote_days", requote_days), ("calc_requote_band_pct", requote_band_pct)) if v is not None}
-        return dict(_calc()[0].settings_change({"values": vals}, who=ASSISTANT), recorded_as=ASSISTANT)
+        return dict(_calc()[0].settings_change({"values": vals}, who=who()), recorded_as=who())
 
     @tool(mirrors="GET /api/desk")
     def negotiation_desk() -> dict:
@@ -100,14 +106,14 @@ def register(ms):
         gave it (refused when someone changed the row since: read it again and tell the person). THIS CHANGES A ROW EVERYONE
         SEES; the person must confirm. Recorded as "AI assistant"."""
         p = {"id": id, "step": step or None, "status": status or None, "remarks": remarks, "stamp": stamp or None}
-        return dict(_calc()[1].change(p, who=ASSISTANT), recorded_as=ASSISTANT)
+        return dict(_calc()[1].change(p, who=who()), recorded_as=who())
 
     @tool(mirrors="POST /api/desk/agree", writes=True)
     def desk_agree(id: int, price: float | None = None, undo: bool = False) -> dict:
         """Mark a Negotiation desk row Agreed (an admin's action) at the agreed price (Rs a metre, delivered ex-GST; none: the
         quote now): its fabric codes move to Plan purchases (one row per code and mill). undo: open it again. THIS CHANGES WHAT
         EVERYONE PLANS TO BUY; the person must confirm the row and price. Recorded as "AI assistant"."""
-        return dict(_calc()[1].agree({"id": id, "price": price, "undo": undo}, who=ASSISTANT), recorded_as=ASSISTANT)
+        return dict(_calc()[1].agree({"id": id, "price": price, "undo": undo}, who=who()), recorded_as=who())
 
     @tool(mirrors="GET /api/plan")
     def plan_purchases() -> dict:
@@ -134,7 +140,7 @@ def register(ms):
         count or a basket, blank for each fabric's own yarns); source and unit as published. THIS ADDS AN INDEX EVERYONE SEES; the
         person must confirm. Add one only when the person has explicitly asked for it; say the old figure and the new one (none
         before: the index's name, kind and source) first. Recorded as "AI assistant"."""
-        return dict(_wi().index_add({"name": name, "kind": kind, "source": source, "unit": unit, "basket": basket or []}, who=ASSISTANT), recorded_as=ASSISTANT)
+        return dict(_wi().index_add({"name": name, "kind": kind, "source": source, "unit": unit, "basket": basket or []}, who=who()), recorded_as=who())
 
     @tool(mirrors="POST /api/calculator/indexes/reading", writes=True)
     def add_index_reading(index_id: int, on_date: str, value: float, source_note: str = "") -> dict:
@@ -143,8 +149,8 @@ def register(ms):
         READING EVERYONE'S CLAUSES USE; the person must confirm the figure and its source. Add one only when the person has
         explicitly asked for it; say the old figure and the new one (the index's latest reading and this one) first. Recorded as
         "AI assistant"."""
-        return dict(_wi().reading_add({"index_id": index_id, "on_date": on_date, "value": value, "source_note": source_note}, who=ASSISTANT),
-                    recorded_as=ASSISTANT)
+        return dict(_wi().reading_add({"index_id": index_id, "on_date": on_date, "value": value, "source_note": source_note}, who=who()),
+                    recorded_as=who())
 
     @tool(mirrors="POST /api/calculator/indexes/reading/remove", writes=True)
     def remove_index_reading(reading_id: int) -> dict:
@@ -152,7 +158,7 @@ def register(ms):
         removed, with who and when, and the change record keeps what it was. THIS CHANGES EVERYONE'S INDEX CLAUSES; the person
         must confirm which reading (its date and value) first. Remove one only when the person has explicitly asked for it; say
         the old figure and the new one (the reading and the index's reading before it) first. Recorded as "AI assistant"."""
-        return dict(_wi().reading_remove({"id": reading_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+        return dict(_wi().reading_remove({"id": reading_id}, who=who()), recorded_as=who())
 
     @tool(mirrors="GET /api/calculator/breakup")
     def mill_breakup(key: str) -> dict:
@@ -166,7 +172,7 @@ def register(ms):
         """Save the mill's own cost break-up of a fabric's latest quote: lines {cost line name, as mill_breakup names them: Rs a
         metre}, only the lines the mill gave. THIS ADDS A BREAK-UP EVERYONE SEES on the fabric's page; the person must confirm
         the figures. Recorded as "AI assistant"."""
-        return dict(_wi().breakup_save({"key": key, "lines": lines}, who=ASSISTANT), recorded_as=ASSISTANT)
+        return dict(_wi().breakup_save({"key": key, "lines": lines}, who=who()), recorded_as=who())
 
     @tool(mirrors="GET /api/calculator/conversion")
     def conversion_by_construction() -> dict:

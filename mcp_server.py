@@ -17,7 +17,8 @@ removing its rows, mill cost sheets and their drafts, quote alerts seen, tracker
 roles. Two things stay with a person (GP, 28 Nov 2026): switching off an admin or taking Admin away (rules/access.py
 change_person), and bringing in prices from a price service, which takes the service's key, and a key is never given in a
 chat (NOT_MIRRORED below; the screen keeps it).
-Every change is recorded as "AI assistant" where the screens record
+Every change is recorded as "AI assistant" (or, through Claude's own sign-in, BE-Connect, as "<the person> via Claude",
+with only that person's role: rules/access.py assistant_caller) where the screens record
 the signed-in person (rate versions, list rows added or removed, cost sheet rows, alerts seen, tracker steps, the users'
 change record). Every tool that changes shared data is marked as writing and destructive, so a client asks the person
 before it runs, and its description says what it changes and that the person must confirm. A tool that changes a rate
@@ -25,7 +26,7 @@ says the rule that holds for it: only when the person explicitly asks for that c
 
 Adding a tool for a new address (a later stage's upload, merge or dated rate), in four steps:
 1. The address is in rules/access.py ROUTES with its permission (check_server.py fails until it is).
-2. Here, a function that calls the rule function the web route calls, with the same payload, passing who=ASSISTANT
+2. Here, a function that calls the rule function the web route calls, with the same payload, passing who=caller_name()
    where the route passes the signed-in person (`_who(request)`). Decorate it @tool(mirrors="POST /api/<address>")
    and add writes=True if it changes anything. A file the person gives comes as base64 with its name: _file_bytes().
    A refusal (rules.common.Refused) comes back to the assistant as {"error": <its words>} by itself.
@@ -80,12 +81,14 @@ mcp = MCPServer(
         "A fabric that repeats another order (repeats_order_of) is the same order: do not count it twice. "
         "Never net savings against overcharges. Rates marked Placeholder have no data behind them: say so when a figure rests "
         "on them. Use find_fabrics to get a fabric's key before fabric_brief, tracker_steps or record_tracker_step. "
-        "THIS CONNECTION HOLDS AN ADMIN'S PERMISSIONS: it can change rates, the fabric list, mill cost sheets, alerts, the tracker "
-        "and who may use RightPrice, for everyone. Every tool that changes something is marked as such; before calling one, tell the "
+        "WITH RIGHTPRICE'S FIXED KEY THIS CONNECTION HOLDS AN ADMIN'S PERMISSIONS: it can change rates, the fabric list, mill cost sheets, "
+        "alerts, the tracker and who may use RightPrice, for everyone; signed in through Claude's connector it holds the signed-in "
+        "person's role, and lists only the tools that role may use. Every tool that changes something is marked as such; before calling one, tell the "
         "person exactly what will change and get their yes. NEVER CHANGE A RATE (edit_rate_table, add_cotton_price, intake_add_rows, "
         "apply_cost_sheet_drafts, and the dated yarn rates: add_dated_rate, remove_dated_rate, load_market_dated_rates, "
         "intake_add_dated_rates) unless the person has explicitly asked for that change, and state the old and the new figure first; "
-        "never change a rate to make a costing match a price. Every change is recorded as \"AI assistant\". "
+        "never change a rate to make a costing match a price. Every change is recorded as \"AI assistant\" (the fixed key) or as "
+        "\"<the person> via Claude\" (Claude's sign-in). "
         "Never ask for or take a key or password in this chat (not in a web address either): prices from a price service, which "
         "needs its key, are brought in by the person on the screen (Prices > Bring in prices)."))
 
@@ -123,9 +126,25 @@ NOT_MIRRORED = {
 }
 
 
+def caller_name():
+    """The name every change these tools make is recorded under: "AI assistant" for the fixed token (and a laptop's
+    stdio), "<name> via Claude" for a person who allowed Claude (rules/access.py assistant_caller, set per request by
+    server.py's McpGate)."""
+    from rules import access
+    return access.assistant_caller()["name"]
+
+
+def caller_email():
+    """The sign-in address of the person Claude acts for, or "" for the fixed token (and a laptop's stdio). Which steps
+    are "mine" is told by the name and this address together: two people may share a display name."""
+    from rules import access
+    who = access.assistant_caller()
+    return who["email"] if who["kind"] == "person" else ""
+
+
 def _recorded():
-    """What the answer says about who made the change: the database records it as "AI assistant"."""
-    return ASSISTANT
+    """What the answer says about who made the change: the name the database records it under (caller_name)."""
+    return caller_name()
 
 
 def _plain(o):
@@ -156,12 +175,21 @@ def _guarded(f, *args, **kwargs):
         return {"error": str(e)}
 
 
+def _as_caller(caller, f, *args, **kwargs):
+    from rules import access
+    mark = access.assistant_as(caller)
+    try:
+        return _guarded(f, *args, **kwargs)
+    finally:
+        access.assistant_reset(mark)
+
+
 def tool(*, mirrors, writes=False, destructive=None, outside=False):
     """Register a tool. The app's functions are ordinary blocking ones (the first Right cost answer after a restart takes
     about 20 seconds), so each runs in a worker thread and the web app stays responsive meanwhile. `mirrors` names the
-    address of the screens the tool does the work of ("POST /api/negotiations/event"): before it runs, the AI assistant's
-    fixed role must hold that address's permission (rules/access.py assistant_refusal), so a tool cannot do more than its
-    address allows. A tool that `writes` is marked so (not read-only, and destructive unless said otherwise), so a client
+    address of the screens the tool does the work of ("POST /api/negotiations/event"): before it runs, the caller (the AI
+    assistant's fixed role, or the person who allowed Claude) must hold that address's permission (rules/access.py
+    assistant_refusal), so a tool cannot do more than its address allows. A tool that `writes` is marked so (not read-only, and destructive unless said otherwise), so a client
     asks the person before it runs; `outside` marks a tool that reaches beyond RightPrice (a web page, Claude's API)."""
     def register(f):
         MIRRORS[f.__name__] = mirrors
@@ -170,13 +198,50 @@ def tool(*, mirrors, writes=False, destructive=None, outside=False):
         @functools.wraps(f)
         async def run(*args, **kwargs):
             from rules import access
-            refused = access.assistant_refusal(mirrors)
+            refused = await anyio.to_thread.run_sync(_refusal, mirrors, access.assistant_caller())
             if refused:
                 return {"error": refused}
-            return await anyio.to_thread.run_sync(functools.partial(_guarded, f, *args, **kwargs))
+            # the worker thread acts for the same caller, said outright (not left to contextvars reaching the thread)
+            return await anyio.to_thread.run_sync(functools.partial(_as_caller, access.assistant_caller(), f, *args, **kwargs))
         return mcp.tool(annotations=ToolAnnotations(read_only_hint=not writes, destructive_hint=writes if destructive is None else destructive,
                                                     open_world_hint=outside))(run)
     return register
+
+
+_every_tool = mcp.list_tools
+
+
+def _refusal(route, caller):
+    """Why this caller may not use a tool mirroring `route`, or None: the address's permission (rules/access.py), then the
+    Calculator's feature switch (rules/calculator.py feature_refusal), each as the screens decide it."""
+    from rules import access, calculator
+    mark = access.assistant_as(caller)
+    try:
+        return access.assistant_refusal(route) or calculator.feature_refusal(route, caller)
+    finally:
+        access.assistant_reset(mark)
+
+
+async def _tools_for_caller():
+    """tools/list: only the tools the caller may use (BE-Connect: a person through Claude sees their role's tools, with the
+    Calculator's switch as their screens have it; the fixed token, every tool). A tool not listed is refused all the same if
+    called (tool() above)."""
+    from rules import access, calculator
+    caller = access.assistant_caller()
+    tools = await _every_tool()
+
+    def allowed():
+        shown = calculator.feature_shown_to(caller)         # the switch read once for the whole list
+        mark = access.assistant_as(caller)
+        try:
+            return [t for t in tools if access.assistant_refusal(MIRRORS.get(t.name, "")) is None
+                    and (shown or MIRRORS.get(t.name, "") not in calculator.FEATURE_ROUTES)]
+        finally:
+            access.assistant_reset(mark)
+    return await anyio.to_thread.run_sync(allowed)       # the switch is a setting in the database: not on the server's own loop
+
+
+mcp.list_tools = _tools_for_caller          # MCPServer answers tools/list with self.list_tools()
 
 
 def token():
@@ -540,7 +605,8 @@ def record_tracker_step(key: str, kind: str, price_per_m: float, date: str = "",
         rec = s.tracker.negotiation_event({"key": key, "kind": kind, "price": p, "date": date or None, "seen": len(rec0.get("events", [])),
                                    "note": (str(note or "").strip()[:440] + " (recorded through the AI assistant)").strip(), "code": r["code"],
                                    "supplier": r.get("supplier"), "description": r.get("description"), "source": r["source"],
-                                   "metres": r.get("metres"), "should": r.get("should"), "row_price": r.get("price")}, who=ASSISTANT)
+                                   "metres": r.get("metres"), "should": r.get("should"), "row_price": r.get("price")}, who=caller_name(),
+                                   by_email=caller_email())
     except Exception as e:
         return _fail(e)
     new = [w for w in rec["summary"]["warnings"] if not before or w not in before["warnings"]]
@@ -556,7 +622,8 @@ def remove_my_tracker_step(key: str, kind: str, price_per_m: float, date: str = 
     recorded is removed with remove_tracker_step, as an admin can on the fabric's Negotiation tab."""
     s = _s()
     rec = s.tracker._negos().get(key) or {}
-    mine = [e for e in rec.get("events", []) if e.get("by") == ASSISTANT and e["kind"] == kind and abs(e["price"] - float(price_per_m)) < 0.005 and (not date or e["date"] == date)]
+    me, my_email = caller_name(), caller_email()
+    mine = [e for e in rec.get("events", []) if e.get("by") == me and (e.get("by_email") or "") == my_email and e["kind"] == kind and abs(e["price"] - float(price_per_m)) < 0.005 and (not date or e["date"] == date)]
     if not mine:
         return {"error": "No step with that kind and price recorded by the assistant on this fabric. Steps a person recorded are removed on the fabric's Negotiation tab."}
     ordered = s.tracker._nego_order(rec.get("events", []))
@@ -565,7 +632,7 @@ def remove_my_tracker_step(key: str, kind: str, price_per_m: float, date: str = 
         return {"error": "That is the mill's first quote, and the later steps are measured from it. Remove the later steps first (those the assistant recorded), "
                          "or have the person correct it on the fabric's Negotiation tab. Nothing was removed."}
     try:
-        s.tracker.negotiation_remove({"key": key, "id": mine[-1]["id"]}, who=ASSISTANT)
+        s.tracker.negotiation_remove({"key": key, "id": mine[-1]["id"]}, who=caller_name())
     except Exception as e:
         return _fail(e)
     rec = s.tracker._negos().get(key) or {}
@@ -909,7 +976,7 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
     from rules.common import Refused
     m = s.common.get_masters()
     if sheet not in s.rates.EDITABLE or sheet not in m:
-        s.rates.save_table(sheet, {"columns": [], "rows": []}, who=ASSISTANT)        # the screen's own refusal, in its words
+        s.rates.save_table(sheet, {"columns": [], "rows": []}, who=caller_name())        # the screen's own refusal, in its words
     if (changes is None) == (rows is None):
         raise Refused(400, "Give either `changes` (the cells to change) or `rows` (the whole table), not both and not neither. Nothing was saved.")
     before = s.common.records(m[sheet])
@@ -966,7 +1033,7 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
     if large and not large_change_confirmed:
         raise Refused(409, "These figures move to more than twice, or under half, what they are now: " + "; ".join(large) + ". Tell the "
                            "person the old and the new figure; only if they confirm it, call again with large_change_confirmed true. Nothing was saved.")
-    out = s.rates.save_table(sheet, {"columns": cols, "rows": new_rows}, who=ASSISTANT)
+    out = s.rates.save_table(sheet, {"columns": cols, "rows": new_rows}, who=caller_name())
     return dict(out, sheet=sheet, changed=_table_changes(sheet, before, s.common.records(s.common.get_masters()[sheet])), recorded_as=_recorded(),
                 kept="The rate master as it was before this save is kept: put it back by saving the old figures again.")
 
@@ -994,7 +1061,7 @@ def add_cotton_price(date: str, price_per_candy: float, source: str = "", large_
         from rules.common import Refused
         raise Refused(409, f"Rs {y:,.0f} a candy is more than twice, or under half, the newest price held (Rs {x:,.0f} on {was['Date']}). Tell the "
                            "person both figures; only if they confirm this one, call again with large_change_confirmed true. Nothing was added.")
-    out = s.rates.add_cotton({"date": date, "price": price_per_candy, "source": source}, who=ASSISTANT)
+    out = s.rates.add_cotton({"date": date, "price": price_per_candy, "source": source}, who=caller_name())
     now = s.common.get_masters()["Cotton_Prices"]
     return dict(out, added=_rows_as_dicts(s.common.records(now.tail(1)), len(now))[0], latest_before=was, recorded_as=_recorded())
 
@@ -1055,7 +1122,7 @@ def intake_add_rows(rows: list, source: str = "") -> dict:
     s = _s()
     cols = s.rates.pi.STAGE_COLS
     shaped = [[r.get(c) for c in cols] if isinstance(r, dict) else r for r in rows or []]
-    return dict(s.rates.intake_add({"rows": shaped, "source": source}, who=ASSISTANT), recorded_as=_recorded())
+    return dict(s.rates.intake_add({"rows": shaped, "source": source}, who=caller_name()), recorded_as=_recorded())
 
 
 # ------------------------------------------------------------------ dated yarn rates (stage 5; a database only)
@@ -1095,7 +1162,7 @@ def add_dated_rate(yarn_key: str, month: str, rests_on: str, rate: float | None 
     rate with GST never takes the place of one without GST. THIS CHANGES THE YARN RATES PURCHASE ORDERS OF THAT MONTH ARE
     COSTED ON, FOR EVERYONE; the person must confirm first. [RATE RULE] Recorded as entered by "AI assistant"."""
     payload = {"yarn_key": yarn_key, "month": month, "rests_on": rests_on, "rate": rate, "low": low, "high": high, "gst": gst, "note": note}
-    return dict(_dated().add(payload, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_dated().add(payload, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/dated-rates/remove", writes=True)
@@ -1104,7 +1171,7 @@ def remove_dated_rate(rate_id: int) -> dict:
     then use today's rate for that yarn, unless another rate is entered. THIS CHANGES HOW THOSE ORDERS ARE COSTED, FOR
     EVERYONE; the person must confirm the yarn, the month and the rate first. [RATE RULE] The rate is kept, marked removed
     by "AI assistant", and loading the market history does not bring it back."""
-    return dict(_dated().remove({"id": rate_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_dated().remove({"id": rate_id}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/dated-rates/market", writes=True)
@@ -1114,7 +1181,7 @@ def load_market_dated_rates() -> dict:
     stays, a rate a person removed is not brought back, and a load that changes nothing writes nothing. THIS CHANGES THE
     YARN RATES PURCHASE ORDERS ARE COSTED ON, FOR EVERYONE; the person must confirm first. [RATE RULE] Recorded as entered
     by "AI assistant"."""
-    return dict(_dated().market_load(who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_dated().market_load(who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/intake/add-dated", writes=True)
@@ -1132,7 +1199,7 @@ def intake_add_dated_rates(rows: list, read_token: str = "", source: str = "", m
     those without GST before those with). Recorded as entered by "AI assistant"."""
     payload = {"rows": rows or [], "read_token": read_token, "source": source, "month": month or None, "month_undated": month_undated or None,
                "preview": bool(preview)}
-    return dict(_dated().intake_add(payload, who=ASSISTANT), recorded_as=None if preview else ASSISTANT)
+    return dict(_dated().intake_add(payload, who=caller_name()), recorded_as=None if preview else caller_name())
 
 
 @tool(mirrors="POST /api/list/upload", writes=True)
@@ -1142,7 +1209,7 @@ def upload_to_fabric_list(file_base64: str, file_name: str) -> dict:
     person must confirm the file and the mill first. A row already on the list is not added twice. Each row is costed on
     today's rates; the answer gives the rows added, those already there, those that could not be costed (they are kept,
     with the reason), and the quote alerts raised at once. Recorded as "AI assistant" on the database."""
-    out = _s().fabric_list.list_upload(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT)
+    out = _s().fabric_list.list_upload(file_name, _file_bytes(file_base64, file_name), who=caller_name())
     return {"added": out["added"], "already_on_the_list": out["already"], "read_as": out["kind"], "not_costed": out["not_costed"],
             "alerts": [{"key": f"Fabric list|{a['id']}", "code": a["code"], "flags": [f["text"] for f in a["flags"]]} for a in out["alerts"]],
             "recorded_as": _recorded(), "next": "find_fabrics (source 'Fabric list') or fabric_list gives the rows and their keys."}
@@ -1191,7 +1258,7 @@ def add_fabric_to_list(choices: dict, replaces_key: str = "") -> dict:
     had = bool(old) and "Id" in log.columns and old in set(log["Id"].astype(str))
     if old:
         sel["_id"] = old
-    out = s.fabric_list.list_add(sel, who=ASSISTANT)
+    out = s.fabric_list.list_add(sel, who=caller_name())
     return {"added": True, "key": f"Fabric list|{out['id']}", "replaced": f"Fabric list|{old}" if had else None,
             "note": None if had or not old else "No row with that key was on the list, so this was added as a new row.", "recorded_as": _recorded()}
 
@@ -1205,7 +1272,7 @@ def remove_fabric_list_rows(keys: list[str]) -> dict:
     ids = [_id_of(k) for k in keys or [] if _id_of(k)]
     log = s.common.read_log()
     on = {i: (c, sp) for i, c, sp in zip(log["Id"].astype(str), log["Fabric code"], log["Supplier"])} if "Id" in log.columns else {}
-    out = s.fabric_list.list_remove({"ids": ids}, who=ASSISTANT)
+    out = s.fabric_list.list_remove({"ids": ids}, who=caller_name())
     return {"removed": out["removed"], "rows": [{"key": f"Fabric list|{i}", "code": s.common.clean(on[i][0]), "supplier": s.common.clean(on[i][1])} for i in ids if i in on],
             "not_on_the_list": [f"Fabric list|{i}" for i in ids if i not in on], "recorded_as": _recorded()}
 
@@ -1216,7 +1283,7 @@ def upload_mill_cost_sheet(file_base64: str, file_name: str) -> dict:
     with its name. THIS ADDS ROWS EVERYONE SEES on Mill cost sheets, and may make new drafts; it changes no rate. A mill's
     sheet sent again takes the place of that mill's earlier rows for the same fabric codes. The person must confirm the
     file first. Recorded as "AI assistant" on the database."""
-    out = _s().costsheets.costsheet_upload(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT)
+    out = _s().costsheets.costsheet_upload(file_name, _file_bytes(file_base64, file_name), who=caller_name())
     return dict(out, recorded_as=_recorded(), next="mill_cost_sheets shows the rows and the drafts.")
 
 
@@ -1248,7 +1315,7 @@ def apply_cost_sheet_drafts(drafts: list[dict], large_change_confirmed: bool = F
         raise Refused(409, "These drafts move a rate to more than twice, or under half, what it is: " + "; ".join(far) + ". Tell the person the "
                            "old and the new figure; only if they confirm it, call again with large_change_confirmed true. Nothing was applied.")
     out = _s().costsheets.costsheet_apply({"ids": [str(d["id"]) for d in drafts],
-                                           "expect": {str(d["id"]): {"now": d["now"], "proposed": d["proposed"]} for d in drafts}}, who=ASSISTANT)
+                                           "expect": {str(d["id"]): {"now": d["now"], "proposed": d["proposed"]} for d in drafts}}, who=caller_name())
     return dict(out, recorded_as=_recorded())
 
 
@@ -1265,8 +1332,8 @@ def set_fabric_status(key: str, status: str | None = None, remarks: str | None =
     change = {k: v for k, v in (("status", status), ("remarks", remarks)) if v is not None}
     if not change:
         raise Refused(400, "Give a status or remarks (or both). Nothing was changed.")
-    d = items.change({"changes": {key: change}}, who=ASSISTANT)
-    return {"done": "changed" if d["changed"] else "nothing changed (already so)", "now": d["items"].get(key), "recorded_as": ASSISTANT}
+    d = items.change({"changes": {key: change}}, who=caller_name())
+    return {"done": "changed" if d["changed"] else "nothing changed (already so)", "now": d["items"].get(key), "recorded_as": caller_name()}
 
 
 @tool(mirrors="POST /api/app-settings", writes=True)
@@ -1277,8 +1344,8 @@ def set_trust_settings(values: dict) -> dict:
     values: any of "trust_group_far" (times the should-cost, default 1.5), "trust_group_orders" (orders, default 3),
     "trust_gap_pct" (% above should-cost, default 30), "trust_gap_purchases" (purchases, default 3). Recorded as "AI assistant"."""
     from rules import app_settings
-    d = app_settings.change({"values": values}, who=ASSISTANT)
-    return {"now": {x["name"]: x["value"] for x in d["settings"]}, "recorded_as": ASSISTANT}
+    d = app_settings.change({"values": values}, who=caller_name())
+    return {"now": {x["name"]: x["value"] for x in d["settings"]}, "recorded_as": caller_name()}
 
 
 @tool(mirrors="POST /api/alerts/seen", writes=True)
@@ -1302,7 +1369,7 @@ def mark_alerts_seen(keys: list[str] | None = None, bring_back: bool = False, br
         if wrong:
             raise Refused(400, ("Not marked seen, so there is nothing to bring back: " if bring_back else "Already marked seen, or cleared by "
                                 "an agreed price: ") + ", ".join(f"Fabric list|{i}" for i in wrong) + ". Nothing was changed.")
-    a = s.alerts.alerts_seen({"ids": ids, "undo": bool(bring_back), "restore": bool(bring_all_back)}, who=ASSISTANT)
+    a = s.alerts.alerts_seen({"ids": ids, "undo": bool(bring_back), "restore": bool(bring_all_back)}, who=caller_name())
     return {"done": "all seen alerts brought back" if bring_all_back else ("brought back: " if bring_back else "marked seen: ") + (", ".join(ids) or "nothing (no keys given)"),
             "alerts_to_look_at_now": a["count"], "marked_seen": a["seen"], "cleared_by_agreement": a["agreed"], "recorded_as": _recorded()}
 
@@ -1330,7 +1397,7 @@ def remove_tracker_step(key: str, step_id: str) -> dict:
     s = _s()
     rec = s.tracker._negos().get(key) or {}
     step = next((e for e in rec.get("events", []) if str(e.get("id")) == str(step_id)), None)
-    s.tracker.negotiation_remove({"key": key, "id": step_id}, who=ASSISTANT)
+    s.tracker.negotiation_remove({"key": key, "id": step_id}, who=caller_name())
     rec = s.tracker._negos().get(key) or {}
     return {"removed": True, "removed_step": None if step is None else {"kind": step["kind"], "price_per_m": step["price"], "date": step["date"], "recorded_by": step.get("by") or ""},
             "now": _nego(rec, s.tracker.nego_summary(rec)) if rec.get("events") else {"status": "Not tracked", "steps": []}, "recorded_as": _recorded()}
@@ -1343,7 +1410,7 @@ def add_person(email: str, role: str, name: str = "") -> dict:
     address, the name and the role first (Admin can do everything, users included). Only while permissions are on (the app
     setting RIGHTPRICE_ADMINS), on a database. Recorded in the change record as made by "AI assistant"."""
     from rules import access
-    return dict(access.add_person({"email": email, "name": name, "role": role}, assistant=True), recorded_as=ASSISTANT)
+    return dict(access.add_person({"email": email, "name": name, "role": role}, assistant=True), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/users/change", writes=True)
@@ -1355,7 +1422,7 @@ def change_person(email: str, role: str | None = None, name: str | None = None, 
     from rules import access
     payload = {"email": email}
     payload.update({k: v for k, v in (("role", role), ("name", name), ("active", active)) if v is not None})
-    return dict(access.change_person(payload, assistant=True), recorded_as=ASSISTANT)
+    return dict(access.change_person(payload, assistant=True), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/users/permissions", writes=True)
@@ -1365,7 +1432,7 @@ def change_role_permissions(changes: list[dict]) -> dict:
     THAT ROLE MAY DO, AT ONCE; the person must confirm first. Admin always has everything, and user admin stays Admin's
     alone. Recorded in the change record as made by "AI assistant"."""
     from rules import access
-    return dict(access.set_permissions({"changes": changes}, assistant=True), recorded_as=ASSISTANT)
+    return dict(access.set_permissions({"changes": changes}, assistant=True), recorded_as=caller_name())
 
 
 # ------------------------------------------------------------------ stage 2: the purchase history and Fab groups (a database only)
@@ -1394,8 +1461,8 @@ def upload_purchase_file(file_base64: str, file_name: str) -> dict:
     EVERYONE SEES (each order line once; a file newer than what is held, or covering the same orders and saved later,
     changes or removes lines; Fab groups, price over time, and every purchase's costing and verdict follow: the brain costs
     what moved in the background, purchase_costing_status); the person must confirm the file first. Recorded as uploaded by "AI assistant"."""
-    out = _purch()[0].upload(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT)
-    return dict(out, recorded_as=ASSISTANT, next="purchase_upload_status with this upload_id says where it stands")
+    out = _purch()[0].upload(file_name, _file_bytes(file_base64, file_name), who=caller_name())
+    return dict(out, recorded_as=caller_name(), next="purchase_upload_status with this upload_id says where it stands")
 
 
 @tool(mirrors="GET /api/freight-rates")
@@ -1418,8 +1485,8 @@ def set_freight_rate(plant: str, rs_per_kg: float, supplier_code: str = "", mill
     first; the person must confirm. Recorded as "AI assistant"."""
     from rules import freight
     out = freight.add({"plant": plant, "rs_per_kg": rs_per_kg, "supplier_code": supplier_code, "mill_group": mill_group, "location": location,
-                       "valid_from": valid_from, "note": note}, who=ASSISTANT)
-    return {"added": out["added"], "recorded_as": ASSISTANT}
+                       "valid_from": valid_from, "note": note}, who=caller_name())
+    return {"added": out["added"], "recorded_as": caller_name()}
 
 
 @tool(mirrors="POST /api/freight-rates/location", writes=True)
@@ -1429,8 +1496,8 @@ def set_supplier_location(supplier_code: str, location: str = "") -> dict:
     explicitly asked for that change, telling them the old figure and the new one first; the person must confirm.
     Recorded as "AI assistant"."""
     from rules import freight
-    freight.set_location({"supplier_code": supplier_code, "location": location}, who=ASSISTANT)
-    return {"supplier_code": supplier_code, "location": location, "recorded_as": ASSISTANT}
+    freight.set_location({"supplier_code": supplier_code, "location": location}, who=caller_name())
+    return {"supplier_code": supplier_code, "location": location, "recorded_as": caller_name()}
 
 
 @tool(mirrors="GET /api/purchases/samples")
@@ -1456,7 +1523,7 @@ def purge_other_series(plan: str = "", confirm: str = "") -> dict:
     what goes, then call this with its `plan` and confirm="DELETE"; a plan that no longer matches is refused. Fabric codes
     and Fab groups stay. THIS REMOVES PURCHASE LINES EVERYONE SEES AND CANNOT BE UNDONE (only the backup holds them); the
     person must confirm. Recorded as "AI assistant"."""
-    return dict(_purch()[0].purge_other_series({"plan": plan, "confirm": confirm}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_purch()[0].purge_other_series({"plan": plan, "confirm": confirm}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="GET /api/purchases/plm-missing")
@@ -1476,7 +1543,7 @@ def read_purchase_files_again(upload_id: int | None = None) -> dict:
     (upload_id). In the background, oldest first; each line keeps the newest file's word. THIS CHANGES THE PURCHASE
     HISTORY EVERYONE SEES (Purchase lines, imports, per-kg lines); the person must confirm first. Recorded as asked by
     "AI assistant"."""
-    return dict(_purch()[0].read_again({"upload_id": upload_id} if upload_id is not None else None, who=ASSISTANT), recorded_as=ASSISTANT,
+    return dict(_purch()[0].read_again({"upload_id": upload_id} if upload_id is not None else None, who=caller_name()), recorded_as=caller_name(),
                 next="purchase_upload_status with each upload_id says where it stands")
 
 
@@ -1487,7 +1554,7 @@ def settle_purchase_disagreements(upload_id: int, take: str) -> dict:
     figures were kept): take "file" to use this file's figures for every line the history still holds as it did then, or "kept" to
     keep the history's. THIS CHANGES THE PURCHASE HISTORY EVERYONE SEES (and the price paid, metres and verdicts that follow
     from it); the person must confirm which upload and which way first. Recorded as settled by "AI assistant"."""
-    return dict(_purch()[0].settle({"upload_id": upload_id, "take": take}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_purch()[0].settle({"upload_id": upload_id, "take": take}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/purchases/price-check", writes=True)
@@ -1497,7 +1564,7 @@ def count_price_to_check(line_id: int, count: bool = True) -> dict:
     popup do; line_id as purchase_upload_status (summary.price_checks) lists it. THIS CHANGES THE PRICE PAID, METRES AND
     VERDICTS EVERYONE SEES for that fabric code; the person must have checked the price in SAP and confirm first.
     Recorded as counted by "AI assistant"."""
-    return dict(_purch()[0].count_held_price({"line_id": line_id, "count": count}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_purch()[0].count_held_price({"line_id": line_id, "count": count}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/groups/merge", writes=True)
@@ -1507,14 +1574,14 @@ def merge_fab_groups(code: str, into: str, confirm: bool = False) -> dict:
     lists the differences: call again with confirm true only after the person has seen them and said yes. THIS CHANGES
     THE FAB GROUPS EVERYONE SEES (their ranges and "priced above the group"); the person must confirm first. Recorded as
     merged by "AI assistant"."""
-    return dict(_purch()[1].merge({"code": code, "into": into, "confirm": confirm is True}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_purch()[1].merge({"code": code, "into": into, "confirm": confirm is True}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/groups/unmerge", writes=True)
 def unmerge_fab_group(code: str) -> dict:
     """Undo a merge of Fab groups (code: the group that was merged into another): it counts on its own again. THIS CHANGES
     THE FAB GROUPS EVERYONE SEES; the person must confirm first. Recorded on the group's page as undone by "AI assistant"."""
-    return dict(_purch()[1].unmerge({"code": code}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_purch()[1].unmerge({"code": code}, who=caller_name()), recorded_as=caller_name())
 
 
 
@@ -1562,8 +1629,8 @@ def upload_fab_library(file_base64: str, file_name: str) -> dict:
     purchase history takes every code's PLM specification from the library; codes whose specification changed are moved to
     their Fab group and costed again at once (the Fab groups, the price popup and Right cost's purchase-order rows follow).
     The person must confirm the file first. Recorded as uploaded by "AI assistant"."""
-    out = _library().upload(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT)
-    return dict(out, recorded_as=ASSISTANT, next="fab_library_upload_status with this id says where it stands")
+    out = _library().upload(file_name, _file_bytes(file_base64, file_name), who=caller_name())
+    return dict(out, recorded_as=caller_name(), next="fab_library_upload_status with this id says where it stands")
 
 
 
@@ -1597,7 +1664,7 @@ def set_order_type(sap_type: str, category: str) -> dict:
     as Purchase lines does. THIS CHANGES WHAT COUNTS IN EVERY PRICE, RANGE AND VERDICT EVERYONE SEES: the lines of that type
     are counted again at once (a type moved into Bulk counts from then on). The person must confirm the type and the order
     type first. Recorded as changed by "AI assistant". [RATE RULE]"""
-    return dict(_purch()[0].set_order_type({"sap_type": sap_type, "category": category}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_purch()[0].set_order_type({"sap_type": sap_type, "category": category}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="GET /api/fx-rates")
@@ -1618,7 +1685,7 @@ def add_exchange_rate(currency: str, month: str, rate: float, source: str = "", 
     the person has given it and its source; never make one up. The person must confirm the rate first. Recorded as entered by
     "AI assistant". [RATE RULE]"""
     from rules import fx
-    return dict(fx.add({"currency": currency, "month": month, "rate": rate, "source": source, "note": note}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(fx.add({"currency": currency, "month": month, "rate": rate, "source": source, "note": note}, who=caller_name()), recorded_as=caller_name())
 
 
 
@@ -1631,7 +1698,7 @@ def import_exchange_rates(file_base64: str, file_name: str) -> dict:
     LINES EVERYONE SEES. RULE: bring in only a table the person has given, from its source; never make one up. The person
     must confirm the table first. Recorded as entered by "AI assistant". [RATE RULE]"""
     from rules import fx
-    return dict(fx.import_file(file_name, _file_bytes(file_base64, file_name), who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(fx.import_file(file_name, _file_bytes(file_base64, file_name), who=caller_name()), recorded_as=caller_name())
 
 
 # ------------------------------------------------------------------ Create cost checks (UI package D): weave merges and limits
@@ -1652,7 +1719,7 @@ def decide_weave_pair(a: str, b: str, decision: str, keep: str = "") -> dict:
     costed as the kept one). It never changes the rate master. THIS CHANGES WHAT CREATE COST OFFERS EVERYONE. RULE: decide
     only what the person has decided; the person must confirm first. Recorded as decided by "AI assistant". [RATE RULE]"""
     from rules import choices
-    return dict(choices.decide_weave({"a": a, "b": b, "decision": decision, "keep": keep}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(choices.decide_weave({"a": a, "b": b, "decision": decision, "keep": keep}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/cost-checks/limits", writes=True)
@@ -1662,7 +1729,7 @@ def set_create_cost_limit(field: str, lo: float, hi: float) -> dict:
     lowest lo and highest hi. It changes no rate and no cost. THIS CHANGES WHAT EVERYONE MAY TYPE IN CREATE COST. RULE: set
     only limits the person has given; the person must confirm first. Recorded as set by "AI assistant". [RATE RULE]"""
     from rules import choices
-    return dict(choices.set_limit({"field": field, "lo": lo, "hi": hi}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(choices.set_limit({"field": field, "lo": lo, "hi": hi}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/cost-checks/undo", writes=True)
@@ -1671,7 +1738,7 @@ def undo_create_cost_check(name: str) -> dict:
     "cost_limit:EPI"): the pair is not decided again, a limit goes back to its default. The record keeps both.
     THIS CHANGES WHAT CREATE COST OFFERS EVERYONE. The person must confirm first. Recorded as undone by "AI assistant". [RATE RULE]"""
     from rules import choices
-    return dict(choices.undo({"name": name}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(choices.undo({"name": name}, who=caller_name()), recorded_as=caller_name())
 
 
 # ------------------------------------------------------------------ stage 6: the yarn forecast and the budget view (a database only)
@@ -1765,7 +1832,7 @@ def change_yarn_forecast_settings(sources: dict | None = None, fibres: dict | No
     payload = {k: v for k, v in (("sources", sources), ("fibres", fibres), ("add_fibre", add_fibre)) if v}
     if sites is not None:
         payload["sites"] = sites
-    return dict(_fc()[1].change_settings(payload, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_fc()[1].change_settings(payload, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/yarn-data/fetch", writes=True, destructive=False, outside=True)
@@ -1775,7 +1842,7 @@ def read_yarn_source(source: str, how: str = "web") -> dict:
     'saved copy' (the copy saved with the code). A source that is off is refused. Nothing is kept until keep_yarn_source.
     The server fetches the source's public address: the person must confirm first. Returns the reading's id; see
     yarn_source_review. Recorded as asked by "AI assistant"."""
-    return dict(_fc()[1].start_fetch({"source": source, "how": how}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_fc()[1].start_fetch({"source": source, "how": how}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="GET /api/yarn-data/fetch/{fetch_id}")
@@ -1790,14 +1857,14 @@ def keep_yarn_source(fetch_id: int) -> dict:
     """Keep a reading's figures (show the person yarn_source_review first): each series and month it gives takes the place
     of the one held from that source (kept, marked replaced); then the forecast is trained again. THIS CHANGES THE DATA THE
     FORECAST AND THE BUDGET VIEW REST ON, FOR EVERYONE; the person must confirm first. Recorded as kept by "AI assistant"."""
-    return dict(_fc()[1].keep({"fetch_id": fetch_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_fc()[1].keep({"fetch_id": fetch_id}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/yarn-data/discard", writes=True)
 def discard_yarn_source(fetch_id: int) -> dict:
     """Discard a reading waiting for review (nothing of it is kept). THIS CHANGES THE READING'S STATE FOR EVERYONE (it can
     no longer be kept); the person must confirm first. Recorded as discarded by "AI assistant"."""
-    return dict(_fc()[1].discard({"fetch_id": fetch_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_fc()[1].discard({"fetch_id": fetch_id}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/forecast/train", writes=True)
@@ -1805,7 +1872,7 @@ def train_yarn_forecast() -> dict:
     """Train the yarn forecast again now, in the background (one at a time; asked while one runs, it runs again after).
     THIS CHANGES THE FORECAST EVERYONE SEES once it ends (no rate or verdict); the person must confirm first. Recorded as
     asked by "AI assistant"."""
-    return dict(_fc()[0].start("asked for", who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_fc()[0].start("asked for", who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="GET /api/yarn-data/prices")
@@ -1822,7 +1889,7 @@ def add_yarn_scope_prices(rows: list[dict], scope: str = "mills", site: str = ""
     the fibres whose scope is 'our mills' prices' (or that site) rests on, AND TODAY'S SHOULD-COST of those fibres' yarns
     (the latest month's price is today's rate: every costing, verdict and brief moves with it), for everyone; the rate
     master itself is not changed. [RATE RULE] The person must confirm each figure first. Recorded as entered by "AI assistant"."""
-    return dict(_fc()[1].add_prices({"scope": scope, "site": site, "rows": rows, "via": "AI assistant"}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_fc()[1].add_prices({"scope": scope, "site": site, "rows": rows, "via": "AI assistant"}, who=caller_name()), recorded_as=caller_name())
 
 
 @tool(mirrors="POST /api/yarn-data/prices/remove", writes=True)
@@ -1830,19 +1897,21 @@ def remove_yarn_scope_price(price_id: int) -> dict:
     """Take one of our mills' or a price site's figures out (kept, marked removed); the forecast is trained again. THIS
     REMOVES A YARN PRICE the forecast rests on, and today's should-cost where it was the latest, for everyone. [RATE RULE] The person must confirm the yarn, month and
     figure first. Recorded as removed by "AI assistant"."""
-    return dict(_fc()[1].remove_price({"id": price_id}, who=ASSISTANT), recorded_as=ASSISTANT)
+    return dict(_fc()[1].remove_price({"id": price_id}, who=caller_name()), recorded_as=caller_name())
 
 
 import mcp_calculator; mcp_calculator.register(__import__("sys").modules[__name__])   # noqa: E402,E702  part F2: its tools (mcp_calculator.py)
-__import__("foundation.parts", fromlist=["tools"]).tools(tool, ASSISTANT, "mcp_blends")     # Prices > Blend yarns (3 Dec 2026)
+__import__("foundation.parts", fromlist=["tools"]).tools(tool, caller_name, "mcp_blends")     # Prices > Blend yarns (3 Dec 2026)
 # part F0: the error log, the change record, the deep health check and the feature switches (foundation/mcp_tools.py)
 from foundation import mcp_tools as _f0_tools  # noqa: E402
-_f0_tools.register(tool, ASSISTANT)
-import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.home_money")  # noqa: E402,E702  part Home money: home_money_tiles
-import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.negotiate_routes")  # noqa: E402,E702  part F2.5: walk-away, meeting sheet, quote history, club orders
-import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.fabric_detail")  # noqa: E402,E702  part P2: fabric_cost_lines, fabric_quotes_side_by_side
-import foundation.parts; foundation.parts.tools(tool, ASSISTANT, "rules.rate_versions")  # noqa: E402,E702  part P2: rate_versions, go_back_to_rate_version
+_f0_tools.register(tool, caller_name)
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.home_money")  # noqa: E402,E702  part Home money: home_money_tiles
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.negotiate_routes")  # noqa: E402,E702  part F2.5: walk-away, meeting sheet, quote history, club orders
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.fabric_detail")  # noqa: E402,E702  part P2: fabric_cost_lines, fabric_quotes_side_by_side
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.rate_versions")  # noqa: E402,E702  part P2: rate_versions, go_back_to_rate_version
 
 
 if __name__ == "__main__":
+    from rules import access as _access
+    _access.assistant_as(_access.TOKEN_CALLER)      # stdio: the fixed role, said outright (unset, every tool is refused)
     mcp.run()           # stdio: for an assistant on the same machine as the data

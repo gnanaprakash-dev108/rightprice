@@ -352,18 +352,76 @@ through the sign-in, and is then protected by the token alone: every request mus
 ### Cutting it off
 
 - **At once, for everyone:** delete the app setting `RIGHTPRICE_MCP_TOKEN` (web app > Settings > Environment
-  variables) and restart the app. `/mcp` then answers 404 to everything; nothing else on the site changes.
+  variables) and restart the app. `/mcp` then answers 404 to everything; nothing else on the site changes. This one
+  switch also turns off Claude's own sign-in (below): its addresses answer 404 and no connection works until the
+  setting is back. **Deleting the setting pauses Claude's access; putting it back resumes it:** every connection
+  still in force (not withdrawn, not past its 180 days) works again as it was. To end a connection for good, withdraw
+  it on **Claude connections**, or switch the person off on Users and roles.
 - **If the token may have been seen by someone else:** make a new one (step 1), put it in the app setting in place
   of the old one, and restart. The old token stops working at once; put the new one in your Claude Desktop settings.
 - **To see what the assistant changed:** on the database (the live site), every change it makes is recorded as "AI
   assistant": on Users and roles (Record of changes) for people and roles; in a fabric's Log for tracker steps; in
   the rate master's versions (`/api/store` shows who saved the one in use) for rates; on the fabric list, Mill cost
   sheets and the dated yarn rates for what was added or removed. There is one token, so the record cannot say which
-  person was behind the assistant. Not recorded by name, on the screens either: who removed mill cost sheet rows (they
+  person was behind the assistant. A person connected through Claude's own sign-in (below) is recorded as
+  "<their name> via Claude" instead. Not recorded by name, on the screens either: who removed mill cost sheet rows (they
   are deleted), and who brought in a PDF or picture kept as a price source (it is named by its time).
 - The assistant is not on the admin page's list of people and its column there cannot be unticked: it is a fixed
   role in the code, and the token is the switch. `RIGHTPRICE_ADMINS` does not affect it (it needs its token, and
   only its token).
+
+### Connecting Claude on the web, phone and desktop (Claude's own sign-in)
+
+Since 8 Dec 2026 (BE-Connect) RightPrice has its own sign-in for Claude, as MailHub does. Each person connects Claude
+as themselves, and Claude then has only that person's role: a Buyer's Claude cannot change rates. Changes are recorded
+as "<their name> via Claude". It needs Users and roles on (`RIGHTPRICE_ADMINS`) and the MCP token setting (above), which
+stays the one switch for all of Claude's access. No new Azure app is needed.
+
+**One Azure setting, once (GP):** let Claude reach the sign-in's public addresses without the Microsoft screen. These
+answer only what Claude needs to sign in (no data, no person); the "Allow Claude?" page itself stays behind Microsoft
+sign-in. In Cloud Shell:
+
+```
+az webapp auth show --resource-group rightprice-rg --name rightprice > auth-before.json
+az webapp auth update --resource-group rightprice-rg --name rightprice --excluded-paths "[/mcp, /mcp/health, /.well-known/oauth-protected-resource, /.well-known/oauth-protected-resource/mcp, /.well-known/oauth-authorization-server, /oauth/token, /oauth/revoke]"
+az webapp auth show --resource-group rightprice-rg --name rightprice --query "properties.globalValidation"
+```
+
+The last command must show those seven paths in `excludedPaths`, with `requireAuthentication` still `true`. If the
+command complains about the value, write the list as in step 3 above, or set it in Resource Explorer. **Not tried by the
+build session** (no Azure access). Do not add `/oauth/authorize` or `/oauth/consent`: they must stay behind Microsoft
+sign-in.
+
+Check it (replace the address with the site's):
+
+```
+curl -s https://rightprice-bnf2bwbga8bga6eb.indiasouthcentral-01.azurewebsites.net/.well-known/oauth-authorization-server
+curl -i https://rightprice-bnf2bwbga8bga6eb.indiasouthcentral-01.azurewebsites.net/mcp
+```
+
+The first must answer a short JSON with `"issuer"` (a redirect to login.microsoftonline.com means the paths have not
+taken). The second must answer `401` with a `WWW-Authenticate` line naming `resource_metadata`.
+
+**Each person, once:**
+
+1. In Claude (claude.ai, the phone app or Claude Desktop): **Settings** > **Connectors** > **Add custom connector**.
+   Name: RightPrice. Address: the site's address followed by `/mcp`. Leave the advanced settings empty. Click **Add**,
+   then **Connect**.
+2. RightPrice's "Allow Claude?" page opens (after the Microsoft sign-in, if asked). It shows who you are, the app and
+   what your role may do. Click **Allow**. Claude says it is connected; the tools show in a new chat.
+3. To withdraw it: RightPrice > the user icon > **Claude connections** > **Withdraw**. An admin sees everyone's there.
+   Removing the connector in Claude withdraws it too.
+
+A connection lasts up to 180 days; Claude renews its access by itself until then. Someone given another role on Users
+and roles has that role at Claude's next request. Someone switched off there has every Claude connection withdrawn for
+good: switched on again, they allow Claude again (the old connections do not come back). The site address Claude is given is
+`https://<WEBSITE_HOSTNAME>`; set the app setting `RIGHTPRICE_PUBLIC_URL` only if the site is reached at another
+address (a custom domain).
+
+**Optional settings** (each has a default; set one only if Anthropic changes its addresses):
+`RIGHTPRICE_CLAUDE_CLIENT_HOSTS` (default `claude.ai,claude.com`: whose client documents are accepted) and
+`RIGHTPRICE_CLAUDE_REDIRECTS` (default `https://claude.ai/api/mcp/auth_callback`: where the page may send you back;
+Claude Code's own `http://localhost/callback` is always allowed).
 
 ### Connecting Claude Desktop
 

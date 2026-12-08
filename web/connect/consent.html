@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- FE-Connect-Allow: RightPrice's "Allow Claude?" page (8 Dec 2026). Filled by rules/connector.py (every value escaped
+     there); its own style file is web/connect/consent.css. No script: the two buttons post the form. -->
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Allow Claude? · RightPrice</title>
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/connect/consent.css">
+</head>
+<body>
+  <main class="cc-card" aria-labelledby="cc-title">
+    <div class="cc-brand"><img src="/icons/icon-192.png" alt="" width="36" height="36"><span>RightPrice</span></div>
+    <h1 id="cc-title">Allow {{app}} to use RightPrice?</h1>
+    <p class="cc-lead">{{label}} asked to connect. Once you allow it, Claude works in RightPrice as you.</p>
+
+    <dl class="cc-facts">
+      <div><dt>Signed in as</dt><dd><strong>{{who}}</strong><span class="cc-sub">{{email}}</span></dd></div>
+      <div><dt>App</dt><dd><strong>{{label}}</strong><span class="cc-sub">sends you back to {{host}}</span></dd></div>
+      <div><dt>Claude may</dt><dd><strong>What your role may do</strong><span class="cc-sub">{{can}}</span></dd></div>
+      <div><dt>Changes</dt><dd><strong>Recorded as “{{recorded}}”</strong><span class="cc-sub">in the same change record as your own</span></dd></div>
+    </dl>
+
+    <p class="cc-note">It lasts up to {{days}} days. You can withdraw it at any time on <strong>Claude connections</strong>, in the menu under your name.
+      If your role changes or your access is switched off, the same holds for Claude at once.</p>
+
+    <p class="cc-warn"><strong>Only allow this if you started connecting RightPrice in Claude just now.</strong>
+      <span class="cc-app">App: {{client_id}}</span></p>
+
+    <form method="post" action="/oauth/consent" class="cc-actions">
+      <input type="hidden" name="req" value="{{req}}">
+      <input type="hidden" name="csrf" value="{{csrf}}">
+      <button type="submit" name="choice" value="deny" class="cc-btn cc-deny">Deny</button>
+      <button type="submit" name="choice" value="allow" class="cc-btn cc-allow">Allow</button>
+    </form>
+  </main>
+</body>
+</html>
