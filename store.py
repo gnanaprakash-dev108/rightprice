@@ -77,7 +77,10 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "costing_work": "costings", "costing_status": None,
               # part F2: an Items group made for an uploaded construction no purchase has (rules/calculator.py) takes the purchase
               # history's lock (so its number is never handed out twice) without moving its version (no costing rests on it)
-              "calc_groups": "purchases"}
+              "calc_groups": "purchases",
+              # Claude's sign-in (BE-Connect, db/080): its own rows only, each change one statement on its rows (no page rests
+              # on them, so no version moves and no other writer waits)
+              "claude": None}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 NEEDS_POSTGRES = "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)"
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",

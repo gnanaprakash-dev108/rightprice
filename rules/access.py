@@ -618,7 +618,7 @@ def check(headers, need):
 # a laptop's stdio, the checks' own calls, and /mcp with RIGHTPRICE_MCP_TOKEN), or a person who allowed Claude, with the
 # role and permissions they hold today. server.py's McpGate sets it for each /mcp request; a tool reads it, and runs in a
 # worker thread with it (contextvars follow the thread).
-TOKEN_CALLER = {"kind": "token", "name": ASSISTANT, "email": "", "role": ASSISTANT, "allowed": frozenset(ASSISTANT_ALLOWED)}
+TOKEN_CALLER = {"kind": "token", "name": ASSISTANT, "email": "", "role": ASSISTANT, "allowed": ASSISTANT_ALLOWED}     # the set itself: a change to it counts at once
 _CALLER = contextvars.ContextVar("rightprice_assistant_caller", default=None)
 VIA_CLAUDE = "{name} via Claude"            # how a person's changes through Claude are recorded (a question for GP)
 

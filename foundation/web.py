@@ -11,7 +11,8 @@ The layers (outermost first; each plain ASGI, as server.py's own):
   Referrer-Policy, X-Frame-Options, Permissions-Policy, Cross-Origin-Opener-Policy, and on https Strict-Transport-Security.
   A stricter policy (no inline script) is sent as Report-Only, so a browser's console says what it would stop; the
   feature switch "security_headers_strict" enforces it instead.
-- RateLimit: /mcp at most MCP_PER_MIN requests a minute, and the uploads (UPLOADS) at most UPLOADS_PER_MIN, per caller
+- RateLimit: /mcp at most MCP_PER_MIN requests a minute, Claude's sign-in (/oauth/, BE-Connect) at most OAUTH_PER_MIN,
+  and the uploads (UPLOADS) at most UPLOADS_PER_MIN, per caller
   (its address, as Azure's front end passes it): 429 with Retry-After after that. In-process, per worker. Switch
   "rate_limits".
 - BodyLimit: a request body larger than its address takes is refused with 413 before it is read (Content-Length), or
@@ -43,6 +44,7 @@ BODY_LIMITS = {"/api/fab-library/upload": 210 * MB, "/api/purchases/upload": 41 
 # of files from one caller, raise them; checks/foundation_checks.py checks the limit itself)
 MCP_PER_MIN = int(os.environ.get("RIGHTPRICE_MCP_PER_MIN") or 600)
 UPLOADS_PER_MIN = int(os.environ.get("RIGHTPRICE_UPLOADS_PER_MIN") or 30)
+OAUTH_PER_MIN = int(os.environ.get("RIGHTPRICE_OAUTH_PER_MIN") or 120)
 UPLOADS = re.compile(r"^/api/(.*/)?(upload|import|file)$|^/api/bulk$|^/api/list/upload$|^/api/calculator/check$")     # (F2: Check the file reads a whole sheet too)
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; "
@@ -227,13 +229,14 @@ class RateLimit:
             return await self.inner(scope, receive, send)
         path = scope.get("path", "")
         bucket = ("mcp", MCP_PER_MIN) if path == "/mcp" or (path.startswith("/mcp/") and path != "/mcp/health") else \
+            ("sign-in", OAUTH_PER_MIN) if path.startswith("/oauth/") else \
             ("upload", UPLOADS_PER_MIN) if scope.get("method") == "POST" and UPLOADS.match(path) else None
         if bucket is None or not await _flag("rate_limits"):
             return await self.inner(scope, receive, send)
         ok, wait = self._take(bucket[0], _client(scope, _headers(scope)), bucket[1])
         if ok:
             return await self.inner(scope, receive, send)
-        what = "the AI assistant's address" if bucket[0] == "mcp" else "uploads"
+        what = {"mcp": "the AI assistant's address", "sign-in": "Claude's sign-in"}.get(bucket[0], "uploads")
         return await _json(send, 429, {"detail": f"Too many requests to {what} in a minute (at most {bucket[1]}): try again in {wait} s."},
                            [(b"retry-after", str(wait).encode())])
 
