@@ -111,6 +111,15 @@ def run(data, check, cb):
                       "the role, the app and where it sends back, with Allow and Deny; nothing sideways, no error",
                       "Bea Buyer" in txt and "Buyer:" in txt and "claude.ai" in txt and "Allow" in txt and buttons and wide <= 1 and not page.errors,
                       f"{wide} px {page.errors[:3]} {txt[:160]!r}")
+                warn = page.evaluate("""() => { const w = document.querySelector('.cc-warn'), f = document.querySelector('form.cc-actions');
+                    if (!w || !f) return null;
+                    const s = getComputedStyle(w);
+                    return {text: w.textContent, above: w.getBoundingClientRect().bottom <= f.getBoundingClientRect().top,
+                            boxed: s.backgroundColor !== 'rgba(0, 0, 0, 0)' && parseFloat(s.borderLeftWidth) >= 4}; }""")
+                check(f"Claude sign-in page: on {'a computer' if label == 'desktop' else 'an iPhone 13'} the warning to allow only a "
+                      "connection started just now stands out, above the Allow and Deny buttons",
+                      bool(warn) and "Only allow this if you started connecting RightPrice in Claude just now." in warn["text"]
+                      and warn["above"] and warn["boxed"], str(warn)[:200])
                 page.click("button[value=allow]")
                 page.wait_for_function("() => document.body && /back in Claude/.test(document.body.textContent)")
                 q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(page.back[-1] if page.back else "").query))

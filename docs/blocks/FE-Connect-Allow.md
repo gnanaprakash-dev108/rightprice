@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The warning above the buttons (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
+
+GP: make "Only allow this if you started connecting RightPrice in Claude just now" stand out. It moved above Allow and
+Deny, in a warning box (`.cc-warn`, its own colours light and dark); no wording changed. Checked: check_browser connector
+section (the warning above the buttons, boxed), screenshots on a computer and an iPhone 13.
+
 ## Claude as a custom connector (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
 
 New block. GP's plan: RightPrice gets its own Claude sign-in, like MailHub; a person adds RightPrice in Claude > Settings >
