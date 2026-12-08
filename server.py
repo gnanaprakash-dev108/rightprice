@@ -133,7 +133,7 @@ class McpGate:
             version, unavailable = await asyncio.to_thread(rates_version)
             return await answer(200, {"ok": True, "app": "RightPrice", "code": _code_version(), "store": store.get().kind,
                                       "rate_master_version": version, "store_unavailable": unavailable,
-                                      "tools": len(await mcp_server.mcp.list_tools())})
+                                      "tools": len(await mcp_server._every_tool())})     # every tool the server has, whoever asks
         limit = mcp_server.MAX_REQUEST_BYTES
         too_big = {"detail": f"The request is larger than the MCP endpoint takes ({limit / 1048576:.1f} MB: a file of up to "
                              f"{mcp_server.MAX_FILE_MB} MB as base64). Nothing was done."}
