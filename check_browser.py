@@ -27,7 +27,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
-2. the main paths: Create cost (the example, Qlty-1, is Rs 181.47 on the made-up rate master, with the rates it is on under the figure; Add to list
+2. the main paths: Create cost (the example, Qlty-1, is Rs 177.16 on the made-up rate master, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
    (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
    its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan
@@ -2739,7 +2739,7 @@ def main():
                 page.click(".popup button:has-text('Load the example')")
                 page.wait_for_selector(".popup .hero .big")
                 big = page.inner_text(".popup .hero .big")
-                check("Create cost: the example (Qlty-1) costs Rs 181.47 a metre (the made-up rate master)", big.strip() == "Rs 181.47 / m", big)
+                check("Create cost: the example (Qlty-1) costs Rs 177.16 a metre (the made-up rate master)", big.strip() == "Rs 177.16 / m", big)
                 rates_of = page.inner_text(".popup .hero .rates-of") if page.locator(".popup .hero .rates-of").count() else ""
                 check("Create cost: under the figure, the rates it is on (stage 5)", rates_of.startswith("Today's rates"), repr(rates_of))
                 page.click(".popup .seg button:has-text('Waterfall')")
@@ -2749,7 +2749,7 @@ def main():
                 shown = page.is_visible(".pgtip")
                 page.keyboard.press("Escape")
                 check("Escape closes a chart's tooltip first, and leaves the popup and the fabric open",
-                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == "Rs 181.47 / m")
+                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == "Rs 177.16 / m")
                 page.mouse.move(5, 5)
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
@@ -2761,7 +2761,7 @@ def main():
                 after = page.evaluate("""() => [document.body.classList.contains('printing'), [...document.querySelectorAll('style')].some(s => /@page/.test(s.textContent))]""") + page.evaluate(look)
                 check("Create cost: Print lays out the cost alone (stamped, every table open), in light colours on white paper (no dark edge with background graphics "
                       "ticked) while the screen stays dark, then puts the page back",
-                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 181.47" in text and "printed" in text and "Load the example" not in text
+                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 177.16" in text and "printed" in text and "Load the example" not in text
                       and "Settings and account" not in text and "Table of every line" in text and white(edges) and after == [False, False, "dark", THEME["dark"][0], THEME["dark"][1]],
                       f"{during} {count} pages, paper's corners {edges}, {after}")
                 check("No error in the console in Create cost", not page.errors, str(page.errors[:3]))

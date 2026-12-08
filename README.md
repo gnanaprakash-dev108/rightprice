@@ -266,15 +266,19 @@ share.
 
 ## The calculation
 
-Same arithmetic as `Should be Cost V1 23rd Nov.xlsx`, corrected method:
+GP's method (CLAUDE.md section 12, 8 Dec 2026). EPI and PPI are finished-fabric counts:
 
 ```
-warp kg/m = EPI x finished width x K x (1 + warp crimp) x (1 + warp wastage) / warp Ne
-weft kg/m = PPI x reed space x K x (1 + weft wastage) / weft Ne
-base      = yarn + yarn dyeing + sizing + weaving + finishing + piece dyeing
-price     = base / (1 - shrinkage) x (1 + process wastage + overhead) x (1 + margin) + extra
-price     = (price + rate card upcharges in Rs/m) x (1 + small-lot upcharge) - volume discount
+warp kg/m = EPI x finished width x K / warp Ne x (1 + warp crimp) x (1 + warp wastage) / (1 - shrinkage)
+weft kg/m = PPI x reed space x K / weft Ne x (1 + weft wastage)
+base      = yarn + yarn dyeing + sizing + weaving (PPI x Rs/pick) + finishing and piece dyeing ((warp + weft kg) x Rs/kg)
+price     = base + process wastage (% of base) + overhead (% of base) + margin (% of base + wastage + overhead) + extra
+price     = (price + rate card upcharges in Rs/m) + small-lot upcharge on conversion - volume discount
 ```
+
+Shrinkage divides the warp kg only (each end runs the greige length); there is no shrinkage line. Two settings (Calculation
+settings): "PPI is" Finished (default) or Greige (the weft kg and weaving are divided by (1 - shrinkage) too), and "Overhead
+on" Base (default) or Base + wastage. The order size slab's overhead points are on the conversion lines only.
 
 The second price line is the mill rate card ([docs/Mill_Rate_Card.md](docs/Mill_Rate_Card.md)): print
 method, dobby shafts, top beam, chambray dyed weft and finish upcharges in Rs per metre, then the
@@ -282,8 +286,8 @@ quantity terms. Every one is optional and zero by default, so the V1 arithmetic 
 are charged on the price and are not marked up. A rate card quantity band takes the place of the
 order size slab, so quantity is never charged twice.
 
-K = 0.00059, shrinkage = 4%. `python check_engine.py` checks the engine on seven made-up example
-fabrics (the shape of the V1 workbook's examples, which it matched to the paisa) and that each rate card item adds what the card says; run
+K = 0.00059, shrinkage = 4%. `python check_engine.py` checks the engine on GP's Qlty-1 (Rs 177.43) and seven made-up example
+fabrics and that each rate card item adds what the card says; run
 it after any change to `engine.py` or `masters.py`. It must print `ALL OK`.
 
 ## Files

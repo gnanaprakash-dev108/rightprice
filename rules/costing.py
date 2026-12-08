@@ -5,6 +5,7 @@ import math
 import re
 import pandas as pd
 from rules import common, dashboard, rates
+import engine
 import masters
 import rate_card
 import yarn_seed
@@ -39,12 +40,13 @@ def sanity(inp, res):
 
 def yarn_carry(i, keep=True):
     """How a rupee on the yarn lines reaches the price: with overhead and margin the same in rupees (keep, the default
-    since 3 Dec 2026, iFactory's switch; What-if's rules/yarn_claim.carry) through finishing shrinkage and process wastage
-    only, 1 / (1 - shrinkage) x (1 + process wastage); else a full re-cost, losses, overhead and margin charged on it too.
+    since 3 Dec 2026, iFactory's switch; What-if's rules/yarn_claim.carry) through process wastage only, 1 + process
+    wastage; else a full re-cost, wastage, overhead and margin charged on it too (engine.markup x (1 + margin)). Finishing
+    shrinkage is not in it: since GP's method of 8 Dec 2026 it is inside the warp kg, so a yarn line already holds it.
     The small-lot upcharge is on conversion only (GP, 3 Dec 2026), never on a yarn move."""
     if keep:
-        return (1 + i["process_wastage"]) / (1 - i["shrinkage"])
-    return (1 + i["process_wastage"] + i["overhead"]) * (1 + i["margin"]) / (1 - i["shrinkage"])
+        return 1 + i["process_wastage"]
+    return engine.markup(i) * (1 + i["margin"])
 
 
 def yarn_sensitivity(res, keep=True):
@@ -52,7 +54,7 @@ def yarn_sensitivity(res, keep=True):
     What-if (rules/whatif.py): keep (overhead and margin the same in rupees) by default, a full re-cost with keep=False."""
     i = res["inputs"]
     mult = yarn_carry(i, keep)
-    # carry: the share of a yarn price move that reaches the fabric price: through the losses (and, on a full re-cost,
+    # carry: the share of a yarn price move that reaches the fabric price: through process wastage (and, on a full re-cost,
     # overhead and margin too), so larger than yarn's own share of the cost.
     return {"keep": keep, "warp_per_10": res["warp_kg"] * mult * 10, "weft_per_10": res["weft_kg"] * mult * 10,
             "warp_rate": i["warp_rate"], "weft_rate": i["weft_rate"],
@@ -134,15 +136,16 @@ def quantity_check(res, sel, m, quantity, notes=()):
 
 
 def _placeholder_share(res):
-    """Share of the price that rests on placeholder rates, with losses, overhead and margin on them.
+    """Share of the price that rests on placeholder rates, with wastage, overhead and margin on them.
     None when a placeholder cannot be found in the cost lines (then it is treated as large)."""
     names = set(res["placeholders"])
     if not names:
         return 0.0
     i, total = res["inputs"], res["total_per_m"]
-    mult = (1 + i["process_wastage"] + i["overhead"]) * (1 + i["margin"]) / (1 - i["shrinkage"])
+    mk = engine.markup(i)
+    mult = mk * (1 + i["margin"])
     # the small-lot upcharge and the order size slab's points: on conversion only, never on yarn (GP, 3 Dec 2026)
-    lot = (1 + i.get("small_lot_pct", 0.0)) * (1 + i.get("small_lot_oh", 0.0) / (1 + i["process_wastage"] + i["overhead"]))
+    lot = (1 + i.get("small_lot_pct", 0.0)) * (1 + i.get("small_lot_oh", 0.0) / mk)
     found, amount = set(), 0.0
     for b in res["buckets"]:
         for l in b["lines"]:
@@ -174,11 +177,13 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     should, quote = round(res["total_per_m"], 2), round(res["quote"], 2)
     gap = round(quote - should, 2)
     lot = 1 + i.get("small_lot_pct", 0.0)          # the small-lot upcharge: on conversion only, never on yarn (GP, 3 Dec 2026)
-    before = (1 + i["process_wastage"] + i["overhead"]) / (1 - i["shrinkage"])        # mark-up before margin
+    before = engine.markup(i)                       # mark-up before margin (wastage and overhead; shrinkage is in the warp kg)
     mult = before * (1 + i["margin"])               # a yarn line's
     yarn_cost = res["warp_kg"] * i["warp_rate"] + res["weft_kg"] * i["weft_rate"]
     f = 1 + gap / (yarn_cost * mult) if yarn_cost else None
-    mult = mult * lot * (1 + i.get("small_lot_oh", 0.0) / (1 + i["process_wastage"] + i["overhead"]))   # a conversion line's (weaving)
+    mult = mult * lot * (1 + i.get("small_lot_oh", 0.0) / before)   # a conversion line's (weaving)
+    # the picks weaving is paid on: the PPI, divided by (1 - shrinkage) when the setting says the PPI is the greige one
+    picks = i["ppi"] / (1 - i["shrinkage"]) if engine.ppi_greige(i.get("ppi_is")) else i["ppi"]
     cost_before_margin = (res["total_per_m"] + i.get("volume_discount_per_m", 0.0)) / (1 + i["margin"])      # close enough: upcharges are small
     grp = dict(zip(m["Weaves"]["Weave"], m["Weaves"]["Weave group"]))
     route = next((u["Choice"].split(", ")[1] for u in res["rates_used"] if u["Item"] == "Weaving" and ", " in str(u["Choice"])), None)
@@ -284,8 +289,8 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
             "yarn": None if f is None else {"warp": i["warp_rate"] * f, "weft": i["weft_rate"] * f, "warp_now": i["warp_rate"],
                                              "weft_now": i["weft_rate"], "pct": (f - 1) * 100,
                                              "placeholder": is_ph("Warp yarn") or is_ph("Weft yarn")},
-            "weaving": {"rate": i["weaving_rate"] + gap / mult / i["ppi"], "now": i["weaving_rate"], "placeholder": is_ph("Weaving"),
-                        "per_m_before": gap / mult, "picks": i["ppi"]},
+            "weaving": {"rate": i["weaving_rate"] + gap / mult / picks, "now": i["weaving_rate"], "placeholder": is_ph("Weaving"),
+                        "per_m_before": gap / mult, "picks": picks},
             "margin": {"rate": (quote + i.get("volume_discount_per_m", 0.0)) / cost_before_margin - 1, "now": i["margin"],
                        "placeholder": is_ph("Crimp, wastage, overhead, margin")},
         },
@@ -301,9 +306,15 @@ def result_json(res, quantity=None, notes=(), sel=None):
         "finished_g_per_m": res["finished_g_per_m"], "quote": res["quote"], "gap": res["gap"],
         "gap_pct": res["gap_pct"], "placeholders": res["placeholders"],
         "buckets": [{"name": b["name"], "amount": b["amount"], "pct": b["pct"],
-                     "lines": [{"name": l["name"], "basis": l["basis"], "amount": l["amount"]} for l in b["lines"]]}
+                     "lines": [{"name": l["name"], "basis": l["basis"], "amount": l["amount"], "calc": l["calc"]} for l in b["lines"]]}
                     for b in res["buckets"]],
         "rates_used": [{k: (v if isinstance(v, str) else common.clean(v)) for k, v in u.items()} for u in res["rates_used"]],
+        # GP's method (CLAUDE.md section 12): the yarn's working, step by step, every constant used and where it came from,
+        # and the amounts the lines add up to (the print report reads them)
+        "warp_kg_finished": res["warp_kg_finished"], "warp_kg": res["warp_kg"], "weft_kg": res["weft_kg"],
+        "greige_kg": res["greige_kg"], "yarn_steps": res["yarn_steps"], "constants": res["constants"],
+        "base": res["base"], "subtotal": res["subtotal"], "process_wastage": res["process_wastage"], "overhead": res["overhead"],
+        "order_size_overhead": res["order_size_overhead"], "margin": res["margin"],
     }
 
 

@@ -1593,7 +1593,7 @@ def conversion():
     rows = [r for r in _rows() if r.get("should") is not None and r.get("band") != NOT_RELIABLE]
     out = wi.conversion_rows(rows)
     return {"rows": out, "constructions": len({x["items_group"] for x in out}),
-            "note": "Yarn in it = the yarn lines x the construction's carry (finishing shrinkage and process wastage); the mill's "
+            "note": "Yarn in it = the yarn lines x the construction's carry (process wastage; the finishing shrinkage is already in the warp kg); the mill's "
                     "conversion = its quote ex-mill (the lane's freight taken out) less the yarn in it. Where no lane is set the "
                     "quote is taken as it is, freight and all: marked (incl. freight)."}
 
@@ -1659,14 +1659,14 @@ RANGE_COLS = [("code", "Fabric code"), ("description", "Description"), ("supplie
               ("upload", "Upload"), ("terms_words", "Terms of the price as written"), ("quote_written", "Quote as written Rs/m"),
               ("price", "Quote, delivered, ex-GST Rs/m"), ("ex_mill", "Ex-mill price, ex-GST Rs/m"), ("c2fo", "C2FO price (payment terms) Rs/m"),
               ("basis_words", "Price basis")] + [(f"b:{b}", f"{b} Rs/m") for b in
-              ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Losses", "Overhead", "Margin", "Upcharges and quantity terms"]] + \
+              ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Process wastage", "Overhead", "Margin", "Upcharges and quantity terms"]] + \
              [("should", "Should-cost ex-mill Rs/m"), ("freight", "Freight Rs/m"), ("should_delivered", "Should-cost, delivered Rs/m"),
               ("gap", "Gap Rs/m"), ("gap_pct", "Gap %"), ("metres", "Metres"), ("excess", "Gap Rs (gap x metres)"), ("band", "Verdict"),
               ("trust_label", "Is the tool sure"), ("costed_on", "Costed on"), ("calc_notes", "How the quote was put on the usual terms"),
               ("sheet_info", "From the mill's sheet (status, comments)")]
 DOWNLOADS = {"range": "RightCost_range.xlsx", "negotiate": "RightCost_negotiate_first.xlsx", "mills": "RightCost_mills.xlsx",
              "whatif": "RightCost_what_if.xlsx", "desk": "RightCost_negotiation_desk.xlsx", "workbook": "RightCost_workbook.xlsx"}
-BUCKETS = ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Losses", "Overhead", "Margin", "Upcharges and quantity terms"]
+BUCKETS = ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Process wastage", "Overhead", "Margin", "Upcharges and quantity terms"]
 
 
 def _workbook(rows):

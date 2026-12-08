@@ -60,7 +60,7 @@ def trust(within10, median_gap):
     return "firm" if within10 >= 0.5 and abs(median_gap) <= 6 else "weak"
 
 
-BUCKETS = ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Losses", "Overhead", "Margin",
+BUCKETS = ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Process wastage", "Overhead", "Margin",
            "Upcharges and quantity terms"]
 
 
