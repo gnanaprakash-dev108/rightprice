@@ -38,6 +38,9 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
   rule for which quotes count (`walkaway.rival_test`: sure, costed, not over 30% below should-cost, not stale); a repeat
   order is the same mill's (`mills.order_keys`); latest quote by numeric id; typed numbers finite and above zero; every
   change audited in its own transaction; GETs write nothing (one older exception below).
+- **Claude connector (8 Dec 2026, PRs 75-79):** each person connects Claude (web, phone, desktop) through RightPrice's own
+  sign-in and Claude holds that person's role; changes are recorded as "<name> via Claude". GP connected on 8 Dec 2026.
+  Withdraw it at the user icon > Claude connections. Setup: docs/AZURE_DEPLOY.md.
 - **Empty until GP uses it:** no mill quotes are on the live site yet, so the desk, meeting sheets, walk-away, quote
   history and club orders show empty lists until quotes are uploaded (Right cost > Upload quotes).
 

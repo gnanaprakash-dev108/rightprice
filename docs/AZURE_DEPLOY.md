@@ -377,20 +377,23 @@ as themselves, and Claude then has only that person's role: a Buyer's Claude can
 as "<their name> via Claude". It needs Users and roles on (`RIGHTPRICE_ADMINS`) and the MCP token setting (above), which
 stays the one switch for all of Claude's access. No new Azure app is needed.
 
-**One Azure setting, once (GP):** let Claude reach the sign-in's public addresses without the Microsoft screen. These
-answer only what Claude needs to sign in (no data, no person); the "Allow Claude?" page itself stays behind Microsoft
-sign-in. In Cloud Shell:
+**One Azure setting, once (GP; done 8 Dec 2026):** let Claude reach the sign-in's public addresses without the
+Microsoft screen. These answer only what Claude needs to sign in (no data, no person); the "Allow Claude?" page itself
+stays behind Microsoft sign-in. `az webapp auth update --excluded-paths` does not work in Cloud Shell's az version
+(8 Dec 2026: "unrecognized arguments"), so read the settings, add the paths, and write them back. In Cloud Shell, one
+line at a time:
 
 ```
-az webapp auth show --resource-group rightprice-rg --name rightprice > auth-before.json
-az webapp auth update --resource-group rightprice-rg --name rightprice --excluded-paths "[/mcp, /mcp/health, /.well-known/oauth-protected-resource, /.well-known/oauth-protected-resource/mcp, /.well-known/oauth-authorization-server, /oauth/token, /oauth/revoke]"
-az webapp auth show --resource-group rightprice-rg --name rightprice --query "properties.globalValidation"
+URL="https://management.azure.com/subscriptions/$(az account show --query id -o tsv)/resourceGroups/rightprice-rg/providers/Microsoft.Web/sites/rightprice/config/authsettingsV2?api-version=2022-03-01"
+az rest --method get --url "$URL" > auth-now.json
+jq '.properties.globalValidation' auth-now.json
+jq '.properties.globalValidation.excludedPaths = ["/mcp","/mcp/health","/.well-known/oauth-protected-resource","/.well-known/oauth-protected-resource/mcp","/.well-known/oauth-authorization-server","/oauth/token","/oauth/revoke"]' auth-now.json > auth-new.json
+az rest --method put --url "$URL" --body @auth-new.json --query properties.globalValidation
 ```
 
-The last command must show those seven paths in `excludedPaths`, with `requireAuthentication` still `true`. If the
-command complains about the value, write the list as in step 3 above, or set it in Resource Explorer. **Not tried by the
-build session** (no Azure access). Do not add `/oauth/authorize` or `/oauth/consent`: they must stay behind Microsoft
-sign-in.
+The last line must list those seven paths, with `requireAuthentication` still `true`. `auth-now.json` is the settings
+as they were, to put back (`--body @auth-now.json`) if anything looks wrong. Do not add `/oauth/authorize` or
+`/oauth/consent`: they must stay behind Microsoft sign-in.
 
 Check it (replace the address with the site's):
 
@@ -409,6 +412,8 @@ taken). The second must answer `401` with a `WWW-Authenticate` line naming `reso
    then **Connect**.
 2. RightPrice's "Allow Claude?" page opens (after the Microsoft sign-in, if asked). It shows who you are, the app and
    what your role may do. Click **Allow**. Claude says it is connected; the tools show in a new chat.
+   If Microsoft's sign-in ends on an HTTP 401 page instead, open the site itself in the same browser, sign in there,
+   then click **Connect** in Claude again (8 Dec 2026).
 3. To withdraw it: RightPrice > the user icon > **Claude connections** > **Withdraw**. An admin sees everyone's there.
    Removing the connector in Claude withdraws it too.
 
