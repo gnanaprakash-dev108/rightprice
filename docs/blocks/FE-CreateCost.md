@@ -6,6 +6,26 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Print / PDF rebuilt as the should-cost report (8 Dec 2026, branch builder-b-print on claude/method-v2; GP's spec; not merged)
+
+GP's spec: Print gives a should-cost report on A4 portrait (12 mm margins, 10 pt type, tables 9 pt), two pages for a
+normal fabric, in this order: the header card (as before), Inputs (the choices, two pairs a row), Constants it uses,
+Yarn weight per metre (warp a to f, weft a to d, the total, and why PPI x reed space is metres of weft), Cost lines
+(# | Line | Calculation | Rs/m | Running total | Share: the base after the direct costs, then process wastage,
+overhead, margin, upcharges and the should-cost; lines at Rs 0 left out, GP's decision), Rates used (with each rate's
+table and a red "Placeholder" badge), Paid for similar cloth, and the bar chart. A section moves whole to the next page;
+only a table longer than a page splits, its header row repeated and no row cut; a cost group never splits. Footer on
+every page from @page margin boxes (Chromium supports them: checked in Chromium 158): the fabric code, "Should-cost
+Rs X/m", when it was printed, "Page n of N".
+
+`web/pages/cost.js`: `printReport()` builds the report from the cost as drawn, only while it prints (from the Print button
+or the browser's own menu); the screen view is unchanged. It reads Method v2's fields of `POST /api/cost`
+(`yarn_steps`, `constants`, each line's `calc`, `base`, `process_wastage`, `overhead`, `margin`, each rate's `table`
+and `placeholder`); a field missing leaves its section or detail out. The old stamp line and the opened tables are gone.
+`web/pages/cost.css`: the report's own rules. Checked: check_browser part 2-create (Method v2's answer for Qlty-1 stubbed
+in the check, `method_v2_answer`, until the engine lands: Rs 177.43, sections in order, the page set-up, no "Losses",
+lines at Rs 0 hidden, two A4 pages).
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `web/pages/cost.js`: comments only (made-up fabric codes).
