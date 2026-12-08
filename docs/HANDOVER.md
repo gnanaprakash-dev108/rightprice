@@ -45,6 +45,12 @@ standing instructions), then this file, then
   in PAGES.md, a row in BLOCKS.md's "Pages and their blocks" and in `web/pages/blocks.js` (`tools/blocks_check.py` fails
   when two pages share a block or a page names no block).
 
+- **Claude connector live (8 Dec 2026, PRs 75-79):** RightPrice's own sign-in for Claude (BE-Connect), as MailHub.
+  GP connected on claude.ai and a read-only call through it worked. The Azure excluded paths are set (the az rest steps
+  in AZURE_DEPLOY.md). Fixes found on the first live connect: the health count lists every tool (the deploy's start
+  check); claude.ai refuses Python's default User-Agent, so the client fetch names RightPrice; the consent pages must
+  not say `no-referrer` (header or `<meta>`), or Allow posts `Origin: null` and Azure's front layer answers a blank 403.
+
 ## Next work
 
 The ranked to-do list is in PROGRESS.md ("To-do, ranked"). Take the top item, one at a time; GP sets the order.
