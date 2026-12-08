@@ -275,6 +275,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+# claude.ai answers 403 to Python's own "Python-urllib/3.x" (8 Dec 2026, the first live connect), so the fetch names itself
+USER_AGENT = "RightPrice/1.0 (Claude connector sign-in)"
+
 _fetching = threading.BoundedSemaphore(CIMD_AT_ONCE)
 
 
@@ -307,7 +310,7 @@ def fetch_document(url):
 def _fetch(url, deadline):
     opener = urllib.request.build_opener(_NoRedirect)
     try:
-        with opener.open(urllib.request.Request(url, headers={"Accept": "application/json"}), timeout=CIMD_TIMEOUT) as r:
+        with opener.open(urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT}), timeout=CIMD_TIMEOUT) as r:
             kind = (r.headers.get("content-type") or "").split(";")[0].strip().lower()
             if kind != "application/json" and not re.match(r"^application/[\w.+-]*\+json$", kind):
                 raise ClientError("not_json")
