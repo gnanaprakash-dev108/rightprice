@@ -1,0 +1,18 @@
+/* FE-Connections: Claude connections (web/pages/connections.js), a short list in the shell's own look. Uses the shell's
+   colour roles (rightcost.css). Its own file (one style file per page, GP, 7 Dec 2026). */
+.cn-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-top: 14px; max-width: 900px; }
+.cn-card h2 { font-size: 15px; margin: 0 0 6px; }
+.cn-list { list-style: none; margin: 0; padding: 0; }
+.cn-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.cn-item:first-child { border-top: 0; }
+.cn-main { flex: 1 1 auto; min-width: 0; }
+.cn-app { font-weight: 700; }
+.cn-dev { font-weight: 400; color: var(--text2); }
+.cn-sub { color: var(--text2); font-size: 13px; overflow-wrap: anywhere; }
+.cn-out { flex: 0 0 auto; min-height: 36px; }
+.cn-none { color: var(--text2); margin: 4px 0; }
+@media (max-width: 600px) {
+  .cn-card { padding: 12px; }
+  .cn-item { flex-direction: column; align-items: stretch; gap: 8px; }
+  .cn-out { width: 100%; min-height: 44px; }
+}
