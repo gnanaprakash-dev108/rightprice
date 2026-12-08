@@ -96,8 +96,10 @@ def negotiations():
     return {"kinds": NEGO_KINDS, "items": {k: _nego_view(v) for k, v in _negos().items()}}
 
 
-def negotiation_event(payload: dict, who: str = ""):
-    """Record one step: the mill's quote, our counter, a revised quote, or the agreed price."""
+def negotiation_event(payload: dict, who: str = "", by_email: str = ""):
+    """Record one step: the mill's quote, our counter, a revised quote, or the agreed price. by_email: a person's
+    sign-in address when Claude records the step for them (kept beside "<name> via Claude", so their "own" steps are
+    told apart from another person's with the same name); never read from the payload."""
     key, kind = str(payload.get("key") or ""), payload.get("kind")
     price = common._num_or_none(payload.get("price"))
     if not key or kind not in NEGO_KINDS:
@@ -127,6 +129,8 @@ def negotiation_event(payload: dict, who: str = ""):
     event = {"id": f"{dt.datetime.now():%Y%m%d%H%M%S%f}", "at": dt.datetime.now().isoformat(timespec="seconds"),
              "date": day_.isoformat(), "kind": kind, "price": round(price, 2), "note": str(payload.get("note") or "")[:500],
              "by": who}         # the signed-in person (the web layer reads it from Azure's sign-in), or "AI assistant"
+    if by_email:
+        event["by_email"] = by_email    # kept in the step's extra fields: no new column
     try:
         rec = store.get().add_step(key, fields, event, seen=seen)
     except store.Conflict:

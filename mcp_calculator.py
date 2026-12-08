@@ -24,11 +24,17 @@ def register(ms):
         above the range; the Rs above the top of the range and the Rs above should-cost + freight on them, the tool sure and unsure
         apart, never added; the average gap; `words` says each), each mill's figures on the same rule, the keys of the rows to negotiate first (the biggest gap in rupees times metres first), the
         price basis in use (Ex-mill + freight, or C2FO + freight), each mill's rate card worked back from its sheets, and the
-        column-mapping templates kept. Changes nothing."""
-        v = _calc()[0].view()
+        column-mapping templates kept. Changes nothing. While the Calculator's new parts are shown to admins first, someone
+        else's Claude gets what their screen shows: the tiles, the rows to negotiate first and the basis, without the uploads,
+        mills, rate cards and templates (`hidden` says so)."""
+        from rules import access
+        calculator = _calc()[0]
+        v = calculator.view()
+        if not calculator.feature_shown_to(access.assistant_caller()):
+            v = dict(v, mills=[], uploads=[], rate_cards=[], mappings=[], hidden=calculator.FEATURE_WORDS)
         return {"uploads": v["uploads"], "kpis": v["kpis"], "mills": v["mills"][:30], "negotiate_first": v["negotiate_first"][:30],
                 "basis": v["basis"], "rate_cards": v["rate_cards"][:30], "templates": [{k: m[k] for k in ("mill", "name", "whose", "mapping", "saved_by", "saved_at")}
-                                                                                     for m in v["mappings"]]}
+                                                                                     for m in v["mappings"]], **({"hidden": v["hidden"]} if "hidden" in v else {})}
 
     @tool(mirrors="POST /api/calculator/upload", writes=True)
     def calculator_upload(file_base64: str, file_name: str, mill: str = "", plant: str = "", freight_included: bool = True,

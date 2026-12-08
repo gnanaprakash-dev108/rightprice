@@ -212,6 +212,10 @@ if STORE:
     import masters  # noqa: E402
     import server  # noqa: E402
     from rules import common as rules_common, drafts as rules_drafts, mills as rules_mills  # noqa: E402
+    from rules import access as _access  # noqa: E402
+    # the checks' own calls of the AI assistant's tools (not through /mcp) act as the fixed token, as a laptop's stdio does;
+    # /mcp sets its caller per request (server.py McpGate). Unset, every tool is refused (checks/connector_checks.py)
+    _access.assistant_as(_access.TOKEN_CALLER)
 
 
 def _lap(label, since):
@@ -5519,6 +5523,7 @@ def assistant_checks():
         pk, answers = f"Fabric list|{rows_web[0]['id']}", []
 
         def at_once():
+            _access.assistant_as(_access.TOKEN_CALLER)      # a new thread names its caller (none is ever assumed)
             got = asyncio.run(ms.mcp.call_tool("record_tracker_step", {"key": pk, "kind": "Mill's quote", "price_per_m": 185, "date": today}))
             answers.append(json.loads(got.content[0].text))
         racing = [threading.Thread(target=at_once) for _ in range(6)]

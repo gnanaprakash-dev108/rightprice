@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The feature switch for Claude's tools (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
+
+`FEATURE_ROUTES` names the addresses the switch holds back (each calls `feature_or_403`; a connector check holds the list
+to the routes), `feature_shown_to(caller)` and `feature_refusal(route, caller)` decide it for the AI assistant's caller as
+`feature_for` does for a person on the screens. Nothing changes on the screens. Checked: check_server connector, access and assistant parts.
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `rules/calculator.py`: the mill-sheet columns are `mill_sheet.columns(m)` (the rate master's reference column), and

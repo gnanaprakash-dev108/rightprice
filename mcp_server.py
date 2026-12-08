@@ -134,6 +134,14 @@ def caller_name():
     return access.assistant_caller()["name"]
 
 
+def caller_email():
+    """The sign-in address of the person Claude acts for, or "" for the fixed token (and a laptop's stdio). Which steps
+    are "mine" is told by the name and this address together: two people may share a display name."""
+    from rules import access
+    who = access.assistant_caller()
+    return who["email"] if who["kind"] == "person" else ""
+
+
 def _recorded():
     """What the answer says about who made the change: the name the database records it under (caller_name)."""
     return caller_name()
@@ -190,7 +198,7 @@ def tool(*, mirrors, writes=False, destructive=None, outside=False):
         @functools.wraps(f)
         async def run(*args, **kwargs):
             from rules import access
-            refused = access.assistant_refusal(mirrors)
+            refused = await anyio.to_thread.run_sync(_refusal, mirrors, access.assistant_caller())
             if refused:
                 return {"error": refused}
             # the worker thread acts for the same caller, said outright (not left to contextvars reaching the thread)
@@ -203,11 +211,34 @@ def tool(*, mirrors, writes=False, destructive=None, outside=False):
 _every_tool = mcp.list_tools
 
 
+def _refusal(route, caller):
+    """Why this caller may not use a tool mirroring `route`, or None: the address's permission (rules/access.py), then the
+    Calculator's feature switch (rules/calculator.py feature_refusal), each as the screens decide it."""
+    from rules import access, calculator
+    mark = access.assistant_as(caller)
+    try:
+        return access.assistant_refusal(route) or calculator.feature_refusal(route, caller)
+    finally:
+        access.assistant_reset(mark)
+
+
 async def _tools_for_caller():
-    """tools/list: only the tools the caller may use (BE-Connect: a person through Claude sees their role's tools; the fixed
-    token, every tool). A tool not listed is refused all the same if called (tool() above)."""
-    from rules import access
-    return [t for t in await _every_tool() if access.assistant_refusal(MIRRORS.get(t.name, "")) is None]
+    """tools/list: only the tools the caller may use (BE-Connect: a person through Claude sees their role's tools, with the
+    Calculator's switch as their screens have it; the fixed token, every tool). A tool not listed is refused all the same if
+    called (tool() above)."""
+    from rules import access, calculator
+    caller = access.assistant_caller()
+    tools = await _every_tool()
+
+    def allowed():
+        shown = calculator.feature_shown_to(caller)         # the switch read once for the whole list
+        mark = access.assistant_as(caller)
+        try:
+            return [t for t in tools if access.assistant_refusal(MIRRORS.get(t.name, "")) is None
+                    and (shown or MIRRORS.get(t.name, "") not in calculator.FEATURE_ROUTES)]
+        finally:
+            access.assistant_reset(mark)
+    return await anyio.to_thread.run_sync(allowed)       # the switch is a setting in the database: not on the server's own loop
 
 
 mcp.list_tools = _tools_for_caller          # MCPServer answers tools/list with self.list_tools()
@@ -574,7 +605,8 @@ def record_tracker_step(key: str, kind: str, price_per_m: float, date: str = "",
         rec = s.tracker.negotiation_event({"key": key, "kind": kind, "price": p, "date": date or None, "seen": len(rec0.get("events", [])),
                                    "note": (str(note or "").strip()[:440] + " (recorded through the AI assistant)").strip(), "code": r["code"],
                                    "supplier": r.get("supplier"), "description": r.get("description"), "source": r["source"],
-                                   "metres": r.get("metres"), "should": r.get("should"), "row_price": r.get("price")}, who=caller_name())
+                                   "metres": r.get("metres"), "should": r.get("should"), "row_price": r.get("price")}, who=caller_name(),
+                                   by_email=caller_email())
     except Exception as e:
         return _fail(e)
     new = [w for w in rec["summary"]["warnings"] if not before or w not in before["warnings"]]
@@ -590,7 +622,8 @@ def remove_my_tracker_step(key: str, kind: str, price_per_m: float, date: str = 
     recorded is removed with remove_tracker_step, as an admin can on the fabric's Negotiation tab."""
     s = _s()
     rec = s.tracker._negos().get(key) or {}
-    mine = [e for e in rec.get("events", []) if e.get("by") == caller_name() and e["kind"] == kind and abs(e["price"] - float(price_per_m)) < 0.005 and (not date or e["date"] == date)]
+    me, my_email = caller_name(), caller_email()
+    mine = [e for e in rec.get("events", []) if e.get("by") == me and (e.get("by_email") or "") == my_email and e["kind"] == kind and abs(e["price"] - float(price_per_m)) < 0.005 and (not date or e["date"] == date)]
     if not mine:
         return {"error": "No step with that kind and price recorded by the assistant on this fabric. Steps a person recorded are removed on the fabric's Negotiation tab."}
     ordered = s.tracker._nego_order(rec.get("events", []))
@@ -1879,4 +1912,6 @@ import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.rate_v
 
 
 if __name__ == "__main__":
+    from rules import access as _access
+    _access.assistant_as(_access.TOKEN_CALLER)      # stdio: the fixed role, said outright (unset, every tool is refused)
     mcp.run()           # stdio: for an assistant on the same machine as the data

@@ -614,18 +614,21 @@ def check(headers, need):
     return 403, f"Your role ({p['role']}) may not {VERB.get(_needs(need)[0], need)}. Ask an admin if you need to."
 
 
-# who is using the AI assistant's tools in this request (BE-Connect, Claude's sign-in): the fixed token's role (the default:
-# a laptop's stdio, the checks' own calls, and /mcp with RIGHTPRICE_MCP_TOKEN), or a person who allowed Claude, with the
-# role and permissions they hold today. server.py's McpGate sets it for each /mcp request; a tool reads it, and runs in a
-# worker thread with it (contextvars follow the thread).
+# who is using the AI assistant's tools in this request (BE-Connect, Claude's sign-in): the fixed token's role (set by
+# server.py's McpGate for /mcp with RIGHTPRICE_MCP_TOKEN, by mcp_server.py for a laptop's stdio, and by the checks for their
+# own calls), or a person who allowed Claude, with the role and permissions they hold today (McpGate, for each /mcp
+# request). A tool reads it, and runs in a worker thread with it (contextvars follow the thread). Set by nobody: no
+# permission at all (NO_CALLER), so a path that forgets to set it is refused, never let in as an admin.
 TOKEN_CALLER = {"kind": "token", "name": ASSISTANT, "email": "", "role": ASSISTANT, "allowed": ASSISTANT_ALLOWED}     # the set itself: a change to it counts at once
+NO_CALLER = {"kind": "none", "name": ASSISTANT, "email": "", "role": None, "allowed": frozenset()}
 _CALLER = contextvars.ContextVar("rightprice_assistant_caller", default=None)
 VIA_CLAUDE = "{name} via Claude"            # how a person's changes through Claude are recorded (a question for GP)
 
 
 def assistant_caller():
-    """Who the AI assistant's tools act for in this request: TOKEN_CALLER, or a person's (person_caller)."""
-    return _CALLER.get() or TOKEN_CALLER
+    """Who the AI assistant's tools act for in this request: TOKEN_CALLER, a person's (person_caller), or NO_CALLER (nobody
+    said: nothing is allowed)."""
+    return _CALLER.get() or NO_CALLER
 
 
 def assistant_as(caller):
@@ -658,6 +661,8 @@ def assistant_refusal(route):
     if need is None:
         return f"This tool mirrors {route}, which has no permission assigned, so it is refused. Nothing was done."
     who = assistant_caller()
+    if who["kind"] == "none":
+        return "Nobody is named as the caller of the AI assistant's tools in this request, so this is refused. Nothing was done."
     if opens(need, who["allowed"]):
         return None
     if who["kind"] == "person":
@@ -699,7 +704,7 @@ def _admin(headers, assistant=False):
     if assistant:
         who = assistant_caller()
         if "do:manage_users" not in who["allowed"]:
-            raise Refused(403, f"{'The AI assistant' if who['kind'] == 'token' else 'Your role (' + who['role'] + ')'} may not {VERB['do:manage_users']}.")
+            raise Refused(403, f"{'Your role (' + who['role'] + ')' if who['kind'] == 'person' else 'The AI assistant'} may not {VERB['do:manage_users']}.")
         return who["name"]
     p = person(headers)
     if not p["let_in"] or "do:manage_users" not in p["allowed"]:
@@ -718,7 +723,7 @@ def users_view(headers=None, assistant=False):
     if assistant:
         who = assistant_caller()
         if "page:users" not in who["allowed"]:
-            raise Refused(403, f"{'The AI assistant' if who['kind'] == 'token' else 'Your role (' + who['role'] + ')'} may not {VERB['page:users']}.")
+            raise Refused(403, f"{'Your role (' + who['role'] + ')' if who['kind'] == 'person' else 'The AI assistant'} may not {VERB['page:users']}.")
     else:
         p = person(headers or {})
         if not p["let_in"] or "page:users" not in p["allowed"]:
@@ -810,6 +815,9 @@ def change_person(payload, headers=None, assistant=False):
             data_users.log(c, at, who, "name changed", email, {"from": old["name"], "to": new["name"]})
         if "active" in new:
             data_users.log(c, at, who, "switched on" if new["active"] else "switched off", email, {})
+        if new.get("active") is False:
+            from rules import connector      # BE-Connect: switched off withdraws their Claude connections for good
+            connector.withdraw_person(c, email, by=who)
     return {"changed": email, "what": sorted(new)}
 
 

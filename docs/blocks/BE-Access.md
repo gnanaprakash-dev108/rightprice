@@ -6,6 +6,13 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Claude sign-in: no caller is no permission; switched off withdraws (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
+
+`assistant_caller()` no longer falls back to the fixed key when nobody is named: it gives NO_CALLER (no permission), and
+`assistant_refusal` refuses then. The fixed key is named outright: server.py's McpGate, the laptop's stdio
+(`mcp_server.py` run directly) and check_server. `change_person` switching someone off withdraws their Claude
+connections (BE-Connect `withdraw_person`). Checked: check_server connector, access and assistant parts.
+
 ## Claude's own sign-in: the caller (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
 
 The AI assistant's tools now act for a caller kept per request (`assistant_caller`, a context variable set by server.py's

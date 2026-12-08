@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Claude sign-in: the Calculator switch, and "mine" by address (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
+
+The tools mirroring an address held back by the Calculator's "shown to admins first" switch are refused, and left out of
+tools/list, for a person whose screens would refuse it (`calculator.feature_refusal` / `feature_shown_to`; the fixed key
+and an Admin keep them); calculator_overview hides what its screen hides. A step recorded through Claude keeps the
+person's sign-in address beside "<name> via Claude" (`by_email`, in the step's extra fields), and
+`remove_my_tracker_step` matches both, so two people of the same name cannot remove each other's steps. Checked: check_server connector, access and assistant parts.
+
 ## Claude's own sign-in: per-person tools (8 Dec 2026, branch claude/claude-connector-179670146619623; GP's approved plan; not merged)
 
 Every tool records its change under `caller_name()` (the fixed key: "AI assistant"; a person through Claude: "<name> via
