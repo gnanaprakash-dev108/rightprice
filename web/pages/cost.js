@@ -527,7 +527,7 @@
     // 3. every constant the cost uses, with where it comes from
     const constants = (res.constants || []).length ? prSection("pr-constants", "Constants it uses",
       prTable("pr-constants-t", [["Constant", 30], ["Value", 20, "n"], ["Where it comes from", 50]],
-        h("tbody", {}, res.constants.map(c => h("tr", {}, td(c.name), td(`${num(c.value)}${blank(c.unit) ? "" : " " + c.unit}`, "n"), td(c.source || "")))))) : null;
+        h("tbody", {}, res.constants.map(c => h("tr", {}, td(c.name), td(c.unit === "share" && typeof c.value === "number" ? `${num(+(c.value * 100).toFixed(3))}%` : `${num(c.value)}${blank(c.unit) ? "" : " " + c.unit}`, "n"), td(c.source || "")))))) : null;
 
     // 4. the yarn weight per metre, step by step: the warp a to f, the weft a to d, then the two together
     const ys = res.yarn_steps || null;
