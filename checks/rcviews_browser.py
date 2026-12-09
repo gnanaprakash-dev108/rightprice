@@ -82,7 +82,7 @@ def desktop(page, app, theme, check, cb):
     page.wait_for_timeout(200)
     hover = page.evaluate("() => !document.getElementById('tip').hidden && document.getElementById('tip').textContent")
     page.mouse.move(5, 450)
-    grp.click()
+    grp.click(force=True)          # aria-disabled: a real click all the same
     page.wait_for_timeout(200)
     click = page.evaluate("() => [!document.getElementById('tip').hidden && document.getElementById('tip').textContent, state.tab, location.hash]")
     check("Right cost's Group items tab says \"Coming soon\" on hover and on click, and opens nothing (part G1)",

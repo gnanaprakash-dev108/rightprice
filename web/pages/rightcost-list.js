@@ -23,8 +23,9 @@ function shownTable(rows) {
   const cellText = (r, c) => {
     if (c.type === "num") { const v = c.value ? c.value(r) : r[c.id]; return v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v); }
     if (c.type === "edit-dd" || c.type === "edit-text") return String(val(r, c.id) || "");
-    const td = cellFor(r, c, () => "", () => null, null);
-    return (td.textContent || "").replace(/\s+/g, " ").trim();
+    const td = cellFor(r, c, () => "", () => null, null), said = e => (e.textContent || "").replace(/\s+/g, " ").trim();
+    if (td.querySelector(".rc-l2")) return [...td.children].map(said).filter(Boolean).join(" · ");          // a two-line cell (part G9): its lines apart
+    return said(td);
   };
   return { heads: cols.map(c => headOf(c) || c.header || c.id), rows: rows.map(r => cols.map(c => cellText(r, c))) };
 }
@@ -370,7 +371,7 @@ function rcGroups() {
     fetch("/api/costs/groups").then(x => x.ok ? x.json() : null).then(d => { cgMemo.rows = rows; cgMemo.data = d && d.rows || {}; cgMemo.asking = false; render(); })
       .catch(() => { cgMemo.rows = rows; cgMemo.data = {}; cgMemo.asking = false; });
   }
-  return cgMemo.rows === state.rows ? cgMemo.data : null;
+  return cgMemo.data;          // the last answer while the list's next reading is asked for: no blank flash on each refresh
 }
 const rcGroup = (r, i) => { const d = rcGroups(), g = d && d[keyOf(r)]; return g ? g[i] : null; };
 function rcTemplate(r, col) {
@@ -379,7 +380,7 @@ function rcTemplate(r, col) {
     fetch("/api/costs/template").then(x => x.ok ? x.json() : null).then(d => { rcTpl.rows = rows; rcTpl.data = d && d.rows || {}; rcTpl.asking = false; render(); })
       .catch(() => { rcTpl.rows = rows; rcTpl.data = {}; rcTpl.asking = false; });
   }
-  const v = rcTpl.rows === state.rows && rcTpl.data && rcTpl.data[keyOf(r)];
+  const v = rcTpl.data && rcTpl.data[keyOf(r)];          // the last answer while the next is asked for
   return v && v[col] !== undefined ? v[col] : null;
 }
 // "Cotton 40S" -> "40S", "Cotton 2/80" -> "2/80", "Linen 40 Lea" -> "40 Lea": the count in a yarn's name

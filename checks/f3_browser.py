@@ -276,7 +276,7 @@ def right_cost(page, app, look, phone, check, openpyxl):
     for fmt in ("csv", "xlsx"):
         fname, fh, frows = export(page, fmt, phone, opener)
         code_col = "Fabric code" if "Fabric code" in fh else "Fabric"          # IA v3 (part G9): the Costing view's Fabric column carries the code
-        codes = [shown_text(r[fh.index(code_col)]) for r in frows[:10]] if code_col in fh else []
+        codes = [shown_text(r[fh.index(code_col)]).split(" ")[0] for r in frows[:10]] if code_col in fh else []          # the code, then its name and construction
         check(f"F3 Right cost ({look}): Export, {fmt.upper()} as shown: the columns shown in their order, every row the filter keeps, sorted as shown",
               fname.endswith("." + fmt) and [shown_text(x) for x in fh] == shown_heads == t["heads"] and len(frows) == t["n"] == got and codes == t["codes"]
               and [shown_text(x) for x in first_shown[:len(codes)]] == codes, f"{fname} {fh[:5]} {shown_heads[:5]} {len(frows)}/{t['n']} {codes[:3]} {first_shown[:3]}")
