@@ -8,9 +8,10 @@ made-up master) 177.16 with no card before and after. An app of its own with use
 setup loaded; the made-up mills "Mill A" and "Mill B" quoted here. Nothing changes a rate of Standard's, nor the default
 freight. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
 import time
+import urllib.parse
 
 ADMIN = "gp@example.com"
-BUYER = "b@example.com"
+BUYER = "mcb@example.com"          # a Buyer of its own (section "rates" adds b@example.com to the same database)
 QLTY1 = 177.16
 
 
@@ -168,8 +169,8 @@ def run(data, check, cb):
             page.click(".pg .rc-remove")
             page.wait_for_selector(".scrim.confirm button.fill")
             page.click(".scrim.confirm button.fill")
-            page.wait_for_selector(".pg .rs-chips .chip")
-            page.wait_for_function("() => !document.querySelector('.pg .rc-compare') && /Standard rates/.test(document.querySelector('.pg .rs-pick').innerText)")
+            page.wait_for_function("() => { const p = document.querySelector('.pg .rs-pick'); return !!p && !!document.querySelector('.pg .rs-chips .chip') "
+                                   "&& !document.querySelector('.pg .rc-compare') && /Standard rates/.test(p.innerText); }")
             page.wait_for_timeout(300)
             items3, _ = menu(page)
             gone = api("/api/mill-cards")["cards"]
@@ -189,7 +190,7 @@ def run(data, check, cb):
             one = fr["mills"][0]
             pick(page, one["key"], ".pg .rs-pick")
             page.wait_for_function("k => document.querySelector('.pg .rs-pick').innerText.includes(k)", arg=one["name"])
-            mine_ = api(f"/api/freight-rates?mill={one['key']}")
+            mine_ = api("/api/freight-rates?mill=" + urllib.parse.quote(one["key"]))
             shown = page.evaluate("() => [...document.querySelectorAll('.pg table.freight-lanes tbody tr')].map(tr => tr.children[0].innerText)")
             picked_default = page.locator(".pg .fr-default").count()
             check(f"{k} Freight charges' picker lists Standard rates and every mill with a lane, no \"+ Add a mill's card\"; Standard shows every "
