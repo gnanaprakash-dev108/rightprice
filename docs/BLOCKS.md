@@ -155,7 +155,7 @@ requests to the server, the font.
 - `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
 - `web/pages/grid.css` (part F3: the table tool's look)
 - `web/fonts.css`
-- `web/fonts/` (Manrope and its licence: 3 files)
+- `web/fonts/` (Poppins 400, 500, 600 and 700, Latin and Latin Extended, and its licence: 9 files)
 
 **Requests:** calls `GET /api/meta`, `GET /api/table/{sheet}` (the drop-down lists and rate tables every page reads); RP.grid asks the address each page gives it (its list and its download), never one of its own.
 

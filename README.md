@@ -185,7 +185,7 @@ deployed version, so a deploy replaces it and clears its caches) keeps the app a
 connection the app still opens, shows the data last seen with "You're offline – showing data from <time>" and Retry,
 and anything that would change data says it needs a connection. It never keeps anything but GET answers of this site
 (not /mcp, sign-in, downloads, uploads or anything sent with an Authorization header), and the kept answers are
-deleted when another person signs in on that browser and at Log out. Manrope is served by the app (`web/fonts/`, OFL).
+deleted when another person signs in on that browser and at Log out. Poppins is served by the app (`web/fonts/`, OFL).
 On a phone (`web/phone.css`, `web/phone.js`; under 700 px wide or under 500 px high, the same as Right cost's cards): since package E
 (30 Nov 2026, as GP's Mailhub app) the side panel is a bar of tabs at the foot of the screen (Home, Right cost, New cost,
 Prices, Account; the purchase history is in the Account sheet), clear of the iPhone's home bar; the Prices and Account menus,

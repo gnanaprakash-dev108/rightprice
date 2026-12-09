@@ -11,21 +11,21 @@
   --rp-font: Poppins, "Segoe UI", system-ui, sans-serif;
   --rp-page: #f2f0eb; --rp-card: #ffffff; --rp-card2: #f8f7f3; --rp-line: #e4e1da;
   --rp-text: #0f172a; --rp-text2: #5a6372; --rp-muted: #4b5563;
-  --rp-ink: #0f172a; --rp-ink2: #1e293b; --rp-ink-text: #cbd5e1; --rp-ink-hover: rgba(255, 255, 255, .09); --rp-on-ink: #ffffff;
+  --rp-ink: #0f172a; --rp-ink2: #1e293b; --rp-ink-text: #cbd5e1; --rp-ink-hover: rgba(255, 255, 255, .09); --rp-ink-line: rgba(255, 255, 255, .12); --rp-on-ink: #ffffff;
   --rp-aqua: #2bb9bd; --rp-on-aqua: #0f172a; --rp-link: #0a777b; --rp-aqua-soft: #dff5f5; --rp-aqua-band: #e6f6f6;
   --rp-primary: #0f172a; --rp-on-primary: #ffffff;
   --rp-hover: #f1efea; --rp-selected: #dff5f5; --rp-edited: #fff0b8; --rp-toast: #0f172a; --rp-scrim: rgba(15, 23, 42, .45);
-  --rp-above: #c8442c; --rp-red: #c02b2b; --rp-red-soft: #fde8e8; --rp-amber: #8a5200; --rp-amber-soft: #fdf1d8; --rp-amber-line: #f5c542;
+  --rp-above: #c8442c; --rp-badge: #d93036; --rp-red: #c02b2b; --rp-red-soft: #fde8e8; --rp-amber: #8a5200; --rp-amber-soft: #fdf1d8; --rp-amber-line: #f5c542;
   --rp-tab-strip: #ffffff; --rp-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .05);
 }
 :root[data-theme="dark"] {
   --rp-page: #0b1120; --rp-card: #151d2e; --rp-card2: #111827; --rp-line: #263041;
   --rp-text: #e5e7eb; --rp-text2: #9aa4b5; --rp-muted: #c3cad6;
-  --rp-ink: #0f172a; --rp-ink2: #1e293b; --rp-ink-text: #cbd5e1; --rp-ink-hover: rgba(255, 255, 255, .08); --rp-on-ink: #ffffff;
+  --rp-ink: #0f172a; --rp-ink2: #1e293b; --rp-ink-text: #cbd5e1; --rp-ink-hover: rgba(255, 255, 255, .08); --rp-ink-line: rgba(255, 255, 255, .12); --rp-on-ink: #ffffff;
   --rp-aqua: #2bb9bd; --rp-on-aqua: #0f172a; --rp-link: #2bb9bd; --rp-aqua-soft: #123a40; --rp-aqua-band: #10303a;
   --rp-primary: #2bb9bd; --rp-on-primary: #0f172a;
   --rp-hover: #1b2538; --rp-selected: #123a40; --rp-edited: #3a3310; --rp-toast: #020617; --rp-scrim: rgba(2, 6, 23, .6);
-  --rp-above: #f07a63; --rp-red: #f87171; --rp-red-soft: #3a1b1f; --rp-amber: #fbbf24; --rp-amber-soft: #33290f; --rp-amber-line: #f5c542;
+  --rp-above: #f07a63; --rp-badge: #d93036; --rp-red: #f87171; --rp-red-soft: #3a1b1f; --rp-amber: #fbbf24; --rp-amber-soft: #33290f; --rp-amber-line: #f5c542;
   --rp-tab-strip: #151d2e; --rp-shadow: none;
 }
 /* the pages' own names for them (the earlier screens' palette, by role) */
