@@ -886,7 +886,7 @@ def package_d(browser, p, app, check):
     # the side panel: its entries and the item lit
     page = page_at()
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
-    rail = page.evaluate("[...document.querySelectorAll('.rail .item')].filter(b => !b.hidden && b.offsetParent).map(b => b.dataset.id)")
+    rail = page.evaluate("[...document.querySelectorAll('.rail .grp.menus .item')].filter(b => !b.hidden && b.offsetParent).map(b => b.dataset.id)")          # the menus; Uploads, Downloads, Notifications sit at the foot
     links = lambda: page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(b => b.textContent)")
     page.click('.rail .item[data-id="purchases"]'); page.wait_for_timeout(300)
     purch = links()

@@ -394,7 +394,7 @@ function renderPage(main) {
     return soon ? soonOn(b) : b;
   })) : null;
   const menuName = MENU_NAME[place.menu];
-  const firstTab = tabsOf.length && tabsOf[0][0] === place.tab;
+  const firstTab = tabsOf.length && tabsOf[0][0] === place.tab && id === place.tab;          // a page under a tab (Create cost checks) names itself
   const crumb = h("div", { class: "crumb" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
     place.menu && place.menu !== "home" && menuName ? [" › ", h("span", {}, menuName)] : null,
     " › ", place.key && !firstTab ? [h("a", { href: sectionHref(place.key) || "#" + id }, title), " › ", h("span", {}, place.label)] : h("span", {}, title));

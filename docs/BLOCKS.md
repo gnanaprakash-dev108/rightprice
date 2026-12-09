@@ -1728,7 +1728,7 @@ copies and the upload template were deleted (they stay in git history). `docs/IN
 
 What the label at the top right of each page says, and the big panels over a page (check_browser's section "blocks"
 opens each address below as an admin with the names on and compares the label with this table; `web/pages/blocks.js`
-holds the same list).
+holds the same list). An old address (`#rates`, `#blendyarns`) opens its new place and shows that place's block.
 
 | Address | Page | Block |
 |---|---|---|
@@ -1747,11 +1747,9 @@ holds the same list).
 | `#intake` | Market prices > Yarn prices > Bring in prices | FE-Market-BringIn |
 | `#forecast`, `#forecast/<sources, mills, report or settings>` | Market prices > Yarn prices > Yarn forecast | FE-Market-YarnForecast |
 | `#budget` | Market prices > Yarn prices > Yarn forecast > Fabric cost ahead | FE-Market-CostAhead |
-| `#rates` | Rates and settings > Mill rate card | FE-Rates-RateCard |
 | `#ratecard` | Rates and settings > Mill rate card | FE-Rates-RateCard |
 | `#costsheets` | Rates and settings > Mill rate card > Mill cost sheets | FE-Rates-CostSheets |
 | `#freight` | Rates and settings > Freight charges | FE-Rates-Freight |
-| `#blendyarns` | Market prices > Yarn prices | FE-Market-Yarn |
 | `#settings` | Rates and settings > Calculation settings | FE-Rates-Settings |
 | `#cost-checks` | Rates and settings > Calculation settings > Create cost checks | FE-Rates-CostChecks |
 | `#purchase-lines` | Purchases > Purchase lines | FE-Purchases-Lines |
