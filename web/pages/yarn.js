@@ -12,6 +12,7 @@
 (function () {
   "use strict";
   const { h, fill, fmt, day, getJSON, postJSON, toast, dataTable, editTable, tableCard, basisTag, plainBasis, can } = RP.kit;
+  const sheet = name => getJSON("/api/table/" + name);          // a rate table, as read by every page (GET /api/table/{sheet})
   const isCotton = blend => /^(Cotton|Organic Cotton)/.test(String(blend ?? ""));          // rules/blend_rates.py _is_cotton
   const PH = "Placeholder";                                                                  // blends.py PH
   const CHIPS = [["all", "All"], ["cotton", "Cotton"], ["blends", "Blends and other fibres"]];
@@ -122,8 +123,8 @@
     // the fibre factors (Fibre_Factors): each fibre's yarn family, its ratios to cotton and its process adds
     const facBox = h("div");
     const facView = async () => {
-      const t = await getJSON("/api/table/Fibre_Factors");
-      const edit = RP.state.meta && RP.state.meta.editable.includes("Fibre_Factors") ? h("button", { class: "btn", type: "button", onclick: async () => fill(facBox, editTable(await getJSON("/api/table/Fibre_Factors"), "Fibre_Factors", facView)) }, "Edit the fibre factors") : null;
+      const t = await sheet("Fibre_Factors");
+      const edit = RP.state.meta && RP.state.meta.editable.includes("Fibre_Factors") ? h("button", { class: "btn", type: "button", onclick: async () => fill(facBox, editTable(await sheet("Fibre_Factors"), "Fibre_Factors", facView)) }, "Edit the fibre factors") : null;
       fill(facBox, dataTable(t, { label: t.label, filter: t.rows.length > 12 }), edit ? h("div", { class: "row-actions" }, edit) : null);
     };
     try { await facView(); } catch (e) { fill(facBox, h("div", { class: "notice err" }, e.message)); }
@@ -156,7 +157,7 @@
 
   RP.page("yarn", { title: "Yarn prices", section: "Prices", v3: true }, async (arg, ctx) => {
     P.ctx = ctx;
-    const [t, b] = await Promise.all([getJSON("/api/table/Yarn_Rates"), getJSON("/api/blend-yarns").catch(() => null)]);
+    const [t, b] = await Promise.all([sheet("Yarn_Rates"), getJSON("/api/blend-yarns").catch(() => null)]);
     P.rows = rowsOf(t); P.blend = b;
     const want = decodeURIComponent(arg || "");
     if (CHIPS.some(c => c[0] === want)) P.chip = want;
@@ -180,7 +181,7 @@
       editing = true; editBtn.hidden = true; tableBox.hidden = true;
       fill(editBox, h("p", { class: "empty" }, "Loading…"));
       if (P.chip === "blends") return blendEdit(editBox, done);
-      try { fill(editBox, h("div", { class: "card yp-edit", "data-edit": "master" }, h("div", { class: "card-head" }, h("h2", {}, "Yarn master")), editTable(await getJSON("/api/table/Yarn_Rates"), "Yarn_Rates", () => ctx.reload()))); }
+      try { fill(editBox, h("div", { class: "card yp-edit", "data-edit": "master" }, h("div", { class: "card-head" }, h("h2", {}, "Yarn master")), editTable(await sheet("Yarn_Rates"), "Yarn_Rates", () => ctx.reload()))); }
       catch (e) { fill(editBox, h("div", { class: "notice err", role: "alert" }, e.message)); }
     } }, "Edit");
     fill(tableBox, L.node());
