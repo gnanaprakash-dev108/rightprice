@@ -154,17 +154,21 @@ def costsheet_apply(payload: dict, who: str = ""):
             raise common.Refused(400, f"Not applied, nothing changed: {e}")
     # answer 28: a draft from a mill with a card goes into that card (one version per card), never into Standard rates
     from rules import mill_cards
-    plans = []
-    for key, ds in on_cards.items():
-        try:
-            plan = mill_cards.plan_drafts(key, ds)
-        except common.Refused:
-            raise
-        except Exception as e:
-            raise common.Refused(400, f"Not applied to {ds[0]['card']['label']}, nothing changed: {e}")
-        plans.append(dict(plan, reason="Mill cost sheet drafts applied: " + "; ".join(d["label"] for d in ds)))
-    log += mill_cards.write_drafts(plans, who=who)
+
+    def plans():
+        out = []
+        for key, ds in on_cards.items():
+            try:
+                plan = mill_cards.plan_drafts(key, ds)
+            except common.Refused:
+                raise
+            except Exception as e:
+                raise common.Refused(400, f"Not applied to {ds[0]['card']['label']}, nothing changed: {e}")
+            out.append(dict(plan, reason="Mill cost sheet drafts applied: " + "; ".join(d["label"] for d in ds)))
+        return out
+    plans()                 # checked before anything is written
     if std:
+        # Standard first: the cards are then checked again on the new Standard rates and written on it
         # the copy is taken only once the change is known to be good, and to the second, so none is overwritten
         store.get().keep_copy(f" backup {dt.date.today():%Y%m%d}", if_absent=True)       # the day's copy, as every rate save keeps
         kept = masters.save(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
@@ -172,4 +176,12 @@ def costsheet_apply(payload: dict, who: str = ""):
         common._cache.pop("#rates", None)
         from rules import brain
         brain.ensure("rates")           # every purchase costed again on the new rates, in the background (part F1)
+    if on_cards:
+        try:
+            log += mill_cards.write_drafts(plans(), who=who)
+        except common.Refused as e:
+            if not std:
+                raise
+            raise common.Refused(e.status_code, f"Standard rates' drafts were saved ({'; '.join(map(str, log))}); the mill cards' "
+                                                f"drafts were not: {e.detail}")
     return {"applied": log, "backup": kept}

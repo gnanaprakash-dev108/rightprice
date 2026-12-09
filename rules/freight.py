@@ -170,7 +170,7 @@ def page(mill=None):
         with_lane.setdefault(x["mill_group"], x["mill"])
     picked = None
     if mill:
-        picked = mills.mill_key(mill)
+        picked = mill if mill in with_lane else mills.mill_key(mill)       # a mill group key as it is (mill_key is not idempotent)
         lanes = [x for x in lanes if x["mill_group"] == picked]
         rates = [r for r in rates if r["mill_group"] == picked]
     with store.get().tx() as c:

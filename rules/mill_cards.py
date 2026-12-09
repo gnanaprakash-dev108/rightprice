@@ -439,8 +439,8 @@ def add(payload, who=""):
     mill = str((payload or {}).get("mill") or "").strip()
     if not mill:
         raise common.Refused(400, "Choose the mill from the supplier list")
-    key = mills.mill_key(mill)
     known = {x["key"]: x for x in supplier_list()}
+    key = mill if mill in known else mills.mill_key(mill)          # a supplier key as it is (mill_key is not idempotent)
     if key not in known:
         raise common.Refused(400, f"{mill} is not on the supplier list (a mill bought from or quoted by). Nothing was added.")
     name = known[key]["name"]

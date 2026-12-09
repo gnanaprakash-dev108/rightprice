@@ -244,6 +244,10 @@ def run(c, check, server, ready_costs):
           lost.status_code == 409 and lost_rm.status_code == 409, f"{lost.status_code} {lost_rm.status_code}")
     rmx = c.post(f"/api/mill-cards/{xk}/remove", json={})
     check(f"{k} \"{ex_name}\"'s card is removed by its key", rmx.status_code == 200, rmx.text[:200])
+    by_key = c.post("/api/mill-cards", json={"mill": xk})
+    check(f"{k} a card added by the supplier list's key (\"{xk}\") is that mill's, under the same key",
+          by_key.status_code == 200 and by_key.json()["key"] == xk and by_key.json()["name"] == ex_name, by_key.text[:200])
+    c.post(f"/api/mill-cards/{xk}/remove", json={})
     ready_costs(c, until=lambda d_: not any(r.get("rates_card") == f"{ex_name}'s card" for r in d_["rows"]))
     c.post("/api/list/remove", json={"ids": [r["id"] for r in ready_costs(c)["rows"] if r.get("code") == "MC-X" and r.get("id")]})
 
