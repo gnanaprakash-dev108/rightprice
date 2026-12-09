@@ -63,7 +63,7 @@ CHECK_TAGS = {
               "FE-Rates-RateCard", "FE-Rates-Settings"],
     "brief": ["BE-Engine", "BE-RightCost", "FE-CreateCost"],
     "rightcost": ["BE-RightCost", "BE-Server", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page",
-                  "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+                  "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-WhatIf",
                   "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
                   "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
                   "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
@@ -99,7 +99,7 @@ CHECK_TAGS = {
                 "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
     "package_d": ["BE-Settings", "DB-Settings", "BE-FabGroups", "BE-Pack", "BE-Assistant", "BE-Suppliers", "FE-Kit", "FE-Home",
                   "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared",
-                  "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-Pack", "FE-Rates-Freight", "FE-Rates-CostChecks", "FE-Purchases-Shared",
+                  "FE-RightCost-WhatIf", "FE-Pack", "FE-Rates-Freight", "FE-Rates-CostChecks", "FE-Purchases-Shared",
                   "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
                   "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary", "FE-Users"],
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
@@ -108,7 +108,7 @@ CHECK_TAGS = {
               "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
               "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary"],
     "calculator": ["BE-Calculator", "BE-NegoDesk", "DB-Calculator", "BE-RightCost", "BE-Purchases", "BE-FabGroups", "BE-Access",
-                   "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-RightCost-Uploads",
+                   "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-RightCost-Uploads",
                    "FE-NegoDesk", "FE-Purchases-Plan"],
     "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "BE-FabGroups", "BE-Suppliers",
                "BE-Dashboard", "FE-Market-Yarn"],     # blends (3 Dec 2026)
@@ -127,13 +127,13 @@ CHECK_TAGS = {
            "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings", "FE-Purchases-Shared"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
     # part P1 (checks/p1_checks.py): one mill one record, one cost basis, reconciled totals, an honest quote comparison
     "p1": ["BE-RightCost", "BE-Calculator", "BE-NegoDesk", "BE-Suppliers", "BE-Dashboard", "BE-Assistant", "DB-Calculator", "FE-Home",
-           "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-NegoDesk", "FE-Meeting", "FE-Club"],
+           "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club"],
     # part F3 (checks/f3_checks.py): the big lists as the one table tool asks them, and their downloads as shown
     "f3": ["BE-Server", "BE-Suppliers", "BE-FabGroups", "BE-FabLibrary", "BE-Purchases", "BE-RightCost", "BE-Access", "FE-Kit",
            "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabGroups", "FE-Purchases-Lines",
            "FE-Purchases-FabLibrary"],
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
-    "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads",
+    "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Uploads",
             "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
@@ -142,7 +142,7 @@ CHECK_TAGS = {
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
     "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers",
-               "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+               "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-WhatIf",
                "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
                "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
                "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
@@ -1163,7 +1163,7 @@ def package_d_checks(c, check):
           c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
     check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
           common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
-    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-shared.js", "web/pages/rightcost-mills.js", "web/pages/rightcost-whatif.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-shared.js", "web/pages/rightcost-whatif.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
     left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
     check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
           "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))

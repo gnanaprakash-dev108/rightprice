@@ -11,11 +11,9 @@ def section(ns):
     # kept; its rows in the list with their Items group; the rail's alert count; Compare and the pack on rows handed over
     # from Right cost; the Negotiation desk, Mills and What-if tabs; a sheet in its own layout mapped; on a phone too
     page = tab("dark")
-    open_at(page, "rightcost", None)
-    page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
-    page.wait_for_selector(".calc-tiles .stile", timeout=60000)      # the tiles come with /api/calculator, which can answer after the button is drawn
-    tiles = page.locator(".calc-tiles .stile").count()
-    page.click(".calc-acts button:has-text('Upload quotes')")
+    open_at(page, "rightcost?new=bulk", None)          # IA v3 (part G3): Upload quotes is New cost > Bulk upload's (the buttons and tiles over the list are gone)
+    page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
+    page.click(".popup .pgbox button:has-text('Upload quotes')")
     page.wait_for_selector(".calc-dlg .dialog")
     page.set_input_files(".calc-dlg input[type=file]", files["sheet"])
     page.fill(".calc-dlg input[aria-label='Mill']", "Made Up Weaves")
@@ -30,8 +28,8 @@ def section(ns):
     keep_label = page.inner_text(".calc-dlg .acts .btn.fill")
     nothing_yet = not any((r.get("mill") or {}).get("Fab Code") == "B-1" for r in app.api("/api/list", {})["rows"])
     check("Upload quotes: Check the file lists each row with what becomes of it (B-3, NYD, kept but not costed, and why) and keeps nothing yet",
-          tiles >= 3 and len(checked_rows) == 3 and any("B-3" in r and "not costed" in r for r in checked_rows) and nothing_yet
-          and keep_label.startswith("Import") and page.is_enabled(".calc-dlg .acts .btn.fill"), f"{tiles} tiles {checked_rows} {keep_label!r}")
+          len(checked_rows) == 3 and any("B-3" in r and "not costed" in r for r in checked_rows) and nothing_yet
+          and keep_label.startswith("Import") and page.is_enabled(".calc-dlg .acts .btn.fill"), f"{checked_rows} {keep_label!r}")
     page.click(".calc-dlg .acts .btn.fill")
     page.wait_for_function("() => !document.querySelector('.calc-dlg')", timeout=60000)
     kept_toast = page.inner_text("#toast")
@@ -142,9 +140,9 @@ def section(ns):
             page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
             page.tap(".popup .pgbox button:has-text('Upload quotes')")
         else:
-            open_at(page, "rightcost", None)
-            page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
-            page.click(".calc-acts button:has-text('Upload quotes')")
+            open_at(page, "rightcost?new=bulk", None)
+            page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
+            page.click(".popup .pgbox button:has-text('Upload quotes')")
         page.set_input_files(".calc-dlg input[type=file]", own_path)
         page.fill(".calc-dlg input[aria-label='Mill']", "Own Layout Mills")
         page.click(".calc-dlg button:has-text('Check the file')")
@@ -168,7 +166,7 @@ def section(ns):
     page = device("iPhone 13")
     open_at(page, "rightcost", None)
     page.wait_for_selector(".main .tabs .tab:has-text('Negotiation desk')", timeout=60000)
-    hidden_items = page.locator(".calc-head.items").count() == 1 and not page.is_visible(".calc-head.items")
+    hidden_items = page.locator(".calc-head, .calc-tiles").count() == 0          # IA v3 (part G3): no tiles or buttons over the list, on any tab
     # the title and the tabs share one row: the tabs end clear of the avatar at the top right (they scroll inside their box)
     clear = page.evaluate("""() => { const t = document.querySelector('.main .tabs').getBoundingClientRect(), a = document.getElementById('avatar');
         const r = a && a.offsetParent ? a.getBoundingClientRect() : null; return !r || t.right <= r.left || t.top >= r.bottom; }""")
@@ -176,14 +174,14 @@ def section(ns):
     page.click(".main .tabs .tab:has-text('Negotiation desk')")
     page.wait_for_selector(".desk-crow", timeout=60000)
     wide = page.evaluate(SIDEWAYS, ".main")
-    small = page.evaluate("""() => [...document.querySelectorAll('.main .calc-acts .btn, .desk-crow button, .desk-crow select, .desk-crow input, .main .tabs .tab')]
+    small = page.evaluate("""() => [...document.querySelectorAll('.desk-crow button, .desk-crow select, .desk-crow input, .main .tabs .tab')]
         .filter(e => e.offsetParent).filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""")
-    tiny = page.evaluate("""() => [...document.querySelectorAll('.desk-crow *, .calc-tiles *')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+    tiny = page.evaluate("""() => [...document.querySelectorAll('.desk-crow *')].filter(e => e.offsetParent && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
         .filter(e => parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.textContent.slice(0, 20))""")
     cards = page.locator(".desk-crow").count()
     bottom = page.locator(".botnav a, .tabbar a, nav.bottom a").all_inner_texts()
     check("Negotiation desk on an iPhone 13: one card a row, nothing sideways, every control at least 44 px tall, no text under 12 px; "
-          "the Items tab the list alone (its tiles and actions on the other tabs and in ⋮)",
+          "no tiles or buttons over the list (IA v3: the actions in ⋮)",
           cards == len(app.api("/api/desk")["rows"]) and wide[0] <= 1 and not small and not tiny and hidden_items and not page.errors,
           f"{cards} cards {wide} small {small[:4]} tiny {tiny[:4]} items' head hidden {hidden_items} bottom {bottom} {page.errors[:3]}")
     for tab_name, sel_ in (("What-if", ".calc-whatif input[type=range]"),):          # IA v3: no Mills tab
@@ -220,9 +218,9 @@ def section(ns):
     with open(ms_path, "wb") as f:
         f.write(made_up.mill_sheet_xlsx())
     page = tab("light")
-    open_at(page, "rightcost", None)
-    page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
-    page.click(".calc-acts button:has-text('Upload quotes')")
+    open_at(page, "rightcost?new=bulk", None)
+    page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
+    page.click(".popup .pgbox button:has-text('Upload quotes')")
     page.set_input_files(".calc-dlg input[type=file]", ms_path)
     page.click(".calc-dlg button:has-text('Check the file')")
     page.wait_for_selector(".calc-dlg .calc-card", timeout=60000)
@@ -237,11 +235,11 @@ def section(ns):
     page.click(".calc-dlg .acts .btn.fill")
     page.wait_for_function("() => !document.querySelector('.calc-dlg')", timeout=60000)
     page.wait_for_function("() => state.rows && state.rows.some(r => r.code === 'MUAR001')", timeout=120000)
-    page.wait_for_selector(".calc-basis", timeout=60000)
-    basis_txt = page.inner_text(".calc-basis")
+    page.wait_for_function("() => CALC.data && CALC.data.basis && !!document.querySelector('.grid th[data-col=should]')", timeout=60000)
+    basis_txt = page.get_attribute(".grid th[data-col=should]", "aria-label") or ""          # IA v3 (part G3): behind the Should-cost header's ⓘ
     cols = page.evaluate("() => columns().map(c => c.id)")
-    check("Right cost: the price basis stated over the list; the C2FO price and the mill sheet's notes are columns of their own",
-          basis_txt.startswith("Price basis: Ex-mill + freight") and "c2fo" in cols and "sheet_info" in cols and not page.errors, f"{basis_txt!r} {cols} {page.errors[:3]}")
+    check("Right cost: the price basis behind the Should-cost header's ⓘ; the C2FO price and the mill sheet's notes are columns of their own",
+          "Price basis: Ex-mill + freight" in basis_txt and "c2fo" in cols and "sheet_info" in cols and not page.errors, f"{basis_txt!r} {cols} {page.errors[:3]}")
     page.context.close()
     for dev in (None, "iPhone 13"):
         page = tab("light") if dev is None else device(dev)
@@ -251,9 +249,9 @@ def section(ns):
         wide = page.evaluate(SIDEWAYS, ".main") if dev else [0, ""]
         small = page.evaluate("""() => [...document.querySelectorAll('.main .upl-set select, .main .upl-set input, .main .upl-set .btn')].filter(e => e.offsetParent)
             .filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""") if dev else []
-        check(f"Uploads on {dev or 'a computer'}: the mills' rate cards, the layouts kept and the settings (the price basis, C2FO %, who sees the new pages)"
+        check(f"Quote uploads on {dev or 'a computer'}: the mills' sheet terms read, the layouts kept and the settings (the price basis, C2FO %, who sees the new pages)"
               + (": nothing sideways, the settings' controls 44 px tall" if dev else ""),
-              "Mills' rate cards" in heads and "Settings (an admin's)" in heads and page.locator(".main select[aria-label='Price basis']").count() == 1
+              "Mills' sheet terms read" in heads and "Settings (an admin's)" in heads and page.locator(".main select[aria-label='Price basis']").count() == 1
               and wide[0] <= 1 and not small and not page.errors, f"{heads} {wide} {small[:4]} {page.errors[:3]}")
         page.context.close()
 

@@ -72,7 +72,7 @@ each block's Check tags line.
 - Front end (one block per page since 7 Dec 2026; GP's list: [PAGES.md](PAGES.md)): [FE-Shell](#fe-shell), [FE-Kit](#fe-kit),
   [FE-Home](#fe-home), [FE-RightCost-List](#fe-rightcost-list), [FE-Suppliers](#fe-suppliers), [FE-Supplier-Page](#fe-supplier-page),
   [FE-Fabric-Page](#fe-fabric-page), [FE-CreateCost](#fe-createcost), [FE-RightCost-Shared](#fe-rightcost-shared),
-  [FE-RightCost-Mills](#fe-rightcost-mills), [FE-RightCost-WhatIf](#fe-rightcost-whatif), [FE-RightCost-Uploads](#fe-rightcost-uploads),
+  [FE-RightCost-WhatIf](#fe-rightcost-whatif), [FE-RightCost-Uploads](#fe-rightcost-uploads),
   [FE-NegoDesk](#fe-negodesk), [FE-Meeting](#fe-meeting), [FE-Club](#fe-club), [FE-Purchases-Plan](#fe-purchases-plan),
   [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Market-Shared](#fe-market-shared), [FE-Market-Yarn](#fe-market-yarn),
   [FE-Market-Cotton](#fe-market-cotton), [FE-Market-FX](#fe-market-fx), [FE-Rates-Freight](#fe-rates-freight),
@@ -140,7 +140,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc; a change here runs every check
 
 ### FE-Kit
 
@@ -166,7 +166,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc; a change here runs every check
 
 ### FE-Home
 
@@ -193,21 +193,26 @@ on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard unti
 ### FE-RightCost-List
 
 **Purpose:** Right cost's list (`#rightcost`, the Items tab): every fabric costed with its verdict, searched, filtered,
-sorted, as a table, cards or compact rows, ticked, downloaded; status and remarks; the Filters drawer.
+sorted, as a table, cards or compact rows, ticked, downloaded; status and remarks; the Filters drawer. IA v3 (GP, 9 Dec
+2026, part G, pictures 04, 05 and 08): two views in the view menu, each with its own column choices: the Costing view
+(Fabric, the 8 cost groups, Should-cost, Quoted, Gap %, Gap Rs, Verdict; whole at 1366 x 900) and the List view (the
+fabric code, the quote template's columns, the cost groups and the figures; it scrolls sideways); on a phone one card per
+fabric with the colour key of the 8 groups; the ⋮ with Quote uploads and Download Excel.
 
 **Files:**
 - `web/pages/rightcost-filters.js` (the rows shown, the sort, search and saved searches, the Filters drawer)
 - `web/pages/rightcost-list.js`
+- `web/pages/rightcost-list.css` (the list's own look: the two views, the phone's cards; IA v3, 9 Dec 2026)
 
-**Requests:** calls `POST /api/costs/download`, `GET /api/item-status`, `POST /api/item-status`, `GET /api/item-status/log` (the rows themselves come through FE-Shell's `GET /api/costs`).
+**Requests:** calls `POST /api/costs/download`, `GET /api/item-status`, `POST /api/item-status`, `GET /api/item-status/log`, `GET /api/costs/groups` (the 8 cost groups), `GET /api/costs/template` (List view's quote template values, asked only while it is shown) (the rows themselves come through FE-Shell's `GET /api/costs`).
 
 **Tables:** none.
 
-**Depends on:** FE-Shell (CONFIG's columns, state), FE-Kit (the shared table, `web/pages/rightcost-table.js`), FE-RightCost-Shared (the page's head and tabs, the tiles), FE-Fabric-Page (opens a row), FE-Purchases-PricePopup (the Fab group cell and the price popup), BE-RightCost.
+**Depends on:** FE-Shell (CONFIG's columns, state), FE-Kit (the shared table, `web/pages/rightcost-table.js`; the colours `--rp-*`), FE-RightCost-Shared (the page's head and tabs, Download Excel's menu), FE-Fabric-Page (opens a row), FE-Purchases-PricePopup (the Fab group cell and the price popup), BE-RightCost.
 
-**Checks:** check_browser 1 ("Right cost lists the costings"), 1b, 1c ("Right cost at 1280 px", "Right cost on {dev}"), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
+**Checks:** check_browser 1 ("Right cost lists the costings"), 1b ("Right cost's Costing view at 1366 x 900", "List view"), 1c ("Right cost on {dev}"), g-rc (`checks/rcviews_browser.py`: Qlty-1's row, the ⋮ menus, the phone's cards), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc
 
 ### FE-Suppliers
 
@@ -287,51 +292,30 @@ its rates, the waterfall, "Paid for similar cloth", Print and Add to list.
 
 ### FE-RightCost-Shared
 
-**Purpose:** not a page: what Right cost's pages share (one block per page, 7 Dec 2026). The page `#rightcost`'s head and
-tabs (Items, Mills, What-if, Negotiation desk; the new tabs shown to admins first, the feature switch) and the tab shown;
-the Calculator's data (`GET /api/calculator`) and the tiles over every tab (part F2, part P1: each tile opens the rows
-behind it); Upload quotes (a sheet checked row by row, then kept with its terms: freight and GST ticked; a sheet in a
+**Purpose:** not a page: what Right cost's pages share (one block per page, 7 Dec 2026). The page `#rightcost`'s head (IA
+v3: the plain heading "Right cost", no tiles or buttons over any tab) and its tabs (FE-Shell's strip; the tabs after Items
+shown to admins first, the feature switch) and the tab shown; the Calculator's data (`GET /api/calculator`); What-if's own
+⋮ (Download Excel); Upload quotes (a sheet checked row by row, then kept with its terms: freight and GST ticked; a sheet in a
 mill's own layout mapped column by column, kept as a named template; the import check before saving: what the file holds,
 each row new, update, repeat or error; "Import N rows", off at 0; replaces New cost > Bulk upload, whose address opens it);
-the Download Excel menu; the price basis stated over the list; the helpers the negotiation parts share (`negoWhenShown`,
+the Download Excel menu (the toolbar's ⋮ and each tab's); the helpers the negotiation parts share (`negoWhenShown`,
 `negoRival`, the supplier page's link to its meeting sheet) and those of the pages #meeting and #club (`RP_RC`). The look
 these share (`rightcost-shared.css`); each page's own look is in its own block's file (7 Dec 2026: calculator.css and
 nego.css, which mixed the pages' rules, cut into one file per page).
 
 **Files:**
 - `web/pages/rightcost-shared.js`
-- `web/pages/rightcost-shared.css` (the head and tabs, the tiles, the actions, Upload quotes, and the rules two or more of Right cost's pages use: the cards, the steps' boxes, the counter ladder, the figures above and below)
+- `web/pages/rightcost-shared.css` (the head and tabs, What-if's tiles and ⋮, Upload quotes, and the rules two or more of Right cost's pages use: the cards, the steps' boxes, the counter ladder, the figures above and below)
 
 **Requests:** calls `GET /api/calculator`, `GET /api/calculator/template`, `POST /api/calculator/check`, `POST /api/calculator/upload`, `POST /api/calculator/download`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell (its render() draws the page through `renderRightCost`), FE-RightCost-List (the Items tab), FE-RightCost-Mills, FE-RightCost-WhatIf, FE-NegoDesk (the other tabs), BE-Calculator.
+**Depends on:** FE-Kit, FE-Shell (its render() draws the page through `renderRightCost`), FE-RightCost-List (the Items tab), FE-RightCost-WhatIf, FE-NegoDesk (the other tabs), BE-Calculator.
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Right cost: the price basis"), f25; check_server calculator_checks (`checks/calculator_checks.py`), negotiate_checks.
 
-**Check tags:** check_server: list, rightcost, tracker, drafts, alerts, package_b_before, package_d, calculator, walkaway, meeting, quote_history, club, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, phones, package_d, package_e, home_money, f25, p2, p1, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
-
-### FE-RightCost-Mills
-
-**Purpose:** Right cost's Mills tab (on `#rightcost`, shown to admins first): one line a mill (current and older quotes,
-above the range sure and unsure, the Rs above the top of the range and above should-cost + freight), a mill opening its rows
-on the Items tab; Mills' conversion price by construction (iFactory v2). Both in the shared table held in the browser (part
-F3-B).
-
-**Files:**
-- `web/pages/rightcost-mills.js`
-- `web/pages/rightcost-mills.css` (the tab's own look, 7 Dec 2026)
-
-**Requests:** calls `GET /api/calculator/conversion`, `POST /api/lists/rightcost/download` (part F3-B: the lists as shown); the mills come with FE-RightCost-Shared's `GET /api/calculator`.
-
-**Tables:** none.
-
-**Depends on:** FE-Kit (`RP.grid`), FE-Shell, FE-RightCost-Shared (`CALC`, `calcJSON`), BE-Calculator.
-
-**Checks:** check_browser 2-calc (`checks/calculator_browser.py`: "Mills"), f3b; check_server calculator_checks.
-
-**Check tags:** check_server: rightcost, package_d, calculator, p1, f3b, access; check_browser: 2-calc, f3b
+**Check tags:** check_server: list, rightcost, tracker, drafts, alerts, package_b_before, package_d, calculator, walkaway, meeting, quote_history, club, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, phones, package_d, package_e, home_money, f25, p2, p1, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, g-rc
 
 ### FE-RightCost-WhatIf
 
@@ -351,7 +335,7 @@ reference indexes and readings.
 
 **Checks:** check_browser 2-calc (`checks/calculator_browser.py`: "What-if"); check_server calculator_checks.
 
-**Check tags:** check_server: rightcost, package_d, calculator, access; check_browser: 2-calc
+**Check tags:** check_server: rightcost, package_d, calculator, access; check_browser: 2-calc, g-rc
 
 ### FE-RightCost-Uploads
 
@@ -391,7 +375,7 @@ club orders, each row's ladders and the count of quotes to re-quote (part F2.5).
 
 **Checks:** check_browser 2-calc ("Negotiation desk"), f25 ("F2.5 ..."); check_server calculator_checks, negotiate_checks.
 
-**Check tags:** check_server: rightcost, calculator, walkaway, meeting, quote_history, p1, f3b, access; check_browser: 2-calc, f25, p1, f3b
+**Check tags:** check_server: rightcost, calculator, walkaway, meeting, quote_history, p1, f3b, access; check_browser: 2-calc, f25, p1, f3b, g-rc
 
 ### FE-Meeting
 
@@ -466,7 +450,7 @@ one row per fabric code and mill, with the agreed price, the metres, who agreed 
 
 **Checks:** check_browser 1 ("New cost > Compare opens"), 2 ("Compare:").
 
-**Check tags:** check_server: rightcost, access; check_browser: 1, 2-calc
+**Check tags:** check_server: rightcost, access; check_browser: 1, 2-calc, g-rc
 
 ### FE-Pack
 
@@ -485,7 +469,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("New cost > Negotiation pack opens"), 2 ("Negotiation pack:"); check_server suite ("Pack:").
 
-**Check tags:** check_server: list, rightcost, package_d, access; check_browser: 1, 2-calc
+**Check tags:** check_server: list, rightcost, package_d, access; check_browser: 1, 2-calc, g-rc
 
 ### FE-Market-Shared
 
@@ -1070,9 +1054,9 @@ tracker; each fabric's status and remarks.
 - `rules/tracker.py`
 - `rules/items.py`
 - `mill_sheet.py`
-- `rules/fabric_detail.py` (part P2: a fabric's cost lines, every mill's quote side by side, the list's cost-group columns, Download Excel's Cost lines and Rate card sheets, the spec GSM check; a part's Router, put on the app by one line of `server.py`)
+- `rules/fabric_detail.py` (part P2: a fabric's cost lines, every mill's quote side by side, the list's cost-group columns, List view's quote template values (IA v3), Download Excel's Cost lines and Rate card sheets, the spec GSM check; a part's Router, put on the app by one line of `server.py`)
 
-**Requests:** serves `GET /api/costs`, `POST /api/costs/download`, `POST /api/save`, `POST /api/list/add`, `POST /api/list/upload`, `POST /api/list`, `POST /api/list/remove`, `POST /api/list/download`, `DELETE /api/saved/{saved_id}`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `GET /api/negotiations/summary`, `GET /api/item-status`, `GET /api/item-status/log`, `POST /api/item-status`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/brief`, `GET /api/costs/groups`.
+**Requests:** serves `GET /api/costs`, `POST /api/costs/download`, `POST /api/save`, `POST /api/list/add`, `POST /api/list/upload`, `POST /api/list`, `POST /api/list/remove`, `POST /api/list/download`, `DELETE /api/saved/{saved_id}`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations`, `POST /api/negotiations/event`, `POST /api/negotiations/remove`, `GET /api/negotiations/summary`, `GET /api/item-status`, `GET /api/item-status/log`, `POST /api/item-status`, `GET /api/costs/lines`, `GET /api/costs/quotes`, `GET /api/costs/brief`, `GET /api/costs/groups`, `GET /api/costs/template` (IA v3: List view's quote template values, read only).
 
 **Tables:** DB-RightCost's (quote, negotiation, negotiation_step, alert_seen, item_status, item_status_change).
 
@@ -1080,7 +1064,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3, g-rc
 
 ### BE-Calculator
 
@@ -1117,7 +1101,7 @@ before saving (what the file holds, each row new, update, repeat or error, with 
 
 **Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`; stage two "Part F2 stage two" in `checks/calculator_v2_checks.py`: iFactory's verify.js ported); check_browser 2-calc.
 
-**Check tags:** check_server: list, calculator, quote_history, p1, assistant; check_browser: 2-calc, p1, f3b
+**Check tags:** check_server: list, calculator, quote_history, p1, assistant; check_browser: 2-calc, p1, f3b, g-rc
 
 ### BE-NegoDesk
 

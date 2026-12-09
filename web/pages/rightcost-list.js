@@ -357,7 +357,7 @@ const RC_TEMPLATE = ["Description", "Supplier", "Route", "Weave", "Pattern", "Fi
   "GST included", "Freight included"];
 const RC_TEMPLATE_NUM = new Set(["Warp count", "Weft count", "EPI", "PPI", "Finished width (in)", "Reed space (in)", "Dobby shafts", "Warp yarn price override",
   "Weft yarn price override", "Weaving rate override (Rs/pick)", "Extra charge (Rs/m)", "Order quantity (m)"]);
-const RC_TEMPLATE_WIDE = { Description: 170, Supplier: 150, Finish: 120, "Warp yarn": 120, "Weft yarn": 120, "Order size": 120, "Rate card quantity": 130 };
+const RC_TEMPLATE_WIDE = { Description: 170, Supplier: 160, Route: 120, Weave: 116, "Piece shade": 110, "Loom type": 110, "Mill tier": 100, Finish: 120, "Warp yarn": 120, "Weft yarn": 120, "Order size": 120, "Rate card quantity": 130 };
 // the list's columns a template column shows in List view (not offered twice in its Columns panel)
 const RC_IN_TEMPLATE = new Set(["description", "supplier", "route", "weave", "finish", "pattern", "warp", "weft", "epippi", "width", "order_size", "metres"]);
 
@@ -442,6 +442,7 @@ function rcColumns(view) {
     own = [rcBase("select"), Object.assign({}, rcBase("code"), { keep: true, width: 104 }),
       ...RC_TEMPLATE.map(t => ({ id: "t:" + t, header: t, width: RC_TEMPLATE_WIDE[t] || Math.max(84, Math.min(150, t.length * 7 + 20)), type: RC_TEMPLATE_NUM.has(t) ? "num" : null,
         fmt: RC_TEMPLATE_NUM.has(t) ? (v => v === null || v === undefined || v === "" ? "" : isFinite(Number(v)) ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : String(v)) : null,
+        ...(t === "Supplier" ? { fmt: v => v ? millName(v) : "" } : {}),          // the mill's name, as on the other views (the code kept stays in the export)
         value: r => rcTemplate(r, t), help: `${t}: as the quote template has it for the row` })),
       ...rcGroupCols(), should, Object.assign({}, rcBase("should_delivered"), { width: 112, keep: true }),
       Object.assign({}, rcBase("price"), { width: 84, keep: true }), ...rcGapCols(), rcVerdictCol()];
@@ -494,7 +495,7 @@ function rcViewMenu(anchor) {
    the right; the construction and the mill with "<should-cost + freight> with freight"; Quoted, the gap in Rs a metre and %
    and the verdict; "Tool unsure: why" in grey on an unsure card; a thin bar of the eight cost groups, their colour key once
    above the cards. A tap opens the fabric. */
-const rcGroupKey = () => h("div", { class: "rc-key", role: "note", "aria-label": "The colours of the cost groups" }, COST_GROUPS.map(([g], i) => h("span", { class: "rc-keyi" }, h("i", { class: "rc-cg" + i }), g === "Upcharges and quantity terms" ? "Upcharges" : g)));
+const rcGroupKey = () => h("div", { class: "rc-key", role: "note", "aria-label": "The colours of the cost groups" }, RC_GROUP_HEADS.map((g, i) => h("span", { class: "rc-keyi" }, h("i", { class: "rc-cg" + i }), g)));
 function rcGroupBar(r) {
   const g = rcGroups(), v = g && g[keyOf(r)], tot = v ? v.reduce((a, x) => a + (x > 0 ? x : 0), 0) : 0;
   if (!tot) return null;

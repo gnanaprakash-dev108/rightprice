@@ -433,7 +433,7 @@ def template_values():
                     own[col] = ("Rs/kg" if terms[key] else "Rs/m") if col == "Price unit" else ("Yes" if terms[key] else "No")
         vals = {}
         for col in cols:
-            v = ch.get(col)
+            v = own.get(col) if col == "Supplier" and not _blank(own.get(col)) else ch.get(col)          # the mill's name as the row shows it
             if _blank(v):
                 v = own.get(col)
             v = common.clean(v)

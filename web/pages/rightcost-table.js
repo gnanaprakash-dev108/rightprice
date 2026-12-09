@@ -5,7 +5,7 @@
 // a column is shown unless it was unticked, or it is hidden at first or empty for every row in view and was not ticked since.
 // A phone freezes only the fabric code and never shows the Image column.
 const headOf = c => c.head ? c.head() : c.header;
-const isPin = c => phone() ? c.id === "code" : !!c.pinned;
+const isPin = c => phone() ? c.id === "code" || c.id === "fabric" : !!c.pinned;          // a phone: the code alone frozen (the Costing view's Fabric holds it)
 const fixedCol = c => c.pinned || c.type === "status";
 // IA v3 part G: where the page has views (Right cost's Costing view and List view, web/pages/rightcost-list.js rcColKey),
 // each view keeps its own column choices in this browser; c.keep: a view's own column, shown even while its figures come

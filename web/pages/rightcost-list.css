@@ -25,8 +25,8 @@ table.grid.rc-v-costing td.rc-fab, table.grid.rc-v-costing td.rc-verdict, table.
 .rc-l2 { font-size: 11px; color: var(--rp-text2); }
 td.rc-should .rc-l2 { overflow: visible; text-overflow: clip; }
 td.rc-two > div:first-child { white-space: nowrap; }          /* the quote whole; a long mill name under it ends in "…" (its full name on hover) */
-td.rc-verdict .pill { max-width: none; }
-td.rc-verdict .pill .pt { white-space: normal; }
+table.grid.rc-v-costing td.rc-verdict .pill { max-width: none; }
+table.grid.rc-v-costing td.rc-verdict .pill .pt { white-space: normal; }
 .rc-up { color: var(--rp-above); font-weight: 600; }
 .rc-down { color: var(--rp-link); }
 .rc-soft { color: var(--rp-text2); }
@@ -42,8 +42,8 @@ td.rc-verdict .pill .pt { white-space: normal; }
 .rc-keyi { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .rc-keyi i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .rc-crows { background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: 12px; overflow: hidden; }
-.rc-card { padding: 10px 12px; border-top: 1px solid var(--rp-line); display: grid; gap: 3px; min-width: 0; cursor: pointer; }
-.rc-card:first-child { border-top: 0; }
+.crow.rc-card { padding: 10px 12px; border-top: 1px solid var(--rp-line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; cursor: pointer; }
+.crow.rc-card:first-child { border-top: 0; }
 .rc-c1, .rc-c2, .rc-c3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .rc-c3 { align-items: center; }
 .rc-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -53,7 +53,9 @@ td.rc-verdict .pill .pt { white-space: normal; }
 .rc-c2 { font-size: 12px; color: var(--rp-text2); }
 .rc-fr { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rc-c3 { font-size: 12.5px; }
-.rc-c3 .pill { flex: none; max-width: 52%; }
+.rc-c3 { flex-wrap: wrap; row-gap: 2px; }          /* a long verdict goes under the gap, whole */
+.rc-c3 .rc-id { flex: none; overflow: visible; }
+.rc-c3 .pill { flex: none; max-width: 100%; margin-left: auto; }
 .rc-gap { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-gap small { font-size: 11px; }
 .rc-c4 { font-size: 11.5px; color: var(--rp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -129,7 +129,7 @@ PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton
          ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
          ("costsheets", "Mill rate card"), ("fx", "Exchange rates"), ("forecast", "Yarn prices"), ("budget", "Yarn prices"),          # stage 6
          ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn prices"), ("forecast/settings", "Yarn prices"),
-         ("uploads", "Uploads"), ("plan", "Plan purchases")]           # part F2: Right cost's uploads; Purchases > Plan purchases
+         ("uploads", "Quote uploads"), ("plan", "Plan purchases")]           # part F2: Right cost's uploads (IA v3 part G13: Quote uploads); Purchases > Plan purchases
 POPUP_TABS = [("cost", "New cost"), ("bulk", "Bulk upload")]          # IA v3: New cost's popup (Bulk upload: today Upload quotes, until part H)
 # the colours each theme gives (computed): the page's background, a page's text, a card
 THEME = {"light": ("rgb(242, 240, 235)", "rgb(15, 23, 42)", "rgb(255, 255, 255)"), "dark": ("rgb(11, 17, 32)", "rgb(229, 231, 235)", "rgb(21, 29, 46)")}          # IA v3 (FE-Kit's --rp-*)
@@ -206,6 +206,21 @@ GRID = """() => { const t = document.querySelector('.gridscroll'), heads = [...d
   return { cols, pinned: heads.filter(x => x.classList.contains('pin')).map(x => x.dataset.col || 'select'), cut: [...document.querySelectorAll('.grid th .hl')].filter(e => e.scrollHeight > e.clientHeight + 1).map(e => e.textContent),
     paid: box('price'), should: box('should'), code: box('code'), supplier: box('supplier'), box: t ? [Math.round(t.getBoundingClientRect().left), Math.round(t.getBoundingClientRect().right)] : null,
     blank, sideways: document.documentElement.scrollWidth - innerWidth, wide: t ? t.scrollWidth - t.clientWidth : 0 } }"""
+# IA v3 part G8 (Right cost's Costing view): room for 13 rows in the list's box; a header word past its cell; a figure cut (a
+# cell's line wider than the cell, the Fabric column's two lines and the mill's name under the quote aside); the cost groups'
+# headers on the aqua band, saying "Cost break-up, Rs per metre"
+RC_FIT = """() => { const sc = document.querySelector('.gridscroll'), tr = document.querySelector('.grid tbody tr'), head = document.querySelector('.grid thead');
+  const fits13 = !!(sc && tr) && sc.clientHeight - (head && head.closest('.gridscroll') === sc ? head.getBoundingClientRect().height : 0) >= 13 * tr.getBoundingClientRect().height - 1;
+  const cutHead = [...document.querySelectorAll('.grid thead th[data-col]')].filter(th => { const r = th.getBoundingClientRect();
+    return [...th.querySelectorAll('.rc-w')].some(w => { const q = w.getBoundingClientRect(); return q.right > r.right + 0.5 || q.left < r.left - 0.5; }) || th.querySelector('.hl').scrollHeight > th.querySelector('.hl').clientHeight + 1; }).map(th => th.dataset.col);
+  const cutFig = [];
+  document.querySelectorAll('.grid tbody td').forEach(td => { if (td.classList.contains('rc-fab')) return;
+    const parts = td.querySelectorAll(':scope > div, :scope > b, :scope > span');
+    (parts.length ? [...parts] : [td]).forEach((d, i) => { if (td.classList.contains('rc-two') && i > 0) return;
+      if (d.scrollWidth > d.clientWidth + 1 || (d === td && td.scrollWidth > td.clientWidth + 1)) cutFig.push(td.dataset.col || td.className + ': ' + d.textContent.slice(0, 20)); }); });
+  const cg = [...document.querySelectorAll('.grid thead th[data-col^=cg]')];
+  const band = cg.length === 8 && new Set(cg.map(t => getComputedStyle(t).backgroundColor)).size === 1 && cg.every(t => t.getAttribute('aria-label') === 'Cost break-up, Rs per metre');
+  return { fits13, cutHead, cutFig: cutFig.slice(0, 10), band }; }"""
 # records whether Ctrl+F reached the browser (not prevented), and stands in for the print dialog
 INIT = """addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") setTimeout(() => { window.__ctrlF = e.defaultPrevented; }); });
 window.__printed = 0; window.print = () => { window.__printed++; };"""
@@ -1865,7 +1880,8 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "plines": 60,           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
             "localtable": 40,       # Right cost's table with the rows in the browser (checks/localtable_browser.py)
             "fabgroups": 60,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
-            "connector": 40}        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
+            "connector": 40,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
+            "g-rc": 60}             # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
@@ -1893,7 +1909,7 @@ SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib and connector too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
-          ("package_e", "blocks", "f25", "p2", "suppliers"),        # suppliers (part F3-C) starts its own app
+          ("package_e", "blocks", "f25", "p2", "suppliers", "g-rc"),        # suppliers (part F3-C) and g-rc (IA v3 part G) start their own apps
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
@@ -1914,7 +1930,7 @@ CHECK_TAGS = {
     "1c": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
            "FE-Purchases-Shared", "FE-Purchases-FabGroup", "FE-Purchases-SamplesBulk"],
     "2-create": ["FE-Shell", "FE-Kit", "FE-CreateCost", "BE-Engine", "BE-RightCost"],
-    "2-calc": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+    "2-calc": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-WhatIf",
                "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "BE-Calculator", "BE-NegoDesk",
                "BE-Pack", "BE-RightCost"],
     "2-fabric": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared"],
@@ -1955,7 +1971,7 @@ CHECK_TAGS = {
            "BE-RightCost", "BE-Calculator", "BE-NegoDesk"],
     "f3": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabGroups",
            "FE-Purchases-FabLibrary", "BE-Server", "BE-Suppliers", "BE-FabGroups", "BE-FabLibrary", "BE-Purchases", "BE-RightCost"],
-    "f3b": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads", "FE-NegoDesk",
+    "f3b": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Uploads", "FE-NegoDesk",
             "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Purchases-Shared", "FE-Purchases-Lines", "BE-Server", "BE-Calculator",
             "BE-NegoDesk", "BE-Forecast"],
     "blocks": ["FE-Shell", "FE-Kit"],
@@ -1975,6 +1991,7 @@ CHECK_TAGS = {
                   "FE-Purchases-FabGroups", "BE-FabGroups", "BE-Server"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): the "Allow Claude?" page and Claude connections
     "connector": ["FE-Shell", "FE-Kit", "FE-Connect-Allow", "FE-Connections", "BE-Connect"],
+    "g-rc": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-NegoDesk", "FE-Compare", "FE-Pack", "BE-RightCost", "BE-Calculator"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -2005,6 +2022,7 @@ import suppliers_browser  # noqa: E402     part F3-C: the Supplier list on Right
 import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
 import localtable_browser  # noqa: E402     Right cost's table with the rows in the browser (RP.table, cfg.local)
 import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right cost's table (RP.table)
+import rcviews_browser  # noqa: E402     IA v3 part G: Right cost's Costing view, its ⋮ menus and the phone's cards
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -2346,47 +2364,67 @@ def main():
 
             # ---------------------------------------------------------------- 1b. Right cost made readable (GP's UI review, 30 Nov 2026)
             if run_section("1b"):
-                # 1280 px: money first, Paid and Should-cost in view, the code and the supplier frozen, headers whole, empty columns
-                # hidden until ticked; a ticked column and a saved order kept, Reset to default; the Suppliers tab's columns and sort
-                page = tab(size={"width": 1280, "height": 800})
+                # IA v3 (GP, 9 Dec 2026, part G5-G9): the Costing view at 1366 x 900 (picture 04): every column whole, no sideways scroll,
+                # 13 rows on screen; the List view (picture 05): the quote template's columns, the code frozen, asked for only when shown;
+                # each view its own column choices; the column choices kept before IA v3 dropped once (GP's answer 13)
+                page = tab(size=DESK)
+                page.add_init_script("try { localStorage.removeItem('rc-viewsV3'); localStorage.setItem('rc-colOrder', JSON.stringify(['select', 'image', 'code', 'band'])); } catch (e) {}")
                 open_at(page, "rightcost", None)
                 page.wait_for_selector(".grid tbody tr td .code")
                 page.wait_for_timeout(500)
-                page.evaluate("() => { state.shown = 100000; render(); }")         # every row in view drawn, so "empty" means empty
+                page.evaluate("() => { state.shown = 100000; render(); }")         # every row in view drawn
                 g = page.evaluate(GRID)
-                # "Tool sure?" right after the verdict (package B); part P1 (4 Dec 2026): the basis the gap is against, should-cost + freight, beside should-cost
-                MONEY = ["code", "supplier", "price", "should", "should_delivered", "gap_pct", "excess", "band", "trust", "metres"]
+                fit = page.evaluate(RC_FIT)
+                COSTING = ["fabric", "cg0", "cg1", "cg2", "cg3", "cg4", "cg5", "cg6", "cg7", "should", "price", "gap_pct", "excess", "band"]
                 lead = lambda cols: [c for c in cols if c and c != "rowstatus"]
-                seen = bool(g["paid"] and g["should"] and g["box"]) and g["paid"][0] >= g["box"][0] and g["should"][1] <= g["box"][1] <= 1280
-                check("Right cost at 1280 px: the columns money first (fabric code, supplier, paid, should-cost, should-cost + freight, gap %, gap Rs, verdict), Paid and Should-cost "
-                      "in view without scrolling sideways, the code and the supplier frozen, no header cut short, no column shown that is empty for every row "
-                      "(Negotiation hidden while empty, Image hidden at first; the fabric list's quote alerts say Seen once marked), the page itself not scrolling sideways",
-                      lead(g["cols"])[:len(MONEY)] == MONEY and seen and g["pinned"] == ["select", "code", "supplier"] and not g["cut"] and not g["blank"]
-                      and not {"nego", "image"} & set(g["cols"]) and g["sideways"] == 0 and not page.errors, str(g)[:700])
+                check("Right cost's Costing view at 1366 x 900 (IA v3 part G6-G8): Fabric (frozen), the 8 cost groups, Should-cost, Quoted, Gap %, Gap Rs, "
+                      "Verdict; every column in full with no sideways scroll; room for 13 rows; no header word and no figure cut (only the Fabric column's "
+                      "two lines may end in \"…\"); the cost groups' headers on one aqua band saying \"Cost break-up, Rs per metre\"; the old column order dropped once",
+                      lead(g["cols"]) == COSTING and g["pinned"] == ["select", "fabric"] and not g["cut"] and g["wide"] <= 0 and g["sideways"] == 0
+                      and fit["fits13"] and not fit["cutHead"] and not fit["cutFig"] and fit["band"] and page.evaluate("localStorage.getItem('rc-colOrder')") is None
+                      and not page.errors, f"{lead(g['cols'])} {g['pinned']} {g['cut']} wide {g['wide']} {fit} {page.errors[:3]}")
+                asked_before = page.evaluate("() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/costs/template'))")
+                page.click(".rctool button:has-text('Costing view')")
+                in_menu = page.locator(".menu button").all_inner_texts()
+                page.click(".menu button:has-text('List view')")
+                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Description\"]') && Object.keys(rcTpl.data || {}).length > 0")
+                page.wait_for_timeout(300)
+                g2 = page.evaluate(GRID)
+                asked_after = page.evaluate("() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/costs/template'))")
+                tpl = page.evaluate("() => [...document.querySelectorAll('.grid tbody tr')].map(tr => (tr.querySelector('td[data-col=\"t:Description\"]') || {}).textContent || '').filter(Boolean).length")
+                check("Right cost's view menu (picture 05): Costing view, List view, then the saved views; List view: the fabric code frozen, then the quote "
+                      "template's columns in its order, then the 8 cost groups, Should-cost, Should-cost + freight, Quoted, Gap %, Gap Rs and Verdict; "
+                      "it scrolls sideways; the template's values asked for only once List view is shown",
+                      in_menu[:2] == ["Costing view", "List view"] and lead(g2["cols"])[:3] == ["code", "t:Description", "t:Supplier"]
+                      and lead(g2["cols"])[-7:] == ["cg7", "should", "should_delivered", "price", "gap_pct", "excess", "band"] and g2["pinned"] == ["select", "code"]
+                      and g2["wide"] > 0 and not asked_before and asked_after and tpl > 0 and not page.errors, f"{in_menu} {lead(g2['cols'])[:5]} {lead(g2['cols'])[-7:]} {g2['pinned']} {asked_before} {asked_after} {tpl}")
                 page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
                 page.wait_for_timeout(200)
-                g2 = page.evaluate(GRID)
-                check("Right cost at 1280 px, scrolled to the far right: the fabric code and the supplier stay where they were",
-                      g["wide"] > 0 and g2["code"] == g["code"] and g2["supplier"] == g["supplier"], f"{g['code']} {g['supplier']} -> {g2['code']} {g2['supplier']}, {g['wide']}")
+                g3 = page.evaluate(GRID)
+                check("Right cost's List view scrolled to the far right: the fabric code stays where it was", g3["code"] == g2["code"], f"{g2['code']} -> {g3['code']}")
+                # each view its own column choices: Description unticked in List view stays unticked there (and after a reload), the
+                # Costing view untouched; Reset to default brings it back
                 page.click(".colside button")
-                empty_note = page.locator(".colpanel label", has_text="Negotiation").inner_text()
-                page.locator(".colpanel label", has_text="Negotiation").locator("input").check()
-                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=nego]')")
-                OLD = ["select", "image", "code", "band", "nego", "alert", "status", "description", "supplier", "fab_group", "route", "weave", "finish", "pattern", "warp", "weft",
-                       "epippi", "width", "should", "price", "gap_pct", "metres", "excess", "order_size", "rates_of", "source", "remarks", "rowstatus"]
-                page.evaluate("o => localStorage.setItem('rc-colOrder', JSON.stringify(o))", OLD)
+                page.locator(".colpanel label", has_text="Description").first.locator("input").uncheck()
+                page.wait_for_function("() => !document.querySelector('.grid th[data-col=\"t:Description\"]')")
+                page.keyboard.press("Escape")
+                page.evaluate("() => rcPickView('costing')")
+                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=fabric]')")
+                costing_again = lead(page.evaluate(GRID)["cols"])
                 open_at(page, "rightcost", None)
                 page.wait_for_selector(".grid tbody tr td .code")
-                g3 = page.evaluate(GRID)
+                page.evaluate("() => rcPickView('list')")
+                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Supplier\"]')")
+                kept = page.locator(".grid th[data-col='t:Description']").count()
                 page.click(".colside button")
                 page.click(".colpanel button:has-text('Reset to default')")
-                page.wait_for_function("() => !document.querySelector('.grid th[data-col=nego]')")
-                g4 = page.evaluate(GRID)
-                check("Right cost: a column empty for every row is offered under Columns (\"empty here\"); ticked, it shows and stays after a reload, as does a "
-                      "saved column order (the frozen columns leading it); Reset to default brings back the money-first default",
-                      "empty here" in empty_note and [c for c in lead(g3["cols"]) if c != "alert"][:5] == ["code", "supplier", "band", "nego", "status"] and lead(g4["cols"])[:len(MONEY)] == MONEY
-                      and page.evaluate("localStorage.getItem('rc-colOrder')") in (None, "null") and page.evaluate("localStorage.getItem('rc-colShown')") == "[]",
-                      f"{empty_note!r} {lead(g3['cols'])[:6]} {lead(g4['cols'])[:8]}")
+                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Description\"]')")
+                page.keyboard.press("Escape")
+                check("Right cost: each view keeps its own column choices (a column unticked in List view stays so after a reload; the Costing view "
+                      "untouched); Reset to default brings it back",
+                      costing_again == COSTING and kept == 0 and not page.errors, f"{costing_again} {kept} {page.errors[:3]}")
+                page.evaluate("() => rcPickView('costing')")
+                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=fabric]')")
                 # GP, 7 Dec 2026: a filter value no row has is dropped from the reader's own saved search, never from a built-in
                 # view (CONFIG.modules.costs.savedSearches): one no row matches shows 0 records
                 views = page.evaluate("""async () => {
@@ -2459,9 +2497,9 @@ def main():
                     gp = page.evaluate("""() => ({ y: scrollY, head: Math.round(document.querySelector('.gridhead').getBoundingClientRect().top), bar: [Math.round(document.querySelector('.rctool').getBoundingClientRect().top), Math.round(document.querySelector('.rctool').getBoundingClientRect().bottom)], title: Math.round(document.querySelector('.main .title').getBoundingClientRect().bottom),
                         pinned: [...document.querySelectorAll('.gridhead th.pin')].map(t => t.dataset.col), image: !!document.querySelector('.grid th[data-col=image]'),
                         sideways: document.documentElement.scrollWidth - innerWidth })""")
-                    check(f"Right cost on {dev}, the list: only the fabric code frozen, no Image column, Columns in the menu; the whole page scrolls (the title "
+                    check(f"Right cost on {dev}, the list: only the fabric (its code) frozen, no Image column, Columns in the menu; the whole page scrolls (the title "
                           f"goes off the top) with the one-row toolbar pinned at the top and the table's header row pinned under it",
-                          gp["pinned"] == ["code"] and not gp["image"] and in_menu == 1 and gp["y"] > 300 and gp["bar"][0] == 0 and abs(gp["head"] - gp["bar"][1]) <= 8 and gp["title"] < 0 and gp["sideways"] == 0, str(gp))
+                          gp["pinned"] in (["code"], ["fabric"]) and not gp["image"] and in_menu == 1 and gp["y"] > 300 and gp["bar"][0] == 0 and abs(gp["head"] - gp["bar"][1]) <= 8 and gp["title"] < 0 and gp["sideways"] == 0, str(gp))
                     page.evaluate("scrollTo(0, 0)")
                     open_at(page, "suppliers", None)
                     page.wait_for_selector(".rpt[data-table=suppliers] .crow")          # part F3-C: Right cost's compact rows (⋮ Rows > Detailed: its cards)
@@ -3994,6 +4032,12 @@ def main():
                 app.stop()          # an app of its own, on the purchases the setup loaded
                 app = None
             fabgroups_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- g-rc: IA v3 part G, Right cost (checks/rcviews_browser.py)
+        if run_section("g-rc"):
+            if app:
+                app.stop()          # an app of its own, on the setup's data, with Qlty-1 added as Create cost's Add to list adds it
+                app = None
+            rcviews_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- connector: Claude's own sign-in (checks/connector_browser.py)
         if run_section("connector"):
             if app:

@@ -19,7 +19,6 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Compare` · Right cost › Compare · `#rightcost?new=compare` (opens the Compare tab) · Uses: BE-Engine, BE-RightCost
 - `FE-NegoDesk` · Right cost › Negotiation desk · `#rightcost` · Uses: BE-NegoDesk
 - `FE-RightCost-WhatIf` · Right cost › What-if · `#rightcost` · Uses: BE-Calculator
-- `FE-RightCost-Mills` · the Mills tab's files, until part G takes them out (the tab is gone; a kept Mills tab opens Items) · Uses: BE-Calculator
 - `FE-RightCost-Uploads` · Right cost › Quote uploads (⋮) · `#uploads` · Uses: BE-Calculator
 - `FE-Meeting` · Meeting sheets · `#meeting` · Uses: BE-NegoDesk
 - `FE-Club` · Club orders · `#club` · Uses: BE-NegoDesk
@@ -84,7 +83,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 - `FE-Shell` · The side panel, its menus and pop-ups, the account menu, the phone's bottom bar, Uploads, Downloads and Notifications at the panel's foot (`#all-uploads`: Coming soon until part H) · every page · Uses: BE-RightCost, BE-Access
 - `FE-Kit` · What every page shares: tables, buttons, figures, dates · every page · Uses: BE-Engine, BE-Dashboard
-- `FE-RightCost-Shared` · Right cost's head, tabs and tiles, Upload quotes · Right cost's pages · Uses: BE-Calculator
+- `FE-RightCost-Shared` · Right cost's head and tabs, Download Excel's menu, Upload quotes · Right cost's pages · Uses: BE-Calculator
 - `FE-Market-Shared` · The dated yarn rates card; Yarn forecast's and Fabric cost ahead's helpers · Yarn prices, Bring in prices, Yarn forecast, Fabric cost ahead · Uses: BE-Rates, BE-Forecast
 - `FE-Purchases-Shared` · Purchases' tabs, tiles, chart and helpers · Purchases' pages and the supplier pages · Uses: BE-Purchases
 - `FE-Admin-Shared` · What the four admin pages share · the admin pages · Uses: none
