@@ -115,7 +115,7 @@ def _kick():
     with _jobs_lock:
         t = _jobs["thread"]
         if t is None or not t.is_alive():
-            t = threading.Thread(target=store.in_own("uploads", _worker), daemon=True, name="rightprice-quote-job")
+            t = threading.Thread(target=store.in_own("quote-job", _worker), daemon=True, name="rightprice-quote-job")
             _jobs["thread"] = t
             t.start()
 
