@@ -103,7 +103,10 @@ def desktop(page, app, theme, check, cb):
     boxes.nth(0).check()
     boxes.nth(1).check()
     page.wait_for_timeout(300)
-    bar = page.locator(".selbar button, .selbar a").all_inner_texts()
+    page.click("#selbar button[aria-label^='Actions']")          # the bar's ⋮ holds its actions
+    page.wait_for_selector(".menu button")
+    bar = page.locator(".menu button").all_inner_texts()
+    page.keyboard.press("Escape")
     check("Right cost's ticked rows' bar (GP's answer 6): with two rows ticked, Compare the two ticked and the Negotiation pack for the ticked rows",
           any("Compare the two ticked" in t for t in bar) and any("Negotiation pack" in t for t in bar), str(bar))
     page.evaluate("() => { state.selection.clear(); render(); }")
@@ -129,6 +132,10 @@ def desktop(page, app, theme, check, cb):
     on = page.inner_text(".main .tabs .tab.on")
     page.goto(f"{app.base}/?at={time.time()}#rightcost?new=pack")
     page.wait_for_selector(".popup .pgbox > .pg", timeout=60000)
+    try:
+        page.wait_for_function("() => state.tab === 'desk'", timeout=30000)          # the tab asked for is taken once the switch is known
+    except Exception:
+        pass
     pack = page.evaluate("() => [(document.querySelector('.popup') || {}).textContent || '', state.tab]")
     check("?new=compare opens Right cost's Compare tab; ?new=pack the Negotiation pack in its own pop-up over the Negotiation desk",
           on.strip() == "Compare" and "Negotiation pack" in pack[0] and pack[1] == "desk" and not page.errors, f"{on!r} {pack[1]} {page.errors[:3]}")
