@@ -155,6 +155,10 @@
     return dataTable(cmp, { label: "Master against market", empty: "No yarn in the master has a market reference yet." });
   };
 
+  // #yarn alone after a chip was picked here: the shell keeps the page (its address did not change for it), so All is put
+  // back here
+  addEventListener("hashchange", () => { if (location.hash === "#yarn" && P.chip !== "all" && P.setChip && document.querySelector(".pg .yarnp")) P.setChip("all"); });
+
   RP.page("yarn", { title: "Yarn prices", section: "Prices", v3: true }, async (arg, ctx) => {
     P.ctx = ctx;
     const [t, b] = await Promise.all([sheet("Yarn_Rates"), getJSON("/api/blend-yarns").catch(() => null)]);
@@ -171,12 +175,15 @@
     const tableBox = h("div", { class: "card yp-table" });
     const chips = h("div", { class: "chips yp-chips", role: "group", "aria-label": "Which yarns" }, CHIPS.map(([id, label]) =>
       h("button", { type: "button", class: "chip", "data-chip": id, "aria-pressed": String(id === P.chip), onclick: () => {
-        P.chip = id; [...chips.children].forEach(c => c.setAttribute("aria-pressed", String(c.dataset.chip === id)));
         history.replaceState(history.state, "", "#yarn" + (id === "all" ? "" : "/" + id));
-        if (editing) { editing = false; fill(editBox); tableBox.hidden = false; editBtn.hidden = false; }
-        L.reload();
+        P.setChip(id);
       } }, label, " ", h("span", { class: "yp-n" }, String(count(id))))));
     let editing = false;
+    P.setChip = id => {
+      P.chip = id; [...chips.children].forEach(c => c.setAttribute("aria-pressed", String(c.dataset.chip === id)));
+      if (editing) { editing = false; fill(editBox); tableBox.hidden = false; editBtn.hidden = false; }
+      L.reload();
+    };
     const done = () => { editing = false; fill(editBox); tableBox.hidden = false; editBtn.hidden = false; };
     const editable = can("do:edit_rates") && RP.state.meta && RP.state.meta.editable.includes("Yarn_Rates");
     const editBtn = h("button", { class: "btn", type: "button", hidden: !editable || null, onclick: async () => {
