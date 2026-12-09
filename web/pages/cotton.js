@@ -1,12 +1,14 @@
-/* Market prices > Cotton prices: the Shankar-6 history (rupees per candy), its chart, and a form to add a price. */
+/* Market prices > Cotton prices > Cotton prices: the Shankar-6 history (rupees per candy) and its chart. IA v3 part D5: the
+   form to add a price moved to the Bring in prices tab (web/pages/cotton-in.js, FE-Market-CottonIn). */
 (function () {
   "use strict";
-  const { $, h, fmt, day, pct, getJSON, postJSON, toast, showTip, hideTip, dataTable, pageHead, can } = RP.kit;
+  const { $, h, fmt, day, pct, getJSON, showTip, hideTip, dataTable, can } = RP.kit;
 
-  RP.page("cotton", { title: "Cotton prices", section: "Prices" }, async (arg, ctx) => {
+  RP.page("cotton", { title: "Cotton prices", section: "Prices", v3: true }, async (arg, ctx) => {
     const c = await getJSON("/api/cotton");
     const pts = c.points.map(([d, p]) => [new Date(d), p]);
-    if (!pts.length) return [...pageHead("Cotton prices", "Shankar-6 history."), h("p", { class: "empty" }, "No cotton price history loaded yet.")];
+    ctx.info("Shankar-6 cotton, rupees per candy. One candy is 355.6 kg of lint.", "Source: " + String(c.source || "").replace(/[\w .-]*Inteliigence[\w .-]*\.xlsx/gi, "the market file in hand"));
+    if (!pts.length) return [h("p", { class: "empty" }, "No cotton price history loaded yet.")];
     const last = pts[pts.length - 1], back = days => { const t = last[0] - days * 864e5; return pts.filter(p => p[0] <= t).pop(); };
     const y1 = back(365), m1 = back(30);
     const chg = p => p ? (last[1] / p[1] - 1) : null;
@@ -19,27 +21,11 @@
     const chips = h("div", { class: "seg", role: "group", "aria-label": "Period" });
     for (const r of ["1Y", "3Y", "All"]) chips.append(h("button", { type: "button", "aria-pressed": String(r === range), onclick: e => { range = r; [...chips.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); draw(); } }, r));
     draw();
-    return [...pageHead("Cotton prices", "Shankar-6 cotton, rupees per candy. One candy is 355.6 kg of lint."),
-      h("div", { class: "grid g4" }, stat("Latest Shankar-6", "Rs " + fmt(last[1], 0), "per candy"), stat("As of", day(last[0]), age > 30 ? `${age} days old` : null), stat("Over 30 days", tag(chg(m1))), stat("Over 12 months", tag(chg(y1)))),
-      age > 30 ? h("div", { class: "notice" }, `The latest cotton price is ${age} days old. Add a newer one below.`) : null,
-      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Shankar-6, Rs per candy"), chips), box, h("p", { class: "sub", style: "margin:12px 0 0" }, "Source: " + String(c.source).replace(/[\w .-]*Inteliigence[\w .-]*\.xlsx/gi, "the market file in hand"))),
-      can("do:edit_rates") ? cottonForm(ctx) : null,
+    return [h("div", { class: "grid g4" }, stat("Latest Shankar-6", "Rs " + fmt(last[1], 0), "per candy"), stat("As of", day(last[0]), age > 30 ? `${age} days old` : null), stat("Over 30 days", tag(chg(m1))), stat("Over 12 months", tag(chg(y1)))),
+      age > 30 ? h("div", { class: "notice" }, `The latest cotton price is ${age} days old.`, can("do:edit_rates") ? [" ", h("a", { href: "#cotton-in" }, "Add a newer one")] : null) : null,
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Shankar-6, Rs per candy"), chips), box),
       h("details", { class: "card" }, h("summary", {}, "Table of the last 60 prices"), dataTable({ columns: ["Date", "Rs per candy"], rows: pts.slice(-60).reverse().map(p => [p[0].toISOString().slice(0, 10), p[1]]) }, { label: "Cotton prices" }))];
   });
-
-  function cottonForm(ctx) {
-    const f = (id, label, attrs) => h("div", { class: "field" }, h("label", { for: id }, label), h("input", Object.assign({ id }, attrs)));
-    const msg = h("div", { "aria-live": "polite" });
-    return h("form", { class: "card", onsubmit: async e => {
-      e.preventDefault();
-      if (!$("#cot-date").value) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, "Type the date as dd/mm/yyyy (23/11/2026), or choose it on the calendar.")); return; }
-      try { await postJSON("/api/cotton", { date: $("#cot-date").value, price: $("#cot-price").value, source: $("#cot-source").value }); toast("Cotton price added"); ctx.reload(); }
-      catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
-    } }, h("h3", {}, "Add a cotton price"),
-      h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end" },
-        h("div", { class: "field" }, h("label", {}, "Date"), RP.kit.dateBox({ id: "cot-date", label: "Date (dd/mm/yyyy)", value: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) })), f("cot-price", "Shankar-6, Rs per candy", { type: "number", min: "1", step: "any", required: true }), f("cot-source", "Source", { type: "text", placeholder: "Where the price is from" }),
-        h("button", { class: "btn primary", type: "submit" }, "Add price")), msg);
-  }
 
   function lineChart(pts, unit) {
     const W = 900, H = 320, m = { l: 62, r: 16, t: 12, b: 28 };

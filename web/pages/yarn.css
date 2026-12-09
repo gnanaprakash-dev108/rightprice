@@ -1,0 +1,28 @@
+/* FE-Market-Yarn: Market prices > Yarn prices > Yarn prices' own look (web/pages/yarn.js; IA v3 part D2). The chips and Edit
+   above the table; Right cost's table (RP.table) inside this page's box (.pg), the box's own table, card and chip rules
+   (web/pages/common.css) kept off it so it looks as on Right cost; the folded cards under it. */
+.pg .yarnp .yp-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.pg .yarnp .yp-chips .chip { display: inline-flex; align-items: center; gap: 6px; }
+.pg .yarnp .yp-n { font-variant-numeric: tabular-nums; }
+.pg .yarnp .yp-table { padding: 12px 14px; }
+.pg .yarnp .yp-fold { margin-top: 12px; }
+.pg .yarnp .yp-fold .dr-card, .pg .yarnp .yp-fold .card { box-shadow: none; border: 0; padding: 0; margin: 0; }
+.pg .yarnp .yp-sub { margin-top: 18px; }
+.pg .yarnp .yp-sub h3 { margin: 0 0 8px; }
+.pg .yarnp .yp-fields { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; }
+.pg .yarnp .rpt { font-size: 13px; line-height: normal; }
+.pg .yarnp .rpt table.grid { display: table; gap: 0; border-collapse: separate; font-size: 12.5px; }
+.pg .yarnp .rpt .grid th, .pg .yarnp .rpt .grid td { text-align: left; border-bottom: 1px solid var(--border); }
+.pg .yarnp .rpt .grid th { padding-left: 10px; padding-right: 10px; color: var(--text2); font-weight: 800; z-index: 3; font-variant-numeric: normal; }
+.pg .yarnp .rpt .grid th.pin { z-index: 4; }
+.pg .yarnp .rpt .grid td { padding: 0 10px; }
+.pg .yarnp .rpt .grid th.n, .pg .yarnp .rpt .grid td.n { text-align: right; }
+.pg .yarnp .rpt .grid tr:hover td { background: var(--hover); }
+.pg .yarnp .rpt .grid tr.picked td { background: var(--selected); }
+.pg .yarnp .rpt .chips { gap: 6px; margin: 0 0 10px; }
+.pg .yarnp .rpt .chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--selected); color: var(--text); padding: 3px 8px 3px 11px; font-size: 12px; font-weight: inherit; white-space: nowrap; min-height: 0; cursor: auto; }
+.pg .yarnp .rpt .cards > .card { padding: 0; margin-top: 0; box-shadow: none; }
+@media (max-width: 699.98px) {
+  .pg .yarnp .yp-table { padding: 8px; }
+  .pg .yarnp .yp-bar .btn { min-height: 44px; }
+}

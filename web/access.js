@@ -14,8 +14,10 @@ const canAny = (...perms) => perms.some(can);
 // once the server has it (track 3, BE-Access); until then with today's page:prices. Written out, as check_server reads it.
 // which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them
 const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
-  settings: "page:prices", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices", blendyarns: "page:prices",
+  settings: "page:prices", costsheets: "page:costsheets", intake: ["do:edit_rates", "page:forecast"], rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices",
   "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates",          // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates
+  // (Yarn prices' Bring in prices, intake above: do:edit_rates for its three ways in, or page:forecast for Data sources and Our
+  // mills' prices, part D8; the first named is the one check_server reads its calls under)
   group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/pages/purchases-fab-library.js
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Market prices > Exchange rates (web/pages/fx.js)
