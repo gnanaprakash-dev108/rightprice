@@ -2711,10 +2711,10 @@ def main():
                     pinned = page.evaluate("[Math.round(document.querySelector('.rctool').getBoundingClientRect().top), scrollY, document.documentElement.scrollHeight > innerHeight]")
                     po_cards = page.evaluate("state.rows.some(r => r.source === 'Purchase orders')")      # part F1: the fabric list's cards (no Fab group or order month)
                     n_cards = page.locator(".cards .card").count()          # the fixture's every fabric-list row is a card (the cold review of 2 Dec 2026)
-                    good = (n_cards == app.n_list() and n_cards >= 24 and c0["top"] <= (220 if land else 300) and not c0["fab"] and (c0["fg"] or not po_cards) and " m" in c0["meta"] and ("order month" in c0["meta"] or not po_cards) and c0["desc"]
+                    good = (n_cards == app.n_list() and n_cards >= 24 and c0["top"] <= (220 if land else 300) and c0["fab"] and (c0["fg"] or not po_cards) and " m" in c0["meta"] and ("order month" in c0["meta"] or not po_cards) and c0["desc"]
                             and ("fair up to Rs" in c0["range"] or "fair from Rs" in c0["range"] or page.locator(".chips .working").count()) and c0["links"] and min(c0["links"]) >= 44 and c0["font"] == "16px" and c0["ph"] == "Search" and c0["small"] == 0 and c0["tabs"]
                             and c0["ck"] >= 44 and c0["labels"] >= 12 and (pinned[0] < 0 if land else pinned[0] == 0) and pinned[1] > 500 and pinned[2] and page.evaluate("document.documentElement.scrollWidth === innerWidth"))
-                    check(f"Right cost on {dev}: the phone layout (cards, the whole page scrolling), the first card high on the screen with New cost in the menu, each card "
+                    check(f"Right cost on {dev}: the phone layout (cards, the whole page scrolling), the first card high on the screen with New cost on the tab row (IA v3 C10), each card "
                           f"with its Fab group, metres, order month, a two-line description and the range in rupees; the toolbar pinned (scrolling away on a landscape "
                           f"phone's short screen), its search 16 px; 44 px targets, the card's links and chart button included; "
                           f"labels 12 px and up", good, f"{c0} {pinned}")
@@ -2736,9 +2736,9 @@ def main():
                     page.go_back()
                     to_list(page)
                     page.wait_for_selector(".grid tbody tr td .code")
-                    cw = page.evaluate("Math.round(document.querySelector('.gridhead th[data-col=code]').getBoundingClientRect().width)")
+                    cw = page.evaluate("Math.round(document.querySelector('.gridhead th[data-col=code], .gridhead th[data-col=fabric]').getBoundingClientRect().width)")
                     cut_codes = page.evaluate("[...document.querySelectorAll('.grid tbody .pin .code')].slice(0, 40).filter(c => c.scrollWidth > c.clientWidth + 1).map(c => c.textContent)")          # package E follow-up: whole
-                    check(f"Right cost on {dev}: a tap anywhere on a card opens its fabric; the list's frozen code column is narrow ({cw} px)",
+                    check(f"Right cost on {dev}: a tap anywhere on a card opens its fabric; the list's frozen code (Fabric) column is narrow ({cw} px)",
                           "#item/" in opened and cw <= 140 and not cut_codes and not page.errors, f"{opened} {cw} cut {cut_codes[:3]} {page.errors[:3]}")
                     page.context.close()
                 page = device("iPhone SE")

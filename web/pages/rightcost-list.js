@@ -450,6 +450,7 @@ function rcColumns(view) {
     own = [Object.assign({}, rcBase("select"), { width: 30 }), { id: "fabric", header: "Fabric", width: 162, pinned: true, keep: true, value: r => r.code, cell: rcFabricCell,
         help: "The fabric code and its name; under them the warp × weft counts, EPI × PPI and the route. A click on the code opens the fabric" },
       ...rcGroupCols(), Object.assign(should, { width: 114, cell: rcShouldCell }), Object.assign({}, rcBase("price"), { width: 100, keep: true, cell: rcQuotedCell }), ...rcGapCols(), rcVerdictCol()];
+    Object.defineProperty(own[1], "width", { get: () => phone() ? 136 : 162, enumerable: true });          // a phone's frozen Fabric column stays narrow (package E)
   }
   const taken = new Set(own.map(c => c.id));
   const skip = new Set(view === "list" ? RC_IN_TEMPLATE : ["code"]);

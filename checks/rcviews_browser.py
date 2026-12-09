@@ -67,7 +67,8 @@ def desktop(page, app, theme, check, cb):
     page.wait_for_timeout(500)
     page.evaluate("() => { state.shown = 100000; render(); }")
     row = page.evaluate("""() => { const tr = [...document.querySelectorAll('.grid tbody tr')].find(t => (t.querySelector('td .code') || {}).textContent === 'Qlty-1');
-        if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => tr.querySelector(`td[data-col=cg${i}]`).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
+        const at = id => [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === id);          // a cell has no data-col: its header's place
+        if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => (tr.children[at('cg' + i)] || {}).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
     head = page.evaluate("() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head, .main .crumb').length]")
     check(f"Right cost's Costing view ({theme}): Qlty-1's row reads 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00 and should-cost 177.16; "
           "the plain heading \"Right cost\", no tiles, path or buttons over the list (part G3)",

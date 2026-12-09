@@ -17,6 +17,7 @@ td.rc-should b { font-weight: 700; color: var(--rp-text); }
 
 /* the Costing view: two lines a row, set tight so every column shows in full at 1366 px */
 table.grid.rc-v-costing th, table.grid.rc-v-list th { padding: 3px 6px; font-size: 10.5px; letter-spacing: 0; }
+@media (pointer: coarse) { table.grid.rc-v-costing th, table.grid.rc-v-list th { font-size: 12px; } }          /* a touch screen (an iPad): headers 12 px (package E) */
 table.grid.rc-v-costing td { height: 46px; padding: 0 6px; font-size: 12.5px; line-height: 1.25; }
 table.grid.rc-v-list td { padding: 0 6px; font-size: 12.5px; }          /* the List view: one line a row, the cost groups as set as in the Costing view */
 table.grid.rc-v-costing td.rc-fab, table.grid.rc-v-costing td.rc-verdict, table.grid.rc-v-costing td.rc-should, table.grid.rc-v-costing td.rc-two { white-space: normal; }
@@ -41,11 +42,12 @@ table.grid.rc-v-costing td.rc-verdict .pill .pt { white-space: normal; }
 /* a phone (picture 08): one card per fabric, no sideways scroll; its tick box and its text as the compact rows (web/phone.css
    .crow), the lines set here (three classes, over phone.css's .crow .c1 ...) */
 .rc-cards { min-width: 0; }
-.rc-key { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 8px; font-size: 12px; color: var(--rp-text2); }
+.rc-key { display: flex; flex-wrap: wrap; gap: 1px 9px; margin: 0 0 6px; font-size: 12px; line-height: 1.25; color: var(--rp-text2); }
 .rc-keyi { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .rc-keyi i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .rc-crows { background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: 12px; overflow: hidden; }
-.crow.rc-card .rc-text { gap: 3px; min-width: 0; cursor: pointer; }
+.crow.rc-card .rc-text { gap: 2px; min-width: 0; cursor: pointer; padding-top: 7px; padding-bottom: 7px; line-height: 1.3; }          /* four cards above the bar on a 664 px phone (package E) */
+.crow.rc-card .ck { margin-top: 0; }
 .crow.rc-card .rc-c1, .crow.rc-card .rc-c2, .crow.rc-card .rc-c3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: nowrap; }
 .crow.rc-card .rc-c3 { align-items: center; flex-wrap: wrap; row-gap: 2px; font-size: 12.5px; }          /* a long verdict goes under the gap, whole */
 .crow.rc-card .rc-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -59,5 +61,5 @@ table.grid.rc-v-costing td.rc-verdict .pill .pt { white-space: normal; }
 .rc-gap { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-gap small { font-size: 12px; }
 .crow.rc-card .rc-c4 { font-size: 12px; color: var(--rp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rc-bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 4px; background: var(--rp-line); }
+.rc-bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 3px; background: var(--rp-line); }
 .rc-bar i { display: block; height: 100%; }

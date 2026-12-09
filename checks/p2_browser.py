@@ -115,18 +115,15 @@ def run(data, check, cb):
                   "Escape keeps the step; the box's Remove removes it",
                   focus == "Cancel" and role == "alertdialog" and gone and kept == 1 and left == 0 and not page.errors, f"{focus} {role} {gone} {kept} {left} {page.errors[:3]}")
 
-            # the cost-group columns: hidden at first, filled once one is ticked
+            # the cost-group columns: IA v3 part G9, the Costing view shows the eight from the start, filled from the server
             page.goto(f"{app.base}/?at={time.time()}#rightcost")
             page.wait_for_selector(".grid.rc tbody tr")
-            first_head = page.locator(".grid.rc thead th", has_text="Yarn Rs/m").count()
-            page.evaluate("() => { state.colShown.add('cg0'); state.colHidden.delete('cg0'); render(); }")
-            page.wait_for_function("() => [...document.querySelectorAll('.grid.rc thead th')].some(t => /Yarn Rs\\/m/.test(t.textContent))")
+            first_head = page.locator(".grid.rc thead th[data-col=cg0]").count()
             groups = api("/api/costs/groups")["rows"]
             want_yarn = f"{groups[ka][0]:,.2f}"
             page.wait_for_function("t => [...document.querySelectorAll('.grid.rc tbody')].some(b => b.textContent.includes(t))", arg=want_yarn)
-            check("P2 cost-group columns: Right cost's list has none at first; ticking one (Yarn Rs/m) fills it from the server for every quote",
-                  first_head == 0 and not page.errors, f"{first_head} {want_yarn} {page.errors[:3]}")
-            page.evaluate("() => { state.colShown.delete('cg0'); render(); }")
+            check("P2 cost-group columns: Right cost's Costing view shows the cost groups (Yarn first), filled from the server for every quote (IA v3 part G9)",
+                  first_head == 1 and not page.errors, f"{first_head} {want_yarn} {page.errors[:3]}")
 
             # each mill against its own band: the Supplier list and Home
             sup = api("/api/suppliers")["suppliers"]

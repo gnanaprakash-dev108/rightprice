@@ -275,11 +275,14 @@ def right_cost(page, app, look, phone, check, openpyxl):
         page.click((".bsheet .menu" if phone else ".menu") + " button:has-text('" + ("Export CSV, as shown" if fmt == "csv" else "Export Excel, as shown") + "')")
     for fmt in ("csv", "xlsx"):
         fname, fh, frows = export(page, fmt, phone, opener)
-        codes = [shown_text(r[fh.index("Fabric code")]) for r in frows[:10]] if "Fabric code" in fh else []
+        code_col = "Fabric code" if "Fabric code" in fh else "Fabric"          # IA v3 (part G9): the Costing view's Fabric column carries the code
+        codes = [shown_text(r[fh.index(code_col)]) for r in frows[:10]] if code_col in fh else []
         check(f"F3 Right cost ({look}): Export, {fmt.upper()} as shown: the columns shown in their order, every row the filter keeps, sorted as shown",
               fname.endswith("." + fmt) and [shown_text(x) for x in fh] == shown_heads == t["heads"] and len(frows) == t["n"] == got and codes == t["codes"]
               and [shown_text(x) for x in first_shown[:len(codes)]] == codes, f"{fname} {fh[:5]} {shown_heads[:5]} {len(frows)}/{t['n']} {codes[:3]} {first_shown[:3]}")
-    # a column hidden, kept over a reload; then the default again
+    # a column hidden, kept over a reload; then the default again (IA v3 part G9: in the List view, where Description is a column one may hide)
+    page.evaluate("rcPickView('list')")
+    page.wait_for_selector(".grid th[data-col='t:Description']")
     if phone:          # a phone's Columns… is in the More menu: the same panel
         page.click(".rctool button[aria-label='More']")
         page.click(".bsheet .menu button:has-text('Columns')")
@@ -288,18 +291,20 @@ def right_cost(page, app, look, phone, check, openpyxl):
     page.wait_for_selector(".colpanel")
     page.locator(".colpanel label", has_text="Description").locator("input").uncheck()
     page.wait_for_timeout(300)
-    hidden = page.locator(".grid th[data-col='description']").count()
+    hidden = page.locator(".grid th[data-col='t:Description']").count()
     page.goto(base.format(time.time()))
     page.wait_for_selector(".grid tbody tr td .code, .cards .card .code, .crows .crow .ccode", timeout=120000)
     page.evaluate("setView('list')")
     page.wait_for_selector(".grid tbody tr td .code")
-    kept = page.locator(".grid th[data-col='description']").count()
+    kept = page.locator(".grid th[data-col='t:Description']").count()
     page.evaluate("() => { resetColumns(); render(); }")
     page.wait_for_timeout(300)
+    back = page.locator(".grid th[data-col='t:Description']").count()
+    page.evaluate("rcPickView('costing')")
     check(f"F3 Right cost ({look}): Columns hides a column and a reload keeps it hidden; Reset to default shows it again",
-          hidden == 0 and kept == 0 and page.locator(".grid th[data-col='description']").count() == 1, f"{hidden} {kept}")
+          hidden == 0 and kept == 0 and back == 1, f"{hidden} {kept} {back}")
     # damaged stored columns: the default, without an error (an old or broken value no longer stops the page)
-    for k, v in (("rc-colHidden", "5"), ("rc-colOrder", '{"x": 1}'), ("rc-colShown", '"code"'), ("rc-colWidth", "[1,2]")):
+    for k, v in (("rc-colHidden:costing", "5"), ("rc-colOrder:costing", '{"x": 1}'), ("rc-colShown:costing", '"code"'), ("rc-colWidth:costing", "[1,2]")):          # each view keeps its own (part G9)
         page.evaluate("([k, v]) => localStorage.setItem(k, v)", [k, v])
     page.goto(base.format(time.time()))
     page.wait_for_selector(".grid tbody tr td .code, .cards .card .code, .crows .crow .ccode", timeout=120000)
