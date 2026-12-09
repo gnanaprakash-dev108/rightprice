@@ -1,0 +1,290 @@
+/* Notifications (FE-Notifications, IA v3 part I, 9 Dec 2026): the sheet the bell opens (the foot of the side panel; on a
+   phone, the account sheet). "Yarn prices at 7 AM": Turn on (this device: the browser's permission, a push subscription
+   made with the server's key), Send a test (one of three words: refused, taken, shown; one per 10 seconds), Turn off,
+   the message as it would go now, which figures it carries (saved per person), and this person's other devices.
+   An iPhone in a Safari tab cannot get it (only the home-screen app, iOS 16.4 or later): the sheet says so and shows the
+   Add to Home Screen steps instead of Turn on.
+   The server is BE-Notifications (rules/notify_routes.py); the push itself arrives in web/sw.js. The shell calls
+   window.RP_NOTIFY.open(anchor) (web/rightcost.js openNotifications); the bell is shown only to a role with page:prices
+   (web/access.js). Loaded with the pages, before rightcost.js; it uses the shell's phone(), bottomSheet() and shutSheet()
+   only when opened. */
+(function () {
+  "use strict";
+  const { h, fill, fmt } = RP.kit;
+  const API = "/api/notifications";
+  const S = { d: null, sub: null, err: "", msg: "", msgBad: false, test: null, testBusy: false, until: 0, busy: false, filter: "", saved: "", pending: null, el: null, body: null, anchor: null };
+
+  // ------------------------------------------------------------------ this device
+  const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+  const ua = () => navigator.userAgent || "";
+  const isIOS = () => /iPhone|iPad|iPod/.test(ua()) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  // an iPhone or iPad in a Safari tab: only the home-screen app can get notifications there (I5)
+  const iosTab = () => isIOS() && !standalone();
+  const pushable = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const permission = () => ("Notification" in window ? Notification.permission : "denied");
+
+  // the app's service worker (web/offline.js registers it); not there within a few seconds: none
+  async function worker() {
+    if (!("serviceWorker" in navigator)) return null;
+    return Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 4000))]);
+  }
+  async function currentSub() {
+    if (!pushable()) return null;
+    try { const reg = await worker(); return reg ? await reg.pushManager.getSubscription() : null; } catch (e) { return null; }
+  }
+
+  // ------------------------------------------------------------------ the server
+  async function call(path, body) {
+    const r = await fetch(API + path, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    let d = null; try { d = await r.json(); } catch (e) { /* no JSON */ }
+    if (!r.ok) { const e = new Error((d && d.detail) || `The server answered ${r.status}.`); e.status = r.status; throw e; }
+    return d || {};
+  }
+  async function load() {
+    S.sub = await currentSub();
+    try {
+      S.d = await call("/yarn" + (S.sub ? "?endpoint=" + encodeURIComponent(S.sub.endpoint) : ""));
+      if (S.pending) S.d.picks = S.pending;
+      S.err = "";
+    } catch (e) { S.err = e.message; }
+    draw();
+  }
+  const onHere = () => !!(S.d && S.d.on_this_device && S.sub && permission() === "granted");
+  const say = (msg, bad) => { S.msg = msg; S.msgBad = !!bad; };
+
+  // Turn on: the browser's permission, then a subscription made with the server's key; one made with an older key is
+  // made again and the server told which it replaces
+  async function turnOn() {
+    if (S.busy) return;
+    S.busy = true; say(""); draw();
+    try {
+      let p = permission();
+      if (p !== "granted") p = await Notification.requestPermission();
+      if (p !== "granted") { say("Notifications are blocked for RightPrice in this browser: allow them in the browser's settings for this site, then Turn on again.", true); return; }
+      const reg = await worker();
+      if (!reg) { say("This browser has not started the app's background worker yet: reload the page, then Turn on again.", true); return; }
+      for (let tries = 0; tries < 2; tries++) {
+        const key = (await call("/key")).public_key;
+        let sub = await reg.pushManager.getSubscription(), replaces = null;
+        if (sub && (!sub.options || !sub.options.applicationServerKey || b64u(sub.options.applicationServerKey) !== key)) {
+          replaces = sub.endpoint; await sub.unsubscribe(); sub = null;
+        }
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
+        try {
+          await call("/yarn/on", Object.assign({ subscription: sub.toJSON(), public_key: key }, replaces ? { replaces } : {}));
+          break;
+        } catch (e) {
+          if (e.status !== 409 || tries) throw e;          // the server's key changed meanwhile: once more with the new one
+        }
+      }
+    } catch (e) { say(e.message || "This device could not be turned on.", true); }
+    finally { S.busy = false; await load(); }
+  }
+
+  // Turn off: this device (its subscription ended here, and the server told), or another of this person's (by its id)
+  async function turnOff(dev) {
+    if (S.busy) return;
+    S.busy = true; say(""); draw();
+    try {
+      if (!dev || dev.this_device) {
+        const sub = S.sub || await currentSub();
+        if (sub) { const endpoint = sub.endpoint; try { await sub.unsubscribe(); } catch (e) { /* ended already */ } await call("/yarn/off", { endpoint }); }
+        if (dev && dev.this_device && !sub) await call("/yarn/off", { id: dev.id });
+        say("Off for this device.");
+      } else {
+        await call("/yarn/off", { id: dev.id });
+        say(`${dev.label || "That device"}: off.`);
+      }
+    } catch (e) { say(e.message, true); }
+    finally { S.busy = false; await load(); }
+  }
+
+  // Send a test: the push service's answer at once; then "This device showed it." once the service worker says so
+  async function sendTest() {
+    if (S.testBusy || Date.now() < S.until || !S.sub) return;
+    S.testBusy = true; S.test = { words: "Sending…", result: null }; draw();
+    const every = ((S.d && S.d.test_every_seconds) || 10) * 1000;
+    try {
+      const t = await call("/yarn/test", { endpoint: S.sub.endpoint });
+      S.test = t; S.until = Date.now() + every;
+      setTimeout(() => draw(), every + 50);
+      if (t.result === "taken") watchTest(t.token);
+    } catch (e) {
+      S.test = { words: e.message, result: "error" };
+      if (e.status === 429) { S.until = Date.now() + every; setTimeout(() => draw(), every + 50); }
+      if (e.status === 404 || e.status === 409) await load();
+    } finally { S.testBusy = false; draw(); }
+  }
+  function watchTest(token) {
+    let n = 0;
+    const tick = async () => {
+      if (!S.test || S.test.token !== token || S.test.result === "shown" || !S.el || !S.el.isConnected) return;
+      try { const t = await call("/yarn/test/" + encodeURIComponent(token)); if (S.test && S.test.token === token && t.result) { S.test = Object.assign({}, S.test, t); draw(); } }
+      catch (e) { /* asked again below */ }
+      if (S.test && S.test.token === token && S.test.result !== "shown" && ++n < 20) setTimeout(tick, 1000);
+    };
+    setTimeout(tick, 800);
+  }
+  // the service worker tells an open page at once when it showed a test (web/sw.js, "push-shown")
+  if ("serviceWorker" in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener("message", e => {
+      const m = e.data || {};
+      if (m.type === "push-shown" && S.test && S.test.token === m.token) { S.test = Object.assign({}, S.test, { result: "shown", words: "This device showed it." }); draw(); }
+    });
+  }
+
+  // which figures: saved for this person a moment after each change; the preview follows
+  // (S.pending: the picks not yet saved, kept over a fresh answer from the server). A figure with nothing behind it now
+  // (the server's "missing": a currency with no rate) cannot be saved, so it is left out of what is sent.
+  let saveT = 0;
+  function setPicks(picks) {
+    S.d.picks = picks; S.pending = picks; S.saved = ""; draw();
+    clearTimeout(saveT);
+    saveT = setTimeout(async () => {
+      const sent = S.pending, known = new Set(((S.d && S.d.choices) || []).map(c => c.pick));
+      try { await call("/yarn/picks", { picks: sent.filter(p => known.has(p)) }); if (S.pending === sent) { S.pending = null; S.saved = "Saved."; } }
+      catch (e) { if (S.pending === sent) S.pending = null; S.saved = e.message; }
+      await load();
+    }, 400);
+  }
+
+  // ------------------------------------------------------------------ the sheet
+  const KIND = { yarn: "Yarn", cotton: "Cotton", fx: "Currency" };
+  const valueWords = c => c.kind === "cotton" ? `Rs ${fmt(c.value, 0)} a candy` : c.kind === "fx" ? `Rs ${fmt(c.value, 2)}` : `Rs ${fmt(c.value, 0)}`;
+  const when = v => {
+    if (v === null || v === undefined || v === "") return "";
+    const d = typeof v === "number" ? new Date(v * 1000) : new Date(v);
+    return isNaN(d) ? String(v) : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+  };
+  const btn = (label, cls, run, extra) => h("button", Object.assign({ type: "button", class: "btn " + cls, onclick: run }, extra || {}), label);
+
+  function deviceBlock() {
+    if (iosTab()) {
+      return h("div", { class: "nt-ios" },
+        h("p", { class: "nt-line" }, "On an iPhone, only the RightPrice app on the home screen (iOS 16.4 or later) can get notifications, not a Safari tab."),
+        h("ol", { class: "nt-steps" },
+          h("li", {}, "In Safari, tap Share (the square with an arrow)."),
+          h("li", {}, "Tap Add to Home Screen, then Add."),
+          h("li", {}, "Open RightPrice from the home screen, tap your initials, then Notifications › Turn on.")));
+    }
+    if (!pushable()) return h("p", { class: "nt-line nt-warn" }, "This browser cannot get notifications. Use Chrome, Edge, Firefox or Safari, or the home-screen app on a phone.");
+    const on = onHere(), cooling = Date.now() < S.until;
+    const blocked = permission() === "denied";
+    return [
+      h("div", { class: "nt-state" + (on ? " on" : "") }, h("span", { class: "nt-dot", "aria-hidden": "true" }), on ? "On for this device" : "Off on this device"),
+      blocked && !on ? h("p", { class: "nt-line nt-warn" }, "Notifications are blocked for RightPrice in this browser: allow them in the browser's settings for this site.") : null,
+      h("div", { class: "nt-acts" },
+        on ? [btn(S.testBusy ? "Sending…" : "Send a test", "line", sendTest, { disabled: S.testBusy || cooling || S.busy ? true : null, "data-nt": "test" }),
+          btn("Turn off", "line", () => turnOff(null), { disabled: S.busy ? true : null, "data-nt": "off" })]
+          : btn(S.busy ? "Turning on…" : "Turn on", "fill", turnOn, { disabled: S.busy ? true : null, "data-nt": "on" })),
+      S.test ? h("p", { class: "nt-test nt-" + (S.test.result || "wait"), role: "status" }, S.test.words || "",
+        S.test.result === "taken" ? h("span", { class: "nt-sub" }, " Waiting for this device to show it…") : null,
+        S.test.detail && S.test.result === "refused" ? h("span", { class: "nt-sub" }, ` (${S.test.detail})`) : null) : null,
+    ];
+  }
+
+  function preview() {
+    const p = S.d && S.d.preview;
+    if (!p) return null;
+    return h("div", { class: "nt-sec" }, h("h3", {}, "The message"),
+      h("div", { class: "nt-prev", "aria-label": "The message as it would go now" },
+        h("div", { class: "nt-logo", "aria-hidden": "true" }, "R"),
+        h("div", { class: "nt-ptext" }, h("div", { class: "nt-ptop" }, h("b", {}, p.title), h("span", {}, "7:00")), h("div", { class: "nt-pbody" }, p.body))),
+      S.d.missing && S.d.missing.length ? h("p", { class: "nt-line nt-warn" }, `Not in the message (no figure now): ${S.d.missing.map(x => x.split(":").slice(1).join(":")).join(", ")}.`) : null);
+  }
+
+  function pickList() {
+    const d = S.d, picks = d.picks || [], chosen = new Set(picks), q = S.filter.trim().toLowerCase();
+    const groups = {};
+    for (const c of d.choices || []) {
+      if (q && !c.name.toLowerCase().includes(q) && !chosen.has(c.pick)) continue;
+      (groups[c.kind] = groups[c.kind] || []).push(c);
+    }
+    const toggle = c => setPicks(chosen.has(c.pick) ? picks.filter(p => p !== c.pick) : picks.concat([c.pick]));
+    return [["yarn", "cotton", "fx"].filter(k => groups[k]).map(k => [h("div", { class: "nt-g" }, KIND[k]),
+      groups[k].map(c => h("label", { class: "nt-pick" + (chosen.has(c.pick) ? " on" : "") },
+        h("input", { type: "checkbox", checked: chosen.has(c.pick) ? true : null, "data-pick": c.pick, onchange: () => toggle(c) }),
+        h("span", { class: "nt-pname" }, c.name), h("span", { class: "nt-pval" }, valueWords(c))))]),
+    !Object.keys(groups).length ? h("p", { class: "nt-line" }, "Nothing matches.") : null];
+  }
+  function picker() {
+    const d = S.d; if (!d) return null;
+    const picks = d.picks || [];
+    const isDefault = picks.length === (d.defaults || []).length && picks.every((p, i) => p === d.defaults[i]);
+    const list = h("div", { class: "nt-list", role: "group", "aria-labelledby": "nt-picks" }, pickList());
+    return h("div", { class: "nt-sec" },
+      h("div", { class: "nt-shead" }, h("h3", { id: "nt-picks" }, "Which yarns"), h("span", { class: "nt-count" }, `${picks.length} chosen`),
+        S.saved ? h("span", { class: "nt-saved", role: "status" }, S.saved) : null,
+        !isDefault ? h("button", { type: "button", class: "nt-link", onclick: () => setPicks((d.defaults || []).slice()) }, "Back to the first five") : null),
+      h("input", { type: "search", class: "nt-find", placeholder: "Find a yarn, cotton or currency", "aria-label": "Find a yarn, cotton or currency", value: S.filter,
+        oninput: e => { S.filter = e.target.value; fill(list, pickList()); } }),
+      list);
+  }
+
+  function devices() {
+    const list = (S.d && S.d.devices) || [];
+    if (!list.length) return null;
+    return h("div", { class: "nt-sec" }, h("h3", {}, "Your devices"),
+      h("ul", { class: "nt-devs" }, list.map(dv => h("li", { class: "nt-dev" },
+        h("div", { class: "nt-dtext" }, h("b", {}, dv.label || "A device"), dv.this_device ? h("span", { class: "nt-here" }, "This device") : null,
+          h("div", { class: "nt-sub" }, [`On since ${when(dv.created_at)}`, dv.last_sent_at ? `last sent ${when(dv.last_sent_at)}` : "nothing sent yet"].join(" · ")),
+          dv.turn_on_again ? h("div", { class: "nt-sub nt-warn" }, "Turn on again on that device to keep getting it.") : null),
+        btn("Turn off", "line nt-small", () => turnOff(dv), { disabled: S.busy ? true : null, "aria-label": `Turn off ${dv.label || "this device"}` })))));
+  }
+
+  function draw() {
+    if (!S.body || !S.body.isConnected) return;
+    const d = S.d;
+    // drawn again in place: the list's scroll, the sheet's scroll and the box or tick box in use are kept
+    const was = S.body.querySelector(".nt-list"), listTop = was ? was.scrollTop : 0, scroller = S.el && (S.el.querySelector(".bsbody") || S.el), top = scroller ? scroller.scrollTop : 0;
+    const act = document.activeElement, focusSel = act && S.body.contains(act) ? (act.dataset.pick ? `[data-pick="${CSS.escape(act.dataset.pick)}"]` : act.dataset.nt ? `[data-nt="${act.dataset.nt}"]` : act.classList.contains("nt-find") ? ".nt-find" : null) : null;
+    fill(S.body,
+      h("div", { class: "nt-sec nt-first" },
+        h("h3", {}, "Yarn prices at 7 AM"),
+        h("p", { class: "nt-line" }, (d && d.window) || "Every day at 7:00 India time", ", on each device you turn it on."),
+        S.err ? h("p", { class: "nt-line nt-warn", role: "alert" }, S.err) : !d ? h("p", { class: "nt-line" }, "Loading…") : deviceBlock(),
+        S.msg ? h("p", { class: "nt-msg" + (S.msgBad ? " nt-warn" : ""), role: "status" }, S.msg) : null),
+      d ? [preview(), picker(), devices()] : null);
+    const now = S.body.querySelector(".nt-list"); if (now) now.scrollTop = listTop;
+    if (scroller) scroller.scrollTop = top;
+    if (focusSel) { const f = S.body.querySelector(focusSel); if (f && !f.disabled) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  }
+
+  // ------------------------------------------------------------------ open and close
+  function close() {
+    const el = S.el; S.el = null; S.body = null;
+    removeEventListener("pointerdown", outside, true); removeEventListener("keydown", esc, true);
+    if (!el) return;
+    if (el.classList.contains("bsheet")) { if (typeof shutSheet === "function" && el.isConnected) shutSheet(); else el.remove(); }
+    else { el.remove(); if (S.anchor && S.anchor.isConnected) try { S.anchor.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+  }
+  function outside(e) { if (S.el && !S.el.classList.contains("bsheet") && !S.el.contains(e.target) && !(S.anchor && S.anchor.contains(e.target))) close(); }
+  function esc(e) { if (e.key === "Escape" && S.el && !S.el.classList.contains("bsheet")) { e.stopPropagation(); close(); } }
+
+  function open(anchor) {
+    const phoneNow = typeof phone === "function" && phone();
+    if (S.el && S.el.isConnected && !phoneNow) { close(); return null; }          // the bell again: closed
+    document.querySelectorAll(".nt-sheet").forEach(e => e.remove());
+    S.anchor = anchor || null; S.msg = ""; S.test = null; S.saved = ""; S.filter = "";
+    S.body = h("div", { class: "nt-body" });
+    if (phoneNow && typeof bottomSheet === "function") {
+      S.el = bottomSheet("Notifications", S.body, null, "nt-sheet");
+    } else {
+      S.el = h("div", { class: "nt-sheet nt-pop", role: "dialog", "aria-label": "Notifications" },
+        h("div", { class: "nt-head" }, h("h2", {}, "Notifications"),
+          h("button", { type: "button", class: "nt-x", "aria-label": "Close", onclick: close, html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>' })),
+        S.body);
+      document.body.append(S.el);
+      const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+      S.el.style.left = (r ? Math.max(8, Math.min(r.right + 12, innerWidth - S.el.offsetWidth - 8)) : 72) + "px";
+      setTimeout(() => { addEventListener("pointerdown", outside, true); addEventListener("keydown", esc, true); }, 0);
+      const x = S.el.querySelector(".nt-x"); if (x) x.focus({ preventScroll: true });
+    }
+    draw(); load();
+    return S.el;
+  }
+
+  window.RP_NOTIFY = { open, close };
+})();

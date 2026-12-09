@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, track 7: the bell for page:prices only, and "push-check" when the app opens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t7-screen; part I4 and I7; not merged)
+
+The Notifications sheet itself is FE-Notifications. Here: the foot item may name a permission (`need` in
+`web/shell-base.js` CONFIG.foot; the bell's is page:prices, GP's answer 52), hidden in the side panel (`web/rightcost.js`
+renderRail, `web/access.js` applyMenus once /api/me answers) and left out of a phone's account sheet; `web/offline.js`
+posts `{type: "push-check"}` to the service worker once it is ready, so a subscription made with a server key that has
+since changed is made again (web/sw.js). Checked: check_browser section notify (a Viewer without page:prices has no bell).
+
 ## IA v3, track 1: the new side panel, menus and addresses (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md parts B and C; not merged)
 
 The side panel is ink navy, 56 px folded, and opens to 224 px over the page while the pointer or the keyboard is on it

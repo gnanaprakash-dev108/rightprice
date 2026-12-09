@@ -31,7 +31,8 @@ window.RP_BLOCKS = (() => {
   // the New cost popup's tabs (Bulk upload: FE-BulkUpload's, once part H adds that block), and the Negotiation pack's popup
   const POPUP = { cost: "FE-CreateCost", pack: "FE-Pack" };
   // the big panels drawn over a page, and the block that draws each
-  const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases-PricePopup"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"]];
+  const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases-PricePopup"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"],
+    [".nt-sheet", "FE-Notifications"]];          // the bell's sheet (IA v3 part I)
 
   const on = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
   // an admin: this person may manage users (with permissions off everyone may, as everywhere in the app)

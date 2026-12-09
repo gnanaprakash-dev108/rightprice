@@ -97,7 +97,7 @@ function renderRail() {
   };
   // the foot: Uploads (a page), Downloads (not built: one line when clicked), Notifications (part I's sheet, when it is there)
   const footItem = it => {
-    const b = h("button", { type: "button", class: "item foot", "data-id": it.id, "aria-label": it.label,
+    const b = h("button", { type: "button", class: "item foot", "data-id": it.id, "aria-label": it.label, hidden: it.need && !can(it.need) ? true : null,
       onclick: e => {
         if (railTapOpens(e)) return;
         if (it.soon) return footNote(e.currentTarget, it.label, it.soon);
@@ -244,7 +244,7 @@ function openFly(name, anchor, hover, keep) {
     // the account menu (part B7): name and e-mail, role, Colours, Users and roles, Claude connections, the admin pages, Show
     // block names, Log out, each for whoever has it today; on a phone also Uploads, Downloads and Notifications (part B8)
     const named = state.me.name && state.me.name !== "Signed-in user";
-    const foot = onPhone() ? CONFIG.foot.map(it => h("button", { type: "button", class: "lnk", "data-foot": it.id, onclick: e => {
+    const foot = onPhone() ? CONFIG.foot.filter(it => !it.need || can(it.need)).map(it => h("button", { type: "button", class: "lnk", "data-foot": it.id, onclick: e => {
       if (it.soon) return footNote(e.currentTarget, it.label, it.soon);
       if (it.notify) { closeLayers(true); return openNotifications(e.currentTarget); }
       go("#" + it.hash); } }, h("span", { class: "lico", html: svg(it.icon) }), it.label)) : [];

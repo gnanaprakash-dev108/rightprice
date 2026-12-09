@@ -127,7 +127,7 @@ const CONFIG = {
   foot: [
     { id: "uploads", icon: "upload", label: "Uploads", hash: "all-uploads" },
     { id: "downloads", icon: "download", label: "Downloads", soon: "Coming soon: every Excel and PDF you make, kept here to download again." },
-    { id: "notifications", icon: "bell", label: "Notifications", notify: true },
+    { id: "notifications", icon: "bell", label: "Notifications", notify: true, need: "page:prices" },          // the bell: only for a role that may open Market prices (I, Q52)
   ],
   /* Each menu's pop-up: a title, then its links. Market prices and Rates and settings have no group headings (GP's answer
      1); Purchases' as it was. A link names a section (below) by its first tab's address. */

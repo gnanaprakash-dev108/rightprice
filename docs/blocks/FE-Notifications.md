@@ -1,0 +1,17 @@
+# FE-Notifications: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-notifications). The Notifications sheet the bell opens (`web/pages/notify.js`, `web/pages/notify.css`).
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## The Notifications sheet (9 Dec 2026, branch claude/peaceful-gates-22pf80-t7-screen; IA v3 part I4, I5; not merged)
+
+New block. GP's spec (docs/specs/ia-v3.md, part I): the bell (bottom of the side panel; on a phone, the account sheet)
+opens Notifications: "Yarn prices at 7 AM" with Turn on (asks the browser's permission on this device), Send a test (one
+of three: the push service refused it, took it, this device showed it; one per 10 seconds), Turn off, and which yarns
+(Cotton 30S, 40S, 60S, Shankar-6 and USD at first; each person may change them). An iPhone in a Safari tab is told only
+the home-screen app (iOS 16.4+) can get it, with the Add to Home Screen steps. Built: the sheet as `window.RP_NOTIFY`
+(a card beside the folded panel on a computer, the shared bottom sheet on a phone); the message's preview; the person's
+devices with Turn off; the bell only for a role with page:prices (Q52; the foot item's `need`, FE-Shell). The shell asks
+the service worker for its "push-check" when the app opens (`web/offline.js`). Checked: check_browser section notify
+(a fake Push API in the page, a fake push service in the server, no network).
