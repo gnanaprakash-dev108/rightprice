@@ -148,3 +148,21 @@ Later, asked one at a time: more notifications (a yarn price move beyond a band,
 2. Mill rate card with a mill picked: a third column with the difference (+0.02) beside the mill's figure, as picture 03; "same" in grey where equal.
 3. Uploads page: the Fabric list upload gets a row (object "Fabric list").
 4. Uploads page: Claude's cost-a-template-file tool (POST /api/bulk) gets a row too (object "Cost template"), though it keeps nothing.
+
+## GP's answers to the check round (9 Dec 2026; the questions are in ia-v3-questions.md)
+
+Recommended (R) taken on every question except these:
+- **3:** every Right cost tab after Items follows the Calculator switch (Compare, Group items, Desk, What-if); while it is on
+  "admins", a Buyer has no Negotiation pack.
+- **4:** on a phone, New cost is the "+ New cost" on Right cost's page (it stays there on the phone too).
+- **12:** when a row's freight is not set, the Should-cost cell has no second line.
+- **26:** a fabric code bought from several mills is costed per mill, each mill's lines on that mill's card (Standard if it
+  has none); its one Purchases row shows the metre-weighted should-cost, and the price paid is compared with that; the
+  fabric's page shows each mill's line.
+- **33:** Mill sheet terms are on each mill's card (a card holds all 14 Rate card tables).
+- **35:** no Mill picker on Calculation settings; a mill's Finishing shrinkage is edited on its Rate card (Finishing chip).
+- **43:** a waiting quote batch is held 30 days ("Expired" after), Import by the uploader or Admin, and a Discard button.
+- **48:** the batch side panel is exactly picture 07 (Line, Fabric, Should-cost, Status); today's extra check detail goes.
+- **49:** Bulk upload keeps each row's Supplier as the file has it. The Mill box fills rows only when the whole file names
+  no mill (a mill's own price sheet); in a file that names mills, a row with no Supplier is "Left out: no mill". With
+  Freight included ticked, Mill and Plant give the freight lane.
