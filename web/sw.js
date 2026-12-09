@@ -52,10 +52,10 @@ self.addEventListener("activate", event => {
 
 const MAX_LISTS = 40;
 const offsetOf = url => Number(url.searchParams.get("offset") || 0);
-// the big lists' addresses (RP.grid.server in web/pages/purchases-*.js and web/pages/suppliers.js; a check
-// keeps this in step): only their answers count as lists, kept the latest MAX_LISTS (another answer with a limit, the
+// the big lists' addresses (RP.grid.server in web/pages/purchases-*.js, web/pages/suppliers.js and web/pages/all-uploads.js;
+// a check keeps this in step): only their answers count as lists, kept the latest MAX_LISTS (another answer with a limit, the
 // change record's say, is kept as any other)
-const LIST_PATHS = ["/api/groups", "/api/purchases/lines", "/api/suppliers", "/api/fab-library/search"];
+const LIST_PATHS = ["/api/groups", "/api/purchases/lines", "/api/suppliers", "/api/fab-library/search", "/api/uploads"];
 const isList = url => LIST_PATHS.includes(url.pathname);
 
 const keepable = res => res && res.ok && res.status === 200 && res.type === "basic" && !res.redirected
