@@ -41,13 +41,15 @@
           status.replaceChildren(h("div", { class: "notice info" }, h("b", {}, "Applied. "), r.applied.join("; ") + `. The rate master as it was is kept on the server, beside the rate master, as "${r.backup}".`)); load(); }
         catch (err) { status.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); picked.clear(); load(); }   // the drafts as they are now
       } }, "Apply");
-      const rows = d.rows.map(r => h("details", { class: "card cs-row" },
+      // IA v3 part F (GP's answer 28): a row from a mill with a card is set beside that card, and says so
+      const cardOf = r => r.rates_card && r.rates_card !== "Standard rates" ? r.rates_card : null;
+      const rows = d.rows.map(r => h("details", { class: "card cs-row", "data-card": cardOf(r) || "" },
         h("summary", {}, h("b", {}, [r.mill, r.code].filter(Boolean).join(" · ") || "Row"), " ",
           r.problems.length ? h("span", { class: "tag warn", style: "white-space:normal" }, "not read: " + r.problems[0]) :
-          h("span", { class: "sub", style: "margin:0" }, `should-cost ${rs(r.should)} on the rate master · ${rs(r.own)} on the mill's own figures` + (r.partial ? " (some of its figures not used: see the notes)" : "") + (r.price !== null ? ` · the mill's price ${rs(r.price)}` : "")),
+          h("span", { class: "sub", style: "margin:0" }, `should-cost ${rs(r.should)} on ${cardOf(r) || "the rate master"} ·${rs(r.own)} on the mill's own figures` + (r.partial ? " (some of its figures not used: see the notes)" : "") + (r.price !== null ? ` · the mill's price ${rs(r.price)}` : "")),
           r.own_gap !== null && r.own_gap !== undefined && Math.abs(r.own_gap) >= 0.5 ? h("span", { class: "tag down", style: "margin-left:8px;white-space:normal" }, `its own figures come to ${rs(Math.abs(r.own_gap))} ${r.own_gap > 0 ? "less" : "more"} than its price`) : null),
         (r.notes || []).length ? h("ul", { class: "sub", style: "margin:0 0 8px;padding-left:18px" }, r.notes.map(n => h("li", {}, n))) : null,
-        r.problems.length ? h("p", { class: "sub" }, "Not read: " + r.problems.join("; ") + ".") : h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Figure"), h("th", { class: "n" }, "The mill's"), h("th", { class: "n" }, "Rate master"), h("th", {}, "Basis of the rate master's"), h("th", {}, "Where it lives"))),
+        r.problems.length ? h("p", { class: "sub" }, "Not read: " + r.problems.join("; ") + ".") : h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Figure"), h("th", { class: "n" }, "The mill's"), h("th", { class: "n" }, cardOf(r) || "Rate master"), h("th", {}, cardOf(r) ? `Basis on ${cardOf(r)}` : "Basis of the rate master's"), h("th", {}, "Where it lives"))),
           h("tbody", {}, r.figures.map(f => h("tr", {}, h("td", {}, f.column), h("td", { class: "n" }, fig(f.mill, f.unit)), h("td", { class: "n" }, f.ignored ? "not used" : fig(f.now, f.unit)), h("td", { class: "wrap" }, RP.kit.plainBasis(f.basis || "")), h("td", { class: "wrap" }, f.target || "—")))))),
         h("div", { style: "display:flex;gap:8px;margin-top:8px;flex-wrap:wrap" },
           !change ? null : sureButton("Remove this row", "This mill cost sheet row goes for good, with the drafts worked out from it. Rates already applied stay as they are.", async () => { await postJSON("/api/costsheet/remove", { ids: [r.id] }); status.replaceChildren(h("div", { class: "notice info" }, "Row removed.")); load(); }),

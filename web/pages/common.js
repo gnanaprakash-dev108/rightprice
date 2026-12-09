@@ -91,7 +91,7 @@ window.RP = (function () {
     if (!r.ok) {
       let msg = r.statusText;
       try { msg = (await r.json()).detail || msg; } catch (e) { /* not JSON */ }
-      throw new Error(msg);
+      throw Object.assign(new Error(msg), { status: r.status });          // the status kept: a page can tell a stale save (409) from a failure
     }
     return r;
   }
@@ -218,6 +218,17 @@ window.RP = (function () {
   }
   /* the rate master's Basis said in buyer's words (display only: the value kept is unchanged): its first workbook, the
      rates set or checked from past purchases */
+  /* IA v3 part F (a mill's rate card beside Standard): whether a figure as typed ("1,234", " 0.40") is the same as another
+     (numbers compared as numbers, the thousands commas dropped as the server drops them; words as words), and a difference
+     said with its sign in the column's own way ("+0.03", "−2.0%") */
+  const figureText = v => String(v ?? "").trim().replace(/,/g, "");
+  function sameFigure(a, b) {
+    const x = figureText(a), y = figureText(b);
+    if (x === "" || y === "") return x === y;
+    const p = Number(x), q = Number(y);
+    return Number.isFinite(p) && Number.isFinite(q) ? Math.abs(p - q) < 1e-9 : String(a).trim() === String(b).trim();
+  }
+  const signedFigure = (col, v) => (v > 0 ? "+" : "−") + cellText(col, Math.abs(Number(Number(v).toPrecision(10))));
   function plainBasis(text) {
     const t = words(String(text));
     if (t === "V1 workbook") return "First costing workbook";
@@ -493,5 +504,5 @@ window.RP = (function () {
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
       cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
-      paisa, isFirm, rsShort, lakh } };
+      paisa, isFirm, rsShort, lakh, sameFigure, signedFigure } };
 })();

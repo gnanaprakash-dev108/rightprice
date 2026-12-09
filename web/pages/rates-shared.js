@@ -2,9 +2,11 @@
    - info(label, ...lines): the ⓘ that holds a page's or a table's explanation (CLAUDE.md rule 5: one line at most on a
      page, the rest behind an ⓘ). A click opens it (a hover too, with a mouse); Esc, a click elsewhere or a second click close it.
    - bar(lead, infoLines, right): the page's one line, its ⓘ, and on the right the Mill picker (Rate card, Freight charges).
-   - picker(onPick): the Mill picker (part E6). Until the mill cards (part F, track 4) it holds "Standard rates" only.
-     Track 4 plugs in through RPRates.cards: list() gives the mills with a card ([{ key, name }]), add(anchor, done) starts
+   - picker(onPick, opts): the Mill picker (part E6). The Rate card's mills come through RPRates.cards (IA v3 part F,
+     web/pages/ratecard.js): list() gives the mills with a card ([{ key, name, note }]), add(anchor, done) starts
      "+ Add a mill's card" (offered to whoever may edit rates); the pick is RPRates.mill() ("" = Standard rates).
+     opts, for a page with mills of its own (Freight charges: every mill with a lane): { list, add, store (where the pick is
+     kept this visit; read with RPRates.mill(store)), note (the line beside Standard rates) }.
    - chips(cfg): chips, each holding one or more tables of the rate master shown one under the other with a small heading,
      and one Edit per chip (Rate card, Calculation settings). A chip may instead draw something of its own (Create cost
      checks, Tool unsure). The address names the chip: #<page>/<chip>; an old address naming a table (#rates/Dobby_Charges)
@@ -47,26 +49,31 @@
   // ------------------------------------------------------------------ the Mill picker (part E6)
   const MILL_KEY = "rp-rates-mill";
   const cards = { list: async () => [], add: null };
-  const mill = () => { try { return sessionStorage.getItem(MILL_KEY) || ""; } catch (e) { return ""; } };
-  const setMill = k => { try { k ? sessionStorage.setItem(MILL_KEY, k) : sessionStorage.removeItem(MILL_KEY); } catch (e) { /* this visit only */ } };
-  function picker(onPick) {
+  const mill = (store = MILL_KEY) => { try { return sessionStorage.getItem(store) || ""; } catch (e) { return ""; } };
+  const setMill = (k, store = MILL_KEY) => { try { k ? sessionStorage.setItem(store, k) : sessionStorage.removeItem(store); } catch (e) { /* this visit only */ } };
+  function picker(onPick, opts) {
+    opts = opts || {};
+    const store = opts.store || MILL_KEY, listOf = opts.list || (() => cards.list()), addOf = "add" in opts ? opts.add : cards.add;
+    const mill_ = () => mill(store), setMill_ = k => setMill(k, store);
     const btn = h("button", { type: "button", class: "rs-pick", "aria-haspopup": "menu", "aria-expanded": "false" });
     const menu = h("div", { class: "rs-pmenu", role: "menu", hidden: true });
     const wrap = h("div", { class: "rs-pickw" }, btn, menu);
     let known = [];
     const nameOf = k => (known.find(c => c.key === k) || {}).name;
-    const label = () => { btn.textContent = ""; btn.append("Mill: ", h("b", {}, nameOf(mill()) || "Standard rates"), " ▾"); };
+    const label = () => { btn.textContent = ""; btn.append("Mill: ", h("b", {}, nameOf(mill_()) || "Standard rates"), " ▾"); };
     const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
-    const item = (key, name, note) => h("button", { type: "button", role: "menuitemradio", class: "rs-pitem" + (mill() === key ? " on" : ""), "aria-checked": String(mill() === key),
-      onclick: () => { close(); if (mill() === key) return; setMill(key); label(); if (onPick) onPick(key); } }, h("span", {}, name), h("span", { class: "rs-pnote" }, note));
+    const item = (key, name, note) => h("button", { type: "button", role: "menuitemradio", class: "rs-pitem" + (mill_() === key ? " on" : ""), "aria-checked": String(mill_() === key),
+      "data-mill": key, onclick: () => { close(); if (mill_() === key) return; setMill_(key); label(); if (onPick) onPick(key); } }, h("span", {}, name), h("span", { class: "rs-pnote" }, note));
     const draw = () => fill(menu, h("div", { class: "rs-phead" }, "Rates for"),
-      item("", "Standard rates", "every other mill"),
-      known.map(c => item(c.key, c.name, "own card")),
-      cards.add && can("do:edit_rates") ? [h("div", { class: "rs-psep", role: "separator" }),
-        h("button", { type: "button", role: "menuitem", class: "rs-padd", onclick: () => { close(); cards.add(btn, async key => { if (key) setMill(key); await refresh(); if (onPick) onPick(mill()); }); } }, "+ Add a mill's card")] : null);
+      item("", "Standard rates", opts.note || "every other mill"),
+      known.map(c => item(c.key, c.name, c.note || "own card")),
+      addOf && can("do:edit_rates") ? [h("div", { class: "rs-psep", role: "separator" }),
+        h("button", { type: "button", role: "menuitem", class: "rs-padd", onclick: () => { close(); addOf(btn, async key => { if (key) setMill_(key); await refresh(); if (onPick) onPick(mill_()); }); } }, "+ Add a mill's card")] : null);
     async function refresh() {
-      try { known = await cards.list() || []; } catch (e) { known = []; }
-      if (mill() && !nameOf(mill())) setMill("");          // a card gone (or none yet): Standard rates
+      try { known = await listOf() || []; } catch (e) { known = []; }
+      if (mill_() && !nameOf(mill_())) {          // a card gone (or none yet): Standard rates, and the page drawn on them
+        setMill_(""); if (onPick) onPick("");
+      }
       label(); draw();
     }
     btn.addEventListener("click", e => { e.stopPropagation(); const show = menu.hidden; close(); if (show) { draw(); menu.hidden = false; btn.setAttribute("aria-expanded", "true"); const f = menu.querySelector(".rs-pitem.on"); if (f) f.focus(); } });
@@ -168,5 +175,5 @@
     return card;
   }
 
-  window.RPRates = { info, bar, picker, chips, cards, mill };
+  window.RPRates = { info, bar, picker, chips, cards, mill, setMill };
 })();

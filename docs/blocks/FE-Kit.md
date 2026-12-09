@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part F's screens: figure helpers for a mill's card (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-screens; CLAUDE.md rule 5, number helpers live once; not merged)
+
+`RP.kit.sameFigure(a, b)` (a figure as typed, thousands commas dropped as the server drops them, the same as another) and
+`RP.kit.signedFigure(col, v)` (a difference with its sign, in the column's own way), used by the Rate card's mill view
+(FE-Rates-RateCard). `api()`'s error now carries the answer's `status`, so a page can tell a stale save (409) from a failure;
+the message is as before. Checked: check_browser millcards, rates.
+
 ## IA v3 part H: no Export without a download (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 RP.table on the server's rows offered Export even when the page gave no download address (`cfg.download`), and the click

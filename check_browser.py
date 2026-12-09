@@ -1875,6 +1875,7 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "f25": 60,              # part F2.5 (checks/negotiate_browser.py)
             "p2": 60,               # part P2 (checks/p2_browser.py)
             "rates": 60,            # IA v3 part E, Rates and settings (checks/rates_browser.py)
+            "millcards": 60,        # IA v3 part F's screens, a rate card per mill (checks/millcards_browser.py)
             "p1": 60,               # part P1 (checks/p1_browser.py)
             "f3": 90,               # part F3 (checks/f3_browser.py)
             "f3b": 150,             # part F3-B (checks/f3b_browser.py)
@@ -1912,7 +1913,7 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
 SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3-C) start their own apps
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
-          ("f3b", "p1", "fablib", "connector", "notify", "rates"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
+          ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market"),          # market (IA v3 part D) starts its own app
           ("package_e", "blocks", "f25", "p2", "suppliers", "uploads"),        # suppliers (part F3-C) and uploads (part H) start their own apps
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
@@ -2006,6 +2007,8 @@ CHECK_TAGS = {
     # IA v3 part D (checks/market_browser.py): Market prices' pages, with users and roles on (an admin and a Viewer)
     "market": ["FE-Shell", "FE-Kit", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-FX",
                "FE-Market-FXIn", "FE-Market-BringIn", "FE-Market-YarnForecast", "FE-Market-CostAhead", "BE-Access"],
+    # IA v3 part F's screens (track 4): the Mill picker's cards, a mill's card beside Standard, its Edit and Remove, Freight's picker
+    "millcards": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Freight", "BE-Rates"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -2031,6 +2034,7 @@ import home_money_browser  # noqa: E402     part Home money: Home's money row an
 import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meeting sheets, quote history, club orders
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
 import rates_browser  # noqa: E402     IA v3 part E: Rates and settings (Rate card, Calculation settings, Freight charges, page:rates)
+import millcards_browser  # noqa: E402     IA v3 part F's screens: a rate card per mill, Freight charges' mills and default
 import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
 import f3b_browser  # noqa: E402    part F3-B: the same table tool on the small lists
 import fablib_browser  # noqa: E402     the Fab library on the one table (RP.table)
@@ -4014,6 +4018,12 @@ def main():
                 app.stop()          # an app of its own, with user roles on, on the made-up data the setup loaded
                 app = None
             rates_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- millcards: IA v3 part F's screens (checks/millcards_browser.py)
+        if run_section("millcards"):
+            if app:
+                app.stop()          # an app of its own, with user roles on, on the made-up data the setup loaded
+                app = None
+            millcards_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- p1: part P1 (checks/p1_browser.py)
         if run_section("p1"):
             if app:
