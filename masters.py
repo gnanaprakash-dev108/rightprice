@@ -644,16 +644,20 @@ def make_template(masters):
     return buf.getvalue()
 
 
-def cost_many(df, masters):
-    """Cost every row of an uploaded sheet. Bad rows get an Error, not a cost."""
+def cost_many(df, masters, rates_for=None):
+    """Cost every row of an uploaded sheet. Bad rows get an Error, not a cost. rates_for(supplier) gives the rates a row is
+    costed on (its mill's rate card, IA v3 F); with it each row also says which rates it was costed on."""
     out = []
     names = engine.BUCKETS
     for _, row in df.iterrows():
         sel = row.to_dict()
         rec = {"Fabric code": sel.get("Fabric code"), "Description": sel.get("Description"),
                "Supplier": sel.get("Supplier")}
+        mm = masters if rates_for is None else rates_for(sel.get("Supplier"))
+        if rates_for is not None:
+            rec["Rates"] = getattr(mm, "card_label", STANDARD_RATES)
         try:
-            r = cost(sel, masters)
+            r = cost(sel, mm)
             rec["Should-cost Rs/m"] = round(r["total_per_m"], 2)
             rec["Should-cost Rs/kg"] = round(r["per_kg"], 1)
             rec["GSM"] = round(r["gsm"], 1)

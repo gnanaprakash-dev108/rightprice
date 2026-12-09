@@ -22,7 +22,7 @@ import threading
 
 import pandas as pd
 
-from rules import common, yarn_data
+from rules import common, mill_cards, yarn_data
 import data_dated
 import data_yarn
 import forecast as fc
@@ -515,16 +515,17 @@ def budget(payload: dict):
         if not f.get("choices"):
             skipped.append({"code": f["code"], "why": "not costed (no construction)"})
             continue
+        mm = mill_cards.masters_for(f.get("supplier"), m)     # the mill's rate card when the row names one (IA v3 F)
         try:
-            p_cost, p_words, p_kinds = cost_on(f, prev, m)
-            c_cost, c_words, _ = cost_on(f, now, m)
-            n_cost, n_words, n_kinds = cost_on(f, month, m)
+            p_cost, p_words, p_kinds = cost_on(f, prev, mm)
+            c_cost, c_words, _ = cost_on(f, now, mm)
+            n_cost, n_words, n_kinds = cost_on(f, month, mm)
             s_cost = cost_on(f, month, m_sheet)[0] if m_sheet is not None else None
         except Exception as e:
             skipped.append({"code": f["code"], "why": f"not costed on today's lists: {e}"})
             continue
         row = {"code": f["code"], "source": f["source"], "description": f.get("description"), "supplier": f.get("supplier"),
-               "fab_group": f.get("fab_group"), "metres": f.get("metres"), "warp": (f["choices"] or {}).get("Warp yarn"),
+               "fab_group": f.get("fab_group"), "metres": f.get("metres"), "rates_card": mill_cards.label_of_masters(mm), "warp": (f["choices"] or {}).get("Warp yarn"),
                "weft": (f["choices"] or {}).get("Weft yarn"), "previous": round(p_cost, 2), "current": round(c_cost, 2),
                "predicted": round(n_cost, 2), "change_pct": round((n_cost / c_cost - 1) * 100, 2),
                "from_previous_pct": round((c_cost / p_cost - 1) * 100, 2), "yarn_part": round(n_cost - c_cost, 2),

@@ -275,8 +275,9 @@ class _Rules:
     def __init__(self):
         import masters
         from rules import alerts, common, costing, mills, pack, rightcost, supplier, tracker
-        from rules import costsheets, dashboard, drafts, fabric_list, rates
+        from rules import costsheets, dashboard, drafts, fabric_list, mill_cards, rates
         self.masters, self.alerts, self.common, self.costing, self.mills = masters, alerts, common, costing, mills
+        self.mill_cards = mill_cards
         self.pack, self.rightcost, self.supplier, self.tracker = pack, rightcost, supplier, tracker
         self.costsheets, self.dashboard, self.drafts, self.fabric_list, self.rates = costsheets, dashboard, drafts, fabric_list, rates
         self.NEGO_KINDS = tracker.NEGO_KINDS
@@ -364,7 +365,7 @@ def cost_fabric(choices: dict) -> dict:
     res = {"should_cost_per_m": _r2(out["total_per_m"]), "should_cost_per_kg": _r2(out["per_kg"]), "gsm": _r2(out.get("gsm")),
            "cost_groups_rs_per_m": {x["name"]: _r2(x["amount"]) for x in out.get("buckets", [])},
            "placeholder_rates_used": out.get("placeholders") or [], "warnings": out.get("warnings") or [],
-           "costed_on": dict(choices), "fields_left_to_default": [k for k, f in known.items() if f["choose_from"] and k not in choices]}
+           "costed_on": dict(choices), "rates_card": out.get("rates_card") or "Standard rates", "fields_left_to_default": [k for k, f in known.items() if f["choose_from"] and k not in choices]}
     if b:
         res["brief"] = _brief(b)
     return res
@@ -450,11 +451,12 @@ def fabric_brief(key: str) -> dict:
         out["not_costed_because"] = r["problems"]
     elif price and r.get("choices"):
         try:
-            m = s.common.get_masters()
+            m = s.mill_cards.masters_for_row(r, s.common.get_masters())    # the row's mill's rate card, else Standard (IA v3 F)
             # a purchase order on the yarn rates of its order month, a quote on today's (stage 5, GP's decision)
             res = s.masters.cost(dict(r["choices"], **{"Quoted price (Rs/m)": price}), m, on=(r.get("rates") or {}).get("month"))
             b = s.costing.brief(res, m, r.get("metres"), (), r["choices"])
             out["rates_are"] = (r.get("rates") or {}).get("note") or "today's rates"
+            out["rates_card"] = s.mill_cards.label_of_masters(m)
             if b:
                 out["brief"] = _brief(b, summ)
                 out["brief_is_on"] = "the agreed price in the tracker" if summ and summ["status"] == "Agreed" else "the mill's latest price in the tracker" if summ and summ["latest"] else "the price on the row"

@@ -37,7 +37,9 @@ def bulk(filename, data):
     missing = [c for c, _, req in masters.TEMPLATE_COLUMNS if req and c not in df.columns]
     if missing:
         raise common.Refused(400, "Required columns are missing: " + ", ".join(missing))
-    out = masters.cost_many(df, m)
+    from rules import mill_cards
+    # each row on its Supplier's rate card, else Standard rates (IA v3 F); the Rates column only once a mill has a card
+    out = masters.cost_many(df, m, (lambda mill: mill_cards.masters_for(mill, m)) if mill_cards.cards() else None)
     inputs = [{k: common.clean(v) for k, v in r.items()} for r in df.to_dict("records")]
     return {"results": common.records(out), "inputs": inputs, "rejected": int((out["Error"] != "").sum())}
 

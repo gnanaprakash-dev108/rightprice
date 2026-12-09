@@ -561,6 +561,69 @@ def save_chip(key, chip, payload, who=""):
     return dict(view(mk, chip), saved=True, version=vid)
 
 
+def card_drafts_ok(d):
+    """A mill cost sheet draft a card can take: a figure of a row Standard rates hold, on a card table (answer 28; a yarn rate
+    is Standard's for every mill, and a card does not add a row)."""
+    return d.get("table") in TABLES and not d.get("new_row")
+
+
+def apply_drafts(key, drafts, reason, who=""):
+    """Mill cost sheet drafts ticked for a mill with a card (answer 28): written into that card as one version, never into
+    Standard rates. Each draft: table, match {key column: value}, col, proposed, mills. Returns what changed (as words)."""
+    from foundation import audit
+    mk = mills.mill_key(key or "")
+    cur = cards().get(mk)
+    if cur is None:
+        raise common.Refused(409, f"{key} has no card now: look at the drafts again. Nothing was applied.")
+    m = common.get_masters()
+    figures = json.loads(json.dumps(cur["figures"]))
+    today = f"{dt.date.today():%d %b %Y}"
+    log, chips = [], set()
+    for d in drafts:
+        sheet = d["table"]
+        if not card_drafts_ok(d):
+            continue
+        std = m[sheet]
+        hit = std
+        for c, v in d["match"].items():
+            hit = hit[hit[c].map(_k) == _k(v)]
+        if hit.empty:
+            continue
+        r = hit.iloc[0]
+        k = row_key(sheet, r)
+        mine = figures.setdefault(sheet, {})
+        was = mine.get(k) or {"values": {}, "basis": ""}
+        values = dict(was["values"])
+        v = float(d["proposed"])
+        if _same(v, common.clean(r[d["col"]])):
+            values.pop(d["col"], None)
+        else:
+            values[d["col"]] = v
+        who_mills = ", ".join(sorted(set(d.get("mills") or ["unnamed mill"])))
+        if values:
+            mine[k] = {"values": values, "basis": f"Mill cost sheet ({who_mills}), {today}"}
+        else:
+            mine.pop(k, None)
+        if not mine:
+            figures.pop(sheet, None)
+        chips.add(CHIP_OF.get(sheet, ""))
+        show = (lambda x: f"{x * 100:.1f}%") if d.get("pct") else (lambda x: f"Rs {x:g}")
+        log.append(f"{d['label']}: {show(float(d['now']))} to {show(v)} on {cur['mill_name']}'s card")
+    if not log or figures == cur["figures"]:
+        return []
+    trial = apply(m, figures, mk)
+    masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), trial)          # the card must still cost a fabric (refused by the caller)
+    with store.get().tx(write=dmc.KIND) as c:
+        now = dmc.latest(c).get(mk)
+        if now is None or now["removed"] or now["id"] != cur["id"]:
+            raise common.Refused(409, f"{cur['mill_name']}'s card was saved again meanwhile: look at the drafts again. Nothing was applied.")
+        vid = dmc.add(c, mk, cur["mill_name"], figures, False, "cost sheet drafts", ",".join(sorted(x for x in chips if x)),
+                      (reason or "Mill cost sheet drafts applied")[:500], _rates_version(c), who, _now())
+        audit.record(AUDIT, mk, "cost sheet drafts", {"version": now["id"]}, {"version": vid, "applied": log}, who=who, c=c)
+    _after(f"mill cost sheet drafts on {cur['mill_name']}'s rate card")
+    return log
+
+
 def remove(key, payload=None, who=""):
     """Remove a mill's card (answer 39, do:edit_rates): the mill goes back to Standard rates; the card stays in its versions."""
     from foundation import audit

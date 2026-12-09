@@ -27,10 +27,42 @@ def costsheet_template():
     return common.Download(buf.getvalue(), "RightPrice mill cost sheet.xlsx")
 
 
+def _analysed(rows, m=None):
+    """The rows set beside the rates and the drafts that follow (answer 28): a row from a mill with a rate card is set beside
+    that card, and its drafts are that card's (only that mill's figures behind them); the other mills' rows beside Standard
+    rates, as before. A yarn rate is Standard's for every mill: its draft is every mill's middle, as before. With no card,
+    exactly as before."""
+    from rules import mill_cards
+    m = m if m is not None else common.get_masters()
+    if not rows:
+        return {"rows": [], "drafts": []}
+    if not mill_cards.cards():
+        return costsheet.analyse(rows, m)
+    by = {}
+    for n, r in enumerate(rows):
+        by.setdefault(mill_cards.card_key(r.get("Mill")), []).append(n)
+    if list(by) == [None]:
+        return costsheet.analyse(rows, m)
+    items, drafts = [None] * len(rows), []
+    for key, idx in by.items():
+        mm = mill_cards.masters_for_key(key, m)
+        a = costsheet.analyse([rows[n] for n in idx], mm)
+        label = mill_cards.label_of_masters(mm)
+        for n, item in zip(idx, a["rows"]):
+            items[n] = dict(item, n=n, rates_card=label)
+        if key is None:
+            drafts += [dict(d, card=None) for d in a["drafts"] if d["table"] != "Yarn_Rates"]
+        else:
+            drafts += [dict(d, id=f"card:{key}|{d['id']}", card={"key": key, "label": label}, label=f"{d['label']} ({label})")
+                       for d in a["drafts"] if mill_cards.card_drafts_ok(d)]
+    drafts += [dict(d, card=None) for d in costsheet.analyse(rows, m)["drafts"] if d["table"] == "Yarn_Rates"]
+    return {"rows": items, "drafts": sorted(drafts, key=lambda d: ((d["card"] or {}).get("label") or "", d["table"], d["label"]))}
+
+
 def costsheet_view():
-    """Every mill cost sheet row brought in, each set beside the rate master, and the drafts that follow."""
+    """Every mill cost sheet row brought in, each set beside the rate master (or its mill's card), and the drafts that follow."""
     rows = _sheets()
-    a = costsheet.analyse(rows, common.get_masters()) if rows else {"rows": [], "drafts": []}
+    a = _analysed(rows)
     for item, r in zip(a["rows"], rows):
         item["id"], item["added"], item["upload"] = r.get("_id"), r.get("_added"), r.get("_upload")
         item["by"] = r.get("_by") or ""         # who brought it in: the signed-in person, or "AI assistant"
@@ -60,7 +92,7 @@ def costsheet_upload(filename, data, who=""):
         r["_id"], r["_added"], r["_upload"] = f"{now:%Y%m%d%H%M%S%f}{n:04d}", now.date().isoformat(), upload
         r["_by"] = who or ""
     _save_sheets(keep + new)
-    a = costsheet.analyse(new, common.get_masters())
+    a = _analysed(new)
     return {"added": len(new), "replaced": len(rows) - len(keep), "not_read": sum(1 for x in a["rows"] if x["problems"])}
 
 
@@ -81,7 +113,7 @@ def costsheet_apply(payload: dict, who: str = ""):
         raise common.Refused(400, "Tick the drafts to apply")
     rows = _sheets()
     m = common.get_masters()
-    drafts = costsheet.analyse(rows, m)["drafts"]
+    drafts = _analysed(rows, m)["drafts"]
     picked = [d for d in drafts if d["id"] in chosen]
     if not picked:
         raise common.Refused(400, "Those drafts are no longer there; reload the page")
@@ -106,17 +138,34 @@ def costsheet_apply(payload: dict, who: str = ""):
     if moved:
         raise common.Refused(409, "A draft has changed since it was shown (more sheets came in, or a rate was changed): " + "; ".join(moved)
                                   + ". Look at the drafts again; nothing was applied.")
+    std = [d for d in picked if not d.get("card")]
+    on_cards = {}
+    for d in picked:
+        if d.get("card"):
+            on_cards.setdefault(d["card"]["key"], []).append(d)
+    log, kept = [], None
     m2 = {k: v.copy() for k, v in m.items()}
-    try:
-        log = costsheet.apply(m2, picked, chosen)
-        masters.cost(dict(masters.EXAMPLE_ROW), m2)        # the rate master must still cost a fabric
-    except Exception as e:
-        raise common.Refused(400, f"Not applied, nothing changed: {e}")
-    # the copy is taken only once the change is known to be good, and to the second, so none is overwritten
-    store.get().keep_copy(f" backup {dt.date.today():%Y%m%d}", if_absent=True)       # the day's copy, as every rate save keeps
-    kept = masters.save(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
-                        backup=f" before mill cost sheet {dt.datetime.now():%Y%m%d-%H%M%S}")
-    common._cache.pop("#rates", None)
-    from rules import brain
-    brain.ensure("rates")           # every purchase costed again on the new rates, in the background (part F1)
+    if std:
+        try:
+            log = costsheet.apply(m2, std, chosen)
+            masters.cost(dict(masters.EXAMPLE_ROW), m2)        # the rate master must still cost a fabric
+        except Exception as e:
+            raise common.Refused(400, f"Not applied, nothing changed: {e}")
+    # answer 28: a draft from a mill with a card goes into that card (one version per card), never into Standard rates
+    from rules import mill_cards
+    for key, ds in on_cards.items():
+        try:
+            log += mill_cards.apply_drafts(key, ds, "Mill cost sheet drafts applied: " + "; ".join(d["label"] for d in ds), who=who)
+        except common.Refused:
+            raise
+        except Exception as e:
+            raise common.Refused(400, f"Not applied to {ds[0]['card']['label']}, nothing changed there: {e}")
+    if std:
+        # the copy is taken only once the change is known to be good, and to the second, so none is overwritten
+        store.get().keep_copy(f" backup {dt.date.today():%Y%m%d}", if_absent=True)       # the day's copy, as every rate save keeps
+        kept = masters.save(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
+                            backup=f" before mill cost sheet {dt.datetime.now():%Y%m%d-%H%M%S}")
+        common._cache.pop("#rates", None)
+        from rules import brain
+        brain.ensure("rates")           # every purchase costed again on the new rates, in the background (part F1)
     return {"applied": log, "backup": kept}

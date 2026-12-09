@@ -31,7 +31,8 @@ def _list_row(sel, m, mill=None, problems=(), notes=(), n=0):
     problems, res = list(problems), None
     if not problems:
         try:
-            res = masters.cost(sel, m)
+            from rules import mill_cards          # its Supplier's rate card, else Standard rates (IA v3 F)
+            res = masters.cost(sel, mill_cards.masters_for(sel.get("Supplier"), m))
         except Exception as e:
             problems.append(str(e))
     return {"Saved on": now.date().isoformat(), "Fabric code": sel.get("Fabric code"), "Description": sel.get("Description"),
@@ -126,14 +127,16 @@ def list_view(options: dict = None):
         sim = moved_masters(m, moves)
     out = []
     log = common.read_log().iloc[::-1]
+    from rules import mill_cards
     for _, r in log.iterrows():
         inputs, problems = common._loads(r.get("Inputs"), None), common._loads(r.get("Problems"), [])
         mill = common._loads(r.get("Mill"), None)
+        mm = mill_cards.masters_for(common.clean(r.get("Supplier")), m)     # the mill sheet's terms on its mill's card (IA v3 F)
         item = {"id": None if pd.isna(r.get("Id")) else str(r.get("Id")).split(".")[0], "added": common.clean(r.get("Saved on")),
                 "inputs": inputs, "then": common._loads(r.get("Result"), None), "notes": common._loads(r.get("Notes"), []),
                 "from_mill": mill is not None, "mill": mill or (mill_sheet.from_choices(inputs) if inputs else {}),
-                "sums": mill_sheet.check_sums(mill, m) if mill else None, "problems": problems,
-                "sheet_terms": None if not mill else (mill_sheet.terms_for(mill, m) or {}).get("mill"),
+                "sums": mill_sheet.check_sums(mill, mm) if mill else None, "problems": problems,
+                "sheet_terms": None if not mill else (mill_sheet.terms_for(mill, mm) or {}).get("mill"),
                 "should_cost": None, "gap": None, "gap_pct": None, "placeholders": [], "simulated": None, "sim_gap": None,
                 "sim_gap_pct": None, "quantity": None, "at_stake": None, "brief": None,
                 "supplier": common.clean(r.get("Supplier")), "description": common.clean(r.get("Description")), "upload": common.clean(r.get("Upload"))}
