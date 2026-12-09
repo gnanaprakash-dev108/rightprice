@@ -357,11 +357,14 @@ def lane_rate(supplier, plant):
     plant = str(plant or "").strip()
     if plant:
         r = freight.rate_for(supplier, plant, day, h)
-        if r is not None:
+        if r is not None and r["how"] != freight.DEFAULT_HOW:
             return float(r["rs_per_kg"]), f"the lane's rate ({r['how']}) to plant {plant}"
     group = mills.mill_key(freight.split_supplier(supplier)[1] if supplier else "")
+    dflt = freight.default_for(day, h)          # IA v3 F4: Standard's default, whenever no lane rate is found
+    if dflt is not None:
+        dflt = (float(dflt["rs_per_kg"]), f"Standard rates' default freight (from {dflt['valid_from']}): no lane rate found")
     if not group:
-        return None, "no mill named"
+        return dflt or (None, "no mill named")
     to = {}
     for rows in by.values():
         mine = [x for x in rows if x.get("mill_group") == group and (not plant or x["plant"] == plant)]
@@ -369,7 +372,7 @@ def lane_rate(supplier, plant):
             r = freight._in_force(mine, day)
             to.setdefault(r["plant"], []).append(float(r["rs_per_kg"]))
     if not to:
-        return None, f"no freight rate for {supplier}" + (f" to plant {plant}" if plant else "")
+        return dflt or (None, f"no freight rate for {supplier}" + (f" to plant {plant}" if plant else ""))
     if len(to) > 1:
         return None, f"{supplier} has freight lanes to {len(to)} plants: name the receiving plant on the upload"
     p, rates = next(iter(to.items()))
@@ -997,7 +1000,7 @@ def _preview(rows, m, mill=""):
         for code, sup in zip(log["Fabric code"], log["Supplier"] if "Supplier" in log.columns else [None] * len(log)):
             if not _blank(code):
                 held.setdefault(str(code).strip(), set()).add(mills.mill_key(str(sup or "")) if not _blank(sup) else "")
-    want = {r["n"]: (r["code"], r["sel"]) for r in rows if r["status"] in ("kept", "not costed") and not r.get("problems")}
+    want = {r["n"]: (r["code"], r["sel"], r["supplier"] or mill) for r in rows if r["status"] in ("kept", "not costed") and not r.get("problems")}
     try:
         got = brain.quote_costings(want, m) if want else {}
     except Exception:
@@ -1231,10 +1234,12 @@ def price_items(items, m, sim=None):
     Sets on each: should_cost, per_kg, gsm, gap, gap_pct, placeholders, yarn, quantity, brief, at_stake, the what-if figures
     when sim is given, and calc: {source, month, items_group, group_name, group_how, upload_id, upload, terms, quote_written,
     quote, freight, freight_line, freight_set, freight_how, should_delivered, notes, not_reliable, buckets, kg_per_m}."""
-    from rules import brain, costing
+    from rules import brain, costing, mill_cards
     place_ = placing()
     bs = basis()
-    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"]) for i in items
+    # IA v3 F5: each row on the card of the mill named on it (its Supplier, else its upload's Mill), else Standard rates
+    mill_of = lambda i: i["supplier"] or (((place_.get(i["id"]) or {}).get("upload") or {}).get("mill")) or ""
+    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"], mill_of(i)) for i in items
             if i["inputs"] is not None and not i["problems"]}
     got = brain.quote_costings(want, m)
     names = group_names(sorted({p["items_group"] for p in place_.values() if p.get("items_group")}))
@@ -1253,6 +1258,7 @@ def price_items(items, m, sim=None):
             if "freight_included" in own:
                 t.pop("freight_why", None)
         code = str(want.get(i["id"], (None,))[0] or (i["inputs"] or {}).get("Fabric code") or "").strip()
+        mm = mill_cards.masters_for(mill_of(i), m)          # the rates its should-cost is on: the brief and what-if follow them
         bc = by_code.get(code) if code else None
         grp = (bc or {}).get("code") or p.get("items_group")
         gname = (bc or {}).get("name") if bc and bc.get("code") else (names.get(grp) or {}).get("name")
@@ -1265,7 +1271,8 @@ def price_items(items, m, sim=None):
                 "quote_written": written, "quote": None, "freight": 0.0, "freight_line": None, "freight_set": False, "freight_how": None,
                 "should_delivered": None, "notes": ([f"This quote's own terms: {terms_words(t)[len('Prices as written: '):]}"] if own else []) + own_notes,
                 "not_reliable": None, "buckets": None, "kg_per_m": None, "own_terms": own,
-                "plant": p.get("plant") or up.get("plant") or "", "basis": bs["key"], "c2fo": None, "c2fo_how": None, "ex_mill": None}
+                "plant": p.get("plant") or up.get("plant") or "", "basis": bs["key"], "c2fo": None, "c2fo_how": None, "ex_mill": None,
+                "rates_card": mill_cards.label_of_masters(mm), "rates_mill": mill_of(i)}
         info = dict(p.get("info") or {})
         if i["from_mill"]:
             info = dict(mill_sheet.info_of(i["mill"] or {}), **{k: v for k, v in info.items() if k == "extra"})
@@ -1284,6 +1291,9 @@ def price_items(items, m, sim=None):
         if cg["source"] == "brain":
             calc["notes"].append("Costed as the brain costs its purchases of " + code + (f", on the yarn rates of {sh['rates_of']['label']}" if (sh.get("rates_of") or {}).get("label") else "")
                                  + " (the same should-cost as on its purchase)")
+        elif cg["source"] == "card":
+            calc["notes"].append(f"Costed on {cg['card']} with the brain's choices for {code}" + (f", on the yarn rates of {sh['rates_of']['label']}" if (sh.get("rates_of") or {}).get("label") else "")
+                                 + " (its purchases were costed on other rates)")
         if cg["route_note"]:
             # the brain's data conflict: no should-cost, gap or verdict leaves the server for it (as on its purchase's row)
             calc["not_reliable"] = NOT_RELIABLE + ": " + cg["route_note"]
@@ -1342,7 +1352,7 @@ def price_items(items, m, sim=None):
         if quote is not None and res is not None:
             rr = dict(res, quote=quote, total_per_m=res["total_per_m"] + fr)
             try:
-                i["brief"] = costing.brief(rr, m, qty, i["notes"], dict(cg["choices"] or {}))
+                i["brief"] = costing.brief(rr, mm, qty, i["notes"], dict(cg["choices"] or {}))
             except Exception as e:
                 i["brief"] = None
                 calc["notes"].append(f"no verdict: {e}")
@@ -1351,11 +1361,12 @@ def price_items(items, m, sim=None):
             try:
                 # one yarn-move rule everywhere (rules/yarn_claim.py, What-if's step 1): overhead and margin the same in rupees
                 from rules import yarn_claim
-                simulated = round(should + yarn_claim.justified(masters.cost(cg["choices"], m), masters.cost(cg["choices"], sim), keep=True), 2)
+                sim_mm = mill_cards.masters_for(mill_of(i), sim)        # the what-if's yarn on the row's own card
+                simulated = round(should + yarn_claim.justified(masters.cost(cg["choices"], mm), masters.cost(cg["choices"], sim_mm), keep=True), 2)
                 i.update(simulated=simulated, sim_gap=None if quote is None else round(quote - simulated - fr, 2),
                          sim_gap_pct=None if quote is None else (quote - simulated - fr) / (simulated + fr))
                 if quote is not None and res is not None:
-                    i["sim_brief"] = costing.brief(dict(res, quote=quote, total_per_m=simulated + fr), sim, qty, i["notes"], dict(cg["choices"]))
+                    i["sim_brief"] = costing.brief(dict(res, quote=quote, total_per_m=simulated + fr), sim_mm, qty, i["notes"], dict(cg["choices"]))
             except Exception:
                 pass
     return items

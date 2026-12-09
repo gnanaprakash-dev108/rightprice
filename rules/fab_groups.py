@@ -618,14 +618,42 @@ def in_period(day, p):
 def _should(fabric, m, om=None, table=None):
     """A fabric's should-cost (Rs/m) as Right cost costs a purchase order: on the yarn rates of its order month (om, from
     dated.month_of; today's where none is dated) and today's other rates. (should-cost or None, why, which rates)."""
+    total, why, on, _ = _should_by_card(fabric, m, om, table, {None: 1.0})
+    return (None if total is None else round(total, 2)), why, on
+
+
+def _should_by_card(fabric, m, om, table, groups):
+    """IA v3 F5 (GP's answer 26): a fabric's should-cost with each mill's lines on that mill's card (Standard rates for a mill
+    without one), weighed by their metres as the brain weighs them (rules/brain.py by_card, by_mill). groups: {card key or
+    None: metres}. (should-cost unrounded or None, why, which rates, [each card's {card, metres, should}])."""
+    from rules import mill_cards
     if not fabric.get("choices"):
-        return None, "; ".join(fabric.get("problems") or ["not costed"]), None
-    try:
-        res = masters.cost(dict(fabric["choices"]), m, on=om["month"] if om else None, dated=table)
-    except Exception as e:          # a choice no longer on today's lists
-        return None, f"not costed on today's rates: {e}", None
-    ro = res.get("rates_of") or {}
-    return round(res["total_per_m"], 2), None, f"on the dated yarn rates of {ro['label']}" if ro.get("dated") else "on today's rates"
+        return None, "; ".join(fabric.get("problems") or ["not costed"]), None, []
+    parts, on = [], None
+    for ck, met in sorted(groups.items(), key=lambda kv: (-kv[1], kv[0] or "")):
+        mm = mill_cards.masters_for_key(ck, m)
+        try:
+            res = masters.cost(dict(fabric["choices"]), mm, on=om["month"] if om else None, dated=table)
+        except Exception as e:          # a choice no longer on today's lists
+            return None, f"not costed on today's rates: {e}", None, []
+        ro = res.get("rates_of") or {}
+        on = on or (f"on the dated yarn rates of {ro['label']}" if ro.get("dated") else "on today's rates")
+        parts.append((mill_cards.label_of_masters(mm), met, res["total_per_m"]))
+    tot = sum(p[1] for p in parts)
+    total = parts[0][2] if len(parts) == 1 or not tot else sum(p[1] * p[2] for p in parts) / tot
+    return total, None, on, [{"card": c, "metres": round(met, 2), "should": round(s, 2)} for c, met, s in parts]
+
+
+def should_by_mill(fabric, m, om, table, lines):
+    """(should-cost, why, which rates, each card's line) of one fabric from its lines of the period ({"mill"|"supplier",
+    "qty_m"}): its mills' lines each on their card (GP's answer 26)."""
+    from rules import mill_cards
+    groups = {}
+    for r in lines:
+        k = mill_cards.card_key(r.get("supplier") or r.get("mill"))
+        groups[k] = groups.get(k, 0.0) + float(r["qty_m"])
+    total, why, on, parts = _should_by_card(fabric, m, om, table, groups or {None: 1.0})
+    return (None if total is None else round(total, 2)), why, on, parts
 
 
 def route_note(fabric):
@@ -670,16 +698,25 @@ def shoulds(fabrics, lines=()):
     key = (common.rates_key(), st.version(dp.KIND), data_dated.version(), win)
     if _memo.get("should", (None,))[0] != key:
         _memo["should"] = (key, {})
-    kept, m, table, by = _memo["should"][1], None, None, {}
+    kept, m, table, by, mine, every = _memo["should"][1], None, None, {}, {}, {}
     for r in lines:
+        every.setdefault(r["fabric_code"], []).append(r)
         if r["doc_date"] is not None and win[0] <= r["doc_date"] <= win[1]:
             by.setdefault(r["fabric_code"], []).append((r["doc_date"], float(r["qty_m"])))
+            mine.setdefault(r["fabric_code"], []).append(r)
     for code, f in fabrics.items():
         if code not in kept:
             if m is None:
                 m, table = common.get_masters(), data_dated.table()
-            kept[code] = _should(f, m, dated.month_of(by.get(code, [])), table)
-    return {code: kept[code] for code in fabrics}
+            # IA v3 F5: each mill's lines on its card, as the brain costs them (its lines of the period, else all of them)
+            kept[code] = should_by_mill(f, m, dated.month_of(by.get(code, [])), table, mine.get(code) or every.get(code) or [])
+    return {code: kept[code][:3] for code in fabrics}
+
+
+def shoulds_by_mill(fabrics, lines=()):
+    """shoulds() with each card's line: {code: [{card, metres, should}]} (GP's answer 26: the fabric's page shows each mill's)."""
+    shoulds(fabrics, lines)
+    return {code: _memo["should"][1][code][3] for code in fabrics if code in _memo["should"][1]}
 
 
 def _members(groups, gid):

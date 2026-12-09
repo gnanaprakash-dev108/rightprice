@@ -62,6 +62,17 @@ def costs_res(c, bases):
     return out
 
 
+def costs_full(c, bases):
+    """{basis: {month, choices, shown, res, error}} for these bases, whether a code points at them or not (IA v3 F, answer
+    26: the costings of a code's mills, before they are weighed into its one costing)."""
+    out = {}
+    for part in _chunks(sorted(set(bases))):
+        for b, month, ch, shown, res, err in c.all(f"SELECT basis, month, choices, shown, res, error FROM po_cost WHERE basis IN {store._in(len(part))}", part):
+            out[b] = {"month": month, "choices": json.loads(ch), "shown": json.loads(shown) if shown else None,
+                      "res": json.loads(res) if res else None, "error": err}
+    return out
+
+
 def drop_unused_costs(c):
     """The costings no fabric code points at any more (the rates moved on, or a code's choices did)."""
     return c.run("DELETE FROM po_cost WHERE basis NOT IN (SELECT DISTINCT basis FROM po_costing WHERE basis IS NOT NULL)").cur.rowcount

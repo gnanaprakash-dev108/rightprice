@@ -45,3 +45,17 @@ def lanes_bought(c, since=None, until=None):
         when, args = " AND l.doc_date >= %s AND l.doc_date <= %s", (since, until)
     return c.all("SELECT l.supplier, COALESCE(l.plant, ''), count(*), sum(l.qty_m), max(l.doc_date) FROM purchase_line l "
                  f"WHERE l.removed_upload_id IS NULL AND l.fabric_id IS NOT NULL AND {dp._NOT_OUTLIER}{when} GROUP BY 1, 2 ORDER BY 1, 2", args)
+
+
+# ------------------------------------------------------------------ Standard rates' default freight (IA v3 F4, db/090_mill_cards.sql)
+DEFAULT = "id, rs_per_kg, valid_from, note, updated_by, updated_at"
+
+
+def defaults(c):
+    """Every default rate ever entered (never overwritten: a newer one holds from its own date), oldest first."""
+    return _dicts(c, f"SELECT {DEFAULT} FROM freight_default ORDER BY valid_from, id")
+
+
+def add_default(c, row, who, at):
+    c.run("INSERT INTO freight_default (rs_per_kg, valid_from, note, updated_by, updated_at) VALUES (%s, %s, %s, %s, %s)",
+          (float(row["rs_per_kg"]), row["valid_from"], row.get("note") or "", who or "", at))

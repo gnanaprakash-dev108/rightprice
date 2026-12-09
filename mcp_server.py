@@ -123,6 +123,18 @@ NOT_MIRRORED = {
     # purchase_lines and find_in_fab_library give the same rows
     "POST /api/lists/purchase-lines/download": "the Purchase lines ticked on the screen, sent by the page and given back as a CSV or Excel file",
     "POST /api/lists/fab-library/download": "the Fab library codes ticked on the screen, sent by the page and given back as a CSV or Excel file",
+    # IA v3 part F: a rate card per mill. The Claude connector's tools for a mill's card come later (GP's spec, "Later, asked
+    # one at a time"); until then a card is seen and changed on the screen (Rates and settings > Mill rate card), and every
+    # costing tool already says which card it used
+    "GET /api/mill-cards": "the Mill picker's cards (later: the Claude connector's tools for a mill's card, GP's spec)",
+    "POST /api/mill-cards": "adding a mill's card (later: the Claude connector's tools for a mill's card, GP's spec)",
+    "GET /api/mill-cards/{key}": "a mill's card beside Standard (later: the Claude connector's tools for a mill's card, GP's spec)",
+    "POST /api/mill-cards/{key}/chip/{chip}": "editing a mill's card (later: the Claude connector's tools for a mill's card, GP's spec)",
+    "POST /api/mill-cards/{key}/remove": "removing a mill's card (later: the Claude connector's tools for a mill's card, GP's spec)",
+    "GET /api/mill-cards/{key}/versions": "a mill's card's versions (later: the Claude connector's tools for a mill's card, GP's spec)",
+    "POST /api/mill-cards/{key}/restore": "going back on a mill's card (later: the Claude connector's tools for a mill's card, GP's spec)",
+    "POST /api/freight-rates/default": "Standard rates' default freight, set on the screen (Rates and settings > Freight charges); later with "
+                                       "the Claude connector's tools for the mill cards",
 }
 
 

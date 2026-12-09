@@ -230,6 +230,18 @@ def label_of_masters(m):
     return getattr(m, "card_label", STANDARD)
 
 
+def mill_of_row(r):
+    """The mill a Right cost row's costing is for (F5): a quote's Supplier, else its upload's Mill (rates_mill); a purchase's
+    mill named on its row (the one most of its metres came from)."""
+    return (r or {}).get("rates_mill") or (r or {}).get("supplier") or ""
+
+
+def masters_for_row(r, m=None):
+    """The rates a Right cost row is costed on again (What-if, a break-up, a brief on another price): its mill's card or
+    Standard rates, as its should-cost was worked out."""
+    return masters_for(mill_of_row(r), m)
+
+
 # ------------------------------------------------------------------ what a card differs in
 def differ(figures, m=None):
     """{"total": figures that differ from Standard now, "by_chip": {chip: n}, "by_table": {table: n}} (answer 38)."""

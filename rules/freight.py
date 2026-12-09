@@ -9,7 +9,9 @@ a line dated before a lane's first rate takes that first rate: one number a lane
   1. its supplier code, its location (the supplier code's default location, supplier_location), its plant;
   2. its supplier code, any location, its plant;
   3. its mill group (the mill however written), its plant;
-  4. none: "Freight not set: the difference includes freight".
+  4. Standard rates' default Rs per kg (IA v3 F4, GP 9 Dec 2026: dated, with its history; empty at first), whenever no lane
+     rate is found for the line (no plant named too);
+  5. none: "Freight not set: the difference includes freight".
 A fabric's freight a metre is the rate times its kilos a metre (GSM x finished width in metres / 1000, from its costing).
 A rate is never overwritten: a new one is added with the day it holds from (Prices > Freight rates; or the template filled in
 Excel and uploaded)."""
@@ -26,6 +28,8 @@ from rules import common, mills
 VENDOR = mills.VENDOR_NO        # SAP's vendor number in front (rules/mills.py, the one rule)
 BASIS_WORDS = "Prices paid include freight and exclude GST"
 FREIGHT_NOT_SET = "Freight not set: the difference includes freight"
+DEFAULT_LANE = ("default",)         # Standard rates' default Rs per kg among the lanes held (F4)
+DEFAULT_HOW = "Standard's default"
 TEMPLATE_COLUMNS = ["Mill", "Mill group", "Supplier code", "Factory location", "Receiving plant", "Lines", "Metres", "Last ordered",
                     "Rs per kg", "Valid from (YYYY-MM-DD)", "Note"]
 
@@ -56,12 +60,14 @@ def held():
     key = version()
     if _memo["key"] != key or _memo["val"] is None:
         with store.get().tx() as c:
-            rates, locs = df_.rates(c), df_.locations(c)
+            rates, locs, dflt = df_.rates(c), df_.locations(c), df_.defaults(c)
         by = {}
         for r in rates:
             for k in (("code", r["supplier_code"], r["location"], r["plant"]) if r["supplier_code"] else ("group", r["mill_group"], "", r["plant"]),):
                 by.setdefault(k, []).append(r)
-        _memo.update(key=key, val=(by, {k: v["location"] for k, v in locs.items()}, len(rates)))
+        if dflt:
+            by[DEFAULT_LANE] = dflt         # Standard's default (F4): read only when no lane has a rate
+        _memo.update(key=key, val=(by, {k: v["location"] for k, v in locs.items()}, len(rates) + len(dflt)))
     return _memo["val"]
 
 
@@ -85,7 +91,7 @@ def rate_for(supplier, plant, day, h=None):
     code, _, group = split_supplier(supplier)
     plant = str(plant or "").strip()
     if not plant:
-        return None
+        return default_for(day, h)
     tries = []
     if code and locs.get(code):
         tries.append((("code", code, locs[code], plant), "supplier code and location"))
@@ -96,7 +102,15 @@ def rate_for(supplier, plant, day, h=None):
         r = _in_force(by.get(k, []), day)
         if r is not None:
             return dict(r, how=how)
-    return None
+    return default_for(day, h)
+
+
+def default_for(day, h=None):
+    """Standard rates' default freight in force on a day (F4), as a lane's rate row with how="Standard's default", or None
+    while none is entered (freight then works exactly as before)."""
+    by = (h or held())[0]
+    r = _in_force(by.get(DEFAULT_LANE, []), day)
+    return None if r is None else dict(r, how=DEFAULT_HOW, mill_group="", supplier_code="", location="", plant="")
 
 
 def per_kg_of(lines, h=None):
@@ -132,9 +146,10 @@ def words():
 
 
 # ------------------------------------------------------------------ the page: Prices > Freight rates
-def page():
+def page(mill=None):
     """Every lane seen in the bulk purchases (mill group, supplier code, factory location, receiving plant) with its rate in
-    force today and its history; the suppliers' locations; who may change them."""
+    force today and its history; the suppliers' locations; who may change them. Standard rates' default Rs per kg (F4) with
+    its history; every mill with a lane (the Mill picker, answer 30). mill: one mill's lanes and rates only (its key or name)."""
     from rules import fab_groups
     win = fab_groups.default_period()       # the lanes' lines and metres: the 12 months every page uses (as the supplier pages)
     with store.get().tx() as c:
@@ -150,8 +165,50 @@ def page():
                       "lines_all": n, "last": last, "rate": r and r["rs_per_kg"],
                       "valid_from": r and r["valid_from"], "how": r and r["how"]})
     lanes.sort(key=lambda x: (-x["metres"], -x["lines_all"], x["mill"], x["plant"]))
+    with_lane = {}
+    for x in lanes:
+        with_lane.setdefault(x["mill_group"], x["mill"])
+    picked = None
+    if mill:
+        picked = mills.mill_key(mill)
+        lanes = [x for x in lanes if x["mill_group"] == picked]
+        rates = [r for r in rates if r["mill_group"] == picked]
+    with store.get().tx() as c:
+        dflt = df_.defaults(c)
+    now = default_for(None, h)
     return {"lanes": lanes, "rates": list(reversed(rates)), "period": {"from": win[0], "to": win[1]}, "locations": sorted(locs.values(), key=lambda x: x["supplier_code"]),
-            "rule": __doc__.split("\n\n")[1], "who_may": "do:edit_rates", **words()}
+            "rule": __doc__.split("\n\n")[1], "who_may": "do:edit_rates", "mill": picked,
+            "mills": [{"key": k, "name": n} for k, n in sorted(with_lane.items(), key=lambda kv: kv[1].lower())],
+            "default": {"rate": now and now["rs_per_kg"], "valid_from": now and now["valid_from"], "history": list(reversed(dflt)),
+                        "words": DEFAULT_WORDS},
+            **words()}
+
+
+DEFAULT_WORDS = ("Standard rates' default Rs per kg: used for a purchase line or a quote whose lane has no rate of its own. "
+                 "Empty, freight works as before.")
+
+
+def add_default(payload, who=""):
+    """Standard rates' default freight (F4, answers 31 and 32): a Rs per kg holding from valid_from (today if not given), kept
+    beside the ones before, never over them."""
+    p = payload or {}
+    try:
+        rate = float(str(p.get("rs_per_kg")).replace(",", ""))
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Rs per kg is not a number.")
+    if rate != rate or rate < 0 or rate > 500:
+        raise common.Refused(400, "Rs per kg must be 0 or more (and under 500).")
+    vf = str(p.get("valid_from") or "").strip()[:10] or dt.date.today().isoformat()
+    try:
+        dt.date.fromisoformat(vf)
+    except ValueError:
+        raise common.Refused(400, f"Valid from {vf!r} is not a date (YYYY-MM-DD).")
+    row = {"rs_per_kg": rate, "valid_from": vf, "note": str(p.get("note") or "").strip()[:200]}
+    with store.get().tx(write=df_.KIND) as c:
+        df_.add_default(c, row, who, _now())
+        audit.record("freight_rate", "Standard rates' default", "default rate added", None, row, who=who, c=c)
+    _kick()
+    return dict(page(), added_default=row)
 
 
 def _check(row, known):
