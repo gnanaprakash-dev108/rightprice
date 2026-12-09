@@ -118,7 +118,7 @@ def bulk_upload(page, app, check, path):
     page.wait_for_selector(".popup .bulk-read:has-text('lines')")
     read = page.inner_text(".popup .bulk-read")
     mill_hidden = not page.is_visible(".popup .bulk-mill")
-    page.click(".popup .bulk-check")
+    page.dblclick(".popup .bulk-check")          # a double click: one batch all the same
     page.wait_for_selector(".popup .bulk-batch")
     said = page.inner_text(".popup .bulk-batch")
     page.wait_for_selector(".popup .bulk-import", timeout=180000)
@@ -136,8 +136,10 @@ def bulk_upload(page, app, check, path):
     page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')")
     toast = page.inner_text("#toast")
     kept = sorted({str((r.get("mill") or {}).get("Fab Code") or "") for r in app.api("/api/list", {}, who=ADMIN)["rows"]} & {f"MUBU{k:03d}" for k in range(1, 13)})
-    check("Bulk upload: Import keeps the 11 rows (the costed ones and the one not costed; the line without a code left out) and says so",
-          "Imported: 11 added" in toast and len(kept) == 11 and "MUBU005" not in kept, f"{toast!r} {kept}")
+    batches = sum(1 for r in app.api("/api/uploads?limit=50", who=ADMIN)["rows"] if r["filename"] == "MU bulk quotes.xlsx")
+    check("Bulk upload: Check the file clicked twice made one batch; Import keeps the 11 rows (the costed ones and the one not costed; the line "
+          "without a code left out) and says so", batches == 1 and "Imported: 11 added" in toast and len(kept) == 11 and "MUBU005" not in kept,
+          f"{batches} batches {toast!r} {kept}")
     page.keyboard.press("Escape")
 
 

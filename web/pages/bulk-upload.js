@@ -18,7 +18,7 @@
 
   RP.page("bulk", { title: "Bulk upload", popup: true }, async (arg, ctx) => {
     if (!can("do:upload")) return [h("div", { class: "bulk" }, h("p", { class: "empty" }, "Your role may not upload quote files."))];
-    const S = { file: null, read: null, reading: false, mapping: null, remap: false, batch: null, t: null, seq: 0, readSeq: 0 };
+    const S = { file: null, read: null, reading: false, mapping: null, remap: false, batch: null, sending: false, t: null, seq: 0, readSeq: 0 };
     const alive = () => !!root.isConnected;
 
     // ---- the drop zone
@@ -83,10 +83,15 @@
     // ---- the file dropped: read (its layout and lines, whether its rows name a mill), nothing costed or kept
     async function chosen(file) {
       clearTimeout(S.t); S.seq++;
-      Object.assign(S, { file, read: null, mapping: null, remap: false, batch: null });
+      Object.assign(S, { file, read: null, mapping: null, remap: false, batch: null, sending: false });
+      tplName.value = "";                         // a second file never inherits the first one's layout name
       fill(cols); fill(out);
       zoneWords.textContent = file.name; zoneSub.textContent = "Drop another file or click to change it";
       zone.classList.add("has");
+      await readFile();
+    }
+    // read (again: "Change the columns" asks with remap, so a remembered layout is set aside and the column form shows)
+    async function readFile() {
       const my = ++S.readSeq;
       S.reading = true; check.disabled = true; fill(readLine, h("span", { class: "bulk-quiet" }, "Reading the file…")); paint();
       try {
@@ -98,32 +103,38 @@
           fill(cols, h("div", { class: "bulk-colcard" }, calcColumnsForm(d, tplName, mapping => { S.mapping = mapping; S.remap = false; startCheck(); })));
         } else {
           const kind = d.kind === "RightPrice template" ? "The RightPrice template" : "A mill's price sheet";
-          fill(readLine, h("span", {}, `${kind} · ${n0(d.lines)} ${d.lines === 1 ? "line" : "lines"}`), d.show_mill ? h("span", { class: "bulk-quiet" }, " · its rows name no mill") : null);
+          fill(readLine, h("span", {}, `${kind} · ${n0(d.lines)} ${d.lines === 1 ? "line" : "lines"}`), d.show_mill ? h("span", { class: "bulk-quiet" }, " · its rows name no mill") : null,
+            d.template_used ? h("span", { class: "bulk-quiet bulk-used" }, ` · Read with ${d.template_used.whose} ("${d.template_used.name}"). `,
+              h("button", { type: "button", class: "btn small bulk-remap", onclick: () => { S.mapping = null; S.remap = true; readFile(); } }, "Change the columns")) : null);
         }
       } catch (e) {
         if (my !== S.readSeq || !alive()) return;
         fill(readLine, h("span", { class: "bulk-err", role: "alert" }, e.message || String(e)));
       } finally {
-        if (my === S.readSeq) { S.reading = false; check.disabled = false; paint(); }
+        if (my === S.readSeq) { S.reading = false; check.disabled = !!S.batch; paint(); }
       }
     }
 
     // ---- Check the file: the batch, costed in the background
     async function startCheck() {
       if (!S.file) { toast("Choose the quote file first", false); return; }
-      if (S.reading) return;
+      if (S.reading || S.sending || S.batch) return;          // one batch a file: a double click never makes two
       if (S.read && S.read.needs_columns && !S.mapping) { const go = cols.querySelector(".calc-map ~ .btn"); if (go) go.click(); return; }
-      check.disabled = true;
+      const my = S.readSeq;
+      S.sending = true; check.disabled = true;
       fill(out, h("p", { class: "bulk-quiet" }, "Sending the file…"));
       try {
         const r = await (await api("/api/uploads/quotes", { method: "POST", body: form() })).json();
-        if (!alive()) return;
+        if (!alive() || my !== S.readSeq) return;          // another file dropped meanwhile: this answer is not for it
         S.batch = r.batch;
         fill(cols);
         if (window.RP_UPLOADS) RP_UPLOADS.ring();
         follow(r);
-      } catch (e) { if (alive()) fill(out, h("p", { class: "bulk-err", role: "alert" }, e.message || String(e))); }
-      check.disabled = false;
+      } catch (e) {
+        if (alive() && my === S.readSeq) { fill(out, h("p", { class: "bulk-err", role: "alert" }, e.message || String(e))); check.disabled = false; }
+      } finally {
+        if (my === S.readSeq) S.sending = false;
+      }
     }
     // left open: the same count as the Uploads page, and Import N rows once ready
     async function follow(first) {

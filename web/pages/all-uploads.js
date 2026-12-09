@@ -20,16 +20,20 @@
   const busy = s => s === "queued" || s === "working";
 
   // ---------------------------------------------------------------- the Uploads icon's ring
-  const ring = { t: null, asking: false };
+  const ring = { t: null, asking: false, on: false };
   async function ringCheck() {
     clearTimeout(ring.t);
     if (document.hidden || ring.asking) return;
     ring.asking = true;
     try {
       const d = await getJSON("/api/uploads/working");
-      if (RP.shell && RP.shell.uploadsBusy) RP.shell.uploadsBusy(!!d.working);
-      if (d.working) ring.t = setTimeout(ringCheck, RING_EVERY);
-    } catch (e) { /* not let in, or offline: asked again on coming back to the tab */ }
+      ring.on = !!d.working;
+      if (RP.shell && RP.shell.uploadsBusy) RP.shell.uploadsBusy(ring.on);
+      if (ring.on) ring.t = setTimeout(ringCheck, RING_EVERY);
+    } catch (e) {
+      // a failed read while the ring is on: asked again, so the ring never stays on (or goes off) on a guess
+      if (ring.on) ring.t = setTimeout(ringCheck, RING_EVERY);
+    }
     finally { ring.asking = false; }
   }
   (async () => { try { if (RP.known()) await RP.known(); } catch (e) { /* the shell asks again */ } ringCheck(); })();
@@ -90,7 +94,12 @@
   function watchRows(L) {
     clearTimeout(T.t);
     if (!L.el.isConnected || !L.rows.some(r => busy(r.status))) return;
-    T.t = setTimeout(() => { if (L.el.isConnected && !document.hidden) L.refresh(); else watchRows(L); }, ROWS_EVERY);
+    T.t = setTimeout(() => {
+      if (!L.el.isConnected || document.hidden) return watchRows(L);
+      // a refresh that answers calls onLoad, which arms this again; one that fails does not, so the next try is armed here
+      T.t = setTimeout(() => watchRows(L), ROWS_EVERY);
+      L.refresh();
+    }, ROWS_EVERY);
   }
 
   RP.page("all-uploads", { title: "Uploads" }, async arg => {
@@ -138,6 +147,7 @@
       if (busy(d.status)) P.t = setTimeout(() => { if (P.el && !document.hidden) loadPanel(false); else if (P.el) P.t = setTimeout(() => loadPanel(false), PANEL_EVERY); }, PANEL_EVERY);
     } catch (e) {
       if (my !== P.seq || !P.el) return;
+      if (!fresh && !more && P.data && busy(P.data.status)) { P.t = setTimeout(() => loadPanel(false), PANEL_EVERY); return; }   // a poll that failed: the panel kept, asked again
       fill(P.el, h("div", { class: "upl-side-head" }, h("h2", {}, `${batch} · line by line`), closeBtn()), h("p", { class: "upl-err", role: "alert" }, e.message || String(e)));
     }
   }
