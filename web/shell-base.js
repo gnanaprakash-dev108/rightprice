@@ -89,7 +89,9 @@ const CONFIG = {
         { id: "rowstatus", header: "", width: 50, type: "status" },
       ],
       savedSearches: [
-        { name: "Default", filters: {} },
+        // part G5 (IA v3): the view menu names this "Costing view" on Right cost only; "Default" stays its name inside (kept views and
+        // filters refer to it). viewLabel is the hook the view menu reads (web/pages/rightcost-list.js, track 5); List view is part G's
+        { name: "Default", viewLabel: "Costing view", filters: {} },
         { name: "Firm verdicts only", filters: { trust: ["Firm"] } },
         { name: "Above the range against should-cost", filters: { band: ["Push", "Ask break-up, above range"] } },
         { name: "Ask for the break-up", filters: { band: ["Ask break-up"] } },

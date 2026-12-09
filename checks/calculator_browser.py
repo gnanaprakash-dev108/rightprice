@@ -64,9 +64,7 @@ def section(ns):
           "in GP's voice (Dear team, ... Regards, Gnanaprakash M) and a one-line WhatsApp",
           n_desk == len(desk_api["rows"]) and mail.startswith("Dear team,") and mail.rstrip().endswith("Gnanaprakash M") and "Regards" not in wa
           and wa.count("\n") <= 1, f"{n_desk} rows against {len(desk_api['rows'])} {mail[:80]!r} {wa[:80]!r}")
-    page.click(".main .tabs .tab:has-text('Mills')")
-    page.wait_for_selector(".calc-grid table tbody tr")
-    n_mills = page.locator(".calc-grid table tbody tr").count()
+    # IA v3 (part G1): the Mills tab is gone; a kept Mills tab opens Items
     page.click(".main .tabs .tab:has-text('What-if')")
     page.wait_for_selector(".calc-whatif input[type=range]")
     page.wait_for_selector(".calc-whatif .calc-counts", timeout=60000)
@@ -78,8 +76,8 @@ def section(ns):
     page.evaluate("""() => { const s = document.querySelector(".calc-whatif input[aria-label='Yarn rates']"); s.value = '10'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }""")
     page.wait_for_selector(".calc-whatif .calc-grid tbody tr", timeout=60000)
     moved = page.locator(".calc-whatif .calc-grid tbody tr").count()
-    check("Mills lists each mill; What-if with yarn +10% works every costed row out again",
-          n_mills == len(app.api("/api/calculator")["mills"]) and moved >= 3 and not page.errors, f"{n_mills} mills, {moved} rows {page.errors[:3]}")
+    check("What-if with yarn +10% works every costed row out again; Right cost has no Mills tab (IA v3)",
+          moved >= 3 and page.locator(".main .tabs .tab:has-text('Mills')").count() == 0 and not page.errors, f"{moved} rows {page.errors[:3]}")
     v2_desktop(page)
     page.context.close()
 
@@ -87,12 +85,12 @@ def section(ns):
     ids = [listed["B-1"]["id"], listed["B-2"]["id"]]
     page = tab("dark")
     page.add_init_script(f"try {{ sessionStorage.setItem('rp-compare-ids', '{json.dumps(ids)}'); }} catch (e) {{}}")
-    open_at(page, "dashboard?new=compare", ".popup .pgbox > .pg")
-    page.wait_for_selector(".popup .card.hero .big")
+    open_at(page, "dashboard?new=compare", ".main .rc-compare > .pg")          # IA v3: Compare is a tab of Right cost
+    page.wait_for_selector(".main .rc-compare .card.hero .big")
     sides = {}
     for side in ("a", "b"):
         label = page.locator(f"#cmp-{side} option:checked").inner_text()
-        sides[label.split(" · ")[0]] = page.locator(".popup .card.hero .big").nth(0 if side == "a" else 1).inner_text()
+        sides[label.split(" · ")[0]] = page.locator(".main .rc-compare .card.hero .big").nth(0 if side == "a" else 1).inner_text()
     want = {c_: f"Rs {app.api('/api/cost', listed[c_]['inputs'])['total_per_m']:,.2f} / m" for c_ in ("B-1", "B-2")}
     check("Compare: the two rows handed over from Right cost are A and B, each costed on today's rates", sides == want, f"{sides} against {want}")
     page.context.close()
@@ -118,9 +116,12 @@ def section(ns):
     page.click(".popup a:has-text('Back to Right cost')")
     page.wait_for_function("() => !document.querySelector('.scrim[data-popup]') && location.hash.startsWith('#rightcost')", timeout=30000)
     check("Negotiation pack: Back to Right cost closes the popup on Right cost", "new=" not in page.url)
-    open_at(page, "dashboard?new=bulk", None)
+    open_at(page, "dashboard?new=bulk", None)          # IA v3: New cost > Bulk upload, today's Upload quotes until part H
+    page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
+    on_bulk = page.inner_text(".popup .ptab.on")
+    page.click(".popup .pgbox button:has-text('Upload quotes')")
     page.wait_for_selector(".calc-dlg .dialog", timeout=60000)
-    check("The old Bulk upload address opens Right cost's Upload quotes", "#rightcost" in page.url and page.locator(".scrim[data-popup]").count() == 0)
+    check("New cost > Bulk upload (until part H) offers Upload quotes, which opens it", on_bulk == "Bulk upload" and page.locator(".scrim[data-popup]").count() == 0, on_bulk)
     page.keyboard.press("Escape")
     check("No error in the console in Upload quotes, Compare and the pack", not page.errors, str(page.errors[:3]))
     page.context.close()
@@ -185,7 +186,7 @@ def section(ns):
           "the Items tab the list alone (its tiles and actions on the other tabs and in ⋮)",
           cards == len(app.api("/api/desk")["rows"]) and wide[0] <= 1 and not small and not tiny and hidden_items and not page.errors,
           f"{cards} cards {wide} small {small[:4]} tiny {tiny[:4]} items' head hidden {hidden_items} bottom {bottom} {page.errors[:3]}")
-    for tab_name, sel_ in (("Mills", ".crows .calc-crow"), ("What-if", ".calc-whatif input[type=range]")):
+    for tab_name, sel_ in (("What-if", ".calc-whatif input[type=range]"),):          # IA v3: no Mills tab
         page.click(f".main .tabs .tab:has-text('{tab_name}')")
         page.wait_for_selector(sel_, timeout=60000)
         wide = page.evaluate(SIDEWAYS, ".main")
@@ -280,10 +281,6 @@ def v2_desktop(page):
     ix_rows = page.locator(".calc-ixgrid tbody tr").count()
     check("What-if step 5: the index clause typed by hand (100 to 110, band 3%) gives its verdict and a row per fabric",
           bool(verdict) and ix_rows >= 1 and not page.errors, f"{verdict!r} {ix_rows} {page.errors[:3]}")
-    page.click(".main .tabs .tab:has-text('Mills')")
-    page.wait_for_selector(".calc-conv h3", timeout=60000)
-    conv = page.inner_text(".calc-conv")
-    check("Mills: Conversion price by construction under the mills' table", "Conversion price by construction" in conv, conv[:200])
     # a fabric's Negotiation tab: the mill's own cost break-up, typed and saved
     page.click(".main .tabs .tab:has-text('Items')")
     page.wait_for_selector(".grid tbody tr td .code", timeout=60000)

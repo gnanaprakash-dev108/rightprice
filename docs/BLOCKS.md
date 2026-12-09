@@ -1735,7 +1735,7 @@ holds the same list).
 | `#dashboard` | Home (the Dashboard) | FE-Home |
 | `#rightcost` | Right cost (Items) | FE-RightCost-List |
 | `#rightcost`, its Negotiation desk tab | Right cost > Negotiation desk | FE-NegoDesk |
-| `#rightcost`, its Mills tab | Right cost > Mills | FE-RightCost-Mills |
+| `#rightcost`, its Compare tab | Right cost > Compare | FE-Compare |
 | `#rightcost`, its What-if tab | Right cost > What-if | FE-RightCost-WhatIf |
 | `#uploads` | Right cost > Quote uploads | FE-RightCost-Uploads |
 | `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-Meeting |
@@ -1770,9 +1770,8 @@ holds the same list).
 | `#health` | Settings and account > Database health | FE-Admin-Health |
 | `#connections` | Settings and account > Claude connections | FE-Connections |
 | `/oauth/authorize` (outside the shell) | "Allow Claude?" (Claude's sign-in) | FE-Connect-Allow |
-| `?new=cost` (popup) | New cost > Create cost | FE-CreateCost |
-| `?new=compare` (popup) | New cost > Compare | FE-Compare |
-| `?new=pack` (popup) | New cost > Negotiation pack | FE-Pack |
+| `?new=cost` (popup) | New cost > New cost | FE-CreateCost |
+| `?new=pack` (popup) | Negotiation pack (over Right cost > Negotiation desk) | FE-Pack |
 | (panel) | the price popup (price over time) | FE-Purchases-PricePopup |
 | (panel) | Right cost's quick view | FE-Fabric-Page |
 | (panel) | Right cost's Filters drawer | FE-RightCost-List |

@@ -1,6 +1,6 @@
 """Part F3-B's browser checks (GP, 4 Dec 2026: the one table tool on the small lists too), called from check_browser.py's
 section "f3b" with one line. The small lists are held in the browser (RP.grid's local mode, web/pages/grid.js): on a
-computer and an iPhone 13, for Right cost's Mills tab, the meeting sheets' mills, a
+computer and an iPhone 13, for the meeting sheets' mills (Right cost's Mills tab until IA v3), a
 fabric's quote history, Yarn forecast's every yarn and our mills' prices: the rows as cards on a phone (every one: no
 paging), a sort and a filter (or the search) made in the browser (nothing asked of the server), a column hidden (and kept
 over a reload) and shown again, Export as CSV and as Excel matching what is shown (the headings in their order, every row,
@@ -65,15 +65,12 @@ def lists(app, key):
     """Each small list: where it is, its table's id, the column shown as its own value (compared with the file), the column
     sorted, a column hidden, its filter (a drop-down, or the search) and how many rows the filter keeps (from the server's
     answer the page reads), and every row."""
-    calc = app.api("/api/calculator")
+    # IA v3 (part G1): Right cost's Mills tab is gone, so its list is no longer one of these
     mills = app.api("/api/meeting/mills")["mills"]
     hist = app.api("/api/quotes/history?code=MUG1")["rows"]
     yarns = app.api("/api/forecast")["yarns"]
     prices = app.api("/api/yarn-data/prices?scope=mills")["rows"]
-    tab = lambda name: lambda page: (page.click(f".main .tabs .tab:has-text('{name}')"))
     return [
-        {"name": "Mills", "addr": "rightcost", "then": tab("Mills"), "gid": "calc-mills", "idcol": "mill", "sort": "rows", "hide": "quoted",
-         "search": MILL_A, "keeps": sum(m["mill"] == MILL_A for m in calc["mills"]), "all": len(calc["mills"])},
         {"name": "Meeting sheets", "addr": "meeting", "gid": "meeting-mills", "idcol": "mill", "sort": "mill", "hide": "fabrics",
          "search": MILL_A, "keeps": sum(m["mill"] == MILL_A for m in mills), "all": len(mills)},
         {"name": "Quote history", "addr": "item/" + urllib.parse.quote(key, safe=""), "then": lambda page: page.click(".dtabs .tab:has-text('Negotiation')"),

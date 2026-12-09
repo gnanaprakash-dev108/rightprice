@@ -123,10 +123,12 @@ class TestDatabase:
 DB = {"url": None}          # the run's database (main() makes it); every App started uses it
 DESK, PHONE = {"width": 1366, "height": 900}, {"width": 390, "height": 844}
 # the pages of the shell: address, the heading it shows
+# (IA v3: the heading is the section's, its tabs under it: Yarn prices holds Yarn forecast and Bring in prices; Mill rate card
+# holds Rate card and Mill cost sheets; an old address opens in its new section)
 PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton prices"),
-         ("intake", "Bring in prices"), ("rates", "Rate tables"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
-         ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Budget"),          # stage 6
-         ("forecast/sources", "Yarn forecast"), ("forecast/mills", "Yarn forecast"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast"),
+         ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
+         ("costsheets", "Mill rate card"), ("fx", "Exchange rates"), ("forecast", "Yarn prices"), ("budget", "Yarn prices"),          # stage 6
+         ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn prices"), ("forecast/settings", "Yarn prices"),
          ("uploads", "Uploads"), ("plan", "Plan purchases")]           # part F2: Right cost's uploads; Purchases > Plan purchases
 POPUP_TABS = [("cost", "New cost"), ("bulk", "Bulk upload")]          # IA v3: New cost's popup (Bulk upload: today Upload quotes, until part H)
 # the colours each theme gives (computed): the page's background, a page's text, a card
@@ -524,7 +526,7 @@ def phones_and_offline(browser, p, app, rich, check):
         sizes[icon["src"]] = (f"{w}x{h}" == icon["sizes"], icon.get("purpose"))
     shell = get("/")[0].decode("utf8")
     check("Phones: the manifest is in the app's colours, with every icon (maskable too) of its size, and the iPhone's icon and meta",
-          man["theme_color"].lower() == "#1b4d3e" and man["background_color"].lower() == "#f6f4ee" and man["start_url"] == "./#dashboard?new=cost"
+          man["theme_color"].lower() == "#0f172a" and man["background_color"].lower() == "#f2f0eb" and man["start_url"] == "./#dashboard"          # IA v3: navy bar (Q19), Home first (Q5)
           and all(v[0] for v in sizes.values()) and any(v[1] == "maskable" for v in sizes.values())
           and 'rel="apple-touch-icon"' in shell and 'apple-mobile-web-app-capable' in shell and "fonts.googleapis" not in shell
           and re.search(r'data-v="[0-9a-f]{12}"', shell), f"{man.get('theme_color')} {man.get('background_color')} {sizes}")
@@ -542,7 +544,7 @@ def phones_and_offline(browser, p, app, rich, check):
     page = phone()
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000)
     sheet_up = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
-    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+    page.click('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
     box = page.locator("#flyout").bounding_box()
     tall = page.evaluate("[...document.querySelectorAll('#flyout .lnk')].map(e => e.getBoundingClientRect().height)")
     page.click("#flyout .lnk >> text=Yarn prices"); page.wait_for_timeout(600)
@@ -582,15 +584,15 @@ def phones_and_offline(browser, p, app, rich, check):
         sheet_open = lambda: not page.evaluate("document.querySelector('#flyout').hidden")
         acct = "#avatar"            # the account: the avatar at the top right on a phone (the cold review of 2 Dec 2026)
         # a tap on the dimmed page above the sheet folds it and opens nothing beneath (a row lies there)
-        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
         fly = page.locator("#flyout").bounding_box()
         page.touchscreen.tap(vw - 24, max(4, fly["y"] / 2)); page.wait_for_timeout(700)
         through = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
         x = page.locator("#flyout .flyx").bounding_box()
         page.tap("#flyout .flyx"); page.wait_for_timeout(500)
         by_x = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
         page.go_back(); page.wait_for_timeout(600)
         by_back = [sheet_open(), page.url.split("#")[1], page.locator(".crows .crow").count() > 0]
         page.tap(acct); page.wait_for_timeout(400)
@@ -605,7 +607,7 @@ def phones_and_offline(browser, p, app, rich, check):
         # the dimmed strip a few px outside the sheet (above it): decided by where the finger is, so a touch Chromium
         # retargets onto the sheet still folds it, and nothing beneath opens, whatever lies there
         strip = []
-        for menu in (acct, '.rail .item[data-id="prices"]'):
+        for menu in (acct, '.rail .item[data-id="market"]'):
             page.tap(menu); page.wait_for_timeout(400)
             fly = page.locator("#flyout").bounding_box()
             spots = [("above", fly["x"] + fly["width"] / 2, fly["y"] - 4), ("above, at the edge", 4, fly["y"] - 4)]
@@ -629,11 +631,11 @@ def phones_and_offline(browser, p, app, rich, check):
         # the page; a page picked from the sheet takes its step (Back returns to the page before, no dead step)
         page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(800)
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(400)
-        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
         opened_b = sheet_open()
         page.go_back(); page.wait_for_timeout(600)
         back_sheet = [sheet_open(), page.url.split("#")[1]]
-        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
         page.tap("#flyout .lnk >> text=Yarn prices"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(600)
         picked_b = [sheet_open(), page.url.split("#")[1]]
         page.go_back(); page.wait_for_timeout(800)
@@ -702,7 +704,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})"); page.wait_for_selector(".pdialog .pchart svg")
         sizes = page.evaluate("[...document.querySelectorAll('.pdialog .pcount')].map(e => parseFloat(getComputedStyle(e).fontSize))")
         page.go_back(); page.wait_for_timeout(500)
-        page.tap('.rail .item[data-id="prices"]'); page.wait_for_timeout(400)
+        page.tap('.rail .item[data-id="market"]'); page.wait_for_timeout(400)
         cols = page.evaluate("(() => { const f = document.querySelector('#flyout'), l = [...f.querySelectorAll('.lnk')]; return [new Set(l.map(x => Math.round(x.getBoundingClientRect().left))).size, f.scrollWidth <= f.clientWidth + 1, l.every(x => { const q = x.getBoundingClientRect(); return q.bottom <= innerHeight && q.right <= innerWidth; })]; })()")
         fly = page.locator("#flyout").bounding_box()
         page.touchscreen.tap(vw - 3, max(3, fly["y"] / 2)); page.wait_for_timeout(500)
@@ -890,9 +892,12 @@ def package_d(browser, p, app, check):
     purch = links()
     purch_title = page.evaluate("(document.querySelector('#flyout .ttl') || {}).textContent || ''").strip()
     page.click('.rail .item[data-id="purchases"]'); page.wait_for_timeout(200)
-    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(300)
+    page.click('.rail .item[data-id="market"]'); page.wait_for_timeout(300)
     prices = links()
-    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(200)
+    page.click('.rail .item[data-id="market"]'); page.wait_for_timeout(200)
+    page.click('.rail .item[data-id="rates"]'); page.wait_for_timeout(300)
+    rates_ = links()
+    page.click('.rail .item[data-id="rates"]'); page.wait_for_timeout(200)
     page.click("#avatar"); page.wait_for_timeout(300)
     account = links()
     acc_order = [x for x in account if x in ("Purchase files", "Purchase lines", "Fab library", "Fab groups")]
@@ -903,18 +908,21 @@ def package_d(browser, p, app, check):
             "Show unused setup lists", "Hide unused setup lists"]
     page.evaluate("location.hash = '#lib/Payment terms'"); page.wait_for_timeout(900)
     old_lib = page.url.split("#")[1]
-    check("Package D: the rail has Purchases (part F1: Order: Purchase lines, Purchase files; Fabric: Fab library, Fab groups, Samples vs bulk; Supplier: the supplier list); Prices (Freight rates too) offers Yarn forecast, Budget and Exchange rates; "
-          "no setup lists kept in a browser (deleted), an old address of one opens the Dashboard; the account menu keeps the purchase history",
-          rail == ["home", "costs", "prices", "purchases"] and purch == ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list", "Plan purchases"]
-          and all(x in prices for x in ("Yarn forecast", "Budget", "Exchange rates", "Yarn prices", "Rate tables")) and not any(x in prices + account for x in GONE)
-          and old_lib == "dashboard" and acc_order == [x for x in purch if x in acc_order] and "Freight rates" in prices and purch_title == "Purchases" and not page.errors,
-          f"rail {rail} purchases {purch} prices {prices} old address {old_lib} account {account} {page.errors[:3]}")
+    check("IA v3 (B1-B4, B7): the side panel has Home, Right cost, Market prices, Rates and settings and Purchases; Market prices offers Yarn prices, Cotton prices "
+          "and Exchange rates, Rates and settings Mill rate card, Freight charges and Calculation settings, nothing else; Purchases as before (part F1: Order: Purchase "
+          "lines, Purchase files; Fabric: Fab library, Fab groups, Samples vs bulk; Supplier: the supplier list); no setup lists kept in a browser (deleted), an old "
+          "address of one opens the Dashboard; the account menu shows nothing the menus have",
+          rail == ["home", "costs", "market", "rates", "purchases"] and purch == ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list", "Plan purchases"]
+          and prices == ["Yarn prices", "Cotton prices", "Exchange rates"] and rates_ == ["Mill rate card", "Freight charges", "Calculation settings"]
+          and not any(x in prices + account for x in GONE) and old_lib == "dashboard" and not acc_order and not any(x in account for x in prices + rates_)
+          and purch_title == "Purchases" and not page.errors,
+          f"rail {rail} purchases {purch} market {prices} rates {rates_} old address {old_lib} account {account} {page.errors[:3]}")
     lit, crumbs = {}, {}
     for addr in ("dashboard", "freight", "rightcost", "yarn", "forecast", "budget", "fx", "groups", "group/" + app.rich_group, "purchase-files", "purchase-lines", "fab-library", "users"):
         page.evaluate(f"location.hash = {json.dumps('#' + addr)}"); page.wait_for_timeout(900)
         lit[addr] = page.evaluate("[...document.querySelectorAll('.rail .item.active')].map(b => b.dataset.id).join()")
         crumbs[addr] = page.evaluate("(document.querySelector('.main .crumb') || {}).textContent || ''").replace(" ", " ").strip()
-    want = {"dashboard": "home", "freight": "prices", "rightcost": "costs", "yarn": "prices", "forecast": "prices", "budget": "prices", "fx": "prices",
+    want = {"dashboard": "home", "freight": "rates", "rightcost": "costs", "yarn": "market", "forecast": "market", "budget": "market", "fx": "market",
             "groups": "purchases", "group/" + app.rich_group: "purchases", "purchase-files": "purchases", "purchase-lines": "purchases", "fab-library": "purchases", "users": ""}
     check("Package D: the rail lights the right item on every page (the purchase history lights Purchases; Users and roles none); "
           "the crumbs say where a page is (Dashboard: no \"Home › Dashboard\"; Purchase files: Purchases › Purchase files)",
@@ -996,11 +1004,11 @@ def package_d(browser, p, app, check):
     for n_ in in_force:
         app.api("/api/cost-checks/undo", {"name": n_})
     back = app.api("/api/meta")
-    check("Package D: Create cost checks (from Calculation settings; Prices lit, not a tab of its own) suggest each weave pair with what the two cost; a pair "
+    check("Package D: Create cost checks (from Calculation settings; Rates and settings lit, not a tab of its own) suggest each weave pair with what the two cost; a pair "
           "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
           "when, and undone (the defaults back)",
           pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
-          and lit_cc == "prices" and crumb_cc == "› Rates and settings › Calculation settings › Create cost checks" and "Create cost checks" not in tabs_cc and on_cc == "Calculation settings"
+          and lit_cc == "rates" and crumb_cc == "› Rates and settings › Calculation settings › Create cost checks" and "Create cost checks" not in tabs_cc and on_cc in ("", "Calculation settings")
           and len(in_force) == 2 and len(rec["log"]) >= 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
@@ -1127,7 +1135,7 @@ def package_d(browser, p, app, check):
     ph.on("console", lambda m: ph.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
     PHONE_TEXT = TEXT.replace("document.querySelector('.main').innerText", "document.body.innerText").replace(".main [title], #flyout [title]", "[title]")
     for addr, opener in (("dashboard", None), ("rightcost", ".rctool .sfbtn"), ("purchase-lines", None), ("rightcost", "#avatar"),
-                         ("yarn", '.rail .item[data-id="prices"]'), ("groups", None)):
+                         ("yarn", '.rail .item[data-id="market"]'), ("groups", None)):
         ph.goto(f"{app.base}/#{addr}"); ph.wait_for_timeout(2500)
         if opener and ph.locator(opener).count():
             ph.tap(opener); ph.wait_for_timeout(800)
@@ -1140,8 +1148,8 @@ def package_d(browser, p, app, check):
                 at = hit.start() if hit else line.index("ZLOI")
                 found.setdefault("phone " + addr + (" " + opener if opener else ""), []).append(line.strip()[max(0, at - 40):at + 60])
     ph.goto(f"{app.base}/#cost-checks"); ph.wait_for_timeout(2500)
-    pick_cc = ph.evaluate("(() => { const s = document.querySelector('.tabpick'); return s ? s.options[s.selectedIndex].textContent : ''; })()")
-    check("Package D: on a phone the page switcher of Create cost checks names it (listed under Calculation settings), not another page", pick_cc == "Create cost checks", repr(pick_cc))
+    pick_cc = ph.evaluate("[(document.querySelector('.main .title') || {}).textContent, [...document.querySelectorAll('#rail .item.active')].map(b => b.dataset.id).join()]")
+    check("IA v3: on a phone Create cost checks opens under Calculation settings (its heading), Rates lit on the bar", pick_cc == ["Calculation settings", "rates"], repr(pick_cc))
     check("Package D: no jargon on any page (its tables, folds and hover titles included; and package E's phone sheets and bar): no initials, no \"V1\" or pilot words for a rate's basis, no file "
           "paths or settings' names outside an admin's code box, no ISO dates, no raw file links, the slabs not overlapping, and \"ZLOI\" only beside "
           "\"letters of intent\"", not found and not page.errors and not ph.errors, str({k: v[:4] for k, v in found.items()})[:900])
@@ -1754,8 +1762,8 @@ def block_labels(data, check):
                         for k, v in fill.items():
                             hsh = hsh.replace(k, v)
                         go(page, hsh)
-                        tab = next((t for t in ("Suppliers", "Negotiation desk", "Mills", "What-if") if f"{t} tab" in addr), None)
-                        if tab:             # a tab on the list's own address (Suppliers; part F2's Negotiation desk, Mills and What-if)
+                        tab = next((t for t in ("Suppliers", "Compare", "Negotiation desk", "What-if") if f"{t} tab" in addr), None)
+                        if tab:             # a tab on the list's own address (Suppliers; IA v3's Compare, the Negotiation desk and What-if)
                             page.click(f".main .tabs .tab:has-text('{tab}')")
                             page.wait_for_function(f"() => (document.getElementById('rp-block-page') || {{}}).dataset?.block === {json.dumps(block)}", timeout=15000)
                         page.wait_for_selector("#rp-block-page", state="attached")
