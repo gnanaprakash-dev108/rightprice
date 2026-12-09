@@ -1,0 +1,452 @@
+"""Bulk upload's quote file, costed line by line in the background (IA v3 part H3, H7-H9, H12; GP's answers 42, 43, 45, 49;
+BE-Uploads). Check the file starts a job: the file is held on the server (upload_log.file) and nothing of it is kept anywhere
+else until Import.
+
+The job reads the file as today's check does (rules/calculator.py read_book, the mill's rate card on a mill sheet), then goes
+through it one line at a time with today's check (calculator._check_rows on that line, the repeats of the sheet told by the
+same key) and today's costing (rules/brain.py quote_costings, as the check's preview: no second costing path), writing each
+line's result as it goes: Costed, Not costed: why, Left out: why, Already kept. It runs like the purchase-file and Fab
+library jobs (queued, working, a sign of life every BEAT seconds), and after a restart it goes on from the first line not
+done. When every line is done: Ready to import (held 30 days, then Expired), or Completed ⚠ when nothing can be imported.
+
+Import is today's upload of the same held file (calculator.accept, its SHA-256 checked), with answer 49's mill rule; the
+batch is then Completed and says "Imported: N added". Discard lets the file go. Import and Discard: the uploader or an admin.
+
+A file in a layout RightPrice does not know is read when it is dropped (read_on_drop): the column form is answered then, and
+the job starts once the columns are chosen (answer 42)."""
+import datetime as dt
+import hashlib
+import json
+import os
+import socket
+import threading
+import time
+
+import data_uploads as du
+import store
+from rules import common, uploads
+
+LIMIT = 10 * 1024 * 1024            # a quote sheet is a small file (as Right cost's upload today)
+HOLD_DAYS = 30                      # answer 43: a batch waiting for Import is held this long, then Expired
+BEAT, STALE = 15, 90                # seconds between a job's signs of life; without one this long, a restart stopped it
+GIVE_WAY = 0.01                     # seconds the job leaves the store free after each line
+RUNNER = f"{socket.gethostname()}:{os.getpid()}"
+FORM = ("freight_included", "gst_included", "gst_pct", "per_kg", "mill", "plant", "mapping", "remap", "template")
+TOO_BIG = "A quote sheet is a small file: this one is over 10 MB. Nothing was kept."
+_jobs = {"thread": None}
+_jobs_lock = threading.Lock()
+_running = set()
+
+
+def form_payload(form):
+    """The pop-up's ticks, mill, plant and columns as the job keeps them. Freight included and GST included start unticked
+    on Bulk upload (H1, H2): a form without them reads as unticked (TERMS_DEFAULT, for every other way in, is unchanged)."""
+    p = {k: form.get(k) for k in FORM if form.get(k) not in (None, "")}
+    p.setdefault("freight_included", "0")
+    p.setdefault("gst_included", "0")
+    return {k: (v if isinstance(v, (str, int, float, bool, dict)) else str(v)) for k, v in p.items()}
+
+
+# ------------------------------------------------------------------ when the file is dropped (H1, answer 42)
+def read_on_drop(filename, data, form=None, who=""):
+    """The file read when it is dropped, before anything is costed or kept: its layout and lines, whether its rows name a
+    mill (Mill and Plant show only when they do not, or when Freight included is ticked), and, for a layout RightPrice does
+    not know, today's column form (headings, fields, the guess, the template remembered)."""
+    from rules import calculator
+    if len(data) > LIMIT:
+        raise common.Refused(413, TOO_BIG)
+    payload = form_payload(form or {})
+    calculator.terms_of(payload)
+    m = common.get_masters()
+    try:
+        kind, rows, sheet, mapping = calculator.read_book(filename, data, m, payload, who)
+    except calculator.NeedsMapping as e:
+        return dict(e.answer(filename, payload), needs_columns=True, names_mill=None, show_mill=True)
+    if not rows:
+        raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    named = [r for r in rows if not calculator._blank(r["sel"].get("Supplier"))]
+    mills_named = sorted({str(r["sel"]["Supplier"]).strip() for r in named})
+    return {"needs_columns": False, "filename": filename, "kind": kind, "sheet": sheet, "lines": len(rows),
+            "names_mill": bool(named), "rows_naming_a_mill": len(named), "rows_without_mill": len(rows) - len(named),
+            "mills": mills_named[:20], "show_mill": not named, "mapping": mapping, "sha256": hashlib.sha256(data).hexdigest(),
+            "template_used": calculator._used_template.v}
+
+
+# ------------------------------------------------------------------ Check the file: the batch, queued (H3)
+def start(filename, data, form=None, who=""):
+    """Check the file: a batch held on the server and costed in the background. Answers at once with the batch."""
+    from rules import calculator
+    payload = form_payload(form or {})
+    filename = calculator.clean_name(filename) or "quotes.xlsx"
+    if len(data) > LIMIT:
+        uploads.refused(uploads.QUOTES, filename, who, common.Refused(413, TOO_BIG))
+        raise common.Refused(413, TOO_BIG)
+    if not data:
+        uploads.refused(uploads.QUOTES, filename, who, common.Refused(400, "The file is empty."))
+        raise common.Refused(400, "The file is empty. Nothing was kept.")
+    calculator.terms_of(payload)                # a GST rate that is not one is refused before anything is held
+    by, owner = uploads.uploader(who)
+    payload["_who"] = owner or by               # whose column template read_book may use (the uploader's own)
+    expire()
+    with store.get().tx(write=du.WRITE) as c:
+        i = du.add(c, {"object": uploads.QUOTES, "filename": filename[:300], "status": "queued", "uploaded_by": by, "owner_email": owner,
+                       "uploaded_at": uploads.now(), "file": data, "sha256": hashlib.sha256(data).hexdigest(), "payload": payload,
+                       "step": "Waiting to be costed"})
+    _kick()
+    return dict(_shown(i), message="Each line is costed in the background: see Uploads.")
+
+
+def _shown(i):
+    with store.get().tx() as c:
+        r = du.one(c, i)
+    return uploads.shown(r)
+
+
+# ------------------------------------------------------------------ the job
+def _kick():
+    with _jobs_lock:
+        t = _jobs["thread"]
+        if t is None or not t.is_alive():
+            t = threading.Thread(target=store.in_own("uploads", _worker), daemon=True, name="rightprice-quote-job")
+            _jobs["thread"] = t
+            t.start()
+
+
+def _queued():
+    try:
+        with store.get().tx() as c:
+            return [i for i, status, _, _ in du.waiting(c) if status == "queued"]
+    except store.StoreUnavailable:
+        return []
+
+
+def _worker():
+    while True:
+        waiting = _queued()
+        if not waiting:
+            with _jobs_lock:
+                if not _queued():
+                    _jobs["thread"] = None
+                    return
+            continue
+        run(waiting[0])
+
+
+def _set(i, write=du.WRITE, **fields):
+    with store.get().tx(write=write) as c:
+        du.set(c, i, **fields)
+
+
+class _Beat(threading.Thread):
+    """A running job's sign of life every BEAT seconds, on a connection of its own, with no lock (as the Fab library's)."""
+
+    def __init__(self, i):
+        super().__init__(daemon=True, name=f"rightprice-quote-job-{i}-alive")
+        self.i, self.stop = i, threading.Event()
+
+    def run(self):
+        with store.own_connection("uploads-alive"):
+            while not self.stop.wait(BEAT):
+                try:
+                    _set(self.i, write=du.ALIVE, alive_at=uploads.now())
+                except Exception:
+                    pass
+
+
+BUSY_TRIES = 3
+_busy_tries = {}
+
+
+def run(i):
+    """Cost one queued batch (claimed first, so two processes never cost the same one)."""
+    st = store.get()
+    _running.add(i)
+    try:
+        with st.tx(write=du.WRITE) as c:
+            claimed = du.claim(c, i, uploads.now(), RUNNER)
+    except Exception:
+        _running.discard(i)
+        raise
+    if claimed != 1:
+        _running.discard(i)
+        return
+    beat = _Beat(i)
+    beat.start()
+    try:
+        _cost(i)
+        _busy_tries.pop(i, None)
+    except store.Busy as e:
+        tries = _busy_tries[i] = _busy_tries.get(i, 0) + 1
+        try:
+            if tries > BUSY_TRIES:
+                _busy_tries.pop(i, None)
+                _fail(i, f"The database stayed busy with other work; check the file again. ({e})")
+            else:
+                time.sleep(2)
+                with st.tx(write=du.WRITE) as c:
+                    du.requeue(c, i, "The database was busy with other work: it goes on from the next line")
+        except store.StoreUnavailable:
+            pass
+    except store.StoreUnavailable:
+        pass                                    # the database away: the batch stays working, and resume() takes it up again
+    except Exception as e:
+        text = e.detail if isinstance(e, common.Refused) else f"The file could not be costed ({type(e).__name__}: {e})"
+        if not isinstance(e, common.Refused):
+            uploads._note(e, uploads.batch_id(i))
+        try:
+            _fail(i, st.scrub(text) if hasattr(st, "scrub") else text)
+        except store.StoreUnavailable:
+            pass
+    finally:
+        beat.stop.set()
+        _running.discard(i)
+
+
+def _fail(i, why):
+    """Validation Failed: the file itself could not be taken (answer 45); nothing was kept, the file let go."""
+    at = uploads.now()
+    with store.get().tx(write=du.WRITE) as c:
+        du.set(c, i, status="failed", error=str(why)[:2000], step="", completed_at=at, alive_at=at, file=None)
+
+
+def _key(text):
+    return hashlib.sha256(str(text).encode("utf8")).hexdigest()
+
+
+def _code_of(r):
+    return str(r["sel"].get("Fabric code") or (r.get("mill") or {}).get("Fab Code") or "").strip()
+
+
+def _read(r, data, m):
+    """The held file read as today's check reads it: (kind, rows, sheet, mapping, terms), with answer 49's mill rule and a
+    mill sheet's rate card check on its rows. A file it cannot read: Refused (Validation Failed)."""
+    from rules import calculator
+    p = dict(r["payload"] or {})
+    t = calculator.terms_of(p)
+    try:
+        kind, rows, sheet, mapping = calculator.read_book(r["filename"], data, m, p, p.get("_who") or "")
+    except calculator.NeedsMapping as e:
+        raise common.Refused(400, "This sheet is not in the RightPrice template or a mill price sheet's layout, and its columns were not "
+                                  "chosen. Drop it on Bulk upload again and say which column is which. Its headings: " + ", ".join(e.headings[:40]))
+    if not rows:
+        raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    t = calculator.basis_of_kind(t, kind, mapping)
+    mill = str(p.get("mill") or "").strip()
+    calculator.mill_rule(rows, mill)
+    card = calculator.rate_card_check(rows, m, mill) if kind == "mill sheet" else None
+    return kind, rows, sheet, mapping, t, card
+
+
+def _line_result(r, m):
+    """One line's status, why and should-cost: today's check on that line, then today's costing (the check's preview)."""
+    from rules import brain
+    st = r["status"]
+    if st == "left out":
+        return "left_out", "; ".join(r["messages"]), None
+    if st == "already":
+        return "already", "", None
+    if r["problems"]:
+        return "not_costed", "; ".join(r["problems"]), None
+    try:
+        got = brain.quote_costings({r["n"]: (r["code"], r["sel"])}, m).get(r["n"]) or {}
+    except Exception as e:
+        return "not_costed", f"could not be costed ({type(e).__name__})", None
+    sh = got.get("shown") or {}
+    if got.get("error") or got.get("shown") is None:
+        return "not_costed", str(got.get("error") or "not costed"), None
+    if got.get("route_note"):
+        from rules import calculator
+        return "not_costed", f"{calculator.NOT_RELIABLE.lower()}: {got['route_note']}", None
+    if sh.get("should") is None:
+        return "not_costed", "no should-cost", None
+    return "costed", "", round(float(sh["should"]), 2)
+
+
+def _cost(i):
+    from rules import calculator
+    st = store.get()
+    with st.tx() as c:
+        r = du.one(c, i)
+        data = du.file(c, i)
+        have = du.lines(c, i)
+    if r is None or data is None:
+        raise common.Refused(400, "The file is no longer held: check it again.")
+    m = common.get_masters()
+    kind, rows, sheet, mapping, t, card = _read(r, data, m)
+    p = dict(r["payload"] or {})
+    mill = str(p.get("mill") or "").strip()
+    if not have:                                # the first time: every line, waiting, and what the file holds
+        p["mapping"] = mapping if mapping is None else json.dumps(mapping)      # Import reads it the same way
+        reading = f"{kind}: {len(rows):,} fabric {'row' if len(rows) == 1 else 'rows'} read from the sheet {sheet}"
+        summ = {"reading": reading, "kind": kind, "sheet": sheet, "terms_words": calculator.terms_words(t),
+                "rate_card": (card or {}).get("words") or None}
+        with st.tx(write=du.WRITE) as c:
+            du.add_lines(c, i, [{"n": k, "line": x["n"], "fabric": _code_of(x), "status": "waiting"} for k, x in enumerate(rows, start=1)])
+            du.set(c, i, lines_total=len(rows), lines_done=0, summary=summ, payload=p, alive_at=uploads.now())
+        with st.tx() as c:
+            have = du.lines(c, i)
+    if len(have) != len(rows):
+        raise common.Refused(400, f"The file read differently this time ({len(rows):,} lines, {len(have):,} before): check it again.")
+    known = calculator._known()
+    seen = {x["seen_key"]: x["line"] for x in have if x["seen_key"]}
+    done = sum(1 for x in have if x["status"] != "waiting")
+    for k, (row, held) in enumerate(zip(rows, have), start=1):
+        if held["status"] != "waiting":
+            continue
+        calculator._check_rows([row], m, known, mill)          # today's check, on this one line
+        key = _key(row["_key"])
+        if row["status"] != "left out" and key in seen:          # a repeat of an earlier line of this sheet (as the check says)
+            row["status"], row["messages"] = "left out", [f"the same as row {seen[key]} of this sheet"]
+        seen.setdefault(key, row["n"])
+        row["code"] = row.get("code") or _code_of(row)
+        status, why, should = _line_result(row, m)
+        done += 1
+        with st.tx(write=du.WRITE) as c:
+            du.set_line(c, i, k, status=status, why=why[:2000], should=should, seen_key=key, fabric=row["code"])
+            du.set(c, i, lines_done=done, step=f"Costing line {k:,} of {len(rows):,}")
+        time.sleep(GIVE_WAY)
+    _finish(i)
+
+
+def _finish(i):
+    """Every line done: Ready to import (held HOLD_DAYS), or Completed when nothing can be imported."""
+    at = uploads.now()
+    with store.get().tx(write=du.WRITE) as c:
+        n = du.line_counts(c, i)
+        r = du.one(c, i)
+        importable = n.get("costed", 0) + n.get("not_costed", 0)
+        summ = dict(r["summary"] or {}, importable=importable, counts=n)
+        fields = dict(failed=n.get("not_costed", 0) + n.get("left_out", 0), passed=n.get("costed", 0) + n.get("already", 0),
+                      lines_done=sum(n.values()), completed_at=at, alive_at=at, step="", summary=summ)
+        if importable:
+            held = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=HOLD_DAYS)).isoformat(timespec="seconds")
+            du.set(c, i, status="ready", held_until=held, **fields)
+        else:
+            du.set(c, i, status="completed", file=None, **fields)
+
+
+# ------------------------------------------------------------------ Import, Discard, Expired (answer 43)
+def _mine(i, headers):
+    me, all_ = uploads.viewer(headers)
+    with store.get().tx() as c:
+        r = du.one(c, i)
+    if r is None or not uploads.mine(r, me, all_):
+        raise common.Refused(404, f"No upload {uploads.batch_id(i)} that you may see.")
+    return r
+
+
+def import_batch(batch, headers=None, who=""):
+    """Import: today's upload of the same held file (calculator.accept, its SHA-256 checked); the batch is then Completed and
+    says "Imported: N added". By the uploader or an admin, while it is ready (not expired)."""
+    from rules import calculator
+    i = uploads.id_of(batch)
+    expire()
+    r = _mine(i, headers)
+    if r["status"] != "ready":
+        raise common.Refused(409, f"{uploads.batch_id(i)} is {uploads.STATUS_WORDS[r['status']]}: only a batch ready to import can be imported.")
+    imp = (r["summary"] or {}).get("importable") or 0
+    if not imp:
+        raise common.Refused(409, f"{uploads.batch_id(i)} has nothing to import.")
+    with store.get().tx(write=du.WRITE) as c:
+        took = c.run("UPDATE upload_log SET step = 'Importing' WHERE id = %s AND status = 'ready' AND step <> 'Importing'", (i,)).rowcount
+        data = du.file(c, i)
+    if took != 1:
+        raise common.Refused(409, f"{uploads.batch_id(i)} is being imported already.")
+    try:
+        if data is None:
+            raise common.Refused(409, f"{uploads.batch_id(i)}'s file is no longer held: drop it on Bulk upload again.")
+        p = {k: v for k, v in (r["payload"] or {}).items() if k != "_who"}
+        p.update(sha256=r["sha256"], bulk=True)
+        by, _ = uploads.uploader(who)
+        with uploads.quiet():
+            out = calculator.accept(r["filename"], data, p, by or who)
+    except BaseException:
+        _set(i, step="")
+        raise
+    at = uploads.now()
+    with store.get().tx(write=du.WRITE) as c:
+        cur = du.one(c, i)
+        summ = dict(cur["summary"] or {}, imported_added=out.get("added", 0), imported_already=out.get("already", 0),
+                    imported_left_out=len(out.get("left_out") or []), upload_id=out.get("upload_id"))
+        du.set(c, i, status="completed", step="", imported_at=at, imported_by=by or who, summary=summ, file=None)
+    return dict(_shown(i), imported=out.get("added", 0), words=f"Imported: {out.get('added', 0):,} added", result=out)
+
+
+def discard(batch, headers=None, who=""):
+    """Discard a batch waiting for Import: its file let go, nothing kept."""
+    i = uploads.id_of(batch)
+    r = _mine(i, headers)
+    if r["status"] != "ready":
+        raise common.Refused(409, f"{uploads.batch_id(i)} is {uploads.STATUS_WORDS[r['status']]}: only a batch ready to import can be discarded.")
+    by, _ = uploads.uploader(who)
+    with store.get().tx(write=du.WRITE) as c:
+        took = c.run("UPDATE upload_log SET status = 'discarded', step = '', file = NULL, summary = %s WHERE id = %s AND status = 'ready' "
+                     "AND step <> 'Importing'", (json.dumps(dict(r["summary"] or {}, discarded_by=by or who, discarded_at=uploads.now())), i)).rowcount
+    if took != 1:
+        raise common.Refused(409, f"{uploads.batch_id(i)} is being imported: it cannot be discarded now.")
+    return _shown(i)
+
+
+def expire():
+    """The batches past their hold: Expired, their files let go (answer 43). Never raises."""
+    try:
+        with store.get().tx(write=du.WRITE) as c:
+            for i in du.ready_past(c, uploads.now()):
+                c.run("UPDATE upload_log SET status = 'expired', file = NULL, step = '' WHERE id = %s AND status = 'ready' "
+                      "AND step <> 'Importing'", (i,))
+    except Exception:
+        pass
+
+
+# ------------------------------------------------------------------ after a restart
+def _pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, OSError):
+        return True
+    return True
+
+
+def resume():
+    """Batches left half-costed by a restart go on from the first line not done; batches waiting are picked up."""
+    try:
+        with store.get().tx() as c:
+            waiting = du.waiting(c)
+    except store.StoreUnavailable:
+        return
+    host, at = socket.gethostname(), dt.datetime.now(dt.timezone.utc)
+    again = []
+    for i, status, alive, runner in waiting:
+        if status != "working" or i in _running:
+            continue
+        h, _, pid = (runner or "").rpartition(":")
+        gone_here = h == host and pid.isdigit() and int(pid) != os.getpid() and not _pid_alive(int(pid))
+        seen = uploads._instant(alive)
+        quiet = seen is None or (at - seen).total_seconds() > STALE
+        if gone_here or quiet or (h == host and pid == str(os.getpid())):
+            again.append(i)
+    if again:
+        with store.get().tx(write=du.WRITE) as c:
+            for i in again:
+                du.requeue(c, i, "The server restarted while it was being costed: it goes on from the next line")
+    if again or any(status == "queued" for _, status, _, _ in waiting):
+        _kick()
+
+
+def _quietly(fn):
+    def run():
+        try:
+            fn()
+        except Exception:
+            pass
+    return run
+
+
+def resume_at_start():
+    _quietly(expire)()
+    _quietly(resume)()
+    later = threading.Timer(STALE + 10, _quietly(resume))
+    later.daemon = True
+    later.start()

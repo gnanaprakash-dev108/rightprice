@@ -63,6 +63,7 @@ from collections import namedtuple
 import pandas as pd
 
 from rules import common, fab_groups, mills, rightcost
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import data_purchases as dp
 import grouping
 import masters
@@ -1214,6 +1215,7 @@ def too_big(size, name):
             "Split it in SAP by 6 months or by year, and upload each part.")
 
 
+@upload_log.logs("Purchase file", linked=lambda out: ("purchase", out["id"]))      # read by its own job: the row follows it
 def upload(filename, data, who=""):
     """A purchase-order file uploaded: kept as it came, and read in the background. Answers at once with its number.
     (Until 1 Dec 2026 the purchase file that came with the code went in first; part F1 retired it: the history holds

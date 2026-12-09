@@ -12,6 +12,7 @@ import os
 import re
 import pandas as pd
 from rules import common, rates
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import data_dated
 import masters
 import paths
@@ -444,6 +445,7 @@ def intake_plan(payload):
     return plan, need, groups, skipped
 
 
+@upload_log.logs("Yarn prices", counts=upload_log.dated_counts, name=upload_log.yarn_name, skip=upload_log.dated_preview)
 def intake_add(payload: dict, who: str = ""):
     """Rows reviewed on Bring in prices, each given a yarn of the yarn master and saying whether its price includes GST,
     added as dated rates: by RULE, one rate per yarn and month (a range as its midpoint, several prices as their average,

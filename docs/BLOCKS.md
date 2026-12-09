@@ -89,10 +89,11 @@ each block's Check tags line.
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
-  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform), [BE-Connect](#be-connect)
+  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform), [BE-Connect](#be-connect),
+  [BE-Uploads](#be-uploads)
 - Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Calculator](#db-calculator), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
   [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings), [DB-Platform](#db-platform),
-  [DB-Connect](#db-connect)
+  [DB-Connect](#db-connect), [DB-Uploads](#db-uploads)
 - Outside the app: [TOOLS](#tools), [CHECKS](#checks), [DEPLOY](#deploy), [DOCS](#docs), [DATA](#data)
 - [Pages and their blocks](#pages-and-their-blocks), [Tables and their blocks](#tables-and-their-blocks),
   [Changes from the proposal](#changes-from-the-proposal), [Files not placed](#files-not-placed)
@@ -1416,6 +1417,39 @@ switch), BE-Platform (the change record, the rate limit).
 
 **Check tags:** check_server: connector; check_browser: connector
 
+### BE-Uploads
+
+**Purpose:** the Uploads page's log and Bulk upload's background check (IA v3 part H, 9 Dec 2026). Every file brought in,
+from every place that takes one, on the screens and through the Claude connector, gets one row (a batch, U-0001 on):
+Right cost quotes, Fabric list, Cost template, Purchase file, Fab library, Mill cost sheet, Yarn prices (Bring in prices'
+Add, dated rates too), Blend yarn template, Freight charges, Exchange rates. Each upload point's rules function is marked
+`@upload_log.logs(...)` (its row Completed with its counts, or Validation Failed with why); a purchase file's and a Fab
+library list's row follows their own job. A quote file from Bulk upload is held on the server and costed line by line in
+the background with today's check and costing (`rules/calculator.py` `_check_rows`, `rules/brain.py` `quote_costings`),
+going on after a restart; Import is today's upload of the same file (SHA-256 checked), Discard lets it go, 30 days unused
+and it is Expired. Each person sees their own uploads, an admin everyone's. Nothing here changes a figure or a rate.
+
+**Files:**
+- `rules/uploads.py` (the log: the row each upload makes, who sees what, the list, one batch line by line, India time)
+- `rules/quote_job.py` (Bulk upload's quote file: read on drop, the background job, Import, Discard, Expired)
+- `rules/uploads_routes.py` (the addresses, put on the app with one line in `server.py`; the AI assistant's read-only tools, one line in `mcp_server.py`)
+
+**Requests:** serves `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}` (anyone let in: each sees
+their own rows, an admin all), `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `POST /api/uploads/{batch}/import`,
+`POST /api/uploads/{batch}/discard` (do:upload). The upload points it logs keep their own addresses and blocks.
+
+**Tables:** DB-Uploads'; through Import, DB-Calculator's and DB-RightCost's (calculator.accept, as Right cost's upload); reads
+DB-Purchases' upload and DB-Library's fab_library_upload (their jobs' status and counts).
+
+**Depends on:** BE-Calculator (read_book, `_check_rows`, `mill_rule`, accept), BE-Purchases (`brain.quote_costings`; the
+purchase file's job), BE-FabLibrary (its job), BE-Access (who is asking, the assistant's caller), BE-Server (`table_tool`'s
+search, sort and paging), DB-Uploads, DB-Store.
+
+**Checks:** check_server uploads part (`checks/uploads_checks.py`, "IA v3 part H, Uploads:"), and its assistant part
+(uploads_log, upload_batch).
+
+**Check tags:** check_server: uploads, assistant
+
 ---
 
 ## Database
@@ -1477,6 +1511,7 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `db/023_quote_terms.sql`
 - `db/024_calc_clear_backup.sql`
 - `db/025_card_pick90.sql`
+- `db/101_quote_lane.sql` (IA v3 part H, GP's answer 49: an upload from Bulk upload with Freight included ticked takes its lane from its Mill and Plant)
 - `data_calculator.py` (their SQL)
 - `data_yarn_claim.py` (the reference indexes, their readings and the mills' break-ups: their SQL)
 - `db/060_quote_history.sql` (part F2.5: every quote kept, with the figures it was made on)
@@ -1629,6 +1664,24 @@ in: a database begun from files has no connection.
 
 **Check tags:** check_server: connector; a change here runs every check
 
+### DB-Uploads
+
+**Purpose:** the Uploads page's tables (IA v3 part H, 9 Dec 2026): one row per file brought in (a batch: its object, file
+name, status, who and whose, when, Records Processed and Summary, why it failed, the job's own upload it follows), a quote
+file held until Import (30 days at most), and each batch's lines (Line, Fabric, Should-cost, Status, why).
+
+**Files:**
+- `db/100_uploads.sql`
+- `data_uploads.py` (their SQL)
+
+**Tables:** upload_log, upload_log_line.
+
+**Depends on:** DB-Store (reads DB-Purchases' upload and DB-Library's fab_library_upload for their jobs' status).
+
+**Checks:** check_server uploads part.
+
+**Check tags:** check_server: uploads; a change here runs every check
+
 ---
 
 ## Outside the app
@@ -1692,6 +1745,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
+- `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
@@ -1839,6 +1893,8 @@ FE-Prices-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
 | `db/060_quote_history.sql` | quote_history (DB-Calculator) |
 | `db/080_claude_connections.sql` | claude_request, claude_grant, claude_code, claude_token (DB-Connect) |
+| `db/100_uploads.sql` | upload_log, upload_log_line (DB-Uploads) |
+| `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
 
 ## Changes from the proposal
