@@ -31,13 +31,17 @@ def _figures(c, ready_costs, until=lambda d: True):
     """What a card may move, read from the pages: each Right cost row's should-cost and verdict, Home's money row, the
     Supplier list's totals and the Calculator's page."""
     d = _ready(c, ready_costs, until)
-    rows = {r["key"]: (r.get("should"), r.get("band"), r.get("excess")) for r in d["rows"]}
+    rows = {_key(r): (r.get("should"), r.get("band"), r.get("excess")) for r in d["rows"]}
     home = _home(c)
     tiles = {k: {x: v for x, v in t.items() if x not in ("how", "line")} for k, t in home["tiles"].items()}
     sup = c.get("/api/suppliers").json()
     calc = c.get("/api/calculator").json()
     return {"rows": rows, "home": tiles, "suppliers": json.dumps(sup, sort_keys=True, default=str),
             "calculator": json.dumps(calc, sort_keys=True, default=str)}, d
+
+
+def _key(r):
+    return f"{r['source']}|{r.get('id') or r['code']}"
 
 
 def _same(a, b):
@@ -148,6 +152,9 @@ def run(c, check, server, ready_costs):
           and abs(bl[1]["Should-cost Rs/m"] - std_total) < 0.006 and bl[1]["Rates"] == "Standard rates", str(bl)[:300])
     import mcp_server
     tool = mcp_server.cost_fabric(dict({k_: v_ for k_, v_ in ex.items() if k_ in mcp_server._fields()}, Supplier="Mill A"))
+    if hasattr(tool, "__await__"):          # the tools are coroutines on the app; run here, outside its loop
+        import asyncio
+        tool = asyncio.run(tool)
     check(f"{k} Claude's cost_fabric costs on the Supplier's card and says which", tool.get("rates_card") == "Mill A's card"
           and abs(tool["should_cost_per_m"] - round(expect["total_per_m"], 2)) < 0.006, str(tool)[:200])
 
@@ -166,7 +173,7 @@ def run(c, check, server, ready_costs):
 
     # ---------------------------------------------------------------- answer 28: a mill cost sheet of a mill with a card
     tpl = c.get("/api/costsheet/template")
-    cs = pd.read_excel(io.BytesIO(tpl.content), sheet_name="Cost sheet")
+    cs = pd.read_excel(io.BytesIO(tpl.content), sheet_name="Cost sheet").astype(object)
     cs.loc[0, "Mill"] = "Mill A"
     cs.loc[0, "Fabric code"] = "MC-CS-1"
     cs.loc[0, "Overhead %"] = 9.5
@@ -207,6 +214,8 @@ def run(c, check, server, ready_costs):
     pk = mills.mill_key(pm)
     from_mill = {r["Material"] for r in po if mills.mill_key(r["Name of Supplier"]) == pk}
     others = {r["Material"] for r in po if mills.mill_key(r["Name of Supplier"]) != pk}
+    # the Calculator's page lists the uploads the checks above made (the day's rows typed one at a time): read again here
+    before["calculator"] = _figures(c, ready_costs)[0]["calculator"]
     added = c.post("/api/mill-cards", json={"mill": pm})
     label = added.json().get("label")
     copied, _ = _figures(c, ready_costs, until=lambda d_: any(r.get("rates_card") == label for r in d_["rows"]))
@@ -218,10 +227,10 @@ def run(c, check, server, ready_costs):
     sv = c.post(f"/api/mill-cards/{pk}/chip/finishing", json={"tables": {"Settings": {"rows": [{"Setting": mill_cards.SHRINK, "Value": round(val + 0.03, 4)}]}},
                                                               "source": "the mill's finishing figures (made up)"})
     d1 = ready_costs(c, until=lambda d_: any(r.get("rates_card") == label and r.get("should") is not None
-                                             and r["should"] != before["rows"].get(r["key"], (None,))[0] for r in d_["rows"]))
-    d0 = {r["key"]: r for r in d1["rows"]}
+                                             and r["should"] != before["rows"].get(_key(r), (None,))[0] for r in d_["rows"]))
+    d0 = {_key(r): r for r in d1["rows"]}
     po_rows = {r["code"]: r for r in d1["rows"] if r.get("source") == "Purchase orders" and r.get("should") is not None}
-    was = {r["code"]: before["rows"][r["key"]][0] for r in d0.values() if r.get("source") == "Purchase orders" and r["key"] in before["rows"]}
+    was = {r["code"]: before["rows"][_key(r)][0] for r in d0.values() if r.get("source") == "Purchase orders" and _key(r) in before["rows"]}
     moved = {code for code, r in po_rows.items() if was.get(code) is not None and abs(r["should"] - was[code]) > 0.005}
     only = {code for code in po_rows if code in from_mill and code not in others}
     mixed = {code for code in po_rows if code in from_mill and code in others}
