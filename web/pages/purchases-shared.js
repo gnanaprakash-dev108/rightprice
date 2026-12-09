@@ -167,7 +167,8 @@ function returnedSection(x, whose) {
         const w = wide(t, words, 7) + 4, [up, down] = tall(t);
         const at = (cx, cy) => { const x = Math.max(m.l + w / 2 + 2, Math.min(W - m.r - w / 2 - 2, cx)); return { x, y: cy, x0: x - w / 2, x1: x + w / 2, y0: cy - up - 1, y1: cy + down + 1 }; };
         const tries = [at(q.cx, q.cy - 9), at(q.cx, q.cy + 19), at(q.cx - w / 2 - 9, q.cy + 4), at(q.cx + w / 2 + 9, q.cy + 4), at(q.cx, q.cy - 23), at(q.cx, q.cy + 33),
-          at(q.cx - w / 2 - 9, q.cy - 12), at(q.cx - w / 2 - 9, q.cy + 20)].filter(b => b.y0 >= m.t - 4 && b.y1 <= H - m.b);
+          at(q.cx - w / 2 - 9, q.cy - 12), at(q.cx - w / 2 - 9, q.cy + 20), at(q.cx + w / 2 + 9, q.cy - 12), at(q.cx + w / 2 + 9, q.cy + 20),
+          at(q.cx, q.cy + 47), at(q.cx, q.cy - 37)].filter(b => b.y0 >= m.t - 4 && b.y1 <= H - m.b);
         const b = tries.find(b => !cover(b)) || tries.sort((a, c) => cover(a) - cover(c))[0] || at(q.cx, q.cy - 9);
         taken.push(b);
         t.setAttribute("x", b.x); t.setAttribute("y", b.y);
