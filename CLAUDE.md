@@ -53,7 +53,16 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 
 ## 5. Look and feel
 
-- Keep GP's desktop side panel as it is.
+- **Side panel (GP, 9 Dec 2026):** menus Home, Right cost, Market prices, Rates and settings, Purchases; ink navy, 56 px
+  folded, opens over the page on hover, no toggle; at the bottom Uploads, Downloads, Notifications and the initials.
+  Phone: a bottom bar Home · Prices · Right cost (raised centre) · Rates · Purchases.
+- **Look (GP, 9 Dec 2026):** Poppins; page #f2f0eb (Cloud Dancer), accent aqua #2bb9bd (Aqua Splash), ink navy #0f172a;
+  every colour a CSS variable in FE-Kit.
+- **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.
+- **No explanation paragraphs on a page:** one line at most, the rest behind an ⓘ beside the title.
+- **New cost only on Right cost:** the New cost button never shows on Market prices or Rates and settings.
+- **Right cost's views:** Costing view (the cost break-up) and List view (the quote template's columns with the
+  break-up); on a phone, one card per fabric.
 - **One table design on every list page.** Right cost's list is the model, following the WFX layout:
   - module name, then the menu bar (tabs), then Create new;
   - toolbar: like search, search bar, exact search, "Showing X of Y", card view, list view, saved views (Default…),
