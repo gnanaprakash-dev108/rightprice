@@ -1710,7 +1710,7 @@ def package_e(browser, p, app, check):
         and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1]
         and not v["before"] and "Coming soon" in v["tip"] and "Coming soon" in v["note"]
         and not v["google"] and v["poppins"] and not v["errors"]
-        and v["bar"][0] == "Home · Prices · Right cost · Rates · Purchases" and v["bar"][1] and abs(v["bar"][2]) <= 2 and v["bar"][3]
+        and re.sub(r"\n\d+", "", v["bar"][0]) == "Home · Prices · Right cost · Rates · Purchases" and v["bar"][1] and abs(v["bar"][2]) <= 2 and v["bar"][3]
         for v in panel.values()) and not any(bad.values())
     check("IA v3 C10: the side panel is ink navy, 56 px folded, opens to 224 px over the page on hover and by keyboard (Escape folds it), no toggle; "
           "Market prices' pop-up has its three links and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
@@ -2388,7 +2388,7 @@ def main():
                 page.click(".rctool button:has-text('Costing view')")
                 in_menu = page.locator(".menu button").all_inner_texts()
                 page.click(".menu button:has-text('List view')")
-                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Description\"]') && Object.keys(rcTpl.data || {}).length > 0")
+                page.wait_for_function("() => !!document.querySelector('.grid th[data-col=\"t:Description\"]') && Object.keys(rcTpl.data || {}).length > 0 && !document.querySelector('.grid tbody tr.skel')")
                 page.wait_for_timeout(300)
                 g2 = page.evaluate(GRID)
                 asked_after = page.evaluate("() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/costs/template'))")

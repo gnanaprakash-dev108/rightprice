@@ -365,10 +365,12 @@ const RC_IN_TEMPLATE = new Set(["description", "supplier", "route", "weave", "fi
 // the figures asked of the server for the views, each once per reading of the list: the cost groups (both views and the
 // phone's cards; the cache FE-Shell's costGroup keeps) and the template's values (List view only)
 const rcTpl = { rows: null, data: null, asking: false };
+// an answer that comes once the person has gone to another page redraws nothing there (that page asks for its own data)
+const rcRedraw = () => { if (!state.users && !state.frame && !state.supplier && !state.page && !state.detail) render(); };
 function rcGroups() {
   if (cgMemo.rows !== state.rows && !cgMemo.asking && state.rows.length) {
     cgMemo.asking = true; const rows = state.rows;
-    fetch("/api/costs/groups").then(x => x.ok ? x.json() : null).then(d => { cgMemo.rows = rows; cgMemo.data = d && d.rows || {}; cgMemo.asking = false; render(); })
+    fetch("/api/costs/groups").then(x => x.ok ? x.json() : null).then(d => { cgMemo.rows = rows; cgMemo.data = d && d.rows || {}; cgMemo.asking = false; rcRedraw(); })
       .catch(() => { cgMemo.rows = rows; cgMemo.data = {}; cgMemo.asking = false; });
   }
   return cgMemo.data;          // the last answer while the list's next reading is asked for: no blank flash on each refresh
@@ -377,7 +379,7 @@ const rcGroup = (r, i) => { const d = rcGroups(), g = d && d[keyOf(r)]; return g
 function rcTemplate(r, col) {
   if (rcTpl.rows !== state.rows && !rcTpl.asking && state.rows.length && rcView() === "list") {
     rcTpl.asking = true; const rows = state.rows;
-    fetch("/api/costs/template").then(x => x.ok ? x.json() : null).then(d => { rcTpl.rows = rows; rcTpl.data = d && d.rows || {}; rcTpl.asking = false; render(); })
+    fetch("/api/costs/template").then(x => x.ok ? x.json() : null).then(d => { rcTpl.rows = rows; rcTpl.data = d && d.rows || {}; rcTpl.asking = false; rcRedraw(); })
       .catch(() => { rcTpl.rows = rows; rcTpl.data = {}; rcTpl.asking = false; });
   }
   const v = rcTpl.data && rcTpl.data[keyOf(r)];          // the last answer while the next is asked for

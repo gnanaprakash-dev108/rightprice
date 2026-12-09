@@ -283,6 +283,7 @@ def right_cost(page, app, look, phone, check, openpyxl):
     # a column hidden, kept over a reload; then the default again (IA v3 part G9: in the List view, where Description is a column one may hide)
     page.evaluate("rcPickView('list')")
     page.wait_for_selector(".grid th[data-col='t:Description']")
+    page.wait_for_function("() => !document.querySelector('.grid tbody tr.skel')")          # the new view's rows drawn (its outline gone)
     if phone:          # a phone's Columns… is in the More menu: the same panel
         page.click(".rctool button[aria-label='More']")
         page.click(".bsheet .menu button:has-text('Columns')")
