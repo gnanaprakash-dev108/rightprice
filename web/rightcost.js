@@ -142,7 +142,8 @@ function railWire() {
   rail.addEventListener("mouseleave", later);
   fly.addEventListener("mouseenter", () => clearTimeout(railWire.t));
   fly.addEventListener("mouseleave", () => { if (!onPhone()) later(); });
-  rail.addEventListener("focusin", () => { clearTimeout(railWire.t); railUnfold(); });
+  // a touch screen focuses on the tap itself (Android Chrome): there only the keyboard's focus opens it, so the first tap does
+  rail.addEventListener("focusin", e => { if (NO_HOVER.matches && !e.target.matches(":focus-visible")) return; clearTimeout(railWire.t); railUnfold(); });
   rail.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
   fly.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
   rail.addEventListener("keydown", e => { if (e.key === "Escape" && !onPhone()) { e.stopPropagation(); railFold(); if (document.activeElement && rail.contains(document.activeElement)) document.activeElement.blur(); } });
@@ -361,7 +362,7 @@ function pageTitle(rest) {
   return CONFIG.appName;
 }
 // New cost (part G2): only on Right cost's page (CLAUDE.md rule 5); it opens the popup straight away, no menu
-const newCostButton = () => h("button", { type: "button", class: "fab", onclick: () => openPopup((CONFIG.popupTabs[0] || ["cost"])[0]) }, h("span", { html: svg("plus") }), "New cost");
+const newCostButton = () => !CONFIG.popupTabs.length ? null : h("button", { type: "button", class: "fab", onclick: () => openPopup((CONFIG.popupTabs[0] || ["cost"])[0]) }, h("span", { html: svg("plus") }), "New cost");
 
 // ------------------------------------------------------------------ Right cost's tabs (part G1; drawn by renderRightCost)
 /* rcTabStrip(): the tabs this person sees (Items always; every tab after it follows the Calculator's switch, GP's answer 3;
@@ -499,6 +500,7 @@ function openPopup(tab = "cost", r = null, fromAddress = false) {
   if (tab === "compare") { closeLayers(); rcWant("compare"); if (decodeURIComponent(location.hash.slice(1)).split("?")[0] !== "rightcost") location.hash = "#rightcost"; else render(); return; }
   const pack = tab === "pack";
   if (pack && !fromAddress && decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] !== "rightcost") { location.hash = "#rightcost?new=pack"; return; }
+  if (!pack && !CONFIG.popupTabs.some(t => t[0] === tab)) return;          // a screen closed to this role: no dialog, no step in the history
   closeLayers();
   document.querySelectorAll(".scrim[data-popup]").forEach(e => e.remove());
   if (!fromAddress) history.pushState({ popup: tab }, "", popupHash(tab));          // Back closes the popup
