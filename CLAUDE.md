@@ -126,6 +126,9 @@ GP asked for this: say it at once, kindly and in one line, when:
   weft, weft dyeing and weaving are not divided by it. Process wastage and overhead are % of base; margin is % of
   (base + wastage + overhead). Qlty-1 = Rs 177.43/m. Two settings stay: "PPI is" (Finished, default / Greige) and
   "Overhead on" (Base, default / Base + wastage).
+- **Create cost's Print / PDF (GP, 9 Dec 2026)** follows GP's reference, docs/reference/create-cost-print.pdf: constants as
+  8 tiles (value and name only); rates as the reference (no Basis / date, one row when warp and weft share a rate); the
+  share strip always above the cost lines; "with chart" and "with paid for similar" tick boxes for those two sections.
 - **Refining phase:** no method versions and no before/after files. A recalculated figure simply updates everywhere;
   a download gives the latest. GP will build a download centre later.
 
