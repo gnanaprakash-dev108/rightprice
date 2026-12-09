@@ -167,7 +167,8 @@ function returnedSection(x, whose) {
         const w = wide(t, words, 7) + 4, [up, down] = tall(t);
         const at = (cx, cy) => { const x = Math.max(m.l + w / 2 + 2, Math.min(W - m.r - w / 2 - 2, cx)); return { x, y: cy, x0: x - w / 2, x1: x + w / 2, y0: cy - up - 1, y1: cy + down + 1 }; };
         const tries = [at(q.cx, q.cy - 9), at(q.cx, q.cy + 19), at(q.cx - w / 2 - 9, q.cy + 4), at(q.cx + w / 2 + 9, q.cy + 4), at(q.cx, q.cy - 23), at(q.cx, q.cy + 33),
-          at(q.cx - w / 2 - 9, q.cy - 12), at(q.cx - w / 2 - 9, q.cy + 20)].filter(b => b.y0 >= m.t - 4 && b.y1 <= H - m.b);
+          at(q.cx - w / 2 - 9, q.cy - 12), at(q.cx - w / 2 - 9, q.cy + 20), at(q.cx + w / 2 + 9, q.cy - 12), at(q.cx + w / 2 + 9, q.cy + 20),
+          at(q.cx, q.cy + 47), at(q.cx, q.cy - 37)].filter(b => b.y0 >= m.t - 4 && b.y1 <= H - m.b);
         const b = tries.find(b => !cover(b)) || tries.sort((a, c) => cover(a) - cover(c))[0] || at(q.cx, q.cy - 9);
         taken.push(b);
         t.setAttribute("x", b.x); t.setAttribute("y", b.y);
@@ -260,10 +261,10 @@ function returnedSection(x, whose) {
         (im.in_period ? `the median in rupees, converted on each line's month (${n0(im.with_rs)} of ${n0(im.in_period)} with a rate); ${n0(im.in_period)} ${im.in_period === 1 ? "line" : "lines"} on ${n0(im.orders)} ${im.orders === 1 ? "order" : "orders"}, ${n0(im.metres)} m in the period` +
           ((im.median_by_currency || []).length ? "; as ordered: " + im.median_by_currency.map(x => `${x.currency} ${n2(x.median)} per ${unitWords(x.unit) || "unit"} (median of ${x.lines})`).join(", ") : "")
           : `none in the period (${n0(im.lines)} in all)`) +
-        `. ${im.no_rate ? `${n0(im.no_rate)} with no exchange rate yet (Prices > Exchange rates). ` : ""}${im.note}`, im.no_rate ? "amber" : "") : null);
+        `. ${im.no_rate ? `${n0(im.no_rate)} with no exchange rate yet (Market prices > Exchange rates). ` : ""}${im.note}`, im.no_rate ? "amber" : "") : null);
   }
   const imports = (list, whose) => list && list.length ? h("div", { class: "othl" }, h("h3", {}, `Imports of ${whose}: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"}, kept apart`),
-    h("p", { class: "muted" }, "Bulk orders priced in another currency, shown in rupees on their order month's exchange rate (Prices > Exchange rates; blank where none is entered). They are in none of the rupee figures on this page."),
+    h("p", { class: "muted" }, "Bulk orders priced in another currency, shown in rupees on their order month's exchange rate (Market prices > Exchange rates; blank where none is entered). They are in none of the rupee figures on this page."),
     table(["Date", "Order", "Fabric code", "Quantity", "Price", "Exchange rate", "In rupees", "Value Rs"], list.map(o => [day(o.date), `${o.po}/${o.item}`, codeLink(o.code), qtyWords(o), priceWords(o),
       o.rate === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : n2(o.rate), rsWords(o), o.value_rs === null ? "" : n0(o.value_rs)]), [3, 4, 5, 7])) : null;
 

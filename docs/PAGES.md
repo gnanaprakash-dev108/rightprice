@@ -14,36 +14,43 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Right cost
 
-- `FE-RightCost-List` · Right cost, the Items tab · `#rightcost` · Uses: BE-RightCost
-- `FE-NegoDesk` · Right cost > Negotiation desk tab · `#rightcost` · Uses: BE-NegoDesk
-- `FE-RightCost-Mills` · Right cost > Mills tab · `#rightcost` · Uses: BE-Calculator
-- `FE-RightCost-WhatIf` · Right cost > What-if tab · `#rightcost` · Uses: BE-Calculator
-- `FE-RightCost-Uploads` · Right cost > Uploads · `#uploads` · Uses: BE-Calculator
+- `FE-RightCost-List` · Right cost › Items · `#rightcost` · Uses: BE-RightCost
+- Right cost › Group items: not built (Coming soon, on hover or click)
+- `FE-Compare` · Right cost › Compare · `#rightcost?new=compare` (opens the Compare tab) · Uses: BE-Engine, BE-RightCost
+- `FE-NegoDesk` · Right cost › Negotiation desk · `#rightcost` · Uses: BE-NegoDesk
+- `FE-RightCost-WhatIf` · Right cost › What-if · `#rightcost` · Uses: BE-Calculator
+- `FE-RightCost-Mills` · the Mills tab's files, until part G takes them out (the tab is gone; a kept Mills tab opens Items) · Uses: BE-Calculator
+- `FE-RightCost-Uploads` · Right cost › Quote uploads (⋮) · `#uploads` · Uses: BE-Calculator
 - `FE-Meeting` · Meeting sheets · `#meeting` · Uses: BE-NegoDesk
 - `FE-Club` · Club orders · `#club` · Uses: BE-NegoDesk
 - `FE-Fabric-Page` · A fabric's page · `#item/<a fabric>` · Uses: BE-Engine, BE-RightCost, BE-Suppliers, BE-Purchases, BE-NegoDesk, BE-Calculator
 
-## New cost
+## New cost (Right cost's button)
 
-- `FE-CreateCost` · New cost > Create cost · `?new=cost` · Uses: BE-Engine, BE-RightCost, BE-FabGroups, BE-Settings
-- `FE-Compare` · New cost > Compare · `?new=compare` · Uses: BE-Engine, BE-RightCost
-- `FE-Pack` · New cost > Negotiation pack · `?new=pack` · Uses: BE-Pack
+- `FE-CreateCost` · New cost › New cost · `#rightcost?new=cost` (`#cost` too) · Uses: BE-Engine, BE-RightCost, BE-FabGroups, BE-Settings
+- New cost › Bulk upload · `#rightcost?new=bulk` (`#bulk` too) · today Upload quotes; its own block (FE-BulkUpload) comes with part H
+- `FE-Pack` · Negotiation pack (a popup over Right cost › Negotiation desk) · `#rightcost?new=pack` · Uses: BE-Pack
 
-## Prices
+## Market prices
 
-- `FE-Prices-Yarn` · Yarn prices · `#yarn` · Uses: BE-Rates, BE-Dashboard
-- `FE-Prices-Cotton` · Cotton prices · `#cotton` · Uses: BE-Dashboard
-- `FE-Prices-FX` · Exchange rates · `#fx` · Uses: BE-Rates
-- `FE-Prices-Intake` · Bring in prices · `#intake` · Uses: BE-Rates
-- `FE-Forecast` · Yarn forecast · `#forecast` · Uses: BE-Forecast
-- `FE-Budget` · Budget · `#budget` · Uses: BE-Forecast
-- `FE-Prices-RateTables` · Rate tables · `#rates` · Uses: BE-Rates
-- `FE-Prices-RateCard` · Mill rate card · `#ratecard` · Uses: BE-Rates
-- `FE-Prices-CostSheets` · Mill cost sheets · `#costsheets` · Uses: BE-Rates
-- `FE-Prices-Freight` · Freight rates · `#freight` · Uses: BE-Rates
-- `FE-Prices-BlendYarns` · Blend yarns · `#blendyarns` · Uses: BE-Rates
-- `FE-Prices-Settings` · Calculation settings · `#settings` · Uses: BE-Rates, BE-Settings
-- `FE-Prices-CostChecks` · Calculation settings > Create cost checks · `#cost-checks` · Uses: BE-Settings
+- `FE-Market-Yarn` · Market prices › Yarn prices › Yarn prices · `#yarn` (the Blends chip: `#yarn/blends`; `#blendyarns` opens it) · Uses: BE-Rates, BE-Dashboard
+- `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast · `#forecast` · Uses: BE-Forecast
+- `FE-Market-CostAhead` · Market prices › Yarn prices › Yarn forecast › Fabric cost ahead · `#forecast/ahead` (`#budget` opens it) · Uses: BE-Forecast
+- `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` · Uses: BE-Rates
+- `FE-Market-Cotton` · Market prices › Cotton prices › Cotton prices · `#cotton` · Uses: BE-Dashboard
+- Market prices › Cotton prices › Cotton forecast: not built (Coming soon)
+- Market prices › Cotton prices › Bring in prices · `#cotton-in` · its own block (FE-Market-CottonIn) comes with part D
+- `FE-Market-FX` · Market prices › Exchange rates › Exchange rates · `#fx` · Uses: BE-Rates
+- Market prices › Exchange rates › Exchange rate forecast: not built (Coming soon)
+- Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · its own block (FE-Market-FXIn) comes with part D
+
+## Rates and settings
+
+- `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card · `#ratecard` (`#rates` and `#rates/<table>` open it) · Uses: BE-Rates
+- `FE-Rates-CostSheets` · Rates and settings › Mill rate card › Mill cost sheets · `#costsheets` · Uses: BE-Rates
+- `FE-Rates-Freight` · Rates and settings › Freight charges · `#freight` · Uses: BE-Rates
+- `FE-Rates-Settings` · Rates and settings › Calculation settings · `#settings` · Uses: BE-Rates, BE-Settings
+- `FE-Rates-CostChecks` · Rates and settings › Calculation settings › Create cost checks · `#settings/checks` (`#cost-checks` opens it) · Uses: BE-Settings
 
 ## Purchases
 
@@ -57,7 +64,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Supplier-Page` · A supplier's page · `#supplier/<a mill>` · Uses: BE-Suppliers, BE-RightCost
 - `FE-Purchases-Plan` · Plan purchases · `#plan` · Uses: BE-NegoDesk
 
-## Settings (the account menu)
+## The account menu (the initials)
 
 - `FE-Users` · Users and roles · `#users` · Uses: BE-Access
 - `FE-Admin-ChangeRecord` · Change record · `#audit` · Uses: BE-Platform
@@ -75,9 +82,9 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Shell and shared parts (not pages: a change here changes several pages)
 
-- `FE-Shell` · The side panel, its menus, the account menu · every page · Uses: BE-RightCost, BE-Access
+- `FE-Shell` · The side panel, its menus and pop-ups, the account menu, the phone's bottom bar, Uploads, Downloads and Notifications at the panel's foot (`#all-uploads`: Coming soon until part H) · every page · Uses: BE-RightCost, BE-Access
 - `FE-Kit` · What every page shares: tables, buttons, figures, dates · every page · Uses: BE-Engine, BE-Dashboard
 - `FE-RightCost-Shared` · Right cost's head, tabs and tiles, Upload quotes · Right cost's pages · Uses: BE-Calculator
-- `FE-Prices-Shared` · The dated yarn rates card; Yarn forecast's and Budget's helpers · Yarn prices, Bring in prices, Yarn forecast, Budget · Uses: BE-Rates, BE-Forecast
+- `FE-Market-Shared` · The dated yarn rates card; Yarn forecast's and Fabric cost ahead's helpers · Yarn prices, Bring in prices, Yarn forecast, Fabric cost ahead · Uses: BE-Rates, BE-Forecast
 - `FE-Purchases-Shared` · Purchases' tabs, tiles, chart and helpers · Purchases' pages and the supplier pages · Uses: BE-Purchases
 - `FE-Admin-Shared` · What the four admin pages share · the admin pages · Uses: none

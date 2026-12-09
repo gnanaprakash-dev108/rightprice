@@ -1,4 +1,4 @@
-/* Prices > Bring in prices: yarn prices from a file, a web page or a price service. Every route ends in a table a
+/* Market prices > Yarn prices > Bring in prices: yarn prices from a file, a web page or a price service. Every route ends in a table a
    person reviews; only then is anything added to the market reference. The yarn master is never changed here. */
 (function () {
   "use strict";

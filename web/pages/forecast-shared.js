@@ -1,4 +1,4 @@
-/* Prices > Yarn forecast (web/pages/forecast.js) and Prices > Budget (web/pages/budget.js): the small helpers both pages
+/* Market prices > Yarn prices > Yarn forecast (web/pages/forecast.js) and Market prices > Yarn prices > Yarn forecast > Fabric cost ahead (web/pages/budget.js): the small helpers both pages
    use, moved here as they were from web/pages/forecast.js (one block per page, GP, 7 Dec 2026). Each page reads them from
    window.RP_FC. */
 (function () {

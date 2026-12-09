@@ -1,4 +1,4 @@
-/* Prices > Mill rate card: the optional upcharges of the mill rate card in the rate master (print method, dobby, weft, quantity terms,
+/* Rates and settings > Mill rate card: the optional upcharges of the mill rate card in the rate master (print method, dobby, weft, quantity terms,
    finish), rupees per metre on the price. #ratecard/<sheet> opens on that table. */
 (function () {
   "use strict";

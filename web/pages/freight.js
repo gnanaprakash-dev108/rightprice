@@ -1,4 +1,4 @@
-/* Prices > Freight rates (GP, 1 Dec 2026): prices paid (invoice prices) include freight and exclude GST, so a price paid
+/* Rates and settings > Freight charges (GP, 1 Dec 2026): prices paid (invoice prices) include freight and exclude GST, so a price paid
    is set against should-cost plus the freight of its lane, from the mill's factory (its SAP supplier code, and a factory
    location where one code serves several) to the receiving plant, in rupees a kilo (a fabric's a metre: its kilos a metre
    times it). Every lane seen in the bulk purchases is listed with its rate in force; a rate is added per row or from the

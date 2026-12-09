@@ -4,6 +4,27 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, track 1: the new side panel, menus and addresses (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md parts B and C; not merged)
+
+The side panel is ink navy, 56 px folded, and opens to 224 px over the page while the pointer or the keyboard is on it
+(no toggle; a tablet's first tap opens it). Menus, in GP's order: Home, Right cost, Market prices (Yarn prices, Cotton
+prices, Exchange rates), Rates and settings (Mill rate card, Freight charges, Calculation settings), Purchases; at its foot
+Uploads (`#all-uploads`, Coming soon until part H; a ring turns while an upload is read, `RP.shell.uploadsBusy`),
+Downloads (Coming soon, one line when clicked), Notifications (part I's sheet through `window.RP_NOTIFY.open`, else one
+line), then the initials (the account menu: name and e-mail, role, Colours, the admin pages, Show block names, Log out).
+`CONFIG.sections` (web/shell-base.js) holds each section's menu, title and tabs (Q16 sub-addresses); `CONFIG.moved` sends
+each old address to its new place once that place's page says `v3: true` or the old page is gone (B6). Right cost's tabs:
+Items · Group items (Coming soon) · Compare · Negotiation desk · What-if; the Mills tab is gone (its files stay for part
+G); the tabs after Items follow the Calculator switch (Q3). New cost's popup: New cost · Bulk upload (today Upload quotes,
+until part H). The New cost button is on Right cost only, on a phone too (Q4, Q8). On a phone the bar reads Home · Prices ·
+Right cost (raised, centre, also when Rates is hidden: Q21) · Rates · Purchases; the initials open the account sheet, with
+Uploads, Downloads and Notifications in it. A menu that offers a person nothing is hidden (B9, web/access.js). The
+browser bar is navy and the icon an aqua square with a navy R (Q19); the home-screen app starts on Home (Q5). Block
+names follow (B10): FE-Prices-* became FE-Market-* and FE-Rates-*, FE-Forecast FE-Market-YarnForecast, FE-Budget
+FE-Market-CostAhead (docs/PAGES.md says where each page opens now). Every "Prices > ..." path in the app, its help, the
+docs and the connector's tools names its new place (C9). Checked: check_engine, blocks_check, ruff, check_browser's side
+panel check (rewritten per C10) and the sections of FE-Shell.
+
 ## Claude connections in the account menu (8 Dec 2026, branch claude/claude-connector-179670146619623; not merged)
 
 `web/access.js`: the account menu offers Claude connections (FE-Connections) to anyone let in with Users and roles on;

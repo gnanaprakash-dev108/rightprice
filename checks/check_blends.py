@@ -9,7 +9,7 @@ import made_up      # checks/fixtures/made_up.py (check_server puts checks/fixtu
 def blend_checks(c, check, ready_costs):
     """Blends (3 Dec 2026, blends.py, rules/blend_rates.py), on the made-up purchases stage 2 loaded: the PV fabric bought
     (made_up.BLEND, 65% Polyester 35% Viscose, 40 x 40) is costed through the engine and the brain, on placeholder yarns, so it
-    says which fibres are not confirmed and is "Tool unsure: rates not confirmed yet", out of every firm total; Prices > Blend
+    says which fibres are not confirmed and is "Tool unsure: rates not confirmed yet", out of every firm total; Market prices > Yarn prices
     yarns: a price needs its source and the stamp, a large change its confirmation; the Excel template round trip (rows turned
     down by number, a stale template refused); every change recorded (db/040); then the fabric's fibres follow."""
     import openpyxl
@@ -40,7 +40,7 @@ def blend_checks(c, check, ready_costs):
     r_nosrc = post(key="Polyester 40S", rate=230, source="", based_on=p0["stamp"])
     r_large = post(key="Polyester 40S", rate=900, source="Quote, made up", based_on=p0["stamp"])
     r_cotton = post(key="Cotton 40S", rate=300, source="Quote, made up", based_on=p0["stamp"])
-    check(f"{k} Prices > Blend yarns lists the fibre yarns, all but the V1 workbook's two placeholders; a price is refused without the stamp, on a "
+    check(f"{k} Market prices > Yarn prices lists the fibre yarns, all but the V1 workbook's two placeholders; a price is refused without the stamp, on a "
           "stale stamp, without its source, more than twice the rate in use unless confirmed, and on a cotton yarn; nothing saved",
           not y0["Polyester 40S"]["confirmed"] and y0["Viscose 40/2"]["confirmed"] and y0["Polyester 75D"]["confirmed"]
           and r_nostamp.status_code == 400 and r_stale.status_code == 409 and r_nosrc.status_code == 400 and "source" in r_nosrc.json()["detail"]

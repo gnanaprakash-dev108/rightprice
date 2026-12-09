@@ -173,7 +173,7 @@ ROUTES = {
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
     "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
-    "GET /api/app-settings": "page:prices",             # the trust flag's thresholds (Prices > Calculation settings)
+    "GET /api/app-settings": "page:prices",             # the trust flag's thresholds (Rates and settings > Calculation settings)
     "GET /api/item-status/log": "page:rightcost",
     # the Dashboard's firm rupees above the range by supplier; Purchases > Supplier's list (part F1, moved from Right cost)
     "GET /api/suppliers": ("page:dashboard", "page:rightcost"),
@@ -335,13 +335,13 @@ PAGE_USES = {
                        "GET /api/costs/lines", "GET /api/costs/quotes", "GET /api/costs/groups",
                        "GET /api/costs/brief"],         # part P1: a fabric's brief on should-cost + freight, the ladder's own
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
-    # part F2: Right cost > Uploads (web/pages/uploads.js): the uploads kept, their files, the template, the rows as uploaded
+    # part F2: Right cost > Quote uploads (web/pages/uploads.js): the uploads kept, their files, the template, the rows as uploaded
     "page:list": ["GET /api/meta", "GET /api/calculator", "GET /api/calculator/template", "GET /api/calculator/uploads/{upload_id}/file",
                   "POST /api/list/download", "GET /api/calculator/settings"],
     "page:pack": ["GET /api/meta", "POST /api/pack"],
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
-                    "GET /api/fx-rates",                                            # Prices > Exchange rates (GP, 28 Nov 2026)
+                    "GET /api/fx-rates",                                            # Market prices > Exchange rates (GP, 28 Nov 2026)
                     "GET /api/app-settings",                                        # Calculation settings: the trust flag's thresholds
                     "GET /api/freight-rates", "GET /api/freight-rates/template",   # Freight rates (GP, 1 Dec 2026)
                     "GET /api/blend-yarns", "GET /api/blend-yarns/template",       # Blend yarns (3 Dec 2026)

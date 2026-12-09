@@ -1,6 +1,6 @@
-# FE-Prices-RateCard: history
+# FE-Rates-Settings: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-prices-ratecard). Prices > Mill rate card (`#ratecard`, `web/pages/ratecard.js`).
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-rates-settings). Prices > Calculation settings (`#settings`, `web/pages/settings.js`).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 

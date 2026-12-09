@@ -59,19 +59,19 @@ CHECK_TAGS = {
     "saved": ["BE-RightCost", "BE-Dashboard", "BE-Engine"],
     "list": ["BE-RightCost", "BE-Pack", "BE-Dashboard", "BE-Engine", "DB-Calculator", "BE-Calculator", "FE-RightCost-Shared",
              "FE-RightCost-Uploads", "FE-Pack"],
-    "rates": ["BE-Rates", "BE-Dashboard", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-RateTables",
-              "FE-Prices-RateCard", "FE-Prices-Settings"],
+    "rates": ["BE-Rates", "BE-Dashboard", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Rates-RateCard",
+              "FE-Rates-RateCard", "FE-Rates-Settings"],
     "brief": ["BE-Engine", "BE-RightCost", "FE-CreateCost"],
     "rightcost": ["BE-RightCost", "BE-Server", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page",
                   "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
                   "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
-                  "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-FX", "FE-Prices-Freight", "FE-Prices-BlendYarns",
-                  "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings",
-                  "FE-Prices-CostChecks", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-PricePopup",
+                  "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
+                  "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+                  "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup",
                   "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk",
                   "FE-Purchases-FabLibrary", "FE-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog",
                   "FE-Admin-Switches", "FE-Admin-Health"],
-    "costsheets": ["BE-Rates", "FE-Prices-CostSheets"],
+    "costsheets": ["BE-Rates", "FE-Rates-CostSheets"],
     "tracker": ["BE-RightCost", "DB-RightCost", "BE-Suppliers", "BE-Server", "FE-Fabric-Page", "FE-RightCost-Shared"],
     "supplier": ["BE-Suppliers", "BE-RightCost", "FE-Suppliers", "FE-Supplier-Page", "FE-Purchases-Shared"],
     "drafts": ["BE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared"],
@@ -79,12 +79,12 @@ CHECK_TAGS = {
     "mcp": ["BE-Assistant", "BE-RightCost"],
     "alerts_end": ["BE-RightCost", "DB-RightCost"],
     "tracker_end": ["BE-RightCost", "DB-RightCost"],
-    "intake": ["BE-Rates", "FE-Prices-Shared", "FE-Prices-Intake"],
+    "intake": ["BE-Rates", "FE-Market-Shared", "FE-Market-BringIn"],
     "package_b_before": ["BE-RightCost", "DB-RightCost", "BE-Settings", "DB-Settings", "BE-Suppliers", "BE-Forecast", "BE-Purchases",
                          "BE-Engine", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
-                         "FE-Prices-Shared", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared"],
-    "dated": ["BE-Rates", "DB-Rates", "BE-Purchases", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Intake"],
-    "forecast": ["BE-Forecast", "DB-Forecast", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
+                         "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared"],
+    "dated": ["BE-Rates", "DB-Rates", "BE-Purchases", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-BringIn"],
+    "forecast": ["BE-Forecast", "DB-Forecast", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
     "stage2": ["BE-Purchases", "DB-Purchases", "BE-FabGroups", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "FE-Suppliers",
                "FE-Supplier-Page", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
                "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
@@ -99,7 +99,7 @@ CHECK_TAGS = {
                 "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
     "package_d": ["BE-Settings", "DB-Settings", "BE-FabGroups", "BE-Pack", "BE-Assistant", "BE-Suppliers", "FE-Kit", "FE-Home",
                   "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared",
-                  "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-Pack", "FE-Prices-Freight", "FE-Prices-CostChecks", "FE-Purchases-Shared",
+                  "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-Pack", "FE-Rates-Freight", "FE-Rates-CostChecks", "FE-Purchases-Shared",
                   "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
                   "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary", "FE-Users"],
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
@@ -111,7 +111,7 @@ CHECK_TAGS = {
                    "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-RightCost-Uploads",
                    "FE-NegoDesk", "FE-Purchases-Plan"],
     "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "BE-FabGroups", "BE-Suppliers",
-               "BE-Dashboard", "FE-Prices-BlendYarns"],     # blends (3 Dec 2026)
+               "BE-Dashboard", "FE-Market-Yarn"],     # blends (3 Dec 2026)
     "foundation": ["BE-Platform", "DB-Platform", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases",
                    "DB-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health"],
     "home_money": ["BE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant", "FE-Home"],     # part Home money: checks/home_money_checks.py
@@ -123,8 +123,8 @@ CHECK_TAGS = {
                       "FE-NegoDesk", "FE-Meeting"],
     "club": ["BE-NegoDesk", "BE-Assistant", "FE-RightCost-Shared", "FE-Club"],
     "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-RightCost-List", "FE-Suppliers",
-           "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-Prices-Freight", "FE-Prices-RateTables",
-           "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings", "FE-Purchases-Shared"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
+           "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-Rates-Freight", "FE-Rates-RateCard",
+           "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings", "FE-Purchases-Shared"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
     # part P1 (checks/p1_checks.py): one mill one record, one cost basis, reconciled totals, an honest quote comparison
     "p1": ["BE-RightCost", "BE-Calculator", "BE-NegoDesk", "BE-Suppliers", "BE-Dashboard", "BE-Assistant", "DB-Calculator", "FE-Home",
            "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-NegoDesk", "FE-Meeting", "FE-Club"],
@@ -134,7 +134,7 @@ CHECK_TAGS = {
            "FE-Purchases-FabLibrary"],
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
     "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads",
-            "FE-NegoDesk", "FE-Meeting", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
+            "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads"],
@@ -144,9 +144,9 @@ CHECK_TAGS = {
     "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers",
                "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
                "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
-               "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-FX", "FE-Prices-Freight", "FE-Prices-BlendYarns",
-               "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings",
-               "FE-Prices-CostChecks", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
+               "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
+               "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+               "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
                "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
@@ -5125,7 +5125,7 @@ def assistant_checks():
                     "refused, on the screen too, in the same words",
               "more than twice" in tenfold.get("error", "") and "large_change_confirmed" in tenfold["error"] and same_refusal(*future)
               and "still to come" in future[0]["error"] and len(web("GET", "/api/table/Cotton_Prices").json()["rows"]) == len(cot), f"{tenfold} {future[0]}"[:300])
-        check(tag + "add_cotton_price adds the same row as Prices > Cotton prices (its row number right), says the newest price before it (by "
+        check(tag + "add_cotton_price adds the same row as Market prices > Cotton prices (its row number right), says the newest price before it (by "
                     "date, not the table's last row), recorded as \"AI assistant\"; "
                     "a bad date or price is refused in the screen's words",
               len(cot) == cot0 + 2 and cot[-1] == cot[-2] and cm["added"]["Price"] == 55555 and cm["added"]["row"] == cot0 + 1
@@ -5805,7 +5805,7 @@ def assistant_checks():
         imp_m = call("import_exchange_rates", file_base64=b64(tbl), file_name="rates.csv")
         imp_w = upload("/api/fx-rates/import", "rates.csv", tbl.replace(b"103.5", b"103.6")).json()
         eur = sql("SELECT rate, source, entered_by, removed_at IS NULL FROM fx_rate WHERE currency = 'EUR' AND month = '2026-09-01' ORDER BY id")
-        check(tag + "add_exchange_rate enters a rate as Prices > Exchange rates does (the rate paid holds over the RBI rate), entered by \"AI "
+        check(tag + "add_exchange_rate enters a rate as Market prices > Exchange rates does (the rate paid holds over the RBI rate), entered by \"AI "
                     "assistant\" where the page records the admin; set_order_type puts a SAP type in an order type as Purchase lines does; the reading "
                     "tools read what the pages read; a refusal is in the page's words",
               fx_m.get("in_force") is True and fx_m.get("source") == "rate paid" and [tuple(r) for r in by_] == [("RBI reference rate", "gp@example.com"), ("rate paid", AI)]
@@ -5855,7 +5855,7 @@ def assistant_checks():
         import store as store_
         lane = web("GET", "/api/freight-rates").json()["lanes"][0]
         fr_m = call("set_freight_rate", plant=lane["plant"], rs_per_kg=6, supplier_code=lane["supplier_code"], mill_group=lane["mill_group"], valid_from="2026-01-01")
-        __import__("checks.check_blends", fromlist=["*"]).assistant_calls(call, check, tag)     # Prices > Blend yarns' tools (3 Dec 2026)
+        __import__("checks.check_blends", fromlist=["*"]).assistant_calls(call, check, tag)     # Market prices > Yarn prices' tools (3 Dec 2026)
         loc_m = call("set_supplier_location", supplier_code=lane["supplier_code"] or "1290203", location="Unit 2")
         with store_.get().tx(write=dp_.KIND) as cur:            # a line of a series not kept, held from before (as GP's live data holds them)
             up_id, fid = cur.one("SELECT max(id) FROM upload")[0], cur.one("SELECT min(id) FROM fabric")[0]
@@ -5863,7 +5863,7 @@ def assistant_checks():
             cur.run("INSERT INTO purchase_line (upload_id, po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, state_upload_id, state_from) "
                     "VALUES (%s, '5309900009', '10', '2026-07-01', 'YB', %s, %s, 'MADE UP', 100, 150, %s, '2026-07-01')", (up_id, fid, mid, up_id))
         pg_m = call("purge_other_series", plan=call("purge_other_series_dry_run")["plan"], confirm="DELETE")       # two steps (2 Dec 2026)
-        check(tag + "set_freight_rate, set_supplier_location and purge_other_series do what Prices > Freight rates and Purchase files do, recorded as "
+        check(tag + "set_freight_rate, set_supplier_location and purge_other_series do what Rates and settings > Freight charges and Purchase files do, recorded as "
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
@@ -5903,7 +5903,7 @@ def assistant_checks():
                 "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {},                          # part F2 stage two
                 "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
                 "home_money_tiles": {"limit": 3}}
-        READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
+        READ["blend_yarn_rates"] = {}          # Market prices > Yarn prices (3 Dec 2026)
         READ.update(walkaway_prices={}, meeting_sheet_mills={}, meeting_sheet={"mill": "Check Mills"}, quote_history_of={"code": "AI-3"},     # part F2.5
                     quotes_to_requote={}, club_orders={})
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2

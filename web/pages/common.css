@@ -3,22 +3,50 @@
    shell (rightcost.css) would reach into a page, it is set back here ("from the shell" below).
    A page's width decides its layout (container queries), as the frame's width did. */
 
-/* ---------- colours: the shell's palette, as the earlier screens had it inside the shell */
+/* ---------- colours (GP, 9 Dec 2026, IA v3: CLAUDE.md rule 5 "Look"): every colour of the app is one of these variables,
+   here in FE-Kit, once for light and once for dark. The shell (web/rightcost.css) and the pages (.pg below) name their
+   colours by role from them. Poppins; page Cloud Dancer #f2f0eb; accent Aqua Splash #2bb9bd; ink navy #0f172a. Words on
+   the page, on the navy panel and on aqua are 4.5:1 or more (check_browser's side panel check measures them). */
+:root {
+  --rp-font: Poppins, "Segoe UI", system-ui, sans-serif;
+  --rp-page: #f2f0eb; --rp-card: #ffffff; --rp-card2: #f8f7f3; --rp-line: #e4e1da;
+  --rp-text: #0f172a; --rp-text2: #5a6372; --rp-muted: #4b5563;
+  --rp-ink: #0f172a; --rp-ink2: #1e293b; --rp-ink-text: #cbd5e1; --rp-ink-hover: rgba(255, 255, 255, .09); --rp-ink-line: rgba(255, 255, 255, .12); --rp-on-ink: #ffffff;
+  --rp-aqua: #2bb9bd; --rp-on-aqua: #0f172a; --rp-link: #0a777b; --rp-aqua-soft: #dff5f5; --rp-aqua-band: #e6f6f6;
+  --rp-primary: #0f172a; --rp-on-primary: #ffffff;
+  --rp-hover: #f1efea; --rp-selected: #dff5f5; --rp-edited: #fff0b8; --rp-toast: #0f172a; --rp-scrim: rgba(15, 23, 42, .45);
+  --rp-above: #c8442c; --rp-badge: #d93036; --rp-red: #c02b2b; --rp-red-soft: #fde8e8; --rp-amber: #8a5200; --rp-amber-soft: #fdf1d8; --rp-amber-line: #f5c542;
+  --rp-tab-strip: #ffffff; --rp-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .05);
+}
+:root[data-theme="dark"] {
+  --rp-page: #0b1120; --rp-card: #151d2e; --rp-card2: #111827; --rp-line: #263041;
+  --rp-text: #e5e7eb; --rp-text2: #9aa4b5; --rp-muted: #c3cad6;
+  --rp-ink: #0f172a; --rp-ink2: #1e293b; --rp-ink-text: #cbd5e1; --rp-ink-hover: rgba(255, 255, 255, .08); --rp-ink-line: rgba(255, 255, 255, .12); --rp-on-ink: #ffffff;
+  --rp-aqua: #2bb9bd; --rp-on-aqua: #0f172a; --rp-link: #2bb9bd; --rp-aqua-soft: #123a40; --rp-aqua-band: #10303a;
+  --rp-primary: #2bb9bd; --rp-on-primary: #0f172a;
+  --rp-hover: #1b2538; --rp-selected: #123a40; --rp-edited: #3a3310; --rp-toast: #020617; --rp-scrim: rgba(2, 6, 23, .6);
+  --rp-above: #f07a63; --rp-badge: #d93036; --rp-red: #f87171; --rp-red-soft: #3a1b1f; --rp-amber: #fbbf24; --rp-amber-soft: #33290f; --rp-amber-line: #f5c542;
+  --rp-tab-strip: #151d2e; --rp-shadow: none;
+}
+/* the pages' own names for them (the earlier screens' palette, by role) */
 .pg {
-  --font: Manrope, "Segoe UI", system-ui, sans-serif; --radius: 14px;
-  --bg: #F6F4EE; --panel: #FFFFFF; --panel2: #FBFAF6; --border: #E5E1D6; --text: #1D2521; --muted: #5C665F; --faint: #66706A;
-  --accent: #1F6F4A; --accent-fill: #2F8F63; --accent-soft: #E3F1E8; --on-accent: #FFFFFF; --total: #2B3A33; --track: #ECE8DD;
-  --shadow: 0 1px 2px rgba(29, 37, 33, .06), 0 6px 18px rgba(29, 37, 33, .05);
-  --red: #c02b2b; --amber: #8a5200; --amber-soft: #fdf1d8; --red-soft: #fde8e8;
+  --font: var(--rp-font); --radius: 14px;
+  --bg: var(--rp-page); --panel: var(--rp-card); --panel2: var(--rp-card2); --border: var(--rp-line); --text: var(--rp-text); --muted: var(--rp-text2); --faint: var(--rp-text2);
+  --accent: var(--rp-link); --accent-fill: var(--rp-primary); --accent-soft: var(--rp-aqua-soft); --on-accent: var(--rp-on-primary); --total: var(--rp-text); --track: var(--rp-hover);
+  --shadow: var(--rp-shadow);
+  --red: var(--rp-red); --amber: var(--rp-amber); --amber-soft: var(--rp-amber-soft); --red-soft: var(--rp-red-soft);
   --g1: #2a78d6; --g2: #eb6834; --g3: #1baf7a; --g4: #eda100; --g5: #e87ba4; --g6: #008300; --g7: #6250d6; --g8: #e34948;
+}
+:root[data-theme="dark"] .pg:not(.paper) {
+  --g1: #3987e5; --g2: #d95926; --g3: #199e70; --g4: #c98500; --g5: #d55181; --g6: #0ca30c; --g7: #9085e9; --g8: #e66767;
 }
 /* .paper: a page being printed (Create cost, the pack) keeps the light palette whatever the theme: only what is printed
    turns light, as only the framed screen did before; the shell around it keeps its theme */
-:root[data-theme="dark"] .pg:not(.paper) {
-  --bg: #0F1513; --panel: #161E1B; --panel2: #131A17; --border: #2A3530; --text: #E8EDE9; --muted: #A3AEA7; --faint: #9DA8A1;
-  --accent: #7DD3A8; --accent-fill: #2F8F63; --accent-soft: #173327; --on-accent: #08140E; --total: #C6CEC8; --track: #1C2622; --shadow: none;
-  --red: #f87171; --amber: #fbbf24; --amber-soft: #33290f; --red-soft: #3a1b1f;
-  --g1: #3987e5; --g2: #d95926; --g3: #199e70; --g4: #c98500; --g5: #d55181; --g6: #0ca30c; --g7: #9085e9; --g8: #e66767;
+:root[data-theme="dark"] .pg.paper {
+  --bg: #f2f0eb; --panel: #ffffff; --panel2: #f8f7f3; --border: #e4e1da; --text: #0f172a; --muted: #5a6372; --faint: #5a6372;
+  --accent: #0a777b; --accent-fill: #0f172a; --accent-soft: #dff5f5; --on-accent: #ffffff; --total: #0f172a; --track: #f1efea;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .05);
+  --red: #c02b2b; --amber: #8a5200; --amber-soft: #fdf1d8; --red-soft: #fde8e8;
 }
 
 /* ---------- the page's box: where it sits in the shell, and its own scroll. Its height is what the frame's height was
@@ -55,7 +83,7 @@
 .pg .tag.flat { background: var(--panel2); color: var(--muted); border: 1px solid var(--border); }
 .pg .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; height: auto; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
 .pg .btn:hover { border-color: var(--faint); }
-.pg .btn.primary { background: #F2B23E; border-color: #F2B23E; color: #2A1D05; }
+.pg .btn.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .pg .btn[disabled] { opacity: .55; cursor: default; }
 .pg .btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; }
 .pg .btn.danger:not([disabled]) { color: var(--red); border-color: color-mix(in srgb, var(--red) 45%, var(--border)); }
@@ -189,7 +217,7 @@
 .pg .alert-flag { margin-top: 3px; font-size: 13px; line-height: 1.45; }
 
 /* ---------- the tooltip of a page's charts (it may hold a name in bold and a second line) */
-.pgtip { position: fixed; z-index: 80; pointer-events: none; background: var(--text); color: var(--bg); padding: 8px 10px; border-radius: 8px; font: 12px/1.4 Manrope, "Segoe UI", system-ui, sans-serif; max-width: 300px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.pgtip { position: fixed; z-index: 80; pointer-events: none; background: var(--text); color: var(--bg); padding: 8px 10px; border-radius: 8px; font: 12px/1.4 var(--rp-font); max-width: 300px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
 .pgtip b { display: block; font-size: 13px; }
 
 /* ---------- narrower pages */
@@ -260,7 +288,7 @@
 .datebox .datebox-b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border, #E5E1D6); background: var(--panel2, #FBFAF6); color: var(--text, #1D2521); cursor: pointer; flex: none; }
 .datebox .datebox-p { position: absolute; right: 0; bottom: 0; width: 34px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 
-/* Prices > Exchange rates: the rates in force fit at 1280 px (their source and note wrap; second review of UI package B) */
+/* Market prices > Exchange rates: the rates in force fit at 1280 px (their source and note wrap; second review of UI package B) */
 .pg .table-wrap[aria-label="Rates in force"] td:nth-child(4), .pg .table-wrap[aria-label="Rates in force"] td:nth-child(5) { white-space: normal; min-width: 160px; }
 /* part P2: who last saved the rates, the earlier versions (an admin's), and what each allowance is worked on */
 .pg .ratesaved { margin: -4px 0 12px; }

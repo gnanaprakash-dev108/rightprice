@@ -1,4 +1,4 @@
-/* Right cost > Uploads (part F2, GP's decisions of 3 Dec 2026): every quote sheet kept, with its mill, its terms (freight
+/* Right cost > Quote uploads (part F2, GP's decisions of 3 Dec 2026): every quote sheet kept, with its mill, its terms (freight
    included or not, GST included or not), who uploaded it and when, and its rows now; its file as uploaded, the RightPrice
    template, and the rows with the mill's own columns, to download. Uploads stay in the database until an admin clears them:
    Clear removes their rows for good (the Negotiation desk keeps its rows). Replaces New cost > Bulk upload. */

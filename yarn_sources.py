@@ -76,7 +76,7 @@ SOURCES = {
         "url": "", "terms": "The company's own file.", "on": True, "why_off": ""},
     "rate_master_cotton": {
         "name": "The rate master's cotton price history (Shankar-6)",
-        "what": "Prices > Cotton prices: Shankar-6, rupees a candy, as entered",
+        "what": "Market prices > Cotton prices: Shankar-6, rupees a candy, as entered",
         "url": "", "terms": "The company's own data.", "on": True, "why_off": ""},
 }
 LOCAL = {"market_file", "rate_master_cotton"}       # read on the server from what it holds: no fetch, no saved copy
@@ -414,7 +414,7 @@ def read_market_file(path, month_of):
 
 
 def read_rate_master_cotton(table):
-    """Prices > Cotton prices (the rate master's Cotton_Prices): Shankar-6, rupees a candy."""
+    """Market prices > Cotton prices (the rate master's Cotton_Prices): Shankar-6, rupees a candy."""
     raw = []
     for r in table.to_dict("records"):
         d = pd.to_datetime(r.get("Date"), errors="coerce")

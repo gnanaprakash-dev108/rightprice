@@ -1,4 +1,4 @@
-/* Prices > Yarn prices: the yarn master (used in every costing; edited here), the market reference (for comparison
+/* Market prices > Yarn prices: the yarn master (used in every costing; edited here), the market reference (for comparison
    only, never used in a costing), and the master set against the market. #yarn/<yarn key> opens it filtered. */
 (function () {
   "use strict";

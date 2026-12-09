@@ -219,7 +219,7 @@ checks, the workflow and the docs.
   checks.yml once it has been the same run after run.
 - **Proof (local, on a machine shared with other sessions' checks):** every tagged part ran on its own or with few
   others and passed (server: FE-Fabric-Page; BE-RightCost; BE-Rates,BE-Settings; FE-FabLibrary,BE-Forecast. Browser:
-  FE-Fabric-Page; BE-RightCost; FE-Dashboard,BE-Server,FE-Bulk; BE-Forecast,FE-FabLibrary,BE-Purchases; FE-Forecast). One
+  FE-Fabric-Page; BE-RightCost; FE-Dashboard,BE-Server,FE-Bulk; BE-Forecast,FE-FabLibrary,BE-Purchases; FE-Market-YarnForecast). One
   hidden dependency found and declared: dated_checks reads the fabric-list row the list's checks leave. Full run: ALL OK
   everywhere; check_server 614 check lines as before (the same names; plus 1 smoke and 4 "tagged" checks), check_browser
   299 as before in three shards (the same names; plus 64 smoke and 3 "tagged"); check_engine, blocks_check ALL OK.

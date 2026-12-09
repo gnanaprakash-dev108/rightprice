@@ -1,4 +1,4 @@
-/* Prices > Blend yarns (3 Dec 2026, blends.py, rules/blend_rates.py): the fibre and blended yarns a blend is costed on
+/* Market prices > Yarn prices (3 Dec 2026, blends.py, rules/blend_rates.py): the fibre and blended yarns a blend is costed on
    (polyester, viscose, linen, elastane, wool, PV, PC ...). Each without a price from a source is a placeholder, and every
    blend costed on it says "Tool unsure: rates not confirmed yet" (out of every firm total). A rates editor or an admin enters
    a price per row (with its source; a move to more than twice or under half the rate in use asks to confirm) or fills the

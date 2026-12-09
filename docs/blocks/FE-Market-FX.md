@@ -1,6 +1,6 @@
-# FE-Prices-CostChecks: history
+# FE-Market-FX: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-prices-costchecks). Prices > Calculation settings > Create cost checks (`#cost-checks`, `web/pages/costchecks.js`).
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-market-fx). Prices > Exchange rates (`#fx`, `web/pages/fx.js`).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 

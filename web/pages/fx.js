@@ -1,4 +1,4 @@
-/* Prices > Exchange rates (GP, 28 Nov 2026): rupees per unit of each currency, by month, so an import purchase line is shown
+/* Market prices > Exchange rates (GP, 28 Nov 2026): rupees per unit of each currency, by month, so an import purchase line is shown
    in rupees, apart from the rupee figures. The RBI (FBIL) reference rate by default; the rate actually paid, where it is
    entered, holds for that month (the RBI rate kept, marked replaced). Nothing is seeded: a month with no rate leaves the
    rupee price blank, and says why. Entering a rate is a rates editor's or an admin's action. */

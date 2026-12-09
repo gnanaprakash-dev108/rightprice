@@ -1,6 +1,6 @@
-# FE-Prices-BlendYarns: history
+# FE-Market-Cotton: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-prices-blendyarns). Prices > Blend yarns (`#blendyarns`, `web/pages/blendyarns.js`).
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-market-cotton). Prices > Cotton prices (`#cotton`, `web/pages/cotton.js`).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 

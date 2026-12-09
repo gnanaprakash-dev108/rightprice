@@ -11,7 +11,7 @@ a line dated before a lane's first rate takes that first rate: one number a lane
   3. its mill group (the mill however written), its plant;
   4. none: "Freight not set: the difference includes freight".
 A fabric's freight a metre is the rate times its kilos a metre (GSM x finished width in metres / 1000, from its costing).
-A rate is never overwritten: a new one is added with the day it holds from (Prices > Freight rates; or the template filled in
+A rate is never overwritten: a new one is added with the day it holds from (Rates and settings > Freight charges; or the template filled in
 Excel and uploaded)."""
 import datetime as dt
 import io
@@ -128,11 +128,11 @@ def words():
     n = held()[2]
     return {"set": n > 0, "basis": BASIS_WORDS, "not_set": FREIGHT_NOT_SET,
             "words": (f"{BASIS_WORDS}: should-cost is compared with them plus the freight of each purchase's lane (mill factory to "
-                      f"receiving plant, Prices > Freight rates); where a lane has no rate: {FREIGHT_NOT_SET}." if n else
-                      f"{BASIS_WORDS}. {FREIGHT_NOT_SET} (enter the lanes' rates on Prices > Freight rates).")}
+                      f"receiving plant, Rates and settings > Freight charges); where a lane has no rate: {FREIGHT_NOT_SET}." if n else
+                      f"{BASIS_WORDS}. {FREIGHT_NOT_SET} (enter the lanes' rates on Rates and settings > Freight charges).")}
 
 
-# ------------------------------------------------------------------ the page: Prices > Freight rates
+# ------------------------------------------------------------------ the page: Rates and settings > Freight charges
 def page():
     """Every lane seen in the bulk purchases (mill group, supplier code, factory location, receiving plant) with its rate in
     force today and its history; the suppliers' locations; who may change them."""
