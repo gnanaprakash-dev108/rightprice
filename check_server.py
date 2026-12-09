@@ -4316,16 +4316,16 @@ def front_end_calls(routes):
     needs = {}
     for table in ("PAGE_NEEDS", "TAB_NEEDS"):
         body = re.search(table + r" = \{(.*?)\};", access_js, re.S).group(1)
-        needs.update(dict(re.findall(r"""(\w+):\s*\[?\s*["']([\w:]+)["']""", body)))          # a list (any one of them): its first
+        needs.update(dict(re.findall(r"""["']?([\w-]+)["']?:\s*(?:\{\s*all:\s*)?\[?\s*["']([\w:]+)["']""", body)))          # a list (any one) or { all: [...] }: its first; "cotton-in" and the like too
     # pages open to anyone let in (OPEN_PAGES: Claude connections, BE-Connect): every address they call must be too
     opened = re.search(r"OPEN_PAGES = \[(.*?)\];", access_js, re.S)
-    needs.update({pid: "member" for pid in re.findall(r"""["'](\w+)["']""", opened.group(1) if opened else "")})
+    needs.update({pid: "member" for pid in re.findall(r"""["']([\w-]+)["']""", opened.group(1) if opened else "")})
     per = {}
     for f in sorted(os.listdir(os.path.join(HERE, "web", "pages"))):
         if not f.endswith(".js") or f == "common.js":
             continue
         src = read("pages/" + f)
-        for pid in re.findall(r"""RP\.page\(\s*["'](\w+)["']""", src):
+        for pid in re.findall(r"""RP\.page\(\s*["']([\w-]+)["']""", src):
             perm = needs.get(pid, f"(web/access.js names no permission for the page {pid})")
             per.setdefault(perm, set()).update(calls(src) | reach(src) | boot)
     per.setdefault("page:rightcost", set()).update(calls(read("rightcost.js")))

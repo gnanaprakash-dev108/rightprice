@@ -88,11 +88,15 @@ def yarn_table(browser, app, check, cb):
         page.wait_for_function("c => location.hash === '#yarn/' + c", arg=chip)
         page.wait_for_timeout(300)
         got[chip] = showing(page)
+    page.evaluate("location.hash = '#yarn'")          # #yarn alone after #yarn/blends: All again
+    page.wait_for_function("() => (document.querySelector(\".pg .yp-chips .chip[aria-pressed='true']\") || {}).dataset?.chip === 'all'")
+    page.wait_for_timeout(300)
+    got["back"] = showing(page)
     tool = page.locator(".pg .rpt[data-table='yarn-prices'] .rctool").count() == 1 and page.locator(".pg .rpt[data-table='yarn-prices'] .colside button:has-text('Columns')").count() == 1
     no_new = page.locator(".pg button:has-text('New cost'), .main .framehead button:has-text('New cost')").count() == 0
     page.context.close()
     file_all, file_cot = master_counts()
-    want = {"all": (n_all, n_all), "cotton": (n_cot, n_cot), "blends": (n_all - n_cot, n_all - n_cot)}
+    want = {"all": (n_all, n_all), "cotton": (n_cot, n_cot), "blends": (n_all - n_cot, n_all - n_cot), "back": (n_all, n_all)}
     check(f"Market prices (D10): Yarn prices lists every yarn of the master on Right cost's table, All {n_all} = Cotton {n_cot} + Blends and other fibres "
           f"{n_all - n_cot}; the made-up master file holds 45 = 27 + 18; the chips count the same; no New cost",
           got == want and (file_all, file_cot) == (45, 27) and chips == [f"All {n_all}", f"Cotton {n_cot}", f"Blends and other fibres {n_all - n_cot}"]

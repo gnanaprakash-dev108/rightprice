@@ -175,7 +175,7 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
 NEEDS["blendyarns"] = "page:prices"          # Blend yarns' old address: Yarn prices > Blends and other fibres (IA v3 D3)
-NEEDS.update({"bulk": "do:upload", "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates"})          # IA v3: New cost > Bulk upload; the Bring in tabs
+NEEDS.update({"bulk": "do:upload", "cotton-in": {"all": ("page:prices", "do:edit_rates")}, "fx-in": {"all": ("page:prices", "do:edit_rates")}})          # IA v3: New cost > Bulk upload; the Bring in tabs
 # what the menus offer (IA v3): Home's, Market prices' and Rates and settings' sections, each tab of them this person sees
 # (not the ones not built yet), and the New cost popup's tabs
 OFFERED = """() => [...Object.entries(CONFIG.sections).filter(([, s]) => ["home", "market", "rates"].includes(s.menu))
@@ -3867,6 +3867,8 @@ def main():
 
                     def may(addr):
                         need = NEEDS.get(addr)
+                        if isinstance(need, dict):          # {"all": (...)}: every one of them
+                            return set(need["all"]) <= allowed
                         return need is None or bool(({need} if isinstance(need, str) else set(need)) & allowed)          # a tuple: any one of them
                     page, wrong = person(who), []
                     for addr, hsh, sel in addresses:
@@ -3932,7 +3934,7 @@ def main():
                       f"{boxed} of {notes} boxed {page.errors[:3]}")
                 page.context.close()
                 # each page unticked in turn, for a Buyer: that page goes, every other still works, and nothing is refused
-                for perm in [k for k in sorted({x for v in NEEDS.values() for x in ((v,) if isinstance(v, str) else v)}) if k.startswith("page:") and k != "page:users"]:
+                for perm in [k for k in sorted({x for v in NEEDS.values() for x in ((v,) if isinstance(v, str) else v["all"] if isinstance(v, dict) else v)}) if k.startswith("page:") and k != "page:users"]:
                     app.api("/api/users/permissions", {"changes": [{"role": "Buyer", "permission": perm, "allowed": False}]}, who="gp@example.com")
                     wrong = walk("b@example.com")
                     app.api("/api/users/permissions", {"changes": [{"role": "Buyer", "permission": perm, "allowed": True}]}, who="gp@example.com")

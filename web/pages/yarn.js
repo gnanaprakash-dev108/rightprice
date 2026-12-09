@@ -16,7 +16,7 @@
   const isCotton = blend => /^(Cotton|Organic Cotton)/.test(String(blend ?? ""));          // rules/blend_rates.py _is_cotton
   const PH = "Placeholder";                                                                  // blends.py PH
   const CHIPS = [["all", "All"], ["cotton", "Cotton"], ["blends", "Blends and other fibres"]];
-  const P = { rows: [], chip: "all", blend: null, ctx: null };          // the page's latest answer; the table reads it
+  const P = { rows: [], chip: "all", blend: null, ctx: null, addrSearch: null };          // the page's latest answer; the table reads it
   const T = {};
   const rateWords = v => v === null || v === undefined || v === "" ? "" : fmt(Number(v), Number.isInteger(Number(v)) ? 0 : 2);
   const shown = () => P.rows.filter(r => P.chip === "all" || (P.chip === "cotton") === r.cotton);
@@ -73,11 +73,11 @@
       } }, "Save");
       return h("span", { class: "nw" }, inp, " ", src, " ", go);
     };
-    const heads = ["Yarn", "Fibre", "Count", "Rs per kg in use", "Confirmed", "New rate and its source", "Date", "Basis"];
-    const num = new Set([3]);
+    const heads = ["Yarn", "Fibre", "Count", "Ne", "Rs per kg in use", "Confirmed", "New rate and its source", "Date", "Basis"];
+    const num = new Set([3, 4]);
     const table = h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Blend and other fibre yarns: confirm a rate" },
       h("table", { class: "blend-yarns" }, h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { scope: "col", class: num.has(i) ? "n" : null }, t)))),
-        h("tbody", {}, d.yarns.map(y => h("tr", { "data-key": y.key }, [y.key, y.family, y.count, fmt(y.rate, 0), y.confirmed ? "Yes" : "No: not confirmed yet",
+        h("tbody", {}, d.yarns.map(y => h("tr", { "data-key": y.key }, [y.key, y.family, y.count, fmt(y.ne, 2), fmt(y.rate, 0), y.confirmed ? "Yes" : "No: not confirmed yet",
           rateBox(y), y.date ? day(y.date) : "", y.basis].map((v, i) => h("td", { class: num.has(i) ? "n" : null }, v)))))));
     // Add a yarn the master has not got (check round 36: in the Blends Edit)
     const fam = h("select", { "aria-label": "Yarn family" }, d.families.map(f => h("option", { value: f }, f)));
@@ -160,10 +160,12 @@
     const [t, b] = await Promise.all([sheet("Yarn_Rates"), getJSON("/api/blend-yarns").catch(() => null)]);
     P.rows = rowsOf(t); P.blend = b;
     const want = decodeURIComponent(arg || "");
-    if (CHIPS.some(c => c[0] === want)) P.chip = want;
-    else if (want) P.chip = "all";
+    P.chip = CHIPS.some(c => c[0] === want) ? want : "all";          // #yarn alone: All, whichever chip was on before
     const L = yarnTable();
-    if (want && !CHIPS.some(c => c[0] === want)) { L.search.text = want; L.search.mode = "exact"; L.search.active = { text: want, mode: "exact" }; if (L.input) L.input.value = want; }
+    const byAddress = want && !CHIPS.some(c => c[0] === want);
+    if (byAddress) { L.search.text = want; L.search.mode = "exact"; L.search.active = { text: want, mode: "exact" }; if (L.input) L.input.value = want; }
+    else if (P.addrSearch && L.search.active && L.search.active.text === P.addrSearch) { L.search.text = ""; L.search.active = null; if (L.input) L.input.value = ""; }          // the yarn an address searched, cleared
+    P.addrSearch = byAddress ? want : null;
     const count = id => id === "all" ? P.rows.length : P.rows.filter(r => (id === "cotton") === r.cotton).length;
     const editBox = h("div", { class: "yp-editbox" });
     const tableBox = h("div", { class: "card yp-table" });

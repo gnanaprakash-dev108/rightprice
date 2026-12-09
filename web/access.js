@@ -12,10 +12,14 @@ const can = perm => !RPA.me || (RPA.me.allowed || []).includes(perm);
 const canAny = (...perms) => perms.some(can);
 // IA v3 part E7: Rates and settings (rates, ratecard, freight, settings below) opens with its own permission, page:rates,
 // once the server has it (track 3, BE-Access); until then with today's page:prices. Written out, as check_server reads it.
-// which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them
+// which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them;
+// { all: [...] }: every one of them
 const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
   settings: "page:prices", costsheets: "page:costsheets", intake: ["do:edit_rates", "page:forecast"], rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices",
-  "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates",          // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates
+  // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates: { all: [...] } needs every one of them (they read
+  // their list page's addresses and return to it, so page:prices as well as do:edit_rates; the first named is the one
+  // check_server reads their calls under)
+  "cotton-in": { all: ["page:prices", "do:edit_rates"] }, "fx-in": { all: ["page:prices", "do:edit_rates"] },
   // (Yarn prices' Bring in prices, intake above: do:edit_rates for its three ways in, or page:forecast for Data sources and Our
   // mills' prices, part D8; the first named is the one check_server reads its calls under)
   group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
@@ -32,7 +36,7 @@ const OPEN_PAGES = ["connections", "all-uploads"];          // and the Uploads p
 const TAB_NEEDS = { cost: "page:cost", bulk: "do:upload", compare: "page:cost", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" };
 const ACTION_NEEDS = { "Upload quotes": "do:upload", "Uploads": "page:list", "Quote uploads": "page:list" };        // part F2: Right cost's ⋮ actions
-const needMet = need => !need || (Array.isArray(need) ? need.some(can) : can(need));
+const needMet = need => !need || (Array.isArray(need) ? need.some(can) : need.all ? need.all.every(can) : can(need));
 // whether this person may open a page of the shell (the menus, a section's tabs)
 const pageOpen = id => needMet(PAGE_NEEDS[id]);
 

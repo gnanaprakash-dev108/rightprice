@@ -163,7 +163,7 @@ const CONFIG = {
      the new address's section (that tab lit). #cotton, #fx and every other address are as they were. */
   moved: [
     ["blendyarns", () => "yarn/blends"],
-    ["budget", () => "forecast/ahead"],
+    ["budget", t => t ? "forecast/ahead/" + t : "forecast/ahead"],
     ["rates", t => t && CALC_SETTINGS_TABLES.includes(t) ? "settings/" + t : "ratecard" + (t ? "/" + t : "")],
     ["cost-checks", () => "settings/checks"],
     // sub-addresses whose table or tab moved to another page (the page itself stays)
