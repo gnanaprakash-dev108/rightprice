@@ -174,6 +174,59 @@ def _run(c, check, server):
           b3.get("status") == "ready" and shown3.get("status") == "expired" and not shown3.get("can_import") and imp3.status_code == 409 and gone,
           str([b3.get("status"), shown3.get("status"), imp3.status_code, gone]))
 
+    # ---------------------------------------------------------------- a worker that died: taken up again from a list read
+    old_ago = "2026-01-01T00:00:00+00:00"
+    quote_job._kick = lambda: None
+    try:
+        r4 = start(c, _book(quote_rows(n=5, prefix="MUDW")), name="MU died.xlsx").json()
+    finally:
+        quote_job._kick = kick
+    i4 = uploads.id_of(r4["batch"])
+    with store.get().tx(write=du.WRITE) as cx:          # claimed by a worker on another machine that then died: no sign of life since
+        du.claim(cx, i4, old_ago, "elsewhere:1")
+        du.set(cx, i4, alive_at=old_ago)
+    stuck = c.get(f"/api/uploads/{r4['batch']}").json()
+    quote_job._tended["at"] = None                      # the next read of the list tends (it does so at most every 30 s)
+    c.get("/api/uploads", params={"limit": 1})
+    b4 = wait(c, r4["batch"])
+    check(f"{k} a batch whose worker died (no sign of life) is taken up again from a read of the Uploads list and finishes with the same counts",
+          stuck.get("status") == "working" and b4.get("status") == "ready" and b4.get("records_shown") == "5 | 5" and b4.get("summary_shown") == "1 | 4",
+          str([stuck.get("status"), b4.get("status"), b4.get("records_shown"), b4.get("summary_shown")]))
+
+    # ---------------------------------------------------------------- an Import a restart stopped
+    with store.get().tx(write=du.WRITE) as cx:          # an Import going on now: Import and Discard wait
+        du.set(cx, i4, step="Importing", alive_at=uploads.now())
+    busy_i = c.post(f"/api/uploads/{r4['batch']}/import").status_code
+    busy_d = c.post(f"/api/uploads/{r4['batch']}/discard").status_code
+    with store.get().tx(write=du.WRITE) as cx:          # the server stopped during it, long ago
+        du.set(cx, i4, alive_at=old_ago)
+    quote_job._tended["at"] = None
+    c.get("/api/uploads", params={"limit": 1})
+    with store.get().tx() as cx:
+        freed = du.one(cx, i4)["step"]
+    imp4 = c.post(f"/api/uploads/{r4['batch']}/import")
+    check(f"{k} an Import a restart stopped ('Importing' with no sign of it for 5 minutes) is let go: the batch can be imported again; "
+          "one going on now makes Import and Discard wait (409)",
+          busy_i == 409 and busy_d == 409 and freed == "" and imp4.status_code == 200 and imp4.json().get("imported") == 5,
+          str([busy_i, busy_d, freed, imp4.status_code, str(imp4.json())[:120]]))
+
+    # ---------------------------------------------------------------- held files: at most OPEN_CAP waiting per person
+    cap = quote_job.OPEN_CAP
+    try:
+        quote_job.OPEN_CAP = 0                          # as if this person already had their 20 waiting
+        capped = start(c, _book(quote_rows(n=2, prefix="MUCP")), name="MU capped.xlsx")
+    finally:
+        quote_job.OPEN_CAP = cap
+    check(f"{k} a person with {cap} batches waiting for Import cannot check another until they import or discard some (409, said)",
+          capped.status_code == 409 and "waiting for Import" in capped.json().get("detail", "") and cap == 20, f"{capped.status_code} {capped.text[:200]}")
+
+    # ---------------------------------------------------------------- read on drop: never another sheet's template
+    from rules import calculator as _calc
+    _calc._used_template.v = "another sheet's template"
+    fresh = c.post("/api/uploads/quotes/read", files={"file": ("MU fresh.xlsx", _book(quote_rows(n=2, prefix="MUFR")))}).json()
+    check(f"{k} read on drop says the template it used for this sheet only (none for the RightPrice template), never one an earlier "
+          "sheet on the same thread used", fresh.get("template_used") is None and fresh.get("kind") == "RightPrice template", str(fresh)[:200])
+
     # ---------------------------------------------------------------- nothing to import; Validation Failed
     nothing = start(c, _book([dict(x, **{"Fabric code": None}) for x in quote_rows(n=2, prefix="MUNO")]), name="MU no codes.xlsx").json()
     bn = wait(c, nothing["batch"])
@@ -285,6 +338,19 @@ def _run(c, check, server):
         other = c.get(f"/api/uploads/{bid}", headers=bh)
         ring = c.get("/api/uploads/working", headers=bh).json()
         imp_b = c.post(f"/api/uploads/{bb_.get('batch')}/import", headers=bh)
+        rb2 = start(c, _book(quote_rows(n=2, prefix="MUBA")), name="MU bea admin.xlsx", headers=bh)
+        bb2 = wait(c, rb2.json().get("batch"), headers=bh) if rb2.status_code == 200 else {}
+        from rules import calculator as _calc
+        real_accept, seen_accept = _calc.accept, {}
+
+        def watching(*a, **kw):
+            seen_accept.update(who=a[3] if len(a) > 3 else kw.get("who"), template_by=kw.get("template_by"))
+            return real_accept(*a, **kw)
+        _calc.accept = watching
+        try:
+            imp_gp = c.post(f"/api/uploads/{bb2.get('batch')}/import", headers=gp_h)
+        finally:
+            _calc.accept = real_accept
     finally:
         os.environ.pop("RIGHTPRICE_ADMINS", None)
     check(f"{k} H10: a Buyer sees only their own rows (their screen upload and their upload through Claude); an admin sees everyone's, the "
@@ -292,6 +358,9 @@ def _run(c, check, server):
           rb.status_code == 200 and {x["filename"] for x in bea["rows"]} == {"MU bea.xlsx", "MU claude.xlsx"} and bea["all"] == 2 and not bea["sees_all"]
           and gp["sees_all"] and gp["all"] == len(rows_now) + 1 and other.status_code == 404 and ring == {"working": False, "count": 0}
           and imp_b.status_code == 200, str([rb.status_code, sorted(x["filename"] for x in bea["rows"]), gp.get("all"), len(rows_now), other.status_code, imp_b.status_code]))
+    check(f"{k} an admin importing a Buyer's batch: kept as the admin's Import, read with (and its columns kept under) the Buyer's template",
+          imp_gp.status_code == 200 and seen_accept.get("template_by") == "bea.upload@example.com" and seen_accept.get("who") == "gp@example.com",
+          str([imp_gp.status_code, seen_accept]))
 
     # ---------------------------------------------------------------- the list: search, filters, sort, paging
     every = _log_rows(c)

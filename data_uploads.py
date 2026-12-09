@@ -90,6 +90,17 @@ def file(c, log_id):
     return None if r is None or r[0] is None else bytes(r[0])
 
 
+def open_count(c, owner, by):
+    """How many quote batches one person has queued, being costed or waiting for Import (their e-mail, else their name)."""
+    if owner:
+        r = c.one("SELECT COUNT(*) FROM upload_log WHERE status IN ('queued', 'working', 'ready') AND ref_kind IS NULL "
+                  "AND object = 'Right cost quotes' AND owner_email = %s", (owner,))
+    else:
+        r = c.one("SELECT COUNT(*) FROM upload_log WHERE status IN ('queued', 'working', 'ready') AND ref_kind IS NULL "
+                  "AND object = 'Right cost quotes' AND owner_email = '' AND uploaded_by = %s", (by,))
+    return int(r[0] if r else 0)
+
+
 def ready_past(c, at):
     """The batches waiting for Import whose hold ended before `at`."""
     return [i for (i,) in c.all("SELECT id FROM upload_log WHERE status = 'ready' AND held_until IS NOT NULL AND held_until < %s", (at,))]

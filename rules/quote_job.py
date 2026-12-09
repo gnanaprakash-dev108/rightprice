@@ -29,6 +29,11 @@ from rules import common, uploads
 LIMIT = 10 * 1024 * 1024            # a quote sheet is a small file (as Right cost's upload today)
 HOLD_DAYS = 30                      # answer 43: a batch waiting for Import is held this long, then Expired
 BEAT, STALE = 15, 90                # seconds between a job's signs of life; without one this long, a restart stopped it
+IMPORT_STALE = 300                  # seconds: an Import a restart stopped ('Importing' this old) is free to run again
+TEND_EVERY = 30                     # seconds between the checks for stopped jobs, stale Imports and expired holds
+OPEN_CAP = 20                       # batches one person may have waiting for Import at once
+TOO_MANY = (f"You have {OPEN_CAP} batches waiting for Import or Discard on the Uploads page: import or discard some of them "
+            "first. Nothing was kept.")
 GIVE_WAY = 0.01                     # seconds the job leaves the store free after each line
 RUNNER = f"{socket.gethostname()}:{os.getpid()}"
 FORM = ("freight_included", "gst_included", "gst_pct", "per_kg", "mill", "plant", "mapping", "remap", "template")
@@ -58,6 +63,7 @@ def read_on_drop(filename, data, form=None, who=""):
     payload = form_payload(form or {})
     calculator.terms_of(payload)
     m = common.get_masters()
+    calculator._used_template.v = None          # the thread is a pooled one: never another sheet's template
     try:
         kind, rows, sheet, mapping = calculator.read_book(filename, data, m, payload, who)
     except calculator.NeedsMapping as e:
@@ -89,6 +95,8 @@ def start(filename, data, form=None, who=""):
     payload["_who"] = owner or by               # whose column template read_book may use (the uploader's own)
     expire()
     with store.get().tx(write=du.WRITE) as c:
+        if du.open_count(c, owner, by) >= OPEN_CAP:
+            raise common.Refused(409, TOO_MANY)
         i = du.add(c, {"object": uploads.QUOTES, "filename": filename[:300], "status": "queued", "uploaded_by": by, "owner_email": owner,
                        "uploaded_at": uploads.now(), "file": data, "sha256": hashlib.sha256(data).hexdigest(), "payload": payload,
                        "step": "Waiting to be costed"})
@@ -113,19 +121,26 @@ def _kick():
 
 
 def _queued():
+    """The batches queued; None while the database is away."""
     try:
         with store.get().tx() as c:
             return [i for i, status, _, _ in du.waiting(c) if status == "queued"]
     except store.StoreUnavailable:
-        return []
+        return None
+
+
+AWAY_WAIT = 5
 
 
 def _worker():
     while True:
         waiting = _queued()
+        if waiting is None:                     # the database away (a deploy, a restart of it): wait and try again
+            time.sleep(AWAY_WAIT)
+            continue
         if not waiting:
             with _jobs_lock:
-                if not _queued():
+                if _queued() == []:
                     _jobs["thread"] = None
                     return
             continue
@@ -347,8 +362,10 @@ def import_batch(batch, headers=None, who=""):
     imp = (r["summary"] or {}).get("importable") or 0
     if not imp:
         raise common.Refused(409, f"{uploads.batch_id(i)} has nothing to import.")
+    at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
-        took = c.run("UPDATE upload_log SET step = 'Importing' WHERE id = %s AND status = 'ready' AND step <> 'Importing'", (i,)).rowcount
+        took = c.run("UPDATE upload_log SET step = 'Importing', alive_at = %s WHERE id = %s AND status = 'ready' "
+                     "AND (step <> 'Importing' OR alive_at IS NULL OR alive_at < %s)", (at, i, _ago(IMPORT_STALE))).rowcount
         data = du.file(c, i)
     if took != 1:
         raise common.Refused(409, f"{uploads.batch_id(i)} is being imported already.")
@@ -358,8 +375,8 @@ def import_batch(batch, headers=None, who=""):
         p = {k: v for k, v in (r["payload"] or {}).items() if k != "_who"}
         p.update(sha256=r["sha256"], bulk=True)
         by, _ = uploads.uploader(who)
-        with uploads.quiet():
-            out = calculator.accept(r["filename"], data, p, by or who)
+        with uploads.quiet():           # kept as the one who imports it; read with, and its columns kept under, the uploader's template
+            out = calculator.accept(r["filename"], data, p, by or who, template_by=(r["payload"] or {}).get("_who") or "")
     except BaseException:
         _set(i, step="")
         raise
@@ -381,19 +398,33 @@ def discard(batch, headers=None, who=""):
     by, _ = uploads.uploader(who)
     with store.get().tx(write=du.WRITE) as c:
         took = c.run("UPDATE upload_log SET status = 'discarded', step = '', file = NULL, summary = %s WHERE id = %s AND status = 'ready' "
-                     "AND step <> 'Importing'", (json.dumps(dict(r["summary"] or {}, discarded_by=by or who, discarded_at=uploads.now())), i)).rowcount
+                     "AND (step <> 'Importing' OR alive_at IS NULL OR alive_at < %s)",
+                     (json.dumps(dict(r["summary"] or {}, discarded_by=by or who, discarded_at=uploads.now())), i, _ago(IMPORT_STALE))).rowcount
     if took != 1:
         raise common.Refused(409, f"{uploads.batch_id(i)} is being imported: it cannot be discarded now.")
     return _shown(i)
 
 
+def _ago(seconds):
+    return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=seconds)).isoformat(timespec="seconds")
+
+
 def expire():
-    """The batches past their hold: Expired, their files let go (answer 43). Never raises."""
+    """The batches past their hold: Expired, their files let go (answer 43). An Import a restart stopped ('Importing' with
+    no sign of it for IMPORT_STALE seconds) is let go, so the batch can be imported or discarded again (Import counts the
+    rows it kept before as already kept). A batch still not costed HOLD_DAYS after it came, with no job on it, is Expired
+    too. Never raises."""
     try:
+        now = uploads.now()
         with store.get().tx(write=du.WRITE) as c:
-            for i in du.ready_past(c, uploads.now()):
+            c.run("UPDATE upload_log SET step = '' WHERE status = 'ready' AND step = 'Importing' AND (alive_at IS NULL OR alive_at < %s)",
+                  (_ago(IMPORT_STALE),))
+            for i in du.ready_past(c, now):
                 c.run("UPDATE upload_log SET status = 'expired', file = NULL, step = '' WHERE id = %s AND status = 'ready' "
                       "AND step <> 'Importing'", (i,))
+            c.run("UPDATE upload_log SET status = 'expired', file = NULL, step = '', completed_at = %s WHERE status IN ('queued', 'working') "
+                  "AND ref_kind IS NULL AND object = %s AND uploaded_at < %s AND (alive_at IS NULL OR alive_at < %s)",
+                  (now, uploads.QUOTES, _ago(HOLD_DAYS * 86400), _ago(STALE)))
     except Exception:
         pass
 
@@ -444,9 +475,28 @@ def _quietly(fn):
     return run
 
 
-def resume_at_start():
+_tended = {"at": None}
+_tend_lock = threading.Lock()
+
+
+def tend(force=False):
+    """Expired holds and stale Imports let go, and jobs a restart or a database outage stopped taken up again: from the
+    Uploads page's reads (as the purchase-file and Fab library jobs are) and from a timer, at most every TEND_EVERY seconds."""
+    with _tend_lock:
+        last = _tended["at"]
+        if not force and last is not None and time.monotonic() - last < TEND_EVERY:
+            return
+        _tended["at"] = time.monotonic()
     _quietly(expire)()
     _quietly(resume)()
-    later = threading.Timer(STALE + 10, _quietly(resume))
-    later.daemon = True
-    later.start()
+
+
+def _timer():
+    tend(force=True)
+    t = threading.Timer(STALE + 10, _quietly(_timer))      # re-arms itself: a job stranded at any time is taken up within minutes
+    t.daemon = True
+    t.start()
+
+
+def resume_at_start():
+    _quietly(_timer)()

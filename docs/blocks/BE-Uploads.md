@@ -23,6 +23,10 @@ check on each line (`calculator._check_rows` on that one line; a repeat of an ea
 a restart never checks the earlier lines again) and today's costing (`brain.quote_costings`, as the check's preview).
 Ready to import is held 30 days (then Expired), Import (`calculator.accept` with the held file, its SHA-256, answer 49's mill
 rule) by the uploader or an admin, then Completed with "Imported: N added"; Discard; nothing to import: Completed ⚠.
+An admin's Import reads the file with, and keeps its columns under, the uploader's template (`accept(template_by=)`).
+`quote_job.tend` (from the Uploads reads, at most every 30 s, and a timer that re-arms itself) takes up jobs a restart or a
+database outage stopped, lets go an Import a restart stopped (no sign for 5 minutes) and ends the 30-day holds; the worker
+waits for the database rather than stopping. One person may have at most 20 batches queued, being costed or waiting.
 Answer 49 is `calculator.mill_rule` (BE-Calculator), used by the job and by Import alike; with Freight included ticked the
 upload's Mill and Plant give the lane (`calc_upload.lane_from_upload`, db/101, read by `price_items`). H2: Bulk upload's
 form reads unticked when Freight included or GST included is not sent; `TERMS_DEFAULT`, the uploads kept, Create cost's rows

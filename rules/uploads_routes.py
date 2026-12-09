@@ -45,16 +45,19 @@ async def _file(file):
 
 @router.get("/api/uploads", MEMBER)
 def uploads_list(request: Request = None):
+    quote_job.tend()                                    # stopped jobs taken up, holds ended (as the purchase-file jobs from their lists)
     return uploads.page(dict(request.query_params) if request is not None else {}, _headers(request))
 
 
 @router.get("/api/uploads/working", MEMBER)
 def uploads_working(request: Request = None):
+    quote_job.tend()
     return uploads.working_mine(_headers(request))
 
 
 @router.get("/api/uploads/{batch}", MEMBER)
 def uploads_batch(batch: str, offset: int = 0, limit: int = 500, request: Request = None):
+    quote_job.tend()
     return uploads.batch(batch, _headers(request), offset=offset, limit=limit)
 
 

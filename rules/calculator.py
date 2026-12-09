@@ -1060,25 +1060,27 @@ def start_placing(source="start"):
 
 @upload_log.logs(upload_log.QUOTES, counts=upload_log.quote_counts)        # Claude's calculator_upload and today's upload: kept at once (answer 47)
 @common.one_at_a_time
-def accept(filename, data, payload=None, who=""):
+def accept(filename, data, payload=None, who="", template_by=""):
     """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
-    A start-up placing that failed is tried again first."""
+    A start-up placing that failed is tried again first. template_by: whose column template the file is read with and kept
+    under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it."""
     start_placing("upload")
     try:
-        return _accept(filename, data, payload, who)
+        return _accept(filename, data, payload, who, template_by)
     finally:
         forget_book()
 
 
-def _accept(filename, data, payload=None, who=""):  # noqa: C901
+def _accept(filename, data, payload=None, who="", template_by=""):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
     m = common.get_masters()
     t = terms_of(payload)
     payload = payload or {}
+    owner = str(template_by or who)                     # whose column template (Uploads' Import by an admin: the uploader's)
     try:
-        kind, rows, _, mapping = read_book(filename, data, m, payload, who)
+        kind, rows, _, mapping = read_book(filename, data, m, payload, owner)
     except NeedsMapping as e:
         raise common.Refused(400, "Say which of the sheet's columns is which first (Check the file asks for it). Its headings: "
                              + ", ".join(e.headings[:40]) + ". The tool's guess: " + json.dumps(e.guess))
@@ -1130,13 +1132,13 @@ def _accept(filename, data, payload=None, who=""):  # noqa: C901
             dc.add_card(c, dict(card["card"], mill_key=mills.mill_key(card["mill"]), mill=card["mill"], upload_id=uid, upload=label), who, _now())
         out["rate_card"] = {"mill": card["mill"], "words": card["words"], "rows_off": card["rows_off"]}
     if mapping:                     # GP: a layout is kept as a named template (the mill's, else the uploader's) and used again
-        key = mills.mill_key(mill) if mill else (f"by:{who}" if who else "")
+        key = mills.mill_key(mill) if mill else (f"by:{owner}" if owner else "")
         if key:
-            name = str(payload.get("template") or "").strip()[:80] or (f"{mill} layout" if mill else f"{who}'s layout")
+            name = str(payload.get("template") or "").strip()[:80] or (f"{mill} layout" if mill else f"{owner}'s layout")
             heads = sorted({v for v in mapping.values() if isinstance(v, str)})
             with st.tx(write=dc.KIND) as c:
-                dc.set_mapping(c, key, mill or who, mapping, who, _now(), name=name, headings=heads)
-            out["mapping_saved_for"] = mill or who
+                dc.set_mapping(c, key, mill or owner, mapping, who, _now(), name=name, headings=heads)
+            out["mapping_saved_for"] = mill or owner
             out["template"] = name
     try:
         desk.sync(who)
