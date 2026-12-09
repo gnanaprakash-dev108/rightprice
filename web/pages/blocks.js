@@ -15,7 +15,7 @@ window.RP_BLOCKS = (() => {
     dashboard: "FE-Home",
     rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", uploads: "FE-RightCost-Uploads", meeting: "FE-Meeting", club: "FE-Club",
     yarn: "FE-Market-Yarn", cotton: "FE-Market-Cotton", fx: "FE-Market-FX", freight: "FE-Rates-Freight",
-    intake: "FE-Market-BringIn", ratecard: "FE-Rates-RateCard", costsheets: "FE-Rates-CostSheets",
+    intake: "FE-Market-BringIn", "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn", ratecard: "FE-Rates-RateCard", costsheets: "FE-Rates-CostSheets",
     settings: "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", forecast: "FE-Market-YarnForecast", budget: "FE-Market-CostAhead",
     "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", groups: "FE-Purchases-FabGroups", group: "FE-Purchases-FabGroup",
     samples: "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", plan: "FE-Purchases-Plan",
@@ -23,6 +23,8 @@ window.RP_BLOCKS = (() => {
     audit: "FE-Admin-ChangeRecord", errors: "FE-Admin-ErrorLog", switches: "FE-Admin-Switches", health: "FE-Admin-Health",
     connections: "FE-Connections", "all-uploads": "FE-Uploads",
   };
+  // a page drawn under another page's address (IA v3 part D3: Fabric cost ahead under Yarn forecast's chips, #forecast/ahead)
+  const SUB_PAGES = { "forecast/ahead": "FE-Market-CostAhead" };
   // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address
   const SUPPLIERS_TAB = "FE-Suppliers";
   // Right cost's tabs on the list's own address (IA v3): Compare, the Negotiation desk and What-if, each its own block
@@ -47,6 +49,8 @@ window.RP_BLOCKS = (() => {
     if (id === "rightcost" && typeof state !== "undefined" && state && CALC_TABS[state.tab]) return CALC_TABS[state.tab];
     const chip = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[1];
     if (id === "settings" && SETTINGS_CHIPS[chip]) return SETTINGS_CHIPS[chip];
+    const sub = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/").slice(0, 2).join("/");
+    if (SUB_PAGES[sub]) return SUB_PAGES[sub];
     if (PAGES[id]) return PAGES[id];
     // an old address that now opens in a new place (IA v3: #blendyarns, #rates) is that place's block
     const mv = typeof CONFIG !== "undefined" && CONFIG.moved ? CONFIG.moved.find(m => m[0] === id) : null, to = mv && mv[1]("");

@@ -432,6 +432,32 @@ window.RP = (function () {
 
   const GROUP_COLOR = ["--g1", "--g2", "--g3", "--g4", "--g5", "--g6", "--g7", "--g8"];
 
+  /* ------------------------------------------------------------------ the ⓘ beside the title (CLAUDE.md rule 5, IA v3)
+     A page says one line at most; the rest is behind an ⓘ beside the section's title, opened by a click (or Enter), closed
+     by a click outside it or Esc. A page asks for it while it draws: ctx.info(text or node, ...) (nothing given: no ⓘ).
+     It sits in the frame's heading (.framehead .headrow), drawn by the shell (web/rightcost.js renderPage), which puts it
+     back with placeInfo(box) when it draws the heading again over the same page. */
+  function infoBtn(parts) {
+    const pop = h("div", { class: "pginfo-pop", role: "note", hidden: true }, parts.map(x => typeof x === "string" ? h("p", {}, x) : x));
+    const btn = h("button", { type: "button", class: "pginfo-btn", "aria-label": "About this page", "aria-expanded": "false" }, "\u24D8");
+    const wrap = h("span", { class: "pginfo" }, btn, pop);
+    const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc, true); };
+    const outside = e => { if (!wrap.contains(e.target)) close(); };
+    const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); btn.focus(); } };
+    btn.addEventListener("click", () => {
+      if (!pop.hidden) return close();
+      pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+      document.addEventListener("click", outside, true); document.addEventListener("keydown", esc, true);
+    });
+    return wrap;
+  }
+  function placeInfo(box) {
+    const head = box && box.previousElementSibling, row = head && head.classList.contains("framehead") ? head.querySelector(".headrow") : null;
+    if (!row) return;
+    row.querySelectorAll(":scope > .pginfo").forEach(e => e.remove());
+    if (box.rpInfo && box.rpInfo.length) row.append(infoBtn(box.rpInfo));
+  }
+
   // ------------------------------------------------------------------ showing a page
   /* Draws page id into box, the shell's scrolling box for it: "Loading..." first, then the page. A page drawn again
      over itself (ctx.reload) or replaced by another before it finished is never painted twice. */
@@ -439,7 +465,9 @@ window.RP = (function () {
     const p = pages[id], token = box.rpToken = Symbol(), fresh = !!ctx.freshMeta;
     const root = h("div", { class: p.look === "shell" ? "pgshell" : "pg" });
     box.dataset.page = id;
-    ctx = Object.assign({ inPopup: false }, ctx, { root: box, freshMeta: false, reload: () => show(id, arg, box, ctx) });
+    ctx = Object.assign({ inPopup: false }, ctx, { root: box, freshMeta: false, reload: () => show(id, arg, box, ctx),
+      info: (...parts) => { if (box.rpToken !== token) return; box.rpInfo = parts.filter(x => x !== null && x !== undefined && x !== ""); placeInfo(box); } });
+    box.rpInfo = null; placeInfo(box);
     hideTip();
     fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
     const offline = () => navigator.onLine === false;
@@ -464,6 +492,6 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar,
+      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
       paisa, isFirm, rsShort, lakh } };
 })();

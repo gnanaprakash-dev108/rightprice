@@ -75,7 +75,7 @@ each block's Check tags line.
   [FE-RightCost-Mills](#fe-rightcost-mills), [FE-RightCost-WhatIf](#fe-rightcost-whatif), [FE-RightCost-Uploads](#fe-rightcost-uploads),
   [FE-NegoDesk](#fe-negodesk), [FE-Meeting](#fe-meeting), [FE-Club](#fe-club), [FE-Purchases-Plan](#fe-purchases-plan),
   [FE-Compare](#fe-compare), [FE-Pack](#fe-pack), [FE-Market-Shared](#fe-market-shared), [FE-Market-Yarn](#fe-market-yarn),
-  [FE-Market-Cotton](#fe-market-cotton), [FE-Market-FX](#fe-market-fx), [FE-Rates-Freight](#fe-rates-freight),
+  [FE-Market-Cotton](#fe-market-cotton), [FE-Market-CottonIn](#fe-market-cottonin), [FE-Market-FX](#fe-market-fx), [FE-Market-FXIn](#fe-market-fxin), [FE-Rates-Freight](#fe-rates-freight),
   [FE-Market-Yarn](#fe-market-yarn), [FE-Market-BringIn](#fe-market-bringin), [FE-Rates-RateCard](#fe-rates-ratecard),
   [FE-Rates-RateCard](#fe-rates-ratecard), [FE-Rates-CostSheets](#fe-rates-costsheets), [FE-Rates-Settings](#fe-rates-settings),
   [FE-Rates-CostChecks](#fe-rates-costchecks), [FE-Rates-Shared](#fe-rates-shared), [FE-Market-YarnForecast](#fe-market-yarnforecast), [FE-Market-CostAhead](#fe-market-costahead),
@@ -140,7 +140,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads, rates; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads, rates, market; a change here runs every check
 
 ### FE-Kit
 
@@ -166,7 +166,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads, rates; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads, rates, market; a change here runs every check
 
 ### FE-Home
 
@@ -503,34 +503,34 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 2 ("Yarn prices:", "The dated rate moves the purchase orders"), 2-forecast, 2-packageb (Budget); check_server dated_checks.
 
-**Check tags:** check_server: rates, rightcost, intake, package_b_before, dated, forecast, f3b, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, 2-forecast, phones, package_d, package_e, f3b
+**Check tags:** check_server: rates, rightcost, intake, package_b_before, dated, forecast, f3b, access; check_browser: 1, 2-supplier, 2-prices, 2-packageb, 2-forecast, phones, package_d, package_e, f3b, market
 
 ### FE-Market-Yarn
 
-**Purpose:** Market prices > Yarn prices (`#yarn`): the yarn master (edited here), the market reference, the master set against the market, and the dated yarn rates card (FE-Market-Shared).
+**Purpose:** Market prices > Yarn prices > Yarn prices (`#yarn`, IA v3 part D2): one table of every yarn of the yarn master, blend and other fibre yarns included, on Right cost's table (RP.table: the WFX toolbar, views, the Columns panel) with the chips All · Cotton · Blends and other fibres (`#yarn/cotton`, `#yarn/blends`; `#blendyarns` opens the Blends chip) and Edit above it. Edit: the yarn master (All, Cotton), or the Blend yarns page's functions moved here (Blends: a rate confirmed with its source, Add a yarn, the template, the fibre factors). Folded under the table: the dated yarn rates (FE-Market-Shared), the market reference, the master against the market, the prices asked for and every change.
 
 **Files:**
 - `web/pages/yarn.js`
-- `web/pages/blendyarns.js`
+- `web/pages/yarn.css`
 
-**Requests:** calls `GET /api/dashboard` (yarn prices), `GET /api/table/{sheet}`, `PUT /api/table/{sheet}` (RP.kit.tableCard); the dated rates card's (FE-Market-Shared).
+**Requests:** calls `GET /api/table/{sheet}` (Yarn_Rates, Fibre_Factors, Market_Yarn), `PUT /api/table/{sheet}` (RP.kit.editTable, tableCard), `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/dashboard` (master against market); the dated rates card's (FE-Market-Shared).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-Market-Shared (`RPDated.card`), BE-Rates, BE-Dashboard.
+**Depends on:** FE-Kit, FE-Shell, FE-RightCost-Shared (RP.table), FE-Market-Shared (`RPDated.card`), BE-Rates, BE-Dashboard.
 
-**Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"); check_server suite ("Yarn rate edit").
+**Checks:** check_browser 1 ("Yarn prices opens"), 2 ("Yarn prices:", "After a change of rates every page answers at once"), market ("Market prices, Yarn prices: 45 rows", "a blend rate confirmed in Edit"); check_server suite ("Yarn rate edit").
 
-**Check tags:** check_server: rates, rightcost, dated, blends, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e
+**Check tags:** check_server: rates, rightcost, dated, blends, access; check_browser: 1, 2-supplier, 2-prices, phones, package_d, package_e, market
 
 ### FE-Market-Cotton
 
-**Purpose:** Market prices > Cotton prices (`#cotton`): the Shankar-6 history, its chart, and a price added.
+**Purpose:** Market prices > Cotton prices > Cotton prices (`#cotton`): the Shankar-6 history and its chart (the form to add a price is on Bring in prices, FE-Market-CottonIn).
 
 **Files:**
 - `web/pages/cotton.js`
 
-**Requests:** calls `GET /api/cotton`, `POST /api/cotton`.
+**Requests:** calls `GET /api/cotton`.
 
 **Tables:** none.
 
@@ -538,16 +538,33 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Cotton prices opens"), 2 ("Cotton prices:"); check_server suite ("Cotton price added").
 
-**Check tags:** check_server: rates, rightcost, access; check_browser: 1, 2-prices, package_d
+**Check tags:** check_server: rates, rightcost, access; check_browser: 1, 2-prices, package_d, market
+
+### FE-Market-CottonIn
+
+**Purpose:** Market prices > Cotton prices > Bring in prices (`#cotton-in`, IA v3 part D5): a Shankar-6 price added (the form moved from Cotton prices); do:edit_rates.
+
+**Files:**
+- `web/pages/cotton-in.js`
+
+**Requests:** calls `POST /api/cotton`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser 2 ("Cotton prices:"), market ("a Viewer ... no Bring in tab").
+
+**Check tags:** check_browser: 1, 2-prices, package_d, market
 
 ### FE-Market-FX
 
-**Purpose:** Market prices > Exchange rates (`#fx`): rupees per unit of each currency, by month.
+**Purpose:** Market prices > Exchange rates > Exchange rates (`#fx`): rupees per unit of each currency, by month (the two forms are on Bring in exchange rates, FE-Market-FXIn).
 
 **Files:**
 - `web/pages/fx.js`
 
-**Requests:** calls `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`.
+**Requests:** calls `GET /api/fx-rates`.
 
 **Tables:** none.
 
@@ -555,7 +572,24 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Exchange rates opens").
 
-**Check tags:** check_server: rightcost, access; check_browser: 1, package_d
+**Check tags:** check_server: rightcost, access; check_browser: 1, package_d, market
+
+### FE-Market-FXIn
+
+**Purpose:** Market prices > Exchange rates > Bring in exchange rates (`#fx-in`, IA v3 part D6): "Enter a rate" and "Bring in a table of rates", moved from Exchange rates; do:edit_rates.
+
+**Files:**
+- `web/pages/fx-in.js`
+
+**Requests:** calls `GET /api/fx-rates` (the sources a rate may name), `POST /api/fx-rates`, `POST /api/fx-rates/import`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser package_d ("exchange rate entry"), market ("a Viewer ... no Bring in tab").
+
+**Check tags:** check_browser: 1, package_d, market
 
 ### FE-Rates-Freight
 
@@ -576,20 +610,22 @@ rows ticked, with the questions to ask.
 
 ### FE-Market-BringIn
 
-**Purpose:** Market prices > Yarn prices > Bring in prices (`#intake`): yarn prices from a file, a web page or a price service, reviewed before anything is added; the reviewed rows as dated yarn rates (FE-Market-Shared) or a price site's data (FE-Market-YarnForecast).
+**Purpose:** Market prices > Yarn prices > Bring in prices (`#intake`, IA v3 part D4): three cards, yarn prices from a file, a web page or a price service (do:edit_rates), reviewed before anything is added, the reviewed rows also as dated yarn rates (FE-Market-Shared) or a price site's data (FE-Market-YarnForecast); below them Data sources and Our mills' prices with Price sites' data, moved from Yarn forecast (page:forecast; `#intake/sources`, `#intake/mills`; `#forecast/sources` and `/mills` open them).
 
 **Files:**
 - `web/pages/intake.js`
+- `web/pages/intake-yarn-data.js`
+- `web/pages/intake.css`
 
-**Requests:** calls `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`; the dated step's (FE-Market-Shared).
+**Requests:** calls `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`; the dated step's (FE-Market-Shared); Data sources and Our mills' prices (page:forecast): `GET /api/yarn-data`, `POST /api/yarn-data/fetch`, `GET /api/yarn-data/fetch/{fetch_id}`, `POST /api/yarn-data/keep`, `POST /api/yarn-data/discard`, `GET /api/yarn-data/prices`, `POST /api/yarn-data/prices`, `POST /api/yarn-data/prices/remove`, `POST /api/lists/forecast/download`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, FE-Market-Shared (`RPDated.fromIntake`), FE-Market-YarnForecast (`RPYarn.siteFromIntake`), BE-Rates.
+**Depends on:** FE-Kit, FE-Shell, FE-Market-Shared (`RPDated.fromIntake`, `RP_FC`), FE-Market-YarnForecast (`RPYarn.siteFromIntake`), BE-Rates, BE-Forecast.
 
-**Checks:** check_browser 1 ("Bring in prices opens"), 2 ("Bring in prices:"); check_server suite ("Bring in prices:").
+**Checks:** check_browser 1 ("Bring in prices opens"), 2 ("Bring in prices:"), 2-forecast ("a source's saved copy", "Our mills' prices"), market ("a Viewer sees Data sources and Our mills' prices"); check_server suite ("Bring in prices:").
 
-**Check tags:** check_server: rightcost, intake, dated, access; check_browser: 1, 2-prices, package_d
+**Check tags:** check_server: rightcost, intake, dated, access; check_browser: 1, 2-prices, package_d, market
 
 ### FE-Rates-RateCard
 
@@ -694,7 +730,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Yarn forecast opens"), 2 ("Yarn forecast:", "Our mills' prices:"); check_server forecast_checks, package_b_checks ("the forecast ... before any training").
 
-**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d, f3b
+**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d, f3b, market
 
 ### FE-Market-CostAhead
 
@@ -712,7 +748,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Budget opens"), 2 ("Budget:"); check_server package_b_checks ("... Budget before any training").
 
-**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d
+**Check tags:** check_server: rightcost, package_b_before, forecast, f3b, access; check_browser: 1, 2-packageb, 2-forecast, package_d, market
 
 ### FE-Purchases-Shared
 
@@ -1393,7 +1429,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3, rates
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3, rates, market
 
 ### BE-Settings
 
@@ -1855,6 +1891,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/localtable_browser.py` (check_browser.py's section "localtable": Right cost's table with its rows in the browser, RP.table's local mode, on made-up rows)
 - `checks/desk_browser.py` (called from checks/f3b_browser.py, section "f3b": the Negotiation desk on Right cost's table, a computer and an iPhone 13)
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
+- `checks/market_browser.py` (check_browser.py's section "market": IA v3 part D, Market prices: Yarn prices' rows and chips, a blend rate confirmed in Edit, Fabric cost ahead, what a Viewer sees, the old addresses)
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
@@ -1942,12 +1979,14 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-Meeting |
 | `#club`, `#club/<an Items group>` | Club orders | FE-Club |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
-| `#yarn` | Market prices > Yarn prices | FE-Market-Yarn |
+| `#yarn`, `#yarn/<cotton or blends>` | Market prices > Yarn prices | FE-Market-Yarn |
 | `#cotton` | Market prices > Cotton prices | FE-Market-Cotton |
+| `#cotton-in` | Market prices > Cotton prices > Bring in prices | FE-Market-CottonIn |
 | `#fx` | Market prices > Exchange rates | FE-Market-FX |
-| `#intake` | Market prices > Yarn prices > Bring in prices | FE-Market-BringIn |
-| `#forecast`, `#forecast/<sources, mills, report or settings>` | Market prices > Yarn prices > Yarn forecast | FE-Market-YarnForecast |
-| `#budget` | Market prices > Yarn prices > Yarn forecast > Fabric cost ahead | FE-Market-CostAhead |
+| `#fx-in` | Market prices > Exchange rates > Bring in exchange rates | FE-Market-FXIn |
+| `#intake`, `#intake/<sources or mills>` | Market prices > Yarn prices > Bring in prices | FE-Market-BringIn |
+| `#forecast`, `#forecast/<report or settings>` | Market prices > Yarn prices > Yarn forecast | FE-Market-YarnForecast |
+| `#forecast/ahead` (`#budget` opens it) | Market prices > Yarn prices > Yarn forecast > Fabric cost ahead | FE-Market-CostAhead |
 | `#ratecard` | Rates and settings > Mill rate card | FE-Rates-RateCard |
 | `#costsheets` | Rates and settings > Mill rate card > Mill cost sheets | FE-Rates-CostSheets |
 | `#freight` | Rates and settings > Freight charges | FE-Rates-Freight |

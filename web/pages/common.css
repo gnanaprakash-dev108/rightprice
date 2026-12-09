@@ -302,3 +302,15 @@
   .pg .hints { grid-template-columns: minmax(0, 1fr); } .pg .hints dd { margin-bottom: 6px; }
   .pg .verlist .btn { min-height: 44px; width: 100%; }
 }
+/* the ⓘ beside a page's title (CLAUDE.md rule 5, IA v3: one line on the page at most, the rest behind it): RP.kit.infoBtn */
+.pginfo { position: relative; display: inline-flex; align-items: center; }
+.pginfo-btn { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--rp-text2); font: 400 18px/1 var(--rp-font); cursor: pointer; }
+.pginfo-btn:hover, .pginfo-btn[aria-expanded="true"] { background: var(--rp-hover); color: var(--rp-text); }
+.pginfo-btn:focus-visible { outline: 2px solid var(--rp-link); outline-offset: 2px; }
+.pginfo-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: min(440px, calc(100vw - 40px)); box-sizing: border-box; padding: 12px 14px;
+  background: var(--rp-card); color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 12px; box-shadow: var(--rp-shadow); font: 400 13px/1.5 var(--rp-font); }
+.pginfo-pop p { margin: 0 0 8px; } .pginfo-pop p:last-child { margin-bottom: 0; }
+@media (max-width: 699.98px) {
+  .pginfo-btn { width: 44px; height: 44px; }
+  .pginfo-pop { position: fixed; left: 16px; right: 16px; width: auto; }
+}

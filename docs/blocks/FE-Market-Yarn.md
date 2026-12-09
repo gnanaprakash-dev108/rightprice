@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part D, Market prices (9 Dec 2026, branch claude/peaceful-gates-22pf80-t2-market; docs/specs/ia-v3.md D1-D11, picture 02, check round 36; not merged)
+
+Yarn prices is one table of the yarn master on Right cost's table (RP.table with the rows in the browser: the WFX toolbar, saved views, the Columns panel; Confirmed and Ne hidden there), with the chips All · Cotton · Blends and other fibres (cotton: a blend starting with Cotton or Organic Cotton; the made-up master 45 = 27 + 18) and Edit above it (GP's answer 1). Edit on All or Cotton is the yarn master's editor as before; on Blends it is the Blend yarns page's functions, moved as they were (a rate confirmed with its source, Add a yarn, the template, the fibre factors), saving through the same addresses. Dated yarn rates, the market reference, master against market, the prices asked for and every change are folded cards under the table, drawn when opened. `web/pages/blendyarns.js` removed (`#blendyarns` opens `#yarn/blends`); the page's own look in `web/pages/yarn.css`. The explanations moved behind the ⓘ beside the title. Checked: check_browser market (45/27/18, a blend rate confirmed in Edit saved as the Blend yarns page saved it).
+
 ## One block per page (7 Dec 2026, branch split-prc; GP: "one block per page"; not merged)
 
 A block of its own since 7 Dec 2026 (one block per page), its code moved as is. Its history before then is in [FE-Prices-Shared](FE-Prices-Shared.md).
