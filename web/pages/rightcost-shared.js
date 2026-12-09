@@ -1,24 +1,17 @@
-/* Right cost: what its pages share (block FE-RightCost-Shared): the Calculator's data and feature switch, the tiles and
-   actions over every tab (Upload quotes, Download Excel), the page's head and tabs, the helpers the negotiation parts
-   share, and the helpers of the pages #meeting and #club (RP_RC). Split by page on 7 Dec 2026, moved as it was: the Mills
-   tab is web/pages/rightcost-mills.js, What-if rightcost-whatif.js, the Negotiation desk rightcost-desk.js, a fabric's
-   page rightcost-item.js, the pages #meeting and #club rightcost-meeting.js and rightcost-club.js. */
-/* Right cost, the Calculator (part F2, GP's decisions of 3 Dec 2026): the tiles over the list, the upload of a mill's quote
-   sheet ("Check the file" first, then keep it, with its terms), the Mills and What-if tabs, and the downloads in fixed
-   formats. The rows themselves are Right cost's own list (web/pages/rightcost-list.js, the same table). The Negotiation desk
-   is web/pages/rightcost-desk.js. Data: /api/calculator (rules/calculator.py). */
+/* Right cost: what its pages share (block FE-RightCost-Shared): the Calculator's data and feature switch, the page's head
+   and tabs, Download Excel's menu, the upload, the helpers the negotiation parts share, and the helpers of the pages
+   #meeting and #club (RP_RC). Split by page on 7 Dec 2026: What-if is web/pages/rightcost-whatif.js, the Negotiation desk
+   rightcost-desk.js, a fabric's page rightcost-item.js, the pages #meeting and #club rightcost-meeting.js and
+   rightcost-club.js. IA v3 (GP, 9 Dec 2026, part G): the Mills tab and the tiles over the list are gone (G3, G18); Mills
+   stays in Download Excel. */
+/* Right cost, the Calculator (part F2, GP's decisions of 3 Dec 2026): the upload of a mill's quote sheet ("Check the file"
+   first, then keep it, with its terms), the What-if tab, and the downloads in fixed formats. The rows themselves are Right
+   cost's own list (web/pages/rightcost-list.js). Data: /api/calculator (rules/calculator.py). */
 "use strict";
 const CALC = { data: null, error: null, asked: 0, indexes: null,
   whatif: { yarn: 5, conv: 0, prices: {}, res: null, busy: false, rise: null, riseKey: "", asked: 0, keep: true, by: "pct", rsKg: 20, claim: "",
     ix: { index_id: "", source: "", base_date: "", base_index: "100", index_date: "", index_now: "100", band: "3", mode: "" } } };
 const calcTile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : ""), title: sub || null }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
-// part P1 (4 Dec 2026): a tile opens the rows behind its figure: the list filtered on "In the totals" (the server's own words
-// for where each row stands, rules/quote_totals.py), so the figure is the sum over the rows listed
-const calcOpenTally = (words, name) => { state.cls = "Fabric list"; store.set("cls", state.cls); state.filters = { tally: words.slice() }; state.search.active = null; state.search.text = ""; state.costedOnly = false; state.saved = "Default"; state.tab = "items";
-  if (decodeURIComponent(location.hash.slice(1)).split("?")[0] !== "rightcost") location.hash = "#rightcost"; else rerunWithSkeleton(); toast(`${name}: the rows behind the figure`); };
-const calcTileOpen = (label, big, sub, cls, words) => { const t = calcTile(label, big, sub, cls); if (!words) return t;
-  t.classList.add("open"); t.setAttribute("role", "button"); t.tabIndex = 0; t.setAttribute("aria-label", `${label}: ${big}. Show the rows behind it`);
-  const go = () => calcOpenTally(words, label); t.addEventListener("click", go); t.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); return t; };
 const calcJSON = async (path, opts) => {
   const r = await fetch(path, opts);
   if (!r.ok) { let m = r.statusText; try { m = (await r.json()).detail || m; } catch (e) { /* not JSON */ } throw new Error(m); }
@@ -31,33 +24,12 @@ const calcShown = () => !!(CALC.data && CALC.data.feature && CALC.data.feature.s
 async function calcLoad() {
   if (!can("page:rightcost")) return;
   const asked = ++CALC.asked;
-  try { const d = await calcJSON("/api/calculator"); if (asked !== CALC.asked) return; CALC.data = d; CALC.error = null; CALC.conv = null; calcConversion.asked = false; }
+  try { const d = await calcJSON("/api/calculator"); if (asked !== CALC.asked) return; CALC.data = d; CALC.error = null; }
   catch (e) { CALC.error = e.message; }
   if (onRightCost()) render();
 }
 
-// ------------------------------------------------------------------ the tiles and the actions over the list
-function calcHead() {
-  const d = CALC.data, k = d && d.kpis;
-  const acts = h("div", { class: "calc-acts noprint" },
-    can("do:upload") ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, h("span", { html: svg("plus") }), "Upload quotes") : null,
-    can("page:list") && calcShown() ? h("a", { class: "btn", href: "#uploads" }, "Uploads" + (d ? ` (${d.uploads.length})` : "")) : null,
-    h("button", { type: "button", class: "btn", "aria-haspopup": "menu", onclick: e => calcDownloadMenu(e.currentTarget) }, "Download Excel ▾"));
-  if (!k) return h("div", { class: "calc-head" }, CALC.error ? h("p", { class: "note" }, "The Calculator's figures could not be loaded: " + CALC.error) : null, acts);
-  const tiles = h("div", { class: "stiles calc-tiles" + (state.tab === "items" ? " compact" : "") },          // a phone's list: the figures alone, so the list comes up
-    // part P1 (4 Dec 2026): one definition each (rules/quote_totals.py): current quotes only (each mill's latest of a code), sure
-    // and unsure apart; each tile opens its rows
-    calcTileOpen("Current quotes", n0(k.quoted), `costed, of ${n0(k.fabrics)} fabric codes` + (k.older ? ` · ${n0(k.older)} older quotes in no total` : "") + (k.not_reliable ? ` · ${n0(k.not_reliable)} not reliable (no should-cost shown)` : "") + (k.not_costed ? ` · ${n0(k.not_costed)} not costed` : ""), "", k.tile && k.tile.quoted),
-    calcTileOpen("Quotes above the range", `${n0(k.above)} of ${n0(k.quoted)}`, k.above ? `${n0(k.above_sure)} the tool is sure of · ${n0(k.above_unsure)} unsure, apart` : "none above its range against should-cost + freight", k.above_sure ? "red" : "", k.tile && k.tile.above),
-    calcTileOpen("Rs above the top of the range", lakh(k.rs_above_range_sure), `on the ${n0(k.above_sure)} quotes the tool is sure of ((quote − top of the range) × metres)` + (k.rs_above_range_unsure ? ` · apart: ${lakh(k.rs_above_range_unsure)} the tool is unsure of` : "") + ` · above should-cost + freight on them: ${lakh(k.stake_firm)}` + (k.stake_unsure ? ` (unsure ${lakh(k.stake_unsure)}, apart)` : ""), k.rs_above_range_sure ? "red" : "", k.tile && k.tile.above_sure),
-    calcTile("Average gap", k.avg_gap_pct === null ? "No quote" : pc(k.avg_gap_pct), "quote (delivered, before GST) against should-cost + freight" + (k.freight_not_set ? ` · freight not set on ${n0(k.freight_not_set)}: their difference includes freight` : "")));
-  // the price basis in use (a setting, GP 3 Dec 2026): every gap, tile, draft and Excel is on it
-  const basis = d.basis ? h("p", { class: "calc-basis" }, d.basis.line) : null;
-  // a phone's Items tab shows the list alone, so five rows come up above the bar (package E): the figures are on the other
-  // tabs, the actions in ⋮ (web/pages/rightcost-shared.css)
-  return h("div", { class: "calc-head" + (state.tab === "items" ? " items" : "") }, tiles, basis, acts);
-}
-
+// ------------------------------------------------------------------ Download Excel (the toolbar's ⋮ and each tab's ⋮)
 function calcDownloadMenu(anchor) {
   const get = (kind, extra) => download("/api/calculator/download", Object.assign({ kind }, extra || {}), {
     range: "RightCost_range.xlsx", negotiate: "RightCost_negotiate_first.xlsx", mills: "RightCost_mills.xlsx", whatif: "RightCost_what_if.xlsx", desk: "RightCost_negotiation_desk.xlsx", workbook: "RightCost_workbook.xlsx" }[kind])
@@ -195,13 +167,15 @@ function calcWhatifBody(w) {
   return b;
 }
 
+// IA v3 (GP's answer 2): the What-if tab's own ⋮, with Download Excel (today's menu of files); the Negotiation desk's is its
+// table's ⋮ (web/pages/rightcost-desk.js)
+const calcTabMore = () => h("div", { class: "calc-more noprint" }, ib("dots", "More", e => { const at = e.currentTarget; menu(at, [{ label: "Download Excel", run: () => calcDownloadMenu(at) }], { right: true, title: "More" }); }));
 // the body of the Right cost page's tabs other than Items
 function calcTabBody() {
   if (!calcShown()) return h("div", { class: "empty" }, "Shown to admins first.");
   if (state.tab === "compare") return rcTabBody();          // IA v3 part G1: Compare, as a tab (the shell draws it)
   if (state.tab === "desk") return typeof deskBody === "function" ? deskBody() : null;
-  if (state.tab === "mills") return calcMills();
-  if (state.tab === "whatif") { if (!CALC.whatif.res && !CALC.whatif.busy) calcRunWhatif(); return calcWhatif(); }
+  if (state.tab === "whatif") { if (!CALC.whatif.res && !CALC.whatif.busy) calcRunWhatif(); return h("div", {}, calcTabMore(), calcWhatif()); }
   return h("div", { class: "empty" }, "No records to view");
 }
 
@@ -245,15 +219,14 @@ window.RP_RC = (function () {
 
 // ------------------------------------------------------------------ the Right cost page: its head, its tabs and the tab shown
 /* Drawn by the shell's render() (web/rightcost.js) for #rightcost; moved here as it was on 7 Dec 2026 (one block per page). */
+/* IA v3 (GP, 9 Dec 2026, part G and GP's answer 7): a plain "Right cost" heading (picture 04), the tabs, "+ New cost" at the
+   right; the table starts right under the tabs (part G3: the tiles, the price basis line and the buttons over the list are
+   gone on every tab: the basis is behind the ⓘ of the Should-cost header, the buttons in the toolbar's ⋮). While the list is
+   being brought up to date, a small chip by the count says so (web/pages/rightcost-list.js rcUpdating). */
 function renderRightCost(main) {
-  const mod = CONFIG.modules.costs, rows = filtered(), cls = mod.classes.find(c => c[0] === state.cls) || mod.classes[0];
-  const crumbs = h("div", { class: "crumb" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), "\u00A0\u203A\u00A0", CONFIG.appName, "\u00A0\u203A\u00A0", h("span", {}, cls[1]));
-  const title = h("button", { type: "button", class: "title", "aria-haspopup": "menu", onclick: e => menu(e.currentTarget, mod.classes.map(([k, label]) => ({ label: `${label} (${k === "*" ? state.rows.length : state.counts[k] || 0})`, on: k === state.cls, run: () => { state.cls = k; store.set("cls", k); state.selection.clear(); rerunWithSkeleton(); } }))) },
-    CONFIG.appName, h("span", { class: "caret" }, "▾"));
+  const rows = filtered(), items = state.tab === "items";
   const tabs = rcTabStrip();          // IA v3 part G1: the shell's tabs (web/rightcost.js), every tab after Items behind the feature switch
-  // part F2: the Calculator's tiles and actions over every tab; the Items tab is the list, the others web/pages/rightcost-mills.js, -whatif.js and -desk.js
-  const items = state.tab === "items";
-  fill(main, crumbs, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, title, h("span", { class: "headsub" }, cls[1] + (state.updating ? " · being brought up to date (a minute or two after a change; the figures shown are the last worked out)" : ""))), tabs), newCostButton()),
-    calcHead(), items ? toolbar(rows) : null, items ? chipsRow(rows) : null, items ? body(rows) : h("div", { class: "calc-body" }, calcTabBody()));
+  fill(main, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title rc-title" }, CONFIG.appName)), tabs), newCostButton()),
+    items ? toolbar(rows) : null, items ? chipsRow(rows) : null, items ? body(rows) : h("div", { class: "calc-body" }, calcTabBody()));
   renderSelbar();
 }

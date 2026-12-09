@@ -17,6 +17,8 @@
   --rp-hover: #f1efea; --rp-selected: #dff5f5; --rp-edited: #fff0b8; --rp-toast: #0f172a; --rp-scrim: rgba(15, 23, 42, .45);
   --rp-above: #c8442c; --rp-badge: #d93036; --rp-red: #c02b2b; --rp-red-soft: #fde8e8; --rp-amber: #8a5200; --rp-amber-soft: #fdf1d8; --rp-amber-line: #f5c542;
   --rp-tab-strip: #ffffff; --rp-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .05);
+  /* the 8 cost groups (COST_GROUPS), in Right cost's colour key and bar (IA v3 part G12), as Create cost's share strip */
+  --rp-cg0: #2a78d6; --rp-cg1: #eb6834; --rp-cg2: #1baf7a; --rp-cg3: #eda100; --rp-cg4: #e87ba4; --rp-cg5: #008300; --rp-cg6: #6250d6; --rp-cg7: #e34948;
 }
 :root[data-theme="dark"] {
   --rp-page: #0b1120; --rp-card: #151d2e; --rp-card2: #111827; --rp-line: #263041;
@@ -27,6 +29,7 @@
   --rp-hover: #1b2538; --rp-selected: #123a40; --rp-edited: #3a3310; --rp-toast: #020617; --rp-scrim: rgba(2, 6, 23, .6);
   --rp-above: #f07a63; --rp-badge: #d93036; --rp-red: #f87171; --rp-red-soft: #3a1b1f; --rp-amber: #fbbf24; --rp-amber-soft: #33290f; --rp-amber-line: #f5c542;
   --rp-tab-strip: #151d2e; --rp-shadow: none;
+  --rp-cg0: #3987e5; --rp-cg1: #d95926; --rp-cg2: #199e70; --rp-cg3: #c98500; --rp-cg4: #d55181; --rp-cg5: #0ca30c; --rp-cg6: #9085e9; --rp-cg7: #e66767;
 }
 /* the pages' own names for them (the earlier screens' palette, by role) */
 .pg {

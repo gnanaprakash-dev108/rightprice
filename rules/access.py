@@ -330,9 +330,10 @@ PAGE_USES = {
                        # part F2: the Calculator and the Negotiation desk (web/pages/calculator.js, web/pages/desk.js)
                        "GET /api/calculator", "GET /api/calculator/template",
                        "POST /api/calculator/download", "POST /api/calculator/whatif", "GET /api/desk", "GET /api/desk/log",
-                       "GET /api/calculator/indexes", "GET /api/calculator/breakup", "GET /api/calculator/conversion",         # stage 2: the price popup (web/purchases.js)
+                       "GET /api/calculator/indexes", "GET /api/calculator/breakup",         # stage 2: the price popup (web/purchases.js)
                        # part P2 (rules/fabric_detail.py): a fabric's cost lines, every mill's quote, the cost-group columns
                        "GET /api/costs/lines", "GET /api/costs/quotes", "GET /api/costs/groups",
+                       "GET /api/costs/template",          # IA v3 part G9: List view's quote template columns
                        "GET /api/costs/brief"],         # part P1: a fabric's brief on should-cost + freight, the ladder's own
     "page:cost": ["GET /api/meta", "POST /api/cost", "POST /api/cost-sheet", "POST /api/list", "GET /api/groups/similar"],     # Create cost and Compare
     # part F2: Right cost > Quote uploads (web/pages/uploads.js): the uploads kept, their files, the template, the rows as uploaded
