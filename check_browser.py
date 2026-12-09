@@ -3093,7 +3093,7 @@ def main():
                 for addr in ("yarn", "dashboard"):
                     page = tab()
                     open_at(page, addr)
-                    page.click(".pgbox .sub")
+                    page.click(".pgbox .pg", position={"x": 4, "y": 4})          # into the page (IA v3: Market prices has no grey line under its title)
                     page.keyboard.press("Control+f")
                     page.wait_for_function("() => window.__ctrlF !== undefined")
                     check(f"Ctrl+F on {addr}: the browser's own find", page.evaluate("window.__ctrlF") is False)
