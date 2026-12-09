@@ -14,6 +14,7 @@ import datetime as dt
 import re
 
 from rules import common
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import store
 
 KIND = "fx"
@@ -147,6 +148,7 @@ def add(payload, who=""):
             "said": None if held and held["id"] == new_id else "kept, but the rate paid holds for this month"}
 
 
+@upload_log.logs("Exchange rates", counts=upload_log.fx_counts)
 def import_file(filename, data, who=""):
     """A table of rates brought in as it is (.csv or .xlsx), one rate per row: month (YYYY-MM), currency, rate (or rate_inr:
     rupees per unit), and its source (a "source" column, else RBI's reference rate, described by a "days" or "method" column:

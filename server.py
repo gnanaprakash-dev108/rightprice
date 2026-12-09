@@ -64,11 +64,17 @@ async def lifespan(_app):
         threading.Thread(target=calculator_routes.at_start, daemon=True).start()      # part F2: the fabric list's rows given their uploads
         from rules import notify as _notify             # BE-Notifications: the timer of the 7 AM yarn prices (every 5 minutes)
         _notify.start_timer()
-    if _mcp_app is not None:
-        async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
+        from rules import quote_job as _quote_job      # IA v3 part H: quote batches left half-costed by a restart go on; held ones expire
+        threading.Thread(target=_quote_job.resume_at_start, daemon=True).start()
+    try:
+        if _mcp_app is not None:
+            async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
+                yield
+        else:
             yield
-    else:
-        yield
+    finally:
+        if "rules.quote_job" in sys.modules:           # IA v3 part H: the quote job's timer cancelled
+            sys.modules["rules.quote_job"].stop()
 
 
 app = FastAPI(title="RightPrice", lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -449,6 +455,7 @@ import foundation.parts; foundation.parts.include(app, "rules.rate_versions")  #
 import foundation.parts; foundation.parts.include(app, "rules.table_tool")  # noqa: E402,E702  part F3: the big lists' downloads as shown
 import foundation.parts; foundation.parts.include(app, "rules.connector_routes")  # noqa: E402,E702  BE-Connect: Claude's own sign-in, the Claude connections page
 import foundation.parts; foundation.parts.include(app, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: yarn prices at 7 AM (Web Push)
+import foundation.parts; foundation.parts.include(app, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: the Uploads page, Bulk upload's background check
 
 
 @app.exception_handler(store.StoreUnavailable)
@@ -746,9 +753,9 @@ def template():
 
 
 @app.post("/api/bulk")
-async def bulk(file: UploadFile = File(...)):
+async def bulk(request: Request, file: UploadFile = File(...)):
     data = await file.read()
-    return await asyncio.to_thread(rates.bulk, file.filename, data)
+    return await asyncio.to_thread(rates.bulk, file.filename, data, _who(request))     # the uploader, for the Uploads page's row
 
 
 @app.post("/api/bulk-download")

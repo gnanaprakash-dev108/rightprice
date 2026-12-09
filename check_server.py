@@ -136,6 +136,8 @@ CHECK_TAGS = {
     "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads",
             "FE-NegoDesk", "FE-Meeting", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
+    # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
+    "uploads": ["BE-Uploads", "DB-Uploads"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -148,7 +150,7 @@ CHECK_TAGS = {
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
                "FE-Users"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
-                  "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk"],
+                  "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk", "BE-Uploads"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py
     "connector": ["BE-Connect", "DB-Connect", "FE-Connect-Allow", "FE-Connections", "BE-Access", "BE-Assistant", "BE-Server", "BE-Platform"],
     "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
@@ -170,6 +172,7 @@ CHECK_NEEDS = {
     "walkaway": ["stage2", "costsheets"], "meeting": ["stage2", "costsheets"], "quote_history": ["stage2", "costsheets"], "club": ["stage2", "costsheets"],
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
     "p1": ["stage2", "costsheets"],  # part P1: F2.5's made-up sheets (on the rate master as costsheets leaves it) beside the made-up purchases
+    "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -1046,6 +1049,9 @@ def main():
             import notify_checks
             notify_checks.run(c, check, server)
             lap = _lap("notify_checks", lap)
+        if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
+            __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
+            lap = _lap("uploads_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4934,6 +4940,7 @@ def assistant_checks():
                        "meeting_agreed_prices": "POST /api/meeting/agreed", "quote_history_of": "GET /api/quotes/history", "quotes_to_requote": "GET /api/quotes/requote",
                        "club_orders": "GET /api/club"})
         PINNED.update({"fabric_brief_at_price": "GET /api/costs/brief"})           # part P1: a fabric's brief on should-cost + freight
+        PINNED.update({"uploads_log": "GET /api/uploads", "upload_batch": "GET /api/uploads/{batch}"})     # IA v3 part H: the Uploads page
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -4975,7 +4982,7 @@ def assistant_checks():
             access.ASSISTANT_ALLOWED.update(kept)
         check(tag + f"Each of the {len(names) - len(free)} tools with a permission is refused in words when its address's permission is taken from the "
                     f"assistant's role, and nothing is done ({', '.join(free)}: what anyone let in reads)",
-              not gated and fingerprint() == before and len(free) <= 2, "; ".join(gated[:4]))
+              not gated and fingerprint() == before and len(free) <= 4, "; ".join(gated[:4]))
 
         # reading: what the screens read
         meta, yr = web("GET", "/api/meta").json(), web("GET", "/api/table/Yarn_Rates").json()
@@ -5864,6 +5871,7 @@ def assistant_checks():
         __import__("checks.negotiate_checks").negotiate_checks.assistant(call=call, web=web, check=check, tag=tag, AI=AI)      # part F2.5: meeting_agreed_prices
         sys.path.insert(0, os.path.join(HERE, "checks"))
         __import__("p2_checks").assistant(call=call, web=web, check=check, tag=tag)     # part P2: cost lines, quotes, going back to a rate version
+        up_batch = __import__("checks.uploads_checks").uploads_checks.assistant(call=call, check=check, tag=tag)     # IA v3 part H: uploads_log, upload_batch
         # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
         fs_off = call("set_feature_switch", name="rate_limits", enabled=False)
         fs_rec = call("change_record", entity="feature_flag", limit=1)
@@ -5900,6 +5908,7 @@ def assistant_checks():
                     quotes_to_requote={}, club_orders={})
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2
         READ.update({"fabric_brief_at_price": {"key": key3}})     # part P1
+        READ.update({"uploads_log": {}, "upload_batch": {"batch": up_batch}})     # IA v3 part H
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

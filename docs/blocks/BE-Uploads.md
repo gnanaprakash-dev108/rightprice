@@ -1,0 +1,38 @@
+# BE-Uploads: history
+
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#be-uploads). The Uploads page's log and Bulk upload's background check (`rules/uploads.py`, `rules/quote_job.py`, `rules/uploads_routes.py`).
+
+Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
+
+## IA v3 part H, the server side (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-uploads; GP's spec docs/specs/ia-v3.md H and answers 42-49, 53; not merged)
+
+New block. Every upload point's rules function is marked `@upload_log.logs(<object>, ...)` (one line each, so the screen's
+address and the Claude tool both make the row): Right cost quotes (`calculator.accept`: Claude's calculator_upload and
+today's upload, straight to Completed, answer 47), Fabric list (`fabric_list.list_upload`, one row only, not a second for the
+accept it keeps through), Cost template (`rates.bulk`, keeps nothing; its address now passes the uploader), Purchase file and
+Fab library (their jobs' rows followed on each read, "read again" puts the row back to In Progress), Mill cost sheet, Yarn
+prices (`rates.intake_add` and `dated.intake_add`, made when Add is pressed; the file name is the source, a web page's or a
+price service's address too; a preview makes none, answer 44), Blend yarn template (none while waiting for "confirm large
+changes", answer 45), Freight charges, Exchange rates; counts as answer 46. Bring in prices' file read
+(`POST /api/intake/file`) makes no row (answer 44): the row's uploader is the person who presses Add, whose address takes the
+request already.
+
+The quote job (H3, H7-H9, H12): Check the file holds the file in upload_log and costs it line by line in a background thread
+(queued, working, a sign of life every 15 s, `resume` after a restart going on from the first line not done), with today's
+check on each line (`calculator._check_rows` on that one line; a repeat of an earlier line told by its key, kept per line so
+a restart never checks the earlier lines again) and today's costing (`brain.quote_costings`, as the check's preview).
+Ready to import is held 30 days (then Expired), Import (`calculator.accept` with the held file, its SHA-256, answer 49's mill
+rule) by the uploader or an admin, then Completed with "Imported: N added"; Discard; nothing to import: Completed ⚠.
+An admin's Import reads the file with, and keeps its columns under, the uploader's template (`accept(template_by=)`).
+`quote_job.tend` (from the Uploads reads, at most every 30 s, and a timer that re-arms itself) takes up jobs a restart or a
+database outage stopped, lets go an Import a restart stopped (no sign for 5 minutes) and ends the 30-day holds; the worker
+waits for the database rather than stopping. One person may have at most 20 batches queued, being costed or waiting.
+Answer 49 is `calculator.mill_rule` (BE-Calculator), used by the job and by Import alike; with Freight included ticked the
+upload's Mill and Plant give the lane (`calc_upload.lane_from_upload`, db/101, read by `price_items`). H2: Bulk upload's
+form reads unticked when Freight included or GST included is not sent; `TERMS_DEFAULT`, the uploads kept, Create cost's rows
+and calculator_upload are unchanged; the template's Read me line says prices are taken without freight and GST unless
+ticked. Times kept in UTC, given back in UTC and in India time, 12-hour (answer 53).
+
+Checked: check_server uploads part (`checks/uploads_checks.py`: the 120-line made-up file, the restart halfway, Import,
+Expired, Discard, Validation Failed, answer 49, each upload point's row, a Buyer's own rows, paging with a page of 2) and
+its assistant part; check_engine; tools/blocks_check.py.

@@ -1910,6 +1910,7 @@ import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.negoti
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.fabric_detail")  # noqa: E402,E702  part P2: fabric_cost_lines, fabric_quotes_side_by_side
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: no tool (NOT_MIRRORED: a device's own)
 import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.rate_versions")  # noqa: E402,E702  part P2: rate_versions, go_back_to_rate_version
+import foundation.parts; foundation.parts.tools(tool, caller_name, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: uploads_log, upload_batch
 
 
 if __name__ == "__main__":

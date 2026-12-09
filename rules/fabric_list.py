@@ -5,6 +5,7 @@ import io
 import json
 import pandas as pd
 from rules import common, costing
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import masters
 import mill_sheet
 import store
@@ -69,6 +70,7 @@ def list_add(sel: dict, who: str = ""):
     return {"saved": True, "id": row["Id"]}
 
 
+@upload_log.logs("Fabric list", counts=upload_log.quote_counts)
 def list_upload(filename, data, who=""):
     """Many fabrics at once (the API's and the assistant's way in; the page checks the file first): part F2, the Calculator
     keeps it (rules/calculator.py accept: the usual terms, the rows left out said)."""

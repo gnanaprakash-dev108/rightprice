@@ -83,7 +83,10 @@ LOCKS_WITH = {"purchase_status": "purchases", "library_status": "library", "purc
               "claude": None,
               # the 7 AM yarn prices (BE-Notifications, db/110): a person's own devices and choices, each morning's claims (no page
               # rests on them, so no version moves and no other writer waits)
-              "notify": None}
+              "notify": None,
+              # the Uploads page's log (DB-Uploads, db/100): each change one statement on its own rows (a batch, its lines); no
+              # page's figures rest on it, so no version moves and no other writer waits
+              "uploads": None, "uploads_alive": None}
 MOVED_NOTE = "moved_to_database.json"      # left beside the files once they are copied into a database (they stay as they were)
 NEEDS_POSTGRES = "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)"
 FILES = {"rates": "Rate_Master.xlsx", "list": "costing_log.csv", "negotiations": "negotiations.json",

@@ -25,6 +25,7 @@ import pandas as pd
 import blends
 import store
 from rules import common
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 from foundation import audit
 
 TEMPLATE_COLUMNS = ["Yarn key", "Yarn family", "Count", "Count Ne", "Rate in use Rs/kg", "Confirmed", "Basis now",
@@ -244,6 +245,7 @@ def template():
     return common.Download(buf.getvalue(), "Blend yarn prices template.xlsx")
 
 
+@upload_log.logs("Blend yarn template", counts=upload_log.blend_counts, skip=upload_log.blend_waiting)
 def upload(filename, data, who="", large_change_confirmed=False, how="template"):
     """The template filled in: each row with a new rate checked (a yarn of the master or a family and a count that reads, a rate
     above 0, a date not to come, a source); the good ones saved as one new rate version, the rest listed by row number with why."""

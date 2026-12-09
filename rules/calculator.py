@@ -52,6 +52,7 @@ import masters
 import mill_sheet
 import store
 from rules import common, mills
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 
 TERMS_DEFAULT = {"freight_included": True, "gst_included": False, "gst_pct": 5.0}
 GST_RANGE = (0.0, 28.0)
@@ -893,6 +894,8 @@ def _check_rows(rows, m, known, mill=""):
             errors.append(f"the metres ({qty:g}) are below zero")
         if not r["code"] and not r["mill"]:
             errors.append("no fabric code")
+        if r.get("no_mill"):
+            errors.append("no mill")            # Bulk upload: a file that names mills, and this row names none (mill_rule)
         if r["mill"] is None and not errors and not r["problems"]:
             try:
                 fabric_list.costing.cost_or_400(sel, m)
@@ -917,6 +920,20 @@ def _check_rows(rows, m, known, mill=""):
             r["status"], r["messages"] = "kept", r["notes"] + msgs
         seen.setdefault(r["_key"], r["n"])
     return rows
+
+
+def mill_rule(rows, mill):
+    """Bulk upload (GP's answer 49, 9 Dec 2026): each row keeps its Supplier as the file has it. The Mill box fills the rows
+    only when the whole file names no mill (a mill's own price sheet); in a file that names mills, a row with no Supplier is
+    left out ("no mill"). Whether the file names a mill."""
+    names = any(not _blank(r["sel"].get("Supplier")) for r in rows)
+    for r in rows:
+        if _blank(r["sel"].get("Supplier")):
+            if names:
+                r["no_mill"] = True
+            elif mill:
+                r["sel"]["Supplier"] = mill
+    return names
 
 
 def _list_sel(sel):
@@ -1041,32 +1058,38 @@ def start_placing(source="start"):
         return False
 
 
+@upload_log.logs(upload_log.QUOTES, counts=upload_log.quote_counts)        # Claude's calculator_upload and today's upload: kept at once (answer 47)
 @common.one_at_a_time
-def accept(filename, data, payload=None, who=""):
+def accept(filename, data, payload=None, who="", template_by=""):
     """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
-    A start-up placing that failed is tried again first."""
+    A start-up placing that failed is tried again first. template_by: whose column template the file is read with and kept
+    under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it."""
     start_placing("upload")
     try:
-        return _accept(filename, data, payload, who)
+        return _accept(filename, data, payload, who, template_by)
     finally:
         forget_book()
 
 
-def _accept(filename, data, payload=None, who=""):  # noqa: C901
+def _accept(filename, data, payload=None, who="", template_by=""):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
     m = common.get_masters()
     t = terms_of(payload)
     payload = payload or {}
+    owner = str(template_by or who)                     # whose column template (Uploads' Import by an admin: the uploader's)
     try:
-        kind, rows, _, mapping = read_book(filename, data, m, payload, who)
+        kind, rows, _, mapping = read_book(filename, data, m, payload, owner)
     except NeedsMapping as e:
         raise common.Refused(400, "Say which of the sheet's columns is which first (Check the file asks for it). Its headings: "
                              + ", ".join(e.headings[:40]) + ". The tool's guess: " + json.dumps(e.guess))
     if not rows:
         raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    ticked = t["freight_included"]
     t = basis_of_kind(t, kind, mapping)
+    if payload.get("bulk"):         # Bulk upload's Import (rules/quote_job.py): its rows' mill as answer 49 says
+        mill_rule(rows, str(payload.get("mill") or "").strip())
     card = rate_card_check(rows, m, str((payload or {}).get("mill") or "").strip()) if kind == "mill sheet" else None
     rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
     want = payload.get("sha256")
@@ -1099,6 +1122,8 @@ def _accept(filename, data, payload=None, who=""):  # noqa: C901
         dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"]) for row, r in made])
         dc.set_info(c, [(row["Id"], r.get("info")) for row, r in made])
         dc.set_kept(c, uid)
+        if payload.get("bulk") and ticked and mill:        # answer 49: with Freight included ticked, Mill and Plant give the lane
+            dc.set_lane_from_upload(c, uid)
         record("calc_upload", uid, "kept", after={"label": label, "filename": filename, "kind": kind, "mill": mill, "plant": plant,
                                                  "rows_total": len(rows), "rows_kept": len(made), **t}, who=who, c=c)
     out.update(added=len(made), upload_id=uid)
@@ -1107,13 +1132,13 @@ def _accept(filename, data, payload=None, who=""):  # noqa: C901
             dc.add_card(c, dict(card["card"], mill_key=mills.mill_key(card["mill"]), mill=card["mill"], upload_id=uid, upload=label), who, _now())
         out["rate_card"] = {"mill": card["mill"], "words": card["words"], "rows_off": card["rows_off"]}
     if mapping:                     # GP: a layout is kept as a named template (the mill's, else the uploader's) and used again
-        key = mills.mill_key(mill) if mill else (f"by:{who}" if who else "")
+        key = mills.mill_key(mill) if mill else (f"by:{owner}" if owner else "")
         if key:
-            name = str(payload.get("template") or "").strip()[:80] or (f"{mill} layout" if mill else f"{who}'s layout")
+            name = str(payload.get("template") or "").strip()[:80] or (f"{mill} layout" if mill else f"{owner}'s layout")
             heads = sorted({v for v in mapping.values() if isinstance(v, str)})
             with st.tx(write=dc.KIND) as c:
-                dc.set_mapping(c, key, mill or who, mapping, who, _now(), name=name, headings=heads)
-            out["mapping_saved_for"] = mill or who
+                dc.set_mapping(c, key, mill or owner, mapping, who, _now(), name=name, headings=heads)
+            out["mapping_saved_for"] = mill or owner
             out["template"] = name
     try:
         desk.sync(who)
@@ -1289,6 +1314,8 @@ def price_items(items, m, sim=None):
             calc["not_reliable"] = NOT_RELIABLE + ": " + cg["route_note"]
             continue
         sup = i["supplier"] or up.get("mill") or ""
+        if up.get("lane_from_upload"):          # Bulk upload, Freight included ticked (answer 49): the upload's Mill and Plant
+            sup, calc["plant"] = up.get("mill") or sup, up.get("plant") or calc["plant"]
         per_kg, how = lane_rate(sup, calc["plant"]) if sup else (None, "no mill named")
         if per_kg is None and cg.get("freight_kg") is not None:
             per_kg, how = cg["freight_kg"], f"the freight of {code}'s own purchases' lanes"
@@ -1504,8 +1531,8 @@ def template():
         ws.column_dimensions[cell.column_letter].width = max(14, len(name) + 2)
     notes = wb["Read me"] if "Read me" in wb.sheetnames else wb.create_sheet("Read me")
     r = notes.max_row + 2
-    notes.cell(row=r, column=1, value="Right cost (the Calculator): quotes are taken as delivered prices, freight included and GST excluded; "
-                                       "tick the terms on the upload when a sheet differs.")
+    notes.cell(row=r, column=1, value="Right cost (the Calculator): prices are taken without freight and without GST unless Freight included "
+                                       "or GST included is ticked on the upload; a row's own Freight included and GST included columns win.")
     for k, (name, words) in enumerate(TEMPLATE_EXTRA, start=1):
         notes.cell(row=r + k, column=1, value=f"{name}: {words}")
     buf = io.BytesIO()

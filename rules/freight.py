@@ -22,6 +22,7 @@ import data_freight as df_
 import store
 from foundation import audit        # part F0: the record of admin changes
 from rules import common, mills
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 
 VENDOR = mills.VENDOR_NO        # SAP's vendor number in front (rules/mills.py, the one rule)
 BASIS_WORDS = "Prices paid include freight and exclude GST"
@@ -238,6 +239,7 @@ def template():
     return common.Download(buf.getvalue(), "Freight rates template.xlsx")
 
 
+@upload_log.logs("Freight charges", counts=upload_log.freight_counts)
 def upload(filename, data, who=""):
     """The template filled in: every row with a rate is checked (a number of 0 or more, a lane of the purchases, a date);
     the good ones are added, the rest listed with why. A factory location given on a row also becomes its supplier code's."""

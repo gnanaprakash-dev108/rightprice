@@ -4,6 +4,7 @@ import datetime as dt
 import io
 import pandas as pd
 from rules import common
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import costsheet
 import masters
 import store
@@ -37,6 +38,7 @@ def costsheet_view():
     return a          # numbers read from the rate master are numpy types: the web layer writes them as plain ones
 
 
+@upload_log.logs("Mill cost sheet", counts=upload_log.costsheet_counts)
 @common.one_at_a_time
 def costsheet_upload(filename, data, who=""):
     try:
