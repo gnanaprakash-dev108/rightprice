@@ -91,7 +91,7 @@ function renderRail() {
         else openFly(it.fly, e.currentTarget);
       },
       onmouseenter: it.fly ? e => { if (document.body.classList.contains("rail-open")) openFly(it.fly, e.currentTarget, true); } : null },
-      h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.label), it.short ? h("span", { class: "lbl short" }, it.short) : null,
+      h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.short ? [h("span", { class: "lng" }, it.label), h("span", { class: "sht" }, it.short)] : it.label),          // the phone bar says the short word (Prices, Rates)
       it.fly ? h("span", { class: "caret", html: RAIL_CARET }) : null);
     return b;
   };

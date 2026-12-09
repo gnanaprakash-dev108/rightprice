@@ -128,9 +128,9 @@ PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton
          ("costsheets", "Mill cost sheets"), ("fx", "Exchange rates"), ("forecast", "Yarn forecast"), ("budget", "Budget"),          # stage 6
          ("forecast/sources", "Yarn forecast"), ("forecast/mills", "Yarn forecast"), ("forecast/report", "Yarn forecast"), ("forecast/settings", "Yarn forecast"),
          ("uploads", "Uploads"), ("plan", "Plan purchases")]           # part F2: Right cost's uploads; Purchases > Plan purchases
-POPUP_TABS = [("cost", "Create cost"), ("compare", "Compare"), ("pack", "Negotiation pack")]          # Bulk upload: Right cost's Upload quotes (part F2)
+POPUP_TABS = [("cost", "New cost"), ("bulk", "Bulk upload")]          # IA v3: New cost's popup (Bulk upload: today Upload quotes, until part H)
 # the colours each theme gives (computed): the page's background, a page's text, a card
-THEME = {"light": ("rgb(246, 244, 238)", "rgb(29, 37, 33)", "rgb(255, 255, 255)"), "dark": ("rgb(15, 21, 19)", "rgb(232, 237, 233)", "rgb(22, 30, 27)")}
+THEME = {"light": ("rgb(242, 240, 235)", "rgb(15, 23, 42)", "rgb(255, 255, 255)"), "dark": ("rgb(11, 17, 32)", "rgb(229, 231, 235)", "rgb(21, 29, 46)")}          # IA v3 (FE-Kit's --rp-*)
 # the browser may be offline from the web font; that is not a fault of the app
 IGNORE = ("fonts.googleapis.com", "fonts.gstatic.com")
 DRAWN = """sel => { const r = document.querySelector(sel); return !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0 && !r.querySelector('.skelpage') }"""          # a page's grey outline (package E) is not the page
@@ -171,9 +171,11 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
 NEEDS["blendyarns"] = "page:prices"          # Market prices > Yarn prices (3 Dec 2026)
-# what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
-OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)),
-    ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
+NEEDS.update({"bulk": "do:upload", "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates"})          # IA v3: New cost > Bulk upload; the Bring in tabs
+# what the menus offer (IA v3): Home's, Market prices' and Rates and settings' sections, each tab of them this person sees
+# (not the ones not built yet), and the New cost popup's tabs
+OFFERED = """() => [...Object.entries(CONFIG.sections).filter(([, s]) => ["home", "market", "rates"].includes(s.menu))
+    .flatMap(([k]) => sectionTabs(k).filter(t => !(t[2] && t[2].soon)).map(t => t[0])), ...CONFIG.popupTabs.map(t => t[0])]"""
 # how many of these elements have a box drawn round them (a border or a background): stage 2's .note stays on its pages
 BOXED = """sel => [...document.querySelectorAll(sel)].map(e => getComputedStyle(e)).filter(c => c.borderTopWidth !== '0px' || c.backgroundColor !== 'rgba(0, 0, 0, 0)').length"""
 # Right cost's cards: the labels of each card's figures and whether it says its verdict; any figure broken over two lines;
@@ -461,7 +463,9 @@ def smoke_pages(app, rich):
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
              "fab-library/" + rich["code"], "users", "uploads", "plan", "audit", "errors", "switches", "health", "connections"]
     pages.append("blendyarns")                 # Market prices > Yarn prices (3 Dec 2026)
-    return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t, _ in POPUP_TABS]
+    # IA v3: New cost (a popup), the Negotiation pack (its own popup over Right cost), Compare (a tab of Right cost)
+    return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t in ("cost", "pack")] + [
+        ("dashboard?new=compare", PAGE_BLOCK["compare"], ".main .rc-compare > .pg")]
 
 
 def open_ready(page, base, addr, where):
@@ -1219,16 +1223,15 @@ def package_e(browser, p, app, check):
         purch_lit = page.evaluate("[...document.querySelectorAll('#rail .item.active')].filter(t => t.offsetParent).map(t => t.dataset.id)")
         av = page.evaluate("(() => { const a = document.querySelector('#avatar').getBoundingClientRect(); return [a.top < 80, a.right >= innerWidth - 24, Math.round(a.width) >= 44]; })()")
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
-        page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")          # New cost: Right cost's ⋮ menu on a phone
-        page.tap(".bsheet .menu button:has-text('Create cost'), .bsheet .menu button:has-text('New cost')")
+        page.tap(".main .fab")          # IA v3 (Q4): New cost stays on Right cost's page on a phone
         page.wait_for_timeout(800)
         popup = page.get_attribute(".scrim[data-popup]", "data-tab") if page.locator(".scrim[data-popup]").count() else None
         page.go_back(); page.wait_for_timeout(600)
         gone = page.locator(".scrim[data-popup]").count() == 0
-        check(f"Package E with the cold review of 2 Dec 2026, the bottom bar on {dev}: Home, Purchases, Prices and Right cost across the foot (GP's structure), each "
-              f"56 px with its 12 px name under its icon, Right cost then Home marked by a line, a purchase page lighting Purchases; the account is the avatar at the "
-              f"top right (44 px); the page takes the whole width and its end stays above the bar; New cost (on Right cost) opens the popup and Back closes it",
-              b["ids"] == ["home", "purchases", "prices", "costs"] and purch_lit == ["purchases"] and av == [True, True, True] and b["rail"][0] == 0 and b["rail"][1] == b["w"] and b["rail"][3] == b["h"]
+        check(f"IA v3, the bottom bar on {dev}: Home, Prices, Right cost, Rates and Purchases across the foot (GP, 9 Dec 2026), each "
+              f"56 px with its 12 px name under its icon, Right cost then Home marked, a purchase page lighting Purchases; the account is the avatar at the "
+              f"top right (44 px); the page takes the whole width and its end stays above the bar; New cost (on Right cost's page) opens the popup and Back closes it",
+              b["ids"] == ["home", "market", "costs", "rates", "purchases"] and purch_lit == ["purchases"] and av == [True, True, True] and b["rail"][0] == 0 and b["rail"][1] == b["w"] and b["rail"][3] == b["h"]
               and b["tall"] >= 56 and b["wide"] >= 44 and b["font"] >= 12 and not b["cut"] and b["under"] and b["active"] == ["costs"] and b["line"] == "3px"
               and b["margin"] == 0 and b["sideways"] <= 0 and b["fit"] and end[0] <= end[1] and end2[0] <= end2[1] and home == ["home"] and popup == "cost" and gone
               and not page.errors, f"{b} end {end} {end2} home {home} purchases {purch_lit} avatar {av} popup {popup} gone {gone} {page.errors[:3]}")
@@ -1267,9 +1270,9 @@ def package_e(browser, p, app, check):
     sf_view = page.locator(".bsheet .seg button:has-text('Cards'), .bsheet .seg button:has-text('Compact')").count()          # one control, in ⋮
     page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
     check("Package E, compact rows on an iPhone 13: three lines (code and supplier; Paid, Should and Gap % on one line; the verdict, Firm or Tool unsure, and the gap in rupees), "
-          "under 100 px, five or more in view above the bar; the tick box 44 px and its own target; a tap on the row opens the fabric; ⋮ > Rows offers Compact, Detailed and Table (52 px rows), "
+          "under 100 px, four or more in view above the bar (IA v3, Q4: New cost has its place on the tab row); the tick box 44 px and its own target; a tap on the row opens the fabric; ⋮ > Rows offers Compact, Detailed and Table (52 px rows), "
           "the one such control, kept in the browser",
-          rows_["ok"] and all(70 <= h_ <= 100 for h_ in rows_["heights"]) and rows_["lines2"] and seen >= 5 and ck["width"] >= 44 and ck["height"] >= 44 and small >= 12
+          rows_["ok"] and all(70 <= h_ <= 100 for h_ in rows_["heights"]) and rows_["lines2"] and seen >= 4 and ck["width"] >= 44 and ck["height"] >= 44 and small >= 12
           and ticked == [1, "rightcost"] and "#item/" in opened and (code in opened.replace("%7C", "|") or "#item/Fabric%20list%7C" in opened) and [r[0] for r in menu_rows][-3:] == ["Compact", "Detailed", "Table"] and sf_view == 0
           and min(r[1] for r in menu_rows) >= 52 and kept == '"detailed"' and after_reload and back == '"compact"' and not page.errors,
           f"{rows_} in view {seen} tick {ck} text {small} ticked {ticked} opened {opened} {code} menu {menu_rows} sort sheet views {sf_view} kept {kept} {after_reload} {back} {page.errors[:3]}")
@@ -1601,34 +1604,95 @@ def package_e(browser, p, app, check):
           f"{es} again {again} none {none} {page.errors[:3]}")
     page.context.close()
 
-    # 8. the computer's side panel as it was (main at 6160c14, measured at 1440 x 900): folded, open, its Prices menu and the
-    # account's menu; the bar's own tabs never shown; the only change is the colours entry, at the same height as the link it replaced
-    page = ctx_page(None, {"width": 1440, "height": 900}, init="try { localStorage.setItem('rc-railOpen', 'false'); } catch (e) {}")
-    page.goto(f"{app.base}/#rates"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
-    DESK_ITEMS = [("home", 118), ("costs", 166), ("prices", 214), ("purchases", 262)]          # main's side panel, folded: each item's top (package D's Purchases the fourth)
-    R = """() => { const box = s => { const e = document.querySelector(s); if (!e || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
-      return { rail: box('#rail'), items: [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent).map(t => t.dataset.id + ':' + box('#rail .item[data-id=' + t.dataset.id + ']').join(',')),
-        avatar: box('#avatar'), toggle: box('#railToggle'), main: Math.round(parseFloat(getComputedStyle(document.querySelector('.main')).marginLeft)),
-        fly: document.querySelector('#flyout').hidden ? null : box('#flyout'), links: [...document.querySelectorAll('#flyout .lnk')].map(l => Math.round(l.getBoundingClientRect().top)),
-        theme: (e => e ? Math.round(e.getBoundingClientRect().height) : null)(document.querySelector('#flyout .themerow')) } }"""
-    folded = page.evaluate(R)
-    page.click("#railToggle"); page.mouse.move(900, 600); page.wait_for_timeout(500)
-    opened = page.evaluate(R)
-    page.click('.rail .item[data-id="prices"]'); page.mouse.move(700, 600); page.wait_for_timeout(400)
-    prices = page.evaluate(R)
-    page.click('.rail .item[data-id="prices"]'); page.wait_for_timeout(300)
-    page.click("#railToggle"); page.mouse.move(900, 600); page.wait_for_timeout(500)
-    page.click("#avatar"); page.mouse.move(700, 600); page.wait_for_timeout(400)
-    acct = page.evaluate(R)
-    check("Package E: the computer's side panel is as it was (1440 x 900): folded and open, its items, the avatar, the arrow, the page beside it, the Prices menu "
-          "and the account's menu in the same places; the bar's own tabs never shown; the colours entry the height of the link it replaced",
-          folded["rail"] == [10, 10, 64, 880] and opened["rail"] == [10, 10, 224, 880] and [i.split(":")[0] for i in folded["items"]] == [k for k, _ in DESK_ITEMS]
-          and folded["items"] == [f"{k}:20,{y},44,44" for k, y in DESK_ITEMS] and opened["items"] == [f"{k}:20,{y - 38},204,44" for k, y in DESK_ITEMS]
-          and folded["avatar"] == [23, 840, 38, 38] and opened["avatar"] == [24, 840, 38, 38] and folded["toggle"] == [28, 72, 28, 28] and opened["toggle"] == [196, 28, 28, 28]
-          and folded["main"] == 84 and opened["main"] == 244 and prices["fly"] == [242, 10, 260, 880] and prices["links"][:3] == [85, 117, 149]
-          and acct["fly"] == [82, 10, 260, 880] and acct["theme"] == 31 and acct["links"][:2] == [117, 149] and not page.errors,
-          f"folded {folded} open {opened} prices {prices} account {acct} {page.errors[:3]}")
-    page.context.close()
+    # 8. the side panel (IA v3 C10, GP 9 Dec 2026): ink navy, 56 px folded, opens over the page on hover and by keyboard, no
+    # toggle; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; no "Soon" until hovered or clicked; no
+    # request to Google's fonts (Poppins is the app's own); pictures of it folded, open and on a phone, light and dark
+    shots = os.environ.get("RIGHTPRICE_SHOTS") or tempfile.mkdtemp(prefix="rightprice-panel-")
+    os.makedirs(shots, exist_ok=True)
+    PANEL = """() => { const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
+      const fly = document.querySelector('#flyout');
+      return { rail: box('#rail'), open: document.body.classList.contains('rail-open'), main: Math.round(parseFloat(getComputedStyle(document.querySelector('.main')).marginLeft)),
+        items: [...document.querySelectorAll('#rail .grp.menus .item')].filter(t => !t.hidden).map(t => t.dataset.id),
+        foot: [...document.querySelectorAll('#rail .item.foot')].map(t => t.dataset.id),
+        names: [...document.querySelectorAll('#rail .grp.menus .item .lbl')].map(l => +getComputedStyle(l).opacity),
+        toggle: document.querySelectorAll('#railToggle, .rtoggle').length,
+        fly: fly.hidden ? null : [fly.querySelector('.ttl') ? fly.querySelector('.ttl').textContent.trim() : '', [...fly.querySelectorAll('.lnk')].map(l => l.textContent.trim()), fly.querySelectorAll('.g').length] } }"""
+    # the contrast of an element's words on what is behind them (the first box up with a background that is not see-through)
+    CONTRAST = """sels => { const rgb = c => (c.match(/[\\d.]+/g) || []).map(Number);
+      const lum = c => { const [r, g, b] = rgb(c).slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+      const back = e => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor, a = rgb(c); if (a.length === 3 || (a.length === 4 && a[3] > .9)) return c; } return getComputedStyle(document.body).backgroundColor; };
+      return sels.map(s => { const e = document.querySelector(s); if (!e) return [s, 0]; const L1 = lum(getComputedStyle(e).color), L2 = lum(back(e));
+        return [s, Math.round((Math.max(L1, L2) + .05) / (Math.min(L1, L2) + .05) * 100) / 100]; }) }"""
+    SOON_SHOWN = """() => [...document.querySelectorAll('body *')].filter(e => e.offsetParent && /\\bSoon\\b/i.test([...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(''))).map(e => e.className || e.tagName)"""
+    panel = {}
+    for theme in ("light", "dark"):
+        page = ctx_page(None, DESK, init=f"try {{ localStorage.setItem('rp-theme', '{theme}'); }} catch (e) {{}}")
+        google = []
+        page.on("request", lambda r: google.append(r.url) if "fonts.googleapis.com" in r.url or "fonts.gstatic.com" in r.url else None)
+        page.goto(f"{app.base}/#yarn"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
+        page.mouse.move(900, 600); page.wait_for_timeout(400)
+        folded = page.evaluate(PANEL)
+        page.screenshot(path=os.path.join(shots, f"desktop-{theme}-folded.png"))
+        page.hover('#rail .item[data-id="market"]'); page.wait_for_timeout(500)
+        hovered = page.evaluate(PANEL)
+        page.screenshot(path=os.path.join(shots, f"desktop-{theme}-open-market-prices.png"))
+        on_navy = page.evaluate(CONTRAST, ['#rail .item[data-id="home"] .lbl', '#rail .rname', '#rail .item.foot .lbl'])
+        page.mouse.move(900, 600); page.wait_for_timeout(600)
+        left = page.evaluate(PANEL)
+        # the keyboard: the first menu reached opens the panel, Escape folds it
+        page.evaluate("document.querySelector('#rail .item[data-id=\"home\"]').focus()"); page.wait_for_timeout(300)
+        keyed = page.evaluate(PANEL)
+        page.keyboard.press("Escape"); page.wait_for_timeout(300)
+        escaped = page.evaluate(PANEL)
+        # where you are (aqua) and the page's own words and links
+        on_aqua = page.evaluate(CONTRAST, ['#rail .item.active', '#rail .logo', '#avatar'])
+        on_page = page.evaluate(CONTRAST, ['.main .title', '.crumb', '.main .tabs .tab:not(.on)', '.main .tabs .tab.on'])
+        page.evaluate("""() => { const a = document.createElement('a'); a.href = '#yarn'; a.id = 'contrast-link'; a.textContent = 'a link'; document.querySelector('.main .headrow').append(a); }""")
+        on_page += page.evaluate(CONTRAST, ['#contrast-link'])
+        # Coming soon: nothing says Soon until Group items (Right cost) or Downloads is hovered or clicked
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector('.main .tabs .tab[data-tab="groups"]'); page.wait_for_timeout(300)
+        before = page.evaluate(SOON_SHOWN)
+        page.hover('.main .tabs .tab[data-tab="groups"]'); page.wait_for_timeout(300)
+        tip = page.evaluate("(t => t && !t.hidden ? t.textContent : '')(document.querySelector('#tip'))")
+        page.mouse.move(900, 600); page.wait_for_timeout(300)
+        page.hover("#rail"); page.wait_for_timeout(300)
+        page.click('#rail .item.foot[data-id="downloads"]'); page.wait_for_timeout(300)
+        note = page.evaluate("(n => n ? n.textContent : '')(document.querySelector('.footnote'))")
+        page.mouse.move(900, 600); page.mouse.click(900, 600); page.wait_for_timeout(400)
+        page.click("#avatar"); page.wait_for_timeout(400)
+        page.screenshot(path=os.path.join(shots, f"desktop-{theme}-account-menu.png"))
+        acct = page.evaluate(PANEL)
+        poppins = page.evaluate("document.fonts.check('600 13px Poppins') && getComputedStyle(document.body).fontFamily.startsWith('Poppins')")
+        panel[theme] = dict(folded=folded, hovered=hovered, left=left, keyed=keyed, escaped=escaped, acct=acct, before=before, tip=tip, note=note,
+                            contrast=on_navy + on_aqua + on_page, google=google, poppins=poppins, errors=page.errors[:3])
+        page.context.close()
+        # a phone: the bar Home · Prices · Right cost (raised, in the centre) · Rates · Purchases
+        page = ctx_page(None, PHONE, init=f"try {{ localStorage.setItem('rp-theme', '{theme}'); }} catch (e) {{}}")
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector("#rail .item"); page.wait_for_timeout(800)
+        panel[theme]["bar"] = page.evaluate("""() => { const items = [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent && getComputedStyle(t).visibility !== 'hidden')
+            .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+          const bar = document.querySelector('#rail').getBoundingClientRect(), mid = document.querySelector('#rail .item[data-id="costs"] .ico').getBoundingClientRect();
+          return [items.map(t => t.innerText.trim()).join(' · '), mid.top < bar.top, Math.round(mid.left + mid.width / 2 - innerWidth / 2), !!document.querySelector('.main .fab') && !!document.querySelector('.main .fab').offsetParent] }""")
+        page.screenshot(path=os.path.join(shots, f"phone-{theme}-bar.png"))
+        page.context.close()
+    bad = {t: [(s, c) for s, c in v["contrast"] if c < 4.5] for t, v in panel.items()}
+    ok_ = all(
+        v["folded"]["rail"] == [10, 10, 56, 880] and not v["folded"]["open"] and v["folded"]["main"] == 76 and v["folded"]["toggle"] == 0
+        and v["folded"]["items"] == ["home", "costs", "market", "rates", "purchases"] and v["folded"]["foot"] == ["uploads", "downloads", "notifications"]
+        and max(v["folded"]["names"]) == 0
+        and v["hovered"]["open"] and v["hovered"]["rail"] == [10, 10, 224, 880] and v["hovered"]["main"] == 76 and min(v["hovered"]["names"]) == 1
+        and v["hovered"]["fly"] == ["Market prices", ["Yarn prices", "Cotton prices", "Exchange rates"], 0]
+        and not v["left"]["open"] and v["keyed"]["open"] and not v["escaped"]["open"]
+        and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1]
+        and not v["before"] and "Coming soon" in v["tip"] and "Coming soon" in v["note"]
+        and not v["google"] and v["poppins"] and not v["errors"]
+        and v["bar"][0] == "Home · Prices · Right cost · Rates · Purchases" and v["bar"][1] and abs(v["bar"][2]) <= 2 and v["bar"][3]
+        for v in panel.values()) and not any(bad.values())
+    check("IA v3 C10: the side panel is ink navy, 56 px folded, opens to 224 px over the page on hover and by keyboard (Escape folds it), no toggle; "
+          "Market prices' pop-up has its three links and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
+          "no Soon until Group items or Downloads is hovered or clicked; Poppins, no request to Google's fonts; the phone's bar Home · Prices · "
+          "Right cost (raised, centre) · Rates · Purchases with New cost on Right cost's page",
+          ok_, f"pictures in {shots}; low contrast {bad}; {panel}")
 
 
 # The sections of main(), in the order they run, with the seconds each took (measured in a build container on 1 Dec 2026;
@@ -3798,8 +3862,7 @@ def main():
                         if addr == "dashboard":
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
-                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "forecast", "budget", "cost", "compare", "pack"] if may(a)}
-                            want |= {a for a in ["blendyarns"] if may(a)}      # Market prices > Yarn prices (3 Dec 2026)
+                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk"] if may(a)}
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                     page.context.close()

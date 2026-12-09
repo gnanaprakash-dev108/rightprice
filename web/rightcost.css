@@ -357,7 +357,7 @@ body.rail-open .rail { box-shadow: 0 16px 48px rgba(15, 23, 42, .35); }
 .rail .item.active { background: var(--rail-active); color: var(--rail-active-ink); font-weight: 600; }
 .rail .lbl { overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .12s ease; }
 body.rail-open .rail .lbl { opacity: 1; }
-.rail .lbl.short { display: none; }                         /* the phone bar's short word (Prices, Rates) */
+.rail .lbl .sht { display: none; }                         /* the phone bar's short word (Prices, Rates) */
 .rail .caret { margin-left: auto; display: grid; place-items: center; opacity: 0; }
 .rail .caret svg { width: 14px; height: 14px; }
 body.rail-open .rail .caret { opacity: .8; }
@@ -515,7 +515,7 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .main.listpage .crumb, .main.listpage .headsub { display: none; }
-  .main.listpage .tabsrow > .fab { height: 44px; padding: 0 14px; margin-right: 52px; }          /* Q4: New cost stays on Right cost's page on a phone, clear of the avatar */
+  .main.listpage .tabsrow > .fab { height: 44px; padding: 0 12px; font-size: 13px; gap: 4px; }          /* Q4: a small "+ New cost" at the right of the tab row, on a phone too */
   .main.listpage .title { font-size: 21px; }
   .main.listpage .tabs { margin-top: 8px; }
   .main.listpage .tab { min-height: 44px; padding: 0 16px; }
@@ -532,12 +532,12 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .cards .card .txt { padding-left: 40px; }
   .card .ck { opacity: 1; }
   .selbar .ib { width: 44px; height: 44px; }
-  /* IA v3: the title and New cost on one line, Right cost's tabs on the next, sliding sideways when they do not fit */
+  /* IA v3 (Q4): the title on its line; Right cost's tabs under it, sliding sideways when they do not fit, and New cost at their right */
   .main.listpage .tabsrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
   .main.listpage .tabsrow > div { display: contents; }
-  .main.listpage .tabsrow .headrow { grid-column: 1; grid-row: 1; margin-top: 0; padding-right: 0; }
-  .main.listpage .tabsrow > .fab { grid-column: 2; grid-row: 1; }
-  .main.listpage .tabsrow .tabs { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .main.listpage .tabsrow .headrow { grid-column: 1 / -1; grid-row: 1; margin-top: 0; }
+  .main.listpage .tabsrow > .fab { grid-column: 2; grid-row: 2; align-self: center; }
+  .main.listpage .tabsrow .tabs { grid-column: 1; grid-row: 2; justify-self: start; min-width: 0; }
   .main.listpage .title { white-space: nowrap; }
   .main.listpage .tabsrow .tabs { margin-top: 4px; }
   /* a fabric's page: each label above its value; the icons with their words */
