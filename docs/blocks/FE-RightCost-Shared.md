@@ -12,7 +12,7 @@ The page's head is the plain heading "Right cost" (GP's answer 7): the path, the
 
 `web/pages/calculator.css` and `web/pages/nego.css` (this block's, mixing the rules of several pages) are cut into one file
 per page, each rule moved as it was: `rightcost-shared.css` (this block: the head and tabs, the tiles, the actions, Upload
-quotes, and every rule two or more pages use), `rightcost-mills.css`, `rightcost-whatif.css`, `rightcost-desk.css`
+quotes, and every rule two or more pages use), `rightcost-whatif.css`, `rightcost-desk.css`
 (FE-NegoDesk), `uploads.css`, `plan.css`, `rightcost-item.css` (FE-Fabric-Page), `rightcost-meeting.css`,
 `rightcost-club.css`. A selector list naming two pages' parts is cut into each page's part, the same declarations. The
 shell links them where the two files were, Uploads' first (its rules must come before the shared phone rules that win over

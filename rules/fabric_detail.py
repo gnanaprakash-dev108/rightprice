@@ -411,6 +411,9 @@ def _blank(v):
     return v is None or (isinstance(v, str) and not v.strip()) or (isinstance(v, float) and math.isnan(v))
 
 
+_template_memo = {"of": None, "val": None}          # GET /api/costs/template, kept for one reading of Right cost's list
+
+
 def template_values():
     """GET /api/costs/template: {columns: the quote template's columns (template_columns), rows: {row key: {column: value}}}
     for Right cost's List view (IA v3, part G9), asked only while List view is shown. Each fabric-list row's own values as
@@ -418,9 +421,12 @@ def template_values():
     its mill, its metres, the receiving plant of its lane, and the upload's terms (a price a kilo, GST or freight included).
     Read only: no figure is worked out here."""
     from rules import calculator, rightcost
+    held = rightcost.costs()          # the same answer object while rightcost._costs_memo's key holds: worked out once for it
+    if _template_memo["of"] is held:
+        return _template_memo["val"]
     cols = template_columns()
     out = {}
-    for r in rightcost.costs()["rows"]:
+    for r in held["rows"]:
         if r["source"] != "Fabric list":
             continue
         ch, terms = r.get("choices") or {}, r.get("terms") or {}
@@ -440,7 +446,9 @@ def template_values():
             if not _blank(v):
                 vals[col] = v
         out[rightcost.key_of(r)] = vals
-    return {"columns": cols, "rows": out}
+    val = {"columns": cols, "rows": out}
+    _template_memo.update(of=held, val=val)
+    return val
 
 
 # ------------------------------------------------------------------ Download Excel's sheets (row 11)

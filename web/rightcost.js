@@ -303,7 +303,7 @@ function route() {
   if (want && !open) openPopup(want, undefined, true);
   else if (!want && open) { open.remove(); load(); }
   else if (want && open && open.dataset.tab !== want) { if (want === "pack" || open.dataset.tab === "pack") { open.remove(); openPopup(want, undefined, true); } else open.switchTo(want, true); }
-  if (route.page === hsh && (want || open)) { railActive(); return; }            // only the popup changed
+  if (route.page === hsh && (want || open)) { railActive(); if (state.tabWanted && hsh === "rightcost") render(); return; }            // only the popup changed (and the tab under it: ?new=pack opens over the Desk)
   route.page = hsh;
   railFold();
   const [id, ...rest] = hsh.split("/");
