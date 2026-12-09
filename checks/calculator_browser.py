@@ -19,21 +19,20 @@ def section(ns):
     page.click(".calc-acts button:has-text('Upload quotes')")
     page.wait_for_selector(".scrim[data-popup] .popup .bulk-zone", timeout=60000)
     on_bulk = page.inner_text(".popup .ptab.on")
-    unticked = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-tick input')].map(x => x.checked)")
+    unticked = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-tick > input')].map(x => x.checked)")
     page.set_input_files(".popup .bulk input[type=file]", files["sheet"])
     page.wait_for_selector(".popup .bulk-read:has-text('lines')", timeout=60000)
-    mill_shown = page.is_visible(".popup .bulk-mill input[aria-label='Mill']")
-    page.fill(".popup .bulk-mill input[aria-label='Mill']", "Made Up Weaves")
+    mill_hidden = not page.is_visible(".popup .bulk-mill input[aria-label='Mill']")         # the sheet names its mill (its "MU Arc Ref" column)
     page.click(".popup .bulk-check")
     page.wait_for_selector(".popup .bulk-import", timeout=120000)
     batch_txt = page.inner_text(".popup .bulk-batch")
     keep_label = page.inner_text(".popup .bulk-import")
     nothing_yet = not any((r.get("mill") or {}).get("Fab Code") == "B-1" for r in app.api("/api/list", {})["rows"])
-    check("Upload quotes opens New cost > Bulk upload (IA v3 part H): the ticks start unticked; a mill's sheet that names no mill shows Mill when "
-          "dropped; Check the file costs it in the background and, left open, shows Import N rows (B-3, NYD, not costed but imported); "
-          "nothing is kept yet", on_bulk == "Bulk upload" and unticked == [False, False, False] and mill_shown and tiles >= 3
+    check("Upload quotes opens New cost > Bulk upload (IA v3 part H): the ticks start unticked; a mill's sheet that names its mill keeps Mill "
+          "hidden when dropped; Check the file costs it in the background and, left open, shows Import N rows (B-3, NYD, not costed but imported); "
+          "nothing is kept yet", on_bulk == "Bulk upload" and unticked == [False, False, False] and mill_hidden and tiles >= 3
           and "3 | 3" in batch_txt and "1 failed" in batch_txt and "2 passed" in batch_txt and keep_label == "Import 3 rows"
-          and "Nothing is kept until you import." in batch_txt and nothing_yet, f"{on_bulk!r} {unticked} {mill_shown} {tiles} tiles {batch_txt!r} {keep_label!r}")
+          and "Nothing is kept until you import." in batch_txt and nothing_yet, f"{on_bulk!r} {unticked} {mill_hidden} {tiles} tiles {batch_txt!r} {keep_label!r}")
     page.click(".popup .bulk-import")
     page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')", timeout=60000)
     kept_toast = page.inner_text("#toast")

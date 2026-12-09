@@ -18,7 +18,7 @@ import urllib.parse
 
 ADMIN, BUYER = "gp@example.com", "bea.bulk@example.com"
 MILL = "MU Bulk Mill"           # a made-up mill name
-PAGE = 3
+PAGE = 5          # the table's smallest page (RP_TABLE_PAGE_SIZE is held at 5 or more)
 T = ".rpt[data-table='all-uploads']"
 HEADS = ["", "Batch ID", "Status", "File Name", "Object", "Imported On", "Completed On", "Records Processed", "Summary"]
 
@@ -102,7 +102,7 @@ def drawn(page):
 def bulk_upload(page, app, check, path):
     go(page, app, "rightcost?new=bulk")
     page.wait_for_selector(".popup .bulk-zone")
-    ticks = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-tick')].map(t => [t.textContent.trim(), t.querySelector('input').checked])")
+    ticks = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-tick')].map(t => [t.querySelector(':scope > span').textContent.trim(), t.querySelector(':scope > input').checked])")
     hidden = [page.is_visible(".popup .bulk-mill"), page.is_visible(".popup .bulk-pctbox")]
     page.click(".popup .bulk-tick:has-text('Freight included') input")
     page.click(".popup .bulk-tick:has-text('GST included') input")
@@ -155,7 +155,7 @@ def uploads_page(page, app, check):
           and first.get("summary") == "2 | 10" and first.get("imported_on", "")[-2:] in ("AM", "PM"), f"{crumb!r} {heads} {first}")
     # an exact search by the batch ID
     page.fill(f"{T} .rctool input", api_first["batch"])
-    page.press(f"{T} .rctool input", "Enter")
+    page.click(f"{T} .rctool button[aria-label^='Exact search']")
     page.wait_for_function("([t, b]) => { const r = [...document.querySelectorAll(t + ' table.grid tbody tr')]; return r.length === 1 && r[0].textContent.includes(b); }",
                            arg=[T, api_first["batch"]], timeout=30000)
     asked = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)) for u in page.asked if urllib.parse.urlsplit(u).path == "/api/uploads"]
@@ -251,7 +251,11 @@ def phone(page, app, check, cb):
     wide_p = page.evaluate(cb.SIDEWAYS, ".main")
     page.locator(f"{T} .crows .crow .ctext, {T} .cards .card").first.click()
     page.wait_for_selector(".upl-side .upl-table tbody tr")
-    inside = page.evaluate("() => { const r = document.querySelector('.upl-side').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; }")
+    try:          # once it has slid in
+        page.wait_for_function("() => { const r = document.querySelector('.upl-side').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; }", timeout=5000)
+        inside = True
+    except Exception:  # noqa: BLE001 - reported by the check
+        inside = False
     small_p = page.evaluate("""() => [...document.querySelectorAll('.upl-side button')].filter(e => e.offsetParent).filter(e => e.getBoundingClientRect().height < 44)
         .map(e => e.textContent || e.getAttribute('aria-label'))""")
     check("An iPhone 13: Bulk upload and the Uploads page nothing sideways, a batch's side panel inside the screen, every control at least 44 px tall",

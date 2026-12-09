@@ -4272,11 +4272,15 @@ def front_end_calls(routes):
     web/pages/users.js: Users and roles; web/pages/forecast-shared.js: what Yarn forecast and Budget share."""
     templates = sorted({k.split(" ", 1)[1] for k in routes if " /api/" in k}, key=len, reverse=True)
 
-    def address(literal):
-        for t in templates:
-            if literal == t or ("{" in t and literal == t.split("{")[0]):
-                return t
-        return literal
+    def address(literal, after=""):
+        hits = [t for t in templates if literal == t or ("{" in t and literal == t.split("{")[0])]
+        # IA v3 part H: `/api/uploads/${b}` and `/api/uploads/${b}/discard` share a start: the path after the ${...} picks the template
+        tail = re.match(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}([A-Za-z0-9_/-]*)", after)
+        if tail and len(hits) > 1:
+            for t in hits:
+                if "}" in t and t.split("}", 1)[1] == tail.group(1):
+                    return t
+        return hits[0] if hits else literal
 
     def calls(text):
         out = set()
@@ -4290,7 +4294,7 @@ def front_end_calls(routes):
                 verb = "POST"
             else:
                 verb = method.group(1).upper() if method else "GET"
-            out.add(f"{verb} {address(m.group(1))}")
+            out.add(f"{verb} {address(m.group(1), text[m.end():m.end() + 200])}")
         return out
 
     read = lambda name: open(os.path.join(HERE, "web", name), encoding="utf8").read()

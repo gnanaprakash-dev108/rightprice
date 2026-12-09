@@ -13,5 +13,5 @@ Export (the server has no download for this list). A batch's side panel "<Batch 
 over a bar, one row a line (Line, Fabric, Should-cost Rs/m, Status), the next page when asked; at Ready "Import N rows",
 "Nothing is kept until you import." and Discard (answer 43, with a confirm box); Expired and Discarded said there;
 `#all-uploads/<batch>` opens it. The Uploads icon's ring while one of the person's uploads is working (asked every 10 s, only
-then). Checked: check_browser uploads (`checks/all_uploads_browser.py`: the page, paging with a page of 3, the side panel,
+then). Checked: check_browser uploads (`checks/all_uploads_browser.py`: the page, paging with a page of 5, the side panel,
 Discard, a Buyer's own rows, an iPhone 13).
