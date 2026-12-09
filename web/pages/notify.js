@@ -123,7 +123,9 @@
       if (!S.test || S.test.token !== token || S.test.result === "shown" || !S.el || !S.el.isConnected) return;
       try { const t = await call("/yarn/test/" + encodeURIComponent(token)); if (S.test && S.test.token === token && t.result) { S.test = Object.assign({}, S.test, t); draw(); } }
       catch (e) { /* asked again below */ }
-      if (S.test && S.test.token === token && S.test.result !== "shown" && ++n < 20) setTimeout(tick, 1000);
+      if (!S.test || S.test.token !== token || S.test.result === "shown") return;
+      if (++n < 20) setTimeout(tick, 1000);
+      else { S.test = Object.assign({}, S.test, { waited: true }); draw(); }          // not shown in 20 seconds: no more "Waiting…"
     };
     setTimeout(tick, 800);
   }
@@ -180,7 +182,7 @@
           btn("Turn off", "line", () => turnOff(null), { disabled: S.busy ? true : null, "data-nt": "off" })]
           : btn(S.busy ? "Turning on…" : "Turn on", "fill", turnOn, { disabled: S.busy ? true : null, "data-nt": "on" })),
       S.test ? h("p", { class: "nt-test nt-" + (S.test.result || "wait"), role: "status" }, S.test.words || "",
-        S.test.result === "taken" ? h("span", { class: "nt-sub" }, " Waiting for this device to show it…") : null,
+        S.test.result === "taken" && !S.test.waited ? h("span", { class: "nt-sub" }, " Waiting for this device to show it…") : null,
         S.test.detail && S.test.result === "refused" ? h("span", { class: "nt-sub" }, ` (${S.test.detail})`) : null) : null,
     ];
   }
