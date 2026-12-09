@@ -1007,7 +1007,7 @@ def package_d(browser, p, app, check):
           "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
           "when, and undone (the defaults back)",
           pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
-          and lit_cc == "rates" and crumb_cc == "› Rates and settings › Calculation settings › Create cost checks" and "Create cost checks" not in tabs_cc and on_cc in ("", "Calculation settings")
+          and lit_cc == "rates" and crumb_cc == "› Rates and settings › Calculation settings" and "Create cost checks" not in tabs_cc and on_cc in ("", "Calculation settings")
           and len(in_force) == 2 and len(rec["log"]) >= 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
@@ -3807,7 +3807,7 @@ def main():
 
                     def at(address, where=".pgbox > .pg"):
                         page.goto(f"{app.base}/?at={time.time()}#{address}")
-                        page.wait_for_function(DRAWN, arg=where, timeout=60000)
+                        page.wait_for_function(shut, arg=where, timeout=60000)          # IA v3: a Viewer is told Rates and settings is not open (GP's answer 34)
                         page.wait_for_timeout(700)
                         return page.locator(where)
 
