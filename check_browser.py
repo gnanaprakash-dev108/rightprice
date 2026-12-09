@@ -1607,7 +1607,7 @@ def package_e(browser, p, app, check):
     page.click(".main .estate > .btn"); page.wait_for_selector(".grid tbody tr td .code")
     check("Package E, one empty and error state: a page that cannot load shows an icon, a title, one line, one button (Try again, which works) and the detail behind "
           "\"Details\"; Right cost finding nothing says so with one button that clears the search",
-          es[0] and es[1] == "Prices could not be loaded" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
+          es[0] and es[1] == "Market prices could not be loaded" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
           and es[7] == "alert" and again and none == ["No records to view", ["Clear the search and filters"]] and not [e for e in page.errors if "500" not in e],
           f"{es} again {again} none {none} {page.errors[:3]}")
     page.context.close()
@@ -1671,7 +1671,20 @@ def package_e(browser, p, app, check):
         page.screenshot(path=os.path.join(shots, f"desktop-{theme}-account-menu.png"))
         acct = page.evaluate(PANEL)
         poppins = page.evaluate("document.fonts.check('600 13px Poppins') && getComputedStyle(document.body).fontFamily.startsWith('Poppins')")
-        panel[theme] = dict(folded=folded, hovered=hovered, left=left, keyed=keyed, escaped=escaped, acct=acct, before=before, tip=tip, note=note,
+        # the mouse (the review of IA v3 track 1): hovering Home closes Market prices' pop-up; a click folds the panel, moving
+        # on it opens it again; leaving folds it though the clicked item keeps the focus
+        page.keyboard.press("Escape"); page.mouse.move(900, 600); page.wait_for_timeout(400)
+        page.hover('#rail .item[data-id="market"]'); page.wait_for_timeout(400)
+        page.hover('#rail .item[data-id="home"]'); page.wait_for_timeout(300)
+        home_shut = page.evaluate(PANEL)["fly"] is None
+        page.click('#rail .item[data-id="home"]'); page.wait_for_timeout(500)
+        clicked = page.evaluate(PANEL)["open"]
+        box_ = page.locator('#rail .item[data-id="home"]').bounding_box()
+        page.mouse.move(box_["x"] + 20, box_["y"] + 12); page.mouse.move(box_["x"] + 24, box_["y"] + 14); page.wait_for_timeout(300)
+        moved = page.evaluate(PANEL)["open"]
+        page.mouse.move(900, 600); page.wait_for_timeout(600)
+        mouse = [home_shut, clicked, moved, page.evaluate(PANEL)["open"]]
+        panel[theme] = dict(folded=folded, hovered=hovered, left=left, keyed=keyed, escaped=escaped, acct=acct, before=before, tip=tip, note=note, mouse=mouse,
                             contrast=on_navy + on_aqua + on_page, google=google, poppins=poppins, errors=page.errors[:3])
         page.context.close()
         # a phone: the bar Home · Prices · Right cost (raised, in the centre) · Rates · Purchases
@@ -1691,12 +1704,13 @@ def package_e(browser, p, app, check):
         and v["hovered"]["open"] and v["hovered"]["rail"] == [10, 10, 224, 880] and v["hovered"]["main"] == 76 and min(v["hovered"]["names"]) == 1
         and v["hovered"]["fly"] == ["Market prices", ["Yarn prices", "Cotton prices", "Exchange rates"], 0]
         and not v["left"]["open"] and v["keyed"]["open"] and not v["escaped"]["open"]
-        and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1]
+        and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1] and v["mouse"] == [True, False, True, False]
         and not v["before"] and "Coming soon" in v["tip"] and "Coming soon" in v["note"]
         and not v["google"] and v["poppins"] and not v["errors"]
         and v["bar"][0] == "Home · Prices · Right cost · Rates · Purchases" and v["bar"][1] and abs(v["bar"][2]) <= 2 and v["bar"][3]
         for v in panel.values()) and not any(bad.values())
     check("IA v3 C10: the side panel is ink navy, 56 px folded, opens to 224 px over the page on hover and by keyboard (Escape folds it), no toggle; "
+          "hovering Home closes an open pop-up, a click folds it, moving on it opens it again and leaving folds it; "
           "Market prices' pop-up has its three links and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
           "no Soon until Group items or Downloads is hovered or clicked; Poppins, no request to Google's fonts; the phone's bar Home · Prices · "
           "Right cost (raised, centre) · Rates · Purchases with New cost on Right cost's page",
@@ -3855,11 +3869,20 @@ def main():
                     for addr, hsh, sel in addresses:
                         page.goto(f"{app.base}/?at={time.time()}#{hsh}")
                         try:
-                            if sel:
+                            if addr == "dashboard" and not may(addr):
+                                # Home closed to the role (part B9): RightPrice opens on the first menu the role may open instead
+                                page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me && !/^#dashboard/.test(location.hash)", timeout=60000)
+                            elif sel:
                                 page.wait_for_function(shut, arg=sel, timeout=60000)
                                 said = page.locator(".main .ua-nopage", has_text="not open to your role").count() > 0
                                 if said == may(addr):
                                     wrong.append(f"{hsh}: {'says not open' if said else 'opens'}")
+                            elif not may(addr):
+                                # a screen of the popup closed to the role: nothing opens, no other screen in its place
+                                page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me", timeout=60000)
+                                page.wait_for_timeout(1500)
+                                if page.locator(".scrim[data-popup]").count() or "new=" in page.url:
+                                    wrong.append(f"{hsh}: a popup opened ({page.url})")
                             else:
                                 page.wait_for_function(popup_drawn, timeout=60000)
                                 tabs = page.locator(".popup .ptab").all_inner_texts()
@@ -3875,6 +3898,10 @@ def main():
                             want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk"] if may(a)}
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
+                            # the panel's Home and Right cost: there only for whoever may open their page (part B9)
+                            shown = page.evaluate("() => ['home', 'costs'].map(k => !document.querySelector(`#rail .item[data-id='${k}']`).hidden)")
+                            if shown != [may("dashboard"), may("rightcost")]:
+                                wrong.append(f"the panel shows Home, Right cost: {shown}")
                     page.context.close()
                     return wrong + page.refused + page.errors
 

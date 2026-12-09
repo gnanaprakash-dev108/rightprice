@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, track 1: the cold review's fixes (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-fix; not merged)
+
+The panel folds when the pointer leaves it even after a click (only the keyboard's focus, `:focus-visible`, keeps it
+open; the clicked item is let go); after a click folds it, moving the pointer on it opens it again; hovering an item
+with no pop-up closes the open one. Home and Right cost show only to whoever may open their page (part B9), on the
+phone's bar too; a role Home is closed to opens on its first menu (`landing()`). Account pages (Change record, Error log,
+Feature switches, Database health, Claude connections, Users and roles) light no menu. `?new=<tab>` for a screen the role
+may not open opens nothing (no other screen in its place); New cost opens the first screen the role has. Between 700 and
+900 px the pop-up sits beside the open panel. The trust badge's amber, the column mark and two red figures on the page
+read 4.5:1. The offline copy keeps every Poppins weight. Checked: the side panel check (mouse) and the roles walk (Home
+and Right cost in the panel, closed popup screens), sections package_d, package_e and 3.
+
 ## IA v3, track 1: the new side panel, menus and addresses (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md parts B and C; not merged)
 
 The side panel is ink navy, 56 px folded, and opens to 224 px over the page while the pointer or the keyboard is on it

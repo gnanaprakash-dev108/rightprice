@@ -59,6 +59,9 @@ function applyMenus() {
     // a rail item whose menu offers this person nothing is not shown (Purchases for a role without the purchase history)
     const b = document.querySelector(`.rail .item[data-id="${k}"]`); if (b) b.hidden = !f.groups.length;
   }
+  // Home and Right cost show only to whoever may open their page; a role Home is closed to opens on its first menu
+  for (const it of CONFIG.rail) if (it.page) { const b = document.querySelector(`.rail .item[data-id="${it.id}"]`); if (b) b.hidden = !pageOpen(it.page); }
+  if (state.frame === "dashboard" && !pageOpen("dashboard") && typeof route === "function") { route.page = null; route(); }
   CONFIG.popupTabs = o.popupTabs.filter(([id]) => can(TAB_NEEDS[id]));
   mod.moreActions = o.moreActions.filter(a => (!ACTION_TABS[a] || can(TAB_NEEDS[ACTION_TABS[a]])) && (!ACTION_NEEDS[a] || can(ACTION_NEEDS[a])));
 }

@@ -34,7 +34,7 @@ self.addEventListener("install", event => {
         const html = await res.clone().text();
         await cache.put("/", res);
         const assets = [...html.matchAll(/(?:src|href)="([^"#:]+\?v=[^"]+)"/g)].map(m => "/" + m[1].replace(/^\//, ""));
-        assets.push("/manifest.webmanifest", "/fonts/poppins-latin-400.woff2", "/icons/icon-192.png");
+        assets.push("/manifest.webmanifest", ...[400, 500, 600, 700].map(w => `/fonts/poppins-latin-${w}.woff2`), "/icons/icon-192.png");          // every weight the pages use
         await Promise.all([...new Set(assets)].map(a => fetch(a, { credentials: "same-origin" }).then(r => r.ok && !r.redirected ? cache.put(a, r) : null).catch(() => null)));
       }
     } catch (e) { /* offline at install: the next visit fills the cache */ }
