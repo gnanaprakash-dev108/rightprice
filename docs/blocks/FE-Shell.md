@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+Track 3 (IA v3 E7): web/access.js PAGE_NEEDS opens rates, ratecard, freight and settings with page:rates; web/rightcost.html loads FE-Rates-Shared (`web/pages/rates-shared.js`, `.css`) in place of the old Rate tables page.
+
 ## IA v3, track 1: the new side panel, menus and addresses (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md parts B and C; not merged)
 
 The side panel is ink navy, 56 px folded, and opens to 224 px over the page while the pointer or the keyboard is on it

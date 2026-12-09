@@ -65,7 +65,7 @@ PERMISSIONS = [
     ("page:dashboard", "Home: Dashboard", "see the Dashboard",
      "Unticked, the Dashboard (the home page) shows a notice instead. Its figures still reach the role elsewhere: the "
      "fabric list and quote alerts in Right cost and Bulk upload, the tracker in Right cost, the supplier list and pages "
-     "under Purchases, the cotton prices and the mill rate card on the Prices pages."),
+     "under Purchases, the cotton prices on Market prices and the mill rate card on Rates and settings."),
     ("page:rightcost", "Right cost: the list, each fabric's page, Purchases > Supplier (the supplier list and pages), the tracker's steps and quote alerts (to look at)", "see Right cost",
      "Unticked, Right cost, the fabric pages, the supplier list and the supplier pages are not offered. Quote alerts still show on the "
      "Dashboard; fabric-list rows in Bulk upload, Compare and the negotiation pack; purchase orders summed by fabric "
@@ -78,13 +78,19 @@ PERMISSIONS = [
      "The rows still show on the Dashboard, in Compare and in the negotiation pack."),
     ("page:pack", "Negotiation pack", "make a negotiation pack",
      "Unticked, the negotiation pack is not offered. Its rows still show in Right cost and Bulk upload."),
-    ("page:prices", "Prices: yarn and cotton prices, rate tables, mill rate card, calculation settings (to look at)", "see the rate tables and prices",
-     "Unticked, the price and rate pages are not offered. The yarn master with its rates still reaches every role let in "
-     "(the drop-down lists every screen loads); the Dashboard shows the cotton price by year, the mill rate card's print "
-     "and quantity terms and the order size slabs; Create cost and Right cost show every rate a costing uses."),
-    ("page:costsheets", "Prices: mill cost sheets (to look at)", "see the mill cost sheets",
+    # IA v3 part E7 (GP, 9 Dec 2026): Market prices and Rates and settings, each its own permission
+    ("page:prices", "Market prices: yarn, cotton and exchange rates (to look at)", "see the market prices",
+     "Unticked, Market prices (Yarn prices, Cotton prices, Exchange rates) is not offered. Rates and settings stays, for a "
+     "role that has it. The yarn master with its rates still reaches every role let in (the drop-down lists every screen "
+     "loads); the Dashboard shows the cotton price by year; Create cost and Right cost show every rate a costing uses."),
+    ("page:rates", "Rates and settings: mill rate card, freight charges, calculation settings (to look at)", "see the rates and settings",
+     "Unticked, Rates and settings (Mill rate card's Rate card, Freight charges, Calculation settings) is not offered. "
+     "Market prices stays, for a role that has it. The Dashboard still shows the mill rate card's print and quantity "
+     "terms and the order size slabs; Create cost and Right cost show every rate a costing uses. Mill cost sheets has "
+     "its own tick."),
+    ("page:costsheets", "Rates and settings: Mill rate card > Mill cost sheets (to look at)", "see the mill cost sheets",
      "Unticked, Mill cost sheets is not offered. No other page shows the mills' sheets; a draft that was applied shows "
-     "in the rate tables' Basis."),
+     "in the Rate card's Basis."),
     # stage 2: the purchase history
     ("page:groups", "Fab groups: the list of groups, each group's page, and a fabric's price over time (to look at)", "see the Fab groups",
      "Unticked, the Fab groups list and pages are not offered. A fabric's price over time (with its group's purchases) "
@@ -101,8 +107,9 @@ PERMISSIONS = [
      "Unticked, Purchase lines is not offered. The lines that count still show in the price popup, on the Fab group pages and in Right "
      "cost; the others in the price popup and on the Fab group pages."),
     # stage 6: the yarn forecast and the budget view
-    ("page:forecast", "Prices: yarn forecast, its data sources and backtest report, and the budget view (to look at)", "see the yarn forecast",
-     "Unticked, Yarn forecast and Budget are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
+    ("page:forecast", "Market prices: Yarn prices > Yarn forecast (its backtest report and settings) and Fabric cost ahead, and the "
+     "price sources on Bring in prices (to look at)", "see the yarn forecast",
+     "Unticked, Yarn forecast and Fabric cost ahead are not offered. Nothing else shows the forecast: today's should-cost never rests on it."),
     # part F2 (GP, 3 Dec 2026): what the Negotiation desk agreed, to buy
     ("page:plan_purchases", "Purchases > Plan purchases: the fabrics agreed on the Negotiation desk, one row per fabric code and mill (to look at)",
      "see Plan purchases", "Unticked, Plan purchases is not offered. An agreed row still shows as Agreed on Right cost's Negotiation desk."),
@@ -145,8 +152,12 @@ DEFAULTS = {                                         # GP, 27 Nov 2026
     ADMIN: set(ALL),                                 # everything, users included (always: not changed on the page)
     RATES: set(ALL) - FIXED,                         # may edit rates and apply mill cost sheet drafts; no user admin
     BUYER: _PAGES | {"do:upload", "do:record_steps", "do:mark_seen", "do:draft"},   # every page, uploads, steps, drafts
-    VIEWER: set(_PAGES),                             # read only
+    VIEWER: set(_PAGES) - {"page:rates", "page:costsheets"},   # read only; no Rates and settings (IA v3, GP's answer 34)
 }
+# GP's answer 37 (IA v3, 9 Dec 2026): page:rates is new. A role with no saved choice of its own for it follows its saved
+# choice for page:prices (which opened these pages before), the Viewer left out; worked out here, nothing written.
+FOLLOWS = {"page:rates": "page:prices"}
+FOLLOW_NOT = {VIEWER}
 GRID_NOTE = ("A page's tick decides whether this role can open that page. It is not a way to keep figures secret: an "
              "address several pages read stays open to a role that has any of them, so that unticking one page never breaks "
              "another, and the drop-down lists every screen loads carry the yarn rates for anyone let in. Each page says what "
@@ -173,7 +184,7 @@ ROUTES = {
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
     "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
-    "GET /api/app-settings": "page:prices",             # the trust flag's thresholds (Rates and settings > Calculation settings)
+    "GET /api/app-settings": "page:rates",              # the trust flag's thresholds (Rates and settings > Calculation settings)
     "GET /api/item-status/log": "page:rightcost",
     # the Dashboard's firm rupees above the range by supplier; Purchases > Supplier's list (part F1, moved from Right cost)
     "GET /api/suppliers": ("page:dashboard", "page:rightcost"),
@@ -187,7 +198,7 @@ ROUTES = {
     "POST /api/bulk": "page:list",           # costs a filled template and gives the results back; keeps nothing
     "POST /api/bulk-download": "page:list",
     "POST /api/pack": "page:pack",
-    "GET /api/table/{sheet}": "page:prices",
+    "GET /api/table/{sheet}": ("page:prices", "page:rates"),      # Market prices' tables and the Rate card's, Calculation settings' (IA v3)
     "GET /api/cotton": "page:prices",
     "GET /api/costsheet": "page:costsheets",
     "GET /api/costsheet/template": "page:costsheets",
@@ -241,9 +252,9 @@ ROUTES = {
     "GET /api/purchases/purge/backup/{backup_id}": "do:purge_purchases",
     "GET /api/purchases/plm-missing": "page:fab_library",          # the purchase codes the Fab library lacks (an Excel for GP)
     "GET /api/purchases/samples": "page:groups",                   # samples against bulk and should-cost (GP, 1 Dec 2026)
-    # freight rates by lane (GP, 1 Dec 2026): read with Prices, changed by an admin or a rates editor
-    "GET /api/freight-rates": "page:prices",
-    "GET /api/freight-rates/template": "page:prices",
+    # freight rates by lane (GP, 1 Dec 2026): read with Rates and settings (Freight charges), changed by an admin or a rates editor
+    "GET /api/freight-rates": "page:rates",
+    "GET /api/freight-rates/template": "page:rates",
     "POST /api/freight-rates": "do:edit_rates",
     "POST /api/freight-rates/location": "do:edit_rates",
     "POST /api/freight-rates/upload": "do:edit_rates",
@@ -342,10 +353,12 @@ PAGE_USES = {
     "page:prices": ["GET /api/meta", "GET /api/table/{sheet}", "GET /api/dashboard", "GET /api/cotton",
                     "GET /api/dated-rates", "GET /api/dated-rates/market",          # stage 5: web/dated.js on Yarn prices
                     "GET /api/fx-rates",                                            # Market prices > Exchange rates (GP, 28 Nov 2026)
-                    "GET /api/app-settings",                                        # Calculation settings: the trust flag's thresholds
-                    "GET /api/freight-rates", "GET /api/freight-rates/template",   # Freight rates (GP, 1 Dec 2026)
-                    "GET /api/blend-yarns", "GET /api/blend-yarns/template",       # Blend yarns (3 Dec 2026)
-                    "GET /api/rates/versions"],                                    # part P2: last saved by/when, earlier versions
+                    "GET /api/blend-yarns", "GET /api/blend-yarns/template"],      # Blend yarns (3 Dec 2026)
+    # IA v3 part E7: Rates and settings (web/pages/ratecard.js, freight.js, settings.js and rates-shared.js)
+    "page:rates": ["GET /api/meta", "GET /api/table/{sheet}",
+                   "GET /api/app-settings",                                        # Calculation settings > Tool unsure
+                   "GET /api/freight-rates", "GET /api/freight-rates/template",    # Freight charges (GP, 1 Dec 2026)
+                   "GET /api/rates/versions"],                                     # part P2: last saved by/when, earlier versions
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     "page:plan_purchases": ["GET /api/meta", "GET /api/calculator", "GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/plan.js)
@@ -522,7 +535,19 @@ def effective(role, changed):
     for (r, perm), on in changed.items():
         if r == role and perm in LABEL and perm not in FIXED:
             (allowed.add if on else allowed.discard)(perm)
+    for perm, lead in FOLLOWS.items():          # GP's answer 37: no saved choice of its own follows the one it came from
+        on = _followed(role, perm, lead, changed)
+        if on is not None:
+            (allowed.add if on else allowed.discard)(perm)
     return allowed
+
+
+def _followed(role, perm, lead, changed):
+    """The saved choice `perm` follows (FOLLOWS) while it has none of its own: True or False; None when it has its own,
+    the one it follows has none, or the role is left out (the Viewer)."""
+    if role in FOLLOW_NOT or (role, perm) in changed or (role, lead) not in changed:
+        return None
+    return changed[(role, lead)]
 
 
 def _before_database(me, setting):
@@ -845,9 +870,32 @@ def set_permissions(payload, headers=None, assistant=False):
             role, perm, on = ch["role"], ch["permission"], ch["allowed"]
             if (perm in effective(role, changed)) == on:
                 continue
-            data_users.set_override(c, role, perm, None if on == (perm in DEFAULTS[role]) else on, at, who)
-            changed[(role, perm)] = on
+            # a permission that follows another (FOLLOWS, GP's answer 37) stays as it is when the one it follows changes:
+            # it is written down first, as it stands
+            for follower, lead in FOLLOWS.items():
+                if lead == perm and (role, follower) not in changed and role not in FOLLOW_NOT:
+                    now = follower in effective(role, changed)
+                    after = dict(changed); after[(role, perm)] = on
+                    if (follower in effective(role, after)) != now:
+                        data_users.set_override(c, role, follower, now, at, who)
+                        changed[(role, follower)] = now
+            # no row of its own when the choice is what the role would have without one (its default, or for a permission
+            # that follows another, what that one gives)
+            without = {k: v for k, v in changed.items() if k != (role, perm)}
+            base = perm in effective(role, without)
+            data_users.set_override(c, role, perm, None if on == base else on, at, who)
+            if on == base:
+                changed.pop((role, perm), None)
+            else:
+                changed[(role, perm)] = on
             data_users.log(c, at, who, "permission given" if on else "permission taken away", role,
                            {"permission": perm, "label": LABEL[perm], "verb": VERB[perm], "default": perm in DEFAULTS[role]})
             done.append({"role": role, "permission": perm, "allowed": on})
+        # a row written down for a permission that follows another goes again once it says only what the role would
+        # have without it (so a role put back to its defaults shows no change)
+        for key in [k for k in changed if k[1] in FOLLOWS]:
+            without = {k: v for k, v in changed.items() if k != key}
+            if changed[key] == (key[1] in effective(key[0], without)):
+                data_users.set_override(c, key[0], key[1], None, at, who)
+                changed.pop(key)
     return {"changed": done}

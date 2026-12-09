@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+Rates and settings (IA v3 part E, track 3): `RP.kit.tabbed` is gone (its pages draw their chips through FE-Rates-Shared); `savedLine` and `allowanceHints` are given out; `editTable(t, sheet, done, { parts: true })` gives a table's inputs without a Save of its own, for a chip's one Save. Nothing else changed.
+
 ## IA v3, track 1: the new look's colours and Poppins (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md part C; not merged)
 
 Every colour is a variable here (`--rp-*` in web/pages/common.css), light and dark: page Cloud Dancer #f2f0eb, accent Aqua

@@ -3,16 +3,18 @@
    location where one code serves several) to the receiving plant, in rupees a kilo (a fabric's a metre: its kilos a metre
    times it). Every lane seen in the bulk purchases is listed with its rate in force; a rate is added per row or from the
    template filled in Excel, never over an earlier one (each purchase takes the rate in force on its order date). Entering a
-   rate is a rates editor's or an admin's action. */
+   rate is a rates editor's or an admin's action.
+   IA v3 (part E4, E6): today's Freight rates page, renamed Freight charges; the Mill picker at the top right (Standard rates
+   until the mill cards, part F); its explanations behind the ⓘ (CLAUDE.md rule 5). Screens only: no rate changes. */
 (function () {
   "use strict";
-  const { h, fmt, day, getJSON, postJSON, toast, dataTable, pageHead, can } = RP.kit;
+  const { h, fmt, day, getJSON, postJSON, toast, dataTable, can } = RP.kit;
 
-  RP.page("freight", { title: "Freight rates", section: "Prices" }, async (arg, ctx) => {
+  RP.page("freight", { title: "Freight charges", section: "Rates and settings" }, async (arg, ctx) => {
     // (phones: the boxes 44 px tall, web/rightcost.css .freight-lanes)
     let d;
     try { d = await getJSON("/api/freight-rates"); }
-    catch (e) { return [...pageHead("Freight rates", "Freight by lane, in rupees a kilo."), h("div", { class: "notice" }, e.message)]; }
+    catch (e) { return [h("div", { class: "notice" }, e.message)]; }
     const edit = can("do:edit_rates");
     const set = d.lanes.filter(x => x.rate !== null && x.rate !== undefined).length;
     const rateBox = x => {
@@ -65,17 +67,17 @@
           msg.replaceChildren(b.rejected.length ? h("div", { class: "notice warn" }, h("b", {}, "Not taken: "), b.rejected.map(x => `row ${x.row}: ${x.why}`).join("; ")) : "");
           if (!b.rejected.length) ctx.reload();
         } catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
-      } }, h("h3", {}, "Fill the template in Excel and bring it back"),
-        h("p", { class: "sub" }, "The template lists every lane seen in the bulk purchases, Rs per kg blank. Fill Rs per kg (0 or more; 0 is a rate) and the day it holds from (blank: today; a lane's first rate also covers the invoices before it); add a row for another factory location of a supplier code, or clear the code to give a whole mill group's rate. Each row is checked: a number of 0 or more, a lane of the purchases, a date; the others are listed."),
+      } }, h("h3", { class: "rs-th" }, "Fill the template in Excel and bring it back", RPRates.info("the template", "The template lists every lane seen in the bulk purchases, Rs per kg blank. Fill Rs per kg (0 or more; 0 is a rate) and the day it holds from (blank: today; a lane's first rate also covers the invoices before it); add a row for another factory location of a supplier code, or clear the code to give a whole mill group's rate. Each row is checked: a number of 0 or more, a lane of the purchases, a date; the others are listed.")),
         h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end" },
           h("a", { class: "btn line", href: "/api/freight-rates/template", download: "" }, "Download the template (Excel)"), input, h("button", { class: "btn primary", type: "submit" }, "Bring in the rates")), msg);
     };
-    return [...pageHead("Freight rates", `${set} of ${d.lanes.length} lanes have a rate.`, d.rule),
-      // said once: the basis, and how a rate a kilo becomes rupees a metre
-      h("div", { class: d.set ? "notice info" : "notice warn" }, d.set ? d.words : "No lane has a rate yet: enter Rs a kg below (or fill the template). Until then every comparison of a price paid says the difference includes freight.",
-        h("div", { class: "sub", style: "margin-top:6px" }, "Prices paid include freight and exclude GST. A rate is in rupees a kilo; a fabric's freight a metre is that rate times its kilos a metre (GSM × finished width in metres ÷ 1000): 0.133 kg/m × Rs 6.00/kg = Rs 0.80/m, its own line of the cost break-up. A lane's first rate also covers the invoices before it.")),
+    // the page's one line (a warning while no lane has a rate); the basis, and how a rate a kilo becomes rupees a metre, behind the ⓘ
+    const lead = d.set ? `${set} of ${d.lanes.length} lanes have a rate.` : h("span", { class: "rs-warn" }, `No lane has a rate yet (0 of ${d.lanes.length}): until one is entered, a price paid's difference includes freight.`);
+    return [RPRates.bar(lead, [d.set ? d.words : null, d.rule,
+        "Prices paid include freight and exclude GST. A rate is in rupees a kilo; a fabric's freight a metre is that rate times its kilos a metre (GSM × finished width in metres ÷ 1000): 0.133 kg/m × Rs 6.00/kg = Rs 0.80/m, its own line of the cost break-up. A lane's first rate also covers the invoices before it.",
+        edit ? null : "A rates editor or an admin enters the rates."], RPRates.picker(() => ctx.reload())),
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Lanes of the bulk purchases"), h("span", { class: "sub" }, "mill factory to receiving plant; the rate in force today")), lanes),
-      edit ? upload() : h("p", { class: "sub" }, "A rates editor or an admin enters the rates."),
+      edit ? upload() : null,
       d.rates.length ? h("details", { class: "card" }, h("summary", {}, `Every rate entered (${d.rates.length}), newest first: none is ever overwritten`),
         dataTable({ columns: ["Mill group", "Supplier code", "Location", "Plant", "Rs per kg", "From", "Note", "By", "On"],
           rows: d.rates.map(r => [r.mill_group, r.supplier_code || "(the whole mill group)", r.location || "(any)", r.plant, fmt(r.rs_per_kg, 2), day(r.valid_from), r.note, r.updated_by, day(r.updated_at)]) },

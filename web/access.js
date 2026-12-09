@@ -10,11 +10,11 @@ let meKnown;
 RPA.ready = new Promise(resolve => { meKnown = resolve; });       // the shell's own data waits for this: no call a role may not make
 const can = perm => !RPA.me || (RPA.me.allowed || []).includes(perm);
 const canAny = (...perms) => perms.some(can);
-// IA v3 part E7: Rates and settings (rates, ratecard, freight, settings below) opens with its own permission, page:rates,
-// once the server has it (track 3, BE-Access); until then with today's page:prices. Written out, as check_server reads it.
+// IA v3 part E7: Rates and settings (rates, ratecard, freight, settings below) opens with its own permission, page:rates
+// (BE-Access); Market prices with page:prices. Written out, as check_server reads it.
 // which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them
-const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
-  settings: "page:prices", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices", blendyarns: "page:prices",
+const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:rates", ratecard: "page:rates",
+  settings: "page:rates", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:rates", blendyarns: "page:prices",
   "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates",          // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates
   group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/pages/purchases-fab-library.js

@@ -163,8 +163,8 @@ TYPE = """sels => sels.map(s => { const e = document.querySelector(s); if (!e) r
     return [s, [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), parseFloat(getComputedStyle(e).fontSize)] })"""
 # what each address needs (GP's permissions, rules/access.py): the shell's pages, and the New cost popup's tabs; a page
 # or tab not named here needs nothing. Written out here, not read from web/access.js, so a wrong need there shows.
-NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:prices", "freight": "page:prices", "samples": "page:groups",
-         "ratecard": "page:prices", "settings": "page:prices", "costsheets": "page:costsheets", "intake": "do:edit_rates",
+NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:rates", "freight": "page:rates", "samples": "page:groups",
+         "ratecard": "page:rates", "settings": "page:rates", "costsheets": "page:costsheets", "intake": "do:edit_rates",          # IA v3 part E7: Rates and settings
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
          "cost": "page:cost", "compare": "page:cost", "uploads": "page:list", "plan": "page:plan_purchases", "pack": "page:pack",
          "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/pages/purchases-*.js)
@@ -976,8 +976,7 @@ def package_d(browser, p, app, check):
 
     # Create cost checks (GP's decisions of 30 Nov 2026): weave merge suggestions and Create cost's limits, on their own page
     page = page_at()
-    page.goto(f"{app.base}/#settings"); page.wait_for_selector(".cc-link a")
-    page.click(".cc-link a"); page.wait_for_selector(".cc-pair")
+    page.goto(f"{app.base}/#settings/checks"); page.wait_for_selector(".cc-pair")          # IA v3: the Create cost checks chip of Calculation settings
     pairs = page.locator(".cc-pair").count()
     rip = page.locator(".cc-pair[data-pair='Ribstop|Ripstop']")
     words = rip.inner_text()
@@ -1047,7 +1046,8 @@ def package_d(browser, p, app, check):
     # the cold review of f733785: wording left on four screens, dates, the tab strip, the account's entry, Pilot results
     texts = {}
     for addr in ("rates", "settings", "ratecard", "purchase-files", "freight"):
-        page.goto(f"{app.base}/#{addr}"); page.wait_for_timeout(2500)
+        # IA v3: #rates opens the Rate card; its Weaving chip holds the weaving rates (a Basis "Set from past purchases")
+        page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); page.wait_for_timeout(2500)
         texts[addr] = page.evaluate("document.querySelector('.main').innerText")
     page.goto(f"{app.base}/#ratecard"); page.wait_for_timeout(1500)
     wt = page.locator(".pg .chip", has_text="Weft (yarn dyed)")
@@ -1857,6 +1857,7 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "home_money": 45,       # part Home money (checks/home_money_browser.py)
             "f25": 60,              # part F2.5 (checks/negotiate_browser.py)
             "p2": 60,               # part P2 (checks/p2_browser.py)
+            "rates": 60,            # IA v3 part E, Rates and settings (checks/rates_browser.py)
             "p1": 60,               # part P1 (checks/p1_browser.py)
             "f3": 90,               # part F3 (checks/f3_browser.py)
             "f3b": 150,             # part F3-B (checks/f3b_browser.py)
@@ -1891,7 +1892,7 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
 SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3-C) start their own apps
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
-          ("f3b", "p1", "fablib", "connector"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib and connector too
+          ("f3b", "p1", "fablib", "connector", "rates"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
           ("package_e", "blocks", "f25", "p2", "suppliers"),        # suppliers (part F3-C) starts its own app
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
@@ -1907,7 +1908,7 @@ CHECK_TAGS = {
     "smoke": ["SMOKE", "FE-Shell", "FE-Kit"],
     "1": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared",
           "FE-RightCost-Uploads", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton",
-          "FE-Market-FX", "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+          "FE-Market-FX", "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
           "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
           "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary"],
     "1b": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared"],
@@ -1921,7 +1922,7 @@ CHECK_TAGS = {
     "2-supplier": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Supplier-Page", "FE-Market-Shared", "FE-Market-Yarn", "FE-Purchases-Shared",
                    "BE-Suppliers"],
     "2-prices": ["FE-Shell", "FE-Kit", "FE-CreateCost", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-BringIn",
-                 "FE-Rates-RateCard", "FE-Rates-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
+                 "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
     "2-packageb": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
                    "FE-Rates-Settings", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup", "BE-RightCost",
                    "BE-Settings", "BE-Suppliers", "BE-FabGroups"],
@@ -1938,11 +1939,11 @@ CHECK_TAGS = {
                "FE-Purchases-Lines", "FE-Purchases-FabLibrary"],
     "package_d": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page",
                   "FE-CreateCost", "FE-RightCost-Shared", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX",
-                  "FE-Rates-Freight", "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets",
+                  "FE-Rates-Freight", "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets",
                   "FE-Rates-Settings", "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup",
                   "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-Users", "BE-Settings"],
     "package_e": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
-                  "FE-Market-Yarn", "FE-Rates-RateCard"],
+                  "FE-Market-Yarn", "FE-Rates-Shared", "FE-Rates-RateCard"],
     "3": ["FE-Shell", "FE-Kit", "FE-Users", "BE-Access"],
     "admin": ["FE-Shell", "FE-Kit", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health",
               "BE-Platform"],
@@ -1950,7 +1951,7 @@ CHECK_TAGS = {
     "f25": ["FE-Shell", "FE-Kit", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club",
             "FE-Purchases-Shared", "BE-NegoDesk"],
     "p2": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared",
-           "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Purchases-Shared", "BE-RightCost", "BE-Rates"],
+           "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Purchases-Shared", "BE-RightCost", "BE-Rates"],
     "p1": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club",
            "BE-RightCost", "BE-Calculator", "BE-NegoDesk"],
     "f3": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabGroups",
@@ -1975,6 +1976,9 @@ CHECK_TAGS = {
                   "FE-Purchases-FabGroups", "BE-FabGroups", "BE-Server"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): the "Allow Claude?" page and Claude connections
     "connector": ["FE-Shell", "FE-Kit", "FE-Connect-Allow", "FE-Connections", "BE-Connect"],
+    # IA v3 part E (track 3): Rates and settings' pages, the Mill picker, the old table addresses, page:rates for each role
+    "rates": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Settings", "FE-Rates-Freight", "FE-Rates-CostSheets",
+              "FE-Rates-CostChecks", "BE-Access", "BE-Rates"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -1997,6 +2001,7 @@ import connector_browser  # noqa: E402     Claude's own sign-in: "Allow Claude?"
 import home_money_browser  # noqa: E402     part Home money: Home's money row and Negotiate first
 import negotiate_browser  # noqa: E402     part F2.5: the walk-away ladder, meeting sheets, quote history, club orders
 import p2_browser  # noqa: E402     part P2: cost lines, quotes side by side, the confirm box, the bands, the rates' versions
+import rates_browser  # noqa: E402     IA v3 part E: Rates and settings (Rate card, Calculation settings, Freight charges, page:rates)
 import f3_browser  # noqa: E402     part F3: the one table tool on the five big lists
 import f3b_browser  # noqa: E402    part F3-B: the same table tool on the small lists
 import fablib_browser  # noqa: E402     the Fab library on the one table (RP.table)
@@ -3052,11 +3057,11 @@ def main():
             if run_section("2-prices"):
                 # a rate table saved (a note, so no rate changes), prices brought in, a cotton price added with Enter
                 page = tab()
-                open_at(page, "ratecard/Quantity_Terms")
-                page.click(".pg button:has-text('Edit this table')")
-                page.locator(".pg table.edit input[aria-label='Note']").first.fill("Checked in the browser")
-                page.click(".pg .btn.primary:has-text('Save')")
-                page.wait_for_selector(".pg button:has-text('Edit this table')")
+                open_at(page, "ratecard/Quantity_Terms")          # IA v3: the Order quantity chip, one Edit for its two tables
+                page.click(".pg .rs-chiphead button:has-text('Edit')")
+                page.locator(".pg .rs-table[data-sheet='Quantity_Terms'] table.edit input[aria-label='Note']").first.fill("Checked in the browser")
+                page.click(".pg .rs-chipbody .btn.primary:has-text('Save')")
+                page.wait_for_selector(".pg .rs-chiphead button:has-text('Edit')")
                 terms = app.api("/api/table/Quantity_Terms")
                 check("Rate tables: an edited table is saved to the rate master", "Saved to the rate master" in page.inner_text("#toast")
                       and terms["rows"][0][terms["columns"].index("Note")] == "Checked in the browser" and not page.errors, str(page.errors[:3]))
@@ -3452,7 +3457,7 @@ def main():
                 item_off = page.inner_text("#offline") if page.locator("#offline").count() else ""
                 item_closed = page.locator("#f-status[disabled]").count() == 1
                 page.context.set_offline(False)
-                open_at(page, "settings")
+                open_at(page, "settings/unsure")          # IA v3: the Tool unsure chip
                 page.wait_for_selector("#trust-settings input[data-name]")
                 before_s = app.api("/api/app-settings")["log"]
                 page.context.set_offline(True)
@@ -3468,7 +3473,7 @@ def main():
                 page.context.close()
                 # 7. the trust flag's thresholds are on Rates and settings > Calculation settings, with the defaults as built
                 page = tab()
-                open_at(page, "settings")
+                open_at(page, "settings/unsure")
                 page.wait_for_selector("#trust-settings input[data-name]")
                 vals = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#trust-settings input[data-name]')].map(i => [i.dataset.name, Number(i.value)]))")
                 check("Package B: Rates and settings > Calculation settings shows Right cost's \"Tool unsure\" thresholds with the defaults as built, editable by an admin",
@@ -3811,7 +3816,7 @@ def main():
                     seen["edit rates"] = box.locator("button:has-text('Edit'):visible").count() > 0
                     seen["bring in prices"] = box.locator("a:has-text('Bring in prices')").count() > 0 or page.locator(".main .tab:has-text('Bring in prices')").count() > 0
                     seen["dated rate entry"] = box.locator("#dr-yarn").count() > 0
-                    seen["rate tables edit"] = at("rates").locator("button:has-text('Edit this table')").is_visible()
+                    seen["rate tables edit"] = at("ratecard").locator(".rs-chiphead button:has-text('Edit')").is_visible()          # IA v3: one Edit a chip
                     seen["add cotton"] = at("cotton").locator("#cot-price").count() > 0
                     box = at("costsheets")
                     seen["cost sheet upload"] = box.locator("#cs-file").count() > 0
@@ -3946,6 +3951,12 @@ def main():
                 app.stop()          # an app of its own, with user roles on, on the purchases the setup loaded
                 app = None
             p2_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- rates: IA v3 part E (checks/rates_browser.py)
+        if run_section("rates"):
+            if app:
+                app.stop()          # an app of its own, with user roles on, on the made-up data the setup loaded
+                app = None
+            rates_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- p1: part P1 (checks/p1_browser.py)
         if run_section("p1"):
             if app:

@@ -145,7 +145,7 @@ CHECK_TAGS = {
                "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
                "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
                "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
-               "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+               "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
                "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
                "FE-Users"],
@@ -4335,6 +4335,8 @@ def front_end_calls(routes):
         per["page:rightcost"].update(calls(read(f)))
     per.setdefault("page:users", set()).update((calls(access_js) | calls(read("pages/users.js"))) - {"GET /api/me"})     # Users and roles: web/pages/users.js (7 Dec 2026)
     per.setdefault("page:forecast", set()).update(calls(read("pages/forecast-shared.js")))      # Yarn forecast's and Budget's helpers (7 Dec 2026)
+    rs_ = read("pages/rates-shared.js")         # IA v3 part E: what Rate card, Freight charges and Calculation settings share
+    per.setdefault("page:rates", set()).update(calls(rs_) | reach(rs_))
     # stage 2, Purchases (one file a page since the block split, 7 Dec 2026): the price popup (opened from Right cost and from
     # the Fab group pages), the Fab group pages, the purchase files page
     # the price popup and what the Purchases pages share (purchases-shared.js: the prices held apart to check, counted from the
@@ -4414,10 +4416,10 @@ def access_checks():
               all(known(v) for v in access.ROUTES.values()) and not stale, str(stale))
         D, pages = access.DEFAULTS, {k for k in access.ALL if k.startswith("page:")} - {"page:users"}
         check(tag + "GP's roles: Admin everything; Rates editor edits rates and applies drafts, no user admin; Buyer every page, "
-                    "uploads, steps and drafts, no rate edits; Viewer read only",
+                    "uploads, steps and drafts, no rate edits; Viewer read only, without Rates and settings and Mill cost sheets (IA v3, GP's answer 34)",
               D["Admin"] == set(access.ALL) and {"do:edit_rates", "do:apply_drafts"} <= D["Rates editor"] and "do:manage_users" not in D["Rates editor"]
               and pages <= D["Buyer"] and {"do:upload", "do:record_steps", "do:draft"} <= D["Buyer"] and not {"do:edit_rates", "do:apply_drafts", "do:manage_users"} & D["Buyer"]
-              and D["Viewer"] == pages and all(not p.startswith("do:") for p in D["Viewer"]))
+              and D["Viewer"] == pages - {"page:rates", "page:costsheets"} and all(not p.startswith("do:") for p in D["Viewer"]))
         broken = [f"{q} unticked breaks {p} ({a})" for role in ("Rates editor", "Buyer", "Viewer") for q in pages
                   for p in sorted(D[role] - {q}) if p in access.PAGE_USES for a in access.PAGE_USES[p] if not access.opens(access.ROUTES.get(a), D[role] - {q})]
         check(tag + "Each page opens every address it reads (access.PAGE_USES), so unticking any one page, for any role, leaves every other page working",
@@ -4578,6 +4580,9 @@ def access_checks():
                   ("POST", "/api/cost", masters.EXAMPLE_ROW, "POST /api/cost", 200), ("GET", "/api/forecast/status", None, "GET /api/forecast/status", 200),
                   ("GET", "/api/dashboard", None, "GET /api/dashboard", 200), ("POST", "/api/list", {}, "POST /api/list", 200),
                   ("GET", "/api/users", None, "GET /api/users", 200),
+                  # IA v3 part E7: addresses only Rates and settings opens (a Viewer has no page:rates: 403)
+                  ("GET", "/api/freight-rates", None, "GET /api/freight-rates", 200), ("GET", "/api/app-settings", None, "GET /api/app-settings", 200),
+                  ("GET", "/api/rates/versions", None, "GET /api/rates/versions", 200),
                   ("PUT", "/api/table/Nope", {}, "PUT /api/table/{sheet}", 404), ("POST", "/api/cotton", {}, "POST /api/cotton", 400),
                   ("POST", "/api/costsheet/apply", {"ids": []}, "POST /api/costsheet/apply", 400), ("POST", "/api/list/remove", {"ids": []}, "POST /api/list/remove", 400),
                   ("POST", "/api/negotiations/event", {}, "POST /api/negotiations/event", 400), ("POST", "/api/alerts/seen", {"ids": []}, "POST /api/alerts/seen", 200),
@@ -4653,6 +4658,40 @@ def access_checks():
         back = c.get("/api/users", headers=gp).json()
         check(tag + "Put back, they are the defaults again", back["changed"] == [] and back["grid"]["Viewer"]["page:forecast"]["allowed"]
               and c.get("/api/forecast/status", headers=H("v@example.com")).status_code == 200)
+
+        # IA v3 part E7 and GP's answer 37: page:rates follows a role's saved page:prices choice while it has none of its
+        # own (the Viewer left out), worked out in code; ticking one never moves the other; unticking either never breaks
+        # the other's pages
+        st_ = access._store_for_users()
+        with st_.tx(write="users") as c_:            # saved choices from before page:rates existed (made up)
+            data_users.set_override(c_, "Buyer", "page:prices", False, store._now(), "check")
+            data_users.set_override(c_, "Viewer", "page:prices", True, store._now(), "check")
+        me_ = lambda e: set(c.get("/api/me", headers=H(e)).json()["allowed"])
+        old = (me_("b@example.com"), me_("v@example.com"), me_("r@example.com"))
+        follows = ("page:rates" not in old[0] and "page:prices" not in old[0] and "page:rates" not in old[1] and "page:prices" in old[1]
+                   and "page:rates" in old[2] and c.get("/api/freight-rates", headers=H("b@example.com")).status_code == 403)
+        perm([{"role": "Buyer", "permission": "page:prices", "allowed": True}])           # Market prices back: Rates stays as it was
+        kept = me_("b@example.com")
+        perm([{"role": "Buyer", "permission": "page:rates", "allowed": True}, {"role": "Buyer", "permission": "page:prices", "allowed": False}])
+        no_prices = (me_("b@example.com"), c.get("/api/freight-rates", headers=H("b@example.com")).status_code, c.get("/api/app-settings", headers=H("b@example.com")).status_code,
+                     c.get("/api/table/Weaving_Rates", headers=H("b@example.com")).status_code, c.get("/api/rates/versions", headers=H("b@example.com")).status_code,
+                     c.get("/api/fx-rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code)
+        perm([{"role": "Buyer", "permission": "page:prices", "allowed": True}, {"role": "Buyer", "permission": "page:rates", "allowed": False}])
+        no_rates = (me_("b@example.com"), c.get("/api/table/Yarn_Rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code,
+                    c.get("/api/fx-rates", headers=H("b@example.com")).status_code, c.get("/api/freight-rates", headers=H("b@example.com")).status_code,
+                    c.get("/api/costsheet", headers=H("b@example.com")).status_code)
+        perm([{"role": "Buyer", "permission": "page:rates", "allowed": True}, {"role": "Viewer", "permission": "page:prices", "allowed": False}])
+        perm([{"role": "Viewer", "permission": "page:prices", "allowed": True}])
+        again = c.get("/api/users", headers=gp).json()
+        check(tag + "IA v3 (GP's answer 37): Rates and settings follows a role's saved Market prices choice while it has none of its own, the "
+                    "Viewer left out; ticking one never moves the other; with either unticked the other's pages keep every address they read; "
+                    "put back, no change is left",
+              follows and "page:prices" in kept and "page:rates" not in kept
+              and "page:rates" in no_prices[0] and "page:prices" not in no_prices[0] and no_prices[1:] == (200, 200, 200, 200, 403, 403)
+              and "page:prices" in no_rates[0] and "page:rates" not in no_rates[0] and no_rates[1:] == (200, 200, 200, 403, 200)
+              and again["changed"] == [] and again["grid"]["Viewer"]["page:rates"] == {"allowed": False, "default": False}
+              and again["grid"]["Buyer"]["page:rates"] == {"allowed": True, "default": True},
+              f"{follows} {sorted(kept & {'page:prices', 'page:rates'})} {no_prices[1:]} {no_rates[1:]} {again['changed']}")
 
         # the AI assistant's tools go through the same check: with a permission taken from its role, the tool refuses
         if server.mcp_server is not None:
