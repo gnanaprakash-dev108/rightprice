@@ -2,7 +2,7 @@
    cards, the selection bar, status and remarks kept on the server, the More actions). Split from web/rightcost.js on
    1 Dec 2026, moved as it was. */
 "use strict";
-const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })),
+const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: actionLabel(a), run: () => moreAction(a, rows) })),
   state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
   // part F3: the shared table's Export, as shown: every row the search and filters keep, sorted as shown, the columns
   // shown in their order (the server writes the file: POST /api/costs/download {shown}, rules/table_tool.py shown_file)
@@ -337,7 +337,7 @@ function saveEdits() {
 }
 function moreAction(a, rows) {
   if (a === "Upload quotes") return calcUpload();          // part F2: Right cost is the Calculator
-  if (a === "Uploads") { location.hash = "#uploads"; return; }
+  if (a === "Uploads" || a === "Quote uploads") { location.hash = "#uploads"; return; }
   if (a === "Download Excel") return download("/api/costs/download", { keys: rows.map(keyOf), extra: extras(rows) }, "RightCost.xlsx").then(() => toast("Excel downloaded")).catch(e => toast(e.message, false));
   const tab = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" }[a];
   if (tab === "pack") {

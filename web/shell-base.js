@@ -39,9 +39,12 @@ const CONFIG = {
       // part F1 (GP, 1 Dec 2026): Right cost's own page lists the fabric list (part F2 rebuilds it as the calculator); the
       // purchases are costed by the brain and read on Purchases (Order, Fabric, Supplier) and the supplier pages
       classes: [["Fabric list", "Fabric list (mill sheets)"]],
-      // part F2 (GP, 3 Dec 2026): Right cost is the Calculator: the rows of the quote sheets uploaded (Items), the Negotiation
-      // desk (one row per Items group and mill), each mill's figures, and what a yarn or conversion move does
-      tabs: [["items", "Items"], ["desk", "Negotiation desk"], ["mills", "Mills"], ["whatif", "What-if"]],
+      // IA v3 (GP, 9 Dec 2026, part G1): Items · Group items · Compare · Negotiation desk · What-if. The Mills tab is gone (a
+      // tab kept from an earlier visit opens Items). Every tab after Items follows the Calculator's switch (GP's answer 3:
+      // shown to admins first while it is on "admins"). Each tab: [id, label, options]: soon (not built: "Coming soon" when
+      // hovered or clicked, opens nothing), need (a permission it needs besides the switch). web/rightcost.js rcTabStrip
+      // draws them; rcTabBody draws Compare (today's Compare page, web/pages/compare.js, in the tab)
+      tabs: [["items", "Items"], ["groups", "Group items", { soon: true }], ["compare", "Compare", { need: "page:cost" }], ["desk", "Negotiation desk"], ["whatif", "What-if"]],
       // id, header (head: a header that depends on the view), width, pinned, hidden (at first), type (num, link, band, edit-dd, edit-text,
       // thumb, select, status), value. The order here is the default: money first (GP's UI review, 30 Nov 2026)
       columns: [
@@ -102,21 +105,35 @@ const CONFIG = {
         { id: "placeholder", label: "Placeholder rates used" }, { id: "should", label: "Should-cost Rs/m", num: true }, { id: "price", get label() { return priceHead(); }, num: true },
         { id: "gap_pct", label: "Gap %", num: true }, { id: "metres", label: "Metres", num: true }, { id: "added", label: "Added on", date: true },
       ],
-      moreActions: ["Upload quotes", "Uploads", "Download Excel", "Create cost", "Compare", "Negotiation pack"],
+      // part G3 (IA v3): the ⋮ holds Quote uploads (n) and Download Excel (its menu as today); Upload quotes, Create cost,
+      // Compare and Negotiation pack left it (New cost's Bulk upload, the Compare tab, the Negotiation desk's ⋮)
+      moreActions: ["Quote uploads", "Download Excel"],
     },
   },
-  // the left rail: Home, Right cost and one Prices menu. Everything about costing a fabric is in the "+" popup.
+  /* The side panel (GP, 9 Dec 2026, IA v3 part B; CLAUDE.md rule 5): Home, Right cost, Market prices, Rates and settings,
+     Purchases. An item with fly opens its pop-up (a small ▸ after its name); short is its word on a phone's bottom bar. */
   rail: [
     { id: "home", icon: "home", label: "Home", hash: "dashboard" },
     { id: "costs", icon: "list", label: "Right cost", hash: "rightcost" },
-    { id: "prices", icon: "chart", label: "Prices", fly: "prices" },
+    { id: "market", icon: "chart", label: "Market prices", short: "Prices", fly: "market" },
+    { id: "rates", icon: "table", label: "Rates and settings", short: "Rates", fly: "rates" },
     { id: "purchases", icon: "box", label: "Purchases", fly: "purchases" },          // purchase history (GP, 30 Nov 2026: its own entry)
   ],
+  // the panel's foot, above a thin line: Uploads (the Uploads page, part H; its ring fills while one of yours is In
+  // Progress: RP.shell.uploadsBusy), Downloads (not built: one line when clicked), Notifications (part I: RP_NOTIFY), then
+  // the initials (the account menu)
+  foot: [
+    { id: "uploads", icon: "upload", label: "Uploads", hash: "all-uploads" },
+    { id: "downloads", icon: "download", label: "Downloads", soon: "Coming soon: every Excel and PDF you make, kept here to download again." },
+    { id: "notifications", icon: "bell", label: "Notifications", notify: true },
+  ],
+  /* Each menu's pop-up: a title, then its links. Market prices and Rates and settings have no group headings (GP's answer
+     1); Purchases' as it was. A link names a section (below) by its first tab's address. */
   flyouts: {
-    prices: { title: "Prices and rates", icon: "chart", groups: [
-      ["Market prices", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"], ["Bring in prices", "#intake"]]],
-      ["Forecast and budget", [["Yarn forecast", "#forecast"], ["Budget", "#budget"]]],
-      ["Rate master", [["Rate tables", "#rates"], ["Mill rate card", "#ratecard"], ["Mill cost sheets", "#costsheets"], ["Freight rates", "#freight"], ["Blend yarns", "#blendyarns"], ["Calculation settings", "#settings"]]]] },
+    market: { title: "Market prices", icon: "chart", groups: [
+      ["", [["Yarn prices", "#yarn"], ["Cotton prices", "#cotton"], ["Exchange rates", "#fx"]]]] },
+    rates: { title: "Rates and settings", icon: "table", groups: [
+      ["", [["Mill rate card", "#ratecard"], ["Freight charges", "#freight"], ["Calculation settings", "#settings"]]]] },
     // Purchases: the brain (part F1, GP 1 Dec 2026): Order, Fabric and Supplier, as its pages' tabs (purchTabs)
     purchases: { title: "Purchases", icon: "box", groups: [
       ["Order", [["Purchase lines", "#purchase-lines"], ["Purchase files", "#purchase-files"]]],
@@ -124,15 +141,43 @@ const CONFIG = {
       ["Supplier", [["Supplier list", "#suppliers"]]],
       ["Plan", [["Plan purchases", "#plan"]]]] },          // part F2: what the Negotiation desk agreed
   },
-  // the pages of the shell under Home and Prices (their code is in web/pages/): section and title, and each section's tabs
-  frames: {
-    dashboard: ["Home", "Dashboard"],
-    yarn: ["Prices", "Yarn prices"], cotton: ["Prices", "Cotton prices"], intake: ["Prices", "Bring in prices"],
-    rates: ["Prices", "Rate tables"], ratecard: ["Prices", "Mill rate card"], costsheets: ["Prices", "Mill cost sheets"], settings: ["Prices", "Calculation settings"],
+  /* Menu › Section › Tab (IA v3). Each section of Market prices and Rates and settings: its menu, its title, and its tabs
+     ([page id, the tab's label, options]); its address is its first tab's. A tab's page is a page of web/pages/ registered
+     with RP.page(id, ...) (its section there is not read: this table places it). A tab whose page is not registered is
+     not shown, unless it is soon (not built: "Coming soon" when hovered or clicked). A later track plugs a page in by
+     registering it under the id named here. */
+  sections: {
+    dashboard: { menu: "home", title: "Dashboard", tabs: [["dashboard", "Dashboard"]] },
+    yarn: { menu: "market", title: "Yarn prices", tabs: [["yarn", "Yarn prices"], ["forecast", "Yarn forecast"], ["intake", "Bring in prices"]] },
+    cotton: { menu: "market", title: "Cotton prices", tabs: [["cotton", "Cotton prices"], ["cotton-forecast", "Cotton forecast", { soon: true }], ["cotton-in", "Bring in prices"]] },
+    fx: { menu: "market", title: "Exchange rates", tabs: [["fx", "Exchange rates"], ["fx-forecast", "Exchange rate forecast", { soon: true }], ["fx-in", "Bring in exchange rates"]] },
+    ratecard: { menu: "rates", title: "Mill rate card", tabs: [["ratecard", "Rate card"], ["costsheets", "Mill cost sheets"]] },
+    freight: { menu: "rates", title: "Freight charges", tabs: [["freight", "Freight charges"]] },
+    settings: { menu: "rates", title: "Calculation settings", tabs: [["settings", "Calculation settings"]] },
   },
-  sections: { Home: ["dashboard"], Prices: ["yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings"] },
-  popupTabs: [["cost", "Create cost"], ["compare", "Compare"], ["pack", "Negotiation pack"]],          // Bulk upload: Right cost's Upload quotes (part F2)
+  /* Old addresses and their new place (part B6, GP's answer 16): [old page, its new address from the part after its "/"
+     (null: the address stays)]. The page of the new address holds it once it says so (RP.page(id, { v3: true, ... }), the
+     page rebuilt for IA v3) or once the old page is no longer registered; until then the old page opens as before, inside
+     the new address's section (that tab lit). #cotton, #fx and every other address are as they were. */
+  moved: [
+    ["blendyarns", () => "yarn/blends"],
+    ["budget", () => "forecast/ahead"],
+    ["rates", t => t && CALC_SETTINGS_TABLES.includes(t) ? "settings/" + t : "ratecard" + (t ? "/" + t : "")],
+    ["cost-checks", () => "settings/checks"],
+    // sub-addresses whose table or tab moved to another page (the page itself stays)
+    ["settings", t => RATE_CARD_TABLES.includes(t) ? "ratecard/" + t : null],
+    ["forecast", t => ["sources", "mills"].includes(t) ? "intake/" + t : null],
+  ],
+  // the New cost pop-up's tabs (part G2): New cost (Create cost) and Bulk upload (part H, web/pages registers "bulk")
+  popupTabs: [["cost", "New cost"], ["bulk", "Bulk upload"]],
+  frames: {},          // filled at the start (web/rightcost.js): each page of the shell's [menu's name, the page's title]
 };
+// the rate master's tables by their new place (IA v3 part E2 and E5): an old #rates/<table> or #settings/<table> opens there
+const RATE_CARD_TABLES = ["Yarn_Dyeing", "Sizing_Rates", "Weaving_Rates", "Weaving_Uplifts", "Dobby_Charges", "Weft_Options", "Piece_Dyeing", "Print_Methods",
+  "Finishing_Rates", "Class_Defaults", "Mill_Tier", "Quantity_Terms", "Order_Slab", "Mill_Sheet_Terms"];
+const CALC_SETTINGS_TABLES = ["Settings", "Supplier_Benchmarks", "Weaves", "Content_Groups"];
+// each menu's name, as the crumb, the browser's title and the section line say it
+const MENU_NAME = { home: "Home", costs: "Right cost", market: "Market prices", rates: "Rates and settings", purchases: "Purchases" };
 const ICONS = {
   logo: '<path d="M7 19V5h6.5a4.5 4.5 0 0 1 0 9H10m3.5 0 4.5 5"/>',
   home: '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>',
@@ -146,6 +191,7 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
   bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   download: '<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5"/><path d="M12 11v9m0 0-3-3m3 3 3-3"/>',
+  upload: '<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5"/><path d="M12 20v-9m0 0-3 3m3-3 3 3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
   exact: '<circle cx="11" cy="11" r="6"/><circle cx="11" cy="11" r="2"/><path d="m20 20-4.5-4.5"/>',
@@ -411,7 +457,7 @@ const DARK_Q = matchMedia("(prefers-color-scheme: dark)");
 let themeHere = null;          // the choice for this visit when the browser keeps nothing (a private window)
 function themeChoice() { let t = themeHere; try { t = localStorage.getItem("rp-theme"); } catch (e) { /* kept for this visit */ } return t === "light" || t === "dark" ? t : "system"; }
 function applyTheme() { const c = themeChoice(), t = c === "system" ? (DARK_Q.matches ? "dark" : "light") : c; document.documentElement.dataset.theme = t;
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", t === "dark" ? "#0C1A15" : "#1B4D3E"); }
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", "#0f172a"); }          // the browser's bar ink navy in both (GP's answer 19)
 function setTheme(c) {
   themeHere = c === "light" || c === "dark" ? c : null;
   try { if (themeHere) localStorage.setItem("rp-theme", themeHere); else localStorage.removeItem("rp-theme"); } catch (e) { /* kept for this visit */ }

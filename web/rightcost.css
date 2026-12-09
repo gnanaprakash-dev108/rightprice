@@ -1,26 +1,18 @@
-/* RightPrice shell: a forest-green rail, warm paper, saffron for the one thing to press.
-   Roles, not colours: light and dark each set their own values. */
+/* RightPrice shell (IA v3, GP 9 Dec 2026): an ink navy side panel, Cloud Dancer page, aqua for where you are.
+   Roles, not colours: every colour is FE-Kit's (web/pages/common.css, --rp-*, light and dark); here only their roles. */
 :root {
-  --font: Manrope, "Segoe UI", system-ui, sans-serif;
-  --text: #1D2521; --text2: #66706A; --muted: #3E4842; --border: #E5E1D6; --bg: #F6F4EE; --panel: #FFFFFF; --panel2: #FBFAF6;
-  --link: #1F6F4A; --primary: #1F6F4A; --on-primary: #FFFFFF; --cta: #F2B23E; --on-cta: #2A1D05;
-  --rail: #1B4D3E; --rail-2: #163F33; --rail-ink: #C9DCD2; --rail-active: #F2B23E; --rail-active-ink: #1B2A22;
-  --fly: #FFFFFF; --fly-title: #1B4D3E; --fly-group: #8A7A55; --fly-link: #26302B;
-  --hover: #F1EEE5; --selected: #FFF3D6; --edited: #FFF0B8; --check: #1F6F4A; --toast: #1D2521;
-  --tab-bg: #ECE8DD; --tab-on: #FFFFFF; --shadow: 0 1px 2px rgba(29, 37, 33, .06), 0 6px 18px rgba(29, 37, 33, .06);
-  --above: #C8442C; --radius: 14px;
+  --font: var(--rp-font);
+  --text: var(--rp-text); --text2: var(--rp-text2); --muted: var(--rp-muted); --border: var(--rp-line); --bg: var(--rp-page); --panel: var(--rp-card); --panel2: var(--rp-card2);
+  --link: var(--rp-link); --primary: var(--rp-primary); --on-primary: var(--rp-on-primary); --cta: var(--rp-aqua); --on-cta: var(--rp-on-aqua);
+  --rail: var(--rp-ink); --rail-2: var(--rp-ink2); --rail-ink: var(--rp-ink-text); --rail-active: var(--rp-aqua); --rail-active-ink: var(--rp-on-aqua);
+  --fly: var(--rp-card); --fly-title: var(--rp-text); --fly-group: var(--rp-text2); --fly-link: var(--rp-text);
+  --hover: var(--rp-hover); --selected: var(--rp-selected); --edited: var(--rp-edited); --check: var(--rp-link); --toast: var(--rp-toast);
+  --tab-bg: var(--rp-tab-strip); --tab-on: var(--rp-primary); --on-tab: var(--rp-on-primary); --shadow: var(--rp-shadow);
+  --above: var(--rp-above); --radius: 14px; --red: var(--rp-red); --amber: var(--rp-amber); --amber-soft: var(--rp-amber-soft); --scrim: var(--rp-scrim);
   color-scheme: light;
   font-family: var(--font); font-size: 13px; color: var(--text);
 }
-:root[data-theme="dark"] {
-  --text: #E8EDE9; --text2: #9DA8A1; --muted: #C6CEC8; --border: #2A3530; --bg: #0F1513; --panel: #161E1B; --panel2: #131A17;
-  --link: #7DD3A8; --primary: #2F8F63; --on-primary: #FFFFFF; --cta: #F2B23E; --on-cta: #1E1503;
-  --rail: #0C1A15; --rail-2: #0A1511; --rail-ink: #A9BDB2; --rail-active: #F2B23E; --rail-active-ink: #1B2A22;
-  --fly: #18211D; --fly-title: #E8EDE9; --fly-group: #C3A86A; --fly-link: #DCE4DF;
-  --hover: #1C2622; --selected: #33290F; --edited: #3A3310; --check: #7DD3A8; --toast: #050807;
-  --tab-bg: #1C2622; --tab-on: #26332D; --shadow: none; --above: #F07A63;
-  color-scheme: dark;
-}
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }

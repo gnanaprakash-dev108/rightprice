@@ -1,67 +1,173 @@
 /* Right cost: every fabric costed, in one list page laid out after the PLM list screens.
    Data: /api/costs (the fabric list; part F1, 1 Dec 2026: the purchases are on Purchases and the supplier pages). Nothing is costed here;
-   the "+" opens Cost a fabric itself, in a popup. Sections: CONFIG, STATE, UTILS, RENDER, EVENTS.
+   "+ New cost" opens Create cost itself, in a popup. Sections: CONFIG, STATE, UTILS, RENDER, EVENTS.
    Since 1 Dec 2026 this file is the shell (the side panel / phone bottom bar, routing, the page frame, quote alerts, the
-   "+" popup, the events and the start); CONFIG, STATE, UTILS, sheets and colours are in web/shell-base.js
-   and Right cost's own screens in web/pages/rightcost-*.js (filters, table, list, suppliers, item), all loaded before it. */
+   New cost popup, the events and the start); CONFIG, STATE, UTILS, sheets and colours are in web/shell-base.js
+   and Right cost's own screens in web/pages/rightcost-*.js (filters, table, list, suppliers, item), all loaded before it.
+   IA v3 (GP, 9 Dec 2026, parts B and C): the slim navy side panel that opens over the page on hover (no toggle), the menus
+   Home, Right cost, Market prices, Rates and settings, Purchases, Menu › Section › Tab on every page, the old addresses
+   opening their new place, the phone's bottom bar with Right cost raised in the centre. */
 "use strict";
 
 // ================================================================== RENDER
+/* ------------------------------------------------------------------ where a page sits (Menu › Section › Tab)
+   placeOf(id): { menu, key (the section), title (the section's), tab (the tab lit), label (that tab's) } for a page of a
+   section in CONFIG.sections; an old page still registered (CONFIG.moved) sits in its new address's section; any other
+   page names its own menu (RP.page's rail, or its section: "Purchases", "Right cost", "Home"). */
+const SECTION_MENU = { Home: "home", "Right cost": "costs", Purchases: "purchases", "Market prices": "market", "Rates and settings": "rates" };
+function placeOf(id) {
+  for (const [key, sec] of Object.entries(CONFIG.sections)) {
+    const t = sec.tabs.find(x => x[0] === id);
+    if (t) return { menu: sec.menu, key, title: sec.title, tab: id, label: t[1] };
+  }
+  const mv = CONFIG.moved.find(m => m[0] === id), to = mv && mv[1]("");
+  if (to) { const p = placeOf(to.split("/")[0]); if (p && p.key) return Object.assign({}, p, { label: RP.pages[id] ? RP.pages[id].title : p.label }); }
+  const p = RP.pages[id] || (typeof RP_PAGES !== "undefined" && RP_PAGES[id]) || null;
+  return p ? { menu: p.rail || SECTION_MENU[p.section] || null, key: null, title: p.title, tab: id, label: p.title } : null;
+}
+// who may open a page of the shell (web/access.js pageOpen) and whether it is there to open
+const tabOpen = id => !!RP.pages[id] && (typeof pageOpen !== "function" || pageOpen(id));
+// a section's tabs this person sees: the pages registered and open to them, and the ones not built yet (Coming soon)
+function sectionTabs(key) {
+  const sec = CONFIG.sections[key]; if (!sec) return [];
+  const real = sec.tabs.filter(([id, , o]) => !(o && o.soon) && tabOpen(id));
+  return real.length ? sec.tabs.filter(([id, , o]) => (o && o.soon) || tabOpen(id)) : [];
+}
+// a section's address: its first tab this person may open
+const sectionHref = key => { const t = sectionTabs(key).find(x => !(x[2] && x[2].soon)); return t ? "#" + t[0] : null; };
+
+/* ------------------------------------------------------------------ "Coming soon" (CLAUDE.md rule 5: never a badge)
+   A feature not built yet says Coming soon only when it is hovered or clicked: a small dark bubble under it. */
+function soonOn(el, words) {
+  const text = words || "Coming soon";
+  el.dataset.soon = text;
+  el.setAttribute("aria-disabled", "true");
+  const show = () => { if (!el.isConnected) return; tip.textContent = text; tip.classList.add("soontip"); tip.hidden = false; const r = el.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(r.left, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = (r.bottom + 6) + "px"; };
+  const hide = () => { tip.hidden = true; tip.classList.remove("soontip"); };
+  el.addEventListener("mouseenter", () => { if (!NO_HOVER.matches) show(); });
+  el.addEventListener("mouseleave", hide);
+  el.addEventListener("blur", hide);
+  el.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); show(); clearTimeout(soonOn.t); soonOn.t = setTimeout(hide, 2500); });
+  return el;
+}
+
+/* ------------------------------------------------------------------ the side panel
+   A computer (IA v3 part C): a navy card floating 10 px from the edges, folded 56 px (icons), open 224 px (icon and name),
+   lying over the page (the page never moves). No toggle: the pointer over the folded panel opens it, leaving folds it; Tab
+   into it opens it, Escape folds it; on a touch screen a first tap opens it, the next tap opens the page. The page you are
+   on: an aqua pill. A phone: the bar at the foot (web/phone.css), Home · Prices · Right cost (raised centre) · Rates ·
+   Purchases; the initials at the top right open the account sheet. */
+// which menu a page is under: its own (placeOf), Purchases for the purchase history, Right cost for a fabric; Users and
+// roles lights none (it is the account's); the Uploads page lights the Uploads icon at the foot
+function menuOf(first) {
+  if (first === "users") return null;
+  if (first === "all-uploads") return "uploads";
+  if (first === "item") return /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : "costs";
+  if (first === "rightcost") return "costs";
+  if (first === "supplier" || first === "suppliers") return "purchases";
+  const p = placeOf(first);
+  return p && p.menu ? p.menu : "home";
+}
 function railActive(id) {
   const first = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
-  // a page says which item it is under (RP_PAGES' rail: Purchases for the purchase history); Users and roles lights none: it is the account's
-  // part P1 (GP approved): a shell page (RP.page) names its item too: Meeting sheet and Club orders light Right cost
-  const own = typeof RP_PAGES !== "undefined" && RP_PAGES[first] && "rail" in RP_PAGES[first] ? RP_PAGES[first].rail
-    : typeof RP !== "undefined" && RP.pages && RP.pages[first] && RP.pages[first].rail ? RP.pages[first].rail : undefined;
-  const now = id || (own !== undefined ? own : first === "users" ? null : first === "item" && /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : first === "supplier" || first === "suppliers" ? "purchases" : first === "rightcost" || first === "item" ? "costs" : (CONFIG.frames[first] || [])[0] === "Prices" ? "prices" : (CONFIG.frames[first] || [])[0] === "Purchases" ? "purchases" : (CONFIG.frames[first] || [])[0] === "Right cost" ? "costs" : "home");
-  // on a phone New cost's popup leaves the bar in view, its tab marked (package E)
-  const popupOpen = onPhone() && !!document.querySelector(".scrim[data-popup]");
-  document.querySelectorAll(".rail .item").forEach(b => { const on = popupOpen ? b.dataset.id === "new" : b.dataset.id === now; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
-  // on a phone the account's pages and its open menu light "Settings and account" (on a computer: as it always was)
-  // Users and roles (the account's page) lights the account's entry on a computer too (package D)
-  const av = $("#avatar"); if (av) av.classList.toggle("here", (onPhone() && (now === null || now === "profile")) || (!id && first === "users" && !onPhone()));
-  // the phone's bottom bar (package E): the Account tab stands for the account's pages and its sheet, and for a page whose
-  // own item is not on the bar
-  const acct = $('.rail .item[data-id="account"]');
-  if (acct && !popupOpen) { const lit = $(".rail .item.active"), on = onPhone() && (now === null || now === "profile" || (!!lit && lit !== acct && !lit.offsetParent));
-    acct.classList.toggle("active", on); if (av && onPhone()) av.classList.toggle("here", on);      // the avatar stands for the account on a phone
-    if (on) { acct.setAttribute("aria-current", "page"); if (lit && lit !== acct) { lit.classList.remove("active"); lit.removeAttribute("aria-current"); } } else acct.removeAttribute("aria-current"); }
+  const now = id || menuOf(first);
+  document.querySelectorAll(".rail .item").forEach(b => { const on = b.dataset.id === now; b.classList.toggle("active", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+  // the account's entry lit on its own page (Users and roles) and while its menu is open
+  const av = $("#avatar"); if (av) av.classList.toggle("here", id === "profile" || (!id && first === "users"));
 }
+const RAIL_CARET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 function renderRail() {
-  const item = it => (h("button", { type: "button", class: "item", "data-id": it.id, "aria-label": it.label, hidden: it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length ? true : null, onclick: e => {
-    if (it.hash && onPhone() && (railStep() || sheetStep())) {
-      // the page picked takes the open panel's (or sheet's) step in the history, so Back returns to the page before it
-      closeLayers(true); railOpen(false); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
-    }
-    if (it.hash) { closeLayers(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
-    else openFly(it.fly, e.currentTarget);
-  }, onmouseenter: it.fly ? e => openFly(it.fly, e.currentTarget, true) : null,
-    onmouseleave: () => setTimeout(() => { const f = $("#flyout"); if (openFly.hover && !f.matches(":hover") && !document.querySelector(".rail .item:hover")) { f.hidden = true; railActive(); } }, 250) },
-    h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.label),
-    it.fly ? null : h("span", { class: "rtip", "aria-hidden": "true" }, it.label)));
-  // the panel floats beside the page: folded it shows icons, the arrow opens it to icons with their names
-  const toggle = h("button", { type: "button", class: "rtoggle", id: "railToggle", onclick: () => { const open = !document.body.classList.contains("rail-open"); if (!onPhone()) store.set("railOpen", open); closeLayers(); if (onPhone()) { if (open) { railOpen(true); if (!railStep()) history.pushState({ rpRail: 1 }, "", location.href); } else foldRail(); } else railOpen(open); },
-    html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' });
-  /* on a phone the panel is a bar of tabs at the bottom (package E, GP's choice of 30 Nov 2026, as in Mailhub): Home, Right
-     cost, New cost, Prices and Account (its sheet also holds the purchase history). The two phone-only tabs are never shown
-     on a computer (web/phone.css), so the side panel there is as it was. */
-  const phoneTab = (id, icon, label, onclick, cls) => h("button", { type: "button", class: "item ponly" + (cls ? " " + cls : ""), "data-id": id, "aria-label": label, onclick },
-    h("span", { class: "ico", html: svg(icon) }), h("span", { class: "lbl" }, label === "Settings and account" ? "Account" : label));
+  const item = it => {
+    const b = h("button", { type: "button", class: "item" + (it.fly ? " hasfly" : ""), "data-id": it.id, "aria-label": it.label, "aria-haspopup": it.fly ? "menu" : null,
+      hidden: it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length ? true : null,          // a menu that offers this person nothing (part B9)
+      onclick: e => {
+        if (railTapOpens(e)) return;
+        if (it.hash && onPhone() && sheetStep()) {
+          // the page picked takes the open sheet's step in the history, so Back returns to the page before it
+          closeLayers(true); history.replaceState(null, "", "#" + it.hash); dispatchEvent(new HashChangeEvent("hashchange")); return;
+        }
+        if (it.hash) { closeLayers(); railFold(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash; }
+        else openFly(it.fly, e.currentTarget);
+      },
+      onmouseenter: it.fly ? e => { if (document.body.classList.contains("rail-open")) openFly(it.fly, e.currentTarget, true); } : null },
+      h("span", { class: "ico", html: svg(it.icon) }), h("span", { class: "lbl" }, it.label), it.short ? h("span", { class: "lbl short" }, it.short) : null,
+      it.fly ? h("span", { class: "caret", html: RAIL_CARET }) : null);
+    return b;
+  };
+  // the foot: Uploads (a page), Downloads (not built: one line when clicked), Notifications (part I's sheet, when it is there)
+  const footItem = it => {
+    const b = h("button", { type: "button", class: "item foot", "data-id": it.id, "aria-label": it.label,
+      onclick: e => {
+        if (railTapOpens(e)) return;
+        if (it.soon) return footNote(e.currentTarget, it.label, it.soon);
+        if (it.notify) return openNotifications(e.currentTarget);
+        closeLayers(); railFold(); if (location.hash.slice(1) === it.hash) route(); else location.hash = "#" + it.hash;
+      } },
+      h("span", { class: "ico", html: svg(it.icon) }, it.id === "uploads" ? h("span", { class: "ring", "aria-hidden": "true" }) : null), h("span", { class: "lbl" }, it.label));
+    return b;
+  };
   const items = CONFIG.rail.map(item);
-  items.splice(Math.min(2, items.length), 0, phoneTab("new", "plus", "New cost", () => { closeLayers(true); openPopup("cost"); }, "pnew"));
-  items.push(phoneTab("account", "user", "Settings and account", e => openFly("profile", e.currentTarget)));
-  fill($("#rail"), h("div", { class: "rhead" }, h("div", { class: "logo", html: svg("logo"), title: "RightPrice" }), h("b", { class: "lbl rname" }, "RightPrice"), toggle), h("div", { class: "grp" }, items),
-    h("div", { class: "grp bottom" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Settings and account", onclick: e => openFly("profile", e.currentTarget) }, state.me.initials),
-      h("button", { type: "button", class: "lbl racct", tabindex: "-1", "aria-hidden": "true", onclick: () => $("#avatar").click() }, "Settings and account")));
-  railOpen(store.get("railOpen", false) && !onPhone());        // on a phone it starts folded: open, it lies over the page
+  fill($("#rail"),
+    h("div", { class: "rhead" }, h("div", { class: "logo", "aria-hidden": "true" }, "R"), h("b", { class: "lbl rname" }, "RightPrice")),
+    h("div", { class: "grp main" }, items),
+    h("div", { class: "grp bottom" }, CONFIG.foot.map(footItem),
+      h("div", { class: "acctrow" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Profile: your account and settings", onclick: e => { if (railTapOpens(e)) return; openFly("profile", e.currentTarget); } }, state.me.initials),
+        h("button", { type: "button", class: "lbl racct", tabindex: "-1", "aria-hidden": "true", onclick: () => $("#avatar").click() }, "Profile"))));
+  railWire();
+  uploadsRing();
   railActive();
 }
-function railOpen(open) { document.body.classList.toggle("rail-open", open); const t = $("#railToggle"); if (t) { t.setAttribute("aria-expanded", String(open)); t.setAttribute("aria-label", open ? "Fold the side panel" : "Open the side panel"); } }
-/* On a phone (package C, allowed by GP on 30 Nov 2026 for the panel's phone behaviour only) the open panel lies over the
-   page: it folds again once a page is picked and at a tap outside it; a menu of it (Prices, Settings and account) is a
-   sheet across the screen (web/phone.css); on a computer nothing of this applies. */
+// a touch screen that is not a phone (a tablet): the first tap on the folded panel opens it; the next tap opens the page
+function railTapOpens(e) {
+  if (onPhone() || !NO_HOVER.matches || document.body.classList.contains("rail-open")) return false;
+  railUnfold(); return true;
+}
+function railUnfold() { if (!onPhone()) document.body.classList.add("rail-open"); }
+function railFold() { document.body.classList.remove("rail-open"); const f = $("#flyout"); if (f && !f.hidden && !onPhone()) { f.hidden = true; railActive(); } footNoteGone(); }
+// the panel and its pop-up are one place for the pointer and the keyboard: it folds once both are left
+function railWire() {
+  const rail = $("#rail"), fly = $("#flyout");
+  if (rail.dataset.wired) return; rail.dataset.wired = "1";
+  const inside = () => rail.matches(":hover") || fly.matches(":hover") || rail.contains(document.activeElement) || fly.contains(document.activeElement) || !!document.querySelector(".footnote:hover");
+  const later = () => { clearTimeout(railWire.t); railWire.t = setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 180); };
+  rail.addEventListener("mouseenter", () => { if (!NO_HOVER.matches) { clearTimeout(railWire.t); railUnfold(); } });
+  rail.addEventListener("mouseleave", later);
+  fly.addEventListener("mouseenter", () => clearTimeout(railWire.t));
+  fly.addEventListener("mouseleave", () => { if (!onPhone()) later(); });
+  rail.addEventListener("focusin", () => { clearTimeout(railWire.t); railUnfold(); });
+  rail.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
+  fly.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
+  rail.addEventListener("keydown", e => { if (e.key === "Escape" && !onPhone()) { e.stopPropagation(); railFold(); if (document.activeElement && rail.contains(document.activeElement)) document.activeElement.blur(); } });
+  fly.addEventListener("keydown", e => { if (e.key === "Escape" && !onPhone()) { e.stopPropagation(); const at = rail.querySelector(`.item[data-id="${openFly.last}"]`); fly.hidden = true; railActive(); if (at) at.focus(); } });
+  // a tap anywhere else on a touch screen folds it
+  document.addEventListener("pointerdown", e => { if (!onPhone() && document.body.classList.contains("rail-open") && !rail.contains(e.target) && !fly.contains(e.target) && !e.target.closest(".footnote")) railFold(); }, true);
+}
+// Downloads (not built): one line, shown when clicked, beside the panel
+function footNote(anchor, title, words) {
+  footNoteGone();
+  const n = h("div", { class: "footnote", role: "status" }, h("b", {}, title), h("p", {}, words));
+  if (onPhone()) { closeLayers(true); return bottomSheet(title, h("p", { class: "footnote-words" }, words)); }
+  document.body.append(n);
+  const r = anchor.getBoundingClientRect();
+  n.style.left = (r.right + 14) + "px"; n.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - n.offsetHeight - 8)) + "px";
+  setTimeout(() => addEventListener("pointerdown", function off(e) { if (!n.contains(e.target) && !anchor.contains(e.target)) { n.remove(); removeEventListener("pointerdown", off, true); } }, true), 0);
+  return n;
+}
+function footNoteGone() { document.querySelectorAll(".footnote").forEach(e => e.remove()); }
+/* Notifications (part I): the bell opens the Notifications sheet that web/pages registers as window.RP_NOTIFY = { open(anchor) }
+   (FE-Notifications). Until it is there, the bell says what is coming, when clicked. */
+function openNotifications(anchor) {
+  if (window.RP_NOTIFY && typeof RP_NOTIFY.open === "function") { if (!onPhone()) railFold(); return RP_NOTIFY.open(anchor); }
+  return footNote(anchor, "Notifications", "Coming soon: yarn prices at 7 AM on this device.");
+}
+// the Uploads icon's ring fills while one of this person's uploads is In Progress (part H calls RP.shell.uploadsBusy(true/false))
+let uploadsBusyNow = false;
+function uploadsRing() { const b = document.querySelector('.rail .item[data-id="uploads"]'); if (b) { b.classList.toggle("busy", uploadsBusyNow); b.setAttribute("aria-label", uploadsBusyNow ? "Uploads: one of yours is being read" : "Uploads"); } }
+/* On a phone the side panel's menus (Market prices, Rates and settings, Purchases, the account) open as one kind of sheet
+   from the bottom edge (package E); on a computer none of that applies. */
 const onPhone = phone;          // one meaning of "a phone" for the shell and Right cost: under 700 px wide or 500 px high (PHONE_Q)
-// a tap beside the open panel or sheet folds it, and only that: the click it makes is not let through to the page beneath
+// a tap beside the open sheet closes it, and only that: the click it makes is not let through to the page beneath
 let swallowTap = 0;
 // inside or beside is decided by where the finger is, not by e.target: a touch on the dimmed strip just outside the sheet
 // can be retargeted onto the sheet (GP, 30 Nov 2026, as in Mailhub; phones only)
@@ -72,25 +178,20 @@ document.addEventListener("pointerdown", e => {
   // a sheet of its own (Sort and filter, a ⋮ menu): a touch outside its box closes it, and only that
   if (liveSheet && liveSheet.el !== $("#flyout")) { if (under(liveSheet.el, e)) return; swallowTap = Date.now() + 800; shutSheet(); return; }
   const fly = $("#flyout"), onFly = under(fly, e);
-  if (!onFly && under($("#rail"), e)) { swallowTap = 0; return; }          // a new tap on the panel: its click is its own
-  const flyOpen = !fly.hidden && !onFly, railIsOpen = document.body.classList.contains("rail-open") && !onFly;
-  if (!flyOpen && !railIsOpen) return;
+  if (!onFly && under($("#rail"), e)) { swallowTap = 0; return; }          // a new tap on the bar: its click is its own
+  if (fly.hidden || onFly) return;
   swallowTap = Date.now() + 800;
-  if (flyOpen) closeSheet();
-  if (railIsOpen) foldRail();
+  closeSheet();
 }, true);
 document.addEventListener("click", e => {
   if (!swallowTap) return;
   const late = Date.now() > swallowTap; swallowTap = 0;
-  // the click of a tap beside the sheet is swallowed even where Chromium moves it onto a nearby item of the panel
-  // (touch adjustment), which would open its sheet again; a tap on the panel itself cleared swallowTap above
+  // the click of a tap beside the sheet is swallowed even where Chromium moves it onto a nearby item of the bar
+  // (touch adjustment), which would open its sheet again; a tap on the bar itself cleared swallowTap above
   if (!late) { e.preventDefault(); e.stopPropagation(); }
 }, true);
 // a sheet (the side panel's menu on a phone) is a step in the history: Back closes it, and closing it gives the step back
 const sheetStep = () => !!(history.state && history.state.rpSheet);
-// on a phone the open side panel is a step in the history too (cold review of 9c19945): Back folds it and stays on the page
-const railStep = () => !!(history.state && history.state.rpRail);
-function foldRail() { railOpen(false); if (onPhone() && railStep() && !sheetStep()) history.back(); }
 function closeSheet() { const fly = $("#flyout"); if (fly.hidden) return; if (liveSheet && liveSheet.el === fly) return shutSheet(); fly.hidden = true; railActive(); if (sheetStep()) history.back(); }
 addEventListener("popstate", e => {
   if (e.state && e.state.rpSheet) return;
@@ -99,7 +200,7 @@ addEventListener("popstate", e => {
 });
 function go(href) {
   const sheet = !$("#flyout").hidden && sheetStep();
-  closeLayers(true);
+  closeLayers(true); railFold();
   if (href === "theme:toggle") { if (sheet) history.back(); return toggleTheme(); }
   // from a phone's sheet the page picked takes the sheet's step, so Back returns to the page before it
   if (href.startsWith("#")) { if (sheet) { history.replaceState(null, "", href); route(); } else if (location.hash === href) route(); else location.hash = href; return; }
@@ -117,6 +218,9 @@ function phoneGroups(kids) {
   }
   return out;
 }
+/* A menu's pop-up (Market prices, Rates and settings, Purchases) or the account menu ("profile"). A computer: a white card
+   beside the open panel, a title in every pop-up (GP's answer 1), no group headings in Market prices or Rates and settings.
+   A phone: the shared bottom sheet. */
 function openFly(name, anchor, hover, keep) {
   const fly = $("#flyout");
   if (hover && onPhone()) return;          // a phone has no pointer to rest: its menus open on a tap, as a sheet
@@ -124,57 +228,84 @@ function openFly(name, anchor, hover, keep) {
     if (openFly.hover) { openFly.hover = false; return; }         // a click on what the pointer opened: keep it open
     closeSheet(); return;
   }
-  openFly.last = name; railActive(name === "profile" ? (onPhone() ? "profile" : null) : name);
-  const cfg = CONFIG.flyouts[name], kids = [], here = location.hash;
-  const link = (label, href) => h("button", { type: "button", class: "lnk" + (here === href || here === encodeURI(href) ? " on" : ""), onclick: () => go(href) }, label);
+  openFly.last = name; railActive(name === "profile" ? "profile" : name);
+  const cfg = CONFIG.flyouts[name], kids = [], here = location.hash.split("?")[0], hereId = decodeURIComponent(here.slice(1)).split("/")[0];
+  // a link to a section is lit on any of its tabs; its address is the first tab this person may open
+  const link = (label, href) => {
+    const sec = Object.entries(CONFIG.sections).find(([, s]) => "#" + s.tabs[0][0] === href);
+    const to = sec ? sectionHref(sec[0]) || href : href, on = sec ? placeOf(hereId) && placeOf(hereId).key === sec[0] : here === href || here === encodeURI(href);
+    return h("button", { type: "button", class: "lnk" + (on ? " on" : ""), "aria-current": on ? "page" : null, onclick: () => go(to) }, label);
+  };
   if (cfg) {
     kids.push(h("div", { class: "ttl", html: svg(cfg.icon) + `<span>${cfg.title}</span>` }));
-    for (const [g, links] of cfg.groups) kids.push(h("div", { class: "g" }, g), links.map(([l, href]) => link(l, href)));
+    for (const [g, links] of cfg.groups) kids.push(g ? h("div", { class: "g" }, g) : null, links.map(([l, href]) => link(l, href)));
   }
   else if (name === "profile") {
+    // the account menu (part B7): name and e-mail, role, Colours, Users and roles, Claude connections, the admin pages, Show
+    // block names, Log out, each for whoever has it today; on a phone also Uploads, Downloads and Notifications (part B8)
     const named = state.me.name && state.me.name !== "Signed-in user";
-    kids.push(h("div", { class: "ttl" }, h("span", {}, onPhone() ? "Account" : state.me.name)), onPhone() && named ? h("div", { class: "note" }, state.me.name) : null, state.me.email ? h("div", { class: "note" }, state.me.email) : null,
-      h("div", { class: "g" }, "Settings"),
+    const foot = onPhone() ? CONFIG.foot.map(it => h("button", { type: "button", class: "lnk", "data-foot": it.id, onclick: e => {
+      if (it.soon) return footNote(e.currentTarget, it.label, it.soon);
+      if (it.notify) { closeLayers(true); return openNotifications(e.currentTarget); }
+      go("#" + it.hash); } }, h("span", { class: "lico", html: svg(it.icon) }), it.label)) : [];
+    kids.push(h("div", { class: "ttl" }, h("span", {}, onPhone() ? "Account" : named ? state.me.name : "Profile")), onPhone() && named ? h("div", { class: "note" }, state.me.name) : null, state.me.email ? h("div", { class: "note" }, state.me.email) : null,
+      profileExtras().slice(0, 1),
       h("div", { class: "themerow" }, h("span", { class: "themelbl", id: "themelbl" }, "Colours"), themePicker(() => openFly("profile", null, false, true))),
-      can("page:prices") ? [link("Calculation settings", "#settings"), link("Rate tables", "#rates")] : null,
-      canAny("page:groups", "page:purchase_files", "page:fab_library", "page:purchase_lines", "page:rightcost") ? h("div", { class: "g" }, "Purchases") : null,      // stage 2: web/pages/purchases-*.js (also the rail's Purchases)
-      // in the order of the rail's Purchases menu: Order, Fabric, Supplier (part F1, 1 Dec 2026)
-      can("page:purchase_lines") ? link("Purchase lines", "#purchase-lines") : null,         // every purchase line (GP, 28 Nov 2026)
-      can("page:purchase_files") ? link("Purchase files", "#purchase-files") : null,
-      can("page:fab_library") ? link("Fab library", "#fab-library") : null, can("page:groups") ? link("Fab groups", "#groups") : null, can("page:groups") ? link("Samples vs bulk", "#samples") : null,   // web/library.js
-      can("page:rightcost") ? link("Supplier list", "#suppliers") : null,         // moved from Right cost's Suppliers tab
-      h("div", { class: "g" }, "Account"), profileExtras(),
+      foot.length ? h("div", { class: "fsep", role: "separator" }) : null, foot,
+      profileExtras().slice(1),
       h("button", { type: "button", class: "lnk", "data-logout": "", onclick: () => { location.href = "/.auth/logout"; } }, "Log out"));
   }
   // on a phone the menu is a sheet with its own close button, and a step in the history (Back closes it)
   if (onPhone()) kids.unshift(h("div", { class: "bshandle", "aria-hidden": "true" }), h("button", { type: "button", class: "flyx", "aria-label": "Close", onclick: () => closeSheet(), html: svg("x") }));
   const wasOpen = !fly.hidden;
   fill(fly, ...(onPhone() ? phoneGroups(kids) : kids)); fly.hidden = false;
+  fly.classList.toggle("acctfly", name === "profile");
   // a phone on its side lays the sheet out in columns; where they would run off the screen sideways (the Account sheet at
   // 664 x 390), one column that scrolls up and down instead (the combined review of 1 Dec 2026)
   if (onPhone()) { fly.classList.remove("onecol"); if (fly.scrollWidth > fly.clientWidth + 1) fly.classList.add("onecol"); }
   if (onPhone()) { fly.scrollTop = wasOpen ? fly.scrollTop : 0; fly.removeAttribute("aria-label"); sheetOpened(fly, () => { fly.hidden = true; railActive(); }); }
-  else { fly.removeAttribute("role"); fly.removeAttribute("aria-modal"); fly.removeAttribute("aria-label"); }
-  if (!openFly.bound) { openFly.bound = true; fly.addEventListener("mouseleave", () => { if (openFly.hover) { fly.hidden = true; railActive(); } }); }
+  else {
+    fly.removeAttribute("role"); fly.removeAttribute("aria-modal"); fly.setAttribute("aria-label", cfg ? cfg.title : "Profile");
+    // beside the open panel, level with the item that opened it (the account menu: its foot)
+    const at = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+    fly.style.top = ""; fly.style.bottom = "";
+    if (name === "profile" && at) { fly.style.top = "auto"; fly.style.bottom = "10px"; }
+    if (!hover && !keep) { const f = fly.querySelector(".lnk, button"); if (f && anchor && anchor.matches && anchor.matches(":focus-visible")) f.focus(); }
+  }
   openFly.hover = !!hover;
 }
 
 // ------------------------------------------------------------------ pages: the address decides
+/* An old address opens its new place (part B6; CONFIG.moved): the new address replaces it in the history. */
+function movedTo(full) {
+  const [base, q] = full.split("?"), [id, ...rest] = base.split("/"), m = CONFIG.moved.find(x => x[0] === id);
+  if (!m) return null;
+  const to = m[1](rest.join("/")); if (!to) return null;
+  const holder = to.split("/")[0], p = RP.pages[holder];
+  // the page that holds it now says so (rebuilt for IA v3), or the old page is gone
+  if (!(p && p.v3) && RP.pages[id]) return null;
+  return to + (q ? "?" + q : "");
+}
 function route() {
   let full = decodeURIComponent(location.hash.slice(1)) || "dashboard";
-  // the earlier addresses of the costing screens open them in the popup, over the Dashboard
-  if (CONFIG.popupTabs.some(t => t[0] === full.split("/")[0])) { history.replaceState(null, "", "#dashboard?new=" + full.split("/")[0]); full = "dashboard?new=" + full.split("/")[0]; }
-  // part F2: New cost > Bulk upload is retired into Right cost: its address opens Right cost's Upload quotes
-  if (/^[^?]*\?new=bulk\b/.test(full) || full.split("/")[0] === "bulk") { history.replaceState(null, "", "#rightcost"); full = "rightcost"; Promise.resolve(RPA.ready).then(() => { if (can("do:upload")) calcUpload(); }); }
+  // the earlier addresses of the costing screens (#cost, #compare, #pack, #bulk): Right cost, with the screen asked for
+  const bare = full.split("?")[0].split("/")[0];
+  if (["cost", "compare", "pack", "bulk"].includes(bare)) { full = "rightcost?new=" + bare; history.replaceState(null, "", "#" + full); }
+  const moved = movedTo(full); if (moved) { full = moved; history.replaceState(history.state, "", "#" + moved); }
   let [hsh, q] = full.split("?"), want = new URLSearchParams(q || "").get("new"), open = document.querySelector(".scrim[data-popup]");
-  if (want && !CONFIG.popupTabs.length) { want = null; history.replaceState(null, "", "#" + hsh); }      // no screen of the popup open to this person (web/access.js)
-  else if (want && !CONFIG.popupTabs.some(t => t[0] === want)) { want = "cost"; history.replaceState(null, "", "#" + hsh + "?new=cost"); }
+  // ?new=compare: Right cost's Compare tab; ?new=pack: the Negotiation desk with the Negotiation pack open over it (part B6)
+  if (want === "compare") { rcWant("compare"); want = null; hsh = "rightcost"; history.replaceState(null, "", "#rightcost"); }
+  if (want === "pack" && hsh.split("/")[0] !== "rightcost") { hsh = "rightcost"; history.replaceState(null, "", "#rightcost?new=pack"); }
+  if (want === "pack") rcWant("desk");
+  const tabs = CONFIG.popupTabs.map(t => t[0]).concat(want === "pack" && can("page:pack") ? ["pack"] : []);
+  if (want && !tabs.length) { want = null; history.replaceState(null, "", "#" + hsh); }      // no screen of the popup open to this person (web/access.js)
+  else if (want && !tabs.includes(want)) { want = tabs[0]; history.replaceState(null, "", "#" + hsh + "?new=" + want); }
   if (want && !open) openPopup(want, undefined, true);
   else if (!want && open) { open.remove(); load(); }
-  else if (want && open && open.dataset.tab !== want) open.switchTo(want, true);
+  else if (want && open && open.dataset.tab !== want) { if (want === "pack" || open.dataset.tab === "pack") { open.remove(); openPopup(want, undefined, true); } else open.switchTo(want, true); }
   if (route.page === hsh && (want || open)) { railActive(); return; }            // only the popup changed
   route.page = hsh;
-  if (onPhone()) railOpen(false);          // a page picked on a phone: the panel folds away from over it
+  railFold();
   const [id, ...rest] = hsh.split("/");
   document.querySelectorAll(".menu, .side, .colpanel").forEach(e => e.remove()); $("#drawer").hidden = true; $("#flyout").hidden = true;
   state.frame = null; state.supplier = id === "supplier" && rest.join("/") ? { key: rest.join("/"), data: state.supplier && state.supplier.key === rest.join("/") ? state.supplier.data : null } : null;
@@ -192,30 +323,83 @@ function route() {
   if (state.users) loadUsers();
   if (state.page) RP_PAGES[state.page.id].enter(state.page);
   if ((id === "rightcost" || id === "item") && state.rows.length) loadNegos();
-  document.title = (state.users ? "Users and roles" : state.frame ? CONFIG.frames[state.frame.split("/")[0]][1] : state.supplier ? (state.supplier.data ? state.supplier.data.name : "Supplier") : state.page ? RP_PAGES[state.page.id].title(state.page) : state.detail ? rest.join("/").split("|").pop() : CONFIG.appName) + " - RightPrice";
+  document.title = pageTitle(rest) + " - RightPrice";
 }
-const newCostButton = () => tipOn(h("button", { type: "button", class: "fab", onclick: () => openPopup("cost") }, h("span", { html: svg("plus") }), "New cost"), "Create cost, compare, negotiation pack");
+// the browser's title (GP's answer 22): "Yarn prices · Market prices"; a page of no menu, its own name
+function pageTitle(rest) {
+  if (state.users) return "Users and roles";
+  if (state.frame) {
+    const id = state.frame.split("/")[0], p = placeOf(id), name = p && p.key ? p.label : CONFIG.frames[id][1];
+    return p && p.key && MENU_NAME[p.menu] && p.menu !== "home" ? `${name} · ${MENU_NAME[p.menu]}` : name;
+  }
+  if (state.supplier) return state.supplier.data ? state.supplier.data.name : "Supplier";
+  if (state.page) return RP_PAGES[state.page.id].title(state.page);
+  if (state.detail) return rest.join("/").split("|").pop();
+  return CONFIG.appName;
+}
+// New cost (part G2): only on Right cost's page (CLAUDE.md rule 5); it opens the popup straight away, no menu
+const newCostButton = () => h("button", { type: "button", class: "fab", onclick: () => openPopup("cost") }, h("span", { html: svg("plus") }), "New cost");
+
+// ------------------------------------------------------------------ Right cost's tabs (part G1; drawn by renderRightCost)
+/* rcTabStrip(): the tabs this person sees (Items always; every tab after it follows the Calculator's switch, GP's answer 3;
+   a tab's need besides), Group items as "Coming soon" (hovered or clicked; it opens nothing). A tab kept from an earlier
+   visit that is gone (Mills) or not shown opens Items. rcWant(tab): the tab an address asked for (?new=compare, ?new=pack),
+   taken once the switch is known. rcTabBody(): the body of a tab the shell draws (Compare). */
+const rcTabShown = ([k, , o]) => k === "items" || (calcShown() && (!o || !o.need || can(o.need)));
+function rcWant(tab) { state.tabWanted = tab; }
+function rcTabStrip() {
+  const tabs = CONFIG.modules.costs.tabs;
+  if (state.tabWanted && (CALC.data || CALC.error)) {
+    const t = tabs.find(x => x[0] === state.tabWanted && !(x[2] && x[2].soon));
+    state.tab = t && rcTabShown(t) ? t[0] : "items"; state.tabWanted = null;
+    if (state.tab === "desk" && typeof deskLoad === "function") deskLoad();
+  }
+  const cur = tabs.find(x => x[0] === state.tab);
+  if (!cur || (cur[2] && cur[2].soon) || !rcTabShown(cur)) state.tab = "items";
+  return h("div", { class: "tabs", role: "tablist", "aria-label": "Right cost" }, tabs.filter(rcTabShown).map(([k, label, o]) => {
+    const soon = !!(o && o.soon);
+    const b = h("button", { type: "button", role: "tab", class: "tab" + (state.tab === k ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(state.tab === k), "data-tab": k,
+      onclick: soon ? null : () => { state.tab = k; if (k === "desk") deskLoad(); render(); } }, label);
+    return soon ? soonOn(b) : b;
+  }));
+}
+function rcTabBody() {
+  if (state.tab === "compare") {
+    const box = h("div", { class: "pgbox rc-compare" });
+    RP.show("compare", "", box, { inPopup: false, tab: t => openPopup(t) });
+    return box;
+  }
+  return null;
+}
+// the ⋮'s words for an action (part G3): Quote uploads with its count
+const actionLabel = a => a === "Quote uploads" && CALC.data && CALC.data.uploads ? `Quote uploads (${CALC.data.uploads.length})` : a;
 
 // ------------------------------------------------------------------ the pages of the shell (web/pages/*.js)
-/* A page registered with RP.page() (web/pages/common.js says how) is drawn under its heading: the crumb, the title, its
-   section's tabs and New cost. The page itself is in its own box, which scrolls while the heading stays; asked for again
-   at the same address, it keeps what it shows. A page that names a section is added at the end of that section's tabs. */
-for (const p of Object.values(RP.pages)) if (!p.popup && !CONFIG.frames[p.id]) { CONFIG.frames[p.id] = [p.section, p.title]; if (CONFIG.sections[p.section] && p.tab !== false) CONFIG.sections[p.section].push(p.id); }        // tab: false: under its section, reached from another page
-// the Prices tabs in the order of the side panel's Prices menu (package D: the strip and the menu list them alike)
-{ const order = CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)); const at = k => { const i = order.indexOf(k); return i < 0 ? 999 : i; };
-  CONFIG.sections.Prices.sort((a, b) => at(a) - at(b)); }
+/* A page registered with RP.page() (web/pages/common.js says how) is drawn under its heading: the crumb (Menu › Section,
+   and the tab when it is not the first), the section's title and its tabs. The page itself is in its own box, which
+   scrolls while the heading stays; asked for again at the same address, it keeps what it shows. */
+for (const p of Object.values(RP.pages)) if (!p.popup && !CONFIG.frames[p.id]) { const pl = placeOf(p.id); CONFIG.frames[p.id] = [(pl && MENU_NAME[pl.menu]) || p.section, p.title]; }
+// the Uploads page (part H, #all-uploads) until its page is registered (FE-Uploads)
+if (!RP.pages["all-uploads"]) {
+  RP.page("all-uploads", { title: "Uploads" }, async () => [RP.kit.emptyState({ icon: "inbox", title: "Uploads", line: "Coming soon: every file brought in, from every place that takes one." })]);
+  CONFIG.frames["all-uploads"] = [null, "Uploads"];
+}
 function renderPage(main) {
-  const [id, ...rest] = state.frame.split("/"), [section, title] = CONFIG.frames[id], inSection = CONFIG.sections[section] || [];
-  // a page that is not a tab of its own (Create cost checks: parent "settings") lights its parent's tab, and the phone's
-  // drop-down lists it under its parent
-  const parent = RP.pages[id] && RP.pages[id].parent, tabOn = inSection.includes(id) ? id : parent || id;
-  const picks = inSection.includes(id) || !parent ? inSection : inSection.flatMap(k => k === parent ? [k, id] : [k]);
-  const tabs = inSection.length ? h("div", { class: "tabs", role: "tablist" }, inSection.map(k => h("button", { type: "button", role: "tab", class: "tab" + (k === tabOn ? " on" : ""), "aria-selected": String(k === tabOn), onclick: () => { location.hash = "#" + k; } }, CONFIG.frames[k][1]))) : null;
-  // on a phone the section's pages are a drop-down with whole names, not a strip cut mid-word (web/phone.css shows one or the other)
-  const pick = inSection.length > 1 ? h("select", { class: "tabpick", "aria-label": (section || "Section") + ": pages", onchange: e => { location.hash = "#" + e.target.value; } },
-    picks.map(k => h("option", { value: k, selected: k === id || null }, CONFIG.frames[k][1]))) : null;
-  const head = h("div", { class: "framehead" }, h("div", { class: "crumb" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }), section && section !== "Home" ? ["\u00A0\u203A\u00A0", section] : section === "Home" && id !== "dashboard" ? ["\u00A0\u203A\u00A0", h("a", { href: "#dashboard" }, "Dashboard")] : null, "\u00A0\u203A\u00A0", h("span", {}, title)),
-    h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs, pick), newCostButton()));
+  const [id, ...rest] = state.frame.split("/"), place = placeOf(id) || {}, title = place.key ? place.title : CONFIG.frames[id][1];
+  const tabsOf = place.key ? sectionTabs(place.key) : [];
+  const tabs = tabsOf.length > 1 ? h("div", { class: "tabs", role: "tablist", "aria-label": title }, tabsOf.map(([k, label, o]) => {
+    const soon = !!(o && o.soon), on = k === place.tab;
+    const b = h("button", { type: "button", role: "tab", class: "tab" + (on ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(on), "data-tab": k,
+      onclick: soon ? null : () => { location.hash = "#" + k; } }, label);
+    return soon ? soonOn(b) : b;
+  })) : null;
+  const menuName = MENU_NAME[place.menu];
+  const firstTab = tabsOf.length && tabsOf[0][0] === place.tab;
+  const crumb = h("div", { class: "crumb" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
+    place.menu && place.menu !== "home" && menuName ? [" › ", h("span", {}, menuName)] : null,
+    " › ", place.key && !firstTab ? [h("a", { href: sectionHref(place.key) || "#" + id }, title), " › ", h("span", {}, place.label)] : h("span", {}, title));
+  const head = h("div", { class: "framehead" }, crumb,
+    h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
   if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) main.firstElementChild.replaceWith(head);
@@ -228,8 +412,8 @@ function renderPage(main) {
   const on = main.querySelector(".tab.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 // what a page may ask of the shell
-RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r) };
-
+RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r),
+  uploadsBusy: on => { uploadsBusyNow = !!on; uploadsRing(); }, soon: soonOn, openNotifications };
 // the class of costings shown is in the address: #rightcost (purchase orders), #rightcost/fabric-list, #rightcost/all
 const CLS_SLUG = { "Fabric list": "" }, CLS_OF = { "fabric-list": "Fabric list", "all": "Fabric list", "purchase-orders": "Fabric list" };
 function clsAddress() {
@@ -281,36 +465,53 @@ async function loadNegos(always) {
   } catch (e) { /* the next look will try again */ }
 }
 
-// ------------------------------------------------------------------ the "+" popup: create cost, bulk upload, compare, negotiation pack
-/* One window over the page with the three costing screens as tabs (web/pages/cost.js, compare.js, pack.js),
-   drawn in the popup's own box. They share what is open (RP.state), so a fabric opened from the list in Bulk upload
-   carries on in Create cost. Each opening starts afresh. */
+// ------------------------------------------------------------------ the New cost popup: New cost and Bulk upload
+/* One window over the page (part G2): its tabs New cost (today's Create cost, web/pages/cost.js) and Bulk upload (part H:
+   the page web/pages registers as "bulk"; until it is there, today's Upload quotes), drawn in the popup's own box. They
+   share what is open (RP.state). Each opening starts afresh. The Negotiation pack (part G1) opens in a popup of its own,
+   the same frame with no tabs, over Right cost's Negotiation desk (?new=pack). openPopup("compare") opens Right cost's
+   Compare tab (the ticked-rows bar's Compare). */
 function popupHash(tab) { return "#" + (decodeURIComponent(location.hash.slice(1)).split("?")[0] || "dashboard") + (tab ? "?new=" + tab : ""); }
 function openPopup(tab = "cost", r = null, fromAddress = false) {
+  if (tab === "compare") { closeLayers(); rcWant("compare"); if (decodeURIComponent(location.hash.slice(1)).split("?")[0] !== "rightcost") location.hash = "#rightcost"; else render(); return; }
+  const pack = tab === "pack";
+  if (pack && !fromAddress && decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] !== "rightcost") { location.hash = "#rightcost?new=pack"; return; }
   closeLayers();
   document.querySelectorAll(".scrim[data-popup]").forEach(e => e.remove());
   if (!fromAddress) history.pushState({ popup: tab }, "", popupHash(tab));          // Back closes the popup
   RP.fresh();
   const box = h("div", { class: "pgbox" }, h("div", { class: "pg" }, h("p", { class: "empty" }, "Loading...")));
   const close = () => { if (history.state && history.state.popup) history.back(); else { history.replaceState(null, "", popupHash(null)); s.remove(); load(); } };
-  const tabs = h("div", { class: "ptabs", role: "tablist" });
+  const tabs = h("div", { class: "ptabs", role: "tablist", "aria-label": "New cost" });
   const mark = id => { s.dataset.tab = id; tabs.querySelectorAll(".ptab").forEach(b => { const on = b.dataset.tab === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); }); };
   const switchTo = (id, fromAddr) => {
     if (RP.pages[id]) RP.show(id, "", box, { inPopup: true, tab: t => switchTo(t) });
+    else if (id === "bulk") fill(box, bulkStandIn(close));
     else fill(box, h("div", { class: "empty" }, "This tab could not be loaded: its file is missing from web/pages/."));
     mark(id); if (!fromAddr) history.replaceState(history.state, "", popupHash(id));
   };
+  const title = pack ? "Negotiation pack" : "New cost";
   const note = r ? h("span", { class: "pnote" }, `${r.code}${r.source === "Purchase orders" ? ": a purchase order (its price was paid); Add to list copies it into the fabric list" : ""}`) : null;
-  const pop = h("div", { class: "popup", role: "dialog", "aria-modal": "true", "aria-label": "New cost" },
-    h("div", { class: "ph" }, h("h2", {}, "New cost"), h("div", { class: "ptabwrap" }, tabs), note, ib("x", "Close", close)), box);
+  const pop = h("div", { class: "popup" + (pack ? " packpop" : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
+    h("div", { class: "ph" }, h("h2", {}, title), pack ? h("span", { class: "spacer" }) : h("div", { class: "ptabwrap" }, tabs), note, ib("x", "Close", close)), box);
   const s = h("div", { class: "scrim", onmousedown: e => { if (e.target === s) close(); } }, pop);
-  s.dataset.popup = "1"; s.dataset.tab = tab; s.switchTo = switchTo; s.close = close;
+  s.dataset.popup = "1"; s.dataset.tab = tab; s.switchTo = pack ? () => {} : switchTo; s.close = close;
   $("#layer").append(s); railActive();
   // first what this person may use (web/access.js) and the rate master's lists, read afresh: a fabric opened from Right
   // cost needs the lists to find its yarns, and a yarn added by someone else since shows without a reload
   (async () => {
     try { if (RP.known()) await RP.known(); } catch (e) { /* asked again by web/access.js */ }
     if (!s.isConnected) return;
+    // the pack: for whoever may make one and sees the Negotiation desk (the Calculator's switch, GP's answer 3)
+    if (pack) {
+      let shown = calcShown();
+      if (!CALC.data) { try { const d = await calcJSON("/api/calculator"); shown = !!(d.feature && d.feature.shown); } catch (e) { shown = false; } }
+      if (!s.isConnected) return;
+      if (shutOut() || !can("page:pack") || !shown) { s.remove(); history.replaceState(null, "", popupHash(null)); return; }
+      try { await RP.loadMeta(); } catch (e) { /* the pack says what it could not read */ }
+      if (s.isConnected) RP.show("pack", "", box, { inPopup: true, tab: t => { close(); setTimeout(() => openPopup(t), 0); } });
+      return;
+    }
     // not let in, or no screen of the popup open to this role: no popup, and nothing asked of the server (the page says why)
     if (shutOut() || !CONFIG.popupTabs.length) { s.remove(); history.replaceState(null, "", popupHash(null)); return; }
     try { await RP.loadMeta(); } catch (e) { /* the tab says the rate master could not be read */ }
@@ -321,6 +522,12 @@ function openPopup(tab = "cost", r = null, fromAddress = false) {
     if (tab === "cost" && r !== undefined && RP.cost && RP.state.meta) RP.cost.open(r ? r.choices : null, r && r.source === "Fabric list" ? r.id : null);
     switchTo(now, fromAddress && s.dataset.tab === now);
   })();
+}
+// Bulk upload until part H's page is there: today's Upload quotes, from the tab
+function bulkStandIn(close) {
+  return h("div", { class: "pg" }, h("div", { class: "card" }, h("h2", {}, "Bulk upload"),
+    h("p", { class: "sub" }, "A mill's own price sheet as it comes, or the RightPrice template: checked first, kept when you press Import."),
+    h("button", { type: "button", class: "btn primary", onclick: () => { close(); setTimeout(() => calcUpload(), 0); } }, "Upload quotes")));
 }
 const openCostPopup = r => can("page:cost") ? openPopup("cost", r || null) : toast(`Your role (${RPA.me.role}) may not use Create cost`, false);
 
