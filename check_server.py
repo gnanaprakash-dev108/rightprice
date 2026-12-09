@@ -137,7 +137,7 @@ CHECK_TAGS = {
             "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
-    "uploads": ["BE-Uploads", "DB-Uploads"],
+    "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -148,7 +148,7 @@ CHECK_TAGS = {
                "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
                "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
-               "FE-Users"],
+               "FE-Users", "FE-BulkUpload", "FE-Uploads"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk", "BE-Uploads"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py

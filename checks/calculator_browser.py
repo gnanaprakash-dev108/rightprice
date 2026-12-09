@@ -7,41 +7,45 @@ check_browser.py's section "2-calc" calls section() with one line, passing its n
 def section(ns):
     """The section "2-calc", run with check_browser.py's names (ns: its globals and main()'s locals)."""
     globals().update(ns)
-    # part F2: Right cost as the Calculator. Upload quotes: a mill sheet checked (each row with what becomes of it), then
-    # kept; its rows in the list with their Items group; the rail's alert count; Compare and the pack on rows handed over
-    # from Right cost; the Negotiation desk, Mills and What-if tabs; a sheet in its own layout mapped; on a phone too
+    # part F2: Right cost as the Calculator. Upload quotes (IA v3 part H: it opens New cost > Bulk upload): a mill sheet checked
+    # line by line in the background, then imported; its rows in the list with their Items group; the rail's alert count; Compare
+    # and the pack on rows handed over from Right cost; the Negotiation desk, Mills and What-if tabs; a sheet in its own layout
+    # mapped; on a phone too
     page = tab("dark")
     open_at(page, "rightcost", None)
     page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
     page.wait_for_selector(".calc-tiles .stile", timeout=60000)      # the tiles come with /api/calculator, which can answer after the button is drawn
     tiles = page.locator(".calc-tiles .stile").count()
     page.click(".calc-acts button:has-text('Upload quotes')")
-    page.wait_for_selector(".calc-dlg .dialog")
-    page.set_input_files(".calc-dlg input[type=file]", files["sheet"])
-    page.fill(".calc-dlg input[aria-label='Mill']", "Made Up Weaves")
-    page.click(".calc-dlg button:has-text('Check the file')")
-    page.wait_for_selector(".calc-dlg .calc-table tbody tr, .calc-dlg .calc-crow", timeout=60000)
-    checked_rows = page.locator(".calc-dlg .calc-table tbody tr").all_inner_texts()
-    holds = page.inner_text(".calc-dlg .calc-holds") if page.locator(".calc-dlg .calc-holds").count() else ""
-    marks = page.locator(".calc-dlg .calc-table tbody .calc-mark").all_inner_texts()
-    check("Upload quotes (gap study, 3 Dec 2026): Check the file says what the file holds and marks each row New, Updates yours, Repeat or Error "
-          "before anything is kept; the button says Import and the rows", "What this file holds" in holds and len(marks) == 3
-          and all(m_ in ("New", "Updates yours", "Repeat", "Error") for m_ in marks), f"{holds[:200]!r} {marks}")
-    keep_label = page.inner_text(".calc-dlg .acts .btn.fill")
+    page.wait_for_selector(".scrim[data-popup] .popup .bulk-zone", timeout=60000)
+    on_bulk = page.inner_text(".popup .ptab.on")
+    unticked = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-tick input')].map(x => x.checked)")
+    page.set_input_files(".popup .bulk input[type=file]", files["sheet"])
+    page.wait_for_selector(".popup .bulk-read:has-text('lines')", timeout=60000)
+    mill_shown = page.is_visible(".popup .bulk-mill input[aria-label='Mill']")
+    page.fill(".popup .bulk-mill input[aria-label='Mill']", "Made Up Weaves")
+    page.click(".popup .bulk-check")
+    page.wait_for_selector(".popup .bulk-import", timeout=120000)
+    batch_txt = page.inner_text(".popup .bulk-batch")
+    keep_label = page.inner_text(".popup .bulk-import")
     nothing_yet = not any((r.get("mill") or {}).get("Fab Code") == "B-1" for r in app.api("/api/list", {})["rows"])
-    check("Upload quotes: Check the file lists each row with what becomes of it (B-3, NYD, kept but not costed, and why) and keeps nothing yet",
-          tiles >= 3 and len(checked_rows) == 3 and any("B-3" in r and "not costed" in r for r in checked_rows) and nothing_yet
-          and keep_label.startswith("Import") and page.is_enabled(".calc-dlg .acts .btn.fill"), f"{tiles} tiles {checked_rows} {keep_label!r}")
-    page.click(".calc-dlg .acts .btn.fill")
-    page.wait_for_function("() => !document.querySelector('.calc-dlg')", timeout=60000)
+    check("Upload quotes opens New cost > Bulk upload (IA v3 part H): the ticks start unticked; a mill's sheet that names no mill shows Mill when "
+          "dropped; Check the file costs it in the background and, left open, shows Import N rows (B-3, NYD, not costed but imported); "
+          "nothing is kept yet", on_bulk == "Bulk upload" and unticked == [False, False, False] and mill_shown and tiles >= 3
+          and "3 | 3" in batch_txt and "1 failed" in batch_txt and "2 passed" in batch_txt and keep_label == "Import 3 rows"
+          and "Nothing is kept until you import." in batch_txt and nothing_yet, f"{on_bulk!r} {unticked} {mill_shown} {tiles} tiles {batch_txt!r} {keep_label!r}")
+    page.click(".popup .bulk-import")
+    page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')", timeout=60000)
     kept_toast = page.inner_text("#toast")
+    page.keyboard.press("Escape")
+    page.wait_for_function("() => !document.querySelector('.scrim[data-popup]')", timeout=30000)
     page.wait_for_function("() => state.rows && ['B-1', 'B-2', 'B-3'].every(c => state.rows.some(r => r.code === c))", timeout=120000)
     listed = {(r["mill"] or {}).get("Fab Code"): r for r in app.api("/api/list", {})["rows"]}
     costs_b = {r["code"]: r for r in app.costs() if r["source"] == "Fabric list" and r["code"] in ("B-1", "B-2", "B-3")}
     shown_g = page.evaluate("() => Object.fromEntries(state.rows.filter(r => /^B-/.test(r.code)).map(r => [r.code, r.items_group || null]))")
     head_g = page.locator("table.grid th[data-col=items_group]").count()
-    check("Upload quotes: Keep adds the three rows to Right cost, each with its Items group (the column beside the code)",
-          "3 rows kept" in kept_toast and set(shown_g) == {"B-1", "B-2", "B-3"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
+    check("Bulk upload: Import adds the three rows to Right cost, each with its Items group (the column beside the code)",
+          "Imported: 3 added" in kept_toast and set(shown_g) == {"B-1", "B-2", "B-3"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
           and costs_b["B-1"]["items_group"] and head_g >= 1, f"{kept_toast!r} {shown_g} {head_g}")
     alerts = app.api("/api/alerts")["count"]
     page.wait_for_function(f"() => {{ const b = document.querySelector('.rail .badge'); return b && b.textContent === '{alerts}'; }}", timeout=40000)
@@ -116,14 +120,13 @@ def section(ns):
     page.click(".popup a:has-text('Back to Right cost')")
     page.wait_for_function("() => !document.querySelector('.scrim[data-popup]') && location.hash.startsWith('#rightcost')", timeout=30000)
     check("Negotiation pack: Back to Right cost closes the popup on Right cost", "new=" not in page.url)
-    open_at(page, "dashboard?new=bulk", None)          # IA v3: New cost > Bulk upload, today's Upload quotes until part H
-    page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
+    open_at(page, "dashboard?new=bulk", None)          # IA v3: New cost > Bulk upload (part H)
+    page.wait_for_selector(".popup .pgbox .bulk-zone", timeout=60000)
     on_bulk = page.inner_text(".popup .ptab.on")
-    page.click(".popup .pgbox button:has-text('Upload quotes')")
-    page.wait_for_selector(".calc-dlg .dialog", timeout=60000)
-    check("New cost > Bulk upload (until part H) offers Upload quotes, which opens it", on_bulk == "Bulk upload" and page.locator(".scrim[data-popup]").count() == 0, on_bulk)
+    check("New cost > Bulk upload opens from its address, with its drop zone and Check the file", on_bulk == "Bulk upload"
+          and page.locator(".popup .bulk-check").count() == 1, on_bulk)
     page.keyboard.press("Escape")
-    check("No error in the console in Upload quotes, Compare and the pack", not page.errors, str(page.errors[:3]))
+    check("No error in the console in Bulk upload, Compare and the pack", not page.errors, str(page.errors[:3]))
     page.context.close()
 
     # a sheet in the mill's own layout: which column is which, then read through them
@@ -139,27 +142,25 @@ def section(ns):
         page = tab("light") if dev is None else device(dev)
         if dev:             # a phone: New cost > Bulk upload (IA v3: Upload quotes left ⋮ for the New cost popup's tab)
             open_at(page, "rightcost?new=bulk", None)
-            page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
-            page.tap(".popup .pgbox button:has-text('Upload quotes')")
         else:
             open_at(page, "rightcost", None)
             page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
             page.click(".calc-acts button:has-text('Upload quotes')")
-        page.set_input_files(".calc-dlg input[type=file]", own_path)
-        page.fill(".calc-dlg input[aria-label='Mill']", "Own Layout Mills")
-        page.click(".calc-dlg button:has-text('Check the file')")
-        page.wait_for_selector(".calc-dlg .calc-map select", timeout=60000)
-        picks = page.locator(".calc-dlg .calc-map select").count()
-        guessed = page.input_value(".calc-dlg .calc-map select[aria-label='Fabric code']")
-        page.select_option(".calc-dlg .calc-map select[aria-label='Yarn dyed or not (YD / NYD)']", "=YD")
-        wide = page.evaluate(SIDEWAYS, ".calc-dlg .dialog") if dev else [0, ""]
-        small = page.evaluate("""() => [...document.querySelectorAll('.calc-dlg button, .calc-dlg select, .calc-dlg input')].filter(e => e.offsetParent && e.type !== 'checkbox')
+        page.wait_for_selector(".popup .bulk-zone", timeout=60000)
+        page.set_input_files(".popup .bulk input[type=file]", own_path)
+        page.wait_for_selector(".popup .bulk-cols .calc-map select", timeout=60000)          # GP's answer 42: the column form when dropped
+        page.fill(".popup .bulk-mill input[aria-label='Mill']", "Own Layout Mills")
+        picks = page.locator(".popup .bulk-cols .calc-map select").count()
+        guessed = page.input_value(".popup .bulk-cols .calc-map select[aria-label='Fabric code']")
+        page.select_option(".popup .bulk-cols .calc-map select[aria-label='Yarn dyed or not (YD / NYD)']", "=YD")
+        wide = page.evaluate(SIDEWAYS, ".popup .pgbox") if dev else [0, ""]
+        small = page.evaluate("""() => [...document.querySelectorAll('.popup .bulk button, .popup .bulk select, .popup .bulk input')].filter(e => e.offsetParent && !['checkbox', 'file'].includes(e.type))
             .filter(e => e.getBoundingClientRect().height < 44).map(e => e.textContent || e.getAttribute('aria-label'))""") if dev else []
-        page.click(".calc-dlg button:has-text('Check with these columns')")
-        page.wait_for_selector(".calc-dlg .calc-why:has-text('Read through these columns')", timeout=60000)
-        read_ok = page.locator(".calc-dlg .calc-table tbody tr, .calc-dlg .calc-crow").count() == 1
-        check(f"Upload quotes on {dev or 'a computer'}: a sheet in the mill's own layout asks which column is which (the tool's guess chosen), then "
-              "is read through them" + (": nothing sideways, every control at least 44 px tall" if dev else ""),
+        page.click(".popup .bulk-cols button:has-text('Check with these columns')")
+        page.wait_for_selector(".popup .bulk-import", timeout=120000)
+        read_ok = "1 | 1" in page.inner_text(".popup .bulk-batch") and page.locator(".popup .bulk-cols .calc-map").count() == 0
+        check(f"Bulk upload on {dev or 'a computer'}: a sheet in the mill's own layout asks which column is which when dropped (the tool's guess "
+              "chosen), then is checked through them" + (": nothing sideways, every control at least 44 px tall" if dev else ""),
               picks >= 9 and guessed == "Article" and read_ok and wide[0] <= 1 and not small and not page.errors,
               f"{picks} {guessed!r} {read_ok} {wide} small {small[:4]} {page.errors[:3]}")
         page.context.close()
@@ -219,23 +220,20 @@ def section(ns):
     ms_path = os.path.join(data, "mu mill sheet.xlsx")
     with open(ms_path, "wb") as f:
         f.write(made_up.mill_sheet_xlsx())
+    # (its rate card worked back, the freight and the basis said: on the server's check, checks/calculator_checks.py; GP's answer
+    # 48: Bulk upload's side panel shows Line, Fabric, Should-cost and Status only)
     page = tab("light")
     open_at(page, "rightcost", None)
     page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
     page.click(".calc-acts button:has-text('Upload quotes')")
-    page.set_input_files(".calc-dlg input[type=file]", ms_path)
-    page.click(".calc-dlg button:has-text('Check the file')")
-    page.wait_for_selector(".calc-dlg .calc-card", timeout=60000)
-    card_txt = page.inner_text(".calc-dlg .calc-card")
-    why_txt = " ".join(page.locator(".calc-dlg .calc-why").all_inner_texts())
-    rows_txt = " ".join(page.locator(".calc-dlg .calc-table tbody tr").all_inner_texts())
-    check("Upload quotes, a mill's own price sheet: the mill's rate card worked back (Rs 0.70 an end, Rs 1.05 a pick), the row off the card named, "
-          "the freight added to its ex-mill prices said, the price basis stated, a construction no count reads flagged, the sheet's status shown",
-          "Rs 0.70 an extra end" in card_txt and "Rs 1.05 an extra pick" in card_txt and "1 row does not add up" in card_txt
-          and "ex-mill" in why_txt and "Price basis" in why_txt and "construction unclear" in rows_txt and "Status: Approved" in rows_txt,
-          f"{card_txt!r} {why_txt[:200]!r}")
-    page.click(".calc-dlg .acts .btn.fill")
-    page.wait_for_function("() => !document.querySelector('.calc-dlg')", timeout=60000)
+    page.wait_for_selector(".popup .bulk-zone", timeout=60000)
+    page.set_input_files(".popup .bulk input[type=file]", ms_path)
+    page.wait_for_selector(".popup .bulk-read:has-text('lines')", timeout=60000)
+    page.click(".popup .bulk-check")
+    page.wait_for_selector(".popup .bulk-import", timeout=120000)
+    page.click(".popup .bulk-import")
+    page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')", timeout=60000)
+    page.keyboard.press("Escape")
     page.wait_for_function("() => state.rows && state.rows.some(r => r.code === 'MUAR001')", timeout=120000)
     page.wait_for_selector(".calc-basis", timeout=60000)
     basis_txt = page.inner_text(".calc-basis")

@@ -78,6 +78,8 @@ function calcUpload() {
   if (!can("do:upload")) return toast(`Your role (${RPA.me.role}) may not upload`, false);
   RP.shell.popup("bulk");
 }
+// the RightPrice quote template, to download (New cost > Bulk upload's link: a tab of Right cost's New cost pop-up)
+const calcTemplateLink = (label, cls) => h("a", { class: cls || null, href: "/api/calculator/template", download: "RightPrice_quote_template.xlsx" }, label);
 // a sheet in neither layout: which of its columns is which (the tool's guess first), remembered for the mill once kept.
 // m: the server's answer for such a sheet (fields, headings, guess, why, template, remembered_for); tplName: the box for
 // the layout's name; onGo(mapping): what the button does with the columns chosen. Used by New cost > Bulk upload (answer 42).

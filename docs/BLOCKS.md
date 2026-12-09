@@ -85,7 +85,7 @@ each block's Check tags line.
   [FE-Purchases-SamplesBulk](#fe-purchases-samplesbulk), [FE-Purchases-FabLibrary](#fe-purchases-fablibrary), [FE-Users](#fe-users),
   [FE-Admin-Shared](#fe-admin-shared), [FE-Admin-ChangeRecord](#fe-admin-changerecord), [FE-Admin-ErrorLog](#fe-admin-errorlog),
   [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health), [FE-Connections](#fe-connections),
-  [FE-Connect-Allow](#fe-connect-allow)
+  [FE-Connect-Allow](#fe-connect-allow), [FE-BulkUpload](#fe-bulkupload), [FE-Uploads](#fe-uploads)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
@@ -140,7 +140,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, uploads; a change here runs every check
 
 ### FE-Kit
 
@@ -166,7 +166,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, uploads; a change here runs every check
 
 ### FE-Home
 
@@ -290,9 +290,8 @@ its rates, the waterfall, "Paid for similar cloth", Print and Add to list.
 **Purpose:** not a page: what Right cost's pages share (one block per page, 7 Dec 2026). The page `#rightcost`'s head and
 tabs (Items, Mills, What-if, Negotiation desk; the new tabs shown to admins first, the feature switch) and the tab shown;
 the Calculator's data (`GET /api/calculator`) and the tiles over every tab (part F2, part P1: each tile opens the rows
-behind it); Upload quotes (a sheet checked row by row, then kept with its terms: freight and GST ticked; a sheet in a
-mill's own layout mapped column by column, kept as a named template; the import check before saving: what the file holds,
-each row new, update, repeat or error; "Import N rows", off at 0; replaces New cost > Bulk upload, whose address opens it);
+behind it); Upload quotes (IA v3 part H: opens New cost > Bulk upload, FE-BulkUpload; the column form for a mill's own layout,
+`calcColumnsForm`, and the template link, `calcTemplateLink`, which Bulk upload uses);
 the Download Excel menu; the price basis stated over the list; the helpers the negotiation parts share (`negoWhenShown`,
 `negoRival`, the supplier page's link to its meeting sheet) and those of the pages #meeting and #club (`RP_RC`). The look
 these share (`rightcost-shared.css`); each page's own look is in its own block's file (7 Dec 2026: calculator.css and
@@ -310,7 +309,7 @@ nego.css, which mixed the pages' rules, cut into one file per page).
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:", "Right cost: the price basis"), f25; check_server calculator_checks (`checks/calculator_checks.py`), negotiate_checks.
 
-**Check tags:** check_server: list, rightcost, tracker, drafts, alerts, package_b_before, package_d, calculator, walkaway, meeting, quote_history, club, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, phones, package_d, package_e, home_money, f25, p2, p1, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: list, rightcost, tracker, drafts, alerts, package_b_before, package_d, calculator, walkaway, meeting, quote_history, club, p2, p1, f3, f3b, access; check_browser: 1, 1b, 1c, 2-calc, 2-fabric, 2-packageb, 2-groups, phones, package_d, package_e, home_money, f25, p2, p1, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, uploads
 
 ### FE-RightCost-Mills
 
@@ -367,7 +366,7 @@ Right cost's table (GP, 7 Dec 2026).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit (`RP.table`), FE-Shell, FE-RightCost-Shared (Upload quotes: `calcUpload`), BE-Calculator.
+**Depends on:** FE-Kit (`RP.table`), FE-Shell, FE-RightCost-Shared (Upload quotes: `calcUpload`, which opens New cost > Bulk upload), BE-Calculator.
 
 **Checks:** check_browser 1 ("Uploads opens"), 2-calc (`checks/calculator_browser.py`: "Uploads on"), f3b, localtable; check_server calculator_checks.
 
@@ -980,6 +979,55 @@ plain-words page when Claude cannot be allowed. No script; filled by BE-Connect.
 
 **Check tags:** check_server: connector; check_browser: connector
 
+### FE-BulkUpload
+
+**Purpose:** New cost > Bulk upload (`?new=bulk`, a tab of the New cost popup; IA v3 part H, picture 06): the drop zone and
+"Download the template"; the ticks Freight included, GST included (its % box when ticked) and Priced a kilo, all unticked;
+Mill and Plant shown when Freight included is ticked or when the dropped file's rows name no mill (the file is read on
+drop); a layout RightPrice does not know shows the column form (FE-RightCost-Shared's `calcColumnsForm`) and the check
+starts once the columns are chosen; Check the file hands the file to the server, which costs each line in the background
+(see Uploads); left open, the pop-up shows the count and, once ready, "Import N rows" with "Nothing is kept until you
+import." Each row keeps its own Supplier (the server's rule). Right cost's Upload quotes opens this tab.
+
+**Files:**
+- `web/pages/bulk-upload.js`
+- `web/pages/bulk-upload.css` (the tab's own look)
+
+**Requests:** calls `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `GET /api/uploads/{batch}`, `POST /api/uploads/{batch}/import`; the template link is FE-RightCost-Shared's (`GET /api/calculator/template`).
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the New cost popup, `RP.shell.listChanged`), FE-RightCost-Shared (`calcColumnsForm`, `calcTemplateLink`), FE-Uploads (`RP_UPLOADS.ring`: the Uploads icon's ring), BE-Uploads.
+
+**Checks:** check_browser uploads (`checks/all_uploads_browser.py`: "Bulk upload:"), 2-calc (`checks/calculator_browser.py`: "Upload quotes:"), 1 ("New cost > Bulk upload opens"), smoke; check_server uploads part.
+
+**Check tags:** check_server: uploads, access; check_browser: 1, 2-calc, uploads
+
+### FE-Uploads
+
+**Purpose:** the Uploads page (`#all-uploads`, the Uploads icon at the side panel's foot; IA v3 part H, picture 07): every
+upload's batch on Right cost's table (RP.table): the status icon, Batch ID, Status, File Name, Object, Imported On,
+Completed On (India time, 12-hour), Records Processed ("done | total", a thin bar while In Progress), Summary (failed in red
+| passed in green); search by ID or name, sort, the filters Object and Status, Columns, tick boxes. A batch's side panel
+("<Batch ID> · line by line", `#all-uploads/<batch>`): the count over a bar and one row a line (Line, Fabric, Should-cost
+Rs/m, Status); at Ready, "Import N rows", "Nothing is kept until you import." and Discard; Expired and Discarded said there.
+The Uploads icon's ring (`RP.shell.uploadsBusy`) while one of the person's uploads is working, asked about every 10 s
+only then. Each person sees their own uploads, an admin everyone's (the server's rule).
+
+**Files:**
+- `web/pages/all-uploads.js`
+- `web/pages/all-uploads.css` (the page's and the side panel's own look)
+
+**Requests:** calls `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}`, `POST /api/uploads/{batch}/import`, `POST /api/uploads/{batch}/discard`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit (`RP.table`, `RP.grid.server`), FE-Shell (the Uploads icon, `RP.shell.uploadsBusy`, `RP.shell.listChanged`), BE-Uploads.
+
+**Checks:** check_browser uploads (`checks/all_uploads_browser.py`: "The Uploads page", "A batch's side panel", "A Buyer sees only"), 1 ("Uploads opens"), smoke; check_server uploads part.
+
+**Check tags:** check_server: uploads, access; check_browser: 1, uploads
+
 ---
 
 ## Back end
@@ -1443,7 +1491,7 @@ search, sort and paging), DB-Uploads, DB-Store.
 **Checks:** check_server uploads part (`checks/uploads_checks.py`, "IA v3 part H, Uploads:"), and its assistant part
 (uploads_log, upload_batch).
 
-**Check tags:** check_server: uploads, assistant
+**Check tags:** check_server: uploads, assistant; check_browser: uploads
 
 ---
 
@@ -1761,6 +1809,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
+- `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
@@ -1867,8 +1916,10 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | `#switches` | Settings and account > Feature switches | FE-Admin-Switches |
 | `#health` | Settings and account > Database health | FE-Admin-Health |
 | `#connections` | Settings and account > Claude connections | FE-Connections |
+| `#all-uploads`, `#all-uploads/<a batch>` | Uploads (the side panel's foot), a batch's side panel | FE-Uploads |
 | `/oauth/authorize` (outside the shell) | "Allow Claude?" (Claude's sign-in) | FE-Connect-Allow |
 | `?new=cost` (popup) | New cost > New cost | FE-CreateCost |
+| `?new=bulk` (popup) | New cost > Bulk upload | FE-BulkUpload |
 | `?new=pack` (popup) | Negotiation pack (over Right cost > Negotiation desk) | FE-Pack |
 | (panel) | the price popup (price over time) | FE-Purchases-PricePopup |
 | (panel) | Right cost's quick view | FE-Fabric-Page |

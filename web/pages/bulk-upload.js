@@ -30,7 +30,7 @@
     zone.addEventListener("dragleave", () => zone.classList.remove("over"));
     zone.addEventListener("drop", e => { e.preventDefault(); zone.classList.remove("over"); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) chosen(f); });
     input.addEventListener("change", () => { if (input.files[0]) chosen(input.files[0]); });
-    const tpl = h("a", { class: "bulk-tpl", href: "/api/calculator/template", download: "RightPrice_quote_template.xlsx" }, "⬇ Download the template");
+    const tpl = calcTemplateLink("⬇ Download the template", "bulk-tpl");          // FE-RightCost-Shared
     const readLine = h("p", { class: "bulk-read", "aria-live": "polite" });
 
     // ---- the ticks, Mill and Plant
