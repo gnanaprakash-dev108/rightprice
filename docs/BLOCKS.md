@@ -85,7 +85,7 @@ each block's Check tags line.
   [FE-Purchases-SamplesBulk](#fe-purchases-samplesbulk), [FE-Purchases-FabLibrary](#fe-purchases-fablibrary), [FE-Users](#fe-users),
   [FE-Admin-Shared](#fe-admin-shared), [FE-Admin-ChangeRecord](#fe-admin-changerecord), [FE-Admin-ErrorLog](#fe-admin-errorlog),
   [FE-Admin-Switches](#fe-admin-switches), [FE-Admin-Health](#fe-admin-health), [FE-Connections](#fe-connections),
-  [FE-Connect-Allow](#fe-connect-allow)
+  [FE-Notifications](#fe-notifications), [FE-Connect-Allow](#fe-connect-allow)
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
@@ -140,7 +140,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify; a change here runs every check
 
 ### FE-Kit
 
@@ -166,7 +166,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify; a change here runs every check
 
 ### FE-Home
 
@@ -959,6 +959,33 @@ connector part ("Claude sign-in:").
 
 **Check tags:** check_server: connector; check_browser: connector
 
+### FE-Notifications
+
+**Purpose:** the Notifications sheet (IA v3 part I, 9 Dec 2026), opened by the bell at the foot of the side panel (on a
+phone, from the account sheet), for a role with page:prices: "Yarn prices at 7 AM" with Turn on (this device: the
+browser's permission and a push subscription with the server's key, `replaces` when made again), Send a test (one of
+three words; then "This device showed it." once the service worker says so; one per 10 seconds), Turn off, the message
+as it would go now, which figures it carries (saved per person) and the person's devices, each with Turn off. An iPhone
+in a Safari tab gets the Add to Home Screen steps instead of Turn on (only the home-screen app, iOS 16.4+, can get it).
+Not a page: no address; `window.RP_NOTIFY = {open(anchor)}`, which the shell calls.
+
+**Files:**
+- `web/pages/notify.js`
+- `web/pages/notify.css`
+
+**Requests:** calls `GET /api/notifications/key`, `GET /api/notifications/yarn`, `POST /api/notifications/yarn/on`,
+`POST /api/notifications/yarn/off`, `POST /api/notifications/yarn/picks`, `POST /api/notifications/yarn/test`,
+`GET /api/notifications/yarn/test/{token}`.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell (the bell, `openNotifications`, the phone's bottom sheet, the foot item's `need` in
+`web/shell-base.js` and `web/access.js`; `web/sw.js` shows the push and answers "shown"), BE-Notifications.
+
+**Checks:** check_browser notify ("Notifications:"), blocks (the label).
+
+**Check tags:** check_browser: notify
+
 ### FE-Connect-Allow
 
 **Purpose:** the "Allow Claude?" page Claude's sign-in opens (`/oauth/authorize`, behind the site's Microsoft sign-in, outside
@@ -1412,7 +1439,7 @@ off), BE-Platform (the error log), FE-Shell's `web/sw.js` (the push and notifica
 
 **Checks:** check_server suite, part notifications (checks/notify_checks.py, "Yarn alert:").
 
-**Check tags:** check_server: notifications
+**Check tags:** check_server: notifications; check_browser: notify
 
 ### BE-Uploads
 
@@ -1764,6 +1791,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
+- `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)

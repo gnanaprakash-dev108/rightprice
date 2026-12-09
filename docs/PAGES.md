@@ -79,6 +79,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Purchases-PricePopup` · The price popup (price over time) · opens from a fabric code · Uses: BE-Purchases, BE-FabGroups
 - `FE-Fabric-Page` · Right cost's quick view · opens from a Right cost row · Uses: as a fabric's page
 - `FE-RightCost-List` · Right cost's Filters drawer · opens from Right cost's Filters · Uses: BE-RightCost
+- `FE-Notifications` · Notifications (yarn prices at 7 AM: Turn on, Send a test, Turn off, which yarns, your devices) · opens from the bell at the side panel's foot; on a phone from the account sheet · Uses: BE-Notifications
 
 ## Shell and shared parts (not pages: a change here changes several pages)
 
