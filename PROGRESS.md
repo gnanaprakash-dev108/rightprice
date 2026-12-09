@@ -1,6 +1,6 @@
 # RightPrice: status
 
-As of 7 December 2026 (`main` at 62c208b, all parts merged and live). Owner: GP. **The aim of the tool is a
+As of 9 December 2026 (`main` at fec5f30, all parts merged and live). Owner: GP. **The aim of the tool is a
 better negotiation with the vendor:** every screen is judged by whether it helps a fabric buyer walk into a meeting with a
 mill better prepared. **A new build session starts with [docs/HANDOVER.md](docs/HANDOVER.md).**
 
@@ -41,6 +41,10 @@ assistant tools, the brain holding 10,828 purchase codes (8,300 costed; a full r
 - **Claude connector (8 Dec 2026, PRs 75-79):** each person connects Claude (web, phone, desktop) through RightPrice's own
   sign-in and Claude holds that person's role; changes are recorded as "<name> via Claude". GP connected on 8 Dec 2026.
   Withdraw it at the user icon > Claude connections. Setup: docs/AZURE_DEPLOY.md.
+- **Costing method v2 (9 Dec 2026, PR 81):** GP's corrected method, CLAUDE.md §12 (finished EPI and PPI; shrinkage on the
+  warp kg only; wastage and overhead % of base; Qlty-1 = Rs 177.43/m; settings "PPI is" and "Overhead on").
+- **Create cost Print / PDF (9 Dec 2026, PR 81):** laid out as GP's reference (docs/reference/create-cost-print.pdf);
+  "with chart" and "with paid for similar" off by default, 2 A4 pages.
 - **Empty until GP uses it:** no mill quotes are on the live site yet, so the desk, meeting sheets, walk-away, quote
   history and club orders show empty lists until quotes are uploaded (Right cost > Upload quotes).
 
