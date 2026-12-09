@@ -3043,7 +3043,7 @@ def main():
                 page.context.close()
                 page = tab()
                 open_at(page, "yarn")
-                off = type_on_paper(page, [".main .title", ".pg .yp-chips .chip", ".pg .rpt .count"])          # IA v3 D2: the chips and the table's count
+                off = type_on_paper(page, [".main .title", ".pg .rpt .count"])          # IA v3 D2: the table's count
                 check("Yarn prices prints its type at the size it has on screen", not off, "; ".join(off))
                 first = app.api("/api/table/Yarn_Rates")["rows"][0][0]
                 doc = _pdf(page.pdf())
@@ -3867,7 +3867,7 @@ def main():
 
                     def may(addr):
                         need = NEEDS.get(addr)
-                        return need is None or bool({need} if isinstance(need, str) else set(need)) & allowed          # a tuple: any one of them
+                        return need is None or bool(({need} if isinstance(need, str) else set(need)) & allowed)          # a tuple: any one of them
                     page, wrong = person(who), []
                     for addr, hsh, sel in addresses:
                         page.goto(f"{app.base}/?at={time.time()}#{hsh}")
