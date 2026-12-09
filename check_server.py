@@ -45,7 +45,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STORE = os.environ.get("RIGHTPRICE_CHECK_STORE")       # set for one run, by the run that starts it
-QLTY1 = 181.47      # the example fabric (Qlty-1) on the made-up rate master (tools/make_up_masters.py; check_engine.QLTY1_MADE_UP)
+QLTY1 = 177.16      # the example fabric (Qlty-1) on the made-up rate master (tools/make_up_masters.py; check_engine.QLTY1_MADE_UP)
 
 # Named blocks, step 2 (GP, 1 Dec 2026): each part of these checks and the blocks of docs/BLOCKS.md it covers. Every check
 # belongs to the part it is made in (TAGS.unit below; a check outside any part fails the run), so to those blocks.
@@ -367,7 +367,7 @@ def main():
             check("Mill sheet read as it comes", up.get("kind") == "mill sheet" and up["added"] == 4 and up["not_costed"] == 1, str(up))
             lst = c.post("/api/list", json={"yarn_pct": {"Cotton 40S": 5}}).json()
             by = {r["mill"]["Fab Code"]: r for r in lst["rows"]}
-            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 172.43) < 0.01 and abs(by["T-1"]["gap"] - 12.57) < 0.01,
+            check("Mill row costed beside the mill's price", abs(by["T-1"]["should_cost"] - 168.46) < 0.01 and abs(by["T-1"]["gap"] - 16.54) < 0.01,
                   f"{by['T-1']['should_cost']:.2f}")
             check("Mill's own sums checked", by["T-1"]["sums"] == [] and len(by["T-2"]["sums"]) >= 1 and "188" in by["T-2"]["sums"][0])
             check("NYD row listed, not costed, not guessed", by["T-3"]["should_cost"] is None and "NYD" in by["T-3"]["problems"][0])
@@ -663,7 +663,7 @@ def main():
             ev(dict(k_s1, kind="Agreed", price=230, date="2026-11-21"))
             k_s2 = {"key": f"Fabric list|{next(r['id'] for r in s_rows if r['code'] == 'S-2')}", "code": "S-2", "supplier": s_rows[0]["supplier"], "metres": 4100, "should": s1["should"]}
             ev(dict(k_s2, kind="Mill's quote", price=205, date="2026-11-20"))
-            ev(dict(k_s2, kind="Our counter", price=180, date="2026-11-21"))
+            ev(dict(k_s2, kind="Our counter", price=175, date="2026-11-21"))     # inside the range (should-cost 168.46 since 8 Dec 2026)
             sp2 = c.get("/api/supplier", params={"mill": mill}).json()
             check("Supplier page: an agreed fabric has no question left, and its gain is in the mill's tracker figures",
                   not any(q["code"] == "S-1" for q in sp2["questions"]["quoted"]) and any(t["code"] == "S-1" and t["won"] == 50000 for t in sp2["tracker"]["items"]))
@@ -680,7 +680,7 @@ def main():
             r2 = next(r for r in sp2["quoted"]["rows"] if r["code"] == "S-2")
             check("Supplier page: a fabric the mill has moved on is judged and asked about at the price it is at now, holding our counter",
                   r2["price"] == 205 and r2["sheet_price"] == 185 and r2["band"] == "Push" and r2["above_range"] == round((205 - upper) * 4100)
-                  and q2 and "now at Rs 205.00" in q2[0] and "hold our counter of rs 180.00" in q2[0].lower() and not any("ask for Rs" in q for q in q2), str(q2))
+                  and q2 and "now at Rs 205.00" in q2[0] and "hold our counter of rs 175.00" in q2[0].lower() and not any("ask for Rs" in q for q in q2), str(q2))
             check("Supplier page: the mill's own build-up is set against the price it asks now",
                   any(x["code"] == "S-2" and x["quote"] == 205 and x["own_gap"] == 20 for x in sp2["sums"]), str(sp2["sums"]))
             check("Supplier page: an unknown mill is refused", c.get("/api/supplier", params={"mill": "No Such Mill"}).status_code == 404)
@@ -696,7 +696,7 @@ def main():
                   and "Mr Shah" in d0["email"] and "GP" in d0["email"] and "S-1" not in d0["email"] and "a revised price" in d0["subject"], str(d0)[:400])
             mill_text = d0["email"] + d0["whatsapp"] + d0["subject"]
             check("Draft: what is for the mill names our counter and never the top of our range; the buyer's notes are apart",
-                  "Our counter of Rs 180.00 stands" in d0["email"] and "Your own sheet adds up to Rs 185.00" in d0["email"] and f"{upper:.2f}" not in mill_text and "supports Rs" not in mill_text and "should-cost" not in mill_text and "usual range" not in mill_text
+                  "Our counter of Rs 175.00 stands" in d0["email"] and "Your own sheet adds up to Rs 185.00" in d0["email"] and f"{upper:.2f}" not in mill_text and "supports Rs" not in mill_text and "should-cost" not in mill_text and "usual range" not in mill_text
                   and "NOTES" not in mill_text and any("counter" in pt for pt in d0["notes"]), mill_text[:300])
             two = c.post("/api/draft", json={"scope": {"type": "rows", "keys": [k_d2, k_s1["key"]]}}).json()
             check("Draft: a ticked fabric left out is named with the reason", two["fabrics"] == ["S-2"] and two["skipped"] == [{"code": "S-1", "why": "its price is already agreed"}], str(two.get("skipped")))
@@ -708,13 +708,13 @@ def main():
             facts = {k: v for k, v in rules_drafts._draft_facts({"scope": {"type": "fabric", "key": k_d2}, "ask": "breakup"}).items() if k not in ("skipped", "left_out", "adjusted")}
             check("Draft: what goes to the API is this fabric's figures and nothing else",
                   [i["code"] for i in facts["items"]] == ["S-2"] and set(facts) == {"writer", "contact", "mill", "ask", "wants", "items"}
-                  and facts["writer"] == "[Your name]" and facts["items"][0]["price"] == 205 and facts["items"][0]["price_to_name"] == 180 and facts["items"][0]["purpose"] == "revise")
+                  and facts["writer"] == "[Your name]" and facts["items"][0]["price"] == 205 and facts["items"][0]["price_to_name"] == 175 and facts["items"][0]["purpose"] == "revise")
             t_low = draft.template(dict(facts, ask="both", items=[dict(facts["items"][0], purpose="confirm_price", price=70.0, price_to_name=None)]))
             t_unsure = draft.template(dict(facts, ask="both", items=[dict(facts["items"][0], purpose="breakup_only", price_to_name=None)]))
             t_bought = draft.template(dict(facts, ask="both", items=[dict(facts["items"][0], purpose="next_order", already_bought=True, our_counter=None, price_to_name=190.0)]))
             check("Draft: a price too low to be right is asked to be confirmed, not revised; an unsure fabric gets only the break-up; a past purchase is for the next order",
                   "confirm" in t_low["email"] and "revised price" not in t_low["email"] + t_low["subject"] and "revised price" not in t_unsure["email"] + t_unsure["subject"]
-                  and "Rs 180" not in t_unsure["email"] and "next order" in t_bought["email"] and "before we can take it further" not in t_bought["email"])
+                  and "Rs 175" not in t_unsure["email"] and "next order" in t_bought["email"] and "before we can take it further" not in t_bought["email"])
             t_fair = draft.template(dict(facts, ask="price", items=[dict(facts["items"][0], purpose="correct_sheet", price=171.0, price_to_name=None, our_counter=None)]))
             t_below = draft.template(dict(facts, ask="price", items=[dict(facts["items"][0], purpose="confirm_spec", price=140.0, price_to_name=None, our_counter=None)]))
             t_plain = draft.template(dict(facts, ask="price", items=[dict(facts["items"][0], our_counter=None, price_to_name=None, mills_own_build_up=None)]))
@@ -3683,7 +3683,7 @@ def dated_checks(c, check):
     today = c.post("/api/cost", json=ex).json()
     oct_ = c.post("/api/cost", json=dict(ex, _rates_on="2026-10-05")).json()
     check("Dated rates: Create cost says it is on today's rates; asked for a month with no dated rate it gives today's figure and says so",
-          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (earlier checks applied a cost sheet draft: not the plain 181.47 here)
+          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (earlier checks applied a cost sheet draft: not the plain 177.16 here)
           and oct_["rates_of"]["notes"] == ["No dated rate for Cotton 40S in Oct 2026: today's rate used (Rs 340)"]
           and c.post("/api/cost", json=dict(ex, _rates_on="Sept 2026")).status_code == 400)
     # purchase orders: each on its order month; with no dated rate for Aug to Nov 2026, every figure as before, said per row

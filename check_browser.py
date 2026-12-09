@@ -27,7 +27,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
-2. the main paths: Create cost (the example, Qlty-1, is Rs 181.47 on the made-up rate master, with the rates it is on under the figure; Add to list
+2. the main paths: Create cost (the example, Qlty-1, is Rs 177.16 on the made-up rate master, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
    (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
    its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan
@@ -275,6 +275,17 @@ def paper_edges(data):
     they are white, whatever the screen's theme."""
     pix = _pdf(data)[0].get_pixmap(dpi=36)
     return [tuple(pix.pixel(x, y)[:3]) for x, y in ((1, 1), (pix.width - 2, 1), (1, pix.height - 2), (pix.width - 2, pix.height - 2))]
+
+
+def method_v2_answer(real, seen):
+    """Create cost's answer for the example (Qlty-1, made-up rates) as the server gave it (Method v2), kept in `seen` for the
+    print's checks, with one rate marked Placeholder when none is, so its badge is seen."""
+    used = [dict(u) for u in real.get("rates_used") or []]
+    if used and not any(u.get("placeholder") for u in used):
+        used[-1]["placeholder"] = True
+    out = dict(real, rates_used=used)
+    seen.update(out)
+    return out
 
 
 def white(colours):
@@ -2739,7 +2750,7 @@ def main():
                 page.click(".popup button:has-text('Load the example')")
                 page.wait_for_selector(".popup .hero .big")
                 big = page.inner_text(".popup .hero .big")
-                check("Create cost: the example (Qlty-1) costs Rs 181.47 a metre (the made-up rate master)", big.strip() == "Rs 181.47 / m", big)
+                check("Create cost: the example (Qlty-1) costs Rs 177.16 a metre (the made-up rate master)", big.strip() == "Rs 177.16 / m", big)
                 rates_of = page.inner_text(".popup .hero .rates-of") if page.locator(".popup .hero .rates-of").count() else ""
                 check("Create cost: under the figure, the rates it is on (stage 5)", rates_of.startswith("Today's rates"), repr(rates_of))
                 page.click(".popup .seg button:has-text('Waterfall')")
@@ -2749,22 +2760,110 @@ def main():
                 shown = page.is_visible(".pgtip")
                 page.keyboard.press("Escape")
                 check("Escape closes a chart's tooltip first, and leaves the popup and the fabric open",
-                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == "Rs 181.47 / m")
+                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == "Rs 177.16 / m")
                 page.mouse.move(5, 5)
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
-                during = page.evaluate("""() => [document.body.classList.contains('printing'), !!document.querySelector('.cost-out .print-stamp'),
-                    [...document.querySelectorAll('style')].some(s => /@page \\{ margin: 14mm/.test(s.textContent))]""") + page.evaluate(look)
+                during = page.evaluate("""() => [document.body.classList.contains('printing'), !!document.querySelector('.cost-out .print-report'),
+                    [...document.querySelectorAll('style')].some(s => /@page \\{ size: A4 portrait; margin: 12mm/.test(s.textContent))]""") + page.evaluate(look)
                 count, _, text = pdf_text(page.pdf())
                 edges = paper_edges(page.pdf(print_background=True))
                 page.evaluate("dispatchEvent(new Event('afterprint'))")
                 after = page.evaluate("""() => [document.body.classList.contains('printing'), [...document.querySelectorAll('style')].some(s => /@page/.test(s.textContent))]""") + page.evaluate(look)
-                check("Create cost: Print lays out the cost alone (stamped, every table open), in light colours on white paper (no dark edge with background graphics "
-                      "ticked) while the screen stays dark, then puts the page back",
-                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 181.47" in text and "printed" in text and "Load the example" not in text
-                      and "Settings and account" not in text and "Table of every line" in text and white(edges) and after == [False, False, "dark", THEME["dark"][0], THEME["dark"][1]],
+                check("Create cost: Print lays out the should-cost report alone (A4 portrait, its footer with the date it was printed), in light colours on white "
+                      "paper (no dark edge with background graphics ticked) while the screen stays dark, then puts the page back",
+                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 177.16" in text and "printed" in text and "Load the example" not in text
+                      and "Settings and account" not in text and "Cost lines" in text and "Table of every line" not in text and white(edges)
+                      and after == [False, False, "dark", THEME["dark"][0], THEME["dark"][1]],
                       f"{during} {count} pages, paper's corners {edges}, {after}")
                 check("No error in the console in Create cost", not page.errors, str(page.errors[:3]))
+                page.context.close()
+
+                # Print / PDF, the should-cost report laid out as GP's reference (docs/reference/create-cost-print.pdf; GP, 8 and 9 Dec
+                # 2026), on Method v2's answer for Qlty-1 (method_v2_answer: the made-up metre): GP's sections in GP's order, the page
+                # set up (A4, 12 mm, the footer with page n of N), a table's header row repeated and no row cut, the 8 constant tiles,
+                # the share strip over the cost lines, the rates in 5 columns with warp and weft on one row when they share a rate, a
+                # line at Rs 0 left out, a placeholder rate marked, two A4 pages at most; "Paid for similar cloth" and the chart only
+                # with their tick boxes beside Print
+                page = tab()
+                seen = {}
+                page.route("**/api/cost", lambda route: (lambda r: route.fulfill(response=r, json=method_v2_answer(r.json(), seen)))(route.fetch()))
+                open_at(page, "dashboard?new=cost", ".popup .pgbox > .pg")
+                page.click(".popup button:has-text('Load the example')")
+                page.wait_for_selector(".popup .hero .big")
+                page.wait_for_timeout(800)             # "Paid for similar cloth" read
+                ticks = page.evaluate("() => [...document.querySelectorAll('.popup .hero .pr-with')].map(l => [l.textContent.trim(), l.querySelector('input').checked])")
+                page.click(".popup .hero button:has-text('Print')")
+                page.wait_for_function("() => window.__printed === 1")
+                page.emulate_media(media="print")
+                rep = page.evaluate("""() => { const r = document.querySelector('.cost-out .print-report'), cs = (sel, p) => r.querySelector(sel) ? getComputedStyle(r.querySelector(sel))[p] : null;
+                    // each cost line as [#, line, calculation, Rs/m, running total, share] (the base and the should-cost: ['', name, ...])
+                    const lines = [...r.querySelectorAll('.pr-lines tbody tr:not(.pr-gap)')].map(tr => { const c = [...tr.children].filter(td => !td.classList.contains('g')).map(td => td.textContent.trim());
+                      return tr.closest('.pr-base, .pr-total') ? [''].concat(c) : c; });
+                    return { order: [...r.children].map(e => e.classList.contains('pr-hero') ? 'hero' : (e.querySelector('h2') || {}).textContent || ''),
+                      screen: [...document.querySelectorAll('.cost-out > :not(.print-report)')].every(e => getComputedStyle(e).display === 'none'),
+                      thead: cs('.pr-lines thead', 'display'), row: cs('.pr-lines tbody tr', 'breakInside'), group: cs('.pr-lines tbody.pr-keep', 'breakInside'),
+                      sec: cs('.pr-lines', 'breakInside'), head: cs('.pr-lines .pr-h', 'breakAfter'), layout: cs('.pr-lines table', 'tableLayout'),
+                      cols: [...r.querySelectorAll('.pr-lines thead th')].map(th => th.textContent), nowrap: cs('.pr-rates td.nw', 'whiteSpace'), num: cs('.pr-lines td.n', 'fontVariantNumeric'),
+                      lines, ph: [...r.querySelectorAll('.pr-rates .pr-ph')].map(e => e.textContent),
+                      tiles: [...r.querySelectorAll('.pr-constants .pr-tile')].map(t => [t.querySelector('b').textContent, t.querySelector('span').textContent]),
+                      groups: [...r.querySelectorAll('.pr-lines td.g b')].map(e => e.textContent),
+                      strip: r.querySelectorAll('.pr-lines .pr-strip > span').length, legend: [...r.querySelectorAll('.pr-lines .pr-legend > span')].map(e => e.textContent),
+                      stripFirst: !!r.querySelector('.pr-lines > .pr-h + .pr-strip-wrap + table'),
+                      rateCols: [...r.querySelectorAll('.pr-rates thead th')].map(th => th.textContent), rates: [...r.querySelectorAll('.pr-rates tbody tr')].map(tr => tr.children[0].firstChild.textContent),
+                      yarn: r.querySelector('.pr-yarn') ? r.querySelector('.pr-yarn').textContent : '',
+                      page: [...document.querySelectorAll('style')].map(s => s.textContent).find(t => /@page/.test(t)) || '' } }""")
+                pdf = page.pdf(prefer_css_page_size=True, print_background=True)
+                count, _, text = pdf_text(pdf)
+                names = [x[1] for x in rep["lines"]]
+                fig = f"{seen.get('total_per_m', 0):.2f}"
+                want = ["hero", "Inputs", "Constants it uses", "Yarn weight per metre", "Cost lines (Rs per metre)", "Rates used and where each came from"]
+                check("Print / PDF: the should-cost report of Qlty-1 (Method v2) has GP's sections in GP's order, alone on paper; \"with chart\" and "
+                      "\"with paid for similar\" beside Print, both unticked, so neither section prints",
+                      rep["order"] == want and rep["screen"] and f"Rs {fig} / m" in text and fig == "177.16"
+                      and ticks == [["with chart", False], ["with paid for similar", False]] and "Paid for similar cloth" not in text and "Where the price comes from" not in text,
+                      f"{rep['order']} {rep['screen']} {ticks}")
+                check("Print / PDF: A4 portrait at 12 mm; a footer on every page with the fabric, its should-cost, when it was printed and page n of N (no method version)",
+                      "size: A4 portrait; margin: 12mm" in rep["page"] and "counter(pages)" in rep["page"] and f"Qlty-1 · Should-cost Rs {fig}/m · printed" in rep["page"]
+                      and f"Page {count} of {count}" in text and f"Qlty-1 · Should-cost Rs {fig}/m" in text and "Method" not in text, rep["page"][:300])
+                check("Print / PDF: a table's header row repeats on every page, no row is cut, a cost group never splits, a section moves whole with its heading, "
+                      "fixed column widths, figures in even columns, units kept on one line",
+                      rep["thead"] == "table-header-group" and rep["row"] == "avoid" and rep["group"] == "avoid" and rep["sec"] == "avoid" and rep["head"] == "avoid"
+                      and rep["layout"] == "fixed" and rep["cols"] == ["Group", "#", "Line", "Calculation", "Rs/m", "Running total", "Share"]
+                      and rep["nowrap"] == "nowrap" and "tabular-nums" in (rep["num"] or ""),
+                      str({k: rep[k] for k in ("thead", "row", "group", "sec", "head", "layout", "cols", "nowrap", "num")}))
+                check("Print / PDF: the cost lines with their calculation and running total, each group named on its first line, the base after the direct costs, "
+                      "then wastage, overhead and margin, and the should-cost; no \"Losses\"; a line at Rs 0 left out; a placeholder rate marked; the yarn weight step by step",
+                      "Losses" not in text and "Base" in names and "Mill margin" in names and names.index("Base") < names.index("Process wastage") < names.index("Mill overhead")
+                      < names.index("Mill margin") and names[-1] == "Should-cost" and rep["lines"][-1][3] == fig and "Piece dyeing" not in names
+                      and "Extra charge" not in names and "Volume discount" not in names and any(x[2].startswith("84 picks x Rs ") and x[2].endswith("/pick") for x in rep["lines"])
+                      and rep["groups"][:3] == ["Yarn", "Yarn dyeing", "Sizing and weaving"] and "Margin" in rep["groups"]
+                      and rep["ph"] == ["Placeholder"] and "kg/m" in rep["yarn"] and "/ (1 - finishing shrinkage)" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
+                      f"{names} {rep['groups']} {rep['ph']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
+                check("Print / PDF: the constants as 8 tiles, value and name only (GP, 9 Dec 2026); the share strip above the cost lines, a segment and a legend entry a group",
+                      [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Process wastage", "Overhead", "Margin", "Finishing shrinkage"]
+                      and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "6.5%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
+                      and rep["stripFirst"] and rep["strip"] == len(rep["groups"]) == len(rep["legend"]) and rep["legend"][0].startswith("Yarn ") and rep["legend"][0].endswith("%"),
+                      f"{rep['tiles']} {rep['stripFirst']} {rep['strip']} {rep['groups']} {rep['legend']}")
+                check("Print / PDF: the rates in 5 columns (no basis or date, GP, 9 Dec 2026), warp and weft on one row when they share a rate",
+                      rep["rateCols"] == ["Rate", "Choice", "Value", "Unit", "Rate table"] and "Warp and weft yarn" in rep["rates"] and "Warp and weft yarn dyeing" in rep["rates"]
+                      and "Warp yarn" not in rep["rates"] and "Weft yarn" not in rep["rates"] and "Weaving" in rep["rates"], f"{rep['rateCols']} {rep['rates']}")
+                check("Print / PDF: Qlty-1 prints on two A4 pages at most", count <= 2 and all(abs(p.rect.width - 595.3) < 2 and abs(p.rect.height - 841.9) < 2 for p in _pdf(pdf)),
+                      f"{count} pages")
+                # both boxes ticked: "Paid for similar cloth" after the rates, the chart at the very end
+                page.evaluate("dispatchEvent(new Event('afterprint'))")
+                page.emulate_media(media="screen")
+                page.check(".popup .hero .pr-with-paid input")
+                page.check(".popup .hero .pr-with-chart input")
+                page.click(".popup .hero button:has-text('Print')")
+                page.wait_for_function("() => window.__printed === 2")
+                page.emulate_media(media="print")
+                order = page.evaluate("() => [...document.querySelector('.cost-out .print-report').children].map(e => e.classList.contains('pr-hero') ? 'hero' : (e.querySelector('h2') || {}).textContent || '')")
+                count2, _, text2 = pdf_text(page.pdf(prefer_css_page_size=True, print_background=True))
+                check("Print / PDF: with both boxes ticked, \"Paid for similar cloth\" prints after the rates and the chart at the very end",
+                      order == want + ["Paid for similar cloth", "Where the price comes from"] and "Paid for similar cloth" in text2 and "Where the price comes from" in text2,
+                      f"{order} {count2} pages")
+                check("No error in the console in Create cost's print", not page.errors, str(page.errors[:3]))
                 page.context.close()
 
                 page = tab()
@@ -3245,11 +3344,13 @@ def main():
                         page.wait_for_timeout(600)
                         apart = page.evaluate("() => { const s = [...document.querySelectorAll('.stile .ss')].find(e => e.textContent.includes('apart: ')); return s ? [s.textContent, !!s.querySelector('.figshort')] : null; }")
                     short = page.evaluate("() => { const e = rsShort(1234567); return [e.textContent, e.dataset ? e.dataset.full : '']; }")
+                    # the unsure rupees are written as the firm figure is (lakh: "Rs 1.03 lakh" from one lakh up), never the tap-for-full
+                    # figure (rsShort); the made-up data first reached one lakh with the costing method of 8 Dec 2026
                     big = (mill_u or {}).get("bought_above_range_unsure", 0) >= 100000
                     check("Package B, third review: on a phone an unsure row's gap % and rupees are grey and its stripe muted; a fabric's page fits the iPhone SE, its tabs 44 px; "
                           "the supplier page says the unsure rupees short as it does the firm figure (Rs 12.3 lakh, the full figure a tap away)",
                           len(soft["soft"]) == 2 and all(g != soft["price"] for g in soft["gap"]) and soft["bar"] and not fits and min(tabs_b) >= 44
-                          and short == ["Rs 12.3 lakh", "Rs 12,34,567"] and (not mill_u or (apart and apart[1] == big)) and not page.errors,
+                          and short == ["Rs 12.3 lakh", "Rs 12,34,567"] and (not mill_u or (apart and ("lakh" in apart[0].split("apart: ")[1].split(" on ")[0]) == big)) and not page.errors,
                           f"card {soft} overflow {fits} tabs {tabs_b} short {short} apart {apart} ({mill_u and mill_u['bought_above_range_unsure']}) {page.errors[:3]}")
                     page.context.close()
                 # c. a price chart's counts of piled points never sit on a line's label nor on one another (measured, not guessed)

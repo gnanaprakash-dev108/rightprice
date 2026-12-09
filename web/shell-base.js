@@ -18,7 +18,7 @@ const pc = v => v === null || v === undefined || v === "" ? "" : (v > 0 ? "+" : 
 // part P2 (gap study row 10): the should-cost's cost groups (rules/dashboard.py BUCKETS, in its order) as Right cost's optional
 // columns. GET /api/costs/groups is asked for once a column of them is ticked, and again when the list is read again
 const COST_GROUPS = [["Yarn", "Yarn Rs/m"], ["Yarn dyeing", "Yarn dyeing Rs/m"], ["Sizing and weaving", "Sizing and weaving Rs/m"], ["Dyeing and finishing", "Dyeing and finishing Rs/m"],
-  ["Losses", "Losses Rs/m"], ["Overhead", "Overhead Rs/m"], ["Margin", "Margin Rs/m"], ["Upcharges and quantity terms", "Upcharges Rs/m"]];
+  ["Process wastage", "Process wastage Rs/m"], ["Overhead", "Overhead Rs/m"], ["Margin", "Margin Rs/m"], ["Upcharges and quantity terms", "Upcharges Rs/m"]];
 const cgMemo = { rows: null, data: null, asking: false };
 function costGroup(r, i) {
   if (cgMemo.rows !== state.rows && !cgMemo.asking && COST_GROUPS.some((_, j) => state.colShown.has("cg" + j))) {

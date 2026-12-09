@@ -93,6 +93,9 @@ def up_to_date(m, terms_from=None):
     # per-mill sheet terms; an older version taken back carries the newest table forward (terms_from: () -> (table, where))
     terms = mill_sheet.apply(m, terms_from() if terms_from is not None and mill_sheet.TERMS_SHEET not in m else None)
     log += terms
+    # GP's two method settings (CLAUDE.md section 12): put in the table read, at their defaults, where missing, and never
+    # saved on their own (no new rate version, nothing written on a read); an admin's save of Settings keeps them
+    method_settings(m)
     return log, card, terms
 
 
@@ -121,6 +124,36 @@ def save(masters, reason="Rate master saved", who="", backup=None, backup_if_abs
         store._write_atomic(SHIPPED_MASTER, workbook(masters))
         return kept
     return store.get().write_rates(workbook(masters), reason=reason, who=who, backup=backup, backup_if_absent=backup_if_absent)
+
+
+PPI_SETTING, OVERHEAD_SETTING = "PPI is", "Overhead on"      # GP's two method settings (CLAUDE.md section 12)
+METHOD_SETTINGS = [
+    (PPI_SETTING, engine.PPI_IS[0], "Finished = EPI and PPI are counts of the finished fabric: finishing shrinkage divides the "
+                                    "warp kg only. Greige = the PPI is the loom's: the weft kg and weaving are divided by it too"),
+    (OVERHEAD_SETTING, engine.OVERHEAD_ON[0], "Base = mill overhead is a share of the base (yarn, dyeing, sizing, weaving, "
+                                              "finishing). Base + wastage = a share of the base and the process wastage"),
+]
+# the rate master table each rate of a costing comes from (rates_used 'table'), by its item
+ITEM_TABLE = {"Finishing shrinkage": "Settings", "Reed space": "Settings", "Warp yarn": "Yarn_Rates", "Weft yarn": "Yarn_Rates",
+              "Warp yarn dyeing": "Yarn_Dyeing", "Weft yarn dyeing": "Yarn_Dyeing", "Weft dyeing, flat charge": "Weft_Options",
+              "Weaving": "Weaving_Rates", "Sizing": "Sizing_Rates", "Piece dyeing": "Piece_Dyeing", "Printing": "Piece_Dyeing",
+              "Preparation for print": "Piece_Dyeing", "Print method": "Print_Methods", "Dobby shafts": "Dobby_Charges",
+              "Top beam": "Dobby_Charges", "Finishing": "Finishing_Rates", "Finish upcharge": "Finishing_Rates",
+              "Crimp, wastage, overhead, margin": "Class_Defaults", "Mill tier": "Mill_Tier", "Order size": "Order_Slab",
+              "Small-lot upcharge": "Quantity_Terms", "Volume discount": "Quantity_Terms", "Fibre wastage add": "Fibre_Factors",
+              "Fibre dyeing add": "Fibre_Factors"}
+
+
+def method_settings(m):
+    """GP's two method settings (PPI is, Overhead on) in the Settings table read, at their defaults, where they are missing.
+    Their defaults are the method itself, so adding them changes no figure; they are saved only with an admin's own save."""
+    st = m["Settings"]
+    have = set(st["Setting"].astype(str))
+    new = [{"Setting": n, "Value": v, "Note": note} for n, v, note in METHOD_SETTINGS if n not in have]
+    if not new:
+        return []
+    m["Settings"] = pd.concat([st, pd.DataFrame(new)[st.columns]], ignore_index=True)
+    return ["Settings: " + ", ".join(r["Setting"] for r in new) + " added at the default"]
 
 
 def setting(masters, name, default=None):
@@ -235,8 +268,11 @@ def resolve(sel, masters, on=None, dated=None):
             raise ValueError(f"'{field}' value '{v}' is not on the list")
         return v
 
-    def note(item, choice, value, unit, basis):
-        used.append({"Item": item, "Choice": choice, "Value": value, "Unit": unit, "Basis": basis})
+    def note(item, choice, value, unit, basis, table=None):
+        # table: the rate master table the rate came from (ITEM_TABLE by item when not given); a typed figure is none
+        table = "Typed in the costing" if str(basis).startswith("Typed override") else (table or ITEM_TABLE.get(item, ""))
+        used.append({"Item": item, "Choice": choice, "Value": value, "Unit": unit, "Basis": basis,
+                     "table": table, "placeholder": str(basis).startswith("Placeholder")})
 
     route = pick("Route", L["Route"])
     weave = pick("Weave", L["Weave"])
@@ -262,7 +298,15 @@ def resolve(sel, masters, on=None, dated=None):
     group = masters["Weaves"].set_index("Weave")["Weave group"][weave]
     inp = {"k": float(setting(masters, "Yarn weight constant K", engine.K_DEFAULT)),
            "shrinkage": float(setting(masters, "Finishing shrinkage", 0.04)),
-           "weft_method": str(setting(masters, "Weft method", "Corrected"))}
+           "weft_method": str(setting(masters, "Weft method", "Corrected")),
+           # GP's method (CLAUDE.md section 12): two settings, each refused when it is not one of its choices
+           "ppi_is": setting(masters, PPI_SETTING, engine.PPI_IS[0]),
+           "overhead_on": setting(masters, OVERHEAD_SETTING, engine.OVERHEAD_ON[0])}
+    inp["ppi_is"] = engine.PPI_IS[1] if engine.ppi_greige(inp["ppi_is"]) else engine.PPI_IS[0]
+    inp["overhead_on"] = engine.OVERHEAD_ON[1] if engine.overhead_with_wastage(inp["overhead_on"]) else engine.OVERHEAD_ON[0]
+    # where each constant of the costing came from: the table and its row (engine.compute's 'constants')
+    sources = {"k": "Settings: Yarn weight constant K", "shrinkage": "Settings: Finishing shrinkage (applied to warp only)",
+               "ppi_is": f"Settings: {PPI_SETTING}", "overhead_on": f"Settings: {OVERHEAD_SETTING}"}
     note("Finishing shrinkage", "Setting", inp["shrinkage"], "share", "Settings")
 
     for f in ("EPI", "PPI", "Finished width (in)"):
@@ -275,6 +319,7 @@ def resolve(sel, masters, on=None, dated=None):
         factor = float(setting(masters, "Reed space factor", 1.155))
         reed = inp["width_in"] * factor
         note("Reed space", f"width x {factor}", round(reed, 2), "inch", "Settings")
+        sources["reed_space_factor"] = "Settings: Reed space factor"
     inp["reed_in"] = reed
 
     # Yarn
@@ -333,7 +378,7 @@ def resolve(sel, masters, on=None, dated=None):
             inp["weft_dye"] = 0.0
             used.pop()
             labels["weft_dye"] = f"{weft_opt}: no Rs per kg weft dyeing"
-            note("Weft yarn dyeing", weft_opt, 0.0, "Rs/kg", wo["Basis"])
+            note("Weft yarn dyeing", weft_opt, 0.0, "Rs/kg", wo["Basis"], table="Weft_Options")
         inp["weft_dye_per_m"] = float(wo["Rs per metre"])
         if inp["weft_dye_per_m"]:
             labels["weft_dye_per_m"] = weft_opt
@@ -422,9 +467,15 @@ def resolve(sel, masters, on=None, dated=None):
     note("Crimp, wastage, overhead, margin", label,
          f"wastage {inp['process_wastage']:.1%}, overhead {inp['overhead']:.1%}, margin {inp['margin']:.1%}",
          "", row["Basis"])
+    cd_src = f"Class_Defaults: {row['Weave group']}, {row['Route']}"
+    sources.update({key: cd_src for key in ("warp_crimp", "warp_wastage", "weft_crimp", "weft_wastage", "process_wastage",
+                                            "overhead", "margin")})
 
     if blend is not None:       # the fibres' process factors (Fibre_Factors), weighted by the blend
         blends.add_process(masters, blend, fibres, inp, note, route == "Piece Dyed" or (printed and not card_print))
+        for key in ("warp_wastage", "weft_wastage"):
+            if abs(inp[key] - float(row[{"warp_wastage": "Warp wastage", "weft_wastage": "Weft wastage"}[key]])) > 1e-12:
+                sources[key] = f"{cd_src} + Fibre_Factors: {fibres['blend']} (wastage add)"
 
     # Mill tier and order size
     mt = masters["Mill_Tier"].set_index("Mill tier").loc[tier]
@@ -442,6 +493,12 @@ def resolve(sel, masters, on=None, dated=None):
     labels["small_lot_oh"] = slab if slab_used and slab_pts else "None"
 
     inp["margin"] += m_add / 100
+    if oh_add:
+        sources["overhead"] = f"{cd_src} + Mill_Tier: {tier} (+{oh_add:g} points)"
+    if m_add:
+        sources["margin"] = f"{cd_src} + Mill_Tier: {tier} (+{m_add:g} points)"
+    if inp["small_lot_oh"]:
+        sources["small_lot_oh"] = f"Order_Slab: {slab}"
     note("Mill tier", tier, f"overhead +{float(mt['Overhead add (points)']):g}, margin +{m_add:g}", "points", mt["Basis"])
     if slab_used:
         note("Order size", slab, f"overhead +{slab_pts:g} on conversion (not yarn)", "points", sl["Basis"])
@@ -467,6 +524,7 @@ def resolve(sel, masters, on=None, dated=None):
         if disc:
             note("Volume discount", qband, disc, "Rs/m", qt["Basis"])
     inp["labels"] = labels
+    inp["sources"] = sources
 
     inp["extra_per_m"] = _num(sel.get("Extra charge (Rs/m)")) or 0.0
     if fibres is not None:
@@ -586,8 +644,7 @@ def make_template(masters):
 def cost_many(df, masters):
     """Cost every row of an uploaded sheet. Bad rows get an Error, not a cost."""
     out = []
-    names = ["Yarn", "Yarn dyeing", "Sizing and weaving", "Dyeing and finishing", "Losses", "Overhead",
-             "Margin", engine.UPCHARGE_BUCKET]
+    names = engine.BUCKETS
     for _, row in df.iterrows():
         sel = row.to_dict()
         rec = {"Fabric code": sel.get("Fabric code"), "Description": sel.get("Description"),

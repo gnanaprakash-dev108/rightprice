@@ -401,7 +401,11 @@
         h("div", { class: "row-actions", style: "margin:0" },
           !can("do:upload") ? null : h("button", { class: "btn primary", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { const r = await (await postJSON("/api/list/add", Object.assign({}, payload(sel), state.listId ? { _id: state.listId } : {}))).json(); toast(state.listId ? "Row updated in the list" : "Added to Right cost"); state.listId = r.id; RP.shell.listChanged(); state.list = null; b.textContent = "Update in list"; } catch (err) { toast("Not added: " + err.message, false); } b.disabled = false; } }, state.listId ? "Update in list" : "Add to list"),
           h("button", { class: "btn", onclick: async () => { try { await download(await postJSON("/api/cost-sheet", payload(sel)), `Should cost ${sel["Fabric code"] || "fabric"}.xlsx`); } catch (err) { toast(err.message, false); } } }, "Download cost sheet"),
-          h("button", { class: "btn", onclick: printSheet }, "Print"))),
+          h("button", { class: "btn", onclick: printSheet }, "Print"),
+          // the bar chart repeats the cost lines' shares: printed only when asked, so the report keeps to two pages (GP, 8 Dec 2026)
+          // "Paid for similar cloth" likewise, printed only with "with paid for similar" ticked (GP, 9 Dec 2026)
+          h("label", { class: "pr-with pr-with-chart" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printChart; c.addEventListener("change", () => { printChart = c.checked; }); return c; })(), " with chart"),
+          h("label", { class: "pr-with pr-with-paid" }, (() => { const c = h("input", { type: "checkbox" }); c.checked = printPaid; c.addEventListener("change", () => { printPaid = c.checked; }); return c; })(), " with paid for similar"))),
       h("div", { class: "facts" }, h("span", {}, [sel.Content, sel.Route, sel.Weave, `${yarnText(sel, "Warp")} × ${yarnText(sel, "Weft")}`, `${sel.EPI} × ${sel.PPI}`, `${sel["Finished width (in)"]} in wide`].filter(Boolean).join(" · "))),
       h("div", { class: "facts num" }, h("span", {}, `${rs(res.per_kg, 0)} / kg`), h("span", {}, `about ${fmt(res.gsm, 0)} g/m²`), h("span", {}, `${fmt(res.finished_g_per_m, 0)} g per running metre`),
         res.gsm_check ? h("span", { class: "gsmspec" + (res.gsm_check.warn ? " warn" : "") }, `spec sheet ${fmt(res.gsm_check.spec, 0)} g/m² (worked out ${pctSigned(res.gsm_check.gap_pct, 1)})`) : null),
@@ -452,7 +456,9 @@
     const choices = h("details", { class: "card" }, h("summary", {}, "Choices behind this cost"), dataTable({ columns: ["Choice", "Value"], rows: chosen.map(([k, v]) => [k, String(v)]) }, { label: "Choices behind this cost" }));
     const fib = res.fibres && res.fibres.summary;     // a blend: which fibres are on confirmed rates (blends.py)
     const warn = res.placeholders.length ? h("div", { class: "notice", role: "status" }, h("b", {}, "Provisional. "), "Placeholder rates were used for: " + res.placeholders.join(", ") + ". These are starting guesses with no data behind them." + (fib ? ` Fibres: ${fib.text}.` : "")) : fib ? h("div", { class: "notice", role: "status" }, `Fibres: ${fib.text}.`) : null;
-    return [hero, odd, res.brief ? briefCard(res.brief, sel) : null, similarCard(sel, res), yarnSim(res, sel), moved, warn, chart, tableView, choices, ratesView].filter(Boolean);
+    const similar = similarCard(sel, res);
+    printed = { res, sel, hero, similar, chosen, title };          // what Print lays out (printReport)
+    return [hero, odd, res.brief ? briefCard(res.brief, sel) : null, similar, yarnSim(res, sel), moved, warn, chart, tableView, choices, ratesView].filter(Boolean);
   }
 
   /* "Paid for similar cloth" (read only): the Fab groups of this construction (the same content, route, weave, counts,
@@ -493,22 +499,186 @@
     return box;
   }
 
-  // the margin the cost prints with: set only while the cost is what is printed, so no other page's print changes
-  const pageMargin = () => { const st = h("style", {}, "@page { margin: 14mm; }"); document.head.append(st); return st; };
-  const costOpen = () => { const pop = document.querySelector(".scrim[data-popup]"); return !!pop && pop.dataset.tab === "cost" && !!document.querySelector(".cost-out"); };
-  // printed from the browser's own menu: open the tables too, so nothing prints as an empty heading
-  addEventListener("beforeprint", () => { if (document.body.classList.contains("printing") || !costOpen()) return; const closed = [...document.querySelectorAll(".cost-out details:not([open])")]; closed.forEach(d => { d.open = true; }); const st = pageMargin(); addEventListener("afterprint", () => { closed.forEach(d => { d.open = false; }); st.remove(); }, { once: true }); });
-  /* Print the cost on paper or to PDF: the result pane only, in light colours, with every table opened. Only the page
-     printed turns light (.paper, web/pages/common.css), not the shell around it. */
-  function printSheet() {
-    const page = $(".cost-out").closest(".pg");
-    const closed = [...document.querySelectorAll(".cost-out details:not([open])")];
-    closed.forEach(d => { d.open = true; });
+  /* Print / PDF: the should-cost report, laid out as GP's reference (docs/reference/create-cost-print.pdf; GP, 8 and 9 Dec
+     2026). Built from the cost as drawn, only while it prints (the screen keeps its own view), whether from the Print button
+     or the browser's own menu. On paper: A4 portrait, 12 mm margins, the footer on every page (@page margin boxes: the
+     fabric, its should-cost, when it was printed, page n of N). Each section moves whole to the next page when it does not
+     fit; only a table longer than a page splits, its header row repeated and no row cut. GP's sections, in GP's order: the
+     header (the figure and three stats), the inputs (two tables side by side), the constants (8 tiles, value and name), the
+     yarn weight per metre, the cost lines (the share strip on top), the rates used (one row when warp and weft share a
+     rate), then what was paid for similar cloth and the bar chart, each only with its tick box beside Print. A section the
+     answer does not carry (an older server) is left out; the rest still prints. */
+  let printed = null;                      // the cost drawn last: { res, sel, hero, similar, chosen, title } (costView)
+  // up to 5 decimals, trailing zeros dropped, written by FE-Kit's fmt (K 0.00059, a share 6.5%)
+  const num = v => typeof v === "number" ? fmt(v, 5).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : String(v ?? "");
+  const stepNum = v => typeof v !== "number" ? String(v ?? "") : Number.isInteger(v) ? fmt(v, 0) : Math.abs(v) >= 1 ? fmt(v, 3) : fmt(v, 4);
+  const cssString = t => '"' + String(t).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ") + '"';
+  const td = (text, cls, attrs) => h("td", Object.assign({ class: cls || null }, attrs || {}), text);
+  // a table of fixed column widths (its <colgroup>), its header row repeated on every page it runs onto
+  const prTable = (cls, cols, ...bodies) => h("table", { class: "pr-table " + cls },
+    h("colgroup", {}, cols.map(([, w]) => h("col", { style: `width:${w}%` }))),
+    h("thead", {}, h("tr", {}, cols.map(([t, , c]) => h("th", { class: c || null }, t)))), bodies);
+  const prSection = (cls, title, ...kids) => h("section", { class: "pr-sec " + cls }, h("h2", { class: "pr-h" }, title), kids);
+  // the 8 constants printed as tiles, by name (GP, 9 Dec 2026): the old weft method's weft crimp stands in for the weft wastage
+  const TILES = ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", ["Weft wastage", "Weft crimp (old weft method)"], "Process wastage", "Overhead", "Margin", "Finishing shrinkage"];
+  // the strip's blues, darkest first: group i of n, from the report's blue to a pale one
+  const BLUE = [11, 102, 204], PALE = [212, 228, 246];
+  const blue = (i, n) => { const t = n > 1 ? i / (n - 1) : 0; return `rgb(${BLUE.map((c, k) => Math.round(c + (PALE[k] - c) * t)).join(",")})`; };
+
+  let printChart = false, printPaid = false;      // "with chart" and "with paid for similar" beside Print
+  function printReport() {
+    const { res, sel, similar, chosen, title } = printed, tot = res.total_per_m;
+    const share = v => pct(tot ? v / tot : 0);
+    const shown = l => Math.abs(l.amount) >= 0.005;           // a line at Rs 0 is not printed (GP); any line above it is
+
+    // 1. the header: what is costed and on which rates, the figure, and three stats beside it
+    const stat = (fig, lbl) => h("div", { class: "pr-stat" }, h("b", {}, fig), h("span", {}, lbl));
+    const ro = res.rates_of;
+    const head = h("header", { class: "pr-hero" },
+      h("div", { class: "pr-title" }, title ? title + " · " : "", "ex-mill should-cost"),
+      ro ? h("div", { class: "pr-rates-of" }, ro.text + (ro.notes && ro.notes.length ? ". " + ro.notes.join("; ") : "")) : null,
+      h("div", { class: "pr-hero-row" },
+        h("div", { class: "pr-big" }, rs(tot), h("small", {}, " / m")),
+        h("div", { class: "pr-stats" }, stat(rs(res.per_kg, 0), "/ kg"), stat(`about ${fmt(res.gsm, 0)}`, "g/m²"), stat(`${fmt(res.finished_g_per_m, 0)} g`, "per running metre"))),
+      // a quote typed, or a spec-sheet weight, says so under the figure as on screen
+      res.quote !== null && res.quote !== undefined ? h("div", { class: "pr-hero-note" }, `Quote ${rs(res.quote)}/m is ${rs(Math.abs(res.gap))} (${pct(Math.abs(res.gap_pct))}) ${res.gap >= 0 ? "above" : "below"} should-cost`) : null,
+      res.gsm_check ? h("div", { class: "pr-hero-note" + (res.gsm_check.warn ? " warn" : "") }, `Spec sheet ${fmt(res.gsm_check.spec, 0)} g/m² (worked out ${pctSigned(res.gsm_check.gap_pct, 1)})` + (res.gsm_check.warn ? ". " + res.gsm_check.words : "")) : null);
+
+    // 2. the inputs: the choices behind this cost, in two tables side by side (down the left one, then the right)
+    const half = Math.ceil(chosen.length / 2);
+    const inTable = list => prTable("pr-inputs-t", [["Choice", 52], ["Value", 48]], h("tbody", {}, list.map(([k, v]) => h("tr", {}, td(k, "k"), td(String(v), "v")))));
+    const inputs = prSection("pr-inputs", "Inputs", h("div", { class: "pr-two" }, inTable(chosen.slice(0, half)), inTable(chosen.slice(half))));
+
+    // 3. the constants it uses: 8 tiles, the value and its name (no source, GP's decision of 9 Dec 2026)
+    const byName = Object.fromEntries((res.constants || []).map(c => [c.name, c]));
+    const tiles = TILES.map(n => [].concat(n).map(x => byName[x]).find(Boolean)).filter(Boolean);
+    const constValue = c => c.unit === "share" && typeof c.value === "number" ? `${num(+(c.value * 100).toFixed(3))}%` : `${num(c.value)}${blank(c.unit) ? "" : " " + c.unit}`;
+    const constants = tiles.length ? prSection("pr-constants", "Constants it uses",
+      h("div", { class: "pr-tiles" }, tiles.map(c => h("div", { class: "pr-tile" }, h("b", {}, constValue(c)), h("span", {}, c.name))))) : null;
+
+    // 4. the yarn weight per metre, step by step: the warp a to f, the weft a to d, then the two together
+    const ys = res.yarn_steps || null;
+    const side = (name, steps) => steps && steps.length ? h("tbody", { class: "pr-keep" },
+      h("tr", { class: "pr-sub" }, h("td", { colspan: "3" }, name)),
+      steps.map(s => h("tr", {}, td(`${s.step}. ${s.label || ""}`), td(s.calc || "", "nw c"), td(stepNum(s.result), "n b")))) : null;
+    const kgTotal = (Number(res.warp_kg) || 0) + (Number(res.weft_kg) || 0);
+    const yarn = ys ? prSection("pr-yarn", "Yarn weight per metre",
+      prTable("pr-yarn-t", [["Step", 56], ["Calculation", 28], ["Result", 16, "n"]], side("Warp", ys.warp), side("Weft", ys.weft),
+        h("tbody", { class: "pr-yarn-total" }, h("tr", {}, td("Total yarn"), td(`warp ${fmt(res.warp_kg, 4)} + weft ${fmt(res.weft_kg, 4)}`, "nw"), td(`${fmt(kgTotal, 4)} kg/m`, "n")))),
+      h("p", { class: "pr-note" }, "PPI x reed space (in) = metres of weft per metre, because 39.37 in/m x 0.0254 m/in = 1.")) : null;
+
+    // 5. the cost lines: the share strip on top (one segment a group, darkest first), then one row a line, its group named on
+    //    its first line; the base after the direct costs, then wastage, overhead, margin, the extra charge, and the
+    //    should-cost. The running total adds the printed lines; a group never splits across pages.
+    const bodies = [], hasBase = typeof res.base === "number";
+    let run = 0, n = 0, baseDone = !hasBase;
+    // the extra charge is not in the base (the engine adds it after the margin, not marked up): it prints on its own
+    // row after the margin, so the base row closes on the direct costs only
+    const isExtra = l => l.name === "Extra charge";
+    const extras = res.buckets.flatMap(b => b.lines.filter(l => isExtra(l) && shown(l)));
+    const order = res.buckets.map(b => ({ ...b, lines: b.lines.filter(l => !isExtra(l)) }));
+    const at = order.findIndex(b => b.name === "Margin");
+    if (extras.length) order.splice(at < 0 ? order.length : at + 1, 0, { name: "Extra charge (not marked up)", lines: extras });
+    const groups = order.map(b => ({ name: b.name, lines: b.lines.filter(shown) })).filter(g => g.lines.length)
+      .map(g => Object.assign(g, { sum: g.lines.reduce((a, l) => a + l.amount, 0) }));
+    for (const g of groups) {
+      const rows = g.lines.map((l, i) => {
+        run += l.amount; n += 1;
+        // the group's name on its first line, its sum and share under it when it has more than one line
+        const grp = i ? null : td([h("b", {}, g.name), g.lines.length > 1 ? h("div", { class: "pr-grp-sum" }, `${fmt(g.sum)} · ${share(g.sum)}`) : null], "g", { rowspan: String(g.lines.length) });
+        return h("tr", {}, grp, td(String(n), "i"), td(l.name), td(l.calc || RP.kit.plainBasis(l.basis || ""), "c"), td(fmt(l.amount), "n b"), td(fmt(run), "n c"), td(share(l.amount), "n c"));
+      });
+      bodies.push(h("tbody", { class: "pr-keep" }, rows));
+      if (!baseDone && run >= res.base - 0.006) {          // the direct costs are in: the base, as the engine has it
+        baseDone = true;
+        // the base row shaded, a little white space above and below it (two empty rows)
+        const gap = () => h("tr", { class: "pr-gap", "aria-hidden": "true" }, h("td", { colspan: "7" }));
+        bodies.push(h("tbody", { class: "pr-base" }, gap(), h("tr", {}, td("Base", null, { colspan: "3" }), td(`direct costs, lines 1 to ${n}`), td(fmt(res.base), "n"),
+          td(Math.abs(run - res.base) < 0.006 ? fmt(run) : "", "n"), td(share(res.base), "n")), gap()));
+      }
+    }
+    // the should-cost said as its parts, each named with its value
+    const parts = [["base", res.base], ["process wastage", res.process_wastage], ["overhead", res.overhead], ["order-size overhead", res.order_size_overhead],
+      ["margin", res.margin], ["extra charge", extras.reduce((a, l) => a + l.amount, 0)]].filter(([k, v]) => typeof v === "number" && (Math.abs(v) >= 0.005 || ["base", "margin"].includes(k)));
+    const rest = tot - parts.reduce((a, [, v]) => a + v, 0);
+    if (parts.length && Math.abs(rest) >= 0.005) parts.push(["upcharges and terms", rest]);
+    bodies.push(h("tbody", { class: "pr-total" }, h("tr", {}, td("Should-cost", null, { colspan: "3" }), td(parts.length >= 2 ? parts.map(([k, v]) => `${k} ${fmt(v)}`).join(" + ") : "every line above", "c"),
+      td(fmt(tot), "n pr-fig"), td(fmt(run), "n"), td("100.0%", "n"))));
+    // the strip draws the groups that add to the price (a discount has no width), its legend one dot a group
+    const pos = groups.filter(g => g.sum > 0.005), posSum = pos.reduce((a, g) => a + g.sum, 0) || 1;
+    const strip = h("div", { class: "pr-strip-wrap" },
+      h("div", { class: "pr-strip", role: "img", "aria-label": "Share of the price by cost group" }, pos.map((g, i) => h("span", { style: `width:${g.sum / posSum * 100}%;background-color:${blue(i, pos.length)}` }))),
+      h("div", { class: "pr-legend" }, pos.map((g, i) => h("span", {}, h("i", { style: `background-color:${blue(i, pos.length)}` }), g.name, " ", h("b", {}, share(g.sum))))));
+    const lines = prSection("pr-lines", "Cost lines (Rs per metre)", strip,
+      prTable("pr-lines-t", [["Group", 20.5], ["#", 3.5], ["Line", 18], ["Calculation", 27], ["Rs/m", 10, "n"], ["Running total", 12, "n"], ["Share", 9, "n"]], bodies));
+
+    // 6. the rates used and where each came from (no basis or date, GP's decision of 9 Dec 2026); a warp rate and its weft
+    //    rate print as one row when they have the same choice, value, unit and table; a placeholder rate marked in red
+    const isPh = u => u.placeholder !== undefined ? !!u.placeholder : /^Placeholder/i.test(String(u.Basis || ""));
+    const used = (res.rates_used || []).map(u => ({ ...u, ph: isPh(u) }));
+    const rateRows = [];
+    for (const u of used) {
+      const it = String(u.Item ?? "");
+      if (/^Weft /.test(it) && used.some(w => w.merged === u)) continue;
+      const weft = /^Warp /.test(it) ? used.find(w => w.Item === "Weft " + it.slice(5)) : null;
+      const same = weft && ["Choice", "Value", "Unit", "table", "ph"].every(k => String(weft[k] ?? "") === String(u[k] ?? ""));
+      if (same) u.merged = weft;
+      rateRows.push(same ? { ...u, Item: "Warp and weft " + it.slice(5) } : u);
+    }
+    const rates = prSection("pr-rates", "Rates used and where each came from",
+      prTable("pr-rates-t", [["Rate", 26], ["Choice", 23], ["Value", 23], ["Unit", 13], ["Rate table", 15]],
+        h("tbody", {}, rateRows.map(u => h("tr", { class: u.ph ? "pr-is-ph" : null }, h("td", {}, u.Item, u.ph ? h("span", { class: "pr-ph" }, "Placeholder") : null), td(String(u.Choice ?? "")),
+          td(num(u.Value), "v"), td(String(u.Unit ?? ""), "nw c"), td(u.table || "", "nw c"))))));
+
+    // 7. what was paid for similar cloth, as the screen shows it, only with "with paid for similar" ticked (left out while
+    //    it is still being read, or not there)
+    let paid = null;
+    if (printPaid && similar && !similar.hidden && similar.isConnected) {
+      paid = similar.cloneNode(true); paid.classList.add("pr-sec", "pr-similar");
+      const t = paid.querySelector("table");
+      if (t) { t.classList.add("pr-table"); t.prepend(h("colgroup", {}, [22, 12, 14, 18, 18, 16].map(w => h("col", { style: `width:${w}%` })))); }
+    }
+
+    // 8. where the price comes from: one bar a cost group, in the order the price is built, only with "with chart" ticked
+    let chart = null;
+    if (printChart) {
+      const bars = res.buckets.map((b, i) => ({ b, i, amount: b.lines.filter(shown).reduce((a, l) => a + l.amount, 0) })).filter(g => Math.abs(g.amount) >= 0.005);
+      const top = Math.max(tot, ...bars.map(g => Math.abs(g.amount)), 0.01);
+      const bar = (name, amount, style) => [h("span", { class: "pr-bar-name" }, name), h("span", { class: "pr-track" }, h("span", { class: "pr-bar", style: `width:${Math.max(0.5, Math.abs(amount) / top * 100)}%;${style}` })),
+        h("span", { class: "n" }, share(amount)), h("span", { class: "n" }, `${rs(amount)} / m`)];
+      chart = prSection("pr-chart", "Where the price comes from", h("div", { class: "pr-bars" },
+        bars.map(g => bar(g.b.name, g.amount, `background-color:var(${GROUP_COLOR[g.i % 8]})`)), bar("Should-cost", tot, "background-color:var(--total)")));
+    }
+
+    return h("div", { class: "print-report" }, head, inputs, constants, yarn, lines, rates, paid, chart);
+  }
+
+  // the page the cost prints on, with its footer: set only while the cost prints, so no other page's print changes
+  // the footer's type, grey and small, under a thin rule (as the reference)
+  const FOOT = "font: 8pt Manrope, 'Segoe UI', system-ui, sans-serif; color: #6b7075; vertical-align: top; padding-top: 2.5mm; border-top: 0.5pt solid #d5d8dc;";
+  function pageStyle() {
+    const res = printed.res, now = new Date(), code = printed.sel["Fabric code"];
+    const foot = [blank(code) ? "Fabric" : code, `Should-cost ${rs(res.total_per_m)}/m`, `printed ${day(now)} ${now.toTimeString().slice(0, 5)}`].join(" · ");
+    return h("style", { "data-print": "cost" }, `@page { size: A4 portrait; margin: 12mm;
+      @bottom-left { content: ${cssString(foot)}; ${FOOT} }
+      @bottom-right { content: "Page " counter(page) " of " counter(pages); text-align: right; ${FOOT} } }`);
+  }
+  const costOpen = () => { const pop = document.querySelector(".scrim[data-popup]"); return !!pop && pop.dataset.tab === "cost" && !!printed && printed.hero.isConnected; };
+  // lay the report out in place of the cost on screen; returns what puts the screen back
+  function startPrint() {
+    const out = $(".cost-out"), page = out.closest(".pg"), report = printReport(), st = pageStyle();
+    out.append(report); document.head.append(st);
     page.classList.add("paper"); document.body.classList.add("printing");
-    const margin = pageMargin();
-    const stamp = h("p", { class: "print-stamp" }, `RightPrice ex-mill should-cost · printed ${day(new Date())} · on the rates in the rate master that day`);
-    $(".cost-out").prepend(stamp);
-    const done = () => { page.classList.remove("paper"); document.body.classList.remove("printing"); closed.forEach(d => { d.open = false; }); stamp.remove(); margin.remove(); removeEventListener("afterprint", done); };
+    return () => { page.classList.remove("paper"); document.body.classList.remove("printing"); report.remove(); st.remove(); };
+  }
+  // printed from the browser's own menu: the same report
+  addEventListener("beforeprint", () => { if (document.body.classList.contains("printing") || !costOpen()) return; const done = startPrint(); addEventListener("afterprint", done, { once: true }); });
+  /* Print the cost on paper or to PDF. Only the page printed turns light (.paper, web/pages/common.css), not the shell
+     around it. */
+  function printSheet() {
+    if (!costOpen()) return;
+    const back = startPrint();
+    const done = () => { back(); removeEventListener("afterprint", done); };
     addEventListener("afterprint", done);
     setTimeout(() => print(), 60);
   }

@@ -4,6 +4,24 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## GP's costing method (8 Dec 2026, branch builder-a-method-v2 for claude/method-v2; not merged)
+
+GP: EPI and PPI are finished-fabric counts; finishing shrinkage was applied to the whole base (a "Losses" line) and process
+wastage and overhead were taken on base / (1 - s): wrong. CLAUDE.md section 12. `engine.compute` now: warp kg (finished) =
+EPI x width x K / Ne x (1 + crimp) x (1 + wastage), then / (1 - s) (each end runs the greige length); weft kg = PPI x reed x K
+/ Ne x (1 + weft wastage), not divided (the Old weft method keeps its crimp); sizing and warp dyeing on the warp kg; weaving
+PPI x Rs/pick; finishing and piece dyeing on warp + weft kg; process wastage and overhead % of base; margin % of (base +
+wastage + overhead + order size overhead). GSM and Rs/kg on the same rule. GP's Qlty-1 = Rs 177.43 (was 181.40). No "Losses"
+group: its place is a "Process wastage" group (one line); `subtotal` = base. Two settings, rows of the Settings table added
+once at their defaults (`masters.method_settings`, in `up_to_date`): "PPI is" Finished / Greige (Greige: weft kg and weaving
+divided by (1 - s) too, which gives 181.40 again) and "Overhead on" Base / Base + wastage; any other value is refused, so a
+typo cannot be saved. One rule for a line's mark-up, `engine.markup`, read by `rules/costing.py` (yarn carry, the brief's
+"would need", the placeholder share) and `rules/yarn_claim.py` (full factor). The line carry is now 1 + process wastage (it
+was 1 / (1 - s) x (1 + wastage)): the shrinkage is inside the warp line already. `/api/cost` answers each line's `calc`,
+`yarn_steps`, `constants` (each with the table and row it came from), `warp_kg_finished`, the base, wastage, overhead and
+margin amounts, and `rates_used[].table` / `.placeholder`. Checked: check_engine.py (GP's Qlty-1 step by step, both settings),
+the golden set updated with a reason line, calculator_v2_checks' iFactory figures moved to RightPrice's own on the method.
+
 ## Part P2, the gap study's rows 7 to 16 (4 Dec 2026, branch claude/sleepy-dirac-dknzrp-p2; not merged)
 
 `rules/costing.py` `cost` answers `gsm_check` (the spec sheet's GSM, "GSM on the spec sheet", beside the worked-out one; a warning past 5% either way; NaN, infinity, zero and below refused). Nothing in the costing changed. Checked: check_server part p2.

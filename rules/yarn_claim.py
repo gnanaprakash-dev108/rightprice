@@ -3,21 +3,26 @@ order of 3 Dec 2026: "adopt everything iFactory has"; the blueprint's costEngine
 indexLinked, conversionByConstruction, millBreakupGap). Pure arithmetic on the engine's own costing (engine.compute, through
 masters.cost and the brain): no second costing path.
 
-The line carry. A moved cost line reaches the price through finishing shrinkage and process wastage only, when overhead and
-margin stay the same in rupees (GP's rule: only the yarn moves; weaving, processing and margin stay fixed in rupees):
-carry = 1 / (1 - shrinkage) x (1 + process wastage). RightPrice's own shrinkage and wastage are the construction's (the rate
-master's, as the costing used them), read off the costing: carry = (subtotal + process wastage) / base. iFactory's sample is
-4% and 2%: 1.0625.
+The line carry. A moved cost line reaches the price through process wastage only, when overhead and margin stay the same
+in rupees (GP's rule: only the yarn moves; weaving, processing and margin stay fixed in rupees): carry = (base + process
+wastage) / base = 1 + process wastage. Finishing shrinkage is not in the carry since GP's method of 8 Dec 2026 (CLAUDE.md
+section 12): it is inside the warp kg, so a warp line (and the base built from it) already holds it, and the weft is not
+divided by it at all (unless the setting says the PPI is the greige one, when the weft kg holds it too). Before, the
+shrinkage was a "Losses" line on the whole base and the carry was 1 / (1 - shrinkage) x (1 + process wastage) (iFactory's
+sample, 4% and 2%: 1.0625); now iFactory's 2% is 1.02. The wastage is the construction's (the rate master's, as the
+costing used it), read off the costing.
 """
 
 
 def carry(res):
-    """The line carry of one costing (engine.compute's result): (subtotal + process wastage) / base."""
+    """The line carry of one costing (engine.compute's result): (base + process wastage) / base."""
     base = float(res.get("base") or 0.0)
     if base <= 0:
         return 1.0
-    pw = sum(l["amount"] for b in res["buckets"] if b["name"] == "Losses" for l in b["lines"] if l["name"] == "Process wastage")
-    return (float(res["subtotal"]) + pw) / base
+    pw = res.get("process_wastage")
+    if pw is None:          # a kept costing without the amount: its Process wastage line
+        pw = sum(l["amount"] for b in res["buckets"] for l in b["lines"] if l["name"] == "Process wastage")
+    return (base + float(pw)) / base
 
 
 def bucket(res, name):
@@ -34,8 +39,8 @@ def justified(now, moved, keep=True):
 
 
 def full_factor(res):
-    """How a rupee on the YARN lines reaches the price on a full re-cost: (1 + process wastage + overhead) x (1 + margin) /
-    (1 - shrinkage), costing.yarn_carry(keep=False): the order-size points and the small-lot upcharge are on conversion only,
+    """How a rupee on the YARN lines reaches the price on a full re-cost: engine.markup (1 + process wastage + overhead, or
+    (1 + wastage) x (1 + overhead) with overhead on base + wastage) x (1 + margin), costing.yarn_carry(keep=False): the order-size points and the small-lot upcharge are on conversion only,
     never on yarn (GP, 3 Dec 2026). A conversion move is costed again by the engine instead (whatif.moved_costing)."""
     from rules import costing
     return costing.yarn_carry(res["inputs"], keep=False)

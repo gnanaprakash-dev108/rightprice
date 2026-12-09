@@ -104,8 +104,9 @@ def inputs():
     from rules import fab_groups, purchases
     st = store.get()
     from rules import freight
+    import engine
     return json.dumps([st.version(dp.KIND), common.rates_key(), data_dated.version(), purchases.lists_fingerprint(),
-                       fab_groups.default_period(), freight.version()], default=str)
+                       fab_groups.default_period(), freight.version(), engine.ARITHMETIC], default=str)
 
 
 # ------------------------------------------------------------------ the purchases of the period, by code
