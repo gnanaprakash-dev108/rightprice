@@ -60,6 +60,11 @@ def _log_rows(c, headers=None, **params):
     return c.get("/api/uploads", params=dict({"limit": 500}, **params), headers=headers).json()
 
 
+def calculator_mod():
+    from rules import calculator
+    return calculator
+
+
 def run(c, check, server):
     """The checks act as the fixed key outside /mcp (check_server.py) and TestClient carries that into the screens' requests:
     here the screens are a person's, as on the site, so the caller is cleared for the part and set only where Claude is meant."""
@@ -214,11 +219,48 @@ def _run(c, check, server):
     cap = quote_job.OPEN_CAP
     try:
         quote_job.OPEN_CAP = 0                          # as if this person already had their 20 waiting
-        capped = start(c, _book(quote_rows(n=2, prefix="MUCP")), name="MU capped.xlsx")
+        capped = start(c, _book(quote_rows(n=2, prefix="MUCP")), name="MU capped.xlsx", headers={"X-MS-CLIENT-PRINCIPAL-NAME": "cap.person@example.com"})
+        nobody = start(c, _book(quote_rows(n=2, prefix="MUCN")), name="MU no one signed in.xlsx")
     finally:
         quote_job.OPEN_CAP = cap
-    check(f"{k} a person with {cap} batches waiting for Import cannot check another until they import or discard some (409, said)",
-          capped.status_code == 409 and "waiting for Import" in capped.json().get("detail", "") and cap == 20, f"{capped.status_code} {capped.text[:200]}")
+    bn0 = wait(c, nobody.json().get("batch")) if nobody.status_code == 200 else {}
+    check(f"{k} a person with {cap} batches waiting for Import cannot check another until they import or discard some (409, said); "
+          "with no one signed in (permissions off) there is no cap, which would be everyone's",
+          capped.status_code == 409 and "waiting for Import" in capped.json().get("detail", "") and cap == 20
+          and nobody.status_code == 200 and bn0.get("status") == "ready", f"{capped.status_code} {capped.text[:160]} {nobody.status_code}")
+
+    # ---------------------------------------------------------------- a late runner, a Discard during Import, one timer
+    try:
+        quote_job._finish(i4)                            # a second runner, late, on the batch already imported
+        late = "wrote"
+    except quote_job._Lost:
+        late = "stopped"
+    with store.get().tx() as cx:
+        after4 = du.one(cx, i4)["status"]
+    i0 = uploads.id_of(bn0["batch"])
+    real_accept = calculator_mod().accept
+
+    def discarded_meanwhile(*a, **kw):
+        with store.get().tx(write=du.WRITE) as cx:
+            du.set(cx, i0, status="discarded")
+        return real_accept(*a, **kw)
+    calculator_mod().accept = discarded_meanwhile
+    try:
+        c.post(f"/api/uploads/{bn0['batch']}/import")
+    finally:
+        calculator_mod().accept = real_accept
+    with store.get().tx() as cx:
+        after0 = du.one(cx, i0)["status"]
+    quote_job.resume_at_start()
+    t1 = quote_job._timer_handle["t"]
+    quote_job.resume_at_start()
+    t2 = quote_job._timer_handle["t"]
+    quote_job.stop()
+    t2.join(1)
+    check(f"{k} a late second runner cannot turn a finished batch back to Ready; Import never writes over a batch discarded meanwhile; "
+          "the timer is one (started again, the earlier one cancelled) and stops at shutdown",
+          late == "stopped" and after4 == "completed" and after0 == "discarded" and t1 is not t2 and t1.finished.is_set()
+          and t2.finished.is_set() and quote_job._timer_handle["t"] is None, str([late, after4, after0, t1 is not t2, t1.finished.is_set(), t2.finished.is_set()]))
 
     # ---------------------------------------------------------------- read on drop: never another sheet's template
     from rules import calculator as _calc

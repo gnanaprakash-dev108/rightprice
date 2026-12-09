@@ -64,11 +64,15 @@ async def lifespan(_app):
         threading.Thread(target=calculator_routes.at_start, daemon=True).start()      # part F2: the fabric list's rows given their uploads
         from rules import quote_job as _quote_job      # IA v3 part H: quote batches left half-costed by a restart go on; held ones expire
         threading.Thread(target=_quote_job.resume_at_start, daemon=True).start()
-    if _mcp_app is not None:
-        async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
+    try:
+        if _mcp_app is not None:
+            async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
+                yield
+        else:
             yield
-    else:
-        yield
+    finally:
+        if "rules.quote_job" in sys.modules:           # IA v3 part H: the quote job's timer cancelled
+            sys.modules["rules.quote_job"].stop()
 
 
 app = FastAPI(title="RightPrice", lifespan=lifespan, docs_url=None, redoc_url=None)

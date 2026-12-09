@@ -42,8 +42,9 @@ def add(c, row):
     return c.one(f"INSERT INTO upload_log ({names}) VALUES ({marks}) RETURNING id", list(cols.values()))[0]
 
 
-def set(c, log_id, **fields):
-    """Change some of a batch's fields (FIELDS; summary and payload as dicts), and file=None lets its file go."""
+def set(c, log_id, when=None, **fields):
+    """Change some of a batch's fields (FIELDS; summary and payload as dicts), and file=None lets its file go. when: {field:
+    value} the batch must still have (else nothing changes). Answers how many batches changed (0 or 1)."""
     sets, vals = [], []
     for k, v in fields.items():
         if k == "file" and v is None:
@@ -53,8 +54,15 @@ def set(c, log_id, **fields):
             raise ValueError(f"upload_log has no field {k}")
         sets.append(f"{k} = %s")
         vals.append(json.dumps(v, default=str) if k in ("summary", "payload") and not isinstance(v, str) else v)
-    if sets:
-        c.run(f"UPDATE upload_log SET {', '.join(sets)} WHERE id = %s", vals + [log_id])
+    where, wvals = ["id = %s"], [log_id]
+    for k, v in (when or {}).items():
+        if k not in FIELDS:
+            raise ValueError(f"upload_log has no field {k}")
+        where.append(f"{k} = %s")
+        wvals.append(v)
+    if not sets:
+        return 0
+    return c.run(f"UPDATE upload_log SET {', '.join(sets)} WHERE {' AND '.join(where)}", vals + wvals).rowcount
 
 
 def claim(c, log_id, at, runner):

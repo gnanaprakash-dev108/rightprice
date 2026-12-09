@@ -95,7 +95,7 @@ def start(filename, data, form=None, who=""):
     payload["_who"] = owner or by               # whose column template read_book may use (the uploader's own)
     expire()
     with store.get().tx(write=du.WRITE) as c:
-        if du.open_count(c, owner, by) >= OPEN_CAP:
+        if (owner or by) and du.open_count(c, owner, by) >= OPEN_CAP:     # with no one signed in (permissions off) no cap: it would be everyone's
             raise common.Refused(409, TOO_MANY)
         i = du.add(c, {"object": uploads.QUOTES, "filename": filename[:300], "status": "queued", "uploaded_by": by, "owner_email": owner,
                        "uploaded_at": uploads.now(), "file": data, "sha256": hashlib.sha256(data).hexdigest(), "payload": payload,
@@ -147,6 +147,16 @@ def _worker():
         run(waiting[0])
 
 
+class _Lost(Exception):
+    """This runner no longer has the batch (another took it up, or it was discarded): it stops writing to it."""
+
+
+def _mine_now(c, i, **fields):
+    """The batch's fields changed only while this runner is costing it; _Lost when it is not."""
+    if du.set(c, i, when={"status": "working", "runner": RUNNER}, **fields) != 1:
+        raise _Lost(i)
+
+
 def _set(i, write=du.WRITE, **fields):
     with store.get().tx(write=write) as c:
         du.set(c, i, **fields)
@@ -179,6 +189,9 @@ def run(i):
     try:
         with st.tx(write=du.WRITE) as c:
             claimed = du.claim(c, i, uploads.now(), RUNNER)
+    except store.StoreUnavailable:
+        _running.discard(i)                     # the database away: the worker waits and tries again
+        return
     except Exception:
         _running.discard(i)
         raise
@@ -202,8 +215,9 @@ def run(i):
                     du.requeue(c, i, "The database was busy with other work: it goes on from the next line")
         except store.StoreUnavailable:
             pass
-    except store.StoreUnavailable:
-        pass                                    # the database away: the batch stays working, and resume() takes it up again
+    except (store.StoreUnavailable, _Lost):
+        pass                                    # the database away: the batch stays working, and resume() takes it up again;
+        #                                         or another runner has it now (this one was thought stopped): leave it to that one
     except Exception as e:
         text = e.detail if isinstance(e, common.Refused) else f"The file could not be costed ({type(e).__name__}: {e})"
         if not isinstance(e, common.Refused):
@@ -221,7 +235,8 @@ def _fail(i, why):
     """Validation Failed: the file itself could not be taken (answer 45); nothing was kept, the file let go."""
     at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
-        du.set(c, i, status="failed", error=str(why)[:2000], step="", completed_at=at, alive_at=at, file=None)
+        du.set(c, i, when={"status": "working", "runner": RUNNER}, status="failed", error=str(why)[:2000], step="", completed_at=at,
+               alive_at=at, file=None)
 
 
 def _key(text):
@@ -296,8 +311,8 @@ def _cost(i):
         summ = {"reading": reading, "kind": kind, "sheet": sheet, "terms_words": calculator.terms_words(t),
                 "rate_card": (card or {}).get("words") or None}
         with st.tx(write=du.WRITE) as c:
+            _mine_now(c, i, lines_total=len(rows), lines_done=0, summary=summ, payload=p, alive_at=uploads.now())
             du.add_lines(c, i, [{"n": k, "line": x["n"], "fabric": _code_of(x), "status": "waiting"} for k, x in enumerate(rows, start=1)])
-            du.set(c, i, lines_total=len(rows), lines_done=0, summary=summ, payload=p, alive_at=uploads.now())
         with st.tx() as c:
             have = du.lines(c, i)
     if len(have) != len(rows):
@@ -317,8 +332,8 @@ def _cost(i):
         status, why, should = _line_result(row, m)
         done += 1
         with st.tx(write=du.WRITE) as c:
+            _mine_now(c, i, lines_done=done, step=f"Costing line {k:,} of {len(rows):,}")
             du.set_line(c, i, k, status=status, why=why[:2000], should=should, seen_key=key, fabric=row["code"])
-            du.set(c, i, lines_done=done, step=f"Costing line {k:,} of {len(rows):,}")
         time.sleep(GIVE_WAY)
     _finish(i)
 
@@ -335,9 +350,9 @@ def _finish(i):
                       lines_done=sum(n.values()), completed_at=at, alive_at=at, step="", summary=summ)
         if importable:
             held = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=HOLD_DAYS)).isoformat(timespec="seconds")
-            du.set(c, i, status="ready", held_until=held, **fields)
+            _mine_now(c, i, status="ready", held_until=held, **fields)
         else:
-            du.set(c, i, status="completed", file=None, **fields)
+            _mine_now(c, i, status="completed", file=None, **fields)
 
 
 # ------------------------------------------------------------------ Import, Discard, Expired (answer 43)
@@ -369,6 +384,8 @@ def import_batch(batch, headers=None, who=""):
         data = du.file(c, i)
     if took != 1:
         raise common.Refused(409, f"{uploads.batch_id(i)} is being imported already.")
+    beat = _Beat(i)                             # Import's sign of life while it runs: never taken as one a restart stopped
+    beat.start()
     try:
         if data is None:
             raise common.Refused(409, f"{uploads.batch_id(i)}'s file is no longer held: drop it on Bulk upload again.")
@@ -378,14 +395,18 @@ def import_batch(batch, headers=None, who=""):
         with uploads.quiet():           # kept as the one who imports it; read with, and its columns kept under, the uploader's template
             out = calculator.accept(r["filename"], data, p, by or who, template_by=(r["payload"] or {}).get("_who") or "")
     except BaseException:
-        _set(i, step="")
+        beat.stop.set()
+        with store.get().tx(write=du.WRITE) as c:
+            du.set(c, i, when={"status": "ready", "step": "Importing"}, step="")
         raise
+    beat.stop.set()
     at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
         cur = du.one(c, i)
         summ = dict(cur["summary"] or {}, imported_added=out.get("added", 0), imported_already=out.get("already", 0),
                     imported_left_out=len(out.get("left_out") or []), upload_id=out.get("upload_id"))
-        du.set(c, i, status="completed", step="", imported_at=at, imported_by=by or who, summary=summ, file=None)
+        du.set(c, i, when={"status": "ready", "step": "Importing"}, status="completed", step="", imported_at=at, imported_by=by or who,
+               summary=summ, file=None)
     return dict(_shown(i), imported=out.get("added", 0), words=f"Imported: {out.get('added', 0):,} added", result=out)
 
 
@@ -491,12 +512,32 @@ def tend(force=False):
     _quietly(resume)()
 
 
+_timer_handle = {"t": None, "stopped": False}
+
+
 def _timer():
     tend(force=True)
-    t = threading.Timer(STALE + 10, _quietly(_timer))      # re-arms itself: a job stranded at any time is taken up within minutes
-    t.daemon = True
-    t.start()
+    with _tend_lock:
+        if _timer_handle["stopped"]:
+            return
+        old = _timer_handle["t"]
+        if old is not None and old is not threading.current_thread():
+            old.cancel()
+        t = threading.Timer(STALE + 10, _quietly(_timer))  # re-arms itself (one at a time): a stranded job is taken up within minutes
+        t.daemon = True
+        _timer_handle["t"] = t
+        t.start()
 
 
 def resume_at_start():
+    _timer_handle["stopped"] = False
     _quietly(_timer)()
+
+
+def stop():
+    """At shutdown: the timer cancelled."""
+    with _tend_lock:
+        _timer_handle["stopped"] = True
+        t, _timer_handle["t"] = _timer_handle["t"], None
+    if t is not None:
+        t.cancel()
