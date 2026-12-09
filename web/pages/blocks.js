@@ -28,6 +28,8 @@ window.RP_BLOCKS = (() => {
   // Right cost's tabs on the list's own address (IA v3): Compare, the Negotiation desk and What-if, each its own block
   // (Items is the list's own; Group items is not built)
   const CALC_TABS = { compare: "FE-Compare", desk: "FE-NegoDesk", whatif: "FE-RightCost-WhatIf" };
+  // Calculation settings' chips drawn by another block (IA v3 part E5): Create cost checks
+  const SETTINGS_CHIPS = { checks: "FE-Rates-CostChecks" };
   // the New cost popup's tabs (New cost, Bulk upload), and the Negotiation pack's popup
   const POPUP = { cost: "FE-CreateCost", bulk: "FE-BulkUpload", pack: "FE-Pack" };
   // the big panels drawn over a page, and the block that draws each
@@ -43,6 +45,8 @@ window.RP_BLOCKS = (() => {
     const id = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
     if (id === "rightcost" && typeof state !== "undefined" && state && state.tab === "suppliers") return SUPPLIERS_TAB;
     if (id === "rightcost" && typeof state !== "undefined" && state && CALC_TABS[state.tab]) return CALC_TABS[state.tab];
+    const chip = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[1];
+    if (id === "settings" && SETTINGS_CHIPS[chip]) return SETTINGS_CHIPS[chip];
     if (PAGES[id]) return PAGES[id];
     // an old address that now opens in a new place (IA v3: #blendyarns, #rates) is that place's block
     const mv = typeof CONFIG !== "undefined" && CONFIG.moved ? CONFIG.moved.find(m => m[0] === id) : null, to = mv && mv[1]("");

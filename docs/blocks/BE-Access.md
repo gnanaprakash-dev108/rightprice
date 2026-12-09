@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+A new permission, page:rates, "Rates and settings: mill rate card, freight charges, calculation settings (to look at)" (E7); page:prices becomes "Market prices: yarn, cotton and exchange rates (to look at)"; the labels and notes of page:costsheets, page:forecast and page:dashboard name the new places. Defaults: Admin, Rates editor and Buyer have page:rates; the Viewer has neither page:rates nor page:costsheets (GP's answer 34). A role with no saved choice of its own for page:rates follows its saved page:prices choice, the Viewer left out, worked out in code with nothing written (GP's answer 37, FOLLOWS); when an admin later changes page:prices, page:rates is written down first as it stands, so ticking one never moves the other, and such a row goes again once it says only what the role would have without it. Routes: `GET /api/table/{sheet}` opens with either (a ROUTES tuple), `GET /api/app-settings`, `GET /api/freight-rates`, `GET /api/freight-rates/template` and `GET /api/rates/versions` with page:rates; PAGE_USES has page:rates. Checked: check_server access (the roles' matrix with the new addresses, the Viewer's defaults, GP's answer 37 and either page unticked), check_browser rates and 3.
+
 ## Claude sign-in: no caller is no permission; switched off withdraws (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `assistant_caller()` no longer falls back to the fixed key when nobody is named: it gives NO_CALLER (no permission), and

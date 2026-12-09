@@ -78,7 +78,7 @@ each block's Check tags line.
   [FE-Market-Cotton](#fe-market-cotton), [FE-Market-FX](#fe-market-fx), [FE-Rates-Freight](#fe-rates-freight),
   [FE-Market-Yarn](#fe-market-yarn), [FE-Market-BringIn](#fe-market-bringin), [FE-Rates-RateCard](#fe-rates-ratecard),
   [FE-Rates-RateCard](#fe-rates-ratecard), [FE-Rates-CostSheets](#fe-rates-costsheets), [FE-Rates-Settings](#fe-rates-settings),
-  [FE-Rates-CostChecks](#fe-rates-costchecks), [FE-Market-YarnForecast](#fe-market-yarnforecast), [FE-Market-CostAhead](#fe-market-costahead),
+  [FE-Rates-CostChecks](#fe-rates-costchecks), [FE-Rates-Shared](#fe-rates-shared), [FE-Market-YarnForecast](#fe-market-yarnforecast), [FE-Market-CostAhead](#fe-market-costahead),
   [FE-Purchases-Shared](#fe-purchases-shared), [FE-Purchases-PricePopup](#fe-purchases-pricepopup),
   [FE-Purchases-FabGroup](#fe-purchases-fabgroup), [FE-Purchases-FabGroups](#fe-purchases-fabgroups),
   [FE-Purchases-Files](#fe-purchases-files), [FE-Purchases-Lines](#fe-purchases-lines),
@@ -140,7 +140,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads, rates; a change here runs every check
 
 ### FE-Kit
 
@@ -166,7 +166,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, notify, uploads, rates; a change here runs every check
 
 ### FE-Home
 
@@ -559,7 +559,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Rates-Freight
 
-**Purpose:** Rates and settings > Freight charges (`#freight`, part F1): each lane's rate in force, added per row or from the template.
+**Purpose:** Rates and settings > Freight charges (`#freight`, part F1; IA v3 part E4: today's Freight rates page renamed, the Mill picker at the top right): each lane's rate in force, added per row or from the template.
 
 **Files:**
 - `web/pages/freight.js`
@@ -568,11 +568,11 @@ rows ticked, with the questions to ask.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+**Depends on:** FE-Kit, FE-Shell, FE-Rates-Shared (`RPRates.bar`, `RPRates.picker`), BE-Rates.
 
-**Checks:** check_browser 1 ("Freight rates opens").
+**Checks:** check_browser 1 ("Freight rates opens"), rates ("IA v3").
 
-**Check tags:** check_server: rightcost, package_d, p2, access; check_browser: package_d
+**Check tags:** check_server: rightcost, package_d, p2, access; check_browser: package_d, rates
 
 ### FE-Market-BringIn
 
@@ -593,21 +593,20 @@ rows ticked, with the questions to ask.
 
 ### FE-Rates-RateCard
 
-**Purpose:** Rates and settings > Mill rate card (`#ratecard`): the optional upcharges of the mill rate card in the rate master.
+**Purpose:** Rates and settings > Mill rate card > Rate card (`#ratecard`, `#ratecard/<chip>`; IA v3 parts E1, E2): the 14 rate tables of the rate master in chips in costing order, several to a chip, one Edit a chip; who last saved the rates and Go back; the Mill picker at the top right. `#rates/<table>`, `#ratecard/<table>`, `#settings/Mill_Tier` and `#settings/Order_Slab` open the chip that holds the table.
 
 **Files:**
 - `web/pages/ratecard.js`
-- `web/pages/rates.js`
 
-**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (RP.kit.tabbed).
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions`, `POST /api/rates/restore` (through FE-Rates-Shared and RP.kit.savedLine).
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+**Depends on:** FE-Kit, FE-Shell, FE-Rates-Shared (`RPRates.chips`, `RPRates.bar`, `RPRates.picker`), BE-Rates.
 
-**Checks:** check_browser 1 ("Mill rate card opens").
+**Checks:** check_browser 1 ("Mill rate card opens"), rates ("IA v3 E2"), p2.
 
-**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-prices, package_d, package_e, p2
+**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-prices, package_d, package_e, p2, rates
 
 ### FE-Rates-CostSheets
 
@@ -620,32 +619,33 @@ rows ticked, with the questions to ask.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+**Depends on:** FE-Kit, FE-Shell, FE-Rates-Shared (`RPRates.bar`, `RPRates.info`), BE-Rates.
 
-**Checks:** check_browser 1 ("Mill cost sheets opens"), 2 ("Mill cost sheets:"), p2; check_server suite ("Cost sheet:").
+**Checks:** check_browser 1 ("Mill cost sheets opens"), 2 ("Mill cost sheets:"), p2, rates; check_server suite ("Cost sheet:").
 
-**Check tags:** check_server: rightcost, costsheets, p2, access; check_browser: 1, 2-prices, package_d
+**Check tags:** check_server: rightcost, costsheets, p2, access; check_browser: 1, 2-prices, package_d, rates
 
 ### FE-Rates-Settings
 
-**Purpose:** Rates and settings > Calculation settings (`#settings`): shrinkage, reed space, mill tiers, order size slabs, benchmarks, and Right cost's "Tool unsure" thresholds.
+**Purpose:** Rates and settings > Calculation settings (`#settings`, `#settings/<chip>`; IA v3 part E5): chips General (shrinkage, reed space and the costing's settings) · Supplier cost ratios · Weave list · Content groups · Create cost checks (FE-Rates-CostChecks, drawn in its chip) · Tool unsure (Right cost's thresholds). No Mill picker (GP's answer 35). `#rates/Weaves`, `#rates/Content_Groups` and `#cost-checks` open their chips here.
 
 **Files:**
 - `web/pages/settings.js`
+- `web/pages/settings.css`
 
-**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (RP.kit.tabbed), `GET /api/app-settings`, `POST /api/app-settings`.
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (through FE-Rates-Shared and RP.kit.savedLine), `GET /api/app-settings`, `POST /api/app-settings`.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Rates, BE-Settings.
+**Depends on:** FE-Kit, FE-Shell, FE-Rates-Shared (`RPRates.chips`, `RPRates.bar`, `RPRates.info`), FE-Rates-CostChecks (drawn in its chip), BE-Rates, BE-Settings.
 
-**Checks:** check_browser 1 ("Calculation settings opens").
+**Checks:** check_browser 1 ("Calculation settings opens"), rates ("IA v3 E5"), p2.
 
-**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-packageb, package_d, p2
+**Check tags:** check_server: rates, rightcost, p2, access; check_browser: 1, 2-packageb, package_d, p2, rates
 
 ### FE-Rates-CostChecks
 
-**Purpose:** Rates and settings > Calculation settings > Create cost checks (`#cost-checks`, package D): weave merge suggestions and Create cost's limits.
+**Purpose:** Rates and settings > Calculation settings > Create cost checks (the chip `#settings/checks`; `#cost-checks` opens it; package D): weave merge suggestions and Create cost's limits.
 
 **Files:**
 - `web/pages/costchecks.js`
@@ -654,11 +654,29 @@ rows ticked, with the questions to ask.
 
 **Tables:** none.
 
-**Depends on:** FE-Kit, FE-Shell, BE-Settings.
+**Depends on:** FE-Kit, FE-Shell, FE-Rates-Shared (`RPRates.bar`, `RPRates.info`), BE-Settings.
 
-**Checks:** check_browser package_d (Create cost checks); check_server package_d_checks.
+**Checks:** check_browser package_d (Create cost checks), rates; check_server package_d_checks.
 
-**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d
+**Check tags:** check_server: rightcost, package_d, access; check_browser: package_d, rates
+
+### FE-Rates-Shared
+
+**Purpose:** What the pages of Rates and settings share (IA v3 part E): the page's one line with its ⓘ (CLAUDE.md rule 5), the Mill picker (part E6: "Standard rates" until the mill cards of part F plug into `RPRates.cards`), and the chips of rate tables with one Edit a chip (Rate card, Calculation settings). Not a page.
+
+**Files:**
+- `web/pages/rates-shared.js`
+- `web/pages/rates-shared.css`
+
+**Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`; `GET /api/rates/versions` and `POST /api/rates/restore` through RP.kit.savedLine.
+
+**Tables:** none.
+
+**Depends on:** FE-Kit, FE-Shell, BE-Rates.
+
+**Checks:** check_browser rates ("IA v3"); check_server access (what the pages of page:rates call).
+
+**Check tags:** check_server: access; check_browser: 1, 2-prices, package_d, package_e, p2, rates
 
 ### FE-Market-YarnForecast
 
@@ -1132,7 +1150,7 @@ drafts, the bulk costing template.
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, millcards, assistant, layer; check_browser: 2-prices, p2
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, millcards, assistant, layer; check_browser: 2-prices, p2, rates
 
 ### BE-RightCost
 
@@ -1375,7 +1393,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3, rates
 
 ### BE-Settings
 
@@ -1824,6 +1842,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/negotiate_browser.py` (check_browser.py's section "f25", part F2.5)
 - `checks/p2_checks.py` (check_server.py's part "p2" and its assistant part's P2 tools, part P2)
 - `checks/p2_browser.py` (check_browser.py's section "p2", part P2)
+- `checks/rates_browser.py` (check_browser.py's section "rates", IA v3 part E: Rates and settings)
 - `checks/p1_checks.py` (check_server.py's part "p1", part P1)
 - `checks/p1_browser.py` (check_browser.py's section "p1", part P1)
 - `checks/f3_checks.py` (check_server.py's part "f3": the big lists' paging, sort, filters and downloads as shown, part F3)

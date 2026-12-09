@@ -106,7 +106,7 @@
     } catch (e) { /* no alerts on this server yet */ }
     nodes.push(yarnWhatIf(ins, list));
     // the basis of every comparison of a price paid (GP, 1 Dec 2026): prices paid include freight and exclude GST
-    if (ins.freight) nodes.push(h("p", { class: (ins.freight.set ? "sub" : "notice warn") + " basis", role: "note" }, ins.freight.words + " ", !ins.freight.set && can("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null));
+    if (ins.freight) nodes.push(h("p", { class: (ins.freight.set ? "sub" : "notice warn") + " basis", role: "note" }, ins.freight.words + " ", !ins.freight.set && can("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null));
 
     // first: how far should-cost can be trusted (the cold review of 2 Dec 2026)
     const ac = ins.accuracy;

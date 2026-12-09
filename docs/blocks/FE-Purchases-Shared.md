@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+The freight note's "Freight charges" link shows with page:rates, and is named after the page's new name (IA v3 E4, E7).
+
 ## The block split (7 Dec 2026, branch split-pur; GP approved: one front-end block a page)
 
 FE-Purchases (web/purchases.js and web/purchases.css) became one block a page: FE-Purchases-Shared (web/pages/purchases-shared.js and .css: what the pages share, on `window.RP_PUR`), FE-Purchases-PricePopup, FE-Purchases-FabGroup, FE-Purchases-FabGroups, FE-Purchases-Files, FE-Purchases-Lines and FE-Purchases-SamplesBulk (web/pages/purchases-*.js). The helpers at the top of web/pages/rightcost-suppliers.js (paisa, isFirm, rsShort, lakh) and the two the supplier pages and a Fab group's page share (freightNote, returnedSection) moved here too, still global. This note keeps FE-Purchases' history (below) for every one of those blocks. Moved as is: nothing a person sees or does changed (the same HTML, CSS, behaviour, addresses and server calls). Checked: node --check of every moved file, ruff, tools/blocks_check.py; check_browser sections 1, 2-groups, 2-files, plines, fablib, suppliers, fabgroups; check_server's stage 2, library and access checks read the new files.

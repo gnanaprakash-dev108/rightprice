@@ -1,8 +1,9 @@
 /* Rates and settings > Mill rate card > Mill cost sheets: a mill's own figures for a fabric, set beside the rate master, and drafted into rate
-   changes. Nothing changes a rate until GP ticks drafts and presses Apply, which keeps a dated copy of the rate master. */
+   changes. Nothing changes a rate until GP ticks drafts and presses Apply, which keeps a dated copy of the rate master.
+   IA v3 (part E3): the Mill cost sheets tab of Mill rate card, as before; its explanations behind the ⓘ (CLAUDE.md rule 5). */
 (function () {
   "use strict";
-  const { h, fmt, rs, pct, pctSigned, plural, api, getJSON, postJSON, pageHead, can } = RP.kit;
+  const { h, fmt, rs, pct, pctSigned, plural, api, getJSON, postJSON, can } = RP.kit;
 
   // a button that asks once more before it acts: the shell's one confirm box (part P2, web/shell-base.js)
   function sureButton(label, ask, run) {
@@ -13,7 +14,7 @@
     return b;
   }
 
-  RP.page("costsheets", { title: "Mill cost sheets", section: "Prices" }, async () => {
+  RP.page("costsheets", { title: "Mill cost sheets", section: "Rates and settings" }, async () => {
     const box = h("div"), status = h("div", { "aria-live": "polite" });
     const picked = new Set(), apply = can("do:apply_drafts"), change = can("do:upload");      // what this role may do (stage 3)
     const fig = (v, unit) => v === null || v === undefined ? "—" : unit === "%" ? pct(v, 1) : unit === "Rs/pick" ? "Rs " + Number(v).toFixed(3) : "Rs " + fmt(v, unit === "Rs/m" ? 2 : 0);
@@ -52,7 +53,7 @@
           !change ? null : sureButton("Remove this row", "This mill cost sheet row goes for good, with the drafts worked out from it. Rates already applied stay as they are.", async () => { await postJSON("/api/costsheet/remove", { ids: [r.id] }); status.replaceChildren(h("div", { class: "notice info" }, "Row removed.")); load(); }),
           r.upload && change ? sureButton(`Remove every row of ${r.upload}`, `Every row brought in from ${r.upload} goes for good, with the drafts worked out from them. Rates already applied stay as they are.`, async () => { const x = await (await postJSON("/api/costsheet/remove", { upload: r.upload })).json(); status.replaceChildren(h("div", { class: "notice info" }, `${plural(x.removed, "row")} removed.`)); load(); }) : null)));
       box.replaceChildren(
-        h("div", { class: "card" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Draft rate changes"), h("div", { class: "sub", style: "margin:2px 0 0" }, "Each is the middle of the mills' figures for that rate, where they differ from the rate master. Nothing changes until you tick drafts and press Apply; the rate master before the change is kept with the date.")), apply ? applyBtn : null),
+        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", { class: "rs-th" }, "Draft rate changes", RPRates.info("Draft rate changes", "Each is the middle of the mills' figures for that rate, where they differ from the rate master. Nothing changes until you tick drafts and press Apply; the rate master before the change is kept with the date.")), apply ? applyBtn : null),
           drafts.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Rate"), h("th", { class: "n" }, "Now"), h("th", { class: "n" }, "Draft"), h("th", { class: "n" }, "Change"), h("th", {}, "Basis now"), h("th", { class: "n" }, "Behind it"), h("th", {}, "The mills' figures"))), h("tbody", {}, drafts)))
             : h("p", { class: "empty" }, "Every figure on the sheets matches the rate master.")),
         h("h2", { style: "margin:18px 0 8px" }, `${plural(d.rows.length, "row")} from the mills`), ...rows);
@@ -65,9 +66,10 @@
       catch (e) { status.replaceChildren(h("div", { class: "notice err", role: "alert" }, e.message)); }
     });
     await load();
-    return [...pageHead("Mill cost sheets", "A mill's own figures for a fabric (yarn, sizing, weaving, dyeing, finishing, wastage, overhead, margin), set beside the rate master. Where the tool uses a placeholder, this is how a real figure comes in."),
+    return [RPRates.bar("A mill's own figures for a fabric, set beside the rate master.", ["Its yarn, sizing, weaving, dyeing, finishing, wastage, overhead and margin. Where the tool uses a placeholder, this is how a real figure comes in.",
+      "One row per fabric in the template's columns. Percentages as numbers (7 for 7%)."]),
       h("div", { class: "card upload" }, h("div", { class: "upload-row" }, change ? h("div", {}, h("label", { for: "cs-file", class: "lbl-strong" }, "Mill's cost sheet (Excel)"), file) : null,
-        h("p", { class: "sub", style: "margin:0;flex:1;min-width:240px" }, "One row per fabric in the template's columns. Percentages as numbers (7 for 7%)."),
+        h("span", { style: "flex:1" }),
         h("a", { class: "btn small", href: "/api/costsheet/template" }, "Cost sheet template")), status), box];
   });
 })();

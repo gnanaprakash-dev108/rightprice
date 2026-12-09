@@ -10,6 +10,10 @@ RP.table on the server's rows offered Export even when the page gave no download
 failed. Now Export shows only with a download (or `cfg.exportShown`); the Uploads page (FE-Uploads) has none. No other page
 changes: every other server list has its download. Checked: check_browser uploads.
 
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+Rates and settings (IA v3 part E, track 3): `RP.kit.tabbed` is gone (its pages draw their chips through FE-Rates-Shared); `savedLine` and `allowanceHints` are given out; `editTable(t, sheet, done, { parts: true })` gives a table's inputs without a Save of its own, for a chip's one Save. Nothing else changed.
+
 ## IA v3, track 1: the new look's colours and Poppins (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md part C; not merged)
 
 Every colour is a variable here (`--rp-*` in web/pages/common.css), light and dark: page Cloud Dancer #f2f0eb, accent Aqua

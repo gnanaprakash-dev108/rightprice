@@ -24,6 +24,10 @@ may not open opens nothing (no other screen in its place); New cost opens the fi
 read 4.5:1. The offline copy keeps every Poppins weight. Checked: the side panel check (mouse) and the roles walk (Home
 and Right cost in the panel, closed popup screens), sections package_d, package_e and 3.
 
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+Track 3 (IA v3 E7): web/access.js PAGE_NEEDS opens rates, ratecard, freight and settings with page:rates; web/rightcost.html loads FE-Rates-Shared (`web/pages/rates-shared.js`, `.css`) in place of the old Rate tables page. web/pages/blocks.js labels Calculation settings' Create cost checks chip (`#settings/checks`) FE-Rates-CostChecks, the block that draws it.
+
 ## IA v3, track 1: the new side panel, menus and addresses (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md parts B and C; not merged)
 
 The side panel is ink navy, 56 px folded, and opens to 224 px over the page while the pointer or the keyboard is on it
