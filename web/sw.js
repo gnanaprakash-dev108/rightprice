@@ -192,12 +192,26 @@ async function pushServerKey() {
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), ch => ch.charCodeAt(0));
 
-async function pushResubscribe(oldEndpoint) {
-  const key = await pushServerKey();
-  if (!key) return;
-  const sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
-  await fetch("/api/notifications/yarn/on", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+/* A new subscription made and the server told; true once the server has it. The new one is made first where the
+   browser allows it; a browser holds one subscription per worker, so one with an older key (old) is ended first
+   (subscribe with another key refuses while it lives). The server's answer is checked: refused, the device shows Off in
+   the sheet, whose Turn on sends the new subscription again; the old address is removed by the push service's 404/410. */
+async function pushResubscribe(oldEndpoint, old, key) {
+  key = key || await pushServerKey();
+  if (!key) return false;
+  const opts = { userVisibleOnly: true, applicationServerKey: unb64u(key) };
+  let sub;
+  try { sub = await self.registration.pushManager.subscribe(opts); }
+  catch (e) {
+    if (!old) throw e;
+    await old.unsubscribe(); old = null;
+    sub = await self.registration.pushManager.subscribe(opts);
+  }
+  const res = await fetch("/api/notifications/yarn/on", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ subscription: sub.toJSON(), public_key: key, replaces: oldEndpoint || null }) });
+  if (!res.ok) return false;
+  if (old && old.endpoint !== sub.endpoint) { try { await old.unsubscribe(); } catch (e) { /* ended already */ } }
+  return true;
 }
 
 // the browser replaced this device's subscription (it expired, or the push service changed it)
@@ -228,9 +242,7 @@ self.addEventListener("message", event => {
       if (!sub || !sub.options || !sub.options.applicationServerKey) return;
       const key = await pushServerKey();
       if (!key || b64u(sub.options.applicationServerKey) === key) return;
-      const old = sub.endpoint;
-      await sub.unsubscribe();
-      await pushResubscribe(old);
+      await pushResubscribe(sub.endpoint, sub, key);
     } catch (e) { /* the sheet's Turn on still works */ }
   })());
 });

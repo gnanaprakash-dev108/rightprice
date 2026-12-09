@@ -42,13 +42,17 @@
     if (!r.ok) { const e = new Error((d && d.detail) || `The server answered ${r.status}.`); e.status = r.status; throw e; }
     return d || {};
   }
+  // only the latest load is drawn: an older answer that comes back after a newer one is dropped
+  let loads = 0;
   async function load() {
-    S.sub = await currentSub();
-    try {
-      S.d = await call("/yarn" + (S.sub ? "?endpoint=" + encodeURIComponent(S.sub.endpoint) : ""));
-      if (S.pending) S.d.picks = S.pending;
-      S.err = "";
-    } catch (e) { S.err = e.message; }
+    const mine = ++loads;
+    const sub = await currentSub();
+    let d = null, err = "";
+    try { d = await call("/yarn" + (sub ? "?endpoint=" + encodeURIComponent(sub.endpoint) : "")); }
+    catch (e) { err = e.message; }
+    if (mine !== loads) return;
+    S.sub = sub; S.err = err;
+    if (d) { S.d = d; if (S.pending) S.d.picks = S.pending; }
     draw();
   }
   const onHere = () => !!(S.d && S.d.on_this_device && S.sub && permission() === "granted");
@@ -58,18 +62,20 @@
   // made again and the server told which it replaces
   async function turnOn() {
     if (S.busy) return;
-    S.busy = true; say(""); draw();
+    S.busy = true; S.refocus = true; say(""); draw();
     try {
       let p = permission();
       if (p !== "granted") p = await Notification.requestPermission();
       if (p !== "granted") { say("Notifications are blocked for RightPrice in this browser: allow them in the browser's settings for this site, then Turn on again.", true); return; }
       const reg = await worker();
       if (!reg) { say("This browser has not started the app's background worker yet: reload the page, then Turn on again.", true); return; }
+      // replaces: the address the server may know this device by (the first one ended here), kept over the retry
+      let replaces = null;
       for (let tries = 0; tries < 2; tries++) {
         const key = (await call("/key")).public_key;
-        let sub = await reg.pushManager.getSubscription(), replaces = null;
+        let sub = await reg.pushManager.getSubscription();
         if (sub && (!sub.options || !sub.options.applicationServerKey || b64u(sub.options.applicationServerKey) !== key)) {
-          replaces = sub.endpoint; await sub.unsubscribe(); sub = null;
+          replaces = replaces || sub.endpoint; await sub.unsubscribe(); sub = null;
         }
         if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
         try {
@@ -86,7 +92,7 @@
   // Turn off: this device (its subscription ended here, and the server told), or another of this person's (by its id)
   async function turnOff(dev) {
     if (S.busy) return;
-    S.busy = true; say(""); draw();
+    S.busy = true; S.refocus = true; say(""); draw();
     try {
       if (!dev || dev.this_device) {
         const sub = S.sub || await currentSub();
@@ -104,7 +110,7 @@
   // Send a test: the push service's answer at once; then "This device showed it." once the service worker says so
   async function sendTest() {
     if (S.testBusy || Date.now() < S.until || !S.sub) return;
-    S.testBusy = true; S.test = { words: "Sending…", result: null }; draw();
+    S.testBusy = true; S.refocus = true; S.test = { words: "Sending…", result: null }; draw();
     const every = ((S.d && S.d.test_every_seconds) || 10) * 1000;
     try {
       const t = await call("/yarn/test", { endpoint: S.sub.endpoint });
@@ -140,16 +146,22 @@
   // which figures: saved for this person a moment after each change; the preview follows
   // (S.pending: the picks not yet saved, kept over a fresh answer from the server). A figure with nothing behind it now
   // (the server's "missing": a currency with no rate) cannot be saved, so it is left out of what is sent.
-  let saveT = 0;
+  // One save in flight at a time: a change made meanwhile is saved after it, so the last change is the one kept.
+  let saveT = 0, saving = false;
   function setPicks(picks) {
     S.d.picks = picks; S.pending = picks; S.saved = ""; draw();
     clearTimeout(saveT);
-    saveT = setTimeout(async () => {
-      const sent = S.pending, known = new Set(((S.d && S.d.choices) || []).map(c => c.pick));
-      try { await call("/yarn/picks", { picks: sent.filter(p => known.has(p)) }); if (S.pending === sent) { S.pending = null; S.saved = "Saved."; } }
-      catch (e) { if (S.pending === sent) S.pending = null; S.saved = e.message; }
-      await load();
-    }, 400);
+    saveT = setTimeout(savePicks, 400);
+  }
+  async function savePicks() {
+    if (saving || !S.pending) return;
+    saving = true;
+    const sent = S.pending, known = new Set(((S.d && S.d.choices) || []).map(c => c.pick));
+    try { await call("/yarn/picks", { picks: sent.filter(p => known.has(p)) }); if (S.pending === sent) { S.pending = null; S.saved = "Saved."; } }
+    catch (e) { if (S.pending === sent) S.pending = null; S.saved = e.message; }
+    saving = false;
+    if (S.pending) { savePicks(); return; }          // changed while this one was saving: that change next
+    await load();
   }
 
   // ------------------------------------------------------------------ the sheet
@@ -251,7 +263,12 @@
       d ? [preview(), picker(), devices()] : null);
     const now = S.body.querySelector(".nt-list"); if (now) now.scrollTop = listTop;
     if (scroller) scroller.scrollTop = top;
-    if (focusSel) { const f = S.body.querySelector(focusSel); if (f && !f.disabled) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
+    if (S.refocus && !S.busy && !S.testBusy) {
+      // after Turn on, Turn off or Send a test: the focus on the button that now leads (Send a test, else Turn off or Turn on)
+      S.refocus = false;
+      const f = [...S.body.querySelectorAll("[data-nt='test'], [data-nt='off'], [data-nt='on']")].find(b => !b.disabled);
+      if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+    } else if (focusSel) { const f = S.body.querySelector(focusSel); if (f && !f.disabled) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
   }
 
   // ------------------------------------------------------------------ open and close
@@ -268,7 +285,10 @@
   function open(anchor) {
     const phoneNow = typeof phone === "function" && phone();
     if (S.el && S.el.isConnected && !phoneNow) { close(); return null; }          // the bell again: closed
-    document.querySelectorAll(".nt-sheet").forEach(e => e.remove());
+    // one sheet at a time: an open one closed the shell's way; a phone's keeps its history step, which the new sheet takes
+    // (shutSheet(false): no Back that could land after the new sheet opens and close it)
+    document.querySelectorAll(".nt-sheet").forEach(e => { if (e.classList.contains("bsheet") && typeof shutSheet === "function") shutSheet(false); else e.remove(); });
+    removeEventListener("pointerdown", outside, true); removeEventListener("keydown", esc, true);
     S.anchor = anchor || null; S.msg = ""; S.test = null; S.saved = ""; S.filter = "";
     S.body = h("div", { class: "nt-body" });
     if (phoneNow && typeof bottomSheet === "function") {
