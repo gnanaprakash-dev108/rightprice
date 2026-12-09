@@ -489,7 +489,7 @@ Each tool does what one address of the screens does, through the same rule, with
   name, switch someone on, change what a role may do. The last admin in the list stays an admin.
 - **Not through the assistant (GP, 28 Nov 2026):** switching off an admin or taking Admin away (a person does that on
   Users and roles, so the admins cannot be locked out); and bringing in prices from a price service, because that
-  needs the service's key and a key is never pasted in a chat: do it on the screen (Prices > Bring in prices > A price
+  needs the service's key and a key is never pasted in a chat: do it on the screen (Market prices > Yarn prices > Bring in prices > A price
   service), which uses the key for that one call and does not keep it. The screen keeps the same guards (public
   addresses only, never a sign-in, cookie or host header).
 - **Draft a message to a mill** (nothing is sent to the mill or kept; with the Claude key set, the figures go to

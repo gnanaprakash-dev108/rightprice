@@ -288,7 +288,7 @@
 .datebox .datebox-b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border, #E5E1D6); background: var(--panel2, #FBFAF6); color: var(--text, #1D2521); cursor: pointer; flex: none; }
 .datebox .datebox-p { position: absolute; right: 0; bottom: 0; width: 34px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 
-/* Prices > Exchange rates: the rates in force fit at 1280 px (their source and note wrap; second review of UI package B) */
+/* Market prices > Exchange rates: the rates in force fit at 1280 px (their source and note wrap; second review of UI package B) */
 .pg .table-wrap[aria-label="Rates in force"] td:nth-child(4), .pg .table-wrap[aria-label="Rates in force"] td:nth-child(5) { white-space: normal; min-width: 160px; }
 /* part P2: who last saved the rates, the earlier versions (an admin's), and what each allowance is worked on */
 .pg .ratesaved { margin: -4px 0 12px; }

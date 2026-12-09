@@ -135,7 +135,7 @@ def for_meta():
 
 
 def view():
-    """The page (Prices > Calculation settings > Create cost checks): every suggested pair with how the two cost and the
+    """The page (Rates and settings > Calculation settings > Create cost checks): every suggested pair with how the two cost and the
     decision in force; every limit with its default and who changed it; the record of decisions, newest first."""
     m = common.get_masters()
     weaves = [str(w) for w in m["Weaves"]["Weave"]]

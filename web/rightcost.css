@@ -206,8 +206,7 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: 12.5px; ta
 .log div { padding: 7px 0; border-bottom: 1px solid var(--border); }
 
 @media (max-width: 900px) {
-  .rail { width: 62px; } .rail .item { width: 54px; font-size: 9.5px; }
-  .main { margin-left: 62px; padding: 16px 12px 90px; overflow-x: hidden; }
+  .flyout { width: min(260px, calc(100vw - var(--rail-open) - 28px)); }
   .flyout { left: 68px; width: min(260px, calc(100vw - 76px)); }
   .toolbar { flex-wrap: wrap; row-gap: 6px; }
   .toolbar .spacer { flex-basis: 100%; height: 0; }
@@ -235,10 +234,6 @@ table.grid { border-collapse: separate; border-spacing: 0; font-size: 12.5px; ta
 .tabs::-webkit-scrollbar { display: none; }
 .tab { white-space: nowrap; flex: none; }
 @media (max-width: 900px) {
-  .rail { width: 56px; padding-top: 10px; } .rail .logo { width: 34px; height: 34px; margin-bottom: 8px; }
-  .rail .item { width: 50px; font-size: 9px; } .rail .avatar { width: 34px; height: 34px; }
-  .main { margin-left: 56px; }
-  .flyout { left: 62px; } .selbar { left: 62px; } .toast { left: 62px; }
   .main.fixed { height: 100dvh; }
   .fab { height: 38px; padding: 0 12px; }
   .popup { width: 100vw; height: 100dvh; border-radius: 0; }
@@ -353,7 +348,7 @@ body.rail-open .rail { box-shadow: 0 16px 48px rgba(15, 23, 42, .35); }
   font-size: 20px; font-weight: 700; flex: none; }
 .rail .rname { color: var(--rp-on-ink); font-size: 15px; font-weight: 700; letter-spacing: .01em; }
 .rail .grp { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
-.rail .grp.main { flex: 1 1 auto; min-height: 0; }
+.rail .grp.menus { flex: 1 1 auto; min-height: 0; }
 .rail .item { position: relative; width: 100%; height: 40px; padding: 0 10px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px;
   background: none; border: 0; border-radius: 10px; cursor: pointer; color: var(--rail-ink); font-size: 13.5px; font-weight: 500; white-space: nowrap; flex: none; }
 .rail .item .ico { display: grid; place-items: center; flex: none; width: 20px; position: relative; }
@@ -537,7 +532,13 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
   .cards .card .txt { padding-left: 40px; }
   .card .ck { opacity: 1; }
   .selbar .ib { width: 44px; height: 44px; }
-  .main.listpage .tabsrow > div { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; }
+  /* IA v3: the title and New cost on one line, Right cost's tabs on the next, sliding sideways when they do not fit */
+  .main.listpage .tabsrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; }
+  .main.listpage .tabsrow > div { display: contents; }
+  .main.listpage .tabsrow .headrow { grid-column: 1; grid-row: 1; margin-top: 0; padding-right: 0; }
+  .main.listpage .tabsrow > .fab { grid-column: 2; grid-row: 1; }
+  .main.listpage .tabsrow .tabs { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .main.listpage .title { white-space: nowrap; }
   .main.listpage .tabsrow .tabs { margin-top: 4px; }
   /* a fabric's page: each label above its value; the icons with their words */
   .form2 .f { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -733,3 +734,7 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 /* IA v3: on the dark page the navy panel keeps a thin edge; Right cost's Compare tab sits in the page like the other tabs */
 :root[data-theme="dark"] .rail { border: 1px solid var(--rp-line); }
 .pgbox.rc-compare { margin-top: 12px; }
+/* the account sheet on a phone: Uploads, Downloads and Notifications with their icons, under a thin line */
+.flyout .lnk .lico { display: grid; place-items: center; width: 20px; flex: none; }
+.flyout .lnk .lico svg { width: 20px; height: 20px; }
+.flyout .fsep { height: 1px; background: var(--border); margin: 6px 0; }

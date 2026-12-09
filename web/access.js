@@ -19,10 +19,10 @@ const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "
   "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates",          // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates
   group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/pages/purchases-fab-library.js
-  "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Prices > Exchange rates (web/pages/fx.js)
+  "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Market prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
   "cost-checks": "do:edit_rates",
-  uploads: "page:list", plan: "page:plan_purchases", meeting: "page:rightcost", club: "page:rightcost",   // part F2.5: web/pages/rightcost-meeting.js, rightcost-club.js                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  uploads: "page:list", plan: "page:plan_purchases", meeting: "page:rightcost", club: "page:rightcost",   // part F2.5: web/pages/rightcost-meeting.js, rightcost-club.js                 // part F2: Right cost > Quote uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
   audit: "page:users", errors: "page:users", switches: "page:users", health: "page:users" };   // part F0: web/pages/admin-*.js                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 // pages open to anyone let in, with no permission of their own (their addresses are open to anyone let in too; the
 // checks hold them to it): Claude connections (web/pages/connections.js, BE-Connect)

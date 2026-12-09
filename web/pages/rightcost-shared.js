@@ -157,7 +157,7 @@ function calcUpload() {
   const field = (label, el, hint) => h("label", { class: "calc-f" }, h("span", { class: "cl" }, label), el, hint ? h("small", {}, hint) : null);
   const dlg = dialog("Upload quotes", [
     h("p", { class: "sub" }, "A mill's own price sheet as it comes, or ", tpl, ". The file is checked first: what it holds, each row new, an update, kept already or an error, with its should-cost. Nothing is saved until you press Import."),
-    field("Quote sheet (Excel)", file), field("Mill", mill, "Used where a row names no mill"), field("Receiving plant", plant, "For the freight lane (Prices › Freight rates)"),
+    field("Quote sheet (Excel)", file), field("Mill", mill, "Used where a row names no mill"), field("Receiving plant", plant, "For the freight lane (Rates and settings › Freight charges)"),
     h("fieldset", { class: "calc-terms" }, h("legend", {}, "The prices on this sheet"),
       h("label", { class: "calc-tick" }, freight, " Include freight (delivered)"), h("label", { class: "calc-tick" }, gst, " Include GST at ", gstPct, " %"),
       h("label", { class: "calc-tick" }, perKg, " Priced a kilo (put a metre by the cloth's weight)"),

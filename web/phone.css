@@ -201,7 +201,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .grp.bottom { transition: opacity .15s, visibility 0s; }
   body.scrolled .rail .grp.bottom { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, visibility 0s .15s; }
   .main .crumb, .main .headrow, .main .ptitle, .main .dhead { padding-right: 52px; }
-  .rail .grp.main { display: contents; }
+  .rail .grp.menus { display: contents; }
   .rail .item, body.rail-open .rail .item { flex: 1 1 0; min-width: 0; width: auto; height: 56px; padding: 7px 2px 5px; flex-direction: column; justify-content: center; align-items: center; gap: 3px;
     border-radius: 0; background: none; color: var(--rail-ink); font-size: 12px; font-weight: 600; letter-spacing: 0; }
   .rail .item .lbl, body.rail-open .rail .item .lbl { display: block; opacity: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 15px; animation: none; }

@@ -5111,7 +5111,7 @@ def assistant_checks():
                     "refused, on the screen too, in the same words",
               "more than twice" in tenfold.get("error", "") and "large_change_confirmed" in tenfold["error"] and same_refusal(*future)
               and "still to come" in future[0]["error"] and len(web("GET", "/api/table/Cotton_Prices").json()["rows"]) == len(cot), f"{tenfold} {future[0]}"[:300])
-        check(tag + "add_cotton_price adds the same row as Prices > Cotton prices (its row number right), says the newest price before it (by "
+        check(tag + "add_cotton_price adds the same row as Market prices > Cotton prices (its row number right), says the newest price before it (by "
                     "date, not the table's last row), recorded as \"AI assistant\"; "
                     "a bad date or price is refused in the screen's words",
               len(cot) == cot0 + 2 and cot[-1] == cot[-2] and cm["added"]["Price"] == 55555 and cm["added"]["row"] == cot0 + 1
@@ -5791,7 +5791,7 @@ def assistant_checks():
         imp_m = call("import_exchange_rates", file_base64=b64(tbl), file_name="rates.csv")
         imp_w = upload("/api/fx-rates/import", "rates.csv", tbl.replace(b"103.5", b"103.6")).json()
         eur = sql("SELECT rate, source, entered_by, removed_at IS NULL FROM fx_rate WHERE currency = 'EUR' AND month = '2026-09-01' ORDER BY id")
-        check(tag + "add_exchange_rate enters a rate as Prices > Exchange rates does (the rate paid holds over the RBI rate), entered by \"AI "
+        check(tag + "add_exchange_rate enters a rate as Market prices > Exchange rates does (the rate paid holds over the RBI rate), entered by \"AI "
                     "assistant\" where the page records the admin; set_order_type puts a SAP type in an order type as Purchase lines does; the reading "
                     "tools read what the pages read; a refusal is in the page's words",
               fx_m.get("in_force") is True and fx_m.get("source") == "rate paid" and [tuple(r) for r in by_] == [("RBI reference rate", "gp@example.com"), ("rate paid", AI)]
@@ -5841,7 +5841,7 @@ def assistant_checks():
         import store as store_
         lane = web("GET", "/api/freight-rates").json()["lanes"][0]
         fr_m = call("set_freight_rate", plant=lane["plant"], rs_per_kg=6, supplier_code=lane["supplier_code"], mill_group=lane["mill_group"], valid_from="2026-01-01")
-        __import__("checks.check_blends", fromlist=["*"]).assistant_calls(call, check, tag)     # Prices > Blend yarns' tools (3 Dec 2026)
+        __import__("checks.check_blends", fromlist=["*"]).assistant_calls(call, check, tag)     # Market prices > Yarn prices' tools (3 Dec 2026)
         loc_m = call("set_supplier_location", supplier_code=lane["supplier_code"] or "1290203", location="Unit 2")
         with store_.get().tx(write=dp_.KIND) as cur:            # a line of a series not kept, held from before (as GP's live data holds them)
             up_id, fid = cur.one("SELECT max(id) FROM upload")[0], cur.one("SELECT min(id) FROM fabric")[0]
@@ -5849,7 +5849,7 @@ def assistant_checks():
             cur.run("INSERT INTO purchase_line (upload_id, po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, state_upload_id, state_from) "
                     "VALUES (%s, '5309900009', '10', '2026-07-01', 'YB', %s, %s, 'MADE UP', 100, 150, %s, '2026-07-01')", (up_id, fid, mid, up_id))
         pg_m = call("purge_other_series", plan=call("purge_other_series_dry_run")["plan"], confirm="DELETE")       # two steps (2 Dec 2026)
-        check(tag + "set_freight_rate, set_supplier_location and purge_other_series do what Prices > Freight rates and Purchase files do, recorded as "
+        check(tag + "set_freight_rate, set_supplier_location and purge_other_series do what Rates and settings > Freight charges and Purchase files do, recorded as "
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
@@ -5888,7 +5888,7 @@ def assistant_checks():
                 "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {},                          # part F2 stage two
                 "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
                 "home_money_tiles": {"limit": 3}}
-        READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
+        READ["blend_yarn_rates"] = {}          # Market prices > Yarn prices (3 Dec 2026)
         READ.update(walkaway_prices={}, meeting_sheet_mills={}, meeting_sheet={"mill": "Check Mills"}, quote_history_of={"code": "AI-3"},     # part F2.5
                     quotes_to_requote={}, club_orders={})
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2

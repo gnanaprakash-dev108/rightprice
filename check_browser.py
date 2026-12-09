@@ -167,10 +167,10 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "cost": "page:cost", "compare": "page:cost", "uploads": "page:list", "plan": "page:plan_purchases", "pack": "page:pack",
          "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/pages/purchases-*.js)
          "fab-library": "page:fab_library",                                                               # the Fab library (web/pages/purchases-fab-library.js)
-         "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Prices > Exchange rates
+         "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Market prices > Exchange rates
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
-NEEDS["blendyarns"] = "page:prices"          # Prices > Blend yarns (3 Dec 2026)
+NEEDS["blendyarns"] = "page:prices"          # Market prices > Yarn prices (3 Dec 2026)
 # what the menus offer: the Prices links, the sections' tabs above a page, the popup's tabs
 OFFERED = """() => [...CONFIG.flyouts.prices.groups.flatMap(g => g[1]).map(x => x[1].slice(1)),
     ...Object.values(CONFIG.sections).flat(), ...CONFIG.popupTabs.map(t => t[0])]"""
@@ -460,7 +460,7 @@ def smoke_pages(app, rich):
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
              "fab-library/" + rich["code"], "users", "uploads", "plan", "audit", "errors", "switches", "health", "connections"]
-    pages.append("blendyarns")                 # Prices > Blend yarns (3 Dec 2026)
+    pages.append("blendyarns")                 # Market prices > Yarn prices (3 Dec 2026)
     return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t, _ in POPUP_TABS]
 
 
@@ -914,7 +914,7 @@ def package_d(browser, p, app, check):
             "groups": "purchases", "group/" + app.rich_group: "purchases", "purchase-files": "purchases", "purchase-lines": "purchases", "fab-library": "purchases", "users": ""}
     check("Package D: the rail lights the right item on every page (the purchase history lights Purchases; Users and roles none); "
           "the crumbs say where a page is (Dashboard: no \"Home › Dashboard\"; Purchase files: Purchases › Purchase files)",
-          lit == want and crumbs["dashboard"] == "› Dashboard" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Prices › Exchange rates"
+          lit == want and crumbs["dashboard"] == "› Dashboard" and crumbs["purchase-files"] == "› Purchases › Purchase files" and crumbs["fx"] == "› Market prices › Exchange rates"
           and crumbs["groups"] == "› Purchases › Fab groups" and not page.errors, f"{ {k: v for k, v in lit.items() if want[k] != v} } {crumbs}")
 
     # Create cost: figures out of range said in words, the cost waiting until they are put right
@@ -996,7 +996,7 @@ def package_d(browser, p, app, check):
           "merged there is offered once in Create cost; a limit changed there is what Create cost says (EPI 30 to 350); both recorded with who and "
           "when, and undone (the defaults back)",
           pairs >= 15 and decided and "Cost the same" in words and "Ribstop" not in weaves2 and "Ripstop" in weaves2 and limits == 9 and said == ["Ends per inch (EPI) is from 30 to 350"]
-          and lit_cc == "prices" and crumb_cc == "› Prices › Create cost checks" and "Create cost checks" not in tabs_cc and on_cc == "Calculation settings"
+          and lit_cc == "prices" and crumb_cc == "› Rates and settings › Calculation settings › Create cost checks" and "Create cost checks" not in tabs_cc and on_cc == "Calculation settings"
           and len(in_force) == 2 and len(rec["log"]) >= 2 and not back["weave_merged"] and back["cost_limits"]["EPI"] == [20, 400] and not page.errors,
           f"{pairs} {words[:80]!r} {[w for w in weaves2 if 'stop' in w]} {limits} {said} {lit_cc} {crumb_cc!r} {page.errors[:3]}")
     page.context.close()
@@ -3392,12 +3392,12 @@ def main():
                       "needs a connection" in item_off and item_closed and "needs a connection" in set_off and app.api("/api/app-settings")["log"] == before_s
                       and app.api("/api/app-settings")["settings"][2]["value"] == 30, f"{item_off!r} {item_closed} {set_off!r}")
                 page.context.close()
-                # 7. the trust flag's thresholds are on Prices > Calculation settings, with the defaults as built
+                # 7. the trust flag's thresholds are on Rates and settings > Calculation settings, with the defaults as built
                 page = tab()
                 open_at(page, "settings")
                 page.wait_for_selector("#trust-settings input[data-name]")
                 vals = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#trust-settings input[data-name]')].map(i => [i.dataset.name, Number(i.value)]))")
-                check("Package B: Prices > Calculation settings shows Right cost's \"Tool unsure\" thresholds with the defaults as built, editable by an admin",
+                check("Package B: Rates and settings > Calculation settings shows Right cost's \"Tool unsure\" thresholds with the defaults as built, editable by an admin",
                       vals == {"trust_group_far": 1.5, "trust_group_orders": 3, "trust_gap_pct": 30, "trust_gap_purchases": 3, "above_min_pct": 1, "above_min_rs": 1, "outlier_far": 3}
                       and page.locator("#trust-settings button:has-text('Save')").count() == 1 and not page.errors, f"{vals} {page.errors[:3]}")
                 page.context.close()
@@ -3799,7 +3799,7 @@ def main():
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
                             want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "rates", "ratecard", "costsheets", "settings", "fx", "forecast", "budget", "cost", "compare", "pack"] if may(a)}
-                            want |= {a for a in ["blendyarns"] if may(a)}      # Prices > Blend yarns (3 Dec 2026)
+                            want |= {a for a in ["blendyarns"] if may(a)}      # Market prices > Yarn prices (3 Dec 2026)
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                     page.context.close()

@@ -18,7 +18,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-NegoDesk` · Right cost > Negotiation desk tab · `#rightcost` · Uses: BE-NegoDesk
 - `FE-RightCost-Mills` · Right cost > Mills tab · `#rightcost` · Uses: BE-Calculator
 - `FE-RightCost-WhatIf` · Right cost > What-if tab · `#rightcost` · Uses: BE-Calculator
-- `FE-RightCost-Uploads` · Right cost > Uploads · `#uploads` · Uses: BE-Calculator
+- `FE-RightCost-Uploads` · Right cost > Quote uploads · `#uploads` · Uses: BE-Calculator
 - `FE-Meeting` · Meeting sheets · `#meeting` · Uses: BE-NegoDesk
 - `FE-Club` · Club orders · `#club` · Uses: BE-NegoDesk
 - `FE-Fabric-Page` · A fabric's page · `#item/<a fabric>` · Uses: BE-Engine, BE-RightCost, BE-Suppliers, BE-Purchases, BE-NegoDesk, BE-Calculator

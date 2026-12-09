@@ -676,7 +676,7 @@ def item_status_change(payload: dict = Body(...), request: Request = None):
     return item_rules.change(payload, who=_who(request))
 
 
-# ------------------------------------------------------------------ the app's own settings (Prices > Calculation settings)
+# ------------------------------------------------------------------ the app's own settings (Rates and settings > Calculation settings)
 @app.get("/api/app-settings")
 def app_settings_view():
     return app_settings.view()
@@ -1132,7 +1132,7 @@ async def freight_upload(request: Request, file: UploadFile = File(...)):
     return await asyncio.to_thread(freight_rules.upload, file.filename, data, _who(request))
 
 
-__import__("foundation.parts", fromlist=["include"]).include(app, "rules.blend_routes")      # Prices > Blend yarns (3 Dec 2026)
+__import__("foundation.parts", fromlist=["include"]).include(app, "rules.blend_routes")      # Market prices > Yarn prices (3 Dec 2026)
 
 
 @app.post("/api/fx-rates/import")

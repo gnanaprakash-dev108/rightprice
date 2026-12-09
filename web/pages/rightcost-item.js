@@ -179,7 +179,7 @@ function quotesCard(r) {
   const box = h("section", { class: "brief qside", "aria-label": "Every mill's quote" }, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "Working it out…"));
   fetch("/api/costs/quotes?key=" + encodeURIComponent(keyOf(r))).then(async x => { const d = await x.json().catch(() => null); if (!x.ok) throw new Error((d && d.detail) || x.statusText); return d; }).then(d => {
     const qs = d.quotes || [];
-    if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Items group yet. Quotes come in from Right cost > Uploads or Create cost's Add to list."));
+    if (!qs.length || (qs.length === 1 && qs[0].this)) return fill(box, h("h3", {}, "Every mill's quote"), h("p", { class: "clsub" }, "No other mill has quoted this fabric or its Items group yet. Quotes come in from Right cost > Quote uploads or Create cost's Add to list."));
     const gapTxt = q => q.gap === null || q.gap === undefined ? "" : `Rs ${n2(Math.abs(q.gap))} ${q.gap >= 0 ? "above" : "below"} (${pc(q.gap_pct)})`;
     // part P1 (4 Dec 2026): the quotes that count first, the ones set aside (unsure, stale) apart under their own heading; the
     // server's summary says how many of each; "Lowest" only among two or more that count, never on a higher price

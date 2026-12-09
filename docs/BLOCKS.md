@@ -354,7 +354,7 @@ reference indexes and readings.
 
 ### FE-RightCost-Uploads
 
-**Purpose:** Right cost > Uploads (`#uploads`, shown to admins first): every upload kept, its file, Clear for an admin; the
+**Purpose:** Right cost > Quote uploads (`#uploads`, shown to admins first): every upload kept, its file, Clear for an admin; the
 mills' rate cards, the templates, and an admin's settings (the price basis, the C2FO %, who sees the new tabs), each list in
 Right cost's table (GP, 7 Dec 2026).
 
@@ -507,7 +507,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-Yarn
 
-**Purpose:** Prices > Yarn prices (`#yarn`): the yarn master (edited here), the market reference, the master set against the market, and the dated yarn rates card (FE-Prices-Shared).
+**Purpose:** Market prices > Yarn prices (`#yarn`): the yarn master (edited here), the market reference, the master set against the market, and the dated yarn rates card (FE-Prices-Shared).
 
 **Files:**
 - `web/pages/yarn.js`
@@ -524,7 +524,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-Cotton
 
-**Purpose:** Prices > Cotton prices (`#cotton`): the Shankar-6 history, its chart, and a price added.
+**Purpose:** Market prices > Cotton prices (`#cotton`): the Shankar-6 history, its chart, and a price added.
 
 **Files:**
 - `web/pages/cotton.js`
@@ -541,7 +541,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-FX
 
-**Purpose:** Prices > Exchange rates (`#fx`): rupees per unit of each currency, by month.
+**Purpose:** Market prices > Exchange rates (`#fx`): rupees per unit of each currency, by month.
 
 **Files:**
 - `web/pages/fx.js`
@@ -558,7 +558,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-Freight
 
-**Purpose:** Prices > Freight rates (`#freight`, part F1): each lane's rate in force, added per row or from the template.
+**Purpose:** Rates and settings > Freight charges (`#freight`, part F1): each lane's rate in force, added per row or from the template.
 
 **Files:**
 - `web/pages/freight.js`
@@ -575,7 +575,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-BlendYarns
 
-**Purpose:** Prices > Blend yarns (`#blendyarns`, 3 Dec 2026): the fibre and blended yarns a blend is costed on, a price per row or from the template.
+**Purpose:** Market prices > Yarn prices (`#blendyarns`, 3 Dec 2026): the fibre and blended yarns a blend is costed on, a price per row or from the template.
 
 **Files:**
 - `web/pages/blendyarns.js`
@@ -592,7 +592,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-Intake
 
-**Purpose:** Prices > Bring in prices (`#intake`): yarn prices from a file, a web page or a price service, reviewed before anything is added; the reviewed rows as dated yarn rates (FE-Prices-Shared) or a price site's data (FE-Forecast).
+**Purpose:** Market prices > Yarn prices > Bring in prices (`#intake`): yarn prices from a file, a web page or a price service, reviewed before anything is added; the reviewed rows as dated yarn rates (FE-Prices-Shared) or a price site's data (FE-Forecast).
 
 **Files:**
 - `web/pages/intake.js`
@@ -609,7 +609,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-RateTables
 
-**Purpose:** Prices > Rate tables (`#rates`): every drop-down choice's numbers, one table at a time, edited in place.
+**Purpose:** Rates and settings > Mill rate card (`#rates`): every drop-down choice's numbers, one table at a time, edited in place.
 
 **Files:**
 - `web/pages/rates.js`
@@ -626,7 +626,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-RateCard
 
-**Purpose:** Prices > Mill rate card (`#ratecard`): the optional upcharges of the mill rate card in the rate master.
+**Purpose:** Rates and settings > Mill rate card (`#ratecard`): the optional upcharges of the mill rate card in the rate master.
 
 **Files:**
 - `web/pages/ratecard.js`
@@ -643,7 +643,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-CostSheets
 
-**Purpose:** Prices > Mill cost sheets (`#costsheets`): a mill's own figures set beside the rate master, drafted into rate changes.
+**Purpose:** Rates and settings > Mill rate card > Mill cost sheets (`#costsheets`): a mill's own figures set beside the rate master, drafted into rate changes.
 
 **Files:**
 - `web/pages/costsheets.js`
@@ -660,7 +660,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-Settings
 
-**Purpose:** Prices > Calculation settings (`#settings`): shrinkage, reed space, mill tiers, order size slabs, benchmarks, and Right cost's "Tool unsure" thresholds.
+**Purpose:** Rates and settings > Calculation settings (`#settings`): shrinkage, reed space, mill tiers, order size slabs, benchmarks, and Right cost's "Tool unsure" thresholds.
 
 **Files:**
 - `web/pages/settings.js`
@@ -677,7 +677,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Prices-CostChecks
 
-**Purpose:** Prices > Calculation settings > Create cost checks (`#cost-checks`, package D): weave merge suggestions and Create cost's limits.
+**Purpose:** Rates and settings > Calculation settings > Create cost checks (`#cost-checks`, package D): weave merge suggestions and Create cost's limits.
 
 **Files:**
 - `web/pages/costchecks.js`
@@ -694,7 +694,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Forecast
 
-**Purpose:** Prices > Yarn forecast (`#forecast`): its sources, our mills' prices, the report, its settings; `window.RPYarn.siteFromIntake` (Bring in prices' rows as a price site's data).
+**Purpose:** Market prices > Yarn prices > Yarn forecast (`#forecast`): its sources, our mills' prices, the report, its settings; `window.RPYarn.siteFromIntake` (Bring in prices' rows as a price site's data).
 
 **Files:**
 - `web/pages/forecast.js`
@@ -712,7 +712,7 @@ rows ticked, with the questions to ask.
 
 ### FE-Budget
 
-**Purpose:** Prices > Budget (`#budget`): a fabric or a set of fabrics on a previous month's, today's and a coming month's yarn prices.
+**Purpose:** Market prices > Yarn prices > Yarn forecast > Fabric cost ahead (`#budget`): a fabric or a set of fabrics on a previous month's, today's and a coming month's yarn prices.
 
 **Files:**
 - `web/pages/budget.js`
@@ -1074,8 +1074,8 @@ drafts, the bulk costing template.
 - `rules/costsheets.py`
 - `rules/fx.py`
 - `rules/freight.py` (freight rates by lane, part F1: the lookup, the page, the template and its upload)
-- `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Prices > Blend yarns, its template and upload, the stamp and large-change guards)
-- `rules/blend_routes.py` (Prices > Blend yarns' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
+- `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Market prices > Yarn prices, its template and upload, the stamp and large-change guards)
+- `rules/blend_routes.py` (Market prices > Yarn prices' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
 - `rules/rate_versions.py` (part P2: the rates' versions, who saved the one in use and when, and an admin's going back to one, audited; a part's Router)
 
 **Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/rates/versions`, `POST /api/rates/restore`.
@@ -1769,23 +1769,23 @@ holds the same list).
 | `#rightcost`, its Negotiation desk tab | Right cost > Negotiation desk | FE-NegoDesk |
 | `#rightcost`, its Mills tab | Right cost > Mills | FE-RightCost-Mills |
 | `#rightcost`, its What-if tab | Right cost > What-if | FE-RightCost-WhatIf |
-| `#uploads` | Right cost > Uploads | FE-RightCost-Uploads |
+| `#uploads` | Right cost > Quote uploads | FE-RightCost-Uploads |
 | `#meeting`, `#meeting/<a mill>` | Meeting sheets, a mill's meeting sheet | FE-Meeting |
 | `#club`, `#club/<an Items group>` | Club orders | FE-Club |
 | `#item/<a fabric>` | a fabric's page | FE-Fabric-Page |
-| `#yarn` | Prices > Yarn prices | FE-Prices-Yarn |
-| `#cotton` | Prices > Cotton prices | FE-Prices-Cotton |
-| `#fx` | Prices > Exchange rates | FE-Prices-FX |
-| `#intake` | Prices > Bring in prices | FE-Prices-Intake |
-| `#forecast`, `#forecast/<sources, mills, report or settings>` | Prices > Yarn forecast | FE-Forecast |
-| `#budget` | Prices > Budget | FE-Budget |
-| `#rates` | Prices > Rate tables | FE-Prices-RateTables |
-| `#ratecard` | Prices > Mill rate card | FE-Prices-RateCard |
-| `#costsheets` | Prices > Mill cost sheets | FE-Prices-CostSheets |
-| `#freight` | Prices > Freight rates | FE-Prices-Freight |
-| `#blendyarns` | Prices > Blend yarns | FE-Prices-BlendYarns |
-| `#settings` | Prices > Calculation settings | FE-Prices-Settings |
-| `#cost-checks` | Prices > Calculation settings > Create cost checks | FE-Prices-CostChecks |
+| `#yarn` | Market prices > Yarn prices | FE-Prices-Yarn |
+| `#cotton` | Market prices > Cotton prices | FE-Prices-Cotton |
+| `#fx` | Market prices > Exchange rates | FE-Prices-FX |
+| `#intake` | Market prices > Yarn prices > Bring in prices | FE-Prices-Intake |
+| `#forecast`, `#forecast/<sources, mills, report or settings>` | Market prices > Yarn prices > Yarn forecast | FE-Forecast |
+| `#budget` | Market prices > Yarn prices > Yarn forecast > Fabric cost ahead | FE-Budget |
+| `#rates` | Rates and settings > Mill rate card | FE-Prices-RateTables |
+| `#ratecard` | Rates and settings > Mill rate card | FE-Prices-RateCard |
+| `#costsheets` | Rates and settings > Mill rate card > Mill cost sheets | FE-Prices-CostSheets |
+| `#freight` | Rates and settings > Freight charges | FE-Prices-Freight |
+| `#blendyarns` | Market prices > Yarn prices | FE-Prices-BlendYarns |
+| `#settings` | Rates and settings > Calculation settings | FE-Prices-Settings |
+| `#cost-checks` | Rates and settings > Calculation settings > Create cost checks | FE-Prices-CostChecks |
 | `#purchase-lines` | Purchases > Purchase lines | FE-Purchases-Lines |
 | `#purchase-files` | Purchases > Purchase files | FE-Purchases-Files |
 | `#fab-library`, `#fab-library/<a code>` | Purchases > Fab library | FE-Purchases-FabLibrary |

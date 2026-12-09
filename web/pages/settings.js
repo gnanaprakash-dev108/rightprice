@@ -1,10 +1,10 @@
-/* Prices > Calculation settings: shrinkage, reed space factor, mill tiers, order size slabs, supplier benchmarks.
+/* Rates and settings > Calculation settings: shrinkage, reed space factor, mill tiers, order size slabs, supplier benchmarks.
    #settings/<sheet> opens on that table. Below them, Right cost's "Tool unsure" thresholds (GP, 30 Nov 2026: "keep all as
    in setting"): settings of the app, not rates (rules/app_settings.py), changed by an admin or a rates editor. */
 (function () {
   "use strict";
   const { h, fill, getJSON, postJSON, toast, can } = RP.kit;
-  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Should-cost is ex-mill; a price paid (with freight, without GST) is set against it plus the freight of its lane (Prices > Freight rates). The arithmetic is that of the first costing workbook, corrected.",
+  const page = RP.kit.tabbed("Settings", "Calculation settings, mill tiers and order size slabs. Should-cost is ex-mill; a price paid (with freight, without GST) is set against it plus the freight of its lane (Rates and settings > Freight charges). The arithmetic is that of the first costing workbook, corrected.",
     ["Settings", "Mill_Tier", "Order_Slab", "Supplier_Benchmarks"]);
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const when = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };

@@ -1,4 +1,4 @@
-"""The AI assistant's tools for Prices > Blend yarns (3 Dec 2026, blends.py, rules/blend_rates.py), in their own module:
+"""The AI assistant's tools for Market prices > Yarn prices (3 Dec 2026, blends.py, rules/blend_rates.py), in their own module:
 mcp_server.py registers them with one line (foundation.parts.tools(tool, caller_name, "mcp_blends")), so each goes through
 the same decorator as every other tool (its mirrored address's permission first, read-only or not, the rate rule in its words)."""
 import sys
@@ -14,7 +14,7 @@ def tools(tool, assistant):
     file_bytes = _file_bytes
     @tool(mirrors="GET /api/blend-yarns")
     def blend_yarn_rates() -> dict:
-        """Blend yarn prices (Prices > Blend yarns; 3 Dec 2026): the fibre and blended yarns a blend is costed on (polyester,
+        """Blend yarn prices (Market prices > Yarn prices; 3 Dec 2026): the fibre and blended yarns a blend is costed on (polyester,
         viscose, linen, elastane, wool, PV and PC ...), each with its rate in use, date, Basis and whether it is confirmed (a
         Basis starting "Placeholder" is not: every blend costed on it says "Tool unsure: rates not confirmed yet" and stays out
         of every firm total); the fibre factors; the yarn families; the prices GP is asked for; the record of every change; and
@@ -25,7 +25,7 @@ def tools(tool, assistant):
     @tool(mirrors="POST /api/blend-yarns", writes=True)
     def set_blend_yarn_rate(rate_per_kg: float, source: str, based_on: str, yarn_key: str = "", family: str = "", count: str = "",
                             date: str = "", large_change_confirmed: bool = False) -> dict:
-        """Enter a blend yarn's price (Rs a kg, ex-spinner, without GST), as Prices > Blend yarns does: an existing yarn by its
+        """Enter a blend yarn's price (Rs a kg, ex-spinner, without GST), as Market prices > Yarn prices does: an existing yarn by its
         yarn_key, or a new one by its family (a family blend_yarn_rates lists) and count ("40s", "2/40", "60 lea", "36 Nm",
         "75D"). source: what the price rests on (a quote, a price list); required (rule 4). date: YYYY-MM-DD the price is for
         (today if blank). based_on: the stamp blend_yarn_rates gave (if the blend yarns changed since, nothing is saved). THIS
@@ -39,7 +39,7 @@ def tools(tool, assistant):
 
     @tool(mirrors="POST /api/blend-yarns/upload", writes=True)
     def upload_blend_yarn_prices(file_base64: str, file_name: str, large_change_confirmed: bool = False) -> dict:
-        """The blend yarn prices template (Prices > Blend yarns > Download the template), filled in Excel, sent as base64 with
+        """The blend yarn prices template (Market prices > Yarn prices > Download the template), filled in Excel, sent as base64 with
         its name, as the screen's upload does: each row with a new rate is checked (a yarn of the master, or a family and a
         count that reads; a rate above 0; a date not to come; a source) and the good ones saved as one new rate version; the
         rest come back by row number with why. A template downloaded before the blend yarns last changed is refused (its

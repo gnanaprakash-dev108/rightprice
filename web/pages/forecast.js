@@ -1,4 +1,4 @@
-/* Prices > Yarn forecast and Prices > Budget (stage 6, GP's decision of 29 Nov 2026): yarn prices a year ahead, for
+/* Market prices > Yarn prices > Yarn forecast and Market prices > Yarn prices > Yarn forecast > Fabric cost ahead (stage 6, GP's decision of 29 Nov 2026): yarn prices a year ahead, for
    budgeting, and fabric costs worked out from them. Every figure comes from the server (rules/forecast.py,
    rules/yarn_data.py); nothing is worked out here but the drawing. A forecast never changes a rate or a verdict; a fibre's scope that
    holds a price in rupees a kilo sets today's yarn rate (GP, 29 Nov 2026).
@@ -215,7 +215,7 @@
       { id: d.scope === "site" ? "forecast-site-prices" : "forecast-mill-prices", label: title, unit: ["price", "prices"], export: exp(title), hide: [7], filter: d.rows.length > 12, onRow: can("do:edit_rates") ? async r => { if (!(await confirmBox("Remove this price?", `Remove ${r[0]}, ${r[1]}, Rs ${r[2]}? It is kept, marked removed, and the forecast is worked out again.`, "Remove", { danger: true }))) return; try { await postJSON("/api/yarn-data/prices/remove", { id: r[7] }); toast("Removed"); ctx.reload(); } catch (e) { toast(e.message, false); } } : null })
       : h("p", { class: "empty" }, "None yet."), d.rows.length && can("do:edit_rates") ? h("p", { class: "sub", style: "margin:8px 0 0" }, "Click a row to remove it (it is kept, marked removed).") : null);
     fill(body, form, table(mills, "Our mills' prices"), table(site, "Price sites' data"),
-      h("p", { class: "sub" }, "A price site's PDF or Excel comes in through Prices > Bring in prices: review the rows there, then \"Add as a price site's data\". A site's API is called there too, with its key typed on the screen for that one call (never kept, never through the chat)."));
+      h("p", { class: "sub" }, "A price site's PDF or Excel comes in through Market prices > Yarn prices > Bring in prices: review the rows there, then \"Add as a price site's data\". A site's API is called there too, with its key typed on the screen for that one call (never kept, never through the chat)."));
   }
 
   // ------------------------------------------------------------------ the disagreement and backtest report
@@ -299,7 +299,7 @@
   async function siteFromIntake(rows, source, box) {
     let meta, s;
     try { [meta, s] = await Promise.all([getJSON("/api/meta"), getJSON("/api/yarn-data/settings")]); } catch (e) { return err(box, e); }
-    if (!s.sites.length) return fill(box, note("Add the price site first: Prices > Yarn forecast > Settings > Price sites.", "err"));
+    if (!s.sites.length) return fill(box, note("Add the price site first: Market prices > Yarn prices > Yarn forecast > Settings > Price sites.", "err"));
     const items = rows.filter(r => r[2] && r[3] !== null && r[3] !== "");
     if (!items.length) return fill(box, note("No row has a count and a rate to add.", "err"));
     const site = h("select", { "aria-label": "Price site" }, s.sites.map(x => h("option", { value: x.name }, x.name)));

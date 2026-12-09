@@ -1,4 +1,4 @@
-/* Prices > Cotton prices: the Shankar-6 history (rupees per candy), its chart, and a form to add a price. */
+/* Market prices > Cotton prices: the Shankar-6 history (rupees per candy), its chart, and a form to add a price. */
 (function () {
   "use strict";
   const { $, h, fmt, day, pct, getJSON, postJSON, toast, showTip, hideTip, dataTable, pageHead, can } = RP.kit;

@@ -110,7 +110,7 @@ function renderRail() {
   const items = CONFIG.rail.map(item);
   fill($("#rail"),
     h("div", { class: "rhead" }, h("div", { class: "logo", "aria-hidden": "true" }, "R"), h("b", { class: "lbl rname" }, "RightPrice")),
-    h("div", { class: "grp main" }, items),
+    h("div", { class: "grp menus" }, items),
     h("div", { class: "grp bottom" }, CONFIG.foot.map(footItem),
       h("div", { class: "acctrow" }, h("button", { type: "button", class: "avatar", id: "avatar", "aria-label": "Profile: your account and settings", onclick: e => { if (railTapOpens(e)) return; openFly("profile", e.currentTarget); } }, state.me.initials),
         h("button", { type: "button", class: "lbl racct", tabindex: "-1", "aria-hidden": "true", onclick: () => $("#avatar").click() }, "Profile"))));

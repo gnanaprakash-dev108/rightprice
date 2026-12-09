@@ -1,4 +1,4 @@
-/* Prices > Mill cost sheets: a mill's own figures for a fabric, set beside the rate master, and drafted into rate
+/* Rates and settings > Mill rate card > Mill cost sheets: a mill's own figures for a fabric, set beside the rate master, and drafted into rate
    changes. Nothing changes a rate until GP ticks drafts and presses Apply, which keeps a dated copy of the rate master. */
 (function () {
   "use strict";

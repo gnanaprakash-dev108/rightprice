@@ -1,4 +1,4 @@
-"""Right cost > Uploads on Right cost's table (GP, 7 Dec 2026: every list page on Right cost's table): its three lists, the
+"""Right cost > Quote uploads on Right cost's table (GP, 7 Dec 2026: every list page on Right cost's table): its three lists, the
 uploads, the mills' rate cards and the layouts kept, each RP.table with the rows held in the browser (cfg.local). Called
 from checks/f3b_browser.py's run() at its end (its app, after its own lists were checked), with one line. Made-up data
 only: the f3b setup's two quote sheets, then a made-up mill price sheet (a rate card) and a made-up sheet in a mill's own

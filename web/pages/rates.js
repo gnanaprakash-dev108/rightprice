@@ -1,4 +1,4 @@
-/* Prices > Rate tables: every drop-down choice looks up a number here; one table at a time, edited in place.
+/* Rates and settings > Mill rate card: every drop-down choice looks up a number here; one table at a time, edited in place.
    #rates/<sheet> opens on that table. */
 (function () {
   "use strict";

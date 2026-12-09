@@ -38,7 +38,7 @@
     return true;
   }
   /* What may be typed (package D): each typed figure's range comes with the rate master's lists (/api/meta cost_limits),
-     set on Prices > Calculation settings > Create cost checks; the defaults are the costing's own limits where it has them
+     set on Rates and settings > Calculation settings > Create cost checks; the defaults are the costing's own limits where it has them
      (rules/costing.py sanity), else a range a woven fabric's figures sit in (rules/choices.py LIMITS). Outside them the
      field says so in words and the cost waits: nothing out of range is costed here. */
   const DEFAULT_LIMITS = { "EPI": [20, 400], "PPI": [20, 400], "Finished width (in)": [30, 130], "Reed space (in)": [30, 176], "Yarn count (Ne)": [4, 200],
@@ -85,7 +85,7 @@
   }
   const errorsOf = (sel, names) => (names || [...Object.keys(LIMIT_WORDS), ...COUNT_FIELDS]).map(n => [n, fieldError(sel, n)]).filter(x => x[1]);
   /* The weave drop-down (GP, 30 Nov 2026): the rate master's weave list, less a weave that is not woven (a knit) and less a
-     name merged into another on Create cost checks (Prices > Calculation settings). The rate master is never changed. */
+     name merged into another on Create cost checks (Rates and settings > Calculation settings). The rate master is never changed. */
   function weaveOptions(sel) {
     const M = state.meta, merged = M.weave_merged || {}, hidden = M.weave_hidden || [];
     return M.lists.Weave.filter(w => sel.Weave === w || (!merged[w] && !hidden.includes(w))).map(w => ({ value: w, text: w }));
@@ -219,7 +219,7 @@
         if (fieldOn(sel, "Print method")) f.push(pick("Print method", "Print method", sel.Route === "Printed" ? { hint: "Not selected = the calibrated printing rate per kg. Rotary or Digital uses the mill rate card instead", wide: true } : { label: "Print over the cloth", hint: "Leave at Not selected for no print" }));
         return f.length ? f : [h("p", { class: "sub wide", style: "margin:0" }, "Bleached only: nothing to choose here.")];
       },
-      cons: () => [mergedFrom && sel.Weave === M.weave_merged[mergedFrom] ? h("div", { class: "notice wide", style: "margin:0" }, `${mergedFrom} is merged into ${sel.Weave} (Prices > Calculation settings > Create cost checks): this fabric is costed as ${sel.Weave}.`) : null,
+      cons: () => [mergedFrom && sel.Weave === M.weave_merged[mergedFrom] ? h("div", { class: "notice wide", style: "margin:0" }, `${mergedFrom} is merged into ${sel.Weave} (Rates and settings > Calculation settings > Create cost checks): this fabric is costed as ${sel.Weave}.`) : null,
         pick("Weave", null, { blank: "Choose...", options: weaveOptions(sel) }), pick("Pattern", "Pattern", { hint: "No price uplift is set for any pattern yet" }),
         typed("EPI", { label: "Ends per inch (EPI)" }), typed("PPI", { label: "Picks per inch (PPI)" }), typed("Finished width (in)", { label: "Finished width (inch)" }), typed("Reed space (in)", { label: "Reed space (inch)", hint: "Blank = from width" }),
         fieldOn(sel, "Dobby shafts") ? pick("Dobby shafts", "Dobby shafts") : null, fieldOn(sel, "Top beam") ? pick("Top beam", "Top beam") : null],

@@ -412,7 +412,7 @@ def supplier(mill: str):
         general.append(f"Please fill one cost sheet for each of these kinds of cloth: {', '.join(t for t, _ in top)}{' (and the others we buy from you, if you can)' if len(types) > 3 else ''}. "
                        "It should show the yarn, wastage, weaving per pick, dyeing, finish, overhead and margin.")
         hint = (f"The tool cannot judge {unsure} of this mill's fabrics yet ({', '.join(f'{t}: {n}' for t, n in top)}{', and others' if len(types) > 3 else ''}). "
-                "The cost sheet template is on Prices > Mill cost sheets; a filled sheet from the mill firms up the rates.")
+                "The cost sheet template is on Rates and settings > Mill rate card > Mill cost sheets; a filled sheet from the mill firms up the rates.")
     for t in track:
         if t["status"] != "Agreed":
             where = f"the mill is at Rs {common._inr(t['latest'])}" if t["latest"] is not None else "the mill has not quoted"

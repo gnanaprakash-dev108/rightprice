@@ -1,4 +1,4 @@
-/* Prices > Yarn forecast and Budget (stage 6): web/pages/forecast.js. Scoped to the pages' own boxes (.pg). */
+/* Market prices > Yarn prices > Yarn forecast and Budget (stage 6): web/pages/forecast.js. Scoped to the pages' own boxes (.pg). */
 .pg .yf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pg .yf-head .yf-headrow { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
 .pg .yf-chart { margin-top: 14px; }

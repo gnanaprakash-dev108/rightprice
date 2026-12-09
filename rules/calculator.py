@@ -16,7 +16,7 @@ Quote terms (GP): quotes are delivered prices, freight included, GST excluded. E
                                + the freight a metre where the sheet's prices exclude freight
     should-cost, delivered = should-cost + the freight a metre (when the lane has a rate)
     gap = quote, delivered - should-cost, delivered
-The freight a metre is the lane's rate a kilo (Prices > Freight rates: the mill to the receiving plant) times the cloth's kilos
+The freight a metre is the lane's rate a kilo (Rates and settings > Freight charges: the mill to the receiving plant) times the cloth's kilos
 a metre (GSM x finished width in metres / 1000). With no rate for the lane: "Freight not set: the difference includes
 freight". The terms are ticked per upload, and every row says how its quote was put on that footing.
 
@@ -61,7 +61,7 @@ PRICE_LIMITS = (1.0, 50000.0)            # a price a metre (as the tracker's)
 WHATIF_LIMITS = {"yarn": (-25.0, 40.0), "conv": (-20.0, 30.0)}      # the iFactory blueprint's sliders
 NOT_RELIABLE = "Not reliable (data conflict)"
 TEMPLATE_EXTRA = [("Order quantity (m)", "The metres the quote is for (the Rs at stake is the gap times these)"),
-                  ("Receiving plant", "The plant the cloth goes to (its freight lane: Prices > Freight rates); blank: the upload's plant"),
+                  ("Receiving plant", "The plant the cloth goes to (its freight lane: Rates and settings > Freight charges); blank: the upload's plant"),
                   ("Price unit", "Rs/m or Rs/kg: a price a kilo is put a metre (x the fabric's kg a metre); blank: the upload's terms"),
                   ("GST included", "Yes or No: Yes takes the GST out (/ 1.05 at 5%); blank: the upload's terms"),
                   ("Freight included", "Yes or No: No adds the lane's freight to the quote; blank: the upload's terms")]
@@ -182,7 +182,7 @@ FEATURE_ROUTES = frozenset({
     "GET /api/plan", "GET /api/plan/download", "GET /api/walkaway", "GET /api/meeting/mills", "GET /api/meeting",
     "GET /api/meeting/download", "POST /api/meeting/agreed", "GET /api/quotes/history", "GET /api/quotes/requote", "GET /api/club"})
 FEATURE_WORDS = ("The Negotiation desk, Mills, What-if, Uploads and Plan purchases are shown to admins first: an admin can show "
-                 "them to everyone (Right cost > Uploads > Settings).")
+                 "them to everyone (Right cost > Quote uploads > Settings).")
 
 
 def feature_shown_to(caller):

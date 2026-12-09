@@ -90,7 +90,7 @@ mcp = MCPServer(
         "never change a rate to make a costing match a price. Every change is recorded as \"AI assistant\" (the fixed key) or as "
         "\"<the person> via Claude\" (Claude's sign-in). "
         "Never ask for or take a key or password in this chat (not in a web address either): prices from a price service, which "
-        "needs its key, are brought in by the person on the screen (Prices > Bring in prices)."))
+        "needs its key, are brought in by the person on the screen (Market prices > Yarn prices > Bring in prices)."))
 
 
 MIRRORS = {}        # each tool and the screen's address it mirrors: its permission is that address's (rules/access.py)
@@ -104,8 +104,8 @@ NOT_MIRRORED = {
     "DELETE /api/saved/{saved_id}": "removes one list row, as POST /api/list/remove does (remove_fabric_list_rows)",
     "GET /api/forecast/report/download": "the report as Excel, for the screen; yarn_forecast_report gives the same figures",
     "POST /api/intake/api": "bringing in prices from a price service takes the service's key, and a key is never given in a chat "
-                            "(GP, 28 Nov 2026): a person does it on the screen (Prices > Bring in prices)",
-    "POST /api/freight-rates/upload": "the freight template filled in Excel, a file for the screen (Prices > Freight rates); set_freight_rate "
+                            "(GP, 28 Nov 2026): a person does it on the screen (Market prices > Yarn prices > Bring in prices)",
+    "POST /api/freight-rates/upload": "the freight template filled in Excel, a file for the screen (Rates and settings > Freight charges); set_freight_rate "
                                       "enters the same rates one by one",
     "GET /api/purchases/purge/backup/{backup_id}": "the backup (a .zip of CSV files) of the rows deleted for good, a file for GP to download; "
                                                     "purge_other_series answers with its address",
@@ -707,7 +707,7 @@ def store_status() -> dict:
 
 @tool(mirrors="GET /api/table/{sheet}")
 def rate_table(sheet: str = "", max_rows: int = 300) -> dict:
-    """The rate master's tables, as Prices > Rate tables shows them. Without `sheet`: every table, what it holds, its row
+    """The rate master's tables, as Rates and settings > Mill rate card shows them. Without `sheet`: every table, what it holds, its row
     count, and whether it can be edited (edit_rate_table). With `sheet` (a name from that list, for example "Yarn_Rates",
     "Weaving_Rates", "Class_Defaults", "Settings"): its columns and rows, numbered from 1 as edit_rate_table refers to them
     (a long table shows its last `max_rows` rows; their numbers stay those of the whole table). A Basis that starts
@@ -729,7 +729,7 @@ def rate_table(sheet: str = "", max_rows: int = 300) -> dict:
 
 @tool(mirrors="GET /api/dashboard")
 def yarn_master() -> dict:
-    """The yarn master, as Prices > Yarn prices shows it: every yarn with its rate in use (Rs per kg), its date and its
+    """The yarn master, as Market prices > Yarn prices shows it: every yarn with its rate in use (Rs per kg), its date and its
     Basis, and for each cotton yarn where that rate sits against the market reference (inside, above or below the
     market's low to high); the latest cotton price; how many rates are placeholders."""
     s = _s()
@@ -818,7 +818,7 @@ def fabric_list(search: str = "", limit: int = 50, yarn_move_pct: dict | None = 
 
 @tool(mirrors="GET /api/costsheet")
 def mill_cost_sheets() -> dict:
-    """Mill cost sheets (Prices > Mill cost sheets): every row a mill sent with its own figures, set beside the rate
+    """Mill cost sheets (Rates and settings > Mill rate card > Mill cost sheets): every row a mill sent with its own figures, set beside the rate
     master (the should-cost on our rates, the mill's own build-up, its price), with who brought it in; and the drafts
     that follow: for a rate, the figure the mills' sheets point to beside the rate in use. A draft changes nothing until
     apply_cost_sheet_drafts, which only an explicit request from the person may trigger."""
@@ -954,7 +954,7 @@ def _large(diff, before):
 @tool(mirrors="PUT /api/table/{sheet}", writes=True)
 def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | None = None, based_on: str = "",
                     large_change_confirmed: bool = False) -> dict:
-    """Edit a table of the rate master and save it, as Prices > Rate tables does when a person edits a table and presses
+    """Edit a table of the rate master and save it, as Rates and settings > Mill rate card does when a person edits a table and presses
     Save. THIS CHANGES THE RATES EVERY COSTING USES, FOR EVERYONE, from the moment it is saved; the person must confirm
     first. [RATE RULE]
     Give either `changes` or `rows`:
@@ -1040,7 +1040,7 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
 
 @tool(mirrors="POST /api/cotton", writes=True)
 def add_cotton_price(date: str, price_per_candy: float, source: str = "", large_change_confirmed: bool = False) -> dict:
-    """Add one cotton price to the rate master (Shankar-6, rupees per candy), as Prices > Cotton prices does. THIS CHANGES
+    """Add one cotton price to the rate master (Shankar-6, rupees per candy), as Market prices > Cotton prices does. THIS CHANGES
     THE RATE MASTER FOR EVERYONE; the person must confirm first. [RATE RULE] Tell them the date, the price, and
     the latest price held now (cotton_prices). date: YYYY-MM-DD. source: where the price is from (for example
     "CAI, 27 Nov 2026"); "Typed in the tool" when empty. A date still to come is refused (on the screen too). A price more
@@ -1080,7 +1080,7 @@ def _intake(out):
 
 @tool(mirrors="POST /api/intake/file", writes=True, destructive=False)
 def intake_file(file_base64: str, file_name: str) -> dict:
-    """Bring in prices (Prices > Bring in prices), step 1, from a file the person gives: an Excel or CSV price list, a PDF,
+    """Bring in prices (Market prices > Yarn prices > Bring in prices), step 1, from a file the person gives: an Excel or CSV price list, a PDF,
     or a picture, sent as base64 with its name (the ending says how to read it). An Excel or CSV file comes back as its
     tables (first 15 rows of each) with a token for intake_map_columns; a PDF as the price lines read from it; a picture as
     an empty table (its rates are typed in). NOTHING IS ADDED TO THE RATES here: that is intake_add_rows. A PDF or picture
@@ -1133,7 +1133,7 @@ def _dated():
 
 @tool(mirrors="GET /api/dated-rates")
 def dated_rates() -> dict:
-    """Dated yarn rates (Prices > Yarn prices): a yarn's rate for a month, so a purchase order is costed on the yarn rates
+    """Dated yarn rates (Market prices > Yarn prices): a yarn's rate for a month, so a purchase order is costed on the yarn rates
     of its order month (quotes and Cost a fabric stay on today's rates). Gives the rule they follow, every rate in force
     (yarn, month, rate, low and high, what it rests on, who entered it, its id for remove_dated_rate), the ones removed
     or replaced lately, the yarn master's yarns with today's rate, and how many purchase-order fabrics each month has a
@@ -1155,7 +1155,7 @@ def dated_market_preview() -> dict:
 @tool(mirrors="POST /api/dated-rates", writes=True)
 def add_dated_rate(yarn_key: str, month: str, rests_on: str, rate: float | None = None, low: float | None = None,
                    high: float | None = None, gst: bool = False, note: str = "") -> dict:
-    """Enter a dated yarn rate, as Prices > Yarn prices does: a yarn of the yarn master, a month (YYYY-MM, one that has
+    """Enter a dated yarn rate, as Market prices > Yarn prices does: a yarn of the yarn master, a month (YYYY-MM, one that has
     begun), what it rests on ("circular", "price list", "quote", "invoice", "other" with the document named in `note`, or
     "none": then it is kept as a placeholder), whether the price includes GST, and the rate in rupees a kilo (or a low and
     a high: their midpoint). It takes the place of any earlier rate for that yarn and month (kept, marked replaced); a
@@ -1167,7 +1167,7 @@ def add_dated_rate(yarn_key: str, month: str, rests_on: str, rate: float | None 
 
 @tool(mirrors="POST /api/dated-rates/remove", writes=True)
 def remove_dated_rate(rate_id: int) -> dict:
-    """Take one dated yarn rate out, as Prices > Yarn prices does (rate_id from dated_rates). Purchase orders of that month
+    """Take one dated yarn rate out, as Market prices > Yarn prices does (rate_id from dated_rates). Purchase orders of that month
     then use today's rate for that yarn, unless another rate is entered. THIS CHANGES HOW THOSE ORDERS ARE COSTED, FOR
     EVERYONE; the person must confirm the yarn, the month and the rate first. [RATE RULE] The rate is kept, marked removed
     by "AI assistant", and loading the market history does not bring it back."""
@@ -1176,7 +1176,7 @@ def remove_dated_rate(rate_id: int) -> dict:
 
 @tool(mirrors="POST /api/dated-rates/market", writes=True)
 def load_market_dated_rates() -> dict:
-    """Load the market history's monthly rates as dated yarn rates, as Prices > Yarn prices does (see dated_market_preview
+    """Load the market history's monthly rates as dated yarn rates, as Market prices > Yarn prices does (see dated_market_preview
     first, and show the person what it would add). Only the yarns surely in the yarn master; a rate a person entered
     stays, a rate a person removed is not brought back, and a load that changes nothing writes nothing. THIS CHANGES THE
     YARN RATES PURCHASE ORDERS ARE COSTED ON, FOR EVERYONE; the person must confirm first. [RATE RULE] Recorded as entered
@@ -1279,7 +1279,7 @@ def remove_fabric_list_rows(keys: list[str]) -> dict:
 
 @tool(mirrors="POST /api/costsheet/upload", writes=True)
 def upload_mill_cost_sheet(file_base64: str, file_name: str) -> dict:
-    """Upload a mill cost sheet (Prices > Mill cost sheets): an .xlsx on RightPrice's cost sheet template, sent as base64
+    """Upload a mill cost sheet (Rates and settings > Mill rate card > Mill cost sheets): an .xlsx on RightPrice's cost sheet template, sent as base64
     with its name. THIS ADDS ROWS EVERYONE SEES on Mill cost sheets, and may make new drafts; it changes no rate. A mill's
     sheet sent again takes the place of that mill's earlier rows for the same fabric codes. The person must confirm the
     file first. Recorded as "AI assistant" on the database."""
@@ -1338,7 +1338,7 @@ def set_fabric_status(key: str, status: str | None = None, remarks: str | None =
 
 @tool(mirrors="POST /api/app-settings", writes=True)
 def set_trust_settings(values: dict) -> dict:
-    """Change Right cost's "Tool unsure" thresholds, as Prices > Calculation settings does (GP, 30 Nov 2026: they are
+    """Change Right cost's "Tool unsure" thresholds, as Rates and settings > Calculation settings does (GP, 30 Nov 2026: they are
     settings). THIS CHANGES WHAT EVERYONE SEES: which verdicts are Firm, and so the firm rupee figures on the supplier pages,
     the Suppliers tab and the Dashboard. No costing number or rate changes. Change one only when the person explicitly asked for that change, telling them the old figure and the new one first; the person must confirm.
     values: any of "trust_group_far" (times the should-cost, default 1.5), "trust_group_orders" (orders, default 3),
@@ -1467,7 +1467,7 @@ def upload_purchase_file(file_base64: str, file_name: str) -> dict:
 
 @tool(mirrors="GET /api/freight-rates")
 def freight_rates() -> dict:
-    """Freight rates by lane (Prices > Freight rates; GP, 1 Dec 2026: prices paid include freight and exclude GST): every lane
+    """Freight rates by lane (Rates and settings > Freight charges; GP, 1 Dec 2026: prices paid include freight and exclude GST): every lane
     seen in the bulk purchases (mill group, SAP supplier code, factory location, receiving plant) with the rate in force today
     and how it was found, every rate entered (never overwritten), the suppliers' factory locations, and the rule a purchase
     line finds its rate by."""
@@ -1479,7 +1479,7 @@ def freight_rates() -> dict:
 def set_freight_rate(plant: str, rs_per_kg: float, supplier_code: str = "", mill_group: str = "", location: str = "",
                      valid_from: str = "", note: str = "") -> dict:
     """Enter a freight rate (Rs a kg) for a lane: a supplier code (and a factory location where one code serves several) or a
-    whole mill group, to a receiving plant, holding from valid_from (today if not given), as Prices > Freight rates does. THIS
+    whole mill group, to a receiving plant, holding from valid_from (today if not given), as Rates and settings > Freight charges does. THIS
     CHANGES EVERY COMPARISON OF THAT LANE'S PRICES PAID WITH SHOULD-COST (a rate is added beside the earlier ones, never over
     them). Change one only when the person explicitly asked for that change, telling them the old figure and the new one
     first; the person must confirm. Recorded as "AI assistant"."""
@@ -1491,8 +1491,8 @@ def set_freight_rate(plant: str, rs_per_kg: float, supplier_code: str = "", mill
 
 @tool(mirrors="POST /api/freight-rates/location", writes=True)
 def set_supplier_location(supplier_code: str, location: str = "") -> dict:
-    """A supplier code's factory location (empty: none), so its lines find the freight rate of that location, as Prices >
-    Freight rates does. THIS CHANGES WHICH FREIGHT RATE THAT SUPPLIER'S PURCHASES TAKE. Change it only when the person
+    """A supplier code's factory location (empty: none), so its lines find the freight rate of that location, as Rates and
+    settings > Freight charges does. THIS CHANGES WHICH FREIGHT RATE THAT SUPPLIER'S PURCHASES TAKE. Change it only when the person
     explicitly asked for that change, telling them the old figure and the new one first; the person must confirm.
     Recorded as "AI assistant"."""
     from rules import freight
@@ -1669,7 +1669,7 @@ def set_order_type(sap_type: str, category: str) -> dict:
 
 @tool(mirrors="GET /api/fx-rates")
 def exchange_rates() -> dict:
-    """The exchange rates by month (Prices > Exchange rates): rupees per unit of each currency, each with its source (the RBI
+    """The exchange rates by month (Market prices > Exchange rates): rupees per unit of each currency, each with its source (the RBI
     reference rate by default; the rate actually paid where one is entered, which holds for that month), the ones kept but
     replaced, and the months and currencies the purchase history's import lines need, with or without a rate. Changes nothing."""
     from rules import fx
@@ -1678,7 +1678,7 @@ def exchange_rates() -> dict:
 
 @tool(mirrors="POST /api/fx-rates", writes=True)
 def add_exchange_rate(currency: str, month: str, rate: float, source: str = "", note: str = "") -> dict:
-    """Enter an exchange rate, as Prices > Exchange rates does: currency (USD, EUR ...), month (YYYY-MM), rate (rupees per unit
+    """Enter an exchange rate, as Market prices > Exchange rates does: currency (USD, EUR ...), month (YYYY-MM), rate (rupees per unit
     of the currency), source ("RBI reference rate", or "rate paid" for the rate actually paid; none: a Placeholder), note
     (where the figure is from). It takes the place of the month's rate of the same source (kept, marked replaced); a rate
     paid holds over the RBI rate. THIS CHANGES THE RUPEE PRICES OF IMPORT LINES EVERYONE SEES. RULE: enter a rate only when
@@ -1691,7 +1691,7 @@ def add_exchange_rate(currency: str, month: str, rate: float, source: str = "", 
 
 @tool(mirrors="POST /api/fx-rates/import", writes=True)
 def import_exchange_rates(file_base64: str, file_name: str) -> dict:
-    """Bring in a table of exchange rates as it is (.csv or .xlsx, sent as base64 with its name), as Prices > Exchange rates
+    """Bring in a table of exchange rates as it is (.csv or .xlsx, sent as base64 with its name), as Market prices > Exchange rates
     does: one rate per row, with the columns month (YYYY-MM), currency, rate or rate_inr (rupees per unit), and a source
     column, or days or method for RBI's monthly average ("RBI reference rate (average of 19 daily FBIL rates)"), and a note
     or source_url. Every row is checked first; nothing is entered unless all read. THIS CHANGES THE RUPEE PRICES OF IMPORT
@@ -1704,7 +1704,7 @@ def import_exchange_rates(file_base64: str, file_name: str) -> dict:
 # ------------------------------------------------------------------ Create cost checks (UI package D): weave merges and limits
 @tool(mirrors="GET /api/cost-checks")
 def create_cost_checks() -> dict:
-    """Create cost's checks (Prices > Calculation settings > Create cost checks): every suggested near-duplicate pair of
+    """Create cost's checks (Rates and settings > Calculation settings > Create cost checks): every suggested near-duplicate pair of
     weave names with whether the two cost the same on every route (and by how much where not) and the decision in force
     (kept separate, or merged with the name kept); each typed figure's limits (EPI, PPI, width, reed space, yarn count,
     quote, quantity, extra charge, weaving override) with their defaults; the record of decisions. Changes nothing."""
@@ -1752,7 +1752,7 @@ FORECAST_RULE = FORECAST_RULE_TEXT
 
 @tool(mirrors="GET /api/forecast")
 def yarn_forecast() -> dict:
-    """The yarn forecast (Prices > Yarn forecast): for each yarn of the yarn master and raw cotton, its fibre and scope,
+    """The yarn forecast (Market prices > Yarn prices > Yarn forecast): for each yarn of the yarn master and raw cotton, its fibre and scope,
     the series it rests on (and why), the model used or 'price stays as today' with why (GP's rule: a model only where
     its MAPE over the 12 months ahead is at least 2 points smaller than the naive baseline's with the 95% interval of the
     gain above zero), its backtest, and its rate for each of the next 12 months with the 95% interval; every series'
@@ -1794,7 +1794,7 @@ def budget_choices() -> dict:
 @tool(mirrors="POST /api/budget")
 def budget_costing(month: str, codes: list[str] | None = None, group: str = "", list_ids: list[str] | None = None,
                    previous: str = "") -> dict:
-    """The budget view (Prices > Budget): the fabrics asked for (fabric codes of Right cost, a Fab group's code such as
+    """The budget view (Market prices > Yarn prices > Yarn forecast > Fabric cost ahead): the fabrics asked for (fabric codes of Right cost, a Fab group's code such as
     F0001, or fabric-list row ids) costed on a previous month's yarn prices (default a year ago), today's (the yarn
     price setting's: a fibre's scope that holds a price in rupees a kilo, else the rate master) and the chosen month ahead's (YYYY-MM, one of the next 12), and with the latest mill cost sheets' inputs:
     each cost, the change and how much of it is yarn, and the yarn prices each figure rests on. Changes nothing.
@@ -1901,7 +1901,7 @@ def remove_yarn_scope_price(price_id: int) -> dict:
 
 
 import mcp_calculator; mcp_calculator.register(__import__("sys").modules[__name__])   # noqa: E402,E702  part F2: its tools (mcp_calculator.py)
-__import__("foundation.parts", fromlist=["tools"]).tools(tool, caller_name, "mcp_blends")     # Prices > Blend yarns (3 Dec 2026)
+__import__("foundation.parts", fromlist=["tools"]).tools(tool, caller_name, "mcp_blends")     # Market prices > Yarn prices (3 Dec 2026)
 # part F0: the error log, the change record, the deep health check and the feature switches (foundation/mcp_tools.py)
 from foundation import mcp_tools as _f0_tools  # noqa: E402
 _f0_tools.register(tool, caller_name)

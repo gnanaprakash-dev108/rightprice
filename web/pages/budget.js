@@ -1,4 +1,4 @@
-/* Prices > Budget (stage 6, GP's decision of 29 Nov 2026): fabric costs worked out from the yarn forecast, for budgeting.
+/* Market prices > Yarn prices > Yarn forecast > Fabric cost ahead (stage 6, GP's decision of 29 Nov 2026): fabric costs worked out from the yarn forecast, for budgeting.
    Every figure comes from the server (rules/forecast.py); nothing is worked out here but the drawing. Moved as it was from
    web/pages/forecast.js (one block per page, GP, 7 Dec 2026); its helpers shared with Yarn forecast are in
    web/pages/forecast-shared.js. */
@@ -28,12 +28,12 @@
         const pctTag = v => v === null || v === undefined ? "—" : h("span", { class: "tag " + (v > 0.05 ? "down" : v < -0.05 ? "up" : "flat") }, sgn(v) + "%");
         const none = !!r.no_forecast, allFlat = !none && r.rows.length && t.flat === r.rows.length;
         fill(out, none ? h("div", { class: "card yf-empty", role: "status" }, h("h2", {}, r.no_forecast.replace(": ", " — ")),
-            h("p", { style: "margin:6px 0 0" }, `So there is no predicted cost for ${r.month_label}: only the previous month and today's are worked out. ` + (can("do:yarn_data") ? "Work out the forecast on Prices > Yarn forecast." : "An admin works it out on Prices > Yarn forecast."))) : null,
+            h("p", { style: "margin:6px 0 0" }, `So there is no predicted cost for ${r.month_label}: only the previous month and today's are worked out. ` + (can("do:yarn_data") ? "Work out the forecast on Market prices > Yarn prices > Yarn forecast." : "An admin works it out on Market prices > Yarn prices > Yarn forecast."))) : null,
           h("div", { class: "grid g4" }, stat(`Previous (${r.previous_label})`, t.previous === null ? "—" : rs(t.previous), t.previous_is_today ? "the same as today's: no dated yarn rate of that month" : "per metre, " + r.weighted),
           stat("Current (today's rates)", t.current === null ? "—" : rs(t.current), t.previous_is_today ? "today's rates; the previous month could not be told apart" : t.from_previous_pct === null || t.from_previous_pct === undefined ? "" : `${sgn(t.from_previous_pct)}% from ${r.previous_label}`),
           stat(`Predicted (${r.month_label})`, none || t.predicted === null ? "—" : rs(t.predicted), none ? "No forecast yet" : allFlat ? r.flat_label : t.change_pct === undefined ? "" : `${sgn(t.change_pct)}% from today, all of it yarn` + (t.flat ? `; ${t.flat} of ${r.rows.length} flat` : "")),
           stat("With the mill cost sheets", t.with_sheets ? rs(t.with_sheets) : "—", t.with_sheets ? `${sgn(t.with_sheets_pct)}% from today` : !(r.sheets && r.sheets.length) ? "no mill cost sheet changes a mill cost input" : none ? "no forecast yet: this figure is the month ahead's, with the mill cost sheets' inputs" : "no mill input changed")),
-          r.previous_note ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.previous_label}: `), r.previous_note + ". Add dated yarn rates (Prices > Yarn prices) or keep a price series reaching back to it to tell the two apart.") : null,
+          r.previous_note ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.previous_label}: `), r.previous_note + ". Add dated yarn rates (Market prices > Yarn prices) or keep a price series reaching back to it to tell the two apart.") : null,
           !none && t.flat ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.flat_label}: `), allFlat ? `no model beat "price stays as today" for the yarns of these fabrics, so the predicted cost is today's cost. It is not a prediction that prices will hold.` : `${t.flat} of these ${r.rows.length} fabrics rest only on yarns for which no model beat "price stays as today"; their predicted cost is today's (marked flat in the table).`) : null,
           note(r.note, "info"), note(r.sheets_note, "info"),
           h("div", { class: "card" }, h("h2", {}, `${r.rows.length} fabrics`),

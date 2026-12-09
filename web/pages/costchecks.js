@@ -1,4 +1,4 @@
-/* Prices > Calculation settings > Create cost checks (UI package D, GP's decisions of 30 Nov 2026), for an admin or a
+/* Rates and settings > Calculation settings > Create cost checks (UI package D, GP's decisions of 30 Nov 2026), for an admin or a
    rates editor (do:edit_rates). Two parts, every decision kept with who and when, and undoable (rules/choices.py):
    - Weave merge suggestions, "like contact merge suggestions": near-duplicate names of the rate master's weave list, each
      pair with whether the two cost the same on every route. Keep separate, or Merge (choosing the name that stays): a
