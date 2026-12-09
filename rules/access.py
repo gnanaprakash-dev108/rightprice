@@ -359,7 +359,8 @@ PAGE_USES = {
     "page:rates": ["GET /api/meta", "GET /api/table/{sheet}",
                    "GET /api/app-settings",                                        # Calculation settings > Tool unsure
                    "GET /api/freight-rates", "GET /api/freight-rates/template",    # Freight charges (GP, 1 Dec 2026)
-                   "GET /api/rates/versions"],                                     # part P2: last saved by/when, earlier versions
+                   "GET /api/rates/versions",                                      # part P2: last saved by/when, earlier versions
+                   "GET /api/mill-cards", "GET /api/mill-cards/{key}", "GET /api/mill-cards/{key}/versions"],          # IA v3 part F: a rate card per mill (Rate card's Mill picker)
     "page:costsheets": ["GET /api/meta", "GET /api/costsheet", "GET /api/costsheet/template"],
     "page:users": ["GET /api/users"],
     "page:plan_purchases": ["GET /api/meta", "GET /api/calculator", "GET /api/plan", "GET /api/plan/download"],     # part F2 (web/pages/plan.js)

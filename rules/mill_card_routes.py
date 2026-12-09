@@ -1,7 +1,5 @@
 """The addresses of a rate card per mill (IA v3 part F; the rule is rules/mill_cards.py), each with its permission, put on the
-app by one line of server.py. Looking needs Rates and settings (page:rates, the permission track E adds) or, until a role's
-choices carry it, Market prices' page:prices (a ROUTES tuple, as access.GRID_NOTE says: an address either page reads opens
-with either). Changing a card is do:edit_rates; going back on one is do:restore_rates, an admin's alone, refused while user
+app by one line of server.py. Looking needs Rates and settings (page:rates, IA v3 E7: only its pages read the cards). Changing a card is do:edit_rates; going back on one is do:restore_rates, an admin's alone, refused while user
 roles are off (as the rate master's)."""
 from fastapi import Body, Request
 
@@ -9,8 +7,8 @@ from foundation.parts import Router
 from rules import access, common, freight, mill_cards
 
 router = Router("IA3-F")
-# page:rates once track E's permission is in access.LABEL (until then Market prices' page:prices alone opens them)
-VIEW = tuple(p for p in ("page:rates", "page:prices") if p in access.LABEL)
+# the cards are read by Rates and settings' pages only (Rate card, Freight charges): page:rates (IA v3 E7)
+VIEW = "page:rates"
 
 
 def _who(request):
