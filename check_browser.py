@@ -129,7 +129,8 @@ PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton
          ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
          ("costsheets", "Mill rate card"), ("fx", "Exchange rates"), ("forecast", "Yarn prices"), ("budget", "Yarn prices"),          # stage 6
          ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn prices"), ("forecast/settings", "Yarn prices"),
-         ("uploads", "Uploads"), ("plan", "Plan purchases")]           # part F2: Right cost's uploads; Purchases > Plan purchases
+         ("uploads", "Uploads"), ("plan", "Plan purchases"),
+         ("cotton-in", "Cotton prices"), ("fx-in", "Exchange rates")]          # IA v3 part D: the Bring in tabs of Cotton prices and Exchange rates           # part F2: Right cost's uploads; Purchases > Plan purchases
 POPUP_TABS = [("cost", "New cost"), ("bulk", "Bulk upload")]          # IA v3: New cost's popup (Bulk upload: today Upload quotes, until part H)
 # the colours each theme gives (computed): the page's background, a page's text, a card
 THEME = {"light": ("rgb(242, 240, 235)", "rgb(15, 23, 42)", "rgb(255, 255, 255)"), "dark": ("rgb(11, 17, 32)", "rgb(229, 231, 235)", "rgb(21, 29, 46)")}          # IA v3 (FE-Kit's --rp-*)
@@ -164,7 +165,8 @@ TYPE = """sels => sels.map(s => { const e = document.querySelector(s); if (!e) r
 # what each address needs (GP's permissions, rules/access.py): the shell's pages, and the New cost popup's tabs; a page
 # or tab not named here needs nothing. Written out here, not read from web/access.js, so a wrong need there shows.
 NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "page:prices", "cotton": "page:prices", "rates": "page:prices", "freight": "page:prices", "samples": "page:groups",
-         "ratecard": "page:prices", "settings": "page:prices", "costsheets": "page:costsheets", "intake": "do:edit_rates",
+         "ratecard": "page:prices", "settings": "page:prices", "costsheets": "page:costsheets",
+         "intake": ("do:edit_rates", "page:forecast"),          # IA v3 D8: the three ways in, or Data sources and Our mills' prices (either opens it)
          "rightcost": "page:rightcost", "item": "page:rightcost", "supplier": "page:rightcost", "users": "page:users",
          "cost": "page:cost", "compare": "page:cost", "uploads": "page:list", "plan": "page:plan_purchases", "pack": "page:pack",
          "group": "page:groups", "groups": "page:groups", "purchase-files": "page:purchase_files",         # stage 2 (web/pages/purchases-*.js)
@@ -172,7 +174,7 @@ NEEDS = {"dashboard": "page:dashboard", "suppliers": "page:rightcost", "yarn": "
          "purchase-lines": "page:purchase_lines", "fx": "page:prices",                                     # every purchase line; Market prices > Exchange rates
          "forecast": "page:forecast", "budget": "page:forecast", "forecast/sources": "page:forecast", "forecast/mills": "page:forecast",
          "forecast/report": "page:forecast", "forecast/settings": "page:forecast"}                                         # stage 6 (web/pages/forecast.js)
-NEEDS["blendyarns"] = "page:prices"          # Market prices > Yarn prices (3 Dec 2026)
+NEEDS["blendyarns"] = "page:prices"          # Blend yarns' old address: Yarn prices > Blends and other fibres (IA v3 D3)
 NEEDS.update({"bulk": "do:upload", "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates"})          # IA v3: New cost > Bulk upload; the Bring in tabs
 # what the menus offer (IA v3): Home's, Market prices' and Rates and settings' sections, each tab of them this person sees
 # (not the ones not built yet), and the New cost popup's tabs
@@ -464,7 +466,7 @@ def smoke_pages(app, rich):
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
              "fab-library/" + rich["code"], "users", "uploads", "plan", "audit", "errors", "switches", "health", "connections"]
-    pages.append("blendyarns")                 # Market prices > Yarn prices (3 Dec 2026)
+    pages += ["blendyarns", "cotton-in", "fx-in"]          # Blend yarns' old address (now Yarn prices > Blends); IA v3 part D's Bring in tabs
     # IA v3: New cost (a popup), the Negotiation pack (its own popup over Right cost), Compare (a tab of Right cost)
     return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t in ("cost", "pack")] + [
         ("dashboard?new=compare", PAGE_BLOCK["compare"], ".main .rc-compare > .pg")]
@@ -1073,7 +1075,7 @@ def package_d(browser, p, app, check):
     tab_ratio = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         const t = document.querySelector('.framehead .tab:not(.on)'), a = lum(getComputedStyle(t).color), b = lum(getComputedStyle(t.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }""")
     strip = page.evaluate("(() => { const s = document.querySelector('.framehead .tabs'); return [...s.querySelectorAll('.tab')].every(t => t.getBoundingClientRect().right <= s.getBoundingClientRect().right + 1) })()")
-    page.goto(f"{app.base}/#cotton"); page.wait_for_selector("#cot-date")
+    page.goto(f"{app.base}/#cotton-in"); page.wait_for_selector("#cot-date")          # IA v3 D5: the form is Cotton prices > Bring in prices
     date_txt = page.evaluate("document.querySelector('#cot-date .datebox-t').value")
     bad_words = {k: [l[:90] for l in v.splitlines() if re.search(r"V1|Pilot calibration|Pilot-checked|Blend yarn placeholders added|inputs/|came with the code|Held-back|calibration draft|What the pilot", l)] for k, v in texts.items()}
     bad_fc = [l[:90] for l in fc.splitlines() if re.search(r"\bGP\b|Inteli|\d{4}-\d{2}-\d{2}|MAPE|baseline", l)]
@@ -1865,11 +1867,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "plines": 60,           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
             "localtable": 40,       # Right cost's table with the rows in the browser (checks/localtable_browser.py)
             "fabgroups": 60,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
-            "connector": 40}        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
+            "connector": 40,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
+            "market": 60}           # IA v3 part D: Market prices (checks/market_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector", "market")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1892,7 +1895,7 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers
 SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3-C) start their own apps
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib and connector too
-          ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
+          ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market"),          # market (IA v3 part D) starts its own app
           ("package_e", "blocks", "f25", "p2", "suppliers"),        # suppliers (part F3-C) starts its own app
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
@@ -1907,7 +1910,7 @@ CHECK_TAGS = {
     "smoke": ["SMOKE", "FE-Shell", "FE-Kit"],
     "1": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared",
           "FE-RightCost-Uploads", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton",
-          "FE-Market-FX", "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+          "FE-Market-FX", "FE-Market-BringIn", "FE-Market-CottonIn", "FE-Market-FXIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
           "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
           "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary"],
     "1b": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared"],
@@ -1920,7 +1923,7 @@ CHECK_TAGS = {
     "2-fabric": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared"],
     "2-supplier": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Supplier-Page", "FE-Market-Shared", "FE-Market-Yarn", "FE-Purchases-Shared",
                    "BE-Suppliers"],
-    "2-prices": ["FE-Shell", "FE-Kit", "FE-CreateCost", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-BringIn",
+    "2-prices": ["FE-Shell", "FE-Kit", "FE-CreateCost", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-BringIn",
                  "FE-Rates-RateCard", "FE-Rates-CostSheets", "BE-Rates", "BE-RightCost", "BE-Purchases"],
     "2-packageb": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
                    "FE-Rates-Settings", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup", "BE-RightCost",
@@ -1937,8 +1940,8 @@ CHECK_TAGS = {
                "FE-Market-Yarn", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroups", "FE-Purchases-Files",
                "FE-Purchases-Lines", "FE-Purchases-FabLibrary"],
     "package_d": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page",
-                  "FE-CreateCost", "FE-RightCost-Shared", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX",
-                  "FE-Rates-Freight", "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets",
+                  "FE-CreateCost", "FE-RightCost-Shared", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-FX",
+                  "FE-Market-FXIn", "FE-Rates-Freight", "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets",
                   "FE-Rates-Settings", "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-FabGroup",
                   "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-Users", "BE-Settings"],
     "package_e": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-Market-Shared",
@@ -1975,12 +1978,16 @@ CHECK_TAGS = {
                   "FE-Purchases-FabGroups", "BE-FabGroups", "BE-Server"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): the "Allow Claude?" page and Claude connections
     "connector": ["FE-Shell", "FE-Kit", "FE-Connect-Allow", "FE-Connections", "BE-Connect"],
+    # IA v3 part D (checks/market_browser.py): Market prices' pages, with users and roles on (an admin and a Viewer)
+    "market": ["FE-Shell", "FE-Kit", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-CottonIn", "FE-Market-FX",
+               "FE-Market-FXIn", "FE-Market-BringIn", "FE-Market-YarnForecast", "FE-Market-CostAhead", "BE-Access"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
 PAGE_BLOCK = {"dashboard": "FE-Home", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "uploads": "FE-RightCost-Uploads",
               "meeting": "FE-Meeting", "club": "FE-Club", "plan": "FE-Purchases-Plan", "cost": "FE-CreateCost", "compare": "FE-Compare", "pack": "FE-Pack",
               "yarn": "FE-Market-Yarn", "cotton": "FE-Market-Cotton", "fx": "FE-Market-FX", "freight": "FE-Rates-Freight", "blendyarns": "FE-Market-Yarn",
+              "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn",
               "intake": "FE-Market-BringIn", "rates": "FE-Rates-RateCard", "ratecard": "FE-Rates-RateCard", "costsheets": "FE-Rates-CostSheets",
               "settings": "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", "forecast": "FE-Market-YarnForecast", "budget": "FE-Market-CostAhead",
               "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", "groups": "FE-Purchases-FabGroups", "group": "FE-Purchases-FabGroup",
@@ -2005,6 +2012,7 @@ import suppliers_browser  # noqa: E402     part F3-C: the Supplier list on Right
 import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
 import localtable_browser  # noqa: E402     Right cost's table with the rows in the browser (RP.table, cfg.local)
 import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right cost's table (RP.table)
+import market_browser  # noqa: E402     IA v3 part D: Market prices
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -3082,10 +3090,11 @@ def main():
                       len(app.api("/api/table/Market_Yarn")["rows"]) == market + 2 and "2 rows added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
                 page.context.close()
                 page = tab()
-                open_at(page, "cotton")
+                open_at(page, "cotton-in")          # IA v3 D5: the form is Cotton prices > Bring in prices; saved, Cotton prices opens
                 page.fill("#cot-price", "55800")
                 page.fill("#cot-source", "browser check")
                 page.press("#cot-price", "Enter")
+                page.wait_for_function("() => location.hash === '#cotton'")
                 page.wait_for_function("() => /55,800/.test((document.querySelector('.pg .stat .val') || {}).textContent || '')")
                 check("Cotton prices: a price added with Enter is saved and shown", app.api("/api/cotton")["points"][-1][1] == 55800
                       and "Cotton price added" in page.inner_text("#toast") and not page.errors, str(page.errors[:3]))
@@ -3535,12 +3544,13 @@ def main():
                       f"{bt[:300]!r} {page.errors[:3]}")
                 page.context.close()
                 page = tab("light", PHONE)
-                open_at(page, "forecast/mills")
+                open_at(page, "forecast/mills")          # IA v3: Bring in prices > Our mills' prices; the form opens on "+ Add prices"
+                page.click(".pg #ib-mills button:has-text('+ Add prices')")
                 page.select_option(".pg table.edit select[aria-label='Yarn']", "Polyester 75D")
                 page.fill(".pg table.edit input[aria-label='Month']", "2026-10")
                 page.fill(".pg table.edit input[aria-label='Rs/kg']", "151")
                 page.fill(".pg table.edit input[aria-label='Mill']", "Browser Mill")
-                page.click(".pg button:has-text('Add'):not(:has-text('line'))")
+                page.click(".pg button[data-add='prices']")
                 page.wait_for_selector(".pg td:has-text('Browser Mill'), .pg .rpg-card:has-text('Browser Mill')", timeout=60000)          # part F3-B: a phone's prices as cards
                 wide = page.evaluate("document.documentElement.scrollWidth")
                 check("Our mills' prices: a price typed on a phone is added and listed (it feeds the fibres whose scope is our mills' prices)",
@@ -3807,12 +3817,14 @@ def main():
                         return page.locator(where)
 
                     box = at("yarn")
+                    page.click(".pg details[data-fold='dated'] > summary")          # IA v3 D2: Dated yarn rates is a folded card under the table
                     page.wait_for_selector(".pg .dr-card h3:has-text('In force')", timeout=120000)
                     seen["edit rates"] = box.locator("button:has-text('Edit'):visible").count() > 0
-                    seen["bring in prices"] = box.locator("a:has-text('Bring in prices')").count() > 0 or page.locator(".main .tab:has-text('Bring in prices')").count() > 0
                     seen["dated rate entry"] = box.locator("#dr-yarn").count() > 0
                     seen["rate tables edit"] = at("rates").locator("button:has-text('Edit this table')").is_visible()
-                    seen["add cotton"] = at("cotton").locator("#cot-price").count() > 0
+                    page.goto(f"{app.base}/?at={time.time()}#cotton-in")          # IA v3 D5: Cotton prices > Bring in prices
+                    page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
+                    seen["add cotton"] = page.locator(".pg #cot-price").count() > 0
                     box = at("costsheets")
                     seen["cost sheet upload"] = box.locator("#cs-file").count() > 0
                     seen["apply drafts"] = box.locator(".card-head .btn.primary").count() > 0
@@ -3829,11 +3841,14 @@ def main():
                     page.goto(f"{app.base}/?at={time.time()}#intake")
                     page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
                     seen["intake page"] = page.locator(".main .ua-nopage", has_text="not open to your role").count() == 0
+                    seen["bring in prices"] = page.locator(".pg .ib-way").count() == 3          # IA v3 D8: the three ways in (a file, a web page, a price service)
                     seen["merge groups"] = at("groups", ".main .toolbar").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator(".mergerow").count() > 0          # stage 2 (part F3: the toolbar is the table's, inside the page)
                     seen["purchase upload"] = at("purchase-files", ".main .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0
                     seen["library upload"] = at("fab-library", ".main .rp-lib .stiles").locator("xpath=..").locator(".uprow input[type=file]").count() > 0   # the Fab library
                     seen["order types"] = at("purchase-lines", ".main .rpt[data-table='purchase-lines'] .rctool").locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' rp-purch ')]").locator("select[aria-label^='Order type of']").count() > 0     # (part F3: the filters are the table's, inside the page)
-                    seen["exchange rate entry"] = at("fx").locator("#fx-rate").count() > 0
+                    page.goto(f"{app.base}/?at={time.time()}#fx-in")          # IA v3 D6: Exchange rates > Bring in exchange rates
+                    page.wait_for_function(shut, arg=".pgbox > .pg", timeout=60000)
+                    seen["exchange rate entry"] = page.locator(".pg #fx-rate").count() > 0
                     page.context.close()
                     return seen, page.refused + page.errors
 
@@ -3850,7 +3865,8 @@ def main():
                     allowed = set(app.api("/api/me", who=who)["allowed"])
 
                     def may(addr):
-                        return addr not in NEEDS or NEEDS[addr] in allowed
+                        need = NEEDS.get(addr)
+                        return need is None or bool({need} if isinstance(need, str) else set(need)) & allowed          # a tuple: any one of them
                     page, wrong = person(who), []
                     for addr, hsh, sel in addresses:
                         page.goto(f"{app.base}/?at={time.time()}#{hsh}")
@@ -3872,13 +3888,15 @@ def main():
                         if addr == "dashboard":
                             page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me")
                             menus = set(page.evaluate(OFFERED))
-                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk"] if may(a)}
+                            want = {a for a in ["dashboard", "freight", "yarn", "cotton", "intake", "ratecard", "costsheets", "settings", "fx", "forecast", "cost", "bulk",
+                                                "cotton-in", "fx-in"] if may(a)}
                             if menus != want:
                                 wrong.append(f"the menus offer {sorted(menus - want)} too, and not {sorted(want - menus)}")
                     page.context.close()
                     return wrong + page.refused + page.errors
 
-                want = {"Viewer": set(), "Buyer": {"mark seen", "list upload", "add to list", "cost sheet upload"}}
+                # IA v3 D8: Bring in prices opens for page:forecast too (Data sources and Our mills' prices), its three ways in for do:edit_rates only
+                want = {"Viewer": {"intake page"}, "Buyer": {"mark seen", "list upload", "add to list", "cost sheet upload", "intake page"}}
                 want["Rates editor"] = {"edit rates", "bring in prices", "dated rate entry", "rate tables edit", "add cotton", "cost sheet upload",
                                         "apply drafts", "mark seen", "list upload", "add to list", "intake page",
                                         "merge groups", "purchase upload", "library upload", "order types", "exchange rate entry"}
@@ -3913,7 +3931,7 @@ def main():
                       f"{boxed} of {notes} boxed {page.errors[:3]}")
                 page.context.close()
                 # each page unticked in turn, for a Buyer: that page goes, every other still works, and nothing is refused
-                for perm in [k for k in sorted(set(NEEDS.values())) if k.startswith("page:") and k != "page:users"]:
+                for perm in [k for k in sorted({x for v in NEEDS.values() for x in ((v,) if isinstance(v, str) else v)}) if k.startswith("page:") and k != "page:users"]:
                     app.api("/api/users/permissions", {"changes": [{"role": "Buyer", "permission": perm, "allowed": False}]}, who="gp@example.com")
                     wrong = walk("b@example.com")
                     app.api("/api/users/permissions", {"changes": [{"role": "Buyer", "permission": perm, "allowed": True}]}, who="gp@example.com")
@@ -4000,6 +4018,12 @@ def main():
                 app.stop()          # an app of its own, with users and roles on and the MCP token set
                 app = None
             connector_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- market: IA v3 part D, Market prices (checks/market_browser.py)
+        if run_section("market"):
+            if app:
+                app.stop()          # an app of its own, with users and roles on (an admin and a Viewer)
+                app = None
+            market_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):
