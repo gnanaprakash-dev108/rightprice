@@ -137,7 +137,7 @@ CHECK_TAGS = {
             "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
-    "uploads": ["BE-Uploads", "DB-Uploads"],
+    "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
     # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
     "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
                   "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
@@ -151,7 +151,7 @@ CHECK_TAGS = {
                "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
                "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
-               "FE-Users"],
+               "FE-Users", "FE-BulkUpload", "FE-Uploads"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk", "BE-Uploads"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py
@@ -4281,11 +4281,15 @@ def front_end_calls(routes):
     web/pages/users.js: Users and roles; web/pages/forecast-shared.js: what Yarn forecast and Budget share."""
     templates = sorted({k.split(" ", 1)[1] for k in routes if " /api/" in k}, key=len, reverse=True)
 
-    def address(literal):
-        for t in templates:
-            if literal == t or ("{" in t and literal == t.split("{")[0]):
-                return t
-        return literal
+    def address(literal, after=""):
+        hits = [t for t in templates if literal == t or ("{" in t and literal == t.split("{")[0])]
+        # IA v3 part H: `/api/uploads/${b}` and `/api/uploads/${b}/discard` share a start: the path after the ${...} picks the template
+        tail = re.match(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}([A-Za-z0-9_/-]*)", after)
+        if tail and len(hits) > 1:
+            for t in hits:
+                if "}" in t and t.split("}", 1)[1] == tail.group(1):
+                    return t
+        return hits[0] if hits else literal
 
     def calls(text):
         out = set()
@@ -4299,7 +4303,7 @@ def front_end_calls(routes):
                 verb = "POST"
             else:
                 verb = method.group(1).upper() if method else "GET"
-            out.add(f"{verb} {address(m.group(1))}")
+            out.add(f"{verb} {address(m.group(1), text[m.end():m.end() + 200])}")
         return out
 
     read = lambda name: open(os.path.join(HERE, "web", name), encoding="utf8").read()

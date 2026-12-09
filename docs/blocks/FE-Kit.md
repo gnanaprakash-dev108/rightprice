@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part H: no Export without a download (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
+
+RP.table on the server's rows offered Export even when the page gave no download address (`cfg.download`), and the click
+failed. Now Export shows only with a download (or `cfg.exportShown`); the Uploads page (FE-Uploads) has none. No other page
+changes: every other server list has its download. Checked: check_browser uploads.
+
 ## IA v3, track 1: the new look's colours and Poppins (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md part C; not merged)
 
 Every colour is a variable here (`--rp-*` in web/pages/common.css), light and dark: page Cloud Dancer #f2f0eb, accent Aqua

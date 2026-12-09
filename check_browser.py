@@ -129,8 +129,9 @@ PAGES = [("dashboard", "Dashboard"), ("yarn", "Yarn prices"), ("cotton", "Cotton
          ("intake", "Yarn prices"), ("rates", "Mill rate card"), ("ratecard", "Mill rate card"), ("settings", "Calculation settings"),
          ("costsheets", "Mill rate card"), ("fx", "Exchange rates"), ("forecast", "Yarn prices"), ("budget", "Yarn prices"),          # stage 6
          ("forecast/sources", "Yarn prices"), ("forecast/mills", "Yarn prices"), ("forecast/report", "Yarn prices"), ("forecast/settings", "Yarn prices"),
-         ("uploads", "Uploads"), ("plan", "Plan purchases")]           # part F2: Right cost's uploads; Purchases > Plan purchases
-POPUP_TABS = [("cost", "New cost"), ("bulk", "Bulk upload")]          # IA v3: New cost's popup (Bulk upload: today Upload quotes, until part H)
+         ("uploads", "Uploads"), ("plan", "Plan purchases"),           # part F2: Right cost's uploads; Purchases > Plan purchases
+         ("all-uploads", "Uploads")]           # IA v3 part H: the Uploads page (every upload's batch)
+POPUP_TABS = [("cost", "New cost"), ("bulk", "Bulk upload")]          # IA v3: New cost's popup (part H: Bulk upload, FE-BulkUpload)
 # the colours each theme gives (computed): the page's background, a page's text, a card
 THEME = {"light": ("rgb(242, 240, 235)", "rgb(15, 23, 42)", "rgb(255, 255, 255)"), "dark": ("rgb(11, 17, 32)", "rgb(229, 231, 235)", "rgb(21, 29, 46)")}          # IA v3 (FE-Kit's --rp-*)
 # the browser may be offline from the web font; that is not a fault of the app
@@ -463,10 +464,10 @@ def smoke_pages(app, rich):
     pages = ["dashboard", "rightcost", "item/Purchase orders|" + rich["code"], "suppliers", "supplier/" + mill, "yarn", "cotton", "fx", "intake",
              "rates", "ratecard", "costsheets", "settings", "cost-checks", "forecast", "forecast/sources", "forecast/mills", "forecast/report",
              "forecast/settings", "budget", "purchase-files", "purchase-lines", "groups", "group/" + rich["group"], "fab-library",
-             "fab-library/" + rich["code"], "users", "uploads", "plan", "audit", "errors", "switches", "health", "connections"]
+             "fab-library/" + rich["code"], "users", "uploads", "all-uploads", "plan", "audit", "errors", "switches", "health", "connections"]
     pages.append("blendyarns")                 # Market prices > Yarn prices (3 Dec 2026)
     # IA v3: New cost (a popup), the Negotiation pack (its own popup over Right cost), Compare (a tab of Right cost)
-    return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t in ("cost", "pack")] + [
+    return [(a, page_block(a), ".main") for a in pages] + [(f"dashboard?new={t}", PAGE_BLOCK[t], ".popup .pgbox > .pg") for t in ("cost", "bulk", "pack")] + [
         ("dashboard?new=compare", PAGE_BLOCK["compare"], ".main .rc-compare > .pg")]
 
 
@@ -1866,11 +1867,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "localtable": 40,       # Right cost's table with the rows in the browser (checks/localtable_browser.py)
             "fabgroups": 60,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
             "connector": 40,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
-            "notify": 40}           # the Notifications sheet, the bell (checks/notify_browser.py)
+            "notify": 40,           # the Notifications sheet, the bell (checks/notify_browser.py)
+            "uploads": 90}          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector", "notify")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector", "notify", "uploads")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1894,7 +1896,7 @@ SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector", "notify"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib and connector too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d"),
-          ("package_e", "blocks", "f25", "p2", "suppliers"),        # suppliers (part F3-C) starts its own app
+          ("package_e", "blocks", "f25", "p2", "suppliers", "uploads"),        # suppliers (part F3-C) and uploads (part H) start their own apps
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
@@ -1910,14 +1912,14 @@ CHECK_TAGS = {
           "FE-RightCost-Uploads", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton",
           "FE-Market-FX", "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
           "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
-          "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary"],
+          "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-BulkUpload", "FE-Uploads"],
     "1b": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared"],
     "1c": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
            "FE-Purchases-Shared", "FE-Purchases-FabGroup", "FE-Purchases-SamplesBulk"],
     "2-create": ["FE-Shell", "FE-Kit", "FE-CreateCost", "BE-Engine", "BE-RightCost"],
     "2-calc": ["FE-Shell", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
-               "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "BE-Calculator", "BE-NegoDesk",
-               "BE-Pack", "BE-RightCost"],
+               "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "FE-BulkUpload", "BE-Calculator",
+               "BE-NegoDesk", "BE-Pack", "BE-RightCost"],
     "2-fabric": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared"],
     "2-supplier": ["FE-Shell", "FE-Kit", "FE-Home", "FE-Supplier-Page", "FE-Market-Shared", "FE-Market-Yarn", "FE-Purchases-Shared",
                    "BE-Suppliers"],
@@ -1978,6 +1980,8 @@ CHECK_TAGS = {
     "connector": ["FE-Shell", "FE-Kit", "FE-Connect-Allow", "FE-Connections", "BE-Connect"],
     # the Notifications sheet the bell opens (IA v3 part I): a fake Push API in the page, a fake push service in the server
     "notify": ["FE-Shell", "FE-Kit", "FE-Notifications", "BE-Notifications"],
+    # IA v3 part H (9 Dec 2026): New cost > Bulk upload and the Uploads page, with a batch's side panel
+    "uploads": ["FE-Shell", "FE-Kit", "FE-BulkUpload", "FE-Uploads", "FE-RightCost-Shared", "BE-Uploads"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -1989,7 +1993,7 @@ PAGE_BLOCK = {"dashboard": "FE-Home", "rightcost": "FE-RightCost-List", "item": 
               "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", "groups": "FE-Purchases-FabGroups", "group": "FE-Purchases-FabGroup",
               "samples": "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", "suppliers": "FE-Suppliers", "supplier": "FE-Supplier-Page",
               "users": "FE-Users", "audit": "FE-Admin-ChangeRecord", "errors": "FE-Admin-ErrorLog", "switches": "FE-Admin-Switches", "health": "FE-Admin-Health",
-              "connections": "FE-Connections"}
+              "connections": "FE-Connections", "all-uploads": "FE-Uploads", "bulk": "FE-BulkUpload"}
 sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
@@ -2009,6 +2013,7 @@ import suppliers_browser  # noqa: E402     part F3-C: the Supplier list on Right
 import plines_browser  # noqa: E402     part F3-C: Purchase lines on Right cost's table (RP.table)
 import localtable_browser  # noqa: E402     Right cost's table with the rows in the browser (RP.table, cfg.local)
 import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right cost's table (RP.table)
+import all_uploads_browser  # noqa: E402     IA v3 part H: New cost > Bulk upload and the Uploads page
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -4010,6 +4015,12 @@ def main():
                 app.stop()          # an app of its own, with users and roles on and a fake push service
                 app = None
             notify_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- uploads: IA v3 part H, Bulk upload and the Uploads page (checks/all_uploads_browser.py)
+        if run_section("uploads"):
+            if app:
+                app.stop()          # an app of its own, with users and roles on (an admin and a Buyer)
+                app = None
+            all_uploads_browser.run(data, check, sys.modules[__name__])
 
         # ---------------------------------------------------------------- blocks: the admins' block names (docs/BLOCKS.md)
         if run_section("blocks"):

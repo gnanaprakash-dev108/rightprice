@@ -28,7 +28,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 ## New cost (Right cost's button)
 
 - `FE-CreateCost` · New cost › New cost · `#rightcost?new=cost` (`#cost` too) · Uses: BE-Engine, BE-RightCost, BE-FabGroups, BE-Settings
-- New cost › Bulk upload · `#rightcost?new=bulk` (`#bulk` too) · today Upload quotes; its own block (FE-BulkUpload) comes with part H
+- `FE-BulkUpload` · New cost › Bulk upload · `#rightcost?new=bulk` (`#bulk` too; Right cost's Upload quotes opens it) · Uses: BE-Uploads
 - `FE-Pack` · Negotiation pack (a popup over Right cost › Negotiation desk) · `#rightcost?new=pack` · Uses: BE-Pack
 
 ## Market prices
@@ -64,6 +64,10 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Supplier-Page` · A supplier's page · `#supplier/<a mill>` · Uses: BE-Suppliers, BE-RightCost
 - `FE-Purchases-Plan` · Plan purchases · `#plan` · Uses: BE-NegoDesk
 
+## The side panel's foot
+
+- `FE-Uploads` · Uploads (every upload's batch; a batch's side panel, line by line) · `#all-uploads` · Uses: BE-Uploads
+
 ## The account menu (the initials)
 
 - `FE-Users` · Users and roles · `#users` · Uses: BE-Access
@@ -83,7 +87,7 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 
 ## Shell and shared parts (not pages: a change here changes several pages)
 
-- `FE-Shell` · The side panel, its menus and pop-ups, the account menu, the phone's bottom bar, Uploads, Downloads and Notifications at the panel's foot (`#all-uploads`: Coming soon until part H) · every page · Uses: BE-RightCost, BE-Access
+- `FE-Shell` · The side panel, its menus and pop-ups, the account menu, the phone's bottom bar, Uploads, Downloads and Notifications at the panel's foot (the Uploads page itself: FE-Uploads) · every page · Uses: BE-RightCost, BE-Access
 - `FE-Kit` · What every page shares: tables, buttons, figures, dates · every page · Uses: BE-Engine, BE-Dashboard
 - `FE-RightCost-Shared` · Right cost's head, tabs and tiles, Upload quotes · Right cost's pages · Uses: BE-Calculator
 - `FE-Market-Shared` · The dated yarn rates card; Yarn forecast's and Fabric cost ahead's helpers · Yarn prices, Bring in prices, Yarn forecast, Fabric cost ahead · Uses: BE-Rates, BE-Forecast

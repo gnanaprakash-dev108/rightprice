@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part H: Upload quotes opens Bulk upload (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
+
+Upload quotes (`calcUpload`) now opens New cost > Bulk upload (FE-BulkUpload) instead of its own dialog; the dialog and its
+import check table (`calcCheckTable`) are gone. The column form for a mill's own layout is kept here as
+`calcColumnsForm(m, name, onGo)`, which Bulk upload shows on drop, and the template link as `calcTemplateLink`. The dialog's
+old rules in rightcost-shared.css are left as they were (another track's tidy). Checked: check_browser 2-calc, uploads.
+
 ## Each page its own style file (7 Dec 2026, branch claude/page-styles-179666801320071; GP's rule "each page has its own style file"; not merged)
 
 `web/pages/calculator.css` and `web/pages/nego.css` (this block's, mixing the rules of several pages) are cut into one file

@@ -1,0 +1,71 @@
+/* FE-Uploads: the Uploads page's own look (web/pages/all-uploads.js; picture 07). Colours from FE-Kit's --rp-* only:
+   passed and done in the link teal, failed in red, waiting and working in aqua. */
+.upl-page { min-width: 0; }
+.upl-page .grid td[data-col="icon"], .upl-page .grid th[data-col="icon"] { text-align: center; padding: 0 4px; }
+.upl-page tr.upl-r { cursor: pointer; }
+.upl-page tr.upl-open td { background: var(--rp-selected); }
+.upl-id { font-weight: 700; color: var(--rp-link); }
+
+/* the status icon: ✓ done, ⚠ failed lines or file, a turning ring while working, ◉ waiting for Import, … queued */
+.upl-ic { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; box-sizing: border-box; font-size: 11px; font-weight: 800; line-height: 1; vertical-align: middle; }
+.upl-ic-done { background: var(--rp-link); }
+.upl-ic-done::after { content: ""; width: 7px; height: 4px; border: solid var(--rp-card); border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.upl-ic-warn { border-radius: 0; width: 16px; height: 15px; background: var(--rp-above); clip-path: polygon(50% 0, 100% 100%, 0 100%); color: var(--rp-card); font-size: 10px; padding-top: 4px; }
+.upl-ic-working { border: 2px solid var(--rp-aqua-soft); border-top-color: var(--rp-aqua); }
+.upl-ic-waiting { border: 2px solid var(--rp-aqua); background: radial-gradient(circle, var(--rp-ink) 0 3px, transparent 3.5px); }
+.upl-ic-queued { color: var(--rp-text2); width: auto; }
+@media (prefers-reduced-motion: no-preference) { .upl-ic-working { animation: upl-turn 1s linear infinite; } }
+@keyframes upl-turn { to { transform: rotate(360deg); } }
+
+/* the words: Status, Summary, a line's status */
+.upl-st { font-weight: 600; color: var(--rp-link); }
+.upl-st-queued, .upl-st-discarded { color: var(--rp-text2); font-weight: 500; }
+.upl-st-failed { color: var(--rp-red); }
+.upl-st-expired { color: var(--rp-amber); }
+.upl-pass { color: var(--rp-link); }
+.upl-fail { color: var(--rp-red); }
+.upl-quiet { color: var(--rp-text2); }
+.upl-sum b { font-weight: 700; }
+.upl-pipe { color: var(--rp-text2); }
+
+/* Records Processed: "done | total", a thin bar under it while In Progress */
+.upl-rec { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.upl-bar { display: block; width: 76px; height: 3px; border-radius: 2px; background: var(--rp-aqua-soft); overflow: hidden; }
+.upl-bar > i { display: block; height: 100%; background: var(--rp-aqua); border-radius: 2px; }
+.upl-bar-big { width: 100%; height: 4px; margin: 2px 0 12px; }
+
+/* the side panel: a batch, line by line */
+.upl-side { position: fixed; top: 10px; right: 10px; bottom: 10px; width: 420px; max-width: calc(100vw - 20px); box-sizing: border-box; background: var(--rp-card); color: var(--rp-text);
+  border: 1px solid var(--rp-line); border-radius: 16px; box-shadow: 0 12px 36px rgba(15, 23, 42, .18); z-index: 45; display: flex; flex-direction: column; padding: 18px 20px 14px;
+  font-family: var(--rp-font); font-size: 13px; animation: slidein .2s ease-out; }
+.upl-side-head { display: flex; align-items: flex-start; gap: 8px; }
+.upl-side-head h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 700; }
+.upl-x { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--rp-text2); cursor: pointer; display: grid; place-items: center; flex: none; }
+.upl-x:hover { background: var(--rp-hover); color: var(--rp-text); }
+.upl-file { margin: 4px 0 10px; color: var(--rp-text2); overflow-wrap: anywhere; }
+.upl-state { margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }
+.upl-count { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; font-weight: 600; }
+.upl-count b { font-weight: 700; }
+.upl-lines { flex: 1; min-height: 0; overflow: auto; margin: 0 -20px; padding: 0 20px; }
+.upl-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.upl-table th { position: sticky; top: 0; background: var(--rp-card2); color: var(--rp-text); font-weight: 700; text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--rp-line); white-space: nowrap; }
+.upl-table td { padding: 9px 8px; border-bottom: 1px solid var(--rp-line); vertical-align: top; }
+.upl-table th.n, .upl-table td.n { text-align: right; font-variant-numeric: tabular-nums; }
+.upl-table td:nth-child(2) { white-space: nowrap; }
+.upl-more { margin: 10px 0; }
+.upl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; border-top: 1px solid var(--rp-line); margin: 10px -20px 0; padding: 12px 20px 0; }
+.upl-foot .upl-discard { margin-left: auto; }
+.upl-wait, .upl-err { margin: 14px 0; }
+.upl-err { color: var(--rp-red); }
+
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  /* a phone: the panel as a sheet from the bottom edge, over the bar */
+  .upl-side { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; height: min(92vh, calc(100vh - 24px)); height: min(92dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 24px));
+    z-index: 61; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .upl-x { width: 44px; height: 44px; }
+  .upl-lines { margin: 0 -16px; padding: 0 16px; }
+  .upl-foot { margin: 10px -16px 0; padding: 12px 16px 0; }
+  .upl-foot .btn, .upl-more { min-height: 44px; }
+  .upl-table { font-size: 12px; }
+  .upl-table th, .upl-table td { padding: 10px 6px; }
+}

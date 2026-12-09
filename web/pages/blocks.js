@@ -21,15 +21,15 @@ window.RP_BLOCKS = (() => {
     samples: "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", plan: "FE-Purchases-Plan",
     suppliers: "FE-Suppliers", supplier: "FE-Supplier-Page", users: "FE-Users",
     audit: "FE-Admin-ChangeRecord", errors: "FE-Admin-ErrorLog", switches: "FE-Admin-Switches", health: "FE-Admin-Health",
-    connections: "FE-Connections",
+    connections: "FE-Connections", "all-uploads": "FE-Uploads",
   };
   // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address
   const SUPPLIERS_TAB = "FE-Suppliers";
   // Right cost's tabs on the list's own address (IA v3): Compare, the Negotiation desk and What-if, each its own block
   // (Items is the list's own; Group items is not built)
   const CALC_TABS = { compare: "FE-Compare", desk: "FE-NegoDesk", whatif: "FE-RightCost-WhatIf" };
-  // the New cost popup's tabs (Bulk upload: FE-BulkUpload's, once part H adds that block), and the Negotiation pack's popup
-  const POPUP = { cost: "FE-CreateCost", pack: "FE-Pack" };
+  // the New cost popup's tabs (New cost, Bulk upload), and the Negotiation pack's popup
+  const POPUP = { cost: "FE-CreateCost", bulk: "FE-BulkUpload", pack: "FE-Pack" };
   // the big panels drawn over a page, and the block that draws each
   const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases-PricePopup"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"],
     [".nt-sheet", "FE-Notifications"]];          // the bell's sheet (IA v3 part I)

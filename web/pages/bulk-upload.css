@@ -1,0 +1,52 @@
+/* FE-BulkUpload: New cost > Bulk upload's own look (web/pages/bulk-upload.js; picture 06). Colours from FE-Kit's --rp-* only. */
+.bulk { font-family: var(--rp-font); color: var(--rp-text); }
+.bulk-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; background: var(--rp-card); border-radius: 14px; padding: 20px 22px;
+  box-shadow: var(--rp-shadow); border: 1px solid var(--rp-line); }
+.bulk-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bulk-zone { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 180px; padding: 20px;
+  border: 2px dashed var(--rp-aqua); border-radius: 12px; background: var(--rp-aqua-band); cursor: pointer; text-align: center; box-sizing: border-box; }
+.bulk-zone.over, .bulk-zone:hover { background: var(--rp-aqua-soft); }
+.bulk-zone:focus-within { outline: 2px solid var(--rp-link); outline-offset: 2px; }
+.bulk-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.bulk-up { color: var(--rp-link); display: grid; place-items: center; }
+.bulk-zt { color: var(--rp-link); font-weight: 700; font-size: 13.5px; overflow-wrap: anywhere; }
+.bulk-zs { color: var(--rp-text2); font-size: 12px; }
+.bulk-read { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.bulk-read:empty { display: none; }
+.bulk-tpl { color: var(--rp-link); font-weight: 600; font-size: 13px; text-decoration: underline; align-self: flex-start; }
+.bulk-right { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.bulk-head { margin: 0 0 2px; font-size: 12px; color: var(--rp-text2); }
+.bulk-tick { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13.5px; cursor: pointer; }
+.bulk-tick input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--rp-ink); }
+.bulk-pctbox { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.bulk-pctbox[hidden] { display: none; }
+.bulk-pct { width: 72px; height: 32px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--rp-line); background: var(--rp-card); color: var(--rp-text); padding: 0 8px; font: inherit; }
+.bulk-mill { align-self: stretch; display: grid; gap: 8px; margin: 2px 0 6px 6px; padding: 10px 12px; border-left: 3px solid var(--rp-aqua); background: var(--rp-card2); border-radius: 0 10px 10px 0; }
+.bulk-mill[hidden] { display: none; }
+.bulk-f { display: grid; gap: 4px; font-size: 12px; color: var(--rp-text2); }
+.bulk-f input { height: 36px; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--rp-line); background: var(--rp-card); color: var(--rp-text); padding: 0 10px; font: inherit; font-size: 13px; width: 100%; }
+.bulk-note { margin: 8px 0 6px; font-size: 12px; color: var(--rp-text2); }
+.bulk-note a, .bulk-batch a { color: var(--rp-link); font-weight: 600; }
+.bulk-check, .bulk-import { font-weight: 700; }
+.bulk-cols:not(:empty), .bulk-out:not(:empty) { margin-top: 14px; }
+.bulk-colcard, .bulk-batch { background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: 14px; padding: 14px 18px; box-shadow: var(--rp-shadow); }
+.bulk-colcard .note { margin-top: 0; }
+.bulk-bline { margin: 0 0 8px; font-size: 13.5px; }
+.bulk-bar { height: 4px; border-radius: 2px; background: var(--rp-aqua-soft); overflow: hidden; margin: 0 0 10px; }
+.bulk-bar > i { display: block; height: 100%; background: var(--rp-aqua); }
+.bulk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.bulk-quiet { color: var(--rp-text2); font-size: 12.5px; }
+.bulk-pass { color: var(--rp-link); font-weight: 600; }
+.bulk-fail, .bulk-err { color: var(--rp-red); }
+.bulk-err { font-weight: 600; }
+.bulk-batch p { margin: 0 0 8px; }
+
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  .bulk-card { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 14px; }
+  .bulk-zone { min-height: 140px; }
+  .bulk-tick { min-height: 44px; }
+  .bulk-tick input[type="checkbox"] { width: 20px; height: 20px; }
+  .bulk-pct, .bulk-f input, .bulk .btn, .bulk-tpl { min-height: 44px; }
+  .bulk-tpl { display: inline-flex; align-items: center; }
+  .bulk .calc-map select, .bulk .calc-f input { min-height: 44px; }
+}
