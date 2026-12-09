@@ -3043,12 +3043,12 @@ def main():
                 page.context.close()
                 page = tab()
                 open_at(page, "yarn")
-                off = type_on_paper(page, [".main .title", ".pg .card-head h2", ".pg .sub"])
+                off = type_on_paper(page, [".main .title", ".pg .yp-chips .chip", ".pg .rpt .count"])          # IA v3 D2: the chips and the table's count
                 check("Yarn prices prints its type at the size it has on screen", not off, "; ".join(off))
                 first = app.api("/api/table/Yarn_Rates")["rows"][0][0]
                 doc = _pdf(page.pdf())
                 check("Yarn prices on paper: the yarn master's table starts on page 1 (a card with a table is not pushed whole to the next page)",
-                      "Yarn master" in doc[0].get_text() and first in doc[0].get_text(), f"{doc.page_count} pages; page 1: {doc[0].get_text()[-160:]!r}")
+                      first in doc[0].get_text(), f"{doc.page_count} pages; page 1: {doc[0].get_text()[-160:]!r}")
                 page.context.close()
                 page = tab("dark")
                 open_at(page, where["supplier"], None)
@@ -3169,6 +3169,7 @@ def main():
                 rate = round(next(y["rate"] for y in app.api("/api/meta")["yarns"] if y["key"] == yarn) * 1.2, 2)
                 page = tab()
                 open_at(page, "yarn")
+                page.click(".pg details[data-fold='dated'] > summary")          # IA v3 D2: Dated yarn rates is a folded card under the table
                 page.wait_for_selector(".pg .dr-card #dr-yarn", timeout=120000)
                 month_box = page.locator(".pg .dr-card .dr-month", has_text=label)
                 before = month_box.inner_text()
