@@ -1,6 +1,6 @@
-# FE-Prices-RateTables: history
+# FE-Rates-CostSheets: history
 
-What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-prices-ratetables). Prices > Rate tables (`#rates`, `web/pages/rates.js`).
+What changed in this block and why, newest first. The block itself (its files, requests, tables, checks): [docs/BLOCKS.md](../BLOCKS.md#fe-rates-costsheets). Prices > Mill cost sheets (`#costsheets`, `web/pages/costsheets.js`).
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 

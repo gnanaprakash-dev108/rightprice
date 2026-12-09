@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, track 1: the new look's colours and Poppins (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md part C; not merged)
+
+Every colour is a variable here (`--rp-*` in web/pages/common.css), light and dark: page Cloud Dancer #f2f0eb, accent Aqua
+Splash #2bb9bd, ink navy #0f172a; a link is #0a777b on the light page and aqua in dark (Q9). The shell's and the pages'
+roles (`--bg`, `--panel`, `--link`, ...) are set from them. Words on the page, on the navy panel and on aqua are 4.5:1 or
+more. Poppins 400, 500, 600 and 700 (Latin and Latin Extended) is served by the app (web/fonts/, with its OFL licence);
+Manrope is gone. No request goes to Google's fonts.
+
 ## Number helpers in one place (7 Dec 2026, branch claude/page-styles-179666801320071; GP's rule "number helpers live once"; not merged)
 
 `paisa`, `isFirm`, `rsShort` and `lakh` moved as they were from `web/pages/purchases-shared.js` (FE-Purchases-Shared) to
