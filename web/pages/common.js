@@ -313,7 +313,7 @@ window.RP = (function () {
   /* A table as inputs: change cells, add or remove rows, save the whole sheet back to the rate master.
      The server checks it (numbers where numbers belong, no duplicate keys, the example still costs).
      opts.parts (IA v3, Rates and settings: one Edit for the several tables of a chip): no Save or Cancel of its own; gives
-     { node, rows(), changed() } for the chip's one Save. */
+     { node, rows(), changed(), saved(rows) } for the chip's one Save (saved: the rows just saved become the baseline). */
   function editTable(t, sheet, done, opts = {}) {
     const numeric = t.columns.map((c, i) => !(sheet === "Settings" && c === "Value") && t.rows.length > 0 && t.rows.every(r => blank(r[i]) || typeof r[i] === "number"));
     const body = h("tbody");
@@ -338,8 +338,8 @@ window.RP = (function () {
     const wrap = () => h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Editing " + t.label }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, t.columns.map(c => h("th", { scope: "col" }, c)), h("th", {}, h("span", { class: "visually-hidden" }, "Remove")))), body));
     const addBtn = () => h("button", { class: "btn", type: "button", onclick: () => { addRow(null).querySelector("input").focus(); } }, "Add a row");
     if (opts.parts) {
-      const first = JSON.stringify(collect());
-      return { node: h("div", {}, wrap(), h("div", { class: "row-actions" }, addBtn())), rows: collect, changed: () => JSON.stringify(collect()) !== first, columns: t.columns, label: t.label };
+      let first = JSON.stringify(collect());
+      return { node: h("div", {}, wrap(), h("div", { class: "row-actions" }, addBtn())), rows: collect, changed: () => JSON.stringify(collect()) !== first, saved: rows => { first = JSON.stringify(rows); }, columns: t.columns, label: t.label };
     }
     const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
       const rows = collect();

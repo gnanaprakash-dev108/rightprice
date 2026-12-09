@@ -124,7 +124,7 @@
         fill(body, await Promise.all(c.sheets.map((s, i) => tableView(s, tables[i]))));
         editBtn.hidden = !c.sheets.some(editable);
         fill(head, h("div", { class: "rs-chipacts" }, editBtn));
-        if (scrollTo && scrollTo !== c.sheets[0]) { const sec = body.querySelector(`.rs-table[data-sheet="${scrollTo}"]`); if (sec) { sec.classList.add("rs-asked"); sec.scrollIntoView({ block: "start" }); } }
+        if (scrollTo && scrollTo !== c.sheets[0]) { const sec = [...body.querySelectorAll(".rs-table")].find(x => x.dataset.sheet === scrollTo); if (sec) { sec.classList.add("rs-asked"); sec.scrollIntoView({ block: "start" }); } }
       } catch (e) { fill(body, h("div", { class: "notice err" }, e.message)); }
     }
 
@@ -142,7 +142,8 @@
         save.disabled = true;
         const saved = [];
         for (const [s, p] of changed) {
-          try { await api("/api/table/" + s, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: p.columns, rows: p.rows() }) }); saved.push(label(s)); }
+          // a table saved becomes its own baseline, so a second Save after a later table failed does not save it again
+          try { const rows = p.rows(); await api("/api/table/" + s, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: p.columns, rows }) }); p.saved(rows); saved.push(label(s)); }
           catch (e) {
             fill(msg, h("div", { class: "notice err", role: "alert" }, `${label(s)}: ${e.message}`, saved.length ? ` (${saved.join(", ")} saved)` : ""));
             save.disabled = false; if (saved.length) { RP.state.meta = await getJSON("/api/meta"); RP.state.dash = null; }
