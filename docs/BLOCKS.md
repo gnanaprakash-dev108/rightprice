@@ -89,10 +89,11 @@ each block's Check tags line.
 - Back end: [BE-Server](#be-server), [BE-Engine](#be-engine), [BE-Rates](#be-rates), [BE-RightCost](#be-rightcost),
   [BE-Calculator](#be-calculator), [BE-NegoDesk](#be-negodesk), [BE-Pack](#be-pack), [BE-Dashboard](#be-dashboard), [BE-Suppliers](#be-suppliers), [BE-Purchases](#be-purchases),
   [BE-FabGroups](#be-fabgroups), [BE-FabLibrary](#be-fablibrary), [BE-Forecast](#be-forecast), [BE-Access](#be-access),
-  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform), [BE-Connect](#be-connect)
+  [BE-Settings](#be-settings), [BE-Assistant](#be-assistant), [BE-Platform](#be-platform), [BE-Connect](#be-connect),
+  [BE-Notifications](#be-notifications)
 - Database: [DB-Store](#db-store), [DB-RightCost](#db-rightcost), [DB-Calculator](#db-calculator), [DB-Rates](#db-rates), [DB-Purchases](#db-purchases),
   [DB-Library](#db-library), [DB-Forecast](#db-forecast), [DB-Users](#db-users), [DB-Settings](#db-settings), [DB-Platform](#db-platform),
-  [DB-Connect](#db-connect)
+  [DB-Connect](#db-connect), [DB-Notifications](#db-notifications)
 - Outside the app: [TOOLS](#tools), [CHECKS](#checks), [DEPLOY](#deploy), [DOCS](#docs), [DATA](#data)
 - [Pages and their blocks](#pages-and-their-blocks), [Tables and their blocks](#tables-and-their-blocks),
   [Changes from the proposal](#changes-from-the-proposal), [Files not placed](#files-not-placed)
@@ -1329,7 +1330,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, access, assistant, connector; check_browser: 3
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3
 
 ### BE-Settings
 
@@ -1415,6 +1416,33 @@ switch), BE-Platform (the change record, the rate limit).
 **Checks:** check_server connector part (checks/connector_checks.py, "Claude sign-in:"); check_browser connector.
 
 **Check tags:** check_server: connector; check_browser: connector
+
+### BE-Notifications
+
+**Purpose:** notifications by Web Push inside the app, first the yarn prices at 7 AM (IA v3 part I, 9 Dec 2026): RFC 8291
+message encryption and RFC 8292 VAPID with the `cryptography` package (no paid service, no push library); the server's
+VAPID key made on first use, its private half sealed with a key in the data folder (RIGHTPRICE_DATA); a timer inside the
+app every 5 minutes that sends each device's morning message from 7:00 to 10:00 India time, once (a claim per device and
+day); each person's devices, picks and Send a test. Reads prices only.
+
+**Files:**
+- `rules/webpush.py` (RFC 8291 encryption, RFC 8292 VAPID, the sealed key, the request to a push service)
+- `rules/notify.py` (the rules: keys, figures, the message, the morning run and its timer, Turn on/off, picks, Send a test)
+- `rules/notify_routes.py` (the addresses, put on the app with one line in `server.py`; NOT_MIRRORED entries)
+
+**Requests:** serves `GET /api/notifications/key`, `GET /api/notifications/yarn`, `POST /api/notifications/yarn/on`,
+`POST /api/notifications/yarn/off`, `POST /api/notifications/yarn/picks`, `POST /api/notifications/yarn/test`,
+`GET /api/notifications/yarn/test/{token}`, `POST /api/notifications/yarn/test/shown` (all page:prices); the timer starts
+in `server.py`'s lifespan (off with RIGHTPRICE_NOTIFY_TIMER=off).
+
+**Tables:** DB-Notifications'; reads DB-Rates' (the rate master's Yarn_Rates and Cotton_Prices, fx_rate) only.
+
+**Depends on:** DB-Notifications, DB-Store, BE-Rates (the rate master, `rules/fx.py`), BE-Access (who may, a person switched
+off), BE-Platform (the error log), FE-Shell's `web/sw.js` (the push and notificationclick handlers, the "shown" answer).
+
+**Checks:** check_server suite, part notifications (checks/notify_checks.py, "Yarn alert:").
+
+**Check tags:** check_server: notifications
 
 ---
 
@@ -1629,6 +1657,24 @@ in: a database begun from files has no connection.
 
 **Check tags:** check_server: connector; a change here runs every check
 
+### DB-Notifications
+
+**Purpose:** the notifications' tables (IA v3 part I, 9 Dec 2026): the server's VAPID key (its private half sealed), each
+device turned on, each person's picks, each morning's claim per device ("yarn-alert-<date>-<device>": never two), and
+the figures each person's last morning message carried. Not copied out to files or back in.
+
+**Files:**
+- `db/110_notifications.sql`
+- `data_notify.py`
+
+**Tables:** notify_key, notify_device, notify_choice, notify_claim, notify_morning.
+
+**Depends on:** DB-Store.
+
+**Checks:** check_server suite, part notifications.
+
+**Check tags:** check_server: notifications; a change here runs every check
+
 ---
 
 ## Outside the app
@@ -1691,6 +1737,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/desk_browser.py` (called from checks/f3b_browser.py, section "f3b": the Negotiation desk on Right cost's table, a computer and an iPhone 13)
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
+- `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
@@ -1841,6 +1888,7 @@ FE-Prices-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/031_audit_flags_errors.sql` | feature_flag, error_log; audit_log's generic columns (DB-Platform) |
 | `db/060_quote_history.sql` | quote_history (DB-Calculator) |
 | `db/080_claude_connections.sql` | claude_request, claude_grant, claude_code, claude_token (DB-Connect) |
+| `db/110_notifications.sql` | notify_key, notify_device, notify_choice, notify_claim, notify_morning (DB-Notifications) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
 
 ## Changes from the proposal

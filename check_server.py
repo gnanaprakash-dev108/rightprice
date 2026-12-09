@@ -135,6 +135,7 @@ CHECK_TAGS = {
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
     "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads",
             "FE-NegoDesk", "FE-Meeting", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
+    "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -191,6 +192,7 @@ if STORE:
     os.environ.pop("DATABASE_URL", None)
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
     os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
+    os.environ.setdefault("RIGHTPRICE_NOTIFY_TIMER", "off")     # the 7 AM yarn prices' timer: the checks run it on their own clock
     # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
     # are checked in checks/foundation_checks.py (which lowers them for its own check)
     os.environ.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
@@ -1039,6 +1041,11 @@ def main():
             import f3b_checks
             f3b_checks.run(c, check, server)
             lap = _lap("f3b_checks", lap)
+        if TAGS.unit("notifications"):  # IA v3 part I (9 Dec 2026): the yarn prices at 7 AM by Web Push, on a made-up clock and a fake push service
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import notify_checks
+            notify_checks.run(c, check, server)
+            lap = _lap("notify_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)

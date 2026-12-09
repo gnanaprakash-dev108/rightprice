@@ -1,7 +1,7 @@
 # GitHub's checks' packages, every one pinned (never the deploy's: that reads requirements.txt).
 # Made by: python tools/blocks_check.py --lock   (uv pip compile requirements-ci.in --universal --python-version 3.11)
-# from: requirements.txt requirements-ci.in sha256 c0f1060b12e6eca22ce845da5be082568435e94b51f2da93f9fb757404c91cc1
-# pins: sha256 9f7f5a2edbcbeb1f41f4d9964eaf9a15380a7c53523b96f4da0f48a02858c8a6
+# from: requirements.txt requirements-ci.in sha256 4a1d3c65b70e363cc47e8ae5e9c51e2c9adc23c758e5143b4cc0c405b7c863f2
+# pins: sha256 6e94e26b845e1f2604c921f5febf9468a46b362ea319807894c09d219403198d
 annotated-doc==0.0.7
     # via fastapi
 annotated-types==0.8.0
@@ -63,6 +63,7 @@ cloudpickle==3.1.3
     # via joblib
 cryptography==50.0.2
     # via
+    #   -r requirements.txt
     #   azure-identity
     #   msal
     #   pyjwt

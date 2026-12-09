@@ -12,6 +12,8 @@ inputs/Master Data- Pending to WFX New.xlsx
 # source documents kept by the price intake, and the local costing log
 data/price_sources/
 data/costing_log.csv
+# the key the 7 AM yarn prices' VAPID key is sealed with, made by the app in its data folder (never committed)
+data/push-key.bin
 
 # what the offline scripts in tools/ write (kept out of the repository since 1 Dec 2026; old copies are in git history):
 # the dated rate master copies saved before a script changes it, the PLM value counts, the held-back test's workbook

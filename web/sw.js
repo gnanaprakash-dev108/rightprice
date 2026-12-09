@@ -134,3 +134,103 @@ self.addEventListener("message", event => {
     for (const k of await caches.keys()) if (k.startsWith("rp-api-")) await caches.delete(k);
   })());
 });
+
+/* ---------------------------------------------------------------- notifications (BE-Notifications, IA v3 part I, 9 Dec 2026)
+   The yarn prices at 7 AM, by Web Push: the server sends an encrypted message (rules/notify.py); the browser gives it here
+   as JSON {kind: "yarn" | "test", title, body, url, tag, test?}. Shown with the app's icon; a tap opens (or brings back)
+   the app at its url, Market prices › Yarn prices (#yarn). A test's message is confirmed to the server ("this device
+   showed it", POST /api/notifications/yarn/test/shown) and to any open page of the app (postMessage {type: "push-shown"}).
+   Log out and another person signing in (the page's "forget-data") turn this device's notifications off: the push
+   subscription is ended here (its push service then refuses the next message and the server removes the device) and the
+   server is told. A subscription the browser replaced, or one made with a server key that has since changed ("push-check",
+   sent by a page when the app opens), is made again and the server told which one it replaces. */
+const PUSH_ICON = "/icons/icon-192.png";
+
+function pushData(event) {
+  try { return event.data ? event.data.json() : {}; } catch (e) { return { body: event.data ? event.data.text() : "" }; }
+}
+
+self.addEventListener("push", event => {
+  const d = pushData(event);
+  event.waitUntil((async () => {
+    await self.registration.showNotification(d.title || "RightPrice", {
+      body: d.body || "", icon: PUSH_ICON, badge: PUSH_ICON, tag: d.tag || "rightprice", renotify: true,
+      data: { url: d.url || "/#yarn", test: d.test || null },
+    });
+    if (d.kind === "test" && d.test) {
+      try {
+        await fetch("/api/notifications/yarn/test/shown", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: d.test }) });
+      } catch (e) { /* offline: the page still hears it below */ }
+      for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) c.postMessage({ type: "push-shown", token: d.test });
+    }
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/#yarn", self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const mine = wins.find(c => new URL(c.url).origin === self.location.origin);
+    if (mine) {
+      try { await mine.focus(); } catch (e) { /* not allowed here: it still moves to the page below */ }
+      try { if ("navigate" in mine) { await mine.navigate(url); return; } } catch (e) { /* not controlled yet: the page is told instead */ }
+      mine.postMessage({ type: "open", url });
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
+});
+
+async function pushServerKey() {
+  const res = await fetch("/api/notifications/key", { credentials: "same-origin", cache: "no-store", redirect: "manual" });
+  if (!res.ok) return null;
+  return (await res.json()).public_key || null;
+}
+
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), ch => ch.charCodeAt(0));
+
+async function pushResubscribe(oldEndpoint) {
+  const key = await pushServerKey();
+  if (!key) return;
+  const sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(key) });
+  await fetch("/api/notifications/yarn/on", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ subscription: sub.toJSON(), public_key: key, replaces: oldEndpoint || null }) });
+}
+
+// the browser replaced this device's subscription (it expired, or the push service changed it)
+self.addEventListener("pushsubscriptionchange", event => {
+  event.waitUntil((async () => {
+    try { await pushResubscribe(event.oldSubscription ? event.oldSubscription.endpoint : null); } catch (e) { /* turned on again from the sheet */ }
+  })());
+});
+
+self.addEventListener("message", event => {
+  const t = event.data && event.data.type;
+  if (t === "forget-data") event.waitUntil((async () => {
+    // Log out, or another person on this browser: this device's notifications off
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      if (sub) {
+        const endpoint = sub.endpoint;
+        await sub.unsubscribe();
+        await fetch("/api/notifications/yarn/off", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint }) }).catch(() => null);
+      }
+    } catch (e) { /* no push here */ }
+  })());
+  if (t === "push-check") event.waitUntil((async () => {
+    // the app opened: a subscription made with a server key that has changed is made again (I7)
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      if (!sub || !sub.options || !sub.options.applicationServerKey) return;
+      const key = await pushServerKey();
+      if (!key || b64u(sub.options.applicationServerKey) === key) return;
+      const old = sub.endpoint;
+      await sub.unsubscribe();
+      await pushResubscribe(old);
+    } catch (e) { /* the sheet's Turn on still works */ }
+  })());
+});

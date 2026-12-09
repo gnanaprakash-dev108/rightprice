@@ -818,6 +818,8 @@ def change_person(payload, headers=None, assistant=False):
         if new.get("active") is False:
             from rules import connector      # BE-Connect: switched off withdraws their Claude connections for good
             connector.withdraw_person(c, email, by=who)
+            from rules import notify         # BE-Notifications: switched off turns their devices' 7 AM yarn prices off
+            notify.remove_person(c, email)
     return {"changed": email, "what": sorted(new)}
 
 
