@@ -6,6 +6,21 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Print / PDF laid out as GP's reference (9 Dec 2026, branch builder-print-ref on claude/method-v2; GP's reference; not merged)
+
+GP's reference, docs/reference/create-cost-print.pdf, and GP's decisions of 9 Dec 2026 (CLAUDE.md section 12). The
+report has no card boxes: a header (grey title and rates line, the figure large with "/ m" small and grey, three stats
+between thin rules, a rule below); Inputs as two Choice | Value tables side by side; Constants it uses as 8 grey tiles,
+value and name only (K, warp crimp, warp wastage, weft wastage, process wastage, overhead, margin, finishing shrinkage,
+picked by name; the order-size overhead, reed space factor, "PPI is" and "Overhead on" are not tiles); Yarn weight per
+metre (calculation grey, result bold); Cost lines with the share strip and its legend always on top, then Group | # |
+Line | Calculation | Rs/m | Running total | Share (the group named on its first line, its sum and share under it when
+it has more than one line; the base row shaded; the should-cost under a heavy rule, its figure large in blue); Rates
+used in 5 columns (no Basis / date), a warp rate and its weft rate on one row ("Warp and weft yarn") when they have the
+same choice, value, unit, rate table and placeholder mark. A new tick box "with paid for similar" beside Print (default
+unticked) prints "Paid for similar cloth" after the rates; "with chart" still adds the bar chart at the end. Footer:
+grey, under a thin rule (@page margin boxes). Qlty-1: 2 pages; 3 with the chart. Checked: check_browser part 2-create.
+
 ## Print / PDF rebuilt as the should-cost report (8 Dec 2026, branch builder-b-print on claude/method-v2; GP's spec; not merged)
 
 GP's spec: Print gives a should-cost report on A4 portrait (12 mm margins, 10 pt type, tables 9 pt), two pages for a

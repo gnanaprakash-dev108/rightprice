@@ -2779,9 +2779,12 @@ def main():
                 check("No error in the console in Create cost", not page.errors, str(page.errors[:3]))
                 page.context.close()
 
-                # Print / PDF, the should-cost report (GP, 8 Dec 2026), on Method v2's answer for Qlty-1 (method_v2_answer: the made-up
-                # metre): GP's sections in GP's order, the page set up (A4, 12 mm, the footer with page n of N), a table's header row
-                # repeated and no row cut, no "Losses", a line at Rs 0 left out, a placeholder rate marked, two A4 pages at most
+                # Print / PDF, the should-cost report laid out as GP's reference (docs/reference/create-cost-print.pdf; GP, 8 and 9 Dec
+                # 2026), on Method v2's answer for Qlty-1 (method_v2_answer: the made-up metre): GP's sections in GP's order, the page
+                # set up (A4, 12 mm, the footer with page n of N), a table's header row repeated and no row cut, the 8 constant tiles,
+                # the share strip over the cost lines, the rates in 5 columns with warp and weft on one row when they share a rate, a
+                # line at Rs 0 left out, a placeholder rate marked, two A4 pages at most; "Paid for similar cloth" and the chart only
+                # with their tick boxes beside Print
                 page = tab()
                 seen = {}
                 page.route("**/api/cost", lambda route: (lambda r: route.fulfill(response=r, json=method_v2_answer(r.json(), seen)))(route.fetch()))
@@ -2789,43 +2792,77 @@ def main():
                 page.click(".popup button:has-text('Load the example')")
                 page.wait_for_selector(".popup .hero .big")
                 page.wait_for_timeout(800)             # "Paid for similar cloth" read
+                ticks = page.evaluate("() => [...document.querySelectorAll('.popup .hero .pr-with')].map(l => [l.textContent.trim(), l.querySelector('input').checked])")
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
                 page.emulate_media(media="print")
                 rep = page.evaluate("""() => { const r = document.querySelector('.cost-out .print-report'), cs = (sel, p) => r.querySelector(sel) ? getComputedStyle(r.querySelector(sel))[p] : null;
-                    const lines = [...r.querySelectorAll('.pr-lines tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim()));
+                    // each cost line as [#, line, calculation, Rs/m, running total, share] (the base and the should-cost: ['', name, ...])
+                    const lines = [...r.querySelectorAll('.pr-lines tbody tr:not(.pr-gap)')].map(tr => { const c = [...tr.children].filter(td => !td.classList.contains('g')).map(td => td.textContent.trim());
+                      return tr.closest('.pr-base, .pr-total') ? [''].concat(c) : c; });
                     return { order: [...r.children].map(e => e.classList.contains('pr-hero') ? 'hero' : (e.querySelector('h2') || {}).textContent || ''),
                       screen: [...document.querySelectorAll('.cost-out > :not(.print-report)')].every(e => getComputedStyle(e).display === 'none'),
                       thead: cs('.pr-lines thead', 'display'), row: cs('.pr-lines tbody tr', 'breakInside'), group: cs('.pr-lines tbody.pr-keep', 'breakInside'),
                       sec: cs('.pr-lines', 'breakInside'), head: cs('.pr-lines .pr-h', 'breakAfter'), layout: cs('.pr-lines table', 'tableLayout'),
-                      cols: r.querySelectorAll('.pr-lines colgroup col').length, nowrap: cs('.pr-rates td.nw', 'whiteSpace'), num: cs('.pr-lines td.n', 'fontVariantNumeric'),
-                      lines, ph: [...r.querySelectorAll('.pr-rates .pr-ph')].map(e => e.textContent), constants: r.querySelectorAll('.pr-constants tbody tr').length,
+                      cols: [...r.querySelectorAll('.pr-lines thead th')].map(th => th.textContent), nowrap: cs('.pr-rates td.nw', 'whiteSpace'), num: cs('.pr-lines td.n', 'fontVariantNumeric'),
+                      lines, ph: [...r.querySelectorAll('.pr-rates .pr-ph')].map(e => e.textContent),
+                      tiles: [...r.querySelectorAll('.pr-constants .pr-tile')].map(t => [t.querySelector('b').textContent, t.querySelector('span').textContent]),
+                      groups: [...r.querySelectorAll('.pr-lines td.g b')].map(e => e.textContent),
+                      strip: r.querySelectorAll('.pr-lines .pr-strip > span').length, legend: [...r.querySelectorAll('.pr-lines .pr-legend > span')].map(e => e.textContent),
+                      stripFirst: !!r.querySelector('.pr-lines > .pr-h + .pr-strip-wrap + table'),
+                      rateCols: [...r.querySelectorAll('.pr-rates thead th')].map(th => th.textContent), rates: [...r.querySelectorAll('.pr-rates tbody tr')].map(tr => tr.children[0].firstChild.textContent),
                       yarn: r.querySelector('.pr-yarn') ? r.querySelector('.pr-yarn').textContent : '',
                       page: [...document.querySelectorAll('style')].map(s => s.textContent).find(t => /@page/.test(t)) || '' } }""")
                 pdf = page.pdf(prefer_css_page_size=True, print_background=True)
                 count, _, text = pdf_text(pdf)
                 names = [x[1] for x in rep["lines"]]
                 fig = f"{seen.get('total_per_m', 0):.2f}"
-                want = ["hero", "Inputs", "Constants it uses", "Yarn weight per metre", "Cost lines (Rs per metre)", "Rates used and where each came from", "Paid for similar cloth"]  # the chart only with "with chart" ticked
-                check("Print / PDF: the should-cost report of Qlty-1 (Method v2) has GP's sections in GP's order, alone on paper",
-                      rep["order"] == want and rep["screen"] and f"Rs {fig} / m" in text and fig == "177.16", f"{rep['order']} {rep['screen']}")
+                want = ["hero", "Inputs", "Constants it uses", "Yarn weight per metre", "Cost lines (Rs per metre)", "Rates used and where each came from"]
+                check("Print / PDF: the should-cost report of Qlty-1 (Method v2) has GP's sections in GP's order, alone on paper; \"with chart\" and "
+                      "\"with paid for similar\" beside Print, both unticked, so neither section prints",
+                      rep["order"] == want and rep["screen"] and f"Rs {fig} / m" in text and fig == "177.16"
+                      and ticks == [["with chart", False], ["with paid for similar", False]] and "Paid for similar cloth" not in text and "Where the price comes from" not in text,
+                      f"{rep['order']} {rep['screen']} {ticks}")
                 check("Print / PDF: A4 portrait at 12 mm; a footer on every page with the fabric, its should-cost, when it was printed and page n of N (no method version)",
                       "size: A4 portrait; margin: 12mm" in rep["page"] and "counter(pages)" in rep["page"] and f"Qlty-1 · Should-cost Rs {fig}/m · printed" in rep["page"]
                       and f"Page {count} of {count}" in text and f"Qlty-1 · Should-cost Rs {fig}/m" in text and "Method" not in text, rep["page"][:300])
                 check("Print / PDF: a table's header row repeats on every page, no row is cut, a cost group never splits, a section moves whole with its heading, "
                       "fixed column widths, figures in even columns, units kept on one line",
                       rep["thead"] == "table-header-group" and rep["row"] == "avoid" and rep["group"] == "avoid" and rep["sec"] == "avoid" and rep["head"] == "avoid"
-                      and rep["layout"] == "fixed" and rep["cols"] == 6 and rep["nowrap"] == "nowrap" and "tabular-nums" in (rep["num"] or ""),
+                      and rep["layout"] == "fixed" and rep["cols"] == ["Group", "#", "Line", "Calculation", "Rs/m", "Running total", "Share"]
+                      and rep["nowrap"] == "nowrap" and "tabular-nums" in (rep["num"] or ""),
                       str({k: rep[k] for k in ("thead", "row", "group", "sec", "head", "layout", "cols", "nowrap", "num")}))
-                check("Print / PDF: the cost lines with their calculation and running total, the base after the direct costs, then wastage, overhead and margin, and the "
-                      "should-cost; no \"Losses\"; a line at Rs 0 left out; a placeholder rate marked; every constant; the yarn weight step by step",
+                check("Print / PDF: the cost lines with their calculation and running total, each group named on its first line, the base after the direct costs, "
+                      "then wastage, overhead and margin, and the should-cost; no \"Losses\"; a line at Rs 0 left out; a placeholder rate marked; the yarn weight step by step",
                       "Losses" not in text and "Base" in names and "Mill margin" in names and names.index("Base") < names.index("Process wastage") < names.index("Mill overhead")
                       < names.index("Mill margin") and names[-1] == "Should-cost" and rep["lines"][-1][3] == fig and "Piece dyeing" not in names
                       and "Extra charge" not in names and "Volume discount" not in names and any(x[2].startswith("84 picks x Rs ") and x[2].endswith("/pick") for x in rep["lines"])
-                      and rep["ph"] == ["Placeholder"] and rep["constants"] == len(seen.get("constants") or [0, 0]) > 8 and "kg/m" in rep["yarn"] and "/ (1 - finishing shrinkage)" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
-                      f"{names} {rep['ph']} {rep['constants']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
+                      and rep["groups"][:3] == ["Yarn", "Yarn dyeing", "Sizing and weaving"] and "Margin" in rep["groups"]
+                      and rep["ph"] == ["Placeholder"] and "kg/m" in rep["yarn"] and "/ (1 - finishing shrinkage)" in rep["yarn"] and "39.37 in/m x 0.0254 m/in = 1" in rep["yarn"],
+                      f"{names} {rep['groups']} {rep['ph']} {[x[2] for x in rep['lines']]} {rep['yarn'][:400]}")
+                check("Print / PDF: the constants as 8 tiles, value and name only (GP, 9 Dec 2026); the share strip above the cost lines, a segment and a legend entry a group",
+                      [t[1] for t in rep["tiles"]] == ["K (kg per m of Ne 1)", "Warp crimp", "Warp wastage", "Weft wastage", "Process wastage", "Overhead", "Margin", "Finishing shrinkage"]
+                      and rep["tiles"][0][0] == "0.00059" and rep["tiles"][1][0] == "5%" and rep["tiles"][4][0] == "6.5%" and "Settings" not in "".join(t[1] for t in rep["tiles"])
+                      and rep["stripFirst"] and rep["strip"] == len(rep["groups"]) == len(rep["legend"]) and rep["legend"][0].startswith("Yarn ") and rep["legend"][0].endswith("%"),
+                      f"{rep['tiles']} {rep['stripFirst']} {rep['strip']} {rep['groups']} {rep['legend']}")
+                check("Print / PDF: the rates in 5 columns (no basis or date, GP, 9 Dec 2026), warp and weft on one row when they share a rate",
+                      rep["rateCols"] == ["Rate", "Choice", "Value", "Unit", "Rate table"] and "Warp and weft yarn" in rep["rates"] and "Warp and weft yarn dyeing" in rep["rates"]
+                      and "Warp yarn" not in rep["rates"] and "Weft yarn" not in rep["rates"] and "Weaving" in rep["rates"], f"{rep['rateCols']} {rep['rates']}")
                 check("Print / PDF: Qlty-1 prints on two A4 pages at most", count <= 2 and all(abs(p.rect.width - 595.3) < 2 and abs(p.rect.height - 841.9) < 2 for p in _pdf(pdf)),
                       f"{count} pages")
+                # both boxes ticked: "Paid for similar cloth" after the rates, the chart at the very end
+                page.evaluate("dispatchEvent(new Event('afterprint'))")
+                page.emulate_media(media="screen")
+                page.check(".popup .hero .pr-with-paid input")
+                page.check(".popup .hero .pr-with-chart input")
+                page.click(".popup .hero button:has-text('Print')")
+                page.wait_for_function("() => window.__printed === 2")
+                page.emulate_media(media="print")
+                order = page.evaluate("() => [...document.querySelector('.cost-out .print-report').children].map(e => e.classList.contains('pr-hero') ? 'hero' : (e.querySelector('h2') || {}).textContent || '')")
+                count2, _, text2 = pdf_text(page.pdf(prefer_css_page_size=True, print_background=True))
+                check("Print / PDF: with both boxes ticked, \"Paid for similar cloth\" prints after the rates and the chart at the very end",
+                      order == want + ["Paid for similar cloth", "Where the price comes from"] and "Paid for similar cloth" in text2 and "Where the price comes from" in text2,
+                      f"{order} {count2} pages")
                 check("No error in the console in Create cost's print", not page.errors, str(page.errors[:3]))
                 page.context.close()
 
