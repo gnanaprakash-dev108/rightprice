@@ -10,12 +10,23 @@
   "use strict";
   const { h, fmt, day, getJSON, postJSON, toast, dataTable, can } = RP.kit;
 
+  // IA v3 part F4 (GP's answers 29 to 32): the picker lists every mill with a lane (its pick kept apart from the Rate card's,
+  // as these are mills of the purchases, not mills with a card); a mill picked shows its lanes and rates only; Standard rates
+  // show every lane and Standard's default Rs per kg (dated, with its history; empty at first: freight then works as before)
+  const PICK = "rp-rates-freight-mill";
   RP.page("freight", { title: "Freight charges", section: "Rates and settings" }, async (arg, ctx) => {
     // (phones: the boxes 44 px tall, web/rightcost.css .freight-lanes)
     let d;
-    try { d = await getJSON("/api/freight-rates"); }
+    const read = m => getJSON("/api/freight-rates" + (m ? "?mill=" + encodeURIComponent(m) : ""));
+    try {
+      d = await read(RPRates.mill(PICK));
+      if (d.mill && !d.mills.some(x => x.key === d.mill)) { RPRates.setMill("", PICK); d = await read(""); }        // a mill with no lane now
+    }
     catch (e) { return [h("div", { class: "notice" }, e.message)]; }
     const edit = can("do:edit_rates");
+    const picked = d.mill ? (d.mills.find(x => x.key === d.mill) || {}).name : null;
+    const picker = RPRates.picker(() => ctx.reload(), { store: PICK, add: null, note: "every lane",
+      list: async () => d.mills.map(x => ({ key: x.key, name: x.name, note: "its lanes" })) });
     const set = d.lanes.filter(x => x.rate !== null && x.rate !== undefined).length;
     const rateBox = x => {
       const inp = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", style: "width:90px", "aria-label": `Rs per kg, ${x.mill} to ${x.plant}`, value: x.rate ?? "" });
@@ -53,6 +64,28 @@
           edit ? locBox(x) : x.location, fmt(x.lines, 0), fmt(x.metres, 0), day(x.last)]
           .map((v, i) => h("td", { class: num.has(i) ? "n" : null }, v)))))))
       : h("p", { class: "empty" }, "No bulk purchase is in the history yet: its lanes show here once a purchase file is read.");
+    // Standard rates' default Rs per kg (F4): one line, the rate in force and since when (or not set), an editor's boxes, its history
+    const defaultLine = () => {
+      const df = d.default, has = df.rate !== null && df.rate !== undefined;
+      const inp = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", style: "width:90px", "aria-label": "Default Rs per kg" });
+      const from = h("input", { type: "date", style: "width:140px", "aria-label": "Default valid from (blank: today)", title: "Valid from (blank: today)" });
+      const go = h("button", { type: "button", class: "btn small", onclick: async () => {
+        if (inp.value === "") { toast("Type the default in Rs a kg (0 is a rate: no freight where a lane has none)", false); return; }
+        try {
+          const r = await postJSON("/api/freight-rates/default", { rs_per_kg: inp.value, valid_from: from.value });
+          if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+          toast(`Default freight Rs ${fmt(+inp.value, 2)} a kg from ${from.value ? day(from.value) : "today"}, for every line whose lane has no rate of its own`); ctx.reload();
+        } catch (e) { toast(e.message, false); }
+      } }, "Save");
+      return h("div", { class: "card fr-default", "data-default": has ? String(df.rate) : "" },
+        h("div", { class: "fr-defrow" }, h("h2", { class: "rs-th" }, "Default Rs per kg", RPRates.info("the default", df.words)),
+          h("span", { class: "fr-defnow" }, has ? h("b", {}, `Rs ${fmt(df.rate, 2)} a kg`) : h("span", { class: "muted" }, "Not set"),
+            has ? ` from ${day(df.valid_from)}` : ": a lane with no rate has no freight, as before"),
+          edit ? h("span", { class: "nw fr-defedit" }, inp, " ", from, " ", go) : null),
+        df.history.length ? h("details", { class: "howfold" }, h("summary", {}, `Every default entered (${df.history.length}), newest first`),
+          dataTable({ columns: ["Rs per kg", "From", "Note", "By", "On"], rows: df.history.map(r => [fmt(r.rs_per_kg, 2), day(r.valid_from), r.note || "", r.updated_by || "", day(r.updated_at)]) },
+            { label: "Every default freight rate entered" })) : null);
+    };
     const upload = () => {
       const input = h("input", { type: "file", accept: ".xlsx", "aria-label": "The freight rates template, filled in" });
       const msg = h("div", { "aria-live": "polite" });
@@ -75,8 +108,9 @@
     const lead = d.set ? `${set} of ${d.lanes.length} lanes have a rate.` : h("span", { class: "rs-warn" }, `No lane has a rate yet (0 of ${d.lanes.length}): until one is entered, a price paid's difference includes freight.`);
     return [RPRates.bar(lead, [d.set ? d.words : null, d.rule,
         "Prices paid include freight and exclude GST. A rate is in rupees a kilo; a fabric's freight a metre is that rate times its kilos a metre (GSM × finished width in metres ÷ 1000): 0.133 kg/m × Rs 6.00/kg = Rs 0.80/m, its own line of the cost break-up. A lane's first rate also covers the invoices before it.",
-        edit ? null : "A rates editor or an admin enters the rates."], RPRates.picker(() => ctx.reload())),
-      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Lanes of the bulk purchases"), h("span", { class: "sub" }, "mill factory to receiving plant; the rate in force today")), lanes),
+        d.default.words, edit ? null : "A rates editor or an admin enters the rates."], picker),
+      d.mill ? null : defaultLine(),
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, picked ? `${picked}'s lanes` : "Lanes of the bulk purchases"), h("span", { class: "sub" }, "mill factory to receiving plant; the rate in force today")), lanes),
       edit ? upload() : null,
       d.rates.length ? h("details", { class: "card" }, h("summary", {}, `Every rate entered (${d.rates.length}), newest first: none is ever overwritten`),
         dataTable({ columns: ["Mill group", "Supplier code", "Location", "Plant", "Rs per kg", "From", "Note", "By", "On"],
