@@ -36,7 +36,7 @@ def server_side(app, q1, check):
     g = app.api("/api/costs/groups")
     key = f"Fabric list|{q1['id']}"
     mine = g["rows"].get(key)
-    off = [(r["code"], round(sum(g["rows"][k]), 2), r["should"]) for r in rows for k in [f"{r['source']}|{r['id']}"] if k in g["rows"] and abs(sum(g["rows"][k]) - r["should"]) > 0.05]
+    off = [(r["code"], round(sum(g["rows"][k]), 2), r["should"]) for r in rows for k in [f"{r['source']}|{r.get('id') or r['code']}"] if k in g["rows"] and abs(sum(g["rows"][k]) - r["should"]) > 0.05]
     check("Right cost (IA v3 part G14): Qlty-1's 8 cost groups are 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59 and 0.00, its should-cost 177.16; "
           "every row's 8 groups add up to its should-cost (± 0.05)",
           mine is not None and all(abs(a - b) <= 0.005 for a, b in zip(mine, QLTY1)) and abs(q1["should"] - SHOULD) <= 0.01 and not off,

@@ -37,7 +37,7 @@ def section(ns):
     listed = {(r["mill"] or {}).get("Fab Code"): r for r in app.api("/api/list", {})["rows"]}
     costs_b = {r["code"]: r for r in app.costs() if r["source"] == "Fabric list" and r["code"] in ("B-1", "B-2", "B-3")}
     shown_g = page.evaluate("() => Object.fromEntries(state.rows.filter(r => /^B-/.test(r.code)).map(r => [r.code, r.items_group || null]))")
-    head_g = page.locator("table.grid th[data-col=items_group]").count()
+    head_g = page.locator("table.grid .fgline").count()          # IA v3 (part G9): the Items group is the Fabric cell's line in the Costing view
     check("Upload quotes: Keep adds the three rows to Right cost, each with its Items group (the column beside the code)",
           "3 rows kept" in kept_toast and set(shown_g) == {"B-1", "B-2", "B-3"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
           and costs_b["B-1"]["items_group"] and head_g >= 1, f"{kept_toast!r} {shown_g} {head_g}")
@@ -237,7 +237,7 @@ def section(ns):
     page.wait_for_function("() => state.rows && state.rows.some(r => r.code === 'MUAR001')", timeout=120000)
     page.wait_for_function("() => CALC.data && CALC.data.basis && !!document.querySelector('.grid th[data-col=should]')", timeout=60000)
     basis_txt = page.get_attribute(".grid th[data-col=should]", "aria-label") or ""          # IA v3 (part G3): behind the Should-cost header's ⓘ
-    cols = page.evaluate("() => columns().map(c => c.id)")
+    cols = page.evaluate("() => rcColumns('list').map(c => c.id)")          # IA v3 (part G9): List view's columns
     check("Right cost: the price basis behind the Should-cost header's ⓘ; the C2FO price and the mill sheet's notes are columns of their own",
           "Price basis: Ex-mill + freight" in basis_txt and "c2fo" in cols and "sheet_info" in cols and not page.errors, f"{basis_txt!r} {cols} {page.errors[:3]}")
     page.context.close()

@@ -404,7 +404,7 @@ function rcShouldCell(r, c, cls, st) {
 }
 function rcQuotedCell(r, c, cls, st) {
   const priced = r.price !== null && r.price !== undefined && r.price !== "";
-  return h("td", { class: cls(c, "rc-two"), style: st, title: r.supplier || null }, priced ? h("div", {}, n2(r.price)) : "", r.supplier ? h("div", { class: "rc-l2" }, millName(r.supplier)) : null);
+  return h("td", { class: cls(c, "rc-two"), style: st, title: r.supplier || null }, priced ? h("div", {}, n2(r.price)) : "", r.supplier ? h("div", { class: "rc-l2" }, r.mill ? h("button", { type: "button", class: "code mill", onclick: e => { e.stopPropagation(); location.hash = "#supplier/" + encodeURIComponent(r.mill); } }, millName(r.supplier)) : millName(r.supplier)) : null);          // the mill opens its supplier page, as the Supplier column does
 }
 function rcGapCell(fmt) {
   return (r, c, cls, st) => { const v = val(r, c.id); return h("td", { class: cls(c, rcGapClass(r).trim()), style: st }, v === null || v === undefined || v === "" ? "" : fmt(v)); };

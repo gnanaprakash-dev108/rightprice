@@ -25,7 +25,8 @@ table.grid.rc-v-costing td.rc-fab, table.grid.rc-v-costing td.rc-verdict, table.
 .rc-l1 .rc-name { color: var(--rp-text); }
 .rc-l2 { font-size: 11px; color: var(--rp-text2); }
 td.rc-should .rc-l2 { overflow: visible; text-overflow: clip; }
-td.rc-two > div:first-child { white-space: nowrap; }          /* the quote whole; a long mill name under it ends in "…" (its full name on hover) */
+td.rc-two > div:first-child { white-space: nowrap; }
+td.rc-two .rc-l2 .code.mill { font-size: 11px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }          /* the quote whole; a long mill name under it ends in "…" (its full name on hover) */
 table.grid.rc-v-costing td.rc-verdict .pill { max-width: none; }
 table.grid.rc-v-costing td.rc-verdict .pill .pt { white-space: normal; }
 .rc-up { color: var(--rp-above); font-weight: 600; }

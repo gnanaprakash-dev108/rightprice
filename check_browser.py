@@ -2520,6 +2520,9 @@ def main():
                 page = device({"width": 1280, "height": 720})
                 open_at(page, "rightcost", None)
                 page.wait_for_selector(".grid tbody tr td .code")
+                # IA v3 (part G6): the Costing view's other columns are in the Columns panel, unticked: Weave, Metres and Supplier ticked here
+                page.evaluate("() => { ['weave', 'metres', 'supplier'].forEach(c => state.colShown.add(c)); render(); }")
+                page.wait_for_selector(".grid th[data-col=weave]")
                 page.evaluate("document.querySelector('.gridscroll').scrollLeft = 100000")
                 page.click(".grid th[data-col=weave]")
                 page.wait_for_timeout(500)
