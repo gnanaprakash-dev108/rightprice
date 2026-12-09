@@ -45,7 +45,7 @@
       { id: "confirmed", header: "Confirmed", width: 170, hidden: true, value: r => r.confirmed ? "Yes" : "No: not confirmed yet" },
       { id: "ne", header: "Ne", num: true, width: 80, hidden: true, help: "The count in Ne (resultant), as the costing reads it", value: r => r.ne === null || r.ne === "" ? null : Number(r.ne), cell: r => r.ne === null || r.ne === "" ? "" : fmt(Number(r.ne), 2) }],
     card: r => ({ code: r.key, side: r.rate === null || r.rate === "" ? "" : `Rs ${rateWords(r.rate)} a kg`, desc: r.fibre,
-      figs: [["Count", r.count], ["Rate date", r.date ? day(r.date) : ""]], lines: [h("span", {}, basisTag(r.basis))] }),
+      figs: [["Count", r.count], ["Rate date", r.date ? day(r.date) : ""]], lines: [h("span", { class: "yp-basis" }, basisTag(r.basis))] }),
     empty: () => "No yarn here." }));
 
   // ------------------------------------------------------------------ Edit on Blends and other fibres (the Blend yarns page's functions)
