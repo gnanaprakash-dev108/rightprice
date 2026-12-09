@@ -632,6 +632,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/settings.js`
+- `web/pages/settings.css`
 
 **Requests:** calls `GET /api/table/{sheet}`, `PUT /api/table/{sheet}`, `GET /api/rates/versions` (through FE-Rates-Shared and RP.kit.savedLine), `GET /api/app-settings`, `POST /api/app-settings`.
 

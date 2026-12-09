@@ -44,16 +44,18 @@
 /* the chips of tables, one Edit a chip */
 .pg .rs-card { padding-top: 16px; }
 .pg .rs-chips { margin: 0 0 10px; }
-.pg .rs-chiphead { display: flex; justify-content: flex-end; min-height: 0; }
-.pg .rs-chipacts { margin: 0 0 6px; }
+.pg .rs-chiphead { float: right; margin: 0 0 0 12px; }
+.pg .rs-chipacts { margin: 0; }
+.pg .rs-chipbody { clear: none; }
 .pg .rs-table { margin: 0 0 18px; scroll-margin-top: 12px; }
 .pg .rs-table:last-of-type { margin-bottom: 4px; }
-.pg .rs-table > .rs-th { font-size: 14px; font-weight: 600; margin: 4px 0 8px; color: var(--rp-text); }
+.pg .rs-table > .rs-th { font-size: 14px; font-weight: 600; margin: 8px 0 10px; color: var(--rp-text); text-transform: none; letter-spacing: normal; min-height: 36px; }
 .pg .rs-table.rs-asked > .rs-th { color: var(--rp-link); }
 .pg .rs-sub > .pg { padding: 0; }
 
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .pg .rs-bar { flex-direction: column; align-items: stretch; }
+  .pg .rs-lead { flex: 0 0 auto; }
   .pg .rs-right { margin-left: 0; }
   .pg .rs-pick { min-height: 44px; width: 100%; text-align: left; }
   .pg .rs-pmenu { left: 0; right: 0; min-width: 0; }

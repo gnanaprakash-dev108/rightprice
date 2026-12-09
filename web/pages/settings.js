@@ -16,7 +16,7 @@
     outlier_far: "A price paid looks implausible: this many times its group's median" };
 
   async function trustCard() {
-    const box = h("div", { class: "card", id: "trust-settings" });
+    const box = h("div", { class: "rs-trust", id: "trust-settings" });          // inside the chip's card (web/pages/settings.css)
     const draw = d => {
       const edit = can("do:edit_rates"), inputs = {};
       const rows = d.settings.map(s => {

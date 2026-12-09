@@ -8,6 +8,8 @@ of the rate master each shown once (4 on Market prices, 18 here), a chip's one S
 changed, an iPhone 13, and the example fabric (Qlty-1 on the made-up master) 177.16 before and after. An app of its own
 with user roles on, on the made-up data the run's setup loaded. `cb` is check_browser itself (App, DESK, INIT, IGNORE)."""
 import time
+import urllib.error
+import urllib.request
 
 ADMIN = "gp@example.com"
 PEOPLE = (("r@example.com", "Rates editor"), ("b@example.com", "Buyer"), ("v@example.com", "Viewer"))
@@ -126,7 +128,8 @@ def run(data, check, cb):
                     "settings/Order_Slab": ("ratecard/quantity", "Order quantity", "Order_Slab"), "rates/Weaves": ("settings/weaves", "Weave list", ""),
                     "rates/Content_Groups": ("settings/content-groups", "Content groups", ""), "rates/Settings": ("settings/general", "General", ""),
                     "cost-checks": ("settings/checks", "Create cost checks", "")}
-            cc = page.locator(".pg .cc-pair").count() > 0 or page.locator(".pg .cc-limits").count() > 0
+            page.wait_for_selector(".pg .cc-limits")
+            cc = page.locator(".pg .cc-limits tbody tr").count() > 0
             check("IA v3 (GP's answer 16): every old address of a table (#rates/<table>, #ratecard/<table>, #settings/Mill_Tier, "
                   "#settings/Order_Slab, #rates/Weaves, #rates/Content_Groups) and #cost-checks opens the chip that now holds it, at that table",
                   old == want and cc and not page.errors, f"{ {k: v for k, v in old.items() if want.get(k) != v} } {cc} {page.errors[:3]}")
@@ -157,6 +160,13 @@ def run(data, check, cb):
             page.context.close()
 
             # ------------------------------------------------------------ the roles
+            def status(path, who):
+                req = urllib.request.Request(app.base + path, headers={"X-MS-CLIENT-PRINCIPAL-NAME": who})
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as r:
+                        return r.status
+                except urllib.error.HTTPError as e:
+                    return e.code
             def role_view(who):
                 page = person(who)
                 page.goto(f"{app.base}/?at={time.time()}#dashboard")
@@ -172,7 +182,7 @@ def run(data, check, cb):
                         got[addr] = "edit" if page.locator(".pg .rs-chiphead button:has-text('Edit'):visible").count() else "view"
                     else:
                         got[addr] = "open"
-                codes = {a: page.evaluate("a => fetch(a).then(r => r.status)", a) for a in ("/api/freight-rates", "/api/app-settings", "/api/rates/versions", "/api/table/Yarn_Rates")}
+                codes = {a: status(a, who) for a in ("/api/freight-rates", "/api/app-settings", "/api/rates/versions", "/api/table/Yarn_Rates")}
                 errs = page.errors
                 page.context.close()
                 return got, codes, errs
@@ -184,7 +194,7 @@ def run(data, check, cb):
                   "menu (nor Mill cost sheets, GP's answer 34), each page says it is not open, an address only page:rates opens answers 403, "
                   "Market prices' tables still open",
                   {k: v[:2] for k, v in roles.items()} == want_roles and not any(v[2] for v in roles.values()),
-                  str({k: v for k, v in roles.items() if v[:2] != want_roles[k]})[:600])
+                  str({k: v for k, v in roles.items() if v[:2] != want_roles[k] or v[2]})[:600])
 
             # ------------------------------------------------------------ an iPhone 13
             page = person(size=p.devices["iPhone 13"])

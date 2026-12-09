@@ -4750,7 +4750,11 @@ def access_checks():
         acts = [a["action"] for a in reversed(log)]
         check(tag + "Every change is in the record, with who made it and when, and only the changes that were made",
               acts == ["person added"] * 4 + ["permission taken away", "permission given"] + ["permission taken away"] * 3 + ["permission given"] * 3
-              + ["permission given", "permission taken away", "role changed", "role changed", "switched off", "switched on", "person added",
+              + ["permission given", "permission taken away"]
+              # the answer-37 check's own five changes (the pin it writes when page:prices moves is not a change made, so not in the record)
+              + ["permission given", "permission given", "permission taken away", "permission given", "permission taken away",
+                 "permission given", "permission taken away", "permission given"]
+              + ["role changed", "role changed", "switched off", "switched on", "person added",
                  "role changed", "role changed"]
               and all(a["who"] and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", a["at"]) for a in log)
               and log[0]["who"] == "a3@example.com" and log[0]["detail"] == {"from": "Rates editor", "to": "Admin"}
