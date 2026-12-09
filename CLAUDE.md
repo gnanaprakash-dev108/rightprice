@@ -101,6 +101,7 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 | Split work late | Plan the parallel split at the start of every job. |
 | Long, technical reports | Five lines by default; detail only when asked (rule 6). |
 | Agents choosing on their own | Any choice an agent made goes to GP as a question before merge. |
+| Questions in the middle of a build (GP, 9 Dec 2026) | Before asking "can the build start?", one more full check round of the spec against the code: find every open question and ask them all up front, so the build runs without interrupting GP. |
 
 ## 9. Threats, and what to do
 

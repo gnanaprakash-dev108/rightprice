@@ -273,6 +273,7 @@ its rates, the waterfall, "Paid for similar cloth", Print and Add to list.
 - `web/pages/cost.js`
 - `web/pages/cost.css`
 - `docs/reference/create-cost-print.pdf` (GP's reference for the Print / PDF, 9 Dec 2026; made-up rates)
+- `docs/specs/ia-v3.md` (GP's IA v3 build spec and his answers before the build, 9 Dec 2026)
 
 **Requests:** calls `POST /api/cost`, `POST /api/cost-sheet`, `POST /api/list/add`, `GET /api/groups/similar`.
 
