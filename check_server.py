@@ -135,6 +135,9 @@ CHECK_TAGS = {
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
     "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads",
             "FE-NegoDesk", "FE-Meeting", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
+    # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
+    "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
+                  "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -169,6 +172,7 @@ CHECK_NEEDS = {
     "walkaway": ["stage2", "costsheets"], "meeting": ["stage2", "costsheets"], "quote_history": ["stage2", "costsheets"], "club": ["stage2", "costsheets"],
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
     "p1": ["stage2", "costsheets"],  # part P1: F2.5's made-up sheets (on the rate master as costsheets leaves it) beside the made-up purchases
+    "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -1039,6 +1043,11 @@ def main():
             import f3b_checks
             f3b_checks.run(c, check, server)
             lap = _lap("f3b_checks", lap)
+        if TAGS.unit("millcards"):      # IA v3 part F (9 Dec 2026): a rate card per mill, GP's F8 on made-up data
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import millcards_checks
+            millcards_checks.run(c, check, server, _ready_costs)
+            lap = _lap("millcards_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
