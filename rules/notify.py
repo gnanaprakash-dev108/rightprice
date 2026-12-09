@@ -142,8 +142,12 @@ def _norm(text):
 
 
 def _iso(v):
+    """A date as YYYY-MM-DD, or None when it is not one."""
     v = common.clean(v)
-    return str(v)[:10] if v else None
+    try:
+        return dt.date.fromisoformat(str(v)[:10]).isoformat() if v else None
+    except ValueError:
+        return None
 
 
 def figures(today=None):
