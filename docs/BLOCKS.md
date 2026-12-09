@@ -1677,6 +1677,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
+- `checks/millcards_checks.py` (check_server.py's part "millcards", IA v3 part F: a rate card per mill, GP's F8 on made-up data)
 - `checks/home_money_browser.py` (check_browser.py's section "home_money", part Home money)
 - `checks/negotiate_checks.py` (check_server.py's parts "walkaway", "meeting", "quote_history" and "club", part F2.5)
 - `checks/negotiate_browser.py` (check_browser.py's section "f25", part F2.5)
