@@ -9,7 +9,8 @@ from foundation.parts import Router
 from rules import access, common, freight, mill_cards
 
 router = Router("IA3-F")
-VIEW = ("page:rates", "page:prices")
+# page:rates once track E's permission is in access.LABEL (until then Market prices' page:prices alone opens them)
+VIEW = tuple(p for p in ("page:rates", "page:prices") if p in access.LABEL)
 
 
 def _who(request):

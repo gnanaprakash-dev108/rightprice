@@ -4452,7 +4452,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad

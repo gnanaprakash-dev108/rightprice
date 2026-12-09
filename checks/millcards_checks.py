@@ -62,9 +62,10 @@ def run(c, check, server, ready_costs):
           and all(r.get("rates_card") in (None, "Standard rates") for r in ready_costs(c)["rows"]), std.get("rates_card"))
 
     # ---------------------------------------------------------------- permissions: each address with its own
-    want = {"GET /api/mill-cards": ("page:rates", "page:prices"), "POST /api/mill-cards": "do:edit_rates",
-            "GET /api/mill-cards/{key}": ("page:rates", "page:prices"), "POST /api/mill-cards/{key}/chip/{chip}": "do:edit_rates",
-            "POST /api/mill-cards/{key}/remove": "do:edit_rates", "GET /api/mill-cards/{key}/versions": ("page:rates", "page:prices"),
+    view = tuple(p for p in ("page:rates", "page:prices") if p in access.LABEL)      # page:rates once track E adds it
+    want = {"GET /api/mill-cards": view, "POST /api/mill-cards": "do:edit_rates",
+            "GET /api/mill-cards/{key}": view, "POST /api/mill-cards/{key}/chip/{chip}": "do:edit_rates",
+            "POST /api/mill-cards/{key}/remove": "do:edit_rates", "GET /api/mill-cards/{key}/versions": view,
             "POST /api/mill-cards/{key}/restore": "do:restore_rates", "POST /api/freight-rates/default": "do:edit_rates"}
     check(f"{k} every address has its permission (looking: Rates and settings or Market prices; changing: do:edit_rates; going back: "
           "do:restore_rates)", all(access.ROUTES.get(a) == p for a, p in want.items()),
