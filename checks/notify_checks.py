@@ -20,9 +20,11 @@ class FakePush:
     """The push services, faked: each POST kept; the answer scripted per device address (else 201)."""
 
     def __init__(self, webpush):
-        self.w, self.got, self.script = webpush, [], {}
+        self.w, self.got, self.script, self.peek, self.seen = webpush, [], {}, None, []
 
     def post(self, endpoint, headers, body, timeout=15.0):
+        if self.peek:
+            self.seen.append(self.peek(endpoint))
         self.got.append((endpoint, headers, body))
         todo = self.script.get(endpoint) or []
         if todo:
@@ -209,6 +211,10 @@ def run(c, check, server):
         with st.tx(write=dn.KIND) as cc:      # a claim left by a copy of the app that stopped between claim and send (11 minutes ago)
             dn.claim(cc, f"yarn-alert-2026-12-11-{devices['A']['id']}", devices["A"]["id"], "2026-12-11", clock[0] - 660)
             cc.run("UPDATE notify_device SET auth = 'AAAA' WHERE id = %s", (devices["D"]["id"],))      # its message cannot be made
+            # a copy of the app that stopped while sending to E (marked 'sending' 11 minutes ago): kept, never sent again
+            dn.claim(cc, f"yarn-alert-2026-12-11-{devices['E']['id']}", devices["E"]["id"], "2026-12-11", clock[0] - 660)
+            dn.sending(cc, f"yarn-alert-2026-12-11-{devices['E']['id']}")
+        n_e = len(fake.to(devices["E"]["endpoint"]))
         def broken(today=None):
             raise RuntimeError("made-up failure reading the prices")
         notify.figures = broken
@@ -217,9 +223,23 @@ def run(c, check, server):
             claims_fail = dn.claims(cc, "2026-12-11")
         check(f"{k} a claim left 'claimed' for over 10 minutes is freed; the message is worked out before any claim, so prices that "
               "cannot be read claim nothing (the next run sends)",
-              r_fail["freed"] == 1 and r_fail["sent"] == 0 and claims_fail == {}, str((r_fail, claims_fail))[:300])
+              r_fail["freed"] == 1 and r_fail["sent"] == 0 and set(claims_fail) == {f"yarn-alert-2026-12-11-{devices['E']['id']}"},
+              str((r_fail, claims_fail))[:300])
         notify.figures = lambda today=None: carried
+
+        def peek(endpoint):
+            with st.tx() as cx:
+                d_ = dn.device_at(cx, endpoint)
+                return dn.claims(cx, "2026-12-11").get(f"yarn-alert-2026-12-11-{d_['id']}", {}).get("state") if d_ else None
+        fake.peek = peek
         r2 = notify.run()
+        fake.peek = None
+        with st.tx() as cc:
+            claim_e = dn.claims(cc, "2026-12-11").get(f"yarn-alert-2026-12-11-{devices['E']['id']}")
+        check(f"{k} never two: each claim is marked 'sending' (committed) before its message goes out; a 'sending' claim left by a copy "
+              "of the app that stopped is never freed (at most one lost message, never a double)",
+              fake.seen and all(x == "sending" for x in fake.seen) and claim_e and claim_e["state"] == "sending"
+              and len(fake.to(devices["E"]["endpoint"])) == n_e, str((fake.seen, claim_e))[:300])
         n_d = len(fake.to(devices["D"]["endpoint"]))
         clock[0] = _ist(2026, 12, 11, 7, 5)
         r2b = notify.run()

@@ -130,8 +130,15 @@ def free_stale(c, day, before):
     return len(c.all("DELETE FROM notify_claim WHERE day = %s AND state = 'claimed' AND claimed_at < %s RETURNING claim", (day, before)))
 
 
+def sending(c, name):
+    """The claim marked 'sending', committed before the message goes out: from here it is never freed as stale (a copy of
+    the app that stops while sending loses at most that message, never sends it twice)."""
+    c.run("UPDATE notify_claim SET state = 'sending' WHERE claim = %s AND state = 'claimed'", (name,))
+
+
 def free_claim(c, name):
-    c.run("DELETE FROM notify_claim WHERE claim = %s AND state = 'claimed'", (name,))
+    """The claim gone, for the next run: only after the push service said 'not now' or nothing was sent."""
+    c.run("DELETE FROM notify_claim WHERE claim = %s AND state IN ('claimed', 'sending')", (name,))
 
 
 def settle_claim(c, name, state, status=None, detail=""):

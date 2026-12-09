@@ -37,7 +37,7 @@ DEFAULTS = ["yarn:Cotton 30S", "yarn:Cotton 40S", "yarn:Cotton 60S", "cotton:Sha
 START, END = 7, 10              # India time: from 7:00, until 10:00 (that day's is dropped after)
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 EVERY = 300                     # the timer: every 5 minutes
-STALE = 600                     # a claim still not sent after 10 minutes (the app stopped between claim and send) is freed
+STALE = 600                     # a claim still 'claimed' after 10 minutes (stopped before sending) is freed; 'sending' never
 TEST_EVERY = 10                 # Send a test: one per 10 seconds per device
 OLD_DAYS = 7                    # a cotton or currency figure older than this shows its date
 MAX_DEVICES, MAX_PICKS = 20, 40
@@ -547,6 +547,8 @@ def run(t=None):
         with st.tx(write=dn.KIND) as c:
             if not dn.claim(c, name, d["id"], day, now()):
                 continue
+        with st.tx(write=dn.KIND) as c:     # committed before the request: a stop from here on never sends it twice
+            dn.sending(c, name)
         try:
             res = _send(d, {"kind": "yarn", "title": msg["title"], "body": msg["body"], "url": YARN_URL, "tag": f"yarn-{day}"}, ttl, priv)
         except Exception as e:          # never sent: the claim is freed for the next run

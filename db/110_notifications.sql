@@ -44,13 +44,15 @@ CREATE TABLE IF NOT EXISTS notify_choice (
 
 -- one morning's message for one device, claimed before it is sent ("yarn-alert-<date>-<device>"): the first to write the
 -- row sends it, so two copies of the app running at once never send twice. A refusal for now (429, 5xx) or a network
--- error before sending deletes it for the next run; sent, timed out after sending, or refused for good, it stays.
+-- error before sending deletes it for the next run; sent, timed out after sending, or refused for good, it stays. It is
+-- marked 'sending' (committed) before the message goes out: only a row still 'claimed' after 10 minutes is freed, so a
+-- copy of the app that stops while sending loses at most that message, never sends it twice.
 CREATE TABLE IF NOT EXISTS notify_claim (
     claim           TEXT PRIMARY KEY,
     device_id       BIGINT NOT NULL,
     day             TEXT NOT NULL,                  -- India's date, YYYY-MM-DD
     claimed_at      @REAL@ NOT NULL,
-    state           TEXT NOT NULL,                  -- claimed | sent | unknown (no answer after sending) | refused
+    state           TEXT NOT NULL,                  -- claimed | sending | sent | unknown (no answer after sending) | refused
     status          INTEGER,
     detail          TEXT
 );
