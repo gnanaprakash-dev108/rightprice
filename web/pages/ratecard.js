@@ -72,12 +72,7 @@
   };
 
   // ------------------------------------------------------------------ a mill's card
-  const same = (a, b) => {
-    if (a === null || a === undefined || a === "") return b === null || b === undefined || b === "";
-    const x = Number(a), y = Number(b);
-    return String(a).trim() !== "" && String(b).trim() !== "" && Number.isFinite(x) && Number.isFinite(y) ? Math.abs(x - y) < 1e-9 : String(a).trim() === String(b ?? "").trim();
-  };
-  const signed = (col, v) => (v > 0 ? "+" : "−") + cellText(col, Math.abs(Number(v.toPrecision(10))));
+  const same = RP.kit.sameFigure, signed = RP.kit.signedFigure;          // FE-Kit's, the one copy (CLAUDE.md rule 5)
 
   /* one table of a mill's chip: the row's names, then each figure as Standard's · the mill's · the difference, then Basis */
   function compareTable(t, name) {
@@ -109,7 +104,8 @@
         const cells = t.figures.map(f => {
           const x = r.cells[f] || {};
           const num = typeof x.standard === "number";
-          const inp = h("input", { class: "cell" + (num ? " n" : ""), type: num ? "number" : "text", step: num ? "any" : null, value: x.card ?? "",
+          // a text box (inputmode decimal on a phone): a figure typed with commas ("1,234") is kept, sent without them
+          const inp = h("input", { class: "cell" + (num ? " n" : ""), type: "text", inputmode: num ? "decimal" : null, value: x.card ?? "",
             "aria-label": `${name} ${f}, ${r.key.join(" / ")}`, "data-col": f });
           inp.addEventListener("input", () => inp.closest("td").classList.toggle("rc-off", !same(inp.value, x.standard)));
           inputs.push(inp);
@@ -117,7 +113,10 @@
         });
         const basis = h("input", { class: "cell", type: "text", value: r.changed ? r.basis : "", placeholder: "its source, if changed", "aria-label": `Basis, ${r.key.join(" / ")}`, "data-col": "Basis" });
         return { r, tr: h("tr", {}, ...r.key.map((k, i) => h("td", {}, cellText(t.keys[i], k))), ...cells.flat(), h("td", {}, basis)), basis,
-          read: () => Object.fromEntries([...t.keys.map((k, i) => [k, r.key[i]]), ...t.figures.map((f, i) => [f, cells[i][1].querySelector("input").value.trim()])]) };
+          read: () => Object.fromEntries([...t.keys.map((k, i) => [k, r.key[i]]), ...t.figures.map((f, i) => {
+            const v = cells[i][1].querySelector("input").value.trim();
+            return [f, typeof (r.cells[f] || {}).standard === "number" ? v.replace(/,/g, "") : v];
+          })]) };
       });
       const moved = x => t.figures.some(f => !same(x.read()[f], x.r.cells[f].card));
       const was = x => x.r.changed ? x.r.basis : "";
@@ -143,23 +142,28 @@
     const chip = chips.find(c => c.id === want) || chips.find(c => c.tables.some(t => t.table === want)) || chips[0];
     const strip = h("div", { class: "chips rs-chips", role: "tablist", "aria-label": `${name}'s card` });
     const head = h("div", { class: "rs-chiphead" }), line = h("p", { class: "rc-line", "aria-live": "polite" }), body = h("div", { class: "rs-chipbody" });
-    let current = null;
+    let current = null, editing = null;          // editing: the chip's Edit open (its tables), so a chip clicked asks first
     const saved = h("div", { class: "ratesaved rs-saved rc-saved", "aria-live": "polite" });
+    // the card saved or removed meanwhile (409), or gone (404): said, then the page drawn again on the card as it is now
+    const stale = e => e && (e.status === 409 || e.status === 404);
+    const refused = e => { toast(e.message, false); if (stale(e)) ctx.reload(); };
 
     function open(c, scrollTo) {
       current = c;
+      editing = null;
       [...strip.children].forEach(b => { const on = b.dataset.chip === c.id; b.setAttribute("aria-selected", String(on)); b.classList.toggle("on", on); });
       const addr = `#ratecard/${c.id}`;
       if (decodeURIComponent(location.hash.split("?")[0]) !== addr && (want || c !== chips[0])) history.replaceState(history.state, "", addr);
       line.textContent = c.differ ? `${name}'s card: ${differWords(c.differ)} from Standard.` : `${name}'s card: every rate on this chip is the same as Standard.`;
       fill(head, mayEdit ? h("div", { class: "rs-chipacts" }, h("button", { class: "btn", type: "button", onclick: () => edit(c) }, "Edit")) : null);
       fill(body, c.tables.map(t => compareTable(t, name)));
-      if (scrollTo && scrollTo !== c.tables[0].table) { const sec = body.querySelector(`.rs-table[data-sheet="${scrollTo}"]`); if (sec) { sec.classList.add("rs-asked"); sec.scrollIntoView({ block: "start" }); } }
+      if (scrollTo && scrollTo !== c.tables[0].table) { const sec = [...body.querySelectorAll(".rs-table")].find(x => x.dataset.sheet === scrollTo); if (sec) { sec.classList.add("rs-asked"); sec.scrollIntoView({ block: "start" }); } }
     }
 
     function edit(c) {
       fill(head);
       const parts = editTables(c, name);
+      editing = parts;
       const source = h("input", { type: "text", class: "rc-source", placeholder: "e.g. the mill's letter of 9 Dec 2026", "aria-label": "Where the new figures come from" });
       const msg = h("div", { "aria-live": "polite" });
       const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
@@ -172,7 +176,10 @@
             source: src, in_use_id: d.version })).json();
           toast(r.saved ? `${c.label} saved on ${name}'s card` : r.words || "Nothing changed");
           ctx.reload();
-        } catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); save.disabled = false; }
+        } catch (e) {
+          if (stale(e)) { refused(e); return; }
+          fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); save.disabled = false;
+        }
       } }, "Save");
       fill(body, h("label", { class: "rc-sourcel" }, h("span", {}, "Where the new figures come from"), source),
         parts.map(p => p.node), msg,
@@ -181,7 +188,11 @@
       const f = body.querySelector(".rc-edit input"); if (f) f.focus();
     }
 
-    for (const c of chips) strip.append(h("button", { class: "chip", type: "button", role: "tab", "data-chip": c.id, "data-sheets": c.tables.map(t => t.table).join(" "), onclick: () => { if (current !== c) open(c); } }, c.label));
+    for (const c of chips) strip.append(h("button", { class: "chip", type: "button", role: "tab", "data-chip": c.id, "data-sheets": c.tables.map(t => t.table).join(" "), onclick: async () => {
+      if (current === c) return;
+      if (editing && editing.some(p => p.changed()) && !(await window.confirmBox("Drop the figures typed?", `The figures typed on ${current.label} are not saved yet: they go if you open ${c.label}.`, "Drop them", { danger: true }))) return;
+      open(c);
+    } }, c.label));
     open(chip, want);
 
     // who saved the card and when; its versions with Go back (do:restore_rates, answer 39); Remove card (do:edit_rates)
@@ -190,7 +201,7 @@
         + `The card in use now is kept, so you can come back to it the same way. Every costing for ${name} is worked out again on it.`, "Go back to this version", { danger: true });
       if (!yes) return;
       try { const r = await (await postJSON(`/api/mill-cards/${enc(key)}/restore`, { version_id: v.id, in_use_id: u.id })).json(); toast(r.words); ctx.reload(); }
-      catch (e) { toast(e.message, false); }
+      catch (e) { refused(e); }
     };
     (async () => {
       let v;
@@ -207,7 +218,7 @@
       const yes = await window.confirmBox(`Remove ${name}'s card?`, `${name}'s costings use Standard rates again, for everyone. The card is kept in its versions.`, "Remove card", { danger: true });
       if (!yes) return;
       try { const r = await (await postJSON(`/api/mill-cards/${enc(key)}/remove`, { in_use_id: d.version })).json(); RPRates.setMill(""); toast(r.words); ctx.reload(); }
-      catch (e) { toast(e.message, false); }
+      catch (e) { refused(e); }
     } }, "Remove card") : null;
     const card = h("div", { class: "card rs-card rc-card" }, strip, h("div", { class: "rc-top" }, line, head), body);
     return [RPRates.bar(saved, [...CARD_INFO, d.words], h("div", { class: "rc-right" }, remove, RPRates.picker(() => ctx.reload()))), card];

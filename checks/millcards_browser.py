@@ -110,6 +110,13 @@ def run(data, check, cb):
             new = 0.40 if abs(std_ - 0.37) < 1e-9 else round(std_ + 0.03, 4)
             row.locator("input[data-col='Rs per pick']").fill(f"{new:g}")
             page.fill(".pg .rc-source", "Mill A's letter (made up)")
+            # another chip clicked with figures typed asks first; Cancel keeps the Edit and what was typed
+            page.click(".pg .rs-chips .chip[data-chip='finishing']")
+            page.wait_for_selector(".scrim.confirm")
+            asked = page.inner_text(".scrim.confirm .dialog")
+            page.click(".scrim.confirm button:not(.fill)")
+            page.wait_for_timeout(200)
+            kept_edit = page.locator(".pg .rc-edit").count() == 4 and row.locator("input[data-col='Rs per pick']").input_value() == f"{new:g}"
             page.click(".pg .rs-chipbody button:has-text('Save')")
             page.wait_for_selector(".pg .rc-compare")
             page.wait_for_timeout(400)
@@ -126,8 +133,8 @@ def run(data, check, cb):
             check(f"{k} Edit on Mill A's Weaving chip shows its {n_tables} tables as inputs beside Standard's; one figure changed and saved "
                   f"(Dobby/Matt, Yarn Dyed {std_:g} to {new:g}) keeps one version holding that figure only, with its source as Basis; the chip "
                   "then shows it beside Standard's with the difference, every other figure a grey \"same\"; the line counts it; Qlty-1 for "
-                  "Mill A moves (180.19 on the made-up rates), no mill and Mill B stay on Standard",
-                  n_tables == 4 and vs["count"] == v1 + 1 and vs["in_use"]["chip"] == "weaving"
+                  "Mill A moves (180.19 on the made-up rates), no mill and Mill B stay on Standard; another chip clicked with figures typed asks first",
+                  n_tables == 4 and kept_edit and "Drop the figures typed?" in asked and vs["count"] == v1 + 1 and vs["in_use"]["chip"] == "weaving"
                   and changed == [("Weaving_Rates", ["Dobby/Matt", "Yarn Dyed"], "Mill A's letter (made up)")]
                   and len(mine) == 1 and mine[0]["row"] == "Dobby/Matt / Yarn Dyed" and mine[0]["diff"] == f"+{new - std_:.2f}".rstrip("0").rstrip(".")
                   and len(same_color) == 1 and grey and line == "Mill A's card: 1 rate differs from Standard."
