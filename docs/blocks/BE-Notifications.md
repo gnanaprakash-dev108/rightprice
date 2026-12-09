@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Yarn prices at 7 AM: the cold review's fixes (9 Dec 2026, same branch; not merged)
+
+The addresses' rules run in worker threads (never on the event loop); a morning's message is worked out before its claim,
+a claim left unsent for 10 minutes is freed, a message the server cannot make is kept as refused and logged once; the
+key file is made with an exclusive create where the data folder refuses links (Azure's /home); a port that is not a number
+is a 400; another person's device is never taken over (409); a subscription made again takes over that morning's claim.
+cryptography pinned at the version the CI lock already had (50.0.2), the lock otherwise unchanged. Checked: part
+notifications (26 checks).
+
 ## Yarn prices at 7 AM, the server side (9 Dec 2026, branch claude/peaceful-gates-22pf80-t7-alert; IA v3 part I, GP's answers Q50-Q52; not merged)
 
 New block. GP's spec (docs/specs/ia-v3.md, part I): every day at 7:00 India time one notification on each device that

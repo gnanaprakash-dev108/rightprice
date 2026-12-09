@@ -13,6 +13,7 @@ Notifications sheet (FE-Notifications, the bell) calls these, and the service wo
 
 Every address needs page:prices (anyone who may open Market prices) and is that person's own: nothing here changes
 anything another person sees. Answers are never kept by the service worker (Cache-Control: no-store)."""
+import anyio
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
@@ -29,6 +30,11 @@ def _answer(fn, *a):
     except common.Refused as e:
         return JSONResponse({"detail": e.detail}, status_code=e.status_code, headers={"Cache-Control": "no-store"})
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
+
+
+async def _off_loop(fn, *a):
+    """A rule that reads the database or calls a push service, run in a worker thread (never on the event loop)."""
+    return await anyio.to_thread.run_sync(lambda: _answer(fn, *a))
 
 
 async def _body(request):
@@ -57,22 +63,22 @@ def overview(request: Request, endpoint: str = ""):
 
 @router.post("/api/notifications/yarn/on", PERM)
 async def turn_on(request: Request):
-    return _answer(notify.turn_on, request.headers, await _body(request), _site(request))
+    return await _off_loop(notify.turn_on, request.headers, await _body(request), _site(request))
 
 
 @router.post("/api/notifications/yarn/off", PERM)
 async def turn_off(request: Request):
-    return _answer(notify.turn_off, request.headers, await _body(request))
+    return await _off_loop(notify.turn_off, request.headers, await _body(request))
 
 
 @router.post("/api/notifications/yarn/picks", PERM)
 async def picks(request: Request):
-    return _answer(notify.set_picks, request.headers, await _body(request))
+    return await _off_loop(notify.set_picks, request.headers, await _body(request))
 
 
 @router.post("/api/notifications/yarn/test", PERM)
 async def test(request: Request):
-    return _answer(notify.send_test, request.headers, await _body(request))
+    return await _off_loop(notify.send_test, request.headers, await _body(request))
 
 
 @router.get("/api/notifications/yarn/test/{token}", PERM)
@@ -82,7 +88,7 @@ def test_status(request: Request, token: str):
 
 @router.post("/api/notifications/yarn/test/shown", PERM)
 async def test_shown(request: Request):
-    return _answer(notify.test_shown, request.headers, await _body(request))
+    return await _off_loop(notify.test_shown, request.headers, await _body(request))
 
 
 def tools(tool, assistant):

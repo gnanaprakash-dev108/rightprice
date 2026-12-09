@@ -185,10 +185,10 @@ def push_host_ok(endpoint):
     """Whether an address is a browser push service's (https, a known host, no user or odd port)."""
     try:
         p = urllib.parse.urlsplit(str(endpoint or ""))
-    except ValueError:
+        host, port = (p.hostname or "").lower(), p.port
+    except ValueError:              # a port that is not a number
         return False
-    host = (p.hostname or "").lower()
-    if p.scheme != "https" or not host or p.username or p.password or (p.port not in (None, 443)) or len(str(endpoint)) > 1000:
+    if p.scheme != "https" or not host or p.username or p.password or (port not in (None, 443)) or len(str(endpoint)) > 1000:
         return False
     return any(host == h or (h.startswith(".") and host.endswith(h)) for h in PUSH_HOSTS)
 

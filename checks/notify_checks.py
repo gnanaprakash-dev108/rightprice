@@ -41,6 +41,7 @@ def run(c, check, server):
     from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
     import data_notify as dn
     from rules import access, notify, webpush
+    from foundation import errors
     k = "Yarn alert:"
     st = store.get()
     rates_before, fx_before = st.version("rates"), st.version("fx")
@@ -174,7 +175,6 @@ def run(c, check, server):
               r710["freed"] == 2 and r710["kept"] == 1 and n_("D") == 2 and n_("G") == 2 and n_("E") == 1 and r715["sent"] == 2
               and claims_today[f"yarn-alert-2026-12-10-{devices['D']['id']}"]["state"] == "sent"
               and claims_today[f"yarn-alert-2026-12-10-{devices['E']['id']}"]["state"] == "unknown", str((r710, r715)))
-        from foundation import errors
         logged = [e for e in errors.recent(20)["rows"] if e.get("source") == "yarn alert"]
         check(f"{k} a 410 removes the device; another refusal (400) is kept (not sent again) and goes to the error log, naming the push "
               "service's host, never the device's address",
@@ -182,14 +182,53 @@ def run(c, check, server):
               and claims_today[f"yarn-alert-2026-12-10-{devices['H']['id']}"]["state"] == "refused" and logged
               and "fcm.googleapis.com" in logged[0]["message"] and "made-up-device" not in json.dumps(logged), str(logged[:1])[:300])
 
+        # a port that is not a number (400, never 500); another person's device is never taken over (409)
+        bad_port = c.post("/api/notifications/yarn/on", headers=person(1), json={"subscription": {"endpoint": "https://fcm.googleapis.com:abc/x",
+                          "keys": {"p256dh": webpush.b64u(webpush.public_bytes(devices["A"]["ua"].public_key())), "auth": webpush.b64u(os.urandom(16))}}})
+        steal = c.post("/api/notifications/yarn/on", headers=person(2), json={"subscription": {"endpoint": devices["A"]["endpoint"],
+                       "keys": {"p256dh": webpush.b64u(webpush.public_bytes(ec.generate_private_key(ec.SECP256R1()).public_key())),
+                                "auth": webpush.b64u(os.urandom(16))}}})
+        with st.tx() as cc:
+            owner = dn.device_at(cc, devices["A"]["endpoint"])["email"]
+        check(f"{k} an address with a port that is not a number is refused (400); a device another person turned on is never taken over (409)",
+              bad_port.status_code == 400 and steal.status_code == 409 and owner == "buyer1@made-up.example", str((bad_port.status_code, steal.status_code, owner)))
+        # subscribed again the same morning (replaces): the new subscription takes over the claim, nothing is sent twice
+        clock[0] = _ist(2026, 12, 10, 7, 20)
+        subscribe("C2", 2, {"replaces": devices["C"]["endpoint"]})
+        clock[0] = _ist(2026, 12, 10, 7, 25)
+        r725 = notify.run()
+        check(f"{k} a device subscribed again the same morning (replacing its old subscription) is not sent that morning's message again",
+              r725["sent"] == 0 and not fake.to(devices["C2"]["endpoint"]), str(r725))
+
         # ---------------------------------------------------------------- the next mornings: turned off, the (+2), nothing new
         off = c.post("/api/notifications/yarn/off", headers=person(1), json={"endpoint": devices["B"]["endpoint"]})
         not_mine = c.post("/api/notifications/yarn/off", headers=person(2), json={"id": devices["A"]["id"]})
         carried = {p_: dict(f, date="2026-12-01", label=None) for p_, f in json.loads(json.dumps(figs)).items()}
         carried["yarn:Cotton 40S"] = dict(carried["yarn:Cotton 40S"], value=carried["yarn:Cotton 40S"]["value"] + 2, date="2026-12-11")
-        notify.figures = lambda today=None: carried
         clock[0] = _ist(2026, 12, 11, 7, 0)
+        with st.tx(write=dn.KIND) as cc:      # a claim left by a copy of the app that stopped between claim and send (11 minutes ago)
+            dn.claim(cc, f"yarn-alert-2026-12-11-{devices['A']['id']}", devices["A"]["id"], "2026-12-11", clock[0] - 660)
+            cc.run("UPDATE notify_device SET auth = 'AAAA' WHERE id = %s", (devices["D"]["id"],))      # its message cannot be made
+        def broken(today=None):
+            raise RuntimeError("made-up failure reading the prices")
+        notify.figures = broken
+        r_fail = notify.run()
+        with st.tx() as cc:
+            claims_fail = dn.claims(cc, "2026-12-11")
+        check(f"{k} a claim left 'claimed' for over 10 minutes is freed; the message is worked out before any claim, so prices that "
+              "cannot be read claim nothing (the next run sends)",
+              r_fail["freed"] == 1 and r_fail["sent"] == 0 and claims_fail == {}, str((r_fail, claims_fail))[:300])
+        notify.figures = lambda today=None: carried
         r2 = notify.run()
+        n_d = len(fake.to(devices["D"]["endpoint"]))
+        clock[0] = _ist(2026, 12, 11, 7, 5)
+        r2b = notify.run()
+        with st.tx() as cc:
+            claim_d = dn.claims(cc, "2026-12-11").get(f"yarn-alert-2026-12-11-{devices['D']['id']}")
+        made = [e for e in errors.recent(50)["rows"] if e.get("source") == "yarn alert" and "could not be made" in (e.get("message") or "")]
+        check(f"{k} a message the server cannot make (a device's keys unreadable) is kept as refused and logged once, never tried again that morning",
+              claim_d and claim_d["state"] == "refused" and len(fake.to(devices["D"]["endpoint"])) == n_d and r2b["sent"] == 0 and len(made) == 1,
+              str((claim_d, r2b, len(made))))
         a2 = read("A")["body"]
         v40 = notify._money(carried["yarn:Cotton 40S"]["value"], "yarn")
         check(f"{k} a device turned off gets nothing (and one person cannot turn off another's); the next morning the yarn that moved comes "
@@ -275,6 +314,11 @@ def run(c, check, server):
 
         # ---------------------------------------------------------------- the data folder's key lost: a new pair
         os.replace(key_file, key_file + ".gone")
+        real_link = os.link
+
+        def no_link(*a, **kw):          # as Azure's /home (a network share) may answer
+            raise PermissionError(1, "Operation not permitted")
+        os.link = no_link
         try:
             new_pub = c.get("/api/notifications/key", headers=person(1)).json()["public_key"]
             o2 = c.get("/api/notifications/yarn", params={"endpoint": devices["A"]["endpoint"]}, headers=person(1)).json()
@@ -285,8 +329,13 @@ def run(c, check, server):
             with st.tx() as cc:
                 eps = {d["endpoint"]: d["vapid_key"] for d in dn.devices(cc, "buyer1@made-up.example")}
         finally:
+            os.link = real_link
             if os.path.exists(key_file + ".gone"):
                 os.remove(key_file + ".gone")
+        check(f"{k} where the data folder refuses links (Azure's network share), the key file is made in place all the same (32 bytes, "
+              "readable by the app alone), with no file left over",
+              len(open(key_file, "rb").read()) == 32 and oct(os.stat(key_file).st_mode & 0o777) == "0o600"
+              and not [f for f in os.listdir(os.path.dirname(key_file)) if f.startswith(notify.KEY_FILE + ".") and f.endswith(".new")])
         check(f"{k} the data folder's key lost: a new key pair; each device shows it must turn on again (the page sees the key change) and is not "
               "sent to meanwhile; turning on again replaces the old subscription",
               new_pub != pub and o2["on_this_device"] is False and all(d["turn_on_again"] for d in o2["devices"]) and len(fake.got) == before

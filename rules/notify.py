@@ -37,6 +37,7 @@ DEFAULTS = ["yarn:Cotton 30S", "yarn:Cotton 40S", "yarn:Cotton 60S", "cotton:Sha
 START, END = 7, 10              # India time: from 7:00, until 10:00 (that day's is dropped after)
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 EVERY = 300                     # the timer: every 5 minutes
+STALE = 600                     # a claim still not sent after 10 minutes (the app stopped between claim and send) is freed
 TEST_EVERY = 10                 # Send a test: one per 10 seconds per device
 OLD_DAYS = 7                    # a cotton or currency figure older than this shows its date
 MAX_DEVICES, MAX_PICKS = 20, 40
@@ -71,36 +72,57 @@ def _st():
 # ------------------------------------------------------------------ the server's VAPID key
 def _seal_key():
     """The 32-byte key in the data folder the private half is sealed with: made once (by whichever copy of the app comes
-    first: written whole to a file of its own, then linked into place only if none is there, so a reader never sees half
-    of one), never written anywhere else. A file that is not 32 bytes is replaced (and the pair with it)."""
+    first), never written anywhere else. Written whole to a file of its own, then linked into place only if none is there,
+    so a reader never sees half of one; where links are refused (Azure's /home is a network share) it is created in place
+    with O_EXCL instead, and a reader that finds it short waits a moment for the writer. A file that stays short is
+    replaced (and the pair with it)."""
     folder = store.data_dir()
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, KEY_FILE)
     for _ in range(2):
-        try:
-            with open(path, "rb") as f:
-                got = f.read()
+        got = None
+        for _ in range(10):
+            try:
+                with open(path, "rb") as f:
+                    got = f.read()
+            except FileNotFoundError:
+                got = None
+                break
             if len(got) == 32:
                 return got
-        except FileNotFoundError:
-            got = None
-        tmp = f"{path}.{os.getpid()}.{secrets.token_hex(4)}.new"
-        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
-            f.write(os.urandom(32))
-        try:
-            if got is None:
-                try:
-                    os.link(tmp, path)          # only if there is none: another copy's key, made first, wins
-                except FileExistsError:
-                    pass
-            else:
-                os.replace(tmp, path)
-                tmp = None
-        finally:
-            if tmp:
-                os.remove(tmp)
+            time.sleep(0.05)            # another copy may be writing it (the O_EXCL way)
+        key = os.urandom(32)
+        if got is None:
+            _new_key_file(path, key)
+        else:
+            tmp = f"{path}.{os.getpid()}.{secrets.token_hex(4)}.new"
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+                f.write(key)
+            os.replace(tmp, path)
     with open(path, "rb") as f:
         return f.read()
+
+
+def _new_key_file(path, key):
+    """The key file made where there is none (another copy's, made first, wins)."""
+    tmp = f"{path}.{os.getpid()}.{secrets.token_hex(4)}.new"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        f.write(key)
+    try:
+        os.link(tmp, path)
+        return
+    except FileExistsError:
+        return
+    except OSError:                     # links refused (a network share): an exclusive create instead
+        pass
+    finally:
+        os.remove(tmp)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        return
+    with os.fdopen(fd, "wb") as f:
+        f.write(key)
 
 
 def server_key():
@@ -339,9 +361,12 @@ def turn_on(headers, body, site=""):
             raise common.Refused(400, f"At most {MAX_DEVICES} devices per person: turn one off first.")
         did = dn.put_device(c, {"email": email, "endpoint": endpoint, "p256dh": p256dh, "auth": auth, "vapid_key": pub,
                                 "site": site[:200], "label": _label(headers.get("user-agent"))[:60]}, now())
+        if did is None:
+            raise common.Refused(409, "This device is turned on by another person: they turn it off first.")
         if old and old != endpoint:
             gone = dn.device_at(c, old)
             if gone and gone["email"] == email:
+                dn.inherit_claims(c, gone["id"], did)       # this morning's message is not sent again
                 dn.remove_device(c, gone["id"])
     return {"on": True, "device_id": did}
 
@@ -399,8 +424,8 @@ def _send(device, payload, ttl, priv):
         body = webpush.encrypt(_payload(payload), webpush.unb64u(device["p256dh"]), webpush.unb64u(device["auth"]))
         headers = {"TTL": str(int(max(0, ttl))), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream",
                    "Urgency": "normal", "Authorization": webpush.vapid_header(device["endpoint"], priv, _subject(device), now())}
-    except Exception as e:
-        return webpush.Outcome(kind="before", status=None, error=type(e).__name__)
+    except Exception as e:      # made here, before any sending: never tried again today (it would fail the same way)
+        return webpush.Outcome(kind="local", status=None, error=type(e).__name__)
     try:
         return _hooks["post"](device["endpoint"], headers, body)
     except Exception as e:      # a replaced poster that raised: taken as nothing sent
@@ -434,6 +459,8 @@ def send_test(headers, body):
         result, detail = "taken", ""
     elif out["kind"] == "after":
         result, detail = "taken", "sent; the push service did not answer"
+    elif out["kind"] == "local":
+        result, detail = "refused", "the message could not be made on the server"
     else:
         result = "refused"
         detail = (f"the push service answered {status}" if status else "the push service could not be reached")
@@ -473,12 +500,15 @@ def run(t=None):
     if not out["window"]:
         return out
     st = _st()
+    with st.tx(write=dn.KIND) as c:
+        out["freed"] += dn.free_stale(c, day, now() - STALE)
     with st.tx() as c:
         devs = dn.devices(c)
         taken = dn.claims(c, day)
     todo = [d for d in devs if f"yarn-alert-{day}-{d['id']}" not in taken]
     if not todo:
         return out
+    from foundation import errors
     priv, pub = server_key()
     figs, may, msgs = None, {}, {}
     ttl = int((at.replace(hour=END, minute=0, second=0, microsecond=0) - at).total_seconds())
@@ -496,22 +526,32 @@ def run(t=None):
         if may[email] != "yes":
             out["skipped"] += 1
             continue
+        if email not in msgs:           # the person's message, worked out once a run and before any claim (it reads the prices)
+            try:
+                with st.tx() as c:
+                    kept = dn.morning(c, email, day)
+                    prev = dn.last_morning_before(c, email, day) if kept is None else None
+                    picks = picks_of(c, email)
+                if kept is None:
+                    if figs is None:
+                        figs = figures(at.date())
+                    kept = message(picks, figs, prev and prev["figures"], at.date())
+                msgs[email] = kept
+            except Exception as e:      # nothing claimed: the next run tries again
+                errors.note(e, source="yarn alert", who=email)
+                may[email] = "failed"
+                out["skipped"] += 1
+                continue
+        msg = msgs[email]
         name = f"yarn-alert-{day}-{d['id']}"
         with st.tx(write=dn.KIND) as c:
             if not dn.claim(c, name, d["id"], day, now()):
                 continue
-            kept = dn.morning(c, email, day) if email not in msgs else None
-            prev = dn.last_morning_before(c, email, day) if email not in msgs and kept is None else None
-            picks = picks_of(c, email)
-        if email not in msgs:           # the person's message, worked out once a run (outside the transaction: it reads the prices)
-            if kept is None:
-                if figs is None:
-                    figs = figures(at.date())
-                kept = message(picks, figs, prev and prev["figures"], at.date())
-            msgs[email] = kept
-        msg = msgs[email]
-        res = _send(d, {"kind": "yarn", "title": msg["title"], "body": msg["body"], "url": YARN_URL, "tag": f"yarn-{day}"}, ttl, priv)
-        status, refused = res.get("status"), False
+        try:
+            res = _send(d, {"kind": "yarn", "title": msg["title"], "body": msg["body"], "url": YARN_URL, "tag": f"yarn-{day}"}, ttl, priv)
+        except Exception as e:          # never sent: the claim is freed for the next run
+            res = webpush.Outcome(kind="before", status=None, error=type(e).__name__)
+        status, refused = res.get("status"), None
         with st.tx(write=dn.KIND) as c:
             if res["kind"] == "answer" and 200 <= status < 300:
                 dn.settle_claim(c, name, "sent", status)
@@ -524,6 +564,11 @@ def run(t=None):
             elif res["kind"] == "after":
                 dn.settle_claim(c, name, "unknown", None, res.get("error", ""))
                 out["kept"] += 1
+            elif res["kind"] == "local":
+                dn.settle_claim(c, name, "refused", None, f"could not be made: {res.get('error', '')}")
+                out["refused"] += 1
+                refused = (f"The 7 AM yarn prices could not be made on the server for a device ({res.get('error', '')}); it is not "
+                           "sent again today.")
             elif status in (404, 410):
                 dn.settle_claim(c, name, "refused", status, "device gone")
                 dn.remove_device(c, d["id"])
@@ -531,11 +576,10 @@ def run(t=None):
             else:
                 dn.settle_claim(c, name, "refused", status, (res.get("text") or "")[:200])
                 out["refused"] += 1
-                refused = True
-        if refused:             # any other refusal: kept (not sent again today), and in the error log
-            from foundation import errors
-            errors.note(source="yarn alert", status=status, path="", who=email,
-                        message=f"The push service ({_host(d['endpoint'])}) refused the 7 AM yarn prices for a device ({status}); it is not sent again today.")
+                refused = (f"The push service ({_host(d['endpoint'])}) refused the 7 AM yarn prices for a device ({status}); it is not "
+                           "sent again today.")
+        if refused:             # any other refusal: kept (not sent again today), and in the error log once
+            errors.note(source="yarn alert", status=status, path="", who=email, message=refused)
     return out
 
 

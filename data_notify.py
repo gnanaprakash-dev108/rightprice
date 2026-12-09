@@ -51,12 +51,14 @@ def device_at(c, endpoint):
 
 
 def put_device(c, row, now):
-    """The device turned on (a device already on for that address takes the new keys and person). Its id."""
-    return c.one("INSERT INTO notify_device (email, endpoint, p256dh, auth, vapid_key, site, label, created_at) "
+    """The device turned on (a device already on for that address, the same person's, takes the new keys). Its id, or None
+    when that address is another person's device (it is never taken over)."""
+    got = c.one("INSERT INTO notify_device (email, endpoint, p256dh, auth, vapid_key, site, label, created_at) "
                  "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (endpoint) DO UPDATE SET email = EXCLUDED.email, "
                  "p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, vapid_key = EXCLUDED.vapid_key, site = EXCLUDED.site, "
-                 "label = EXCLUDED.label, created_at = EXCLUDED.created_at RETURNING id",
-                 (row["email"], row["endpoint"], row["p256dh"], row["auth"], row["vapid_key"], row["site"], row["label"], now))[0]
+                 "label = EXCLUDED.label, created_at = EXCLUDED.created_at WHERE notify_device.email = EXCLUDED.email RETURNING id",
+                 (row["email"], row["endpoint"], row["p256dh"], row["auth"], row["vapid_key"], row["site"], row["label"], now))
+    return got[0] if got else None
 
 
 def remove_device(c, device_id, email=None):
@@ -114,6 +116,18 @@ def claim(c, name, device_id, day, now):
     """The morning's message for this device claimed: True if this call did (nobody had)."""
     return c.one("INSERT INTO notify_claim (claim, device_id, day, claimed_at, state) VALUES (%s, %s, %s, %s, 'claimed') "
                  "ON CONFLICT (claim) DO NOTHING RETURNING claim", (name, device_id, day, now)) is not None
+
+
+def inherit_claims(c, old_id, new_id):
+    """A device that replaces another (subscribed again) takes over its claims: the same morning is never sent twice."""
+    c.run("INSERT INTO notify_claim (claim, device_id, day, claimed_at, state, status, detail) SELECT 'yarn-alert-' || day || '-' || %s, %s, "
+          "day, claimed_at, state, status, detail FROM notify_claim WHERE device_id = %s ON CONFLICT (claim) DO NOTHING",
+          (str(new_id), new_id, old_id))
+
+
+def free_stale(c, day, before):
+    """Claims of this morning still 'claimed' since before `before` (the app stopped between claiming and sending): freed."""
+    return len(c.all("DELETE FROM notify_claim WHERE day = %s AND state = 'claimed' AND claimed_at < %s RETURNING claim", (day, before)))
 
 
 def free_claim(c, name):
