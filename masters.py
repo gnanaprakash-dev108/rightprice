@@ -25,6 +25,7 @@ DATA_DIR = store.data_dir()
 
 _said = {"offline": False}     # the offline scripts' one line saying which rate master they use, said once
 ROUTES = ["Yarn Dyed", "Piece Dyed", "RFD / Bleached", "Printed"]
+STANDARD_RATES = "Standard rates"       # the rate master itself, as a costing names it (a mill's card: rules/mill_cards.py)
 
 
 def load():
@@ -552,6 +553,8 @@ def cost(sel, masters, on=None, dated=None):
         res["rates_of"] = rates_of
     res["rates_used"] = used
     res["inputs"] = inp
+    # which rates (IA v3 F5): a mill's card (rules/mill_cards.py gives a CardMasters) or Standard rates, said in the answer
+    res["rates_card"] = getattr(masters, "card_label", STANDARD_RATES)
     quote = _num(sel.get("Quoted price (Rs/m)"))
     quote = quote if quote and quote > 0 else None      # a quote of zero or less is no quote
     res["quote"] = quote

@@ -1,0 +1,626 @@
+"""A rate card per mill (IA v3 part F, GP 9 Dec 2026): the one rule of which rates a costing uses.
+
+"Standard rates" is the rate master in use, unchanged. A mill may have a card of its own: the 14 Rate card tables (E2) and,
+from Calculation settings, Finishing shrinkage only (F3; every other setting stays one for all mills). A card holds only the
+figures changed on it (GP's answer 24): every other figure, and any row Standard adds later, follows Standard; "N rates
+differ" counts the figures that differ from Standard now. A figure changed on a card carries its own source (answer 25),
+shown as that row's Basis (so a placeholder source still makes the tool unsure). Rows are Standard's: a card changes
+figures, it never adds or drops a row.
+
+Which card a costing uses (F5, answers 27 and 40): the mill named on it, matched by mill key (rules/mills.py) as mill cost
+sheets are matched: a mill with a card, its card; any other mill, or none named, Standard rates. Every costing path asks
+here (masters_for) and nowhere else; masters.cost then says in its answer which card it used ("rates_card").
+
+Every save of a chip is one version of the card, all its tables or none (answer 38); removing a card is a version too
+(answer 39: the mill goes back to Standard, the card stays in its versions); Go back copies an earlier version in as a new one
+(do:restore_rates, as the rate master's). A change is written under the rates' kind, so every page and the brain take it as a
+change of rates (the purchases are costed again where a card moved them). Standard rates and their versions are never
+written here."""
+import datetime as dt
+import json
+import threading
+
+import pandas as pd
+
+import data_mill_cards as dmc
+import masters as masters_mod
+import store
+from rules import common, mills
+
+STANDARD = masters_mod.STANDARD_RATES
+STANDARD_KEY = "standard"
+SHRINK = "Finishing shrinkage"          # the one Calculation setting a card holds (F3)
+AUDIT = "mill_card"
+
+# the Rate card's chips in costing order (E2), each table once; Finishing also holds the card's Finishing shrinkage (answer 35)
+CHIPS = [
+    ("yarn-dyeing", "Yarn dyeing", ["Yarn_Dyeing"]),
+    ("sizing", "Sizing", ["Sizing_Rates"]),
+    ("weaving", "Weaving", ["Weaving_Rates", "Weaving_Uplifts", "Dobby_Charges", "Weft_Options"]),
+    ("dyeing-printing", "Dyeing and printing", ["Piece_Dyeing", "Print_Methods"]),
+    ("finishing", "Finishing", ["Finishing_Rates", "Settings"]),
+    ("wastage-overhead-margin", "Wastage, overhead and margin", ["Class_Defaults", "Mill_Tier"]),
+    ("order-quantity", "Order quantity", ["Quantity_Terms", "Order_Slab"]),
+    ("mill-sheet-terms", "Mill sheet terms", ["Mill_Sheet_Terms"]),
+]
+CHIP_OF = {t: key for key, _, tables in CHIPS for t in tables}
+# each table's row key (the columns that name a row; as Rate tables' own save checks repeats)
+KEYS = {"Yarn_Dyeing": ["Shade"], "Sizing_Rates": ["Route type", "Warp count up to (Ne)"], "Weaving_Rates": ["Weave group", "Route"],
+        "Weaving_Uplifts": ["Type", "Value"], "Dobby_Charges": ["Type", "Value"], "Weft_Options": ["Weft (yarn dyed)"],
+        "Piece_Dyeing": ["Route", "Shade"], "Print_Methods": ["Print method"], "Finishing_Rates": ["Finish"],
+        "Class_Defaults": ["Weave group", "Route"], "Mill_Tier": ["Mill tier"], "Quantity_Terms": ["Quantity band"],
+        "Order_Slab": ["Order size"], "Mill_Sheet_Terms": ["Mill"], "Settings": ["Setting"]}
+TABLES = [t for t in KEYS if t != "Settings"]       # the 14 Rate card tables (E2)
+NOT_FIGURES = {"Basis", "Note"}                    # a row's words: never a figure of a card (its Basis is the figure's source)
+ROLES_OFF = "Turn on user roles to go back to an earlier version of a mill's card: until then anyone could. Nothing was changed."
+
+
+def _now():
+    return dt.datetime.now().isoformat(timespec="seconds")
+
+
+# ------------------------------------------------------------------ the cards in use
+_lock = threading.Lock()
+_state = {"key": None, "cards": {}, "latest": {}}
+
+
+def _read_all():
+    if store.missing():
+        return {}
+    with store.get().tx() as c:
+        return dmc.latest(c)
+
+
+def _held():
+    """{mill key: its newest version} (removed ones too), read again only when the rates move (a card's change moves them)."""
+    if store.missing():
+        return {}
+    try:
+        key = store.get().version("rates")
+    except store.StoreUnavailable:
+        return _state["latest"]
+    with _lock:
+        if _state["key"] == key:
+            return _state["latest"]
+    got = _read_all()
+    with _lock:
+        _state.update(key=key, latest=got, cards={k: v for k, v in got.items() if not v["removed"]})
+    return got
+
+
+def cards():
+    """{mill key: its card in use (its newest version)}: every mill with a card now."""
+    _held()
+    return _state["cards"]
+
+
+def forget():
+    with _lock:
+        _state["key"] = None
+    _memo.clear()
+
+
+def card_key(mill):
+    """The key of the card a costing for this mill uses, or None (Standard rates). `mill`: a supplier as written (a
+    vendor number in front, any spelling), or a mill key."""
+    if mill is None or str(mill).strip() == "":
+        return None
+    have = cards()
+    if not have:
+        return None
+    k = mills.mill_key(str(mill))
+    return k if k in have else None
+
+
+def label_of(key):
+    """'Mill A's card' or 'Standard rates'."""
+    c = cards().get(key) if key else None
+    return f"{c['mill_name']}'s card" if c else STANDARD
+
+
+def label_for(mill):
+    return label_of(card_key(mill))
+
+
+# ------------------------------------------------------------------ a card read into a costing
+def _k(v):
+    """A row-key value as compared: a figure by its value (40 and 40.0 are one), words as written."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return f"{float(v):g}"
+    s = str(v if v is not None else "").strip()
+    try:
+        return f"{float(s):g}" if s and s.replace(".", "", 1).replace("-", "", 1).isdigit() else s
+    except ValueError:
+        return s
+
+
+def row_key(sheet, row):
+    return json.dumps([_k(row.get(c) if isinstance(row, dict) else row[c]) for c in KEYS[sheet]])
+
+
+def _rows_of(sheet, df):
+    """Standard's rows a card may change: every row (Settings: Finishing shrinkage only)."""
+    return df[df["Setting"].astype(str).str.strip() == SHRINK] if sheet == "Settings" else df
+
+
+def figure_columns(sheet, df):
+    """The columns of a table a card may change: every column but the row's key and its words (Settings: Value only)."""
+    if sheet == "Settings":
+        return ["Value"]
+    return [c for c in df.columns if c not in KEYS[sheet] and c not in NOT_FIGURES]
+
+
+def _num_col(df, col):
+    return pd.api.types.is_numeric_dtype(df[col])
+
+
+def _same(a, b):
+    try:
+        if a is None or b is None or (isinstance(a, float) and a != a) or (isinstance(b, float) and b != b):
+            return common.clean(a) == common.clean(b)
+        return abs(float(a) - float(b)) < 1e-9
+    except (TypeError, ValueError):
+        return str(a).strip() == str(b).strip()
+
+
+class CardMasters(dict):
+    """The rate master as one mill's card reads it: Standard's tables with the card's figures over them. card_key and
+    card_label say whose (masters.cost puts the label in its answer)."""
+    card_key = None
+    card_label = STANDARD
+
+
+def apply(m, figures, key=None, label=None):
+    """Standard's tables `m` with a card's figures over them (a new dict; `m` is not changed). A figure whose Standard
+    row is gone is left out (the row follows Standard: it is not there)."""
+    out = CardMasters(m)
+    out.card_key, out.card_label = key, label or STANDARD
+    for sheet, rows in (figures or {}).items():
+        if sheet not in m or sheet not in KEYS or not rows:
+            continue
+        df = m[sheet].copy()
+        at = {row_key(sheet, r): i for i, r in df.iterrows()}
+        for k, ov in rows.items():
+            i = at.get(k)
+            if i is None:
+                continue
+            for col, v in (ov.get("values") or {}).items():
+                if col not in df.columns:
+                    continue
+                if _num_col(df, col) and not pd.api.types.is_float_dtype(df[col]) and isinstance(v, float) and not float(v).is_integer():
+                    df[col] = df[col].astype(float)
+                if sheet == "Settings" or not _num_col(df, col):
+                    df[col] = df[col].astype(object)
+                df.at[i, col] = v
+            if ov.get("basis") and "Basis" in df.columns:
+                df["Basis"] = df["Basis"].astype(object)
+                df.at[i, "Basis"] = ov["basis"]
+        out[sheet] = df
+    return out
+
+
+_memo = {}
+
+
+def masters_for_key(key, m=None):
+    """The rates a costing for the mill with this card key uses: Standard (m, or the rate master in use) when key is None or
+    has no card; else Standard with the card's figures over it, kept while neither changes."""
+    m = m if m is not None else common.get_masters()
+    c = cards().get(key) if key else None
+    if c is None:
+        return m
+    mk = (id(m), c["id"])
+    hit = _memo.get(mk)
+    if hit is not None and hit[0] is m:
+        return hit[1]
+    got = apply(m, c["figures"], key, f"{c['mill_name']}'s card")
+    if len(_memo) > 64:
+        _memo.clear()
+    _memo[mk] = (m, got)
+    return got
+
+
+def masters_for(mill, m=None):
+    """The rates a costing for this mill uses (F5): its card when it has one, else Standard rates (m, or the rate master in
+    use). The one rule every costing path follows."""
+    return masters_for_key(card_key(mill), m)
+
+
+def label_of_masters(m):
+    return getattr(m, "card_label", STANDARD)
+
+
+# ------------------------------------------------------------------ what a card differs in
+def differ(figures, m=None):
+    """{"total": figures that differ from Standard now, "by_chip": {chip: n}, "by_table": {table: n}} (answer 38)."""
+    m = m if m is not None else common.get_masters()
+    by_table = {}
+    for sheet, rows in (figures or {}).items():
+        if sheet not in m or sheet not in KEYS:
+            continue
+        std = _rows_of(sheet, m[sheet])
+        at = {row_key(sheet, r): r for _, r in std.iterrows()}
+        n = 0
+        for k, ov in rows.items():
+            r = at.get(k)
+            if r is None:
+                continue
+            n += sum(1 for col, v in (ov.get("values") or {}).items() if col in r.index and not _same(v, r[col]))
+        if n:
+            by_table[sheet] = n
+    by_chip = {}
+    for t, n in by_table.items():
+        by_chip[CHIP_OF[t]] = by_chip.get(CHIP_OF[t], 0) + n
+    return {"total": sum(by_table.values()), "by_chip": by_chip, "by_table": by_table}
+
+
+def differ_words(name, n):
+    return f"{name}'s card: {n} {'rate differs' if n == 1 else 'rates differ'} from Standard."
+
+
+# ------------------------------------------------------------------ the screens' views
+def _chips():
+    return [{"key": k, "label": label, "tables": tables} for k, label, tables in CHIPS]
+
+
+def _summary(c, m):
+    d = differ(c["figures"], m)
+    return {"key": c["mill_key"], "name": c["mill_name"], "label": f"{c['mill_name']}'s card", "version": c["id"],
+            "saved_by": c["saved_by"], "saved_at": c["saved_at"], "differ": d["total"], "by_chip": d["by_chip"],
+            "words": differ_words(c["mill_name"], d["total"])}
+
+
+def list_cards():
+    """The Mill picker (picture 03): Standard rates first ("every other mill"), then each mill with a card, with its count of
+    rates that differ; the chips."""
+    m = common.get_masters()
+    have = sorted(cards().values(), key=lambda c: c["mill_name"].lower())
+    return {"standard": {"key": STANDARD_KEY, "label": STANDARD, "note": "every other mill"},
+            "cards": [_summary(c, m) for c in have], "chips": _chips(), "tables": TABLES, "setting": SHRINK,
+            "rule": "A mill's card holds only the figures changed on it; every other figure, and any new row, follows Standard rates."}
+
+
+def _table_view(sheet, std, card_df, ov_rows):
+    """One table of a chip: Standard's rows, the card's, and each figure's difference ("same" where equal)."""
+    std = _rows_of(sheet, std).reset_index(drop=True)
+    card_df = _rows_of(sheet, card_df).reset_index(drop=True)
+    figs = figure_columns(sheet, std)
+    cols = [str(c) for c in std.columns]
+    if sheet == "Settings":
+        cols = ["Setting", "Value", "Basis", "Note"]
+    rows, n = [], 0
+    for i, r in std.iterrows():
+        k = row_key(sheet, r)
+        cr = card_df.iloc[i]
+        cells = {}
+        for col in figs:
+            a, b = common.clean(r[col]), common.clean(cr[col])
+            same = _same(b, a)
+            diff = None
+            if not same:
+                n += 1
+                try:
+                    diff = round(float(b) - float(a), 6)
+                except (TypeError, ValueError):
+                    diff = None
+            cells[col] = {"standard": a, "card": b, "same": same, "diff": diff}
+        ov = ov_rows.get(k)
+        std_basis = str(r["Basis"]) if "Basis" in std.columns else "Settings"
+        rows.append({"key": json.loads(k), "cells": cells, "changed": any(not x["same"] for x in cells.values()),
+                     "standard_basis": std_basis, "basis": (ov or {}).get("basis") or std_basis,
+                     "standard": [common.clean(r[c]) if c in std.columns else (std_basis if c == "Basis" else None) for c in cols],
+                     "card": [common.clean(cr[c]) if c in card_df.columns else ((ov or {}).get("basis") or std_basis if c == "Basis" else None) for c in cols]})
+    return {"table": sheet, "label": "Finishing shrinkage" if sheet == "Settings" else _label(sheet), "columns": cols, "keys": KEYS[sheet],
+            "figures": figs, "rows": rows, "differ": n}
+
+
+def _label(sheet):
+    from rules import rates
+    return rates.TABLES.get(sheet, sheet)
+
+
+def view(key, chip=None):
+    """A card's tables, chip by chip, each figure with Standard's beside it and the difference (answer 2 of GP's before the
+    build: a third column, "same" in grey where equal); key "standard": Standard's own tables."""
+    m = common.get_masters()
+    if key in (None, "", STANDARD_KEY):
+        c, cm, name = None, m, STANDARD
+    else:
+        c = cards().get(mills.mill_key(key))
+        if c is None:
+            raise common.Refused(404, f"{key} has no card of its own: its costings use Standard rates")
+        cm, name = masters_for_key(c["mill_key"], m), c["mill_name"]
+    want = [x for x in CHIPS if chip in (None, "", x[0])]
+    if not want:
+        raise common.Refused(404, f"There is no chip {chip!r} on the Rate card")
+    figs = (c or {}).get("figures") or {}
+    chips = []
+    for ck, label, tables in want:
+        tv = [_table_view(t, m[t], cm[t], figs.get(t) or {}) for t in tables if t in m]
+        chips.append({"key": ck, "label": label, "tables": tv, "differ": sum(t["differ"] for t in tv)})
+    d = differ(figs, m)
+    out = {"key": c["mill_key"] if c else STANDARD_KEY, "label": f"{name}'s card" if c else STANDARD, "name": name, "chips": chips,
+           "differ": d["total"], "by_chip": d["by_chip"], "words": differ_words(name, d["total"]) if c else None,
+           "version": c["id"] if c else None, "saved_by": (c or {}).get("saved_by"), "saved_at": (c or {}).get("saved_at")}
+    return out
+
+
+def supplier_list():
+    """The mills a card may be added for (answer 40: the supplier list): every mill of the purchase history and every mill
+    named on a quote, one line a mill (by mill key), with whether it has a card."""
+    import data_purchases as dp
+    names = {}
+    with store.get().tx() as c:
+        for r in dp.mills(c).values():
+            names.setdefault(mills.mill_key(r["name"]), []).append(mills.display_name(r["name"]))
+        for (s,) in c.all("SELECT DISTINCT supplier FROM quote WHERE removed_at IS NULL AND supplier IS NOT NULL AND supplier <> ''"):
+            names.setdefault(mills.mill_key(s), []).append(mills.display_name(s))
+    have = cards()
+    out = []
+    for k, ns in names.items():
+        if not k:
+            continue
+        name = max(set(ns), key=lambda n: (ns.count(n), len(n)))
+        out.append({"key": k, "name": name, "has_card": k in have})
+    return sorted(out, key=lambda x: x["name"].lower())
+
+
+# ------------------------------------------------------------------ changes
+def _rates_version(c):
+    got = c.one("SELECT max(id) FROM rate_version")
+    return int(got[0]) if got and got[0] is not None else None
+
+
+def _after(reason):
+    forget()
+    common._cache.pop("#rates", None)
+    try:
+        from rules import brain
+        brain.ensure(reason)            # the purchases costed again where a card moved them (F7)
+    except Exception:
+        pass
+
+
+def _audit_label():
+    from foundation import audit
+    audit.ENTITIES.setdefault(AUDIT, "Mill rate cards")
+
+
+_audit_label()
+
+
+def _seen_or_409(cur, in_use_id):
+    if in_use_id in (None, ""):
+        return
+    try:
+        seen = int(in_use_id)
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Say which version of the card you saw by its number")
+    if cur is None or cur["id"] != seen:
+        raise common.Refused(409, "The card was saved again since you looked" + (f" (by {cur['saved_by'] or 'someone'}, {cur['saved_at']})" if cur else "")
+                             + ". Look again before saving. Nothing was changed.")
+
+
+def add(payload, who=""):
+    """+ Add a mill's card (F2): the mill, chosen from the supplier list, gets a card copied from Standard rates that day:
+    it holds no figure of its own yet, so every costing for it stays the same until a figure is changed on it."""
+    from foundation import audit
+    mill = str((payload or {}).get("mill") or "").strip()
+    if not mill:
+        raise common.Refused(400, "Choose the mill from the supplier list")
+    key = mills.mill_key(mill)
+    known = {x["key"]: x for x in supplier_list()}
+    if key not in known:
+        raise common.Refused(400, f"{mill} is not on the supplier list (a mill bought from or quoted by). Nothing was added.")
+    name = known[key]["name"]
+    with store.get().tx(write=dmc.KIND) as c:
+        cur = dmc.latest(c).get(key)
+        if cur is not None and not cur["removed"]:
+            raise common.Refused(409, f"{name} has a card already. Nothing was added.")
+        vid = dmc.add(c, key, name, {}, False, "added", "", f"Card added for {name}, copied from Standard rates", _rates_version(c), who, _now())
+        audit.record(AUDIT, key, "card added", None, {"mill": name, "version": vid}, who=who, c=c)
+    _after(f"a rate card added for {name}")
+    return dict(view(key), added=True)
+
+
+def _rows_payload(t):
+    """A table as sent: {"rows": [{column: value}]} or {"columns": [...], "rows": [[...]]}."""
+    rows = (t or {}).get("rows") or []
+    cols = (t or {}).get("columns")
+    if cols is not None:
+        return [dict(zip([str(c) for c in cols], r)) for r in rows]
+    if not all(isinstance(r, dict) for r in rows):
+        raise common.Refused(400, "Send each table's rows with their columns")
+    return rows
+
+
+def _value(sheet, std, col, v, n):
+    from rules import rates
+    if v is None or str(v).strip() == "":
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' is blank in row {n}: a mill's card changes figures, it leaves none out")
+    numeric = (sheet == "Settings") or _num_col(std, col)
+    if not numeric:
+        return str(v).strip()
+    try:
+        x = float(str(v).replace(",", ""))
+    except ValueError:
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in row {n}")
+    if x != x or x in (float("inf"), float("-inf")):
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' needs a number in row {n}")
+    if sheet == "Settings":
+        if not 0 <= x < 0.5:
+            raise common.Refused(400, "Finishing shrinkage is a share of the length: 0 or more and under 0.5 (0.045 is 4.5%)")
+        return x
+    if col in rates.NOT_BELOW_ZERO.get(sheet, ()) and x < 0:
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' cannot be below zero (row {n})")
+    if col in rates.ABOVE_ZERO.get(sheet, ()) and x <= 0:
+        raise common.Refused(400, f"{_label(sheet)}: '{col}' must be above zero (row {n}): a rate of 0 cannot be right")
+    return int(x) if x.is_integer() and pd.api.types.is_integer_dtype(std[col]) else x
+
+
+def save_chip(key, chip, payload, who=""):
+    """Edit with a mill picked (F7): one chip's tables on that mill's card, saved as one version, all its tables or none
+    (answer 38). Each row is Standard's row by its key; a figure equal to Standard's follows Standard (it is not kept); a
+    changed figure needs its source (answer 25: the row's Basis as sent, else payload.source). payload.in_use_id: the
+    version the person saw (a newer save meanwhile is refused, 409)."""
+    from foundation import audit
+    payload = payload or {}
+    spec = next((x for x in CHIPS if x[0] == chip), None)
+    if spec is None:
+        raise common.Refused(404, f"There is no chip {chip!r} on the Rate card")
+    if key in (None, "", STANDARD_KEY):
+        raise common.Refused(400, "Standard rates are edited on the Rate card with Standard picked (each table's own Edit)")
+    mk = mills.mill_key(key)
+    cur = cards().get(mk)
+    if cur is None:
+        raise common.Refused(404, f"{key} has no card of its own. Add the mill's card first.")
+    tables = payload.get("tables") or {}
+    if not isinstance(tables, dict) or not tables:
+        raise common.Refused(400, "Send the chip's tables")
+    extra = [t for t in tables if t not in spec[2]]
+    if extra:
+        raise common.Refused(400, f"{', '.join(map(str, extra))} {'is' if len(extra) == 1 else 'are'} not on the {spec[1]} chip")
+    source = str(payload.get("source") or "").strip()[:300]
+    m = common.get_masters()
+    figures = json.loads(json.dumps(cur["figures"]))
+    changed_rows = []
+    for sheet, t in tables.items():
+        std = m[sheet]
+        rows_std = _rows_of(sheet, std)
+        at = {row_key(sheet, r): r for _, r in rows_std.iterrows()}
+        figs = figure_columns(sheet, std)
+        mine = dict(figures.get(sheet) or {})
+        for n, row in enumerate(_rows_payload(t), start=1):
+            if not isinstance(row, dict):
+                raise common.Refused(400, "Send each table's rows with their columns")
+            if any(c not in row for c in KEYS[sheet]):
+                raise common.Refused(400, f"{_label(sheet)}: row {n} does not say which row it is ({' / '.join(KEYS[sheet])})")
+            k = row_key(sheet, row)
+            r = at.get(k)
+            if r is None:
+                raise common.Refused(400, f"{_label(sheet)}: '{' / '.join(json.loads(k))}' is not a row of Standard rates. A mill's card "
+                                          "changes Standard's figures; a new row is added to Standard rates.")
+            values = {}
+            for col in figs:
+                if col not in row:
+                    continue
+                v = _value(sheet, std, col, row[col], n)
+                if not _same(v, common.clean(r[col])):
+                    values[col] = v
+            if not values:
+                mine.pop(k, None)           # every figure as Standard's: the row follows Standard
+                continue
+            std_basis = str(r["Basis"]).strip() if "Basis" in r.index else ""
+            sent = str(row.get("Basis") or "").strip()[:300]
+            was = mine.get(k)
+            if sent and sent != std_basis:
+                basis = sent
+            elif source:
+                basis = source
+            elif was and was.get("values") == values and was.get("basis"):
+                basis = was["basis"]
+            else:
+                raise common.Refused(400, f"Say where the new figure for {_label(sheet)}, '{' / '.join(json.loads(k))}' comes from "
+                                          "(its source: the mill's letter, a cost sheet, a meeting). Nothing was saved.")
+            mine[k] = {"values": values, "basis": basis}
+            changed_rows.append(f"{sheet}: {' / '.join(json.loads(k))}")
+        if mine:
+            figures[sheet] = mine
+        else:
+            figures.pop(sheet, None)
+    if figures == cur["figures"]:
+        return dict(view(mk, chip), saved=False, words="Nothing on this chip differs from what the card holds: nothing was saved.")
+    trial = apply(m, figures, mk)
+    try:
+        masters_mod.lists(trial)
+        masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), trial)
+    except Exception as e:
+        raise common.Refused(400, f"Not saved: with this change the example fabric can no longer be costed on the card ({e})")
+    with store.get().tx(write=dmc.KIND) as c:
+        now = dmc.latest(c).get(mk)
+        _seen_or_409(now, payload.get("in_use_id"))
+        if now is None or now["removed"]:
+            raise common.Refused(409, "The card was removed since you looked. Nothing was changed.")
+        reason = f"{spec[1]} saved on {cur['mill_name']}'s card"
+        vid = dmc.add(c, mk, cur["mill_name"], figures, False, "chip saved", chip, reason, _rates_version(c), who, _now())
+        audit.record(AUDIT, mk, "chip saved", {"version": now["id"], "tables": {t: now["figures"].get(t) for t in tables}},
+                     {"version": vid, "chip": chip, "tables": {t: figures.get(t) for t in tables}}, who=who, c=c)
+    _after(f"{cur['mill_name']}'s rate card")
+    return dict(view(mk, chip), saved=True, version=vid)
+
+
+def remove(key, payload=None, who=""):
+    """Remove a mill's card (answer 39, do:edit_rates): the mill goes back to Standard rates; the card stays in its versions."""
+    from foundation import audit
+    mk = mills.mill_key(key or "")
+    cur = cards().get(mk)
+    if cur is None:
+        raise common.Refused(404, f"{key} has no card to remove")
+    with store.get().tx(write=dmc.KIND) as c:
+        now = dmc.latest(c).get(mk)
+        _seen_or_409(now, (payload or {}).get("in_use_id"))
+        if now is None or now["removed"]:
+            raise common.Refused(409, "The card was removed already. Nothing was changed.")
+        vid = dmc.add(c, mk, cur["mill_name"], cur["figures"], True, "removed", "", f"{cur['mill_name']}'s card removed: back to Standard rates",
+                      _rates_version(c), who, _now())
+        audit.record(AUDIT, mk, "card removed", {"version": now["id"]}, {"version": vid, "removed": True}, who=who, c=c)
+    _after(f"{cur['mill_name']}'s rate card removed")
+    return {"removed": True, "version": vid, "key": mk,
+            "words": f"{cur['mill_name']}'s costings use Standard rates again. Its card is kept in its versions."}
+
+
+def versions(key, limit=50, headers=None):
+    """A mill's card versions, newest first (who, when, what), and whether this person may go back."""
+    from rules import access, rate_versions
+    mk = mills.mill_key(key or "")
+    limit = max(1, min(200, int(limit or 50)))
+    with store.get().tx() as c:
+        got, n = dmc.versions(c, mk, limit), dmc.count(c, mk)
+    if not got:
+        raise common.Refused(404, f"{key} has never had a card")
+    m = common.get_masters()
+    p = access.person(headers or {}) if headers is not None else None
+    can = bool(p and p["on"] and p["let_in"] and "do:restore_rates" in p["allowed"])
+    rows = [{"id": v["id"], "saved_at": v["saved_at"], "saved_words": rate_versions.when_words(v["saved_at"]), "by": v["saved_by"],
+             "action": v["action"], "chip": v["chip"], "reason": v["reason"], "removed": v["removed"], "differ": differ(v["figures"], m)["total"],
+             "same_as_in_use": v["figures"] == got[0]["figures"] and v["removed"] == got[0]["removed"]} for v in got]
+    return {"key": mk, "name": got[0]["mill_name"], "in_use": rows[0], "earlier": rows[1:], "count": n, "more": n > len(rows),
+            "removed": got[0]["removed"], "can_go_back": can, "roles_on": access.enforced()}
+
+
+def restore(key, payload, who=""):
+    """Go back on a mill's card (do:restore_rates): an earlier version's figures copied in as a new version (a removed card
+    comes back). payload: version_id, in_use_id (the version the person saw in use; a newer save meanwhile is refused)."""
+    from foundation import audit
+    from rules import rate_versions
+    payload = payload or {}
+    mk = mills.mill_key(key or "")
+    try:
+        vid = int(payload.get("version_id"))
+        seen = int(payload.get("in_use_id"))
+    except (TypeError, ValueError):
+        raise common.Refused(400, "Say which version to go back to, and the one in use you saw, by their numbers")
+    m = common.get_masters()
+    with store.get().tx(write=dmc.KIND) as c:
+        old = dmc.version(c, vid)
+        if old is None or old["mill_key"] != mk:
+            raise common.Refused(404, f"There is no version {vid} of this card")
+        cur = dmc.latest(c).get(mk)
+        if cur is None or cur["id"] != seen:
+            raise common.Refused(409, "The card was saved again since you looked. Look again before going back. Nothing was changed.")
+        if vid == cur["id"]:
+            raise common.Refused(400, "That version is the one in use already. Nothing was changed.")
+        if old["removed"]:
+            raise common.Refused(400, "That version removed the card: remove it instead. Nothing was changed.")
+        if old["figures"] == cur["figures"] and not cur["removed"]:
+            raise common.Refused(400, "That version holds the same figures as the one in use. Nothing was changed.")
+        try:
+            masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), apply(m, old["figures"], mk))
+        except Exception as e:
+            raise common.Refused(400, f"That version cannot cost a fabric on today's Standard rates ({str(e)[:200]}). Nothing was changed.")
+        reason = f"Gone back to version {vid} (saved {rate_versions.when_words(old['saved_at'])}{' by ' + old['saved_by'] if old['saved_by'] else ''})"
+        new = dmc.add(c, mk, cur["mill_name"], old["figures"], False, "gone back", old["chip"], reason, _rates_version(c), who, _now())
+        audit.record(AUDIT, mk, "gone back", {"version": cur["id"], "removed": cur["removed"]}, {"version": new, "copy_of": vid}, who=who, c=c)
+    _after(f"{cur['mill_name']}'s rate card gone back to an earlier version")
+    return {"done": True, "version": new, "copy_of": vid, "was": cur["id"], "reason": reason,
+            "words": f"{cur['mill_name']}'s card is now version {vid}'s figures, kept as version {new}. Version {cur['id']} is kept too."}
