@@ -10,8 +10,8 @@
    Ready to import: Import N rows and "Nothing is kept until you import.", and Discard (GP's answer 43). Expired, Discarded
    and Validation Failed (with why) are said there.
    The Uploads icon's ring (RP.shell.uploadsBusy): GET /api/uploads/working once the page loads, again on coming back to the
-   tab, and every 10 s while one of this person's uploads is Queued or In Progress; never while none is. New cost > Bulk
-   upload calls RP_UPLOADS.ring() when it starts a batch. */
+   tab, and every 10 s while one of this person's uploads is Queued or In Progress; never while none is, and never for someone
+   not let in or who may not see the page. New cost > Bulk upload calls RP_UPLOADS.ring() when it starts a batch. */
 (function () {
   "use strict";
   const { h, fill, fmt, getJSON, api, toast, can } = RP.kit;
@@ -21,9 +21,20 @@
 
   // ---------------------------------------------------------------- the Uploads icon's ring
   const ring = { t: null, asking: false, on: false };
+  // asked only for someone who may see the Uploads page: let in (web/access.js shutOut), and the page open to them (OPEN_PAGES,
+  // else its PAGE_NEEDS); not yet known who this is: not asked (the page opening, or coming back to the tab, asks then)
+  function maySee() {
+    if (typeof RPA !== "object" || !RPA) return true;                 // no access layer on this screen: the server decides
+    const me = RPA.me;
+    if (!me || (me.permissions_on && !me.let_in)) return false;
+    if (typeof OPEN_PAGES !== "undefined" && OPEN_PAGES.includes("all-uploads")) return true;
+    const need = typeof PAGE_NEEDS !== "undefined" ? PAGE_NEEDS["all-uploads"] : null;
+    return !need || typeof needMet !== "function" || needMet(need);
+  }
   async function ringCheck() {
     clearTimeout(ring.t);
     if (document.hidden || ring.asking) return;
+    if (!maySee()) { if (ring.on && RP.shell && RP.shell.uploadsBusy) RP.shell.uploadsBusy(false); ring.on = false; return; }
     ring.asking = true;
     try {
       const d = await getJSON("/api/uploads/working");

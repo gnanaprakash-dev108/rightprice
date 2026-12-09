@@ -30,8 +30,13 @@ def run(data, check, cb):
     app = App(data, {"RIGHTPRICE_ADMINS": ADMIN})
     try:
         api = lambda path, body=None, who=ADMIN, method=None: app.api(path, body, who=who, method=method)
+        # the same store as the sections before (section 3 adds these people too): each added, or set to this role and on
+        listed = {p["email"]: p for p in api("/api/users")["people"]}
         for email, role in PEOPLE:
-            api("/api/users/add", {"email": email, "role": role, "name": role})
+            if email not in listed:
+                api("/api/users/add", {"email": email, "role": role, "name": role})
+            elif listed[email]["role"] != role or not listed[email]["active"]:
+                api("/api/users/change", {"email": email, "role": role, "active": True})
         meta = api("/api/meta")
         t0 = api("/api/cost", meta["example"])["total_per_m"]
         with sync_playwright() as p:

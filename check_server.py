@@ -4340,7 +4340,16 @@ def front_end_calls(routes):
         src = read("pages/" + f)
         for pid in re.findall(r"""RP\.page\(\s*["']([\w-]+)["']""", src):
             perm = needs.get(pid, f"(web/access.js names no permission for the page {pid})")
-            per.setdefault(perm, set()).update(calls(src) | reach(src) | boot)
+            got = calls(src) | reach(src) | boot
+            if perm == "member":
+                # an open page's action that needs a "do:" permission (the Uploads page's Import and Discard, do:upload) is
+                # that permission's, not the page's: only when the page offers it behind can("<that permission>")
+                guarded = set(re.findall(r"""\bcan\(\s*["'](do:\w+)["']\s*\)""", src))
+                acts = {a for a in got if not a.startswith("GET ") and routes.get(a) in guarded}
+                for a in acts:
+                    per.setdefault(routes[a], set()).add(a)
+                got -= acts
+            per.setdefault(perm, set()).update(got)
     per.setdefault("page:rightcost", set()).update(calls(read("rightcost.js")))
     for f in ["shell-base.js"] + sorted("pages/" + f for f in os.listdir(os.path.join(HERE, "web", "pages")) if f.startswith("rightcost-") and f.endswith(".js")):
         per["page:rightcost"].update(calls(read(f)))           # Right cost's screens, split from rightcost.js (1 Dec 2026)
