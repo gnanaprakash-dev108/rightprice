@@ -2815,7 +2815,8 @@ def main():
             if run_section("2-create"):
                 # Create cost: the example and the rates it is on; a chart's tooltip and Escape; Print (in dark: only the cost turns light)
                 page = tab("dark")
-                open_at(page, "dashboard")
+                open_at(page, "rightcost", None)          # New cost is only on Right cost (IA v3 Q8)
+                page.wait_for_selector(".main .fab")
                 page.click(".fab")
                 page.wait_for_selector(".popup .step")
                 check("New cost opens on Create cost", page.get_attribute(".scrim[data-popup]", "data-tab") == "cost" and "new=cost" in page.url)
@@ -3126,7 +3127,8 @@ def main():
 
                 # the rate master's lists are read afresh for each popup: a yarn added since (by someone else) shows without a reload
                 page = tab()
-                open_at(page, "dashboard")
+                open_at(page, "rightcost", None)          # New cost is only on Right cost (IA v3 Q8)
+                page.wait_for_selector(".main .fab")
 
                 def warp_yarns():
                     page.click(".fab")

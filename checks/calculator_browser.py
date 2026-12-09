@@ -137,12 +137,12 @@ def section(ns):
         f.write(own.getvalue())
     for dev in (None, "iPhone 13"):
         page = tab("light") if dev is None else device(dev)
-        open_at(page, "rightcost", None)
-        if dev:             # a phone's Items tab: the list alone, Upload quotes in ⋮ (package E: five rows above the bar)
-            page.wait_for_selector(".rctool button[aria-label='More']", timeout=60000)
-            page.tap(".rctool button[aria-label='More']"); page.wait_for_selector(".bsheet .menu button")
-            page.tap(".bsheet .menu button:has-text('Upload quotes')")
+        if dev:             # a phone: New cost > Bulk upload (IA v3: Upload quotes left ⋮ for the New cost popup's tab)
+            open_at(page, "rightcost?new=bulk", None)
+            page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=60000)
+            page.tap(".popup .pgbox button:has-text('Upload quotes')")
         else:
+            open_at(page, "rightcost", None)
             page.wait_for_selector(".calc-acts button:has-text('Upload quotes')", timeout=60000)
             page.click(".calc-acts button:has-text('Upload quotes')")
         page.set_input_files(".calc-dlg input[type=file]", own_path)
