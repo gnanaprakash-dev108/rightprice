@@ -13,7 +13,9 @@ every device that turned it on, by Web Push inside the app (rules/webpush.py), l
   that morning's message unless it is claimed ("yarn-alert-<date>-<device>", one row in the database: two copies of the
   app during a deploy never send twice); after 10:00 that day's is dropped. 429 or 5xx, or a network error before
   sending, frees the claim for the next run; no answer after sending keeps it (never two); 404 or 410 removes the device;
-  any other refusal keeps the claim and goes to the error log.
+  any other refusal keeps the claim and goes to the error log. Each claim is marked 'sending' (committed) before its
+  message goes out, and only a claim still 'claimed' after 10 minutes is freed: a copy of the app that stops while
+  sending loses at most that device's message that day, never sends it twice.
 - Safeguard: it reads prices only (the rate master, the exchange rates), changes no rate, and never writes a key, an
   address of a device or a figure to a log.
 
@@ -91,6 +93,14 @@ def _seal_key():
             if len(got) == 32:
                 return got
             time.sleep(0.05)            # another copy may be writing it (the O_EXCL way)
+        else:
+            try:                        # once more after the last wait, before taking it for spoilt
+                with open(path, "rb") as f:
+                    got = f.read()
+            except FileNotFoundError:
+                got = None
+            if got is not None and len(got) == 32:
+                return got
         key = os.urandom(32)
         if got is None:
             _new_key_file(path, key)
@@ -100,7 +110,10 @@ def _seal_key():
                 f.write(key)
             os.replace(tmp, path)
     with open(path, "rb") as f:
-        return f.read()
+        got = f.read()
+    if len(got) != 32:
+        raise OSError(f"the notification key file in the data folder is not 32 bytes ({len(got)})")
+    return got
 
 
 def _new_key_file(path, key):
@@ -544,11 +557,14 @@ def run(t=None):
                 continue
         msg = msgs[email]
         name = f"yarn-alert-{day}-{d['id']}"
+        at_claim = now()
         with st.tx(write=dn.KIND) as c:
-            if not dn.claim(c, name, d["id"], day, now()):
+            if not dn.claim(c, name, d["id"], day, at_claim):
                 continue
         with st.tx(write=dn.KIND) as c:     # committed before the request: a stop from here on never sends it twice
-            dn.sending(c, name)
+            mine = dn.sending(c, name, at_claim)
+        if not mine:                        # this run stalled, its claim was freed and another run took it: that one sends
+            continue
         try:
             res = _send(d, {"kind": "yarn", "title": msg["title"], "body": msg["body"], "url": YARN_URL, "tag": f"yarn-{day}"}, ttl, priv)
         except Exception as e:          # never sent: the claim is freed for the next run

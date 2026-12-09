@@ -213,7 +213,7 @@ def run(c, check, server):
             cc.run("UPDATE notify_device SET auth = 'AAAA' WHERE id = %s", (devices["D"]["id"],))      # its message cannot be made
             # a copy of the app that stopped while sending to E (marked 'sending' 11 minutes ago): kept, never sent again
             dn.claim(cc, f"yarn-alert-2026-12-11-{devices['E']['id']}", devices["E"]["id"], "2026-12-11", clock[0] - 660)
-            dn.sending(cc, f"yarn-alert-2026-12-11-{devices['E']['id']}")
+            dn.sending(cc, f"yarn-alert-2026-12-11-{devices['E']['id']}", clock[0] - 660)
         n_e = len(fake.to(devices["E"]["endpoint"]))
         def broken(today=None):
             raise RuntimeError("made-up failure reading the prices")
@@ -236,6 +236,15 @@ def run(c, check, server):
         fake.peek = None
         with st.tx() as cc:
             claim_e = dn.claims(cc, "2026-12-11").get(f"yarn-alert-2026-12-11-{devices['E']['id']}")
+        with st.tx(write=dn.KIND) as cc:      # a stalled run whose claim was freed and taken again by another run: it must not send
+            nm = f"yarn-alert-2026-12-30-{devices['A']['id']}"
+            dn.claim(cc, nm, devices["A"]["id"], "2026-12-30", 100.0)
+            cc.run("DELETE FROM notify_claim WHERE claim = %s", (nm,))
+            dn.claim(cc, nm, devices["A"]["id"], "2026-12-30", 200.0)
+            stalled, fresh = dn.sending(cc, nm, 100.0), dn.sending(cc, nm, 200.0)
+            cc.run("DELETE FROM notify_claim WHERE claim = %s", (nm,))
+        check(f"{k} a run marks only its own claim 'sending' (a stalled run whose claim was freed and taken again does not send)",
+              stalled is False and fresh is True)
         check(f"{k} never two: each claim is marked 'sending' (committed) before its message goes out; a 'sending' claim left by a copy "
               "of the app that stopped is never freed (at most one lost message, never a double)",
               fake.seen and all(x == "sending" for x in fake.seen) and claim_e and claim_e["state"] == "sending"
