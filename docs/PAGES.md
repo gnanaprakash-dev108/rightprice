@@ -34,15 +34,15 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 ## Market prices
 
 - `FE-Market-Yarn` · Market prices › Yarn prices › Yarn prices · `#yarn` (the Blends chip: `#yarn/blends`; `#blendyarns` opens it) · Uses: BE-Rates, BE-Dashboard
-- `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast · `#forecast` · Uses: BE-Forecast
+- `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast · `#forecast` (its chips: `#forecast/report`, `#forecast/settings`) · Uses: BE-Forecast
 - `FE-Market-CostAhead` · Market prices › Yarn prices › Yarn forecast › Fabric cost ahead · `#forecast/ahead` (`#budget` opens it) · Uses: BE-Forecast
-- `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` · Uses: BE-Rates
+- `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` (`#intake/sources`, `#intake/mills`: Data sources and Our mills' prices; `#forecast/sources` and `#forecast/mills` open them) · Uses: BE-Rates, BE-Forecast
 - `FE-Market-Cotton` · Market prices › Cotton prices › Cotton prices · `#cotton` · Uses: BE-Dashboard
 - Market prices › Cotton prices › Cotton forecast: not built (Coming soon)
-- Market prices › Cotton prices › Bring in prices · `#cotton-in` · its own block (FE-Market-CottonIn) comes with part D
+- `FE-Market-CottonIn` · Market prices › Cotton prices › Bring in prices · `#cotton-in` · Uses: BE-Rates
 - `FE-Market-FX` · Market prices › Exchange rates › Exchange rates · `#fx` · Uses: BE-Rates
 - Market prices › Exchange rates › Exchange rate forecast: not built (Coming soon)
-- Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · its own block (FE-Market-FXIn) comes with part D
+- `FE-Market-FXIn` · Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · Uses: BE-Rates
 
 ## Rates and settings
 
