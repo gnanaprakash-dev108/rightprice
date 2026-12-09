@@ -347,7 +347,7 @@ const rcView = () => state.rcView === "list" ? "list" : "costing";
 const rcColKey = k => `${k}:${rcView()}`;
 // the cost groups' words on the table (GET /api/costs/groups gives them in COST_GROUPS' order)
 const RC_GROUP_HEADS = ["Yarn", "Yarn dyeing", "Sizing & weaving", "Dyeing & finishing", "Process wastage", "Overhead", "Margin", "Upcharges"];
-const RC_GROUP_WIDTHS = [48, 52, 64, 66, 66, 70, 56, 78];          // each header's longest word whole at 1366 x 900 (part G8)
+const RC_GROUP_WIDTHS = [52, 52, 64, 66, 66, 70, 56, 78];          // each header's longest word whole at 1366 x 900 (part G8)
 // the quote template's columns in its order after the fabric code (masters.TEMPLATE_COLUMNS, then rules/calculator.py
 // TEMPLATE_EXTRA; the code and the quoted price are the list's own columns): rules/fabric_detail.py template_columns
 const RC_TEMPLATE = ["Description", "Supplier", "Route", "Weave", "Pattern", "Finish", "Warp yarn", "Weft yarn", "Count system", "Warp count",
@@ -447,7 +447,7 @@ function rcColumns(view) {
       ...rcGroupCols(), should, Object.assign({}, rcBase("should_delivered"), { width: 112, keep: true }),
       Object.assign({}, rcBase("price"), { width: 84, keep: true }), ...rcGapCols(), rcVerdictCol()];
   } else {
-    own = [Object.assign({}, rcBase("select"), { width: 30 }), { id: "fabric", header: "Fabric", width: 166, pinned: true, keep: true, value: r => r.code, cell: rcFabricCell,
+    own = [Object.assign({}, rcBase("select"), { width: 30 }), { id: "fabric", header: "Fabric", width: 162, pinned: true, keep: true, value: r => r.code, cell: rcFabricCell,
         help: "The fabric code and its name; under them the warp × weft counts, EPI × PPI and the route. A click on the code opens the fabric" },
       ...rcGroupCols(), Object.assign(should, { width: 114, cell: rcShouldCell }), Object.assign({}, rcBase("price"), { width: 100, keep: true, cell: rcQuotedCell }), ...rcGapCols(), rcVerdictCol()];
   }
@@ -509,13 +509,18 @@ function rcPhoneCards(rows) {
     const working = r.band === "Working it out", unsure = r.trust && !working && !r.duplicate_of && !r.replaced_words && r.trust.level !== "firm";
     const gap = priced && costed && r.gap !== null && r.gap !== undefined ? h("span", { class: "rc-gap" + rcGapClass(r) }, (r.gap > 0 ? "+" : r.gap < 0 ? "−" : "") + n2(Math.abs(r.gap)) + " ", h("small", {}, `(${pc(r.gap_pct)})`)) : null;
     const verdict = working ? h("span", { class: "cmuted" }, "Verdict being worked out") : r.replaced_words || r.duplicate_of ? h("span", { class: "cmuted" }, r.replaced_words || "Duplicate of " + r.duplicate_of) : bandPill(r.band);
-    return h("div", { class: "crow rc-card", role: "listitem", "data-key": keyOf(r), tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
-      h("div", { class: "rc-c1" }, h("span", { class: "rc-id" }, h("b", { class: "ccode" }, r.code), r.description ? h("span", { class: "rc-name" }, " " + r.description) : null), h("b", { class: "rc-sh" }, costed ? n2(r.should) : "not costed")),
-      h("div", { class: "rc-c2" }, h("span", { class: "rc-id" }, [rcConstruction(r), r.supplier ? millName(r.supplier) : ""].filter(Boolean).join(" · ")),
-        costed && r.freight_set && r.should_delivered !== null && r.should_delivered !== undefined ? h("span", { class: "rc-fr" }, `${n2(r.should_delivered)} with freight`) : null),
-      h("div", { class: "rc-c3" }, h("span", { class: "rc-id" }, `${priceWord(r)} ${priced ? n2(r.price) : "no price"} `, gap), verdict),
-      unsure ? h("div", { class: "rc-c4" }, r.trust.label || "Tool unsure") : null,
-      r.route_note ? h("div", { class: "rc-c4", title: r.route_note }, routeShort(r)) : null,
-      rcGroupBar(r));
+    // a tick box of its own, 44 px, as the compact rows had (the ticked rows' bar: the pack, Compare); a tap elsewhere opens the fabric
+    const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
+    ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
+    return h("div", { class: "crow rc-card" + (state.selection.has(k) ? " picked" : ""), role: "listitem", "data-key": k },
+      h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
+      h("div", { class: "ctext rc-text", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
+        h("div", { class: "c1 rc-c1" }, h("span", { class: "rc-id" }, h("b", { class: "ccode" }, r.code), r.description ? h("span", { class: "rc-name" }, " " + r.description) : null), h("b", { class: "rc-sh" }, costed ? n2(r.should) : "not costed")),
+        h("div", { class: "c2 rc-c2" }, h("span", { class: "rc-id" }, [rcConstruction(r), r.supplier ? millName(r.supplier) : ""].filter(Boolean).join(" · ")),
+          costed && r.freight_set && r.should_delivered !== null && r.should_delivered !== undefined ? h("span", { class: "rc-fr" }, `${n2(r.should_delivered)} with freight`) : null),
+        h("div", { class: "c3 rc-c3" }, h("span", { class: "rc-id" }, `${priceWord(r)} ${priced ? n2(r.price) : "no price"} `, gap), verdict),
+        unsure ? h("div", { class: "c4 rc-c4" }, r.trust.label || "Tool unsure") : null,          // GP's answer 11: "Tool unsure: why"
+        r.route_note ? h("div", { class: "rc-c4 rc-route", title: r.route_note }, routeShort(r)) : null,
+        rcGroupBar(r)));
   }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`)));
 }

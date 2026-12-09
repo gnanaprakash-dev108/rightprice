@@ -224,8 +224,8 @@ window.RP_RC = (function () {
    gone on every tab: the basis is behind the ⓘ of the Should-cost header, the buttons in the toolbar's ⋮). While the list is
    being brought up to date, a small chip by the count says so (web/pages/rightcost-list.js rcUpdating). */
 function renderRightCost(main) {
+  const tabs = rcTabStrip();          // IA v3 part G1: the shell's tabs (web/rightcost.js), every tab after Items behind the feature switch; it settles state.tab
   const rows = filtered(), items = state.tab === "items";
-  const tabs = rcTabStrip();          // IA v3 part G1: the shell's tabs (web/rightcost.js), every tab after Items behind the feature switch
   fill(main, h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title rc-title" }, CONFIG.appName)), tabs), newCostButton()),
     items ? toolbar(rows) : null, items ? chipsRow(rows) : null, items ? body(rows) : h("div", { class: "calc-body" }, calcTabBody()));
   renderSelbar();

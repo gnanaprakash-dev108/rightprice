@@ -187,12 +187,13 @@ CARDS = """() => { const cs = [...document.querySelectorAll('.cards .card')].sli
   return { labels: cs.map(c => [...[...c.querySelectorAll('.mv small')].map(s => s.textContent), !!c.querySelector('.fig.range') || working]),
     broken: [...document.querySelectorAll('.mv b, .grid td.n, .suptab td.n')].filter(b => b.getBoundingClientRect().height > parseFloat(getComputedStyle(b).fontSize) * 2.4 && b.tagName === 'B').length,
     inside: cs.every(c => c.getBoundingClientRect().right <= innerWidth) } }"""
-# a phone's compact rows (package E): each row's three lines, its labels, its verdict and trust, figures whole, inside the screen
+# a phone's compact rows (package E; IA v3 part G12, picture 08: one card per fabric): each card's code and should-cost, its
+# quote, its verdict, figures whole, inside the screen
 CROWS = """() => { const rs = [...document.querySelectorAll('.crows .crow')].slice(0, 30), working = !!document.querySelector('.chips .working');
-  const bad = rs.map(r => { const c2 = [...r.querySelectorAll('.c2 .cf small')].map(s => s.textContent.trim()), box = r.getBoundingClientRect();
-      const ok = !!r.querySelector('.c1 .ccode') && ['Paid', 'Quoted'].includes(c2[0]) && ['Should', 'Should+fr'].includes(c2[1]) && (c2[2] === 'Gap' || !r.querySelector('.cf.gap'))
+  const bad = rs.map(r => { const box = r.getBoundingClientRect(), c3 = (r.querySelector('.c3') || {}).textContent || '';
+      const ok = !!r.querySelector('.c1 .ccode') && !!r.querySelector('.c1 .rc-sh') && /^(Paid|Quoted) /.test(c3.trim())
         && (!!r.querySelector('.c3 .pill') || working || /Duplicate of|Older quote/.test(r.textContent)) && box.right <= innerWidth && box.left >= 0
-        && [...r.querySelectorAll('.cf b, .cf')].every(b => b.getBoundingClientRect().height < parseFloat(getComputedStyle(b).fontSize) * 2.2);
+        && [...r.querySelectorAll('.rc-sh, .rc-gap, .rc-fr')].every(b => b.getBoundingClientRect().height < parseFloat(getComputedStyle(b).fontSize) * 2.2);
       return ok ? null : r.textContent.slice(0, 80); }).filter(Boolean);
   return { ok: rs.length > 0 && !bad.length, bad: bad.slice(0, 3), n: rs.length,
     lines2: rs.every(r => { const c = r.querySelector('.c2'); return c.getBoundingClientRect().height < parseFloat(getComputedStyle(c).fontSize) * 2.2; }),
@@ -1292,10 +1293,10 @@ def package_e(browser, p, app, check):
     page.tap(".rctool .sfbtn"); page.wait_for_selector(".bsheet"); page.wait_for_timeout(300)
     sf_view = page.locator(".bsheet .seg button:has-text('Cards'), .bsheet .seg button:has-text('Compact')").count()          # one control, in ⋮
     page.tap(".bsheet .bsx"); page.wait_for_timeout(700)
-    check("Package E, compact rows on an iPhone 13: three lines (code and supplier; Paid, Should and Gap % on one line; the verdict, Firm or Tool unsure, and the gap in rupees), "
-          "under 100 px, four or more in view above the bar (IA v3, Q4: New cost has its place on the tab row); the tick box 44 px and its own target; a tap on the row opens the fabric; ⋮ > Rows offers Compact, Detailed and Table (52 px rows), "
+    check("Package E, compact rows on an iPhone 13 (IA v3 part G12, picture 08: one card per fabric): the code, name and should-cost; construction, mill and "
+          "should-cost + freight; the quote, the gap and the verdict; the cost groups' bar (an unsure card adds \"Tool unsure: why\"), under 140 px, four or more in view above the bar (IA v3, Q4: New cost has its place on the tab row); the tick box 44 px and its own target; a tap on the row opens the fabric; ⋮ > Rows offers Compact, Detailed and Table (52 px rows), "
           "the one such control, kept in the browser",
-          rows_["ok"] and all(70 <= h_ <= 100 for h_ in rows_["heights"]) and rows_["lines2"] and seen >= 4 and ck["width"] >= 44 and ck["height"] >= 44 and small >= 12
+          rows_["ok"] and all(70 <= h_ <= 140 for h_ in rows_["heights"]) and rows_["lines2"] and seen >= 4 and ck["width"] >= 44 and ck["height"] >= 44 and small >= 12
           and ticked == [1, "rightcost"] and "#item/" in opened and (code in opened.replace("%7C", "|") or "#item/Fabric%20list%7C" in opened) and [r[0] for r in menu_rows][-3:] == ["Compact", "Detailed", "Table"] and sf_view == 0
           and min(r[1] for r in menu_rows) >= 52 and kept == '"detailed"' and after_reload and back == '"compact"' and not page.errors,
           f"{rows_} in view {seen} tick {ck} text {small} ticked {ticked} opened {opened} {code} menu {menu_rows} sort sheet views {sf_view} kept {kept} {after_reload} {back} {page.errors[:3]}")
@@ -1996,7 +1997,7 @@ CHECK_TAGS = {
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
 PAGE_BLOCK = {"dashboard": "FE-Home", "rightcost": "FE-RightCost-List", "item": "FE-Fabric-Page", "uploads": "FE-RightCost-Uploads",
-              "meeting": "FE-Meeting", "club": "FE-Club", "plan": "FE-Purchases-Plan", "cost": "FE-CreateCost", "compare": "FE-Compare", "pack": "FE-Pack",
+              "meeting": "FE-Meeting", "club": "FE-Club", "plan": "FE-Purchases-Plan", "cost": "FE-CreateCost", "bulk": "FE-RightCost-Shared", "compare": "FE-Compare", "pack": "FE-Pack",
               "yarn": "FE-Market-Yarn", "cotton": "FE-Market-Cotton", "fx": "FE-Market-FX", "freight": "FE-Rates-Freight", "blendyarns": "FE-Market-Yarn",
               "intake": "FE-Market-BringIn", "rates": "FE-Rates-RateCard", "ratecard": "FE-Rates-RateCard", "costsheets": "FE-Rates-CostSheets",
               "settings": "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", "forecast": "FE-Market-YarnForecast", "budget": "FE-Market-CostAhead",
@@ -2391,7 +2392,7 @@ def main():
                 page.wait_for_timeout(300)
                 g2 = page.evaluate(GRID)
                 asked_after = page.evaluate("() => performance.getEntriesByType('resource').some(e => e.name.includes('/api/costs/template'))")
-                tpl = page.evaluate("() => [...document.querySelectorAll('.grid tbody tr')].map(tr => (tr.querySelector('td[data-col=\"t:Description\"]') || {}).textContent || '').filter(Boolean).length")
+                tpl = page.evaluate("() => { const i = [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === 't:Description'); return [...document.querySelectorAll('.grid tbody tr')].filter(tr => tr.children[i] && tr.children[i].textContent.trim()).length; }")
                 check("Right cost's view menu (picture 05): Costing view, List view, then the saved views; List view: the fabric code frozen, then the quote "
                       "template's columns in its order, then the 8 cost groups, Should-cost, Should-cost + freight, Quoted, Gap %, Gap Rs and Verdict; "
                       "it scrolls sideways; the template's values asked for only once List view is shown",
@@ -3265,10 +3266,10 @@ def main():
                 page = tab()
                 open_at(page, "rightcost", None)
                 page.wait_for_selector(".grid tbody tr td .code")
-                shown_b = page.evaluate("""() => { const head = [...document.querySelectorAll('.grid thead th')].map(t => t.textContent.trim());
-                    const at = head.findIndex(t => t.startsWith('Tool sure?')), code = head.findIndex(t => t.startsWith('Fabric code'));
+                # IA v3 (part G6): the Costing view says Firm or Tool unsure under each verdict (its reasons on hover)
+                shown_b = page.evaluate("""() => { const at = [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === 'band');
                     return { at, sort: ([...document.querySelectorAll('.selbtn')].map(b => b.textContent).find(t => t.startsWith('Push on firm')) || [...document.querySelectorAll('.selbtn')].map(b => b.textContent).join(' | ')),
-                             rows: [...document.querySelectorAll('.grid tbody tr')].map(tr => [tr.children[code].textContent.trim(), at < 0 ? '' : tr.children[at].textContent.trim()]) } }""")
+                             rows: [...document.querySelectorAll('.grid tbody tr')].map(tr => [(tr.querySelector('td .code') || {}).textContent || '', ((tr.children[at] || tr).querySelector('.rc-l2') || {}).textContent || '']) } }""")
                 by_code_b = {r["code"]: r for r in rows_b if r["source"] == "Fabric list"}      # Right cost's own page: the fabric list (part F1)
 
                 def tier_b(c):
@@ -3276,7 +3277,7 @@ def main():
                     t = r.get("trust")
                     return 3 if not t else 2 if t["level"] != "firm" else 0 if r["band"] == "Push" else 1
                 tiers = [tier_b(c) for c, _ in shown_b["rows"]]
-                badges = all(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "") == b for c, b in shown_b["rows"])
+                badges = all(((by_code_b.get(c) or {}).get("trust") or {}).get("label", "").split(":")[0] == b for c, b in shown_b["rows"])
                 firm_push = [r for r in rows_b if r["source"] == "Fabric list" and (r.get("trust") or {}).get("level") == "firm" and r["band"] == "Push"]
                 unsure_any = any((r.get("trust") or {}).get("level") == "unsure" for r in rows_b if r["source"] == "Fabric list")
                 check("Package B: each Right cost row says whether the tool is sure of its verdict (Firm, or Tool unsure and why), as the server worked it out",
@@ -3856,8 +3857,12 @@ def main():
                     seen["apply drafts"] = box.locator(".card-head .btn.primary").count() > 0
                     box = at("dashboard")
                     seen["mark seen"] = box.locator(".alert-head .btn").count() > 0
-                    box = at("rightcost", ".main .calc-acts")
-                    seen["list upload"] = box.locator("button:has-text('Upload quotes')").count() > 0          # part F2: Right cost's Upload quotes
+                    at("rightcost?new=bulk", ".main .tabs .tab")          # IA v3 (part G3): Upload quotes is New cost > Bulk upload's
+                    try:
+                        page.wait_for_selector(".popup .pgbox button:has-text('Upload quotes')", timeout=8000)
+                        seen["list upload"] = True
+                    except Exception:
+                        seen["list upload"] = False
                     box = at("uploads", ".main .calc-acts, .main p:has(> a[href='#rightcost']), .main .ua-nopage")            # the notice: shown to admins first (the feature switch)
                     seen["clear uploads"] = box.locator("button:has-text('Clear all')").count() > 0            # an admin's only (fixed)
                     box = at("dashboard?new=cost", ".popup .pgbox > .pg")
