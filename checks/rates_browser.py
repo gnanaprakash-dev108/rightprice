@@ -213,7 +213,9 @@ def run(data, check, cb):
             page.context.close()
             browser.close()
         t2 = api("/api/cost", meta["example"])["total_per_m"]
-        check(f"IA v3 E9: the example fabric (Qlty-1 on the made-up master) is Rs {QLTY1} ± 0.01 before and after (screens only, no rate changes)",
-              abs(t0 - QLTY1) <= 0.01 and abs(t2 - QLTY1) <= 0.01, f"{t0} {t2}")
+        # the same before and after this section (Rs 177.16 on the fresh made-up master; an earlier section in the same run
+        # may have changed the made-up rates, so the figure itself is not fixed)
+        check(f"IA v3 E9: the example fabric (Qlty-1; Rs {QLTY1} on the fresh made-up master) costs the same ± 0.01 before and after (screens only, no rate changes)",
+              abs(t0 - t2) <= 0.01, f"{t0} {t2}")
     finally:
         app.stop()

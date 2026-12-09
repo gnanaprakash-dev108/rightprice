@@ -167,6 +167,10 @@ def uploads_page(page, app, check):
 
 def side_panel(page, app, check, cb):
     batch = app.api("/api/uploads?limit=1", who=ADMIN)["rows"][0]["batch"]
+    # line 1 is the example fabric: its should-cost as the server costs it now (an earlier section in the same run may have
+    # changed the made-up rates, so not a fixed figure; 177.16 on the fresh made-up master)
+    ex = app.api("/api/meta", who=ADMIN)["example"]
+    ex_cost = f"{app.api('/api/cost', ex, who=ADMIN)['total_per_m']:.2f}"
     page.locator(f"{T} table.grid tbody tr").first.locator("td[data-col=filename]").click()
     page.wait_for_selector(".upl-side .upl-table tbody tr")
     head = page.inner_text(".upl-side h2")
@@ -181,13 +185,13 @@ def side_panel(page, app, check, cb):
     page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table tbody tr').length === 12")
     after = page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table tbody tr')].map(tr => tr.cells[0].textContent.trim())")
     check("A batch's side panel (picture 07, GP's answer 48): \"<Batch ID> · line by line\", the count over a bar, one row per line (Line, "
-          "Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: Costed at Rs 177.16, \"Not costed: why\", \"Left out: no fabric "
+          "Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: Costed at the example's should-cost (Rs 177.16 on the fresh made-up master), \"Not costed: why\", \"Left out: no fabric "
           "code\"; after Import, Imported: 11 added",
           head == f"{batch} · line by line" and "12 of 12 lines" in count and "10 costed" in count and "1 not costed" in count and "1 left out" in count
           and cols == ["Line", "Fabric", "Should-cost Rs/m", "Status"] and len(lines) == 5 and more == "Show the next 5"
-          and after == [str(k) for k in range(1, 13)] and lines["1"][2] == "177.16" and lines["1"][3] == "Costed"
+          and after == [str(k) for k in range(1, 13)] and lines["1"][2] == ex_cost and lines["1"][3] == "Costed"
           and lines["2"][3].startswith("Not costed: ") and lines["5"][3] == "Left out: no fabric code" and lines["5"][1] == ""
-          and page.locator(".upl-side .upl-bar").count() == 1 and state_.startswith("Imported: 11 added"), f"{head!r} {count!r} {cols} {lines.get('2')} {lines.get('5')} {state_!r} {more!r} {after}")
+          and page.locator(".upl-side .upl-bar").count() == 1 and state_.startswith("Imported: 11 added"), f"{head!r} {count!r} {cols} {lines.get('2')} {lines.get('5')} {state_!r} {more!r} {after} {ex_cost}")
     page.keyboard.press("Escape")
     # a batch waiting for Import: Import N rows, "Nothing is kept until you import.", Discard
     b = start(app, cb, quote_file(2, "MUBW"), "MU waiting.xlsx", ADMIN)
