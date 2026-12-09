@@ -1730,6 +1730,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/p2_browser.py` (check_browser.py's section "p2", part P2)
 - `checks/p1_checks.py` (check_server.py's part "p1", part P1)
 - `checks/p1_browser.py` (check_browser.py's section "p1", part P1)
+- `checks/rcviews_browser.py` (check_browser.py's section "g-rc": Right cost's Costing and List views, phone cards and new places, IA v3 part G)
 - `checks/f3_checks.py` (check_server.py's part "f3": the big lists' paging, sort, filters and downloads as shown, part F3)
 - `checks/f3_browser.py` (check_browser.py's section "f3": the table tool on the five big lists, a computer and an iPhone 13, part F3)
 - `checks/f3b_checks.py` (check_server.py's part "f3b": the small lists' downloads as shown, on each page's own address, part F3-B)
