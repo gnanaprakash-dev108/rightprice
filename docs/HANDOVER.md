@@ -1,6 +1,6 @@
 # Handover for the next build session
 
-Written 4 December 2026, updated 7 December 2026 (`main` at 65487b6). Read [CLAUDE.md](../CLAUDE.md) first (GP's
+Written 4 December 2026, updated 9 December 2026 (`main` at fec5f30). Read [CLAUDE.md](../CLAUDE.md) first (GP's
 standing instructions), then this file, then
 [PROGRESS.md](../PROGRESS.md) (what is live, GP's open decisions, the nine rules) and [BLOCKS.md](BLOCKS.md).
 
@@ -51,11 +51,22 @@ standing instructions), then this file, then
   check); claude.ai refuses Python's default User-Agent, so the client fetch names RightPrice; the consent pages must
   not say `no-referrer` (header or `<meta>`), or Allow posts `Origin: null` and Azure's front layer answers a blank 403.
 
-- **Costing method v2 (8 Dec 2026, waiting for GP's look before merge):** GP's corrected method (CLAUDE.md §12):
-  shrinkage on the warp kg only, wastage and overhead on base; Qlty-1 = Rs 177.43. Settings "PPI is" and "Overhead on".
-  Every should-cost falls about 2% (made-up rates). The Create cost print rebuilt to GP's 8 sections, 2 A4 pages; the
-  bar chart prints only with "with chart". Open for GP: a mill break-up saved before the change with a "Finishing
-  shrinkage" figure no longer shows it; old list snapshots still name "Losses"; the builders' choices in the PR.
+- **Costing method v2 and the new Print / PDF: merged and live (9 Dec 2026, PR 81).** GP's corrected method
+  (CLAUDE.md §12): EPI and PPI are finished counts; shrinkage divides the warp kg only; process wastage and overhead are %
+  of base; margin is % of (base + wastage + overhead). Qlty-1 = Rs 177.43/m. Settings "PPI is" (Finished / Greige) and
+  "Overhead on" (Base / Base + wastage). Create cost's Print / PDF follows GP's reference
+  (docs/reference/create-cost-print.pdf); "with chart" and "with paid for similar" are off by default, giving 2 A4 pages.
+  Live `/mcp/health` 9 Dec: code 2026-12-09 04:00 UTC, 129 tools.
+- **Open for GP (ask one topic at a time):**
+  1. A mill break-up saved before 9 Dec with a figure on the old "Finishing shrinkage" line no longer shows it: keep, or
+     put it under "Process wastage"?
+  2. Right cost's "Losses Rs/m" column is now "Process wastage Rs/m"; saved views using the old column lose it: OK?
+  3. Print share strip: with a volume discount, the strip widths and the legend % don't quite agree: fix?
+  4. GP's queued Create cost improvements (ask before each): quote vs should-cost line by line; a sensitivity line
+     (Rs 10/kg yarn = Rs X/m; Rs 0.05/pick = Rs Y/m); a GSM warning above 5% off the spec sheet; Download Excel with live
+     formulas; a method-change log page.
+  5. The PR 74 questions above.
+  6. Which page GP rebuilds next (docs/PAGES.md).
 
 ## Next work
 
