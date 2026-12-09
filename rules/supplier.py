@@ -241,7 +241,8 @@ def supplier(mill: str):
     returned = fab_groups.returns_for_mill(key) if key else fab_groups.returns_summary([], {})     # GP, 1 Dec 2026: a quality flag
     if not key or (not rows and not zl and not to_check and not imports and not held_name and not returned["lines"]):
         raise common.Refused(404, "No fabric bought from or quoted by that mill")
-    m = common.get_masters()
+    from rules import mill_cards
+    m = mill_cards.masters_for(mill)        # IA v3 F5 (as named or by its card key, mill_cards.to_key): the mill's own card when it has one, else Standard rates
     po = [r for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None]     # ZLOI-only codes: listed apart, not bought
     fl = [r for r in rows if r["source"] == "Fabric list"]
     negos = {k: tracker.nego_summary(v) for k, v in tracker._negos().items() if v.get("events")}
@@ -436,7 +437,8 @@ def supplier(mill: str):
             # the basis of every comparison of a price paid (GP, 1 Dec 2026): delivered, without GST; freight set or not
             "freight": _freight(),
             # bought from only on lines in no rupee figure (imports, sampling, stock transfers ...): said, not guessed
-            "history_only": not rows}
+            "history_only": not rows,
+            "rates_card": mill_cards.label_of_masters(m)}      # IA v3 F5: the rates its costings are on
 
 
 def _imports(key):

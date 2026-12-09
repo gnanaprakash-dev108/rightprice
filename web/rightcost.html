@@ -49,6 +49,8 @@
 <!-- Right cost's pages, one style file each (7 Dec 2026, cut from calculator.css and nego.css); this order keeps every
      rule's place against the rules it meets (Uploads' before the shared file, whose phone rules win over it) -->
 <link rel="stylesheet" href="pages/uploads.css">
+<link rel="stylesheet" href="pages/bulk-upload.css">
+<link rel="stylesheet" href="pages/all-uploads.css">
 <link rel="stylesheet" href="pages/rightcost-shared.css">
 <link rel="stylesheet" href="pages/rightcost-list.css">
 <link rel="stylesheet" href="pages/rightcost-whatif.css">
@@ -60,7 +62,14 @@
 <link rel="stylesheet" href="pages/pack.css">
 <link rel="stylesheet" href="pages/forecast.css">
 <link rel="stylesheet" href="pages/budget.css">
+<link rel="stylesheet" href="pages/yarn.css">
+<link rel="stylesheet" href="pages/intake.css">
 <link rel="stylesheet" href="pages/purchases-shared.css">
+<link rel="stylesheet" href="pages/notify.css">          <!-- Notifications, the bell's sheet (FE-Notifications) -->
+<link rel="stylesheet" href="pages/rates-shared.css">
+<link rel="stylesheet" href="pages/settings.css">
+<link rel="stylesheet" href="pages/ratecard.css">          <!-- Rate card, a mill's card beside Standard (FE-Rates-RateCard) -->
+<link rel="stylesheet" href="pages/freight.css">          <!-- Freight charges, Standard's default line (FE-Rates-Freight) -->
 <!-- phones and touch screens, for every page (package C): last, so it wins where it must -->
 <link rel="stylesheet" href="phone.css">
 </head>
@@ -85,14 +94,16 @@
 <script src="pages/grid.js" defer></script>
 <script src="pages/yarn.js" defer></script>
 <script src="pages/cotton.js" defer></script>
+<script src="pages/cotton-in.js" defer></script>
 <script src="pages/intake.js" defer></script>
-<script src="pages/rates.js" defer></script>
+<script src="pages/rates-shared.js" defer></script>
 <script src="pages/ratecard.js" defer></script>
 <script src="pages/settings.js" defer></script>
 <script src="pages/costsheets.js" defer></script>
 <script src="pages/forecast-shared.js" defer></script>
 <script src="pages/forecast.js" defer></script>
 <script src="pages/budget.js" defer></script>
+<script src="pages/intake-yarn-data.js" defer></script>
 <script src="pages/dashboard.js" defer></script>
 <script src="pages/home-money.js" defer></script>
 <script src="pages/cost.js" defer></script>
@@ -101,8 +112,8 @@
 <script src="pages/compare.js" defer></script>
 <script src="pages/pack.js" defer></script>
 <script src="pages/fx.js" defer></script>
+<script src="pages/fx-in.js" defer></script>
 <script src="pages/freight.js" defer></script>
-<script src="pages/blendyarns.js" defer></script>
 <script src="pages/costchecks.js" defer></script>
 <script src="pages/blocks.js" defer></script>
 <script src="pages/admin-shared.js" defer></script>
@@ -111,6 +122,7 @@
 <script src="pages/admin-switches.js" defer></script>
 <script src="pages/admin-health.js" defer></script>
 <script src="pages/connections.js" defer></script>
+<script src="pages/notify.js" defer></script>          <!-- Notifications: window.RP_NOTIFY, the bell's sheet (FE-Notifications) -->
 <script src="access.js" defer></script>
 <script src="pages/users.js" defer></script>
 <!-- Purchases, one file a page (the block split, 7 Dec 2026): what they share first, then the price popup, then the pages -->
@@ -135,6 +147,8 @@
 <script src="pages/rightcost-desk.js" defer></script>
 <script src="pages/rightcost-meeting.js" defer></script>
 <script src="pages/rightcost-club.js" defer></script>
+<script src="pages/bulk-upload.js" defer></script>
+<script src="pages/all-uploads.js" defer></script>
 <script src="rightcost.js" defer></script>
 </body>
 </html>

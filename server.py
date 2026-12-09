@@ -222,7 +222,7 @@ def _refusal_page(status, words, title=None):
     link = ('<a href="/.auth/login/aad?post_login_redirect_uri=/">Sign in</a>' if status == 401
             else '<a href="/.auth/logout">Sign out, to sign in with another account</a>' if status == 403 else "")
     return (f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            f'<title>RightPrice</title><style>body{{margin:0;font:15px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;background:#F6F4EE;color:#1D2521}}'
+            f'<title>RightPrice</title><style>body{{margin:0;font:15px/1.5 Poppins,"Segoe UI",system-ui,sans-serif;background:#F6F4EE;color:#1D2521}}'
             f'main{{max-width:34rem;margin:12vh auto;padding:0 16px}}h1{{font-size:22px;color:#1B4D3E;margin:0 0 12px}}'
             f'a{{color:#1B4D3E}}.mark{{display:inline-block;width:36px;height:36px;border-radius:10px;background:#1B4D3E;margin-bottom:16px}}'
             f'@media (prefers-color-scheme: dark){{body{{background:#0F1513;color:#E8EDE9}}h1,a{{color:#F2B23E}}}}</style></head>'
@@ -453,6 +453,7 @@ import foundation.parts; foundation.parts.include(app, "rules.negotiate_routes")
 import foundation.parts; foundation.parts.include(app, "rules.fabric_detail")  # noqa: E402,E702  part P2: cost lines, quotes side by side, cost groups
 import foundation.parts; foundation.parts.include(app, "rules.rate_versions")  # noqa: E402,E702  part P2: the rates' versions, go back to one
 import foundation.parts; foundation.parts.include(app, "rules.table_tool")  # noqa: E402,E702  part F3: the big lists' downloads as shown
+import foundation.parts; foundation.parts.include(app, "rules.mill_card_routes")  # noqa: E402,E702  IA v3 part F: a rate card per mill, Standard's default freight
 import foundation.parts; foundation.parts.include(app, "rules.connector_routes")  # noqa: E402,E702  BE-Connect: Claude's own sign-in, the Claude connections page
 import foundation.parts; foundation.parts.include(app, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: yarn prices at 7 AM (Web Push)
 import foundation.parts; foundation.parts.include(app, "rules.uploads_routes")  # noqa: E402,E702  BE-Uploads: the Uploads page, Bulk upload's background check
@@ -1115,8 +1116,8 @@ from rules import freight as freight_rules  # noqa: E402
 
 
 @app.get("/api/freight-rates")
-def freight_rates():
-    return freight_rules.page()
+def freight_rates(mill: str = ""):
+    return freight_rules.page(mill or None)
 
 
 @app.post("/api/freight-rates")

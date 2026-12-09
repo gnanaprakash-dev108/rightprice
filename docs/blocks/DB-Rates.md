@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part F: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-millcards; GP's spec part F; not merged)
+
+`db/090_mill_cards.sql`: mill_card_version (each version of a mill's card: its changed figures as JSON, removed or not, who,
+when, the chip, why) and freight_default (Standard rates' default freight, dated, each kept). New tables only: the rate
+master and its versions are untouched. `data_mill_cards.py` reads and writes them; `data_freight.py` the default.
+Checked: check_server part millcards.
+
 ## Blend yarn price changes (3 Dec 2026, branch claude/sleepy-dirac-dknzrp-blends; not merged)
 
 `db/040_blend_yarn_uploads.sql`: `blend_yarn_entry` (how, file, rows taken with old and new rate and source, rows turned down

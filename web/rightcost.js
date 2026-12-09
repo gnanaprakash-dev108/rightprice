@@ -59,9 +59,10 @@ function soonOn(el, words) {
    on: an aqua pill. A phone: the bar at the foot (web/phone.css), Home · Prices · Right cost (raised centre) · Rates ·
    Purchases; the initials at the top right open the account sheet. */
 // which menu a page is under: its own (placeOf), Purchases for the purchase history, Right cost for a fabric; Users and
-// roles lights none (it is the account's); the Uploads page lights the Uploads icon at the foot
+// roles and the other account pages light none (they are the account's); the Uploads page lights the Uploads icon at the foot
+const ACCOUNT_PAGES = ["users", "audit", "errors", "switches", "health", "connections"];
 function menuOf(first) {
-  if (first === "users") return null;
+  if (ACCOUNT_PAGES.includes(first)) return null;
   if (first === "all-uploads") return "uploads";
   if (first === "item") return /^Purchase orders\|/.test(decodeURIComponent(location.hash.slice(1)).split("/").slice(1).join("/")) ? "purchases" : "costs";
   if (first === "rightcost") return "costs";
@@ -80,7 +81,7 @@ const RAIL_CARET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 function renderRail() {
   const item = it => {
     const b = h("button", { type: "button", class: "item" + (it.fly ? " hasfly" : ""), "data-id": it.id, "aria-label": it.label, "aria-haspopup": it.fly ? "menu" : null,
-      hidden: it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length ? true : null,          // a menu that offers this person nothing (part B9)
+      hidden: (it.fly && CONFIG.flyouts[it.fly] && !CONFIG.flyouts[it.fly].groups.length) || (it.page && typeof pageOpen === "function" && !pageOpen(it.page)) ? true : null,          // a menu that offers this person nothing, or a page closed to them (part B9)
       onclick: e => {
         if (railTapOpens(e)) return;
         if (it.hash && onPhone() && sheetStep()) {
@@ -97,7 +98,7 @@ function renderRail() {
   };
   // the foot: Uploads (a page), Downloads (not built: one line when clicked), Notifications (part I's sheet, when it is there)
   const footItem = it => {
-    const b = h("button", { type: "button", class: "item foot", "data-id": it.id, "aria-label": it.label,
+    const b = h("button", { type: "button", class: "item foot", "data-id": it.id, "aria-label": it.label, hidden: it.need && !can(it.need) ? true : null,
       onclick: e => {
         if (railTapOpens(e)) return;
         if (it.soon) return footNote(e.currentTarget, it.label, it.soon);
@@ -124,18 +125,25 @@ function railTapOpens(e) {
   railUnfold(); return true;
 }
 function railUnfold() { if (!onPhone()) document.body.classList.add("rail-open"); }
-function railFold() { document.body.classList.remove("rail-open"); const f = $("#flyout"); if (f && !f.hidden && !onPhone()) { f.hidden = true; railActive(); } footNoteGone(); }
+function railFold() { railFold.at = Date.now(); document.body.classList.remove("rail-open"); const f = $("#flyout"); if (f && !f.hidden && !onPhone()) { f.hidden = true; railActive(); } footNoteGone(); }
 // the panel and its pop-up are one place for the pointer and the keyboard: it folds once both are left
 function railWire() {
   const rail = $("#rail"), fly = $("#flyout");
   if (rail.dataset.wired) return; rail.dataset.wired = "1";
-  const inside = () => rail.matches(":hover") || fly.matches(":hover") || rail.contains(document.activeElement) || fly.contains(document.activeElement) || !!document.querySelector(".footnote:hover");
-  const later = () => { clearTimeout(railWire.t); railWire.t = setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 180); };
+  // the keyboard's focus keeps it open; the focus a mouse click leaves on an item does not (leaving folds it, part C2)
+  const ae = () => document.activeElement, within = () => rail.contains(ae()) || fly.contains(ae());
+  const inside = () => rail.matches(":hover") || fly.matches(":hover") || (within() && ae().matches(":focus-visible")) || !!document.querySelector(".footnote:hover");
+  const later = () => { clearTimeout(railWire.t); railWire.t = setTimeout(() => { if (!onPhone() && !inside()) { if (within()) ae().blur(); railFold(); } }, 180); };
   rail.addEventListener("mouseenter", () => { if (!NO_HOVER.matches) { clearTimeout(railWire.t); railUnfold(); } });
+  // folded by a click with the pointer still on it: moving the pointer opens it again, with no need to leave and come back
+  rail.addEventListener("mousemove", () => { if (!NO_HOVER.matches && !onPhone() && !document.body.classList.contains("rail-open") && Date.now() - (railFold.at || 0) > 300) { clearTimeout(railWire.t); railUnfold(); } });
+  // an item with no pop-up of its own, hovered, closes the pop-up that is open
+  rail.addEventListener("mouseover", e => { const b = e.target.closest(".item"); if (b && !b.classList.contains("hasfly") && !fly.hidden && !onPhone()) { fly.hidden = true; railActive(); } });
   rail.addEventListener("mouseleave", later);
   fly.addEventListener("mouseenter", () => clearTimeout(railWire.t));
   fly.addEventListener("mouseleave", () => { if (!onPhone()) later(); });
-  rail.addEventListener("focusin", () => { clearTimeout(railWire.t); railUnfold(); });
+  // a touch screen focuses on the tap itself (Android Chrome): there only the keyboard's focus opens it, so the first tap does
+  rail.addEventListener("focusin", e => { if (NO_HOVER.matches && !e.target.matches(":focus-visible")) return; clearTimeout(railWire.t); railUnfold(); });
   rail.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
   fly.addEventListener("focusout", () => setTimeout(() => { if (!onPhone() && !inside()) railFold(); }, 0));
   rail.addEventListener("keydown", e => { if (e.key === "Escape" && !onPhone()) { e.stopPropagation(); railFold(); if (document.activeElement && rail.contains(document.activeElement)) document.activeElement.blur(); } });
@@ -244,7 +252,7 @@ function openFly(name, anchor, hover, keep) {
     // the account menu (part B7): name and e-mail, role, Colours, Users and roles, Claude connections, the admin pages, Show
     // block names, Log out, each for whoever has it today; on a phone also Uploads, Downloads and Notifications (part B8)
     const named = state.me.name && state.me.name !== "Signed-in user";
-    const foot = onPhone() ? CONFIG.foot.map(it => h("button", { type: "button", class: "lnk", "data-foot": it.id, onclick: e => {
+    const foot = onPhone() ? CONFIG.foot.filter(it => !it.need || can(it.need)).map(it => h("button", { type: "button", class: "lnk", "data-foot": it.id, onclick: e => {
       if (it.soon) return footNote(e.currentTarget, it.label, it.soon);
       if (it.notify) { closeLayers(true); return openNotifications(e.currentTarget); }
       go("#" + it.hash); } }, h("span", { class: "lico", html: svg(it.icon) }), it.label)) : [];
@@ -286,8 +294,21 @@ function movedTo(full) {
   if (!(p && p.v3) && RP.pages[id]) return null;
   return to + (q ? "?" + q : "");
 }
+// where RightPrice opens (part B9): Home, or for a role Home is closed to, the first menu of the panel it may open
+function landing() {
+  const open = id => typeof pageOpen !== "function" || pageOpen(id);
+  if (open("dashboard")) return "dashboard";
+  for (const it of CONFIG.rail) {
+    if (it.page) { if (open(it.page)) return it.hash; continue; }
+    const g = it.fly && CONFIG.flyouts[it.fly] && CONFIG.flyouts[it.fly].groups[0], l = g && g[1][0];
+    if (l) { const sec = Object.entries(CONFIG.sections).find(([, s]) => "#" + s.tabs[0][0] === l[1]); return ((sec && sectionHref(sec[0])) || l[1]).slice(1); }
+  }
+  return "dashboard";
+}
 function route() {
   let full = decodeURIComponent(location.hash.slice(1)) || "dashboard";
+  // Home closed to this role: its first menu instead
+  if (full.split("?")[0] === "dashboard" && landing() !== "dashboard") { full = landing() + (full.includes("?") ? "?" + full.split("?")[1] : ""); history.replaceState(null, "", "#" + full); }
   // the earlier addresses of the costing screens (#cost, #compare, #pack, #bulk): Right cost, with the screen asked for
   const bare = full.split("?")[0].split("/")[0];
   if (["cost", "compare", "pack", "bulk"].includes(bare)) { full = "rightcost?new=" + bare; history.replaceState(null, "", "#" + full); }
@@ -298,8 +319,8 @@ function route() {
   if (want === "pack" && hsh.split("/")[0] !== "rightcost") { hsh = "rightcost"; history.replaceState(null, "", "#rightcost?new=pack"); }
   if (want === "pack") rcWant("desk");
   const tabs = CONFIG.popupTabs.map(t => t[0]).concat(want === "pack" && can("page:pack") ? ["pack"] : []);
-  if (want && !tabs.length) { want = null; history.replaceState(null, "", "#" + hsh); }      // no screen of the popup open to this person (web/access.js)
-  else if (want && !tabs.includes(want)) { want = tabs[0]; history.replaceState(null, "", "#" + hsh + "?new=" + want); }
+  // a screen of the popup this person may not open (web/access.js): nothing opens, and no other screen in its place
+  if (want && !tabs.includes(want)) { want = null; history.replaceState(null, "", "#" + hsh); }
   if (want && !open) openPopup(want, undefined, true);
   else if (!want && open) { open.remove(); load(); }
   else if (want && open && open.dataset.tab !== want) { if (want === "pack" || open.dataset.tab === "pack") { open.remove(); openPopup(want, undefined, true); } else open.switchTo(want, true); }
@@ -315,7 +336,10 @@ function route() {
   state.users = id === "users";            // Users and roles (web/access.js)
   state.page = typeof RP_PAGES !== "undefined" && RP_PAGES[id] ? { id, arg: rest.join("/") } : null;      // stage 2: web/pages/purchases-*.js, the Fab library among them
   if (CONFIG.frames[id]) state.frame = hsh;
-  else if (id !== "rightcost" && id !== "item" && !state.supplier && !state.users && !state.page) { state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard"); }
+  else if (id !== "rightcost" && id !== "item" && !state.supplier && !state.users && !state.page) {
+    const home = landing(); if (home !== "dashboard" && home !== hsh) { history.replaceState(null, "", "#" + home); route.page = null; return route(); }
+    state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard");
+  }
   $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");
   railActive(); render();
   if (id !== "rightcost") scrollTo(0, 0);          // a page opened (a fabric, a supplier...) starts at its top, wherever the list was
@@ -338,7 +362,7 @@ function pageTitle(rest) {
   return CONFIG.appName;
 }
 // New cost (part G2): only on Right cost's page (CLAUDE.md rule 5); it opens the popup straight away, no menu
-const newCostButton = () => h("button", { type: "button", class: "fab", onclick: () => openPopup("cost") }, h("span", { html: svg("plus") }), "New cost");
+const newCostButton = () => !CONFIG.popupTabs.length ? null : h("button", { type: "button", class: "fab", onclick: () => openPopup((CONFIG.popupTabs[0] || ["cost"])[0]) }, h("span", { html: svg("plus") }), "New cost");
 
 // ------------------------------------------------------------------ Right cost's tabs (part G1; drawn by renderRightCost)
 /* rcTabStrip(): the tabs this person sees (Items always; every tab after it follows the Calculator's switch, GP's answer 3;
@@ -402,7 +426,7 @@ function renderPage(main) {
     h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
-  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) main.firstElementChild.replaceWith(head);
+  if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); }      // the page's ⓘ kept (FE-Kit)
   else {
     const box = h("div", { class: "pgbox", "data-address": state.frame });
     fill(main, head, box);
@@ -476,6 +500,7 @@ function openPopup(tab = "cost", r = null, fromAddress = false) {
   if (tab === "compare") { closeLayers(); rcWant("compare"); if (decodeURIComponent(location.hash.slice(1)).split("?")[0] !== "rightcost") location.hash = "#rightcost"; else render(); return; }
   const pack = tab === "pack";
   if (pack && !fromAddress && decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] !== "rightcost") { location.hash = "#rightcost?new=pack"; return; }
+  if (!pack && !CONFIG.popupTabs.some(t => t[0] === tab)) return;          // a screen closed to this role: no dialog, no step in the history
   closeLayers();
   document.querySelectorAll(".scrim[data-popup]").forEach(e => e.remove());
   if (!fromAddress) history.pushState({ popup: tab }, "", popupHash(tab));          // Back closes the popup
@@ -512,12 +537,12 @@ function openPopup(tab = "cost", r = null, fromAddress = false) {
       if (s.isConnected) RP.show("pack", "", box, { inPopup: true, tab: t => { close(); setTimeout(() => openPopup(t), 0); } });
       return;
     }
-    // not let in, or no screen of the popup open to this role: no popup, and nothing asked of the server (the page says why)
-    if (shutOut() || !CONFIG.popupTabs.length) { s.remove(); history.replaceState(null, "", popupHash(null)); return; }
+    // not let in, or the screen asked for not open to this role: no popup (no other screen in its place), and nothing asked
+    // of the server (the page says why)
+    if (shutOut() || !CONFIG.popupTabs.some(t => t[0] === s.dataset.tab)) { s.remove(); history.replaceState(null, "", popupHash(null)); return; }
     try { await RP.loadMeta(); } catch (e) { /* the tab says the rate master could not be read */ }
     if (!s.isConnected) return;
-    let now = s.dataset.tab;                       // the address may have moved to another tab meanwhile
-    if (!CONFIG.popupTabs.some(t => t[0] === now)) now = (CONFIG.popupTabs[0] || ["cost"])[0];
+    const now = s.dataset.tab;                       // the address may have moved to another tab meanwhile
     for (const [id, label] of CONFIG.popupTabs) tabs.append(h("button", { type: "button", role: "tab", class: "ptab", "data-tab": id, onclick: () => switchTo(id) }, label));
     if (tab === "cost" && r !== undefined && RP.cost && RP.state.meta) RP.cost.open(r ? r.choices : null, r && r.source === "Fabric list" ? r.id : null);
     switchTo(now, fromAddress && s.dataset.tab === now);

@@ -256,7 +256,9 @@ def _costs():
                  sheet_info=calc.get("sheet_info"), info=calc.get("info") or {},
                  # what the should-cost was costed on (the brain's choices and order month for a code it holds): What-if and
                  # Mills cost exactly these again (the calculation review of 3 Dec 2026)
-                 cost_choices=calc.get("cost_choices"), cost_month=calc.get("month"))
+                 cost_choices=calc.get("cost_choices"), cost_month=calc.get("month"),
+                 # IA v3 F5: the rates its should-cost is on ("Mill A's card" or "Standard rates") and the mill that chose them
+                 rates_card=calc.get("rates_card") or masters.STANDARD_RATES, rates_mill=calc.get("rates_mill") or r["supplier"])
         if r["should"] is not None and r["price"] is not None and r["gap"] is not None:
             r["excess"] = None if not r["metres"] else round(r["gap"] * r["metres"], 2)
         # part P1 (4 Dec 2026): the brief's own top of the range and opening (on should-cost + freight), the one pair the card,
@@ -462,7 +464,10 @@ def po_rows(codes, costs_, m, L):
              # GP, 30 Nov 2026: a print pattern on a Piece Dyed or Yarn Dyed fabric is costed with printing; why, on the row
              "route_note": ext.get("route_note"), "pattern_costed": ch.get("Pattern"), "print_line": print_line(ch),
              "rates": dated.po_rates(code, {code: om} if om else {}, {"rates_of": sh.get("rates_of")} if sh and om else {}),
-             "why_unsure": None, "ask_first": False}
+             "why_unsure": None, "ask_first": False,
+             # IA v3 F5 (GP's answer 26): the card its lines were costed on, or each mill's share when its mills are on different cards
+             "rates_card": (ext.get("card") or {}).get("label") or masters.STANDARD_RATES, "rates_mill": x["supplier"] or sup,
+             "by_mill": (sh or {}).get("mills")}
         if ch.get("Blend"):         # a blend (blends.py): its counts as costed, and which fibres are on confirmed rates
             r.update(blends_row(ch, sh))
         fk = ext.get("freight_kg")          # a rate of 0 is a rate (that lane's freight is nothing), not "not set"

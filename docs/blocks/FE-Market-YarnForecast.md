@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part D, Market prices (9 Dec 2026, branch claude/peaceful-gates-22pf80-t2-market; docs/specs/ia-v3.md D1-D11, picture 02, check round 36; not merged)
+
+Yarn forecast's chips: Forecast, Fabric cost ahead, How well it predicted the past, Settings; Data sources and Our mills' prices moved to Bring in prices (FE-Market-BringIn). The explanation behind the ⓘ beside the title. Checked: check_browser market (old addresses), 2-forecast.
+
 ## One block per page (7 Dec 2026, branch split-prc; GP: "one block per page"; not merged)
 
 Budget moved out to its own block, FE-Budget (`web/pages/budget.js`, `web/pages/budget.css`), as is; the helpers both use (exp, sgn, err, note, stat) to `web/pages/forecast-shared.js` (FE-Prices-Shared).

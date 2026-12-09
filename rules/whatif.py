@@ -104,8 +104,10 @@ def unmoved(key, rate, moves, today):
 def costed(r, m, table=None):
     """(choices, the costing now) of a Right cost row, exactly as its should-cost was costed: the brain's own choices and
     order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026)."""
+    from rules import mill_cards
     ch = r.get("cost_choices") or r.get("choices")
     month = r.get("cost_month")
+    m = mill_cards.masters_for_row(r, m)        # IA v3 F5: on the row's mill's card, as its should-cost (Standard without one)
     if month:
         return ch, masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
     return ch, masters.cost(dict(ch), m)
@@ -384,7 +386,8 @@ def breakup_view(key):
     r = next((x for x in rightcost.costs()["rows"] if f"{x['source']}|{x.get('id') or x['code']}" == key), None)
     if r is None or not r.get("choices"):
         raise common.Refused(404, "No costed fabric with that key")
-    res = masters.cost(dict(r["choices"]), common.get_masters())
+    from rules import mill_cards
+    res = masters.cost(dict(r["choices"]), mill_cards.masters_for_row(r))      # on the row's mill's card (IA v3 F5)
     with store.get().tx() as c:
         saved = dy.breakups(c, key)
     lines = yc.breakup_lines(res)

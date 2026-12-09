@@ -1,6 +1,6 @@
 """The negotiation pack: one printable page for a mill sheet, an upload, or the rows ticked, with the questions to ask."""
 import json
-from rules import common, fabric_list, mills
+from rules import common, fabric_list, mill_cards, mills
 import mill_sheet
 
 
@@ -54,7 +54,7 @@ def _questions(r, b, m):
                  "more than the quote). Ask only for the sheet to be corrected so it shows how the quoted price is made up.")
     elif r["sums"] and own_gap is not None:
         q.append(f"Correct the sheet for {code}: {'; '.join(r['sums'])}. The ex-mill price itself agrees with the sums.")
-    vq = _volume_question(r, m)
+    vq = _volume_question(r, mill_cards.masters_for(r.get("supplier"), m))   # its mill's card (IA v3 F)
     if vq:
         q.append(vq)
     for n in r["notes"]:
@@ -88,7 +88,7 @@ def pack(options: dict = None):
     for r in chosen:
         code = r["mill"].get("Fab Code") or (r["inputs"] or {}).get("Fabric code") or "(no code)"
         desc = r["description"] or " ".join(str(r["mill"].get(c)) for c in ("Weave", "Variety") if r["mill"].get(c))
-        own_price, own_gap = mill_sheet.own_sums(r["mill"], m) if r["from_mill"] else (None, None)
+        own_price, own_gap = mill_sheet.own_sums(r["mill"], mill_cards.masters_for(r["supplier"], m)) if r["from_mill"] else (None, None)
         b = r.get("sim_brief") or r["brief"]
         if r["problems"] or b is None:
             k = ("sheet", json.dumps({k2: v for k2, v in r["mill"].items() if k2 != "Fab Code"}, sort_keys=True, default=str)) if r["from_mill"] else None

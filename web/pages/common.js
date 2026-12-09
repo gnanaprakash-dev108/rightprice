@@ -91,7 +91,7 @@ window.RP = (function () {
     if (!r.ok) {
       let msg = r.statusText;
       try { msg = (await r.json()).detail || msg; } catch (e) { /* not JSON */ }
-      throw new Error(msg);
+      throw Object.assign(new Error(msg), { status: r.status });          // the status kept: a page can tell a stale save (409) from a failure
     }
     return r;
   }
@@ -218,6 +218,17 @@ window.RP = (function () {
   }
   /* the rate master's Basis said in buyer's words (display only: the value kept is unchanged): its first workbook, the
      rates set or checked from past purchases */
+  /* IA v3 part F (a mill's rate card beside Standard): whether a figure as typed ("1,234", " 0.40") is the same as another
+     (numbers compared as numbers, the thousands commas dropped as the server drops them; words as words), and a difference
+     said with its sign in the column's own way ("+0.03", "−2.0%") */
+  const figureText = v => String(v ?? "").trim().replace(/,/g, "");
+  function sameFigure(a, b) {
+    const x = figureText(a), y = figureText(b);
+    if (x === "" || y === "") return x === y;
+    const p = Number(x), q = Number(y);
+    return Number.isFinite(p) && Number.isFinite(q) ? Math.abs(p - q) < 1e-9 : String(a).trim() === String(b).trim();
+  }
+  const signedFigure = (col, v) => (v > 0 ? "+" : "−") + cellText(col, Math.abs(Number(Number(v).toPrecision(10))));
   function plainBasis(text) {
     const t = words(String(text));
     if (t === "V1 workbook") return "First costing workbook";
@@ -311,8 +322,10 @@ window.RP = (function () {
   }
 
   /* A table as inputs: change cells, add or remove rows, save the whole sheet back to the rate master.
-     The server checks it (numbers where numbers belong, no duplicate keys, the example still costs). */
-  function editTable(t, sheet, done) {
+     The server checks it (numbers where numbers belong, no duplicate keys, the example still costs).
+     opts.parts (IA v3, Rates and settings: one Edit for the several tables of a chip): no Save or Cancel of its own; gives
+     { node, rows(), changed(), saved(rows) } for the chip's one Save (saved: the rows just saved become the baseline). */
+  function editTable(t, sheet, done, opts = {}) {
     const numeric = t.columns.map((c, i) => !(sheet === "Settings" && c === "Value") && t.rows.length > 0 && t.rows.every(r => blank(r[i]) || typeof r[i] === "number"));
     const body = h("tbody");
     // package D: a Basis is shown in words and an ISO date as dd/mm/yyyy; what is saved is the value as it was unless changed
@@ -326,22 +339,29 @@ window.RP = (function () {
     };
     t.rows.forEach(addRow);
     const msg = h("div", { "aria-live": "polite" });
+    const back = (inp, i) => {         // what is saved: the value kept where the words shown were not changed; a dd/mm/yyyy date as ISO
+      const v = inp.value.trim(), orig = inp.dataset.orig;
+      if (orig !== undefined && v === String(shownAs(t.columns[i], i, orig))) return numeric[i] ? Number(orig) : orig;
+      if (dates[i]) { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
+      return numeric[i] ? Number(v) : v;
+    };
+    const collect = () => [...body.rows].map(tr => [...tr.querySelectorAll("input")].map((inp, i) => inp.value.trim() === "" ? null : back(inp, i)));
+    const wrap = () => h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Editing " + t.label }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, t.columns.map(c => h("th", { scope: "col" }, c)), h("th", {}, h("span", { class: "visually-hidden" }, "Remove")))), body));
+    const addBtn = () => h("button", { class: "btn", type: "button", onclick: () => { addRow(null).querySelector("input").focus(); } }, "Add a row");
+    if (opts.parts) {
+      let first = JSON.stringify(collect());
+      return { node: h("div", {}, wrap(), h("div", { class: "row-actions" }, addBtn())), rows: collect, changed: () => JSON.stringify(collect()) !== first, saved: rows => { first = JSON.stringify(rows); }, columns: t.columns, label: t.label };
+    }
     const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
-      const back = (inp, i) => {         // what is saved: the value kept where the words shown were not changed; a dd/mm/yyyy date as ISO
-        const v = inp.value.trim(), orig = inp.dataset.orig;
-        if (orig !== undefined && v === String(shownAs(t.columns[i], i, orig))) return numeric[i] ? Number(orig) : orig;
-        if (dates[i]) { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; }
-        return numeric[i] ? Number(v) : v;
-      };
-      const rows = [...body.rows].map(tr => [...tr.querySelectorAll("input")].map((inp, i) => inp.value.trim() === "" ? null : back(inp, i)));
+      const rows = collect();
       save.disabled = true;
       try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }
       catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); save.disabled = false; }
     } }, "Save");
     return h("div", {},
-      h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Editing " + t.label }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, t.columns.map(c => h("th", { scope: "col" }, c)), h("th", {}, h("span", { class: "visually-hidden" }, "Remove")))), body)),
+      wrap(),
       msg,
-      h("div", { class: "row-actions" }, save, h("button", { class: "btn", type: "button", onclick: () => { addRow(null).querySelector("input").focus(); } }, "Add a row"), h("button", { class: "btn", type: "button", onclick: done }, "Cancel")),
+      h("div", { class: "row-actions" }, save, addBtn(), h("button", { class: "btn", type: "button", onclick: done }, "Cancel")),
       h("p", { class: "sub", style: "margin:12px 0 0" }, "Saving changes the rate master for every costing from now on. The first change of each day keeps a dated copy of the workbook beside it."));
   }
   function tableCard(sheet, title, opts = {}) {
@@ -374,7 +394,6 @@ window.RP = (function () {
       h("span", { class: "bb-words" }, h("span", {}, `${sign(x.gap)}: ${where}`), band ? h("span", {}, band) : null));
   }
 
-  // a page of rate tables, one shown at a time, chosen by the chips above it (Rate tables, Mill rate card, Settings)
   /* part P2 (gap study row 13): who saved the rates in use and when, under the page's title; for an admin (with user roles on)
      the versions before it, each with "Go back to this version", asked in the one confirm box and kept in the change record
      (rules/rate_versions.py). reopen: draws the table shown again once the rates have changed. */
@@ -422,40 +441,33 @@ window.RP = (function () {
     return hs.length ? h("dl", { class: "hints", "aria-label": "What each figure is worked on" }, hs.map(([name, line]) => [h("dt", {}, name), h("dd", {}, line)])) : null;
   }
 
-  function tabbed(title, sub, sheets, first) {
-    return async (want) => {
-      const box = h("div");
-      const chips = h("div", { class: "chips", role: "tablist", "aria-label": title });
-      const open = async sheet => {
-        [...chips.children].forEach(c => c.setAttribute("aria-selected", String(c.dataset.sheet === sheet)));
-        fill(box, skeleton("table"));
-        current = sheet; editBtn.hidden = !state.meta.editable.includes(sheet) || !allowed("do:edit_rates");
-        try {
-          const t = await getJSON("/api/table/" + sheet);
-          // a switch the app keeps for itself in Calculation settings (not a setting of the costing) is not listed with
-          // them: an admin finds it under "Details" (it stays in the table, and in Edit)
-          const SWITCHES = ["Blend yarn placeholders added", "Fibre yarn placeholders added"], k = t.columns.indexOf("Setting");
-          const own = sheet === "Settings" && k >= 0 ? t.rows.filter(r => SWITCHES.includes(r[k])) : [];
-          const shown = own.length ? Object.assign({}, t, { rows: t.rows.filter(r => !own.includes(r)) }) : t;
-          fill(box, dataTable(shown, { filter: shown.rows.length > 12, label: t.label }),
-            allowanceHints(sheet, t),
-            own.length && allowed("do:edit_rates") ? h("details", { class: "howfold" }, h("summary", {}, "Details for an admin"),
-              h("p", {}, "Switches the app keeps for itself in this table (not settings of the costing):"), dataTable(Object.assign({}, t, { rows: own }), { label: "Switches the app keeps" })) : null);
-        }
-        catch (e) { fill(box, h("div", { class: "notice err" }, e.message)); }
-      };
-      let current;
-      const saved = h("div", { class: "ratesaved", "aria-live": "polite" });
-      const editBtn = h("button", { class: "btn", type: "button", onclick: async () => { editBtn.hidden = true; const sheet = current; fill(box, editTable(await getJSON("/api/table/" + sheet), sheet, async () => { await open(sheet); savedLine(saved, () => open(current)); })); } }, "Edit this table");
-      for (const s of sheets) chips.append(h("button", { class: "chip", role: "tab", "data-sheet": s, onclick: () => open(s) }, state.meta.tables[s]));
-      await open(sheets.includes(want) ? want : first || sheets[0]);
-      savedLine(saved, () => open(current));
-      return [...pageHead(title, sub), saved,
-        h("div", { class: "card" }, h("div", { class: "card-head" }, chips, editBtn), box,
-          h("div", { class: "notice info" }, "Basis shows where each number came from. ", h("span", { class: "tag warn" }, "⚠ Placeholder"), " marks a starting guess with no data behind it; the cost view warns whenever one is used."))];
-    };
-  }
   const GROUP_COLOR = ["--g1", "--g2", "--g3", "--g4", "--g5", "--g6", "--g7", "--g8"];
+
+  /* ------------------------------------------------------------------ the ⓘ beside the title (CLAUDE.md rule 5, IA v3)
+     A page says one line at most; the rest is behind an ⓘ beside the section's title, opened by a click (or Enter), closed
+     by a click outside it or Esc. A page asks for it while it draws: ctx.info(text or node, ...) (nothing given: no ⓘ).
+     It sits in the frame's heading (.framehead .headrow), drawn by the shell (web/rightcost.js renderPage), which puts it
+     back with placeInfo(box) when it draws the heading again over the same page. */
+  function infoBtn(parts) {
+    const pop = h("div", { class: "pginfo-pop", role: "note", hidden: true }, parts.map(x => typeof x === "string" ? h("p", {}, x) : x));
+    const btn = h("button", { type: "button", class: "pginfo-btn", "aria-label": "About this page", "aria-expanded": "false" }, "\u24D8");
+    const wrap = h("span", { class: "pginfo" }, btn, pop);
+    const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc, true); };
+    const outside = e => { if (!wrap.contains(e.target)) close(); };
+    const esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(); btn.focus(); } };
+    btn.addEventListener("click", () => {
+      if (!pop.hidden) return close();
+      pop.hidden = false; btn.setAttribute("aria-expanded", "true");
+      document.addEventListener("click", outside, true); document.addEventListener("keydown", esc, true);
+    });
+    return wrap;
+  }
+  function placeInfo(box) {
+    const head = box && box.previousElementSibling, row = head && head.classList.contains("framehead") ? head.querySelector(".headrow") : null;
+    if (!row) return;
+    row.querySelectorAll(":scope > .pginfo").forEach(e => e.remove());
+    if (box.rpInfo && box.rpInfo.length) row.append(infoBtn(box.rpInfo));
+  }
 
   // ------------------------------------------------------------------ showing a page
   /* Draws page id into box, the shell's scrolling box for it: "Loading..." first, then the page. A page drawn again
@@ -464,7 +476,9 @@ window.RP = (function () {
     const p = pages[id], token = box.rpToken = Symbol(), fresh = !!ctx.freshMeta;
     const root = h("div", { class: p.look === "shell" ? "pgshell" : "pg" });
     box.dataset.page = id;
-    ctx = Object.assign({ inPopup: false }, ctx, { root: box, freshMeta: false, reload: () => show(id, arg, box, ctx) });
+    ctx = Object.assign({ inPopup: false }, ctx, { root: box, freshMeta: false, reload: () => show(id, arg, box, ctx),
+      info: (...parts) => { if (box.rpToken !== token) return; box.rpInfo = parts.filter(x => x !== null && x !== undefined && x !== ""); placeInfo(box); } });
+    box.rpInfo = null; placeInfo(box);
     hideTip();
     fill(box, fill(root, ctx.inPopup ? h("p", { class: "empty" }, "Loading...") : skeleton(id)));
     const offline = () => navigator.onLine === false;
@@ -478,7 +492,7 @@ window.RP = (function () {
     try {
       if (known()) await known();               // what this person may do is known before the page offers anything
       if (!state.meta || fresh) await loadMeta();
-    } catch (e) { if (box.rpToken === token) { fill(root, failed("Prices could not be loaded", e)); again(); } return; }          // the rate master's lists (/api/meta)
+    } catch (e) { if (box.rpToken === token) { fill(root, failed("Market prices could not be loaded", e)); again(); } return; }          // the rate master's lists (/api/meta)
     try {
       const nodes = await p.render(arg || "", ctx);
       if (box.rpToken !== token) return;
@@ -489,6 +503,6 @@ window.RP = (function () {
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
-      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, tabbed, GROUP_COLOR, bandBar,
-      paisa, isFirm, rsShort, lakh } };
+      cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
+      paisa, isFirm, rsShort, lakh, sameFigure, signedFigure } };
 })();

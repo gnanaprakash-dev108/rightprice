@@ -74,11 +74,13 @@ def same_order(r, codes):
 def _cost(ch, r, m, table, field, label, memo=None):
     """The engine's costing at a band; `memo`: the request's own {(choices, band, month): costing}, so the same costing is
     worked out once however many quotes rest on it."""
+    from rules import mill_cards
     sel = dict(ch, **{field: label})
+    m = mill_cards.masters_for_row(r, m)        # IA v3 F5: the quote's mill's card, as its should-cost (Standard without one)
     k = None
     if memo is not None:
         import json
-        k = (json.dumps(sel, sort_keys=True, default=str), r.get("cost_month"))
+        k = (json.dumps(sel, sort_keys=True, default=str), r.get("cost_month"), getattr(m, "card_key", None))
         if k in memo:
             return memo[k]
     got = masters.cost(sel, m, on=r.get("cost_month"), dated=table) if r.get("cost_month") else masters.cost(sel, m)

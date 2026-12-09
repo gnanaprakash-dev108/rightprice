@@ -4,6 +4,30 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, track 7: the bell for page:prices only, and "push-check" when the app opens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t7-screen; part I4 and I7; not merged)
+
+The Notifications sheet itself is FE-Notifications. Here: the foot item may name a permission (`need` in
+`web/shell-base.js` CONFIG.foot; the bell's is page:prices, GP's answer 52), hidden in the side panel (`web/rightcost.js`
+renderRail, `web/access.js` applyMenus once /api/me answers) and left out of a phone's account sheet; `web/offline.js`
+posts `{type: "push-check"}` to the service worker once it is ready, so a subscription made with a server key that has
+since changed is made again (web/sw.js). Checked: check_browser section notify (a Viewer without page:prices has no bell).
+
+## IA v3, track 1: the cold review's fixes (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-fix; not merged)
+
+The panel folds when the pointer leaves it even after a click (only the keyboard's focus, `:focus-visible`, keeps it
+open; the clicked item is let go); after a click folds it, moving the pointer on it opens it again; hovering an item
+with no pop-up closes the open one. Home and Right cost show only to whoever may open their page (part B9), on the
+phone's bar too; a role Home is closed to opens on its first menu (`landing()`). Account pages (Change record, Error log,
+Feature switches, Database health, Claude connections, Users and roles) light no menu. `?new=<tab>` for a screen the role
+may not open opens nothing (no other screen in its place); New cost opens the first screen the role has. Between 700 and
+900 px the pop-up sits beside the open panel. The trust badge's amber, the column mark and two red figures on the page
+read 4.5:1. The offline copy keeps every Poppins weight. Checked: the side panel check (mouse) and the roles walk (Home
+and Right cost in the panel, closed popup screens), sections package_d, package_e and 3.
+
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+Track 3 (IA v3 E7): web/access.js PAGE_NEEDS opens rates, ratecard, freight and settings with page:rates; web/rightcost.html loads FE-Rates-Shared (`web/pages/rates-shared.js`, `.css`) in place of the old Rate tables page. web/pages/blocks.js labels Calculation settings' Create cost checks chip (`#settings/checks`) FE-Rates-CostChecks, the block that draws it.
+
 ## IA v3, track 1: the new side panel, menus and addresses (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md parts B and C; not merged)
 
 The side panel is ink navy, 56 px folded, and opens to 224 px over the page while the pointer or the keyboard is on it

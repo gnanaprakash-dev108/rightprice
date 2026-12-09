@@ -14,7 +14,7 @@
 // not set, the difference includes freight, said plainly with the way to set it
 function freightNote(f) {
   if (!f) return null;
-  return h("p", { class: (f.set ? "muted" : "note warn") + " basis" }, f.words + " ", !f.set && can("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null);
+  return h("p", { class: (f.set ? "muted" : "note warn") + " basis" }, f.words + " ", !f.set && can("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null);
 }
 // lines returned to the supplier (series 930: the construction could not be made to standard): learning, never prices (GP,
 // 1 Dec 2026). Shown on a supplier's page and a Fab group's page (web/purchases.js calls it too)
@@ -303,7 +303,7 @@ function returnedSection(x, whose) {
   // page's own answer); with freight not set the page says the difference includes freight
   const FR = { per_m: 0, words: "" };
   const takeFreight = d => { if (d && d.freight) Object.assign(FR, d.freight); };
-  const basisNote = () => FR.words ? h("p", { class: "muted basis" }, FR.words + " ", !FR.set && may("page:prices") ? h("a", { href: "#freight" }, "Freight rates") : null) : null;
+  const basisNote = () => FR.words ? h("p", { class: "muted basis" }, FR.words + " ", !FR.set && may("page:rates") ? h("a", { href: "#freight" }, "Freight charges") : null) : null;
   const benchFar = (median, should) => { const s = should ? should + (FR.per_m || 0) : should; return s && median && (median / s - 1) * 100 <= -BENCH_FAR ? (median / s - 1) * 100 : null; };
   // part P2: the shell's one confirm box (web/shell-base.js), its words in this file's styles
   const confirmBox = (title, body, yes, opts) => window.confirmBox(title, body, yes, Object.assign({ wrap: "rp-purch" }, opts || {}));

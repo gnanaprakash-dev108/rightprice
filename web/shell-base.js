@@ -113,10 +113,11 @@ const CONFIG = {
     },
   },
   /* The side panel (GP, 9 Dec 2026, IA v3 part B; CLAUDE.md rule 5): Home, Right cost, Market prices, Rates and settings,
-     Purchases. An item with fly opens its pop-up (a small ▸ after its name); short is its word on a phone's bottom bar. */
+     Purchases. An item with fly opens its pop-up (a small ▸ after its name); short is its word on a phone's bottom bar; an
+     item with page shows only to whoever may open that page (part B9, web/access.js pageOpen). */
   rail: [
-    { id: "home", icon: "home", label: "Home", hash: "dashboard" },
-    { id: "costs", icon: "list", label: "Right cost", hash: "rightcost" },
+    { id: "home", icon: "home", label: "Home", hash: "dashboard", page: "dashboard" },
+    { id: "costs", icon: "list", label: "Right cost", hash: "rightcost", page: "rightcost" },
     { id: "market", icon: "chart", label: "Market prices", short: "Prices", fly: "market" },
     { id: "rates", icon: "table", label: "Rates and settings", short: "Rates", fly: "rates" },
     { id: "purchases", icon: "box", label: "Purchases", fly: "purchases" },          // purchase history (GP, 30 Nov 2026: its own entry)
@@ -127,7 +128,7 @@ const CONFIG = {
   foot: [
     { id: "uploads", icon: "upload", label: "Uploads", hash: "all-uploads" },
     { id: "downloads", icon: "download", label: "Downloads", soon: "Coming soon: every Excel and PDF you make, kept here to download again." },
-    { id: "notifications", icon: "bell", label: "Notifications", notify: true },
+    { id: "notifications", icon: "bell", label: "Notifications", notify: true, need: "page:prices" },          // the bell: only for a role that may open Market prices (I, Q52)
   ],
   /* Each menu's pop-up: a title, then its links. Market prices and Rates and settings have no group headings (GP's answer
      1); Purchases' as it was. A link names a section (below) by its first tab's address. */
@@ -163,7 +164,7 @@ const CONFIG = {
      the new address's section (that tab lit). #cotton, #fx and every other address are as they were. */
   moved: [
     ["blendyarns", () => "yarn/blends"],
-    ["budget", () => "forecast/ahead"],
+    ["budget", t => t ? "forecast/ahead/" + t : "forecast/ahead"],
     ["rates", t => t && CALC_SETTINGS_TABLES.includes(t) ? "settings/" + t : "ratecard" + (t ? "/" + t : "")],
     ["cost-checks", () => "settings/checks"],
     // sub-addresses whose table or tab moved to another page (the page itself stays)
@@ -441,7 +442,7 @@ const ago = iso => { const s = (Date.now() - new Date(iso)) / 1000; return s < 6
 // is the tool sure of the verdict (rules/rightcost.py trust): a badge for the row, the card and the supplier page
 // part P1: a firm verdict on a placeholder rate says why it is still firm ("Firm · 1 placeholder rate, does not change the advice")
 const trustBadge = (r, full, wrap) => !r.trust ? null : h("span", { class: "trust " + r.trust.level, title: [r.trust.label + (r.trust.note ? " · " + r.trust.note : "")].concat(r.trust.reasons || [], r.trust.note_why ? [r.trust.note_why] : []).join(". "),
-  style: `display:inline-block;max-width:100%;overflow:hidden;${wrap ? "white-space:normal;" : "text-overflow:ellipsis;white-space:nowrap;"}vertical-align:middle;padding:0 6px;border-radius:8px;font-size:12px;font-weight:700;line-height:18px;border:1px solid currentColor;color:${r.trust.level === "firm" ? "var(--link)" : "#B07A00"}` },
+  style: `display:inline-block;max-width:100%;overflow:hidden;${wrap ? "white-space:normal;" : "text-overflow:ellipsis;white-space:nowrap;"}vertical-align:middle;padding:0 6px;border-radius:8px;font-size:12px;font-weight:700;line-height:18px;border:1px solid currentColor;color:${r.trust.level === "firm" ? "var(--link)" : "var(--amber)"}` },
   r.trust.level === "firm" ? (full && r.trust.note ? "Firm · " + r.trust.note : "Firm") : full ? r.trust.label : "Tool unsure");
 const extras = rows => Object.fromEntries(rows.map(r => [keyOf(r), { status: val(r, "status"), remarks: val(r, "remarks") }]));
 async function download(path, body, name) {

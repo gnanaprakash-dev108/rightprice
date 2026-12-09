@@ -1,10 +1,12 @@
 /* Market prices > Yarn prices > Yarn forecast > Fabric cost ahead (stage 6, GP's decision of 29 Nov 2026): fabric costs worked out from the yarn forecast, for budgeting.
+   IA v3 part D3: drawn under Yarn forecast's chips (#forecast/ahead: web/pages/forecast.js calls this page's render;
+   #budget opens it there).
    Every figure comes from the server (rules/forecast.py); nothing is worked out here but the drawing. Moved as it was from
    web/pages/forecast.js (one block per page, GP, 7 Dec 2026); its helpers shared with Yarn forecast are in
    web/pages/forecast-shared.js. */
 (function () {
   "use strict";
-  const { h, fill, fmt, rs, getJSON, postJSON, dataGrid, pageHead, can } = RP.kit;
+  const { h, fill, fmt, rs, getJSON, postJSON, dataGrid, can } = RP.kit;
   const { exp, sgn, err, note, stat } = RP_FC;
   // ------------------------------------------------------------------ Budget
   RP.page("budget", { title: "Budget", section: "Prices" }, async (arg, ctx) => {
@@ -50,8 +52,10 @@
     const rests = h("div", { class: "yf-rests" });
     const restsOn = (x, r) => h("div", { class: "notice info" }, h("b", {}, `${x.code}: what each figure rests on`),
       [["previous", `Previous (${r.previous_label})`], ["current", "Current"], ["predicted", `Predicted (${r.month_label})`]].map(([k, lbl]) => h("div", { style: "margin-top:6px" }, h("b", {}, lbl + ": "), x.rests_on[k].join("; "))));
-    return [...pageHead("Budget", "What a fabric, or a set of fabrics, would cost on last month's, today's and a coming month's yarn prices.",
-        "A fabric or a set of fabrics on a previous month's yarn prices, today's, and a month ahead's from the yarn forecast; and with the latest mill cost sheets' inputs. Every figure says which yarn prices it rests on."),
+    // no paragraph on the page: what it does is behind the ⓘ beside the title (CLAUDE.md rule 5, IA v3)
+    if (ctx.info) ctx.info("What a fabric, or a set of fabrics, would cost on last month's, today's and a coming month's yarn prices.",
+      "A fabric or a set of fabrics on a previous month's yarn prices, today's, and a month ahead's from the yarn forecast; and with the latest mill cost sheets' inputs. Every figure says which yarn prices it rests on.");
+    return [
       h("div", { class: "card" }, h("div", { class: "fields bg-fields" },
         h("div", { class: "field wide" }, h("label", { for: "bg-codes" }, "Fabric codes (Right cost rows)"), codes),
         h("div", { class: "field" }, h("label", { for: "bg-group" }, "or a Fab group"), group),

@@ -655,7 +655,7 @@
 
   // the page the cost prints on, with its footer: set only while the cost prints, so no other page's print changes
   // the footer's type, grey and small, under a thin rule (as the reference)
-  const FOOT = "font: 8pt Manrope, 'Segoe UI', system-ui, sans-serif; color: #6b7075; vertical-align: top; padding-top: 2.5mm; border-top: 0.5pt solid #d5d8dc;";
+  const FOOT = "font: 8pt Poppins, 'Segoe UI', system-ui, sans-serif; color: #6b7075; vertical-align: top; padding-top: 2.5mm; border-top: 0.5pt solid #d5d8dc;";
   function pageStyle() {
     const res = printed.res, now = new Date(), code = printed.sel["Fabric code"];
     const foot = [blank(code) ? "Fabric" : code, `Should-cost ${rs(res.total_per_m)}/m`, `printed ${day(now)} ${now.toTimeString().slice(0, 5)}`].join(" · ");

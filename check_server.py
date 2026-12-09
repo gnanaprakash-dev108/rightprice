@@ -137,7 +137,10 @@ CHECK_TAGS = {
             "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
-    "uploads": ["BE-Uploads", "DB-Uploads"],
+    "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
+    # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
+    "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
+                  "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -145,10 +148,10 @@ CHECK_TAGS = {
                "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-WhatIf",
                "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
                "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
-               "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+               "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
                "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
-               "FE-Users"],
+               "FE-Users", "FE-BulkUpload", "FE-Uploads"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
                   "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk", "BE-Uploads"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py
@@ -173,6 +176,7 @@ CHECK_NEEDS = {
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
     "p1": ["stage2", "costsheets"],  # part P1: F2.5's made-up sheets (on the rate master as costsheets leaves it) beside the made-up purchases
     "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
+    "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -1052,6 +1056,11 @@ def main():
         if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
             __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
             lap = _lap("uploads_checks", lap)
+        if TAGS.unit("millcards"):      # IA v3 part F (9 Dec 2026): a rate card per mill, GP's F8 on made-up data
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import millcards_checks
+            millcards_checks.run(c, check, server, _ready_costs)
+            lap = _lap("millcards_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4272,11 +4281,15 @@ def front_end_calls(routes):
     web/pages/users.js: Users and roles; web/pages/forecast-shared.js: what Yarn forecast and Budget share."""
     templates = sorted({k.split(" ", 1)[1] for k in routes if " /api/" in k}, key=len, reverse=True)
 
-    def address(literal):
-        for t in templates:
-            if literal == t or ("{" in t and literal == t.split("{")[0]):
-                return t
-        return literal
+    def address(literal, after=""):
+        hits = [t for t in templates if literal == t or ("{" in t and literal == t.split("{")[0])]
+        # IA v3 part H: `/api/uploads/${b}` and `/api/uploads/${b}/discard` share a start: the path after the ${...} picks the template
+        tail = re.match(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}([A-Za-z0-9_/-]*)", after)
+        if tail and len(hits) > 1:
+            for t in hits:
+                if "}" in t and t.split("}", 1)[1] == tail.group(1):
+                    return t
+        return hits[0] if hits else literal
 
     def calls(text):
         out = set()
@@ -4290,7 +4303,7 @@ def front_end_calls(routes):
                 verb = "POST"
             else:
                 verb = method.group(1).upper() if method else "GET"
-            out.add(f"{verb} {address(m.group(1))}")
+            out.add(f"{verb} {address(m.group(1), text[m.end():m.end() + 200])}")
         return out
 
     read = lambda name: open(os.path.join(HERE, "web", name), encoding="utf8").read()
@@ -4316,16 +4329,16 @@ def front_end_calls(routes):
     needs = {}
     for table in ("PAGE_NEEDS", "TAB_NEEDS"):
         body = re.search(table + r" = \{(.*?)\};", access_js, re.S).group(1)
-        needs.update(dict(re.findall(r"""(\w+):\s*["']([\w:]+)["']""", body)))
+        needs.update(dict(re.findall(r"""["']?([\w-]+)["']?:\s*(?:\{\s*all:\s*)?\[?\s*["']([\w:]+)["']""", body)))          # a list (any one) or { all: [...] }: its first; "cotton-in" and the like too
     # pages open to anyone let in (OPEN_PAGES: Claude connections, BE-Connect): every address they call must be too
     opened = re.search(r"OPEN_PAGES = \[(.*?)\];", access_js, re.S)
-    needs.update({pid: "member" for pid in re.findall(r"""["'](\w+)["']""", opened.group(1) if opened else "")})
+    needs.update({pid: "member" for pid in re.findall(r"""["']([\w-]+)["']""", opened.group(1) if opened else "")})
     per = {}
     for f in sorted(os.listdir(os.path.join(HERE, "web", "pages"))):
         if not f.endswith(".js") or f == "common.js":
             continue
         src = read("pages/" + f)
-        for pid in re.findall(r"""RP\.page\(\s*["'](\w+)["']""", src):
+        for pid in re.findall(r"""RP\.page\(\s*["']([\w-]+)["']""", src):
             perm = needs.get(pid, f"(web/access.js names no permission for the page {pid})")
             per.setdefault(perm, set()).update(calls(src) | reach(src) | boot)
     per.setdefault("page:rightcost", set()).update(calls(read("rightcost.js")))
@@ -4335,6 +4348,9 @@ def front_end_calls(routes):
         per["page:rightcost"].update(calls(read(f)))
     per.setdefault("page:users", set()).update((calls(access_js) | calls(read("pages/users.js"))) - {"GET /api/me"})     # Users and roles: web/pages/users.js (7 Dec 2026)
     per.setdefault("page:forecast", set()).update(calls(read("pages/forecast-shared.js")))      # Yarn forecast's and Budget's helpers (7 Dec 2026)
+    rs_ = read("pages/rates-shared.js")         # IA v3 part E: what Rate card, Freight charges and Calculation settings share
+    per.setdefault("page:rates", set()).update(calls(rs_) | reach(rs_))
+    per["page:forecast"].update(calls(read("pages/intake-yarn-data.js")))      # Data sources and Our mills' prices, on Bring in prices (IA v3 part D4, D8)
     # stage 2, Purchases (one file a page since the block split, 7 Dec 2026): the price popup (opened from Right cost and from
     # the Fab group pages), the Fab group pages, the purchase files page
     # the price popup and what the Purchases pages share (purchases-shared.js: the prices held apart to check, counted from the
@@ -4414,10 +4430,10 @@ def access_checks():
               all(known(v) for v in access.ROUTES.values()) and not stale, str(stale))
         D, pages = access.DEFAULTS, {k for k in access.ALL if k.startswith("page:")} - {"page:users"}
         check(tag + "GP's roles: Admin everything; Rates editor edits rates and applies drafts, no user admin; Buyer every page, "
-                    "uploads, steps and drafts, no rate edits; Viewer read only",
+                    "uploads, steps and drafts, no rate edits; Viewer read only, without Rates and settings and Mill cost sheets (IA v3, GP's answer 34)",
               D["Admin"] == set(access.ALL) and {"do:edit_rates", "do:apply_drafts"} <= D["Rates editor"] and "do:manage_users" not in D["Rates editor"]
               and pages <= D["Buyer"] and {"do:upload", "do:record_steps", "do:draft"} <= D["Buyer"] and not {"do:edit_rates", "do:apply_drafts", "do:manage_users"} & D["Buyer"]
-              and D["Viewer"] == pages and all(not p.startswith("do:") for p in D["Viewer"]))
+              and D["Viewer"] == pages - {"page:rates", "page:costsheets"} and all(not p.startswith("do:") for p in D["Viewer"]))
         broken = [f"{q} unticked breaks {p} ({a})" for role in ("Rates editor", "Buyer", "Viewer") for q in pages
                   for p in sorted(D[role] - {q}) if p in access.PAGE_USES for a in access.PAGE_USES[p] if not access.opens(access.ROUTES.get(a), D[role] - {q})]
         check(tag + "Each page opens every address it reads (access.PAGE_USES), so unticking any one page, for any role, leaves every other page working",
@@ -4456,7 +4472,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4578,6 +4594,9 @@ def access_checks():
                   ("POST", "/api/cost", masters.EXAMPLE_ROW, "POST /api/cost", 200), ("GET", "/api/forecast/status", None, "GET /api/forecast/status", 200),
                   ("GET", "/api/dashboard", None, "GET /api/dashboard", 200), ("POST", "/api/list", {}, "POST /api/list", 200),
                   ("GET", "/api/users", None, "GET /api/users", 200),
+                  # IA v3 part E7: addresses only Rates and settings opens (a Viewer has no page:rates: 403)
+                  ("GET", "/api/freight-rates", None, "GET /api/freight-rates", 200), ("GET", "/api/app-settings", None, "GET /api/app-settings", 200),
+                  ("GET", "/api/rates/versions", None, "GET /api/rates/versions", 200),
                   ("PUT", "/api/table/Nope", {}, "PUT /api/table/{sheet}", 404), ("POST", "/api/cotton", {}, "POST /api/cotton", 400),
                   ("POST", "/api/costsheet/apply", {"ids": []}, "POST /api/costsheet/apply", 400), ("POST", "/api/list/remove", {"ids": []}, "POST /api/list/remove", 400),
                   ("POST", "/api/negotiations/event", {}, "POST /api/negotiations/event", 400), ("POST", "/api/alerts/seen", {"ids": []}, "POST /api/alerts/seen", 200),
@@ -4654,6 +4673,40 @@ def access_checks():
         check(tag + "Put back, they are the defaults again", back["changed"] == [] and back["grid"]["Viewer"]["page:forecast"]["allowed"]
               and c.get("/api/forecast/status", headers=H("v@example.com")).status_code == 200)
 
+        # IA v3 part E7 and GP's answer 37: page:rates follows a role's saved page:prices choice while it has none of its
+        # own (the Viewer left out), worked out in code; ticking one never moves the other; unticking either never breaks
+        # the other's pages
+        st_ = access._store_for_users()
+        with st_.tx(write="users") as c_:            # saved choices from before page:rates existed (made up)
+            data_users.set_override(c_, "Buyer", "page:prices", False, store._now(), "check")
+            data_users.set_override(c_, "Viewer", "page:prices", True, store._now(), "check")
+        me_ = lambda e: set(c.get("/api/me", headers=H(e)).json()["allowed"])
+        old = (me_("b@example.com"), me_("v@example.com"), me_("r@example.com"))
+        follows = ("page:rates" not in old[0] and "page:prices" not in old[0] and "page:rates" not in old[1] and "page:prices" in old[1]
+                   and "page:rates" in old[2] and c.get("/api/freight-rates", headers=H("b@example.com")).status_code == 403)
+        perm([{"role": "Buyer", "permission": "page:prices", "allowed": True}])           # Market prices back: Rates stays as it was
+        kept = me_("b@example.com")
+        perm([{"role": "Buyer", "permission": "page:rates", "allowed": True}, {"role": "Buyer", "permission": "page:prices", "allowed": False}])
+        no_prices = (me_("b@example.com"), c.get("/api/freight-rates", headers=H("b@example.com")).status_code, c.get("/api/app-settings", headers=H("b@example.com")).status_code,
+                     c.get("/api/table/Weaving_Rates", headers=H("b@example.com")).status_code, c.get("/api/rates/versions", headers=H("b@example.com")).status_code,
+                     c.get("/api/fx-rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code)
+        perm([{"role": "Buyer", "permission": "page:prices", "allowed": True}, {"role": "Buyer", "permission": "page:rates", "allowed": False}])
+        no_rates = (me_("b@example.com"), c.get("/api/table/Yarn_Rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code,
+                    c.get("/api/fx-rates", headers=H("b@example.com")).status_code, c.get("/api/freight-rates", headers=H("b@example.com")).status_code,
+                    c.get("/api/costsheet", headers=H("b@example.com")).status_code)
+        perm([{"role": "Buyer", "permission": "page:rates", "allowed": True}, {"role": "Viewer", "permission": "page:prices", "allowed": False}])
+        perm([{"role": "Viewer", "permission": "page:prices", "allowed": True}])
+        again = c.get("/api/users", headers=gp).json()
+        check(tag + "IA v3 (GP's answer 37): Rates and settings follows a role's saved Market prices choice while it has none of its own, the "
+                    "Viewer left out; ticking one never moves the other; with either unticked the other's pages keep every address they read; "
+                    "put back, no change is left",
+              follows and "page:prices" in kept and "page:rates" not in kept
+              and "page:rates" in no_prices[0] and "page:prices" not in no_prices[0] and no_prices[1:] == (200, 200, 200, 200, 403, 403)
+              and "page:prices" in no_rates[0] and "page:rates" not in no_rates[0] and no_rates[1:] == (200, 200, 200, 403, 200)
+              and again["changed"] == [] and again["grid"]["Viewer"]["page:rates"] == {"allowed": False, "default": False}
+              and again["grid"]["Buyer"]["page:rates"] == {"allowed": True, "default": True},
+              f"{follows} {sorted(kept & {'page:prices', 'page:rates'})} {no_prices[1:]} {no_rates[1:]} {again['changed']}")
+
         # the AI assistant's tools go through the same check: with a permission taken from its role, the tool refuses
         if server.mcp_server is not None:
             os.environ["RIGHTPRICE_MCP_TOKEN"] = tok
@@ -4711,7 +4764,11 @@ def access_checks():
         acts = [a["action"] for a in reversed(log)]
         check(tag + "Every change is in the record, with who made it and when, and only the changes that were made",
               acts == ["person added"] * 4 + ["permission taken away", "permission given"] + ["permission taken away"] * 3 + ["permission given"] * 3
-              + ["permission given", "permission taken away", "role changed", "role changed", "switched off", "switched on", "person added",
+              + ["permission given", "permission taken away"]
+              # the answer-37 check's own five changes (the pin it writes when page:prices moves is not a change made, so not in the record)
+              + ["permission given", "permission given", "permission taken away", "permission given", "permission taken away",
+                 "permission given", "permission taken away", "permission given"]
+              + ["role changed", "role changed", "switched off", "switched on", "person added",
                  "role changed", "role changed"]
               and all(a["who"] and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", a["at"]) for a in log)
               and log[0]["who"] == "a3@example.com" and log[0]["detail"] == {"from": "Rates editor", "to": "Admin"}

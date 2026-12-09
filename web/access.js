@@ -10,12 +10,18 @@ let meKnown;
 RPA.ready = new Promise(resolve => { meKnown = resolve; });       // the shell's own data waits for this: no call a role may not make
 const can = perm => !RPA.me || (RPA.me.allowed || []).includes(perm);
 const canAny = (...perms) => perms.some(can);
-// IA v3 part E7: Rates and settings (rates, ratecard, freight, settings below) opens with its own permission, page:rates,
-// once the server has it (track 3, BE-Access); until then with today's page:prices. Written out, as check_server reads it.
-// which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them
-const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
-  settings: "page:prices", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices", blendyarns: "page:prices",
-  "cotton-in": "do:edit_rates", "fx-in": "do:edit_rates",          // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates
+// IA v3 part E7: Rates and settings (rates, ratecard, freight, settings below) opens with its own permission, page:rates
+// (BE-Access); Market prices with page:prices. Written out, as check_server reads it.
+// which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them;
+// { all: [...] }: every one of them
+const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:rates", ratecard: "page:rates",
+  settings: "page:rates", costsheets: "page:costsheets", intake: ["do:edit_rates", "page:forecast"], rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:rates",
+  // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates: { all: [...] } needs every one of them (they read
+  // their list page's addresses and return to it, so page:prices as well as do:edit_rates; the first named is the one
+  // check_server reads their calls under)
+  "cotton-in": { all: ["page:prices", "do:edit_rates"] }, "fx-in": { all: ["page:prices", "do:edit_rates"] },
+  // (Yarn prices' Bring in prices, intake above: do:edit_rates for its three ways in, or page:forecast for Data sources and Our
+  // mills' prices, part D8; the first named is the one check_server reads its calls under)
   group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/pages/purchases-fab-library.js
   "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Market prices > Exchange rates (web/pages/fx.js)
@@ -30,7 +36,7 @@ const OPEN_PAGES = ["connections", "all-uploads"];          // and the Uploads p
 const TAB_NEEDS = { cost: "page:cost", bulk: "do:upload", compare: "page:cost", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" };
 const ACTION_NEEDS = { "Upload quotes": "do:upload", "Uploads": "page:list", "Quote uploads": "page:list" };        // part F2: Right cost's ⋮ actions
-const needMet = need => !need || (Array.isArray(need) ? need.some(can) : can(need));
+const needMet = need => !need || (Array.isArray(need) ? need.some(can) : need.all ? need.all.every(can) : can(need));
 // whether this person may open a page of the shell (the menus, a section's tabs)
 const pageOpen = id => needMet(PAGE_NEEDS[id]);
 
@@ -59,6 +65,11 @@ function applyMenus() {
     // a rail item whose menu offers this person nothing is not shown (Purchases for a role without the purchase history)
     const b = document.querySelector(`.rail .item[data-id="${k}"]`); if (b) b.hidden = !f.groups.length;
   }
+  // the panel's foot: an item with a need of its own (the bell: page:prices) only for a role that has it
+  for (const it of CONFIG.foot) { const b = document.querySelector(`.rail .item[data-id="${it.id}"]`); if (b && it.need) b.hidden = !can(it.need); }
+  // Home and Right cost show only to whoever may open their page; a role Home is closed to opens on its first menu
+  for (const it of CONFIG.rail) if (it.page) { const b = document.querySelector(`.rail .item[data-id="${it.id}"]`); if (b) b.hidden = !pageOpen(it.page); }
+  if (state.frame === "dashboard" && !pageOpen("dashboard") && typeof route === "function") { route.page = null; route(); }
   CONFIG.popupTabs = o.popupTabs.filter(([id]) => can(TAB_NEEDS[id]));
   mod.moreActions = o.moreActions.filter(a => (!ACTION_TABS[a] || can(TAB_NEEDS[ACTION_TABS[a]])) && (!ACTION_NEEDS[a] || can(ACTION_NEEDS[a])));
 }

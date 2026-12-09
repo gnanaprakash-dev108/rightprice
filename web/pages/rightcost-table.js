@@ -766,7 +766,8 @@ function itemsGroupCell(r) {
       } catch (e) { toast(e.message || String(e), false); }
     }
     L.exportShown = exportShown; L.exportPicked = exportPicked;
-    const canExport = !local || !!cfg.exportShown;          // a list in the browser exports through its page's own address
+    // a list in the browser exports through its page's own address; a list on the server through its download (none: no Export)
+    const canExport = (!local && !!cfg.download) || !!cfg.exportShown;
     const moreMenu = e => menu(e.currentTarget, [...(cfg.more ? cfg.more(L) : []).filter(Boolean),
       view() === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
       L.rows.length && canExport ? "-" : null,

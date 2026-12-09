@@ -1,8 +1,9 @@
 /* Rates and settings > Mill rate card > Mill cost sheets: a mill's own figures for a fabric, set beside the rate master, and drafted into rate
-   changes. Nothing changes a rate until GP ticks drafts and presses Apply, which keeps a dated copy of the rate master. */
+   changes. Nothing changes a rate until GP ticks drafts and presses Apply, which keeps a dated copy of the rate master.
+   IA v3 (part E3): the Mill cost sheets tab of Mill rate card, as before; its explanations behind the ⓘ (CLAUDE.md rule 5). */
 (function () {
   "use strict";
-  const { h, fmt, rs, pct, pctSigned, plural, api, getJSON, postJSON, pageHead, can } = RP.kit;
+  const { h, fmt, rs, pct, pctSigned, plural, api, getJSON, postJSON, can } = RP.kit;
 
   // a button that asks once more before it acts: the shell's one confirm box (part P2, web/shell-base.js)
   function sureButton(label, ask, run) {
@@ -13,7 +14,7 @@
     return b;
   }
 
-  RP.page("costsheets", { title: "Mill cost sheets", section: "Prices" }, async () => {
+  RP.page("costsheets", { title: "Mill cost sheets", section: "Rates and settings" }, async () => {
     const box = h("div"), status = h("div", { "aria-live": "polite" });
     const picked = new Set(), apply = can("do:apply_drafts"), change = can("do:upload");      // what this role may do (stage 3)
     const fig = (v, unit) => v === null || v === undefined ? "—" : unit === "%" ? pct(v, 1) : unit === "Rs/pick" ? "Rs " + Number(v).toFixed(3) : "Rs " + fmt(v, unit === "Rs/m" ? 2 : 0);
@@ -40,19 +41,21 @@
           status.replaceChildren(h("div", { class: "notice info" }, h("b", {}, "Applied. "), r.applied.join("; ") + `. The rate master as it was is kept on the server, beside the rate master, as "${r.backup}".`)); load(); }
         catch (err) { status.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); picked.clear(); load(); }   // the drafts as they are now
       } }, "Apply");
-      const rows = d.rows.map(r => h("details", { class: "card cs-row" },
+      // IA v3 part F (GP's answer 28): a row from a mill with a card is set beside that card, and says so
+      const cardOf = r => r.rates_card && r.rates_card !== "Standard rates" ? r.rates_card : null;
+      const rows = d.rows.map(r => h("details", { class: "card cs-row", "data-card": cardOf(r) || "" },
         h("summary", {}, h("b", {}, [r.mill, r.code].filter(Boolean).join(" · ") || "Row"), " ",
           r.problems.length ? h("span", { class: "tag warn", style: "white-space:normal" }, "not read: " + r.problems[0]) :
-          h("span", { class: "sub", style: "margin:0" }, `should-cost ${rs(r.should)} on the rate master · ${rs(r.own)} on the mill's own figures` + (r.partial ? " (some of its figures not used: see the notes)" : "") + (r.price !== null ? ` · the mill's price ${rs(r.price)}` : "")),
+          h("span", { class: "sub", style: "margin:0" }, `should-cost ${rs(r.should)} on ${cardOf(r) || "the rate master"} ·${rs(r.own)} on the mill's own figures` + (r.partial ? " (some of its figures not used: see the notes)" : "") + (r.price !== null ? ` · the mill's price ${rs(r.price)}` : "")),
           r.own_gap !== null && r.own_gap !== undefined && Math.abs(r.own_gap) >= 0.5 ? h("span", { class: "tag down", style: "margin-left:8px;white-space:normal" }, `its own figures come to ${rs(Math.abs(r.own_gap))} ${r.own_gap > 0 ? "less" : "more"} than its price`) : null),
         (r.notes || []).length ? h("ul", { class: "sub", style: "margin:0 0 8px;padding-left:18px" }, r.notes.map(n => h("li", {}, n))) : null,
-        r.problems.length ? h("p", { class: "sub" }, "Not read: " + r.problems.join("; ") + ".") : h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Figure"), h("th", { class: "n" }, "The mill's"), h("th", { class: "n" }, "Rate master"), h("th", {}, "Basis of the rate master's"), h("th", {}, "Where it lives"))),
+        r.problems.length ? h("p", { class: "sub" }, "Not read: " + r.problems.join("; ") + ".") : h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Figure"), h("th", { class: "n" }, "The mill's"), h("th", { class: "n" }, cardOf(r) || "Rate master"), h("th", {}, cardOf(r) ? `Basis on ${cardOf(r)}` : "Basis of the rate master's"), h("th", {}, "Where it lives"))),
           h("tbody", {}, r.figures.map(f => h("tr", {}, h("td", {}, f.column), h("td", { class: "n" }, fig(f.mill, f.unit)), h("td", { class: "n" }, f.ignored ? "not used" : fig(f.now, f.unit)), h("td", { class: "wrap" }, RP.kit.plainBasis(f.basis || "")), h("td", { class: "wrap" }, f.target || "—")))))),
         h("div", { style: "display:flex;gap:8px;margin-top:8px;flex-wrap:wrap" },
           !change ? null : sureButton("Remove this row", "This mill cost sheet row goes for good, with the drafts worked out from it. Rates already applied stay as they are.", async () => { await postJSON("/api/costsheet/remove", { ids: [r.id] }); status.replaceChildren(h("div", { class: "notice info" }, "Row removed.")); load(); }),
           r.upload && change ? sureButton(`Remove every row of ${r.upload}`, `Every row brought in from ${r.upload} goes for good, with the drafts worked out from them. Rates already applied stay as they are.`, async () => { const x = await (await postJSON("/api/costsheet/remove", { upload: r.upload })).json(); status.replaceChildren(h("div", { class: "notice info" }, `${plural(x.removed, "row")} removed.`)); load(); }) : null)));
       box.replaceChildren(
-        h("div", { class: "card" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Draft rate changes"), h("div", { class: "sub", style: "margin:2px 0 0" }, "Each is the middle of the mills' figures for that rate, where they differ from the rate master. Nothing changes until you tick drafts and press Apply; the rate master before the change is kept with the date.")), apply ? applyBtn : null),
+        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", { class: "rs-th" }, "Draft rate changes", RPRates.info("Draft rate changes", "Each is the middle of the mills' figures for that rate, where they differ from the rate master. Nothing changes until you tick drafts and press Apply; the rate master before the change is kept with the date.")), apply ? applyBtn : null),
           drafts.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Rate"), h("th", { class: "n" }, "Now"), h("th", { class: "n" }, "Draft"), h("th", { class: "n" }, "Change"), h("th", {}, "Basis now"), h("th", { class: "n" }, "Behind it"), h("th", {}, "The mills' figures"))), h("tbody", {}, drafts)))
             : h("p", { class: "empty" }, "Every figure on the sheets matches the rate master.")),
         h("h2", { style: "margin:18px 0 8px" }, `${plural(d.rows.length, "row")} from the mills`), ...rows);
@@ -65,9 +68,10 @@
       catch (e) { status.replaceChildren(h("div", { class: "notice err", role: "alert" }, e.message)); }
     });
     await load();
-    return [...pageHead("Mill cost sheets", "A mill's own figures for a fabric (yarn, sizing, weaving, dyeing, finishing, wastage, overhead, margin), set beside the rate master. Where the tool uses a placeholder, this is how a real figure comes in."),
+    return [RPRates.bar("A mill's own figures for a fabric, set beside the rate master.", ["Its yarn, sizing, weaving, dyeing, finishing, wastage, overhead and margin. Where the tool uses a placeholder, this is how a real figure comes in.",
+      "One row per fabric in the template's columns. Percentages as numbers (7 for 7%)."]),
       h("div", { class: "card upload" }, h("div", { class: "upload-row" }, change ? h("div", {}, h("label", { for: "cs-file", class: "lbl-strong" }, "Mill's cost sheet (Excel)"), file) : null,
-        h("p", { class: "sub", style: "margin:0;flex:1;min-width:240px" }, "One row per fabric in the template's columns. Percentages as numbers (7 for 7%)."),
+        h("span", { style: "flex:1" }),
         h("a", { class: "btn small", href: "/api/costsheet/template" }, "Cost sheet template")), status), box];
   });
 })();

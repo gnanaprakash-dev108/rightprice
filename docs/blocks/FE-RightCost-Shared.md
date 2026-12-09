@@ -8,6 +8,13 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 The page's head is the plain heading "Right cost" (GP's answer 7): the path, the class menu, the tiles, the price basis line and the buttons over the list are gone on every tab (part G3; the basis is behind the Should-cost header's ⓘ, the buttons in the ⋮). The Mills tab is gone (its block FE-RightCost-Mills and its files removed, part G1; Mills stays in Download Excel; Conversion price by construction leaves the screen, GP's answer 18). What-if has its own ⋮ with Download Excel (GP's answer 2). Checked: check_browser 2-calc, g-rc.
 
+## IA v3 part H: Upload quotes opens Bulk upload (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
+
+Upload quotes (`calcUpload`) now opens New cost > Bulk upload (FE-BulkUpload) instead of its own dialog; the dialog and its
+import check table (`calcCheckTable`) are gone. The column form for a mill's own layout is kept here as
+`calcColumnsForm(m, name, onGo)`, which Bulk upload shows on drop, and the template link as `calcTemplateLink`. The dialog's
+old rules in rightcost-shared.css are left as they were (another track's tidy). Checked: check_browser 2-calc, uploads.
+
 ## Each page its own style file (7 Dec 2026, branch claude/page-styles-179666801320071; GP's rule "each page has its own style file"; not merged)
 
 `web/pages/calculator.css` and `web/pages/nego.css` (this block's, mixing the rules of several pages) are cut into one file

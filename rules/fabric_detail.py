@@ -130,9 +130,10 @@ def costing_of(rows, m=None):
     figures, each line with its basis). Each construction costed once."""
     import data_dated
     import masters
-    from rules import brain, rightcost
+    from rules import brain, mill_cards, rightcost
     m = m if m is not None else common.get_masters()
-    want = {rightcost.key_of(r): (_code(r), r.get("choices")) for r in rows}
+    # each row on the card of the mill named on it (IA v3 F5), as its should-cost was worked out
+    want = {rightcost.key_of(r): (_code(r), r.get("choices"), mill_cards.mill_of_row(r)) for r in rows}
     got = brain.quote_costings(want, m) if want else {}
     table, memo, out = None, {}, {}
     for k, g in got.items():
@@ -145,14 +146,15 @@ def costing_of(rows, m=None):
         if not g.get("choices") or g.get("error"):
             out[k] = (None, g.get("error") or "not costed")
             continue
-        mk = (json.dumps(g["choices"], sort_keys=True, default=str), g.get("month"))
+        mk = (json.dumps(g["choices"], sort_keys=True, default=str), g.get("month"), g.get("card_key"))
+        mm = mill_cards.masters_for_key(g.get("card_key"), m)
         if mk not in memo:
             try:
                 if g.get("month"):
                     table = table if table is not None else data_dated.table()
-                    memo[mk] = (masters.cost(dict(g["choices"]), m, on=g["month"], dated=table), None)
+                    memo[mk] = (masters.cost(dict(g["choices"]), mm, on=g["month"], dated=table), None)
                 else:
-                    memo[mk] = (masters.cost(dict(g["choices"]), m), None)
+                    memo[mk] = (masters.cost(dict(g["choices"]), mm), None)
             except Exception as e:          # a choice no longer on today's lists
                 memo[mk] = (None, f"not costed now: {e}")
         out[k] = memo[mk]
@@ -193,13 +195,18 @@ def cost_lines(key):
     if res is None:
         return dict(base, why=why)
     total = res["total_per_m"]
-    agree = abs(round(total, 2) - float(r["should"])) < 0.005
+    by_mill = r.get("by_mill")          # IA v3 F (GP's answer 26): bought from mills on different cards, each mill's line
+    agree = abs(round(total, 2) - float(r["should"])) < 0.005 or bool(by_mill)
     spec, src = spec_of(r)
     fl = r.get("freight_line")
     ro = res.get("rates_of") or {}
-    return dict(base, lines=lines_of(res), total=total, agrees=agree,
-                note=None if agree else (f"The rates have changed since this fabric was costed: these lines are on the rates now (Rs {total:,.2f} a "
-                                         f"metre) and its should-cost (Rs {float(r['should']):,.2f}) is being worked out again."),
+    note = None if agree else (f"The rates have changed since this fabric was costed: these lines are on the rates now (Rs {total:,.2f} a "
+                               f"metre) and its should-cost (Rs {float(r['should']):,.2f}) is being worked out again.")
+    if by_mill:
+        note = (f"Bought from mills on different rate cards: these lines are on {res.get('rates_card')} (the mill named on the row); its "
+                f"should-cost (Rs {float(r['should']):,.2f}) weighs each mill's by its metres: "
+                + "; ".join(f"{x['card']} Rs {x['should']:,.2f} on {x['metres']:,.0f} m" for x in by_mill) + ".")
+    return dict(base, lines=lines_of(res), total=total, agrees=agree, note=note, rates_card=res.get("rates_card"), by_mill=by_mill,
                 per_kg=res["per_kg"], gsm=res["gsm"], finished_g_per_m=res["finished_g_per_m"],
                 warp_kg=res["warp_kg"], weft_kg=res["weft_kg"], yarn_kg=res["warp_kg"] + res["weft_kg"],
                 gsm_check=gsm_check(spec, res["gsm"], src) if spec else None,
@@ -326,7 +333,8 @@ def brief(key, price=None):
         return dict(base, why=why)
     rr = dict(res, quote=float(p), total_per_m=res["total_per_m"] + fr)
     try:
-        b = costing.brief(rr, common.get_masters(), r.get("metres") or None, (), dict(r.get("choices") or {}))
+        from rules import mill_cards
+        b = costing.brief(rr, mill_cards.masters_for_row(r), r.get("metres") or None, (), dict(r.get("choices") or {}))
     except Exception as e:          # a choice no longer on today's lists
         return dict(base, why=f"no brief: {e}")
     q = r.get("metres") or None

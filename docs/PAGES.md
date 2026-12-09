@@ -27,28 +27,28 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 ## New cost (Right cost's button)
 
 - `FE-CreateCost` · New cost › New cost · `#rightcost?new=cost` (`#cost` too) · Uses: BE-Engine, BE-RightCost, BE-FabGroups, BE-Settings
-- New cost › Bulk upload · `#rightcost?new=bulk` (`#bulk` too) · today Upload quotes; its own block (FE-BulkUpload) comes with part H
+- `FE-BulkUpload` · New cost › Bulk upload · `#rightcost?new=bulk` (`#bulk` too; Right cost's Upload quotes opens it) · Uses: BE-Uploads
 - `FE-Pack` · Negotiation pack (a popup over Right cost › Negotiation desk) · `#rightcost?new=pack` · Uses: BE-Pack
 
 ## Market prices
 
 - `FE-Market-Yarn` · Market prices › Yarn prices › Yarn prices · `#yarn` (the Blends chip: `#yarn/blends`; `#blendyarns` opens it) · Uses: BE-Rates, BE-Dashboard
-- `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast · `#forecast` · Uses: BE-Forecast
+- `FE-Market-YarnForecast` · Market prices › Yarn prices › Yarn forecast · `#forecast` (its chips: `#forecast/report`, `#forecast/settings`) · Uses: BE-Forecast
 - `FE-Market-CostAhead` · Market prices › Yarn prices › Yarn forecast › Fabric cost ahead · `#forecast/ahead` (`#budget` opens it) · Uses: BE-Forecast
-- `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` · Uses: BE-Rates
+- `FE-Market-BringIn` · Market prices › Yarn prices › Bring in prices · `#intake` (`#intake/sources`, `#intake/mills`: Data sources and Our mills' prices; `#forecast/sources` and `#forecast/mills` open them) · Uses: BE-Rates, BE-Forecast
 - `FE-Market-Cotton` · Market prices › Cotton prices › Cotton prices · `#cotton` · Uses: BE-Dashboard
 - Market prices › Cotton prices › Cotton forecast: not built (Coming soon)
-- Market prices › Cotton prices › Bring in prices · `#cotton-in` · its own block (FE-Market-CottonIn) comes with part D
+- `FE-Market-CottonIn` · Market prices › Cotton prices › Bring in prices · `#cotton-in` · Uses: BE-Rates
 - `FE-Market-FX` · Market prices › Exchange rates › Exchange rates · `#fx` · Uses: BE-Rates
 - Market prices › Exchange rates › Exchange rate forecast: not built (Coming soon)
-- Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · its own block (FE-Market-FXIn) comes with part D
+- `FE-Market-FXIn` · Market prices › Exchange rates › Bring in exchange rates · `#fx-in` · Uses: BE-Rates
 
 ## Rates and settings
 
-- `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card · `#ratecard` (`#rates` and `#rates/<table>` open it) · Uses: BE-Rates
+- `FE-Rates-RateCard` · Rates and settings › Mill rate card › Rate card · `#ratecard`, a chip `#ratecard/<chip>` (`#rates`, `#rates/<table>`, `#ratecard/<table>`, `#settings/Mill_Tier` and `#settings/Order_Slab` open the chip that holds the table) · Uses: BE-Rates
 - `FE-Rates-CostSheets` · Rates and settings › Mill rate card › Mill cost sheets · `#costsheets` · Uses: BE-Rates
 - `FE-Rates-Freight` · Rates and settings › Freight charges · `#freight` · Uses: BE-Rates
-- `FE-Rates-Settings` · Rates and settings › Calculation settings · `#settings` · Uses: BE-Rates, BE-Settings
+- `FE-Rates-Settings` · Rates and settings › Calculation settings · `#settings`, a chip `#settings/<chip>` (`#rates/Weaves`, `#rates/Content_Groups` open their chips) · Uses: BE-Rates, BE-Settings
 - `FE-Rates-CostChecks` · Rates and settings › Calculation settings › Create cost checks · `#settings/checks` (`#cost-checks` opens it) · Uses: BE-Settings
 
 ## Purchases
@@ -62,6 +62,10 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Suppliers` · Supplier list · `#suppliers` · Uses: BE-Suppliers, BE-RightCost
 - `FE-Supplier-Page` · A supplier's page · `#supplier/<a mill>` · Uses: BE-Suppliers, BE-RightCost
 - `FE-Purchases-Plan` · Plan purchases · `#plan` · Uses: BE-NegoDesk
+
+## The side panel's foot
+
+- `FE-Uploads` · Uploads (every upload's batch; a batch's side panel, line by line) · `#all-uploads` · Uses: BE-Uploads
 
 ## The account menu (the initials)
 
@@ -78,12 +82,14 @@ Each line: block · page name · address · Uses: the logic blocks the page call
 - `FE-Purchases-PricePopup` · The price popup (price over time) · opens from a fabric code · Uses: BE-Purchases, BE-FabGroups
 - `FE-Fabric-Page` · Right cost's quick view · opens from a Right cost row · Uses: as a fabric's page
 - `FE-RightCost-List` · Right cost's Filters drawer · opens from Right cost's Filters · Uses: BE-RightCost
+- `FE-Notifications` · Notifications (yarn prices at 7 AM: Turn on, Send a test, Turn off, which yarns, your devices) · opens from the bell at the side panel's foot; on a phone from the account sheet · Uses: BE-Notifications
 
 ## Shell and shared parts (not pages: a change here changes several pages)
 
-- `FE-Shell` · The side panel, its menus and pop-ups, the account menu, the phone's bottom bar, Uploads, Downloads and Notifications at the panel's foot (`#all-uploads`: Coming soon until part H) · every page · Uses: BE-RightCost, BE-Access
+- `FE-Shell` · The side panel, its menus and pop-ups, the account menu, the phone's bottom bar, Uploads, Downloads and Notifications at the panel's foot (the Uploads page itself: FE-Uploads) · every page · Uses: BE-RightCost, BE-Access
 - `FE-Kit` · What every page shares: tables, buttons, figures, dates · every page · Uses: BE-Engine, BE-Dashboard
 - `FE-RightCost-Shared` · Right cost's head and tabs, Download Excel's menu, Upload quotes · Right cost's pages · Uses: BE-Calculator
+- `FE-Rates-Shared` · The page's one line and its ⓘ, the Mill picker, the chips of rate tables with one Edit a chip · Rate card, Freight charges, Calculation settings, Mill cost sheets, Create cost checks · Uses: BE-Rates
 - `FE-Market-Shared` · The dated yarn rates card; Yarn forecast's and Fabric cost ahead's helpers · Yarn prices, Bring in prices, Yarn forecast, Fabric cost ahead · Uses: BE-Rates, BE-Forecast
 - `FE-Purchases-Shared` · Purchases' tabs, tiles, chart and helpers · Purchases' pages and the supplier pages · Uses: BE-Purchases
 - `FE-Admin-Shared` · What the four admin pages share · the admin pages · Uses: none
