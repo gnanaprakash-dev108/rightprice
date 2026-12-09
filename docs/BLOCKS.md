@@ -1003,7 +1003,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
 
 ### BE-Engine
 
@@ -1023,7 +1023,7 @@ brief that goes with one costing (the range, the verdict, the opening figure).
 
 **Checks:** check_engine.py (all); check_server suite ("Lists for every drop-down", "Qlty-1 through the server", "Eight cost groups", "Rate card upcharge", "Brief:", "Count typed in lea"), package_b_checks ("the trust flag").
 
-**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, assistant; check_browser: 2-create
+**Check tags:** check_server: smoke, saved, list, brief, package_b_before, blends, p2, millcards, assistant; check_browser: 2-create
 
 ### BE-Rates
 
@@ -1046,16 +1046,18 @@ drafts, the bulk costing template.
 - `rules/blend_rates.py` (blend yarn prices, 3 Dec 2026: Market prices > Yarn prices, its template and upload, the stamp and large-change guards)
 - `rules/blend_routes.py` (Market prices > Yarn prices' addresses, a part's Router, put on the app by one line of `server.py` (`foundation.parts.include`), each with its permission)
 - `rules/rate_versions.py` (part P2: the rates' versions, who saved the one in use and when, and an admin's going back to one, audited; a part's Router)
+- `rules/mill_cards.py` (IA v3 part F: a rate card per mill, the one rule every costing follows for the rates of a mill: its card's figures over Standard rates, else Standard; its versions, going back, removing; Mill cost sheets' drafts onto a card)
+- `rules/mill_card_routes.py` (IA v3 part F: the mill cards' addresses and Standard's default freight, a part's Router, each with its permission)
 
-**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/rates/versions`, `POST /api/rates/restore`.
+**Requests:** serves `GET /api/blend-yarns`, `POST /api/blend-yarns`, `GET /api/blend-yarns/template`, `POST /api/blend-yarns/upload`, `GET /api/freight-rates`, `POST /api/freight-rates`, `POST /api/freight-rates/location`, `GET /api/freight-rates/template`, `POST /api/freight-rates/upload`, `GET /api/template`, `POST /api/bulk`, `POST /api/bulk-download`, `PUT /api/table/{sheet}`, `POST /api/cotton`, `POST /api/intake/file`, `POST /api/intake/link`, `POST /api/intake/api`, `POST /api/intake/map`, `POST /api/intake/add`, `GET /api/dated-rates`, `POST /api/dated-rates`, `POST /api/dated-rates/remove`, `GET /api/dated-rates/market`, `POST /api/dated-rates/market`, `POST /api/intake/add-dated`, `GET /api/costsheet/template`, `GET /api/costsheet`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/fx-rates`, `POST /api/fx-rates`, `POST /api/fx-rates/import`, `GET /api/rates/versions`, `POST /api/rates/restore`, `GET /api/mill-cards`, `POST /api/mill-cards`, `GET /api/mill-cards/{key}`, `POST /api/mill-cards/{key}/chip/{chip}`, `POST /api/mill-cards/{key}/remove`, `GET /api/mill-cards/{key}/versions`, `POST /api/mill-cards/{key}/restore`, `POST /api/freight-rates/default`.
 
-**Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate).
+**Tables:** DB-Rates' (rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, mill_card_version, freight_default).
 
 **Depends on:** BE-Engine, DB-Store, DB-Rates, BE-Purchases (dated rates move the purchase orders of their month), TOOLS (`tools/build_masters.py`'s `build`, only when no rate master exists yet: `masters._build_starting_master`).
 
 **Checks:** check_server suite ("Yarn rate edit saved and used", "Dated copy kept", "Rate restored", "Cotton price added", "Template round trip", "Cost sheet", "Bring in prices:"), dated_checks, period_checks, every_line_checks ("{k} exchange rates"); check_browser 2 (the Prices paths).
 
-**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, assistant, layer; check_browser: 2-prices, p2
+**Check tags:** check_server: smoke, rates, costsheets, intake, dated, period, every_line_extra, blends, foundation, p2, millcards, assistant, layer; check_browser: 2-prices, p2
 
 ### BE-RightCost
 
@@ -1080,7 +1082,7 @@ tracker; each fabric's status and remarks.
 
 **Checks:** check_server suite ("Right cost:", "Mill sheet", "Mixed warp", "Yarn move", "Tracker:", "Quote alerts:", "Saved costing"), package_b_checks (the trust flag, print costing), "[kind] Stage 2, Right cost"; check_browser 1, 1b, 1c, 2.
 
-**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3
+**Check tags:** check_server: saved, list, brief, rightcost, tracker, supplier, alerts, mcp, alerts_end, tracker_end, package_b_before, stage2, package_b_after, brain, calculator, blends, meeting, p2, p1, f3, millcards, assistant; check_browser: 2-create, 2-calc, 2-prices, 2-packageb, p2, p1, f3
 
 ### BE-Calculator
 
@@ -1117,7 +1119,7 @@ before saving (what the file holds, each row new, update, repeat or error, with 
 
 **Checks:** check_server calculator_checks ("Part F2, the Calculator:", "Part F2, the mill price sheet:"; `checks/calculator_checks.py`; stage two "Part F2 stage two" in `checks/calculator_v2_checks.py`: iFactory's verify.js ported); check_browser 2-calc.
 
-**Check tags:** check_server: list, calculator, quote_history, p1, assistant; check_browser: 2-calc, p1, f3b
+**Check tags:** check_server: list, calculator, quote_history, p1, millcards, assistant; check_browser: 2-calc, p1, f3b
 
 ### BE-NegoDesk
 
@@ -1141,7 +1143,7 @@ purchases (one row per fabric code and mill, with its history).
 
 **Checks:** check_server calculator_checks ("the Negotiation desk", "Agreed", "drafts"), negotiate_checks (parts walkaway, meeting, quote_history, club); check_browser 2-calc, f25.
 
-**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, p1, assistant; check_browser: 2-calc, f25, p1, f3b
+**Check tags:** check_server: calculator, walkaway, meeting, quote_history, club, p1, millcards, assistant; check_browser: 2-calc, f25, p1, f3b
 
 ### BE-Pack
 
@@ -1158,7 +1160,7 @@ purchases (one row per fabric code and mill, with its history).
 
 **Checks:** check_server suite ("Pack:"); check_browser 2 ("Negotiation pack:").
 
-**Check tags:** check_server: list, package_d, assistant; check_browser: 2-calc
+**Check tags:** check_server: list, package_d, millcards, assistant; check_browser: 2-calc
 
 ### BE-Dashboard
 
@@ -1177,7 +1179,7 @@ statistics (the range against should-cost) the verdicts rest on, worked out from
 
 **Checks:** check_server suite ("Dashboard insights from own data", "Tracker: the dashboard total", "Unknown table refused", "Read-only table refused"); check_browser 1 ("Dashboard opens").
 
-**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, blends, home_money, p1, assistant; check_browser: home_money
+**Check tags:** check_server: smoke, saved, list, rates, stage2, period, brain, blends, home_money, p1, millcards, assistant; check_browser: home_money
 
 ### BE-Suppliers
 
@@ -1198,7 +1200,7 @@ e-mail and WhatsApp drafts to a mill.
 
 **Checks:** check_server suite ("Supplier page:", "Suppliers:", "Mill names:", "Draft:"), package_b_checks ("the supplier page: the money above the range counts only verdicts the tool is sure of"); check_browser 2 ("The supplier page").
 
-**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, assistant; check_browser: 2-supplier, 2-packageb, f3, suppliers
+**Check tags:** check_server: tracker, supplier, drafts, package_b_before, stage2, package_d, brain, blends, home_money, p2, p1, f3, millcards, assistant; check_browser: 2-supplier, 2-packageb, f3, suppliers
 
 ### BE-Purchases
 
@@ -1222,7 +1224,7 @@ costed once in the background and kept (`rules/brain.py`), Purchase lines, order
 
 **Checks:** check_server stage2_checks, every_line_checks, every_line_extra_checks, upgrade_checks, package_b_checks (print costing on the purchase orders); check_browser 2 ("Purchase files:", "Stage 2:").
 
-**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3, plines
+**Check tags:** check_server: package_b_before, dated, stage2, period, library, every_line, every_line_extra, upgrade, package_b_after, brain, calculator, blends, foundation, f3, millcards, assistant; check_browser: setup, 2-prices, 2-groups, 2-files, f3, plines
 
 ### BE-FabGroups
 
@@ -1241,7 +1243,7 @@ and "Paid for similar cloth".
 
 **Checks:** check_server stage2_checks ("{k} the group page", "{k} priced well above the group"), period_checks; check_browser 2 ("Stage 2: the list of Fab groups", "The usual range over time:").
 
-**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, calculator, blends, home_money, f3, assistant; check_browser: 2-packageb, 2-groups, f3, fabgroups
+**Check tags:** check_server: stage2, period, every_line, package_d, package_b_after, brain, calculator, blends, home_money, f3, millcards, assistant; check_browser: 2-packageb, 2-groups, f3, fabgroups
 
 ### BE-FabLibrary
 
@@ -1281,7 +1283,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server forecast_checks ("Yarn forecast:"), package_b_checks (before any training); check_browser 2 ("Yarn forecast:", "Budget:").
 
-**Check tags:** check_server: package_b_before, forecast, assistant, layer; check_browser: 2-forecast, f3b
+**Check tags:** check_server: package_b_before, forecast, millcards, assistant, layer; check_browser: 2-forecast, f3b
 
 ### BE-Access
 
@@ -1336,7 +1338,7 @@ laptop.
 
 **Checks:** check_server assistant part (assistant_checks, "MCP:").
 
-**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, walkaway, meeting, quote_history, club, p1, access, assistant, connector
+**Check tags:** check_server: mcp, package_d, blends, foundation, home_money, walkaway, meeting, quote_history, club, p1, millcards, access, assistant, connector
 
 ### BE-Platform
 
@@ -1490,7 +1492,7 @@ remarks; the brain's costings (part F1: every purchase costed, kept).
 
 **Checks:** check_server layer and move parts; suite ("Tracker:", "Quote alerts:", "each fabric's status and remarks").
 
-**Check tags:** check_server: tracker, alerts, alerts_end, tracker_end, package_b_before, brain, move, layer; a change here runs every check
+**Check tags:** check_server: tracker, alerts, alerts_end, tracker_end, package_b_before, brain, millcards, move, layer; a change here runs every check
 
 ### DB-Calculator
 
@@ -1531,14 +1533,16 @@ or an uploader's, named), each mill's rate card worked back from its sheets, the
 - `db/040_blend_yarn_uploads.sql` (the record of every blend yarn price change, typed or uploaded, 3 Dec 2026)
 - `data_dated.py`
 - `data_freight.py`
+- `db/090_mill_cards.sql` (IA v3 part F: each mill's rate card, every version of it kept; Standard rates' default freight, dated)
+- `data_mill_cards.py` (IA v3 part F: the mill card versions' reads and writes)
 
-**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, freight_rate, supplier_location, blend_yarn_entry.
+**Tables:** rate_version, cost_sheet_row, yarn_rate_dated, fx_rate, freight_rate, supplier_location, blend_yarn_entry, mill_card_version, freight_default.
 
 **Depends on:** DB-Store.
 
 **Checks:** check_server dated_checks, layer part.
 
-**Check tags:** check_server: dated, every_line_extra, blends, p2, move, layer; a change here runs every check
+**Check tags:** check_server: dated, every_line_extra, blends, p2, millcards, move, layer; a change here runs every check
 
 ### DB-Purchases
 
@@ -1739,6 +1743,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
+- `checks/millcards_checks.py` (check_server.py's part "millcards", IA v3 part F: a rate card per mill, GP's F8 on made-up data)
 - `checks/home_money_browser.py` (check_browser.py's section "home_money", part Home money)
 - `checks/negotiate_checks.py` (check_server.py's parts "walkaway", "meeting", "quote_history" and "club", part F2.5)
 - `checks/negotiate_browser.py` (check_browser.py's section "f25", part F2.5)

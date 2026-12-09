@@ -70,23 +70,27 @@ def mill_name(supplier):
 
 
 # ------------------------------------------------------------------ what the costings rest on
-_fp = {"m": None, "val": None}
+_fp = {}            # id(rates) -> (the rates, their fingerprint): Standard's and each mill card's (IA v3 F)
 
 
 def rates_fp(m=None):
     """A fingerprint of today's rates as a costing reads them: every sheet of the rate master but the ones no costing reads,
-    and today's yarn prices from the Settings' scope (stage 6). Kept for the rate master object it was worked out on."""
+    and today's yarn prices from the Settings' scope (stage 6). Kept for the rate master object it was worked out on (a mill's
+    card read into the rates, rules/mill_cards.py, is an object of its own: its fingerprint differs only where its figures do)."""
     m = m if m is not None else common.get_masters()
-    if _fp["m"] is not m:
+    hit = _fp.get(id(m))
+    if hit is None or hit[0] is not m:
         h = hashlib.sha256()
         for name in sorted(m):
             if name in NOT_RATES:
                 continue
             h.update(name.encode())
             h.update(m[name].to_csv(index=False).encode())
-        _fp.update(m=m, val=h.hexdigest())
+        if len(_fp) > 32:
+            _fp.clear()
+        hit = _fp[id(m)] = (m, h.hexdigest())
     from rules import yarn_data
-    return _sha([_fp["val"], yarn_data.today_digest()])
+    return _sha([hit[1], yarn_data.today_digest()])
 
 
 def dated_fp(table):
@@ -134,6 +138,59 @@ def lines():
 def window(ls, win):
     """A code's lines dated in the period (GP's 12-month rule, 28 Nov 2026: what was paid rests on the last 12 months)."""
     return [x for x in ls if x[2] is not None and win[0] <= x[2] <= win[1]]
+
+
+def by_mill_lines(ls, top=None, have=None, memo=None):
+    """A code's lines by mill (IA v3 F5, GP's answer 26: each mill's lines on that mill's card): [(mill key, metres, card key
+    or None, mill as named)], the mill named on the row (`top`, bought()'s) first, then by metres. `have`: the cards read once
+    for the run (none: one group on Standard, no mill looked up); `memo`: {supplier as written: (mill key, card key)}."""
+    from rules import mill_cards
+    if not have:
+        return [(None, sum(float(x[4]) for x in ls), None, top)]
+    memo = {} if memo is None else memo
+    out = {}
+    for x in ls:
+        if x[3] not in memo:
+            memo[x[3]] = (mills.mill_key(str(x[3] or "")), mill_cards.card_key(x[3], have))
+        mk, ck = memo[x[3]]
+        g = out.setdefault(mk, [0.0, ck, x[3]])
+        g[0] += float(x[4])
+    first = memo.get(top, (None,))[0] if top is not None else None
+    return [(mk, g[0], g[1], g[2]) for mk, g in sorted(out.items(), key=lambda kv: (kv[0] != first, -kv[1][0], kv[0] or ""))]
+
+
+def by_mill(parts):
+    """One code bought from mills on different cards (GP's answer 26): each card's costing weighed by its metres into one
+    costing, as a row shows it and as the brief reads it. parts: [(card label, metres, shown, res)], most metres first.
+    (shown, res, None), or (None, None, why) when a part could not be costed."""
+    total = sum(p[1] for p in parts)
+    if not total:
+        return None, None, "no metres"
+    for label, _, sh, res, err in parts:
+        if sh is None or res is None:
+            return None, None, f"{label}: {err or 'not costed'}"
+    w = [(p[1] / total) for p in parts]
+    wsum = lambda vals: sum(a * b for a, b in zip(w, vals))
+    big_sh, big_res = parts[0][2], parts[0][3]
+    names = list(dict.fromkeys(n for p in parts for n in p[2]["buckets"]))
+    shown_ = dict(big_sh, should=round(wsum([p[3]["total_per_m"] for p in parts]), 2), per_kg=round(wsum([p[3]["per_kg"] for p in parts]), 1),
+                  gsm=round(wsum([p[3]["gsm"] for p in parts]), 1), kg_per_m=wsum([p[2].get("kg_per_m") or 0.0 for p in parts]) or big_sh.get("kg_per_m"),
+                  buckets={n: round(wsum([p[2]["buckets"].get(n) or 0.0 for p in parts]), 2) for n in names},
+                  placeholders=list(dict.fromkeys(x for p in parts for x in p[2]["placeholders"])),
+                  mills=[{"card": p[0], "metres": round(p[1], 2), "share": round(p[1] / total, 4), "should": p[2]["should"],
+                          "buckets": p[2]["buckets"]} for p in parts])
+    bnames = list(dict.fromkeys(b["name"] for p in parts for b in p[3]["buckets"]))
+
+    def bucket(name):
+        got = [next((b for b in p[3]["buckets"] if b["name"] == name), None) for p in parts]
+        lines = list(dict.fromkeys(ln["name"] for b in got if b for ln in b["lines"]))
+        amt = lambda b, ln: next((x["amount"] for x in (b or {}).get("lines", []) if x["name"] == ln), 0.0)
+        return {"name": name, "amount": wsum([(b or {}).get("amount", 0.0) for b in got]),
+                "lines": [{"name": ln, "amount": wsum([amt(b, ln) for b in got])} for ln in lines]}
+    res_ = dict(big_res, total_per_m=wsum([p[3]["total_per_m"] for p in parts]), per_kg=wsum([p[3]["per_kg"] for p in parts]),
+                gsm=wsum([p[3]["gsm"] for p in parts]), warp_kg=wsum([p[3]["warp_kg"] for p in parts]), weft_kg=wsum([p[3]["weft_kg"] for p in parts]),
+                buckets=[bucket(n) for n in bnames], placeholders=list(shown_["placeholders"]))
+    return shown_, res_, None
 
 
 def bought(ls):
@@ -319,10 +376,18 @@ def _run(reason):
 
 def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, have, costing, dashboard, dated, fab_groups, purchases, pilot):
     # 1. what each code is costed on
-    from rules import freight
-    want, todo = {}, {}
+    from rules import freight, mill_cards
+    want, todo, combos = {}, {}, {}
     win = fab_groups.default_period()
     fh = freight.held()
+    rated = {}
+    have_cards, mill_memo = mill_cards.cards(), {}          # read once for the run (none: every code on Standard, as before)
+
+    def card_rates(ck):             # (the rates a card's costings use, their fingerprint): Standard's for None (IA v3 F5)
+        if ck not in rated:
+            mm = mill_cards.masters_for_key(ck, m)
+            rated[ck] = (mm, rfp if mm is m else rates_fp(mm))
+        return rated[ck]
     for code in codes:
         f = fabs.get(code) or {}
         sel = json.loads(f["choices"]) if f.get("choices") else None
@@ -334,26 +399,48 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
         om = dated.month_of([(x[2], x[4]) for x in inside])
         month = om["month"] if om else None
         on = costed_on(sel) if sel else None
-        basis = _sha([on, month, rfp, dfp.get(month)]) if on else None
-        if basis and basis not in have:
-            todo[basis] = (on, month)
+        # IA v3 F5 (GP's answer 26): each mill's lines on that mill's card (Standard rates for a mill without one); a code bought
+        # from mills on different cards is costed per card and weighed by metres into one costing. With no mill card, one group
+        # on Standard: the basis is exactly as before
+        groups = by_mill_lines(inside or by[code], sup, have_cards, mill_memo)
+        card = None
+        if not on:
+            basis = None
+        elif len({g[2] for g in groups}) <= 1:      # every mill on one card (Standard for all, without a card): as before
+            ck = groups[0][2] if groups else None
+            basis = _sha([on, month, card_rates(ck)[1], dfp.get(month)])
+            if basis not in have:
+                todo[basis] = (on, month, ck)
+            if ck is not None:
+                card = {"key": ck, "label": mill_cards.label_of(ck)}
+        else:       # mills on different cards: each mill's costing, the row's own mill first (its card is the brief's)
+            parts = [(ck, met, _sha([on, month, card_rates(ck)[1], dfp.get(month)]), mill_name(name)) for _, met, ck, name in groups]
+            basis = _sha(["by mill", [(b, round(met, 4), name) for _, met, b, name in parts]])
+            if basis not in have:
+                combos[basis] = (on, month, parts)
+                for ck, _, b, _ in parts:
+                    if b not in have:
+                        todo[b] = (on, month, ck)
+            tot = sum(p[1] for p in parts) or 1.0
+            card = {"key": parts[0][0], "label": "By mill: " + ", ".join(f"{name} ({mill_cards.label_of(ck)}) {met / tot:.0%}" for ck, met, _, name in parts),
+                    "mills": [{"key": ck, "mill": name, "label": mill_cards.label_of(ck), "metres": round(met, 2)} for ck, met, _, name in parts]}
         row = {"code": code, "description": f.get("description") or "", "supplier": sup, "price": price, "metres": metres, "po_lines": n,
-               "basis": basis, "problems": [] if on else (problems or ["no costing choices"]), "sel": sel, "om": om}
+               "basis": basis, "problems": [] if on else (problems or ["no costing choices"]), "sel": sel, "om": om, "card": card}
         row["older"] = len(by[code]) - len(inside)
         # its freight a kilo (GP, 1 Dec 2026): each line's lane (supplier code and location, or mill group, to its plant) on its date
         # (a line before its lane's first rate takes that first rate: freight_from says from when, GP 2 Dec 2026)
         row["freight_kg"], row["freight_from"] = freight.per_kg_detail([(x[4], x[3], x[6], x[2]) for x in inside], fh) if inside else (None, None)
         row["code_basis"] = _sha([basis, f.get("spec_sha"), price, metres, n, sup, row["description"], row["problems"], om, row["older"], win,
-                                  row["freight_kg"], row["freight_from"]])
+                                  row["freight_kg"], row["freight_from"]] + ([card] if card else []))
         want[code] = row
     note(force=True, codes=len(codes), costs_total=len({r["basis"] for r in want.values() if r["basis"]}), costs_new=len(todo), costs_done=0,
          step=f"Costing {common.inr(len(todo))} constructions (of {common.inr(len(codes))} fabric codes bought)")
     # 2. each costing not held yet, costed once; written a few hundred to a transaction (a restart carries on from there)
     done, part, give_way = 0, [], common.GiveWay()
-    for b, (on, month) in todo.items():
+    for b, (on, month, ck) in todo.items():
         give_way()
         try:
-            res = masters.cost(on, m, on=month, dated=table)
+            res = masters.cost(on, card_rates(ck)[0], on=month, dated=table)
             part.append({"basis": b, "month": month, "choices": on, "shown": shown(res), "res": compact(res), "error": None})
         except Exception as e:          # a choice no longer on today's lists
             part.append({"basis": b, "month": month, "choices": on, "shown": None, "res": None, "error": str(e)})
@@ -367,6 +454,17 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
         with st.tx(write=dpc.WORK) as c:
             dpc.add_costs(c, part, _now())
         done += len(part)
+    if combos:          # a code bought from mills on different cards: its mills' costings weighed by metres (GP's answer 26)
+        with st.tx() as c:
+            got = dpc.costs_full(c, {p[2] for _, _, parts in combos.values() for p in parts})
+        part = []
+        for cb, (on, month, parts) in combos.items():
+            sh, res, err = by_mill([(f"{name} ({mill_cards.label_of(ck)})", met, (got.get(b) or {}).get("shown"), (got.get(b) or {}).get("res"),
+                                     (got.get(b) or {}).get("error")) for ck, met, b, name in parts])
+            part.append({"basis": cb, "month": month, "choices": on, "shown": sh, "res": res, "error": err})
+        for chunk in [part[i:i + CHUNK] for i in range(0, len(part), CHUNK)]:
+            with st.tx(write=dpc.WORK) as c:
+                dpc.add_costs(c, chunk, _now())
     note(force=True, costs_done=done, step="Writing each fabric code's costing")
     # 3. each code whose costing, specification or purchases moved: written again (its verdict too)
     moved = [code for code in codes if (held.get(code) or (None, None, None))[1] != want[code]["code_basis"]]
@@ -378,7 +476,7 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
             r = want[code]
             spec = json.loads(specs[code]) if specs.get(code) else None
             s = fab_groups.short_spec(spec) if spec else {}
-            extra = {"om": r["om"], "older": r["older"], "period": fab_groups.period()["label"], "freight_kg": r["freight_kg"], "freight_from": r["freight_from"], "plm_pattern": (s.get("pattern_name") or "").strip() or None,
+            extra = {"om": r["om"], "older": r["older"], **({"card": r["card"]} if r["card"] else {}), "period": fab_groups.period()["label"], "freight_kg": r["freight_kg"], "freight_from": r["freight_from"], "plm_pattern": (s.get("pattern_name") or "").strip() or None,
                      "route_note": pilot.route_note(s, r["sel"]) if spec and r["sel"] else None,
                      "spec_columns": purchases._spec_columns(spec) if r["basis"] is None else None}
             rows.append(dict(r, extra=extra))
@@ -410,8 +508,8 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
     note(force=True, step=f"Working out {common.inr(len(todo_v))} verdicts")
     memo = {}
 
-    def alt_cost(sel, mm, on=None, dated=None):         # the brief's other quantity band, costed once a run
-        k = (json.dumps(sel, sort_keys=True, default=str), on)
+    def alt_cost(sel, mm, on=None, dated=None):         # the brief's other quantity band, costed once a run (on the code's card)
+        k = (json.dumps(sel, sort_keys=True, default=str), on, getattr(mm, "card_key", None))
         if k not in memo:
             memo[k] = masters.cost(sel, mm, on=on, dated=table)
         return memo[k]
@@ -430,7 +528,8 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
             month, on, res = got[r["basis"]]
             res = dict(res, quote=r["price"] if r["price"] and r["price"] > 0 else None, total_per_m=res["total_per_m"] + freight_m(r, costs))
             try:
-                b = costing.brief(res, m, r["metres"] or None, (), dict(on), fit=fit, cost=alt_cost)
+                mm = card_rates(((r.get("extra") or {}).get("card") or {}).get("key"))[0]
+                b = costing.brief(res, mm, r["metres"] or None, (), dict(on), fit=fit, cost=alt_cost)
                 out.append((verdict_of(b), vb, code))
             except Exception as e:
                 out.append(({"stance": "error", "weak": [str(e)]}, vb, code))
@@ -579,45 +678,74 @@ def freight_for(codes):
 # ------------------------------------------------------------------ a quote costed as the brain costs (part F2, the Calculator)
 def quote_costings(items, m=None):
     """The Calculator's rows costed by the brain (part F2, GP 3 Dec 2026: no second costing path). items: {key: (fabric code,
-    costing choices or None)}. Returns {key: costing}, each:
+    costing choices or None[, the mill named on it])}. A row is costed on its mill's card, else Standard rates (IA v3 F5,
+    rules/mill_cards.py); "card" says which. Returns {key: costing}, each:
       - for a fabric code the brain holds a costing of (bought in the last 12 months): that costing as it is kept, on the yarn
         rates of its order month (the same figures as the purchase's own row; "brain");
+      - for such a code quoted by a mill on another card than its purchases' costing: the brain's choices and order month
+        costed on the quote's card ("card");
       - else the row's own choices costed by the function the brain costs with (masters.cost on what a costing rests on,
         costed_on), on today's rates ("today").
     Each: {"source", "shown" (shown()), "res" (compact(): what costing.brief reads), "full" (masters.cost's whole answer,
     "today" only), "choices" (what it was costed on), "month" (the order month, "brain" only), "route_note" (the brain's data
     conflict: no figure may be shown for it), "freight_kg" (the freight a kilo of that code's own lanes, or None), "error"}."""
+    from rules import mill_cards
     m = m if m is not None else common.get_masters()
     try:
         _, held_codes, costs_ = held()
     except Exception:
         held_codes, costs_ = {}, {}
-    out, want = {}, {}
-    for key, (code, sel) in items.items():
+    out, want, recost = {}, {}, {}
+    for key, item in items.items():
+        code, sel = item[0], item[1]
+        ck = mill_cards.card_key(item[2]) if len(item) > 2 else None
+        mm = mill_cards.masters_for_key(ck, m)
+        card = mill_cards.label_of_masters(mm)
         x = held_codes.get(str(code or "").strip()) if code else None
         cs = costs_.get(x["basis"]) if x and x.get("basis") else None
         if cs is not None and cs.get("shown") is not None:
-            want[key] = (x, cs)
+            bcard = (x.get("extra") or {}).get("card") or {}
+            if bcard.get("mills") or bcard.get("key") != ck:
+                recost[key] = (x, cs, mm, card)         # the purchases were costed on another card: this mill's, on their month
+            else:
+                want[key] = (x, cs, card)
             continue
         if not sel:
             out[key] = {"source": "today", "shown": None, "res": None, "full": None, "choices": None, "month": None, "route_note": None,
-                        "freight_kg": None, "error": "no costing choices"}
+                        "freight_kg": None, "error": "no costing choices", "card": card}
             continue
         on = costed_on(sel)
         try:
-            res = masters.cost(on, m)
+            res = masters.cost(on, mm)
             out[key] = {"source": "today", "shown": shown(res), "res": compact(res), "full": res, "choices": on, "month": None,
-                        "route_note": None, "freight_kg": None, "error": None}
+                        "route_note": None, "freight_kg": None, "error": None, "card": card}
         except Exception as e:
             out[key] = {"source": "today", "shown": None, "res": None, "full": None, "choices": on, "month": None, "route_note": None,
-                        "freight_kg": None, "error": str(e)}
+                        "freight_kg": None, "error": str(e), "card": card}
+    if recost:
+        table, memo = data_dated.table(), {}
+        for key, (x, cs, mm, card) in recost.items():
+            on, month, ext = cs.get("choices") or {}, cs.get("month"), x.get("extra") or {}
+            k = (x["basis"], getattr(mm, "card_key", None))
+            if k not in memo:
+                try:
+                    memo[k] = (masters.cost(dict(on), mm, on=month, dated=table), None)
+                except Exception as e:
+                    memo[k] = (None, str(e))
+            res, err = memo[k]
+            out[key] = {"source": "card", "shown": shown(res) if res else None, "res": compact(res) if res else None, "full": res,
+                        "choices": on, "month": month, "route_note": ext.get("route_note"), "freight_kg": ext.get("freight_kg"),
+                        "error": err, "card": card}
     if want:
         with store.get().tx() as c:
-            got = dpc.costs_res(c, {x["basis"] for x, _ in want.values()})
-        for key, (x, cs) in want.items():
+            got = dpc.costs_res(c, {x["basis"] for x, _, _ in want.values()})
+        for key, (x, cs, card) in want.items():
             month, on, res = got.get(x["basis"], (cs.get("month"), cs.get("choices"), None))
             ext = x.get("extra") or {}
             out[key] = {"source": "brain", "shown": cs["shown"], "res": res, "full": None, "choices": on, "month": month,
                         "route_note": ext.get("route_note"), "freight_kg": ext.get("freight_kg"),
-                        "error": None if res else "its costing is being worked out"}
+                        "error": None if res else "its costing is being worked out", "card": card}
+    for key, item in items.items():         # the card's key beside its words: a page costing the row again uses the same rates
+        if key in out:
+            out[key]["card_key"] = mill_cards.card_key(item[2]) if len(item) > 2 else None
     return out

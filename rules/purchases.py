@@ -1420,6 +1420,7 @@ def history(code, frm=None, to=None):
         moves = dp.regroups_of(c, fab["id"])
     grp = fab_groups.history(got, p) if got is not None else None
     should, why, on = fab_groups.shoulds({code: fab}, own)[code]          # on its order month's yarn rates, as in Right cost
+    by_mill = fab_groups.shoulds_by_mill({code: fab}, own).get(code) or []    # IA v3 F (answer 26): each mill's line on its card
     if should is not None and fab_groups.route_note(fab):                 # not reliable: no figure leaves the server (recheck 4)
         should, why = None, "Not reliable (data conflict): " + fab_groups.route_note(fab)
     s = fab_groups.short_spec(fab["spec"]) if fab["spec"] else {}
@@ -1428,7 +1429,7 @@ def history(code, frm=None, to=None):
     others = [fab_groups.other_line(r, types_, rates_) for r in others_rows]
     out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "to_check": to_check, "others": others[-300:][::-1], "others_count": len(others),
            **fab_groups.apart(others, p),
-           "should": should, "should_why": why, "should_on": on,
+           "should": should, "should_why": why, "should_on": on, "should_by_mill": by_mill if should is not None else [],
            "route_note": fab_groups.route_note(fab) if fab.get("choices") else None,      # GP, 30 Nov 2026: a print pattern costed with printing
            # metres and orders as Right cost has them: the last 12 months, ending today (GP's 12-month rule); the period
            # chosen on the slider has its own figures (in_period)

@@ -138,6 +138,9 @@ CHECK_TAGS = {
     "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
     # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
     "uploads": ["BE-Uploads", "DB-Uploads"],
+    # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
+    "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
+                  "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -173,6 +176,7 @@ CHECK_NEEDS = {
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
     "p1": ["stage2", "costsheets"],  # part P1: F2.5's made-up sheets (on the rate master as costsheets leaves it) beside the made-up purchases
     "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
+    "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -1052,6 +1056,11 @@ def main():
         if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
             __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
             lap = _lap("uploads_checks", lap)
+        if TAGS.unit("millcards"):      # IA v3 part F (9 Dec 2026): a rate card per mill, GP's F8 on made-up data
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import millcards_checks
+            millcards_checks.run(c, check, server, _ready_costs)
+            lap = _lap("millcards_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -4456,7 +4465,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad

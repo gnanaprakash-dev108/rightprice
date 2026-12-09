@@ -4,6 +4,32 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3 part F: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-millcards; GP's spec part F and answers 24 to 40; not merged)
+
+`rules/mill_cards.py`, the one rule: a costing for a mill uses its card (Standard's tables with the card's changed figures
+over them, `masters_for(mill)`), else Standard rates. A card holds only changed figures (answer 24), each with its own Basis
+(answer 25), on the 14 Rate card tables and Finishing shrinkage (answers 33, 35); every other setting stays one for all.
+A card is keyed by the mill key (`rules/mills.py`, answer 40). One chip's save is one version (answer 38); remove and Go back
+(do:restore_rates) are versions too (answer 39). `masters.cost` says which rates (`rates_card`). Every costing path follows
+the mill on the row: Create cost, quotes (Supplier, else the upload's Mill), purchases (brain: one card's code as before,
+a code from mills on different cards costed per mill and metre-weighted, answer 26), What-if, break-ups, meeting sheet,
+club orders, supplier page, fabric page, Fab group pages, Fabric cost ahead, Compare, the bulk template, Claude's tools,
+the pack and the quote alerts. Mill cost sheets of a mill with a card are set beside and applied to that card (answer 28).
+`rules/freight.py`: Standard rates' dated default Rs per kg (F4), empty at first, used where a lane has no rate.
+`rules/mill_card_routes.py`: the addresses, each with its permission. With no card every figure is as before.
+Checked: check_server part millcards (GP's F8 on made-up data), check_engine.
+
+Cold review fixes (same branch): the cards are read once per run or list and at most once a second by a row's costing (a
+brain run with no card no longer asks the store once a purchase line); a card's own key is never keyed again
+(`mill_cards.to_key`: `mills.mill_key` is not idempotent, "express" to "expres" to "expre"); a save or removal built on a
+card read before another save is refused (409) even without in_use_id; the brain costs a code bought from mills on
+different cards per mill, the row's own mill first (its verdict, alt_cost and rates_mill on one card); Fabric cost ahead's
+"with sheets" puts the sheets' drafts on the row's mill's card; the Calculator's rate card check reads the mill's card's
+terms; Mill cost sheet drafts are all checked before any is written (Standard's and each card's, one transaction for the
+cards). Known, not changed: a card is keyed by the mill key of the day it was added; should `mills.mill_key` later learn an
+alias for that name (names cut at 24 characters), the mill's rows would key differently from its card until the card is
+added again under the new key.
+
 ## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 `rules/dated.py`: the market file's path is found at each preview, load and page (`market_path()`), so a real file

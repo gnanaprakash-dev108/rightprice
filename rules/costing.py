@@ -297,9 +297,11 @@ def brief(res, m, quantity=None, notes=(), sel=None, fit=False, cost=None):
     }
 
 
-def result_json(res, quantity=None, notes=(), sel=None):
+def result_json(res, quantity=None, notes=(), sel=None, m=None):
     return {
-        "brief": brief(res, common.get_masters(), quantity, notes, sel),
+        # m: the rates it was costed on (a mill's card or Standard: rules/mill_cards.py); the brief's other quantity on the same
+        "brief": brief(res, m if m is not None else common.get_masters(), quantity, notes, sel),
+        "rates_card": res.get("rates_card"),        # which rates it used: "Mill A's card" or "Standard rates" (IA v3 F5)
         "warnings": sanity(res["inputs"], res),
         "yarn": yarn_sensitivity(res),
         "total_per_m": res["total_per_m"], "per_kg": res["per_kg"], "gsm": res["gsm"],
@@ -373,9 +375,10 @@ def cost(sel: dict):
         except ValueError as e:
             raise common.Refused(400, str(e))
     qty = _quantity_or_400(sel.get("Order quantity (m)"))
-    m = common.get_masters()
+    from rules import mill_cards
+    m = mill_cards.masters_for(sel.get("Supplier"))         # IA v3 F5: the Supplier's card, else Standard rates
     res = cost_or_400(sel, m, on=on)
-    out = result_json(res, qty, notes=notes, sel=sel)
+    out = result_json(res, qty, notes=notes, sel=sel, m=m)
     out["rates_of"] = res.get("rates_of") or {"month": None, "label": "today", "dated": False, "notes": [],
                                                "text": "Today's rates: the rate master in use"}
     if res.get("fibres"):           # a blend (blends.py): each fibre on a confirmed rate or one not confirmed yet
@@ -389,11 +392,12 @@ def cost(sel: dict):
 
 
 def cost_sheet(sel: dict):
-    res = cost_or_400(sel, common.get_masters())
+    from rules import mill_cards
+    res = cost_or_400(sel, mill_cards.masters_for(sel.get("Supplier")))
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as xw:
         summ = [("Fabric code", sel.get("Fabric code")), ("Description", sel.get("Description")),
-                ("Supplier", sel.get("Supplier")), ("Should-cost Rs/m", round(res["total_per_m"], 2)),
+                ("Supplier", sel.get("Supplier")), ("Rates", res.get("rates_card")), ("Should-cost Rs/m", round(res["total_per_m"], 2)),
                 ("Should-cost Rs/kg", round(res["per_kg"], 1)), ("Approx. GSM", round(res["gsm"], 1)),
                 ("Quoted Rs/m", res["quote"]), ("Gap Rs/m", None if res["gap"] is None else round(res["gap"], 2))]
         summ += [(b["name"] + " Rs/m", round(b["amount"], 2)) for b in res["buckets"]]
