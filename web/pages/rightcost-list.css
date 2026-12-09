@@ -16,8 +16,9 @@ table.grid.rc tr.picked td.rc-should { background: var(--rp-selected); }
 td.rc-should b { font-weight: 700; color: var(--rp-text); }
 
 /* the Costing view: two lines a row, set tight so every column shows in full at 1366 px */
-table.grid.rc-v-costing th { padding: 3px 6px; font-size: 10.5px; letter-spacing: 0; }
+table.grid.rc-v-costing th, table.grid.rc-v-list th { padding: 3px 6px; font-size: 10.5px; letter-spacing: 0; }
 table.grid.rc-v-costing td { height: 46px; padding: 0 6px; font-size: 12.5px; line-height: 1.25; }
+table.grid.rc-v-list td { padding: 0 6px; font-size: 12.5px; }          /* the List view: one line a row, the cost groups as set as in the Costing view */
 table.grid.rc-v-costing td.rc-fab, table.grid.rc-v-costing td.rc-verdict, table.grid.rc-v-costing td.rc-should, table.grid.rc-v-costing td.rc-two { white-space: normal; }
 .rc-l1, .rc-l2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rc-l1 .code { font-weight: 700; color: var(--rp-link); }

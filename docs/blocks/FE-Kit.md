@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+Hooks for Right cost's two views (part G): each view's own column choices (`rcColKey`), a view's own cells (`c.cell`) and headers (`rcHead`), a column kept while its figures come (`c.keep`), the table's class per view (`rcTableClass`); a phone freezes the Costing view's Fabric column as it freezes the code. `common.css`: the 8 cost groups' colours `--rp-cg0` … `--rp-cg7`, light and dark. Checked: check_browser 1b, g-rc.
+
 ## IA v3, track 1: the new look's colours and Poppins (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md part C; not merged)
 
 Every colour is a variable here (`--rp-*` in web/pages/common.css), light and dark: page Cloud Dancer #f2f0eb, accent Aqua

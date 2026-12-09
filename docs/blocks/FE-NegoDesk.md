@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+The desk's ⋮ holds the Negotiation pack (page:pack) and Download Excel, today's menu (GP's answers 2 and 3). Checked: check_browser g-rc.
+
 ## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
 
 GP: each page its own front-end block, its code moved as is. This block is now the Negotiation desk tab alone: the desk's part F2.5 (its links, ladders and re-quote count) moved as it was from `web/pages/rightcost-nego.js` to the end of `web/pages/rightcost-desk.js`; the pages #meeting and #club are FE-Meeting and FE-Club, Plan purchases FE-Purchases-Plan, a fabric's ladder and quote history FE-Fabric-Page, the shared helpers FE-RightCost-Shared. Nothing a person sees or does changed.

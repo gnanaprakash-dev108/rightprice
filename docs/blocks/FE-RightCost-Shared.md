@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+The page's head is the plain heading "Right cost" (GP's answer 7): the path, the class menu, the tiles, the price basis line and the buttons over the list are gone on every tab (part G3; the basis is behind the Should-cost header's ⓘ, the buttons in the ⋮). The Mills tab is gone (its block FE-RightCost-Mills and its files removed, part G1; Mills stays in Download Excel; Conversion price by construction leaves the screen, GP's answer 18). What-if has its own ⋮ with Download Excel (GP's answer 2). Checked: check_browser 2-calc, g-rc.
+
 ## Each page its own style file (7 Dec 2026, branch claude/page-styles-179666801320071; GP's rule "each page has its own style file"; not merged)
 
 `web/pages/calculator.css` and `web/pages/nego.css` (this block's, mixing the rules of several pages) are cut into one file

@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+PAGE_USES of page:rightcost: `GET /api/costs/template` added, `GET /api/calculator/conversion` left out (the Mills tab is gone; the Claude tool and the Mills Excel keep it). Checked: check_server access.
+
 ## Claude sign-in: no caller is no permission; switched off withdraws (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `assistant_caller()` no longer falls back to the fixed key when nobody is named: it gives NO_CALLER (no permission), and
