@@ -847,6 +847,8 @@ def rate_card_check(rows, m, mill=""):
     (mill_sheet.check_sums), and where its per-end or per-pick rate differs from the rest of the sheet or from the mill's
     earlier sheets. Returns {mill, card (this sheet's), words, earlier, earlier_words, rows_off}; each row gets r["card_msgs"]."""
     mill = _mill_of_sheet(rows, mill)
+    from rules import mill_cards
+    m = mill_cards.masters_for(mill, m)         # the mill's own card's terms when it has one (Q33), as its list rows are checked
     cards = {r["n"]: mill_sheet.implied_card(r["mill"]) for r in rows if r.get("mill")}
     card = mill_sheet.sheet_card(list(cards.values()))
     before = earlier_card(mill)
@@ -1245,6 +1247,7 @@ def price_items(items, m, sim=None):
     names = group_names(sorted({p["items_group"] for p in place_.values() if p.get("items_group")}))
     from rules import fab_groups
     by_code = fab_groups.by_code()
+    have_cards = mill_cards.cards()             # read once for the list (IA v3 F)
     for i in items:
         p = place_.get(i["id"]) or {}
         up = p.get("upload") or {}
@@ -1258,7 +1261,7 @@ def price_items(items, m, sim=None):
             if "freight_included" in own:
                 t.pop("freight_why", None)
         code = str(want.get(i["id"], (None,))[0] or (i["inputs"] or {}).get("Fabric code") or "").strip()
-        mm = mill_cards.masters_for(mill_of(i), m)          # the rates its should-cost is on: the brief and what-if follow them
+        mm = mill_cards.masters_for(mill_of(i), m, have_cards)      # the rates its should-cost is on: the brief and what-if follow them
         bc = by_code.get(code) if code else None
         grp = (bc or {}).get("code") or p.get("items_group")
         gname = (bc or {}).get("name") if bc and bc.get("code") else (names.get(grp) or {}).get("name")
@@ -1361,7 +1364,7 @@ def price_items(items, m, sim=None):
             try:
                 # one yarn-move rule everywhere (rules/yarn_claim.py, What-if's step 1): overhead and margin the same in rupees
                 from rules import yarn_claim
-                sim_mm = mill_cards.masters_for(mill_of(i), sim)        # the what-if's yarn on the row's own card
+                sim_mm = mill_cards.masters_for(mill_of(i), sim, have_cards)        # the what-if's yarn on the row's own card
                 simulated = round(should + yarn_claim.justified(masters.cost(cg["choices"], mm), masters.cost(cg["choices"], sim_mm), keep=True), 2)
                 i.update(simulated=simulated, sim_gap=None if quote is None else round(quote - simulated - fr, 2),
                          sim_gap_pct=None if quote is None else (quote - simulated - fr) / (simulated + fr))

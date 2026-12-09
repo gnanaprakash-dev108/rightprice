@@ -435,18 +435,18 @@ def _fabrics(payload):
 
 def _sheet_masters(m):
     """The rate master with the latest mill cost sheets' inputs (their drafts, yarn rates left out: the yarn comes from
-    the forecast), in memory only. (masters or None, what changed)."""
+    the forecast), in memory only. (masters or None, what changed, the drafts)."""
     import costsheet
     import store
     rows = store.get().read_sheets() or []
     if not rows:
-        return None, []
+        return None, [], []
     drafts = [d for d in costsheet.analyse(rows, m)["drafts"] if d["table"] != "Yarn_Rates"]
     if not drafts:
-        return None, []
+        return None, [], []
     m2 = {k: v.copy() for k, v in m.items()}
     log = costsheet.apply(m2, drafts, {d["id"] for d in drafts})
-    return m2, [str(x) for x in log]
+    return m2, [str(x) for x in log], drafts
 
 
 def budget(payload: dict):
@@ -509,7 +509,19 @@ def budget(payload: dict):
                 words.append(f"{side} yarn: a typed price of Rs {ch[f'{side} yarn price override']} (kept as typed)")
         return masters.cost(ch, mm, on=at + "-01", dated=table)["total_per_m"], words, kinds
 
-    m_sheet, sheet_log = _sheet_masters(m)
+    m_sheet, sheet_log, sheet_drafts = _sheet_masters(m)
+    on_card = {}
+
+    def sheet_rates(mm):            # the sheets' drafts over the rates a row is costed on: its mill's card (IA v3 F), else Standard
+        ck = getattr(mm, "card_key", None)
+        if m_sheet is None or ck is None:
+            return m_sheet
+        if ck not in on_card:
+            import costsheet
+            m3 = {k: v.copy() for k, v in mm.items()}
+            costsheet.apply(m3, sheet_drafts, {d["id"] for d in sheet_drafts})
+            on_card[ck] = m3
+        return on_card[ck]
     out, skipped = [], []
     for f in fabs:
         if not f.get("choices"):
@@ -520,7 +532,7 @@ def budget(payload: dict):
             p_cost, p_words, p_kinds = cost_on(f, prev, mm)
             c_cost, c_words, _ = cost_on(f, now, mm)
             n_cost, n_words, n_kinds = cost_on(f, month, mm)
-            s_cost = cost_on(f, month, m_sheet)[0] if m_sheet is not None else None
+            s_cost = cost_on(f, month, sheet_rates(mm))[0] if m_sheet is not None else None
         except Exception as e:
             skipped.append({"code": f["code"], "why": f"not costed on today's lists: {e}"})
             continue

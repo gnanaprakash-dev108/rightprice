@@ -128,10 +128,11 @@ def list_view(options: dict = None):
     out = []
     log = common.read_log().iloc[::-1]
     from rules import mill_cards
+    have_cards = mill_cards.cards()             # read once for the list (IA v3 F)
     for _, r in log.iterrows():
         inputs, problems = common._loads(r.get("Inputs"), None), common._loads(r.get("Problems"), [])
         mill = common._loads(r.get("Mill"), None)
-        mm = mill_cards.masters_for(common.clean(r.get("Supplier")), m)     # the mill sheet's terms on its mill's card (IA v3 F)
+        mm = mill_cards.masters_for(common.clean(r.get("Supplier")), m, have_cards)     # the mill sheet's terms on its mill's card (IA v3 F)
         item = {"id": None if pd.isna(r.get("Id")) else str(r.get("Id")).split(".")[0], "added": common.clean(r.get("Saved on")),
                 "inputs": inputs, "then": common._loads(r.get("Result"), None), "notes": common._loads(r.get("Notes"), []),
                 "from_mill": mill is not None, "mill": mill or (mill_sheet.from_choices(inputs) if inputs else {}),

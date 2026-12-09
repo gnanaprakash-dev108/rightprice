@@ -209,6 +209,67 @@ def run(c, check, server, ready_costs):
     ready_costs(c, until=lambda d_: not any(r.get("rates_card") == "Mill A's card" for r in d_["rows"]))
     c.post("/api/list/remove", json={"ids": [r["id"] for r in ready_costs(c)["rows"] if r.get("code") in ("MC-A", "MC-B", "MC-N") and r.get("id")]})
 
+    # ---------------------------------------------------------------- a mill whose name ends in "ss" (cold review: a key is not keyed again)
+    ex_name = "Mill Express"
+    c.post("/api/list/add", json=dict(ex, Supplier=ex_name, **{"Fabric code": "MC-X", "Quoted price (Rs/m)": 200}))
+    ax = c.post("/api/mill-cards", json={"mill": ex_name})
+    xk = ax.json().get("key") if ax.status_code == 200 else None
+    xv = c.get(f"/api/mill-cards/{xk}")
+    xs = c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [row]}}, "source": "made up", "in_use_id": (ax.json() or {}).get("version")})
+    on_x = cost(Supplier=ex_name)
+    sp_x = c.get("/api/supplier", params={"mill": ex_name})
+    sp_k = c.get("/api/supplier", params={"mill": xk})
+    mt_x = c.get("/api/meeting", params={"mill": ex_name})
+    xvs = c.get(f"/api/mill-cards/{xk}/versions")
+    check(f"{k} a mill named \"{ex_name}\" (its key ends in an s, which mills.mill_key would cut again): its card opens, saves, lists its "
+          "versions and costs its quotes; its supplier page (by name or by the card's key) and meeting sheet are on its card",
+          ax.status_code == 200 and xv.status_code == 200 and xs.status_code == 200 and xvs.status_code == 200 and xvs.json()["count"] == 2
+          and on_x["rates_card"] == f"{ex_name}'s card" and abs(on_x["total_per_m"] - expect["total_per_m"]) < 0.005
+          and sp_x.status_code == 200 and sp_x.json().get("rates_card") == f"{ex_name}'s card"
+          and (sp_k.status_code != 200 or sp_k.json().get("rates_card") == f"{ex_name}'s card")
+          and (mt_x.status_code != 200 or all(x.get("rates_card") == f"{ex_name}'s card" for x in (mt_x.json().get("rows") or []) if "rates_card" in x)),
+          f"{ax.status_code} {xk} {xv.status_code} {xs.status_code} {xvs.status_code} {on_x.get('rates_card')} {sp_x.status_code} "
+          f"{sp_x.json().get('rates_card') if sp_x.status_code == 200 else sp_x.text[:100]} {mt_x.status_code}")
+    # a save built on a card read before another save is refused, whatever the request says (no lost update)
+    stale = dict(mill_cards.cards())
+    c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [dict(row, **{"Rs per pick": round(new + 0.01, 4)})]}}, "source": "made up"})
+    real = mill_cards.cards
+    mill_cards.cards = lambda: stale
+    try:
+        lost = c.post(f"/api/mill-cards/{xk}/chip/weaving", json={"tables": {"Weaving_Rates": {"rows": [dict(row, **{"Rs per pick": round(new + 0.02, 4)})]}}, "source": "made up"})
+        lost_rm = c.post(f"/api/mill-cards/{xk}/remove", json={})
+    finally:
+        mill_cards.cards = real
+    check(f"{k} a save or a removal built on a card read before another save is refused (409), even with no version named",
+          lost.status_code == 409 and lost_rm.status_code == 409, f"{lost.status_code} {lost_rm.status_code}")
+    rmx = c.post(f"/api/mill-cards/{xk}/remove", json={})
+    check(f"{k} \"{ex_name}\"'s card is removed by its key", rmx.status_code == 200, rmx.text[:200])
+    ready_costs(c, until=lambda d_: not any(r.get("rates_card") == f"{ex_name}'s card" for r in d_["rows"]))
+    c.post("/api/list/remove", json={"ids": [r["id"] for r in ready_costs(c)["rows"] if r.get("code") == "MC-X" and r.get("id")]})
+
+    # ---------------------------------------------------------------- cold review: with no card, a brain run asks the store for the cards
+    # a few times (at most once a second), never once a purchase line
+    from rules import brain
+    calls = []
+    real_v = mill_cards._version
+    mill_cards._version = lambda: (calls.append(1), real_v())[1]
+    looked, real_ck = [], mill_cards.card_key
+    mill_cards.card_key = lambda *a, **kw: (looked.append(1), real_ck(*a, **kw))[1]
+    mill_cards._state["at"] = 0.0          # the cards read afresh at the run's start
+    try:
+        end = time.time() + 300
+        while brain.busy() and time.time() < end:       # the run after the card's removal first: this one alone, here
+            time.sleep(0.2)
+        v0, t0 = brain.version(), time.time()
+        brain._run("mill cards check: a run with no card")      # a whole run, every code (no worker runs meanwhile: nothing moved)
+        secs = time.time() - t0
+    finally:
+        mill_cards._version, mill_cards.card_key = real_v, real_ck
+    n_lines = sum(len(v_) for v_ in brain.lines()[1].values())
+    check(f"{k} a brain run with no card reads the cards' version a few times, not once a purchase line ({n_lines} lines)",
+          not mill_cards.cards() and brain.version() != v0 and 1 <= len(calls) <= 5 + 3 * secs and not looked,
+          f"{len(calls)} reads in {secs:.1f} s; a mill looked up {len(looked)} times")
+
     # ---------------------------------------------------------------- purchases: a card of a mill bought from
     po = [r for r in made_up.po_rows() if r["Purchasing Doc. Type"] == "BO"]
     pm = made_up.MILLS[3]

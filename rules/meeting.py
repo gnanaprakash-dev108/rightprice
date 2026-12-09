@@ -94,7 +94,7 @@ def _pre(mill):
     bo, idx = walkaway.briefs(), walkaway.RivalIndex(lt)
     from rules import mill_cards
     # the mill's own card when it has one (IA v3 F5): the break-up's lines are on the rates its should-cost is on
-    return {"mk": mk, "rows": rows_, "mine": mine, "ladders": [walkaway.ladder(r, idx, bo) for r in mine], "m": mill_cards.masters_for(mk),
+    return {"mk": mk, "rows": rows_, "mine": mine, "ladders": [walkaway.ladder(r, idx, bo) for r in mine], "m": mill_cards.masters_for(mill),
             "basis": calculator.basis()}
 
 

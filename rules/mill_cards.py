@@ -19,6 +19,7 @@ written here."""
 import datetime as dt
 import json
 import threading
+import time
 
 import pandas as pd
 
@@ -61,7 +62,12 @@ def _now():
 
 # ------------------------------------------------------------------ the cards in use
 _lock = threading.Lock()
-_state = {"key": None, "cards": {}, "latest": {}}
+_state = {"key": None, "cards": {}, "latest": {}, "at": 0.0}
+FRESH = 1.0         # seconds the cards read are taken as current without asking the store (a costing asks per row)
+
+
+def _version():
+    return store.get().version("rates")
 
 
 def _read_all():
@@ -75,16 +81,21 @@ def _held():
     """{mill key: its newest version} (removed ones too), read again only when the rates move (a card's change moves them)."""
     if store.missing():
         return {}
+    now = time.monotonic()
+    with _lock:                 # asked per row by every costing: the store is asked at most once a second (a change here forgets)
+        if _state["key"] is not None and now - _state["at"] < FRESH:
+            return _state["latest"]
     try:
-        key = store.get().version("rates")
+        key = _version()
     except store.StoreUnavailable:
         return _state["latest"]
     with _lock:
         if _state["key"] == key:
+            _state["at"] = now
             return _state["latest"]
     got = _read_all()
     with _lock:
-        _state.update(key=key, latest=got, cards={k: v for k, v in got.items() if not v["removed"]})
+        _state.update(key=key, latest=got, cards={k: v for k, v in got.items() if not v["removed"]}, at=now)
     return got
 
 
@@ -100,15 +111,23 @@ def forget():
     _memo.clear()
 
 
-def card_key(mill):
+def to_key(x, have=None):
+    """A mill's card key from a key or a name: a card's own key as it is (mills.mill_key is not idempotent: "express" keys
+    to "expres"), else the mill key of the name. `have`: the cards to look in (default every card, removed ones too)."""
+    x = str(x or "").strip()
+    have = _held() if have is None else have
+    return x if x in have else mills.mill_key(x)
+
+
+def card_key(mill, have=None):
     """The key of the card a costing for this mill uses, or None (Standard rates). `mill`: a supplier as written (a
-    vendor number in front, any spelling), or a mill key."""
+    vendor number in front, any spelling), or a card key. `have`: cards() read once by a caller costing many rows."""
     if mill is None or str(mill).strip() == "":
         return None
-    have = cards()
+    have = cards() if have is None else have
     if not have:
         return None
-    k = mills.mill_key(str(mill))
+    k = to_key(mill, have)
     return k if k in have else None
 
 
@@ -220,10 +239,10 @@ def masters_for_key(key, m=None):
     return got
 
 
-def masters_for(mill, m=None):
+def masters_for(mill, m=None, have=None):
     """The rates a costing for this mill uses (F5): its card when it has one, else Standard rates (m, or the rate master in
-    use). The one rule every costing path follows."""
-    return masters_for_key(card_key(mill), m)
+    use). The one rule every costing path follows. `have`: cards() read once by a caller costing many rows."""
+    return masters_for_key(card_key(mill, have), m)
 
 
 def label_of_masters(m):
@@ -338,7 +357,7 @@ def view(key, chip=None):
     if key in (None, "", STANDARD_KEY):
         c, cm, name = None, m, STANDARD
     else:
-        c = cards().get(mills.mill_key(key))
+        c = cards().get(to_key(key))
         if c is None:
             raise common.Refused(404, f"{key} has no card of its own: its costings use Standard rates")
         cm, name = masters_for_key(c["mill_key"], m), c["mill_name"]
@@ -482,7 +501,7 @@ def save_chip(key, chip, payload, who=""):
         raise common.Refused(404, f"There is no chip {chip!r} on the Rate card")
     if key in (None, "", STANDARD_KEY):
         raise common.Refused(400, "Standard rates are edited on the Rate card with Standard picked (each table's own Edit)")
-    mk = mills.mill_key(key)
+    mk = to_key(key)
     cur = cards().get(mk)
     if cur is None:
         raise common.Refused(404, f"{key} has no card of its own. Add the mill's card first.")
@@ -553,6 +572,7 @@ def save_chip(key, chip, payload, who=""):
         _seen_or_409(now, payload.get("in_use_id"))
         if now is None or now["removed"]:
             raise common.Refused(409, "The card was removed since you looked. Nothing was changed.")
+        _seen_or_409(now, cur["id"])          # saved meanwhile (since this save read the card): refused, never written over
         reason = f"{spec[1]} saved on {cur['mill_name']}'s card"
         vid = dmc.add(c, mk, cur["mill_name"], figures, False, "chip saved", chip, reason, _rates_version(c), who, _now())
         audit.record(AUDIT, mk, "chip saved", {"version": now["id"], "tables": {t: now["figures"].get(t) for t in tables}},
@@ -567,11 +587,11 @@ def card_drafts_ok(d):
     return d.get("table") in TABLES and not d.get("new_row")
 
 
-def apply_drafts(key, drafts, reason, who=""):
-    """Mill cost sheet drafts ticked for a mill with a card (answer 28): written into that card as one version, never into
-    Standard rates. Each draft: table, match {key column: value}, col, proposed, mills. Returns what changed (as words)."""
-    from foundation import audit
-    mk = mills.mill_key(key or "")
+def plan_drafts(key, drafts):
+    """Mill cost sheet drafts ticked for a mill with a card (answer 28), checked and nothing written: the card's figures with
+    them, and what changes (as words); write_drafts writes it as one version, never into Standard rates. Each draft: table,
+    match {key column: value}, col, proposed, mills. Refused (400) when the card could no longer cost a fabric."""
+    mk = to_key(key)
     cur = cards().get(mk)
     if cur is None:
         raise common.Refused(409, f"{key} has no card now: look at the drafts again. Nothing was applied.")
@@ -610,24 +630,42 @@ def apply_drafts(key, drafts, reason, who=""):
         show = (lambda x: f"{x * 100:.1f}%") if d.get("pct") else (lambda x: f"Rs {x:g}")
         log.append(f"{d['label']}: {show(float(d['now']))} to {show(v)} on {cur['mill_name']}'s card")
     if not log or figures == cur["figures"]:
+        return {"key": mk, "cur": cur, "figures": None, "log": [], "chips": chips}
+    try:
+        masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), apply(m, figures, mk))     # the card must still cost a fabric
+    except Exception as e:
+        raise common.Refused(400, f"Not applied, nothing changed: with these drafts {cur['mill_name']}'s card can no longer cost a fabric ({e})")
+    return {"key": mk, "cur": cur, "figures": figures, "log": log, "chips": chips}
+
+
+def write_drafts(plans, who=""):
+    """plan_drafts plans (each with its "reason") written in one transaction, one version a card: all or none (refused,
+    409, when a card was saved since its plan read it). What changed, as words."""
+    from foundation import audit
+    plans = [p for p in plans if p["figures"]]
+    if not plans:
         return []
-    trial = apply(m, figures, mk)
-    masters_mod.cost(dict(masters_mod.EXAMPLE_ROW), trial)          # the card must still cost a fabric (refused by the caller)
+    log = []
     with store.get().tx(write=dmc.KIND) as c:
-        now = dmc.latest(c).get(mk)
-        if now is None or now["removed"] or now["id"] != cur["id"]:
-            raise common.Refused(409, f"{cur['mill_name']}'s card was saved again meanwhile: look at the drafts again. Nothing was applied.")
-        vid = dmc.add(c, mk, cur["mill_name"], figures, False, "cost sheet drafts", ",".join(sorted(x for x in chips if x)),
-                      (reason or "Mill cost sheet drafts applied")[:500], _rates_version(c), who, _now())
-        audit.record(AUDIT, mk, "cost sheet drafts", {"version": now["id"]}, {"version": vid, "applied": log}, who=who, c=c)
-    _after(f"mill cost sheet drafts on {cur['mill_name']}'s rate card")
+        latest = dmc.latest(c)
+        for p in plans:
+            now, cur = latest.get(p["key"]), p["cur"]
+            if now is None or now["removed"] or now["id"] != cur["id"]:
+                raise common.Refused(409, f"{cur['mill_name']}'s card was saved again meanwhile: look at the drafts again. Nothing was applied.")
+        for p in plans:
+            cur = p["cur"]
+            vid = dmc.add(c, p["key"], cur["mill_name"], p["figures"], False, "cost sheet drafts", ",".join(sorted(x for x in p["chips"] if x)),
+                          (p.get("reason") or "Mill cost sheet drafts applied")[:500], _rates_version(c), who, _now())
+            audit.record(AUDIT, p["key"], "cost sheet drafts", {"version": cur["id"]}, {"version": vid, "applied": p["log"]}, who=who, c=c)
+            log += p["log"]
+    _after("mill cost sheet drafts on a mill's rate card")
     return log
 
 
 def remove(key, payload=None, who=""):
     """Remove a mill's card (answer 39, do:edit_rates): the mill goes back to Standard rates; the card stays in its versions."""
     from foundation import audit
-    mk = mills.mill_key(key or "")
+    mk = to_key(key)
     cur = cards().get(mk)
     if cur is None:
         raise common.Refused(404, f"{key} has no card to remove")
@@ -636,6 +674,7 @@ def remove(key, payload=None, who=""):
         _seen_or_409(now, (payload or {}).get("in_use_id"))
         if now is None or now["removed"]:
             raise common.Refused(409, "The card was removed already. Nothing was changed.")
+        _seen_or_409(now, cur["id"])          # saved meanwhile (since this removal read the card): refused
         vid = dmc.add(c, mk, cur["mill_name"], cur["figures"], True, "removed", "", f"{cur['mill_name']}'s card removed: back to Standard rates",
                       _rates_version(c), who, _now())
         audit.record(AUDIT, mk, "card removed", {"version": now["id"]}, {"version": vid, "removed": True}, who=who, c=c)
@@ -647,7 +686,7 @@ def remove(key, payload=None, who=""):
 def versions(key, limit=50, headers=None):
     """A mill's card versions, newest first (who, when, what), and whether this person may go back."""
     from rules import access, rate_versions
-    mk = mills.mill_key(key or "")
+    mk = to_key(key)
     limit = max(1, min(200, int(limit or 50)))
     with store.get().tx() as c:
         got, n = dmc.versions(c, mk, limit), dmc.count(c, mk)
@@ -669,7 +708,7 @@ def restore(key, payload, who=""):
     from foundation import audit
     from rules import rate_versions
     payload = payload or {}
-    mk = mills.mill_key(key or "")
+    mk = to_key(key)
     try:
         vid = int(payload.get("version_id"))
         seen = int(payload.get("in_use_id"))

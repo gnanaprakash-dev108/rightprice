@@ -242,7 +242,7 @@ def supplier(mill: str):
     if not key or (not rows and not zl and not to_check and not imports and not held_name and not returned["lines"]):
         raise common.Refused(404, "No fabric bought from or quoted by that mill")
     from rules import mill_cards
-    m = mill_cards.masters_for(key)         # IA v3 F5: the mill's own card when it has one, else Standard rates
+    m = mill_cards.masters_for(mill)        # IA v3 F5 (as named or by its card key, mill_cards.to_key): the mill's own card when it has one, else Standard rates
     po = [r for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None]     # ZLOI-only codes: listed apart, not bought
     fl = [r for r in rows if r["source"] == "Fabric list"]
     negos = {k: tracker.nego_summary(v) for k, v in tracker._negos().items() if v.get("events")}

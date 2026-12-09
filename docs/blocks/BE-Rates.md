@@ -19,6 +19,17 @@ the pack and the quote alerts. Mill cost sheets of a mill with a card are set be
 `rules/mill_card_routes.py`: the addresses, each with its permission. With no card every figure is as before.
 Checked: check_server part millcards (GP's F8 on made-up data), check_engine.
 
+Cold review fixes (same branch): the cards are read once per run or list and at most once a second by a row's costing (a
+brain run with no card no longer asks the store once a purchase line); a card's own key is never keyed again
+(`mill_cards.to_key`: `mills.mill_key` is not idempotent, "express" to "expres" to "expre"); a save or removal built on a
+card read before another save is refused (409) even without in_use_id; the brain costs a code bought from mills on
+different cards per mill, the row's own mill first (its verdict, alt_cost and rates_mill on one card); Fabric cost ahead's
+"with sheets" puts the sheets' drafts on the row's mill's card; the Calculator's rate card check reads the mill's card's
+terms; Mill cost sheet drafts are all checked before any is written (Standard's and each card's, one transaction for the
+cards). Known, not changed: a card is keyed by the mill key of the day it was added; should `mills.mill_key` later learn an
+alias for that name (names cut at 24 characters), the mill's rows would key differently from its card until the card is
+added again under the new key.
+
 ## Repo clean-up, PR 69 review (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 `rules/dated.py`: the market file's path is found at each preview, load and page (`market_path()`), so a real file

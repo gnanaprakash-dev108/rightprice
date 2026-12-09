@@ -140,15 +140,23 @@ def window(ls, win):
     return [x for x in ls if x[2] is not None and win[0] <= x[2] <= win[1]]
 
 
-def by_card(ls):
-    """A code's lines by the card their mill's costing uses (IA v3 F5, GP's answer 26): {card key or None (Standard rates):
-    metres}. Without any mill card, one group: None."""
+def by_mill_lines(ls, top=None, have=None, memo=None):
+    """A code's lines by mill (IA v3 F5, GP's answer 26: each mill's lines on that mill's card): [(mill key, metres, card key
+    or None, mill as named)], the mill named on the row (`top`, bought()'s) first, then by metres. `have`: the cards read once
+    for the run (none: one group on Standard, no mill looked up); `memo`: {supplier as written: (mill key, card key)}."""
     from rules import mill_cards
+    if not have:
+        return [(None, sum(float(x[4]) for x in ls), None, top)]
+    memo = {} if memo is None else memo
     out = {}
     for x in ls:
-        k = mill_cards.card_key(x[3])
-        out[k] = out.get(k, 0.0) + float(x[4])
-    return out
+        if x[3] not in memo:
+            memo[x[3]] = (mills.mill_key(str(x[3] or "")), mill_cards.card_key(x[3], have))
+        mk, ck = memo[x[3]]
+        g = out.setdefault(mk, [0.0, ck, x[3]])
+        g[0] += float(x[4])
+    first = memo.get(top, (None,))[0] if top is not None else None
+    return [(mk, g[0], g[1], g[2]) for mk, g in sorted(out.items(), key=lambda kv: (kv[0] != first, -kv[1][0], kv[0] or ""))]
 
 
 def by_mill(parts):
@@ -373,6 +381,7 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
     win = fab_groups.default_period()
     fh = freight.held()
     rated = {}
+    have_cards, mill_memo = mill_cards.cards(), {}          # read once for the run (none: every code on Standard, as before)
 
     def card_rates(ck):             # (the rates a card's costings use, their fingerprint): Standard's for None (IA v3 F5)
         if ck not in rated:
@@ -393,28 +402,28 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
         # IA v3 F5 (GP's answer 26): each mill's lines on that mill's card (Standard rates for a mill without one); a code bought
         # from mills on different cards is costed per card and weighed by metres into one costing. With no mill card, one group
         # on Standard: the basis is exactly as before
-        groups = sorted(by_card(inside or by[code]).items(), key=lambda kv: (-kv[1], kv[0] or ""))
+        groups = by_mill_lines(inside or by[code], sup, have_cards, mill_memo)
         card = None
         if not on:
             basis = None
-        elif len(groups) <= 1:
-            ck = groups[0][0] if groups else None
+        elif len({g[2] for g in groups}) <= 1:      # every mill on one card (Standard for all, without a card): as before
+            ck = groups[0][2] if groups else None
             basis = _sha([on, month, card_rates(ck)[1], dfp.get(month)])
             if basis not in have:
                 todo[basis] = (on, month, ck)
             if ck is not None:
                 card = {"key": ck, "label": mill_cards.label_of(ck)}
-        else:
-            parts = [(ck, met, _sha([on, month, card_rates(ck)[1], dfp.get(month)])) for ck, met in groups]
-            basis = _sha(["by mill", [(b, round(met, 4)) for _, met, b in parts]])
+        else:       # mills on different cards: each mill's costing, the row's own mill first (its card is the brief's)
+            parts = [(ck, met, _sha([on, month, card_rates(ck)[1], dfp.get(month)]), mill_name(name)) for _, met, ck, name in groups]
+            basis = _sha(["by mill", [(b, round(met, 4), name) for _, met, b, name in parts]])
             if basis not in have:
                 combos[basis] = (on, month, parts)
-                for ck, _, b in parts:
+                for ck, _, b, _ in parts:
                     if b not in have:
                         todo[b] = (on, month, ck)
-            tot = sum(met for _, met, _ in parts) or 1.0
-            card = {"key": parts[0][0], "label": "By mill: " + ", ".join(f"{mill_cards.label_of(ck)} {met / tot:.0%}" for ck, met, _ in parts),
-                    "mills": [{"key": ck, "label": mill_cards.label_of(ck), "metres": round(met, 2)} for ck, met, _ in parts]}
+            tot = sum(p[1] for p in parts) or 1.0
+            card = {"key": parts[0][0], "label": "By mill: " + ", ".join(f"{name} ({mill_cards.label_of(ck)}) {met / tot:.0%}" for ck, met, _, name in parts),
+                    "mills": [{"key": ck, "mill": name, "label": mill_cards.label_of(ck), "metres": round(met, 2)} for ck, met, _, name in parts]}
         row = {"code": code, "description": f.get("description") or "", "supplier": sup, "price": price, "metres": metres, "po_lines": n,
                "basis": basis, "problems": [] if on else (problems or ["no costing choices"]), "sel": sel, "om": om, "card": card}
         row["older"] = len(by[code]) - len(inside)
@@ -447,11 +456,11 @@ def _work(st, note, run_id, t0, key, m, table, rfp, dfp, by, codes, fabs, held, 
         done += len(part)
     if combos:          # a code bought from mills on different cards: its mills' costings weighed by metres (GP's answer 26)
         with st.tx() as c:
-            got = dpc.costs_full(c, {b for _, _, parts in combos.values() for _, _, b in parts})
+            got = dpc.costs_full(c, {p[2] for _, _, parts in combos.values() for p in parts})
         part = []
         for cb, (on, month, parts) in combos.items():
-            sh, res, err = by_mill([(mill_cards.label_of(ck), met, (got.get(b) or {}).get("shown"), (got.get(b) or {}).get("res"),
-                                     (got.get(b) or {}).get("error")) for ck, met, b in parts])
+            sh, res, err = by_mill([(f"{name} ({mill_cards.label_of(ck)})", met, (got.get(b) or {}).get("shown"), (got.get(b) or {}).get("res"),
+                                     (got.get(b) or {}).get("error")) for ck, met, b, name in parts])
             part.append({"basis": cb, "month": month, "choices": on, "shown": sh, "res": res, "error": err})
         for chunk in [part[i:i + CHUNK] for i in range(0, len(part), CHUNK)]:
             with st.tx(write=dpc.WORK) as c:

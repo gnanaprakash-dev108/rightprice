@@ -143,6 +143,7 @@ def costsheet_apply(payload: dict, who: str = ""):
     for d in picked:
         if d.get("card"):
             on_cards.setdefault(d["card"]["key"], []).append(d)
+    # every target checked first (Standard's and each card's), then all written: a refusal leaves nothing half applied
     log, kept = [], None
     m2 = {k: v.copy() for k, v in m.items()}
     if std:
@@ -153,13 +154,16 @@ def costsheet_apply(payload: dict, who: str = ""):
             raise common.Refused(400, f"Not applied, nothing changed: {e}")
     # answer 28: a draft from a mill with a card goes into that card (one version per card), never into Standard rates
     from rules import mill_cards
+    plans = []
     for key, ds in on_cards.items():
         try:
-            log += mill_cards.apply_drafts(key, ds, "Mill cost sheet drafts applied: " + "; ".join(d["label"] for d in ds), who=who)
+            plan = mill_cards.plan_drafts(key, ds)
         except common.Refused:
             raise
         except Exception as e:
-            raise common.Refused(400, f"Not applied to {ds[0]['card']['label']}, nothing changed there: {e}")
+            raise common.Refused(400, f"Not applied to {ds[0]['card']['label']}, nothing changed: {e}")
+        plans.append(dict(plan, reason="Mill cost sheet drafts applied: " + "; ".join(d["label"] for d in ds)))
+    log += mill_cards.write_drafts(plans, who=who)
     if std:
         # the copy is taken only once the change is known to be good, and to the second, so none is overwritten
         store.get().keep_copy(f" backup {dt.date.today():%Y%m%d}", if_absent=True)       # the day's copy, as every rate save keeps

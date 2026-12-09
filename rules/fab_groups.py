@@ -644,14 +644,16 @@ def _should_by_card(fabric, m, om, table, groups):
     return total, None, on, [{"card": c, "metres": round(met, 2), "should": round(s, 2)} for c, met, s in parts]
 
 
-def should_by_mill(fabric, m, om, table, lines):
+def should_by_mill(fabric, m, om, table, lines, have=None):
     """(should-cost, why, which rates, each card's line) of one fabric from its lines of the period ({"mill"|"supplier",
-    "qty_m"}): its mills' lines each on their card (GP's answer 26)."""
+    "qty_m"}): its mills' lines each on their card (GP's answer 26). `have`: the cards, read once by a caller of many."""
     from rules import mill_cards
+    have = mill_cards.cards() if have is None else have
     groups = {}
-    for r in lines:
-        k = mill_cards.card_key(r.get("supplier") or r.get("mill"))
-        groups[k] = groups.get(k, 0.0) + float(r["qty_m"])
+    if have:                # no card: one group on Standard, no mill looked up
+        for r in lines:
+            k = mill_cards.card_key(r.get("supplier") or r.get("mill"), have)
+            groups[k] = groups.get(k, 0.0) + float(r["qty_m"])
     total, why, on, parts = _should_by_card(fabric, m, om, table, groups or {None: 1.0})
     return (None if total is None else round(total, 2)), why, on, parts
 
@@ -698,7 +700,7 @@ def shoulds(fabrics, lines=()):
     key = (common.rates_key(), st.version(dp.KIND), data_dated.version(), win)
     if _memo.get("should", (None,))[0] != key:
         _memo["should"] = (key, {})
-    kept, m, table, by, mine, every = _memo["should"][1], None, None, {}, {}, {}
+    kept, m, table, have, by, mine, every = _memo["should"][1], None, None, None, {}, {}, {}
     for r in lines:
         every.setdefault(r["fabric_code"], []).append(r)
         if r["doc_date"] is not None and win[0] <= r["doc_date"] <= win[1]:
@@ -707,9 +709,10 @@ def shoulds(fabrics, lines=()):
     for code, f in fabrics.items():
         if code not in kept:
             if m is None:
-                m, table = common.get_masters(), data_dated.table()
+                from rules import mill_cards
+                m, table, have = common.get_masters(), data_dated.table(), mill_cards.cards()
             # IA v3 F5: each mill's lines on its card, as the brain costs them (its lines of the period, else all of them)
-            kept[code] = should_by_mill(f, m, dated.month_of(by.get(code, [])), table, mine.get(code) or every.get(code) or [])
+            kept[code] = should_by_mill(f, m, dated.month_of(by.get(code, [])), table, mine.get(code) or every.get(code) or [], have)
     return {code: kept[code][:3] for code in fabrics}
 
 
