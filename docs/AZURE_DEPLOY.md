@@ -62,7 +62,7 @@ Web app > **Settings** > **Environment variables** > App settings. Add:
 | Name | Value | Why |
 |---|---|---|
 | `DATABASE_URL` | `postgresql://rpadmin:YOUR-PASSWORD@rightprice-db.postgres.database.azure.com:5432/postgres?sslmode=require` | The PostgreSQL database that keeps everything (see "The database" below). Without it every page says "RightPrice needs a PostgreSQL database: set DATABASE_URL (see README)" |
-| `RIGHTPRICE_DATA` | `/home/rightprice-data` | Imported price files are kept here and survive redeploys and restarts; a new install's first start copies the data files found here into an empty database |
+| `RIGHTPRICE_DATA` | `/home/rightprice-data` | Imported price files are kept here and survive redeploys and restarts; a new install's first start copies the data files found here into an empty database. It also holds `push-key.bin`, the key the 7 AM yarn prices' VAPID key is sealed with (made by the app, never in the database, the code or a log): if it is lost, the app makes a new pair and each device turns on again when next opened |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` (since 4 Dec 2026; `true` before) | Who installs the packages in `requirements.txt`: `false`, GitHub (the faster deploy); `true`, Azure, on every deploy. See "How a deploy works" below |
 
 Web app > **Settings** > **Configuration** > General settings:
@@ -71,7 +71,7 @@ Web app > **Settings** > **Configuration** > General settings:
 |---|---|
 | Startup Command | `bash startup.sh` |
 | Web sockets | Either (nothing in the app needs them since 27 Nov 2026) |
-| Always on | On (not available on the Free plan) |
+| Always on | On (not available on the Free plan). The 7 AM yarn prices need it (IA v3 part I, 9 Dec 2026): their timer runs inside the app every 5 minutes, and an app that Azure puts to sleep sends nothing |
 
 Save, then restart the app. The first start takes a few minutes.
 

@@ -62,6 +62,8 @@ async def lifespan(_app):
         from rules import brain as _brain               # the brain (part F1): every purchase costed, carried on where a restart left it
         _brain.watch()
         threading.Thread(target=calculator_routes.at_start, daemon=True).start()      # part F2: the fabric list's rows given their uploads
+        from rules import notify as _notify             # BE-Notifications: the timer of the 7 AM yarn prices (every 5 minutes)
+        _notify.start_timer()
     if _mcp_app is not None:
         async with mcp_server.mcp.session_manager.run():       # the MCP endpoint's own machinery, for as long as the app runs
             yield
@@ -446,6 +448,7 @@ import foundation.parts; foundation.parts.include(app, "rules.fabric_detail")  #
 import foundation.parts; foundation.parts.include(app, "rules.rate_versions")  # noqa: E402,E702  part P2: the rates' versions, go back to one
 import foundation.parts; foundation.parts.include(app, "rules.table_tool")  # noqa: E402,E702  part F3: the big lists' downloads as shown
 import foundation.parts; foundation.parts.include(app, "rules.connector_routes")  # noqa: E402,E702  BE-Connect: Claude's own sign-in, the Claude connections page
+import foundation.parts; foundation.parts.include(app, "rules.notify_routes")  # noqa: E402,E702  BE-Notifications: yarn prices at 7 AM (Web Push)
 
 
 @app.exception_handler(store.StoreUnavailable)

@@ -1,12 +1,12 @@
 # GitHub's checks' packages, every one pinned (never the deploy's: that reads requirements.txt).
 # Made by: python tools/blocks_check.py --lock   (uv pip compile requirements-ci.in --universal --python-version 3.11)
-# from: requirements.txt requirements-ci.in sha256 c0f1060b12e6eca22ce845da5be082568435e94b51f2da93f9fb757404c91cc1
-# pins: sha256 9f7f5a2edbcbeb1f41f4d9964eaf9a15380a7c53523b96f4da0f48a02858c8a6
+# from: requirements.txt requirements-ci.in sha256 502a4651a766cf63b1f5007f8ad3401236b8f195d084d9df756f04876043bc57
+# pins: sha256 3dc1986cef23ddceb719880afb0f3e1690183f1517ad4f7fcd7152122ab975b1
 annotated-doc==0.0.7
     # via fastapi
 annotated-types==0.8.0
     # via pydantic
-anthropic==2.17.0
+anthropic==2.19.0
     # via -r requirements.txt
 anyio==4.16.0
     # via
@@ -61,8 +61,9 @@ click==8.5.1
     # via uvicorn
 cloudpickle==3.1.3
     # via joblib
-cryptography==50.0.2
+cryptography==51.0.1
     # via
+    #   -r requirements.txt
     #   azure-identity
     #   msal
     #   pyjwt
@@ -76,7 +77,7 @@ et-xmlfile==2.0.0
     # via openpyxl
 fastapi==0.141.1
     # via -r requirements.txt
-filelock==4.3.3
+filelock==4.4.1
     # via cachecontrol
 flatbuffers==25.12.19
     # via onnxruntime
@@ -89,11 +90,11 @@ h11==0.16.0
     #   uvicorn
 httpcore==1.0.9
     # via httpx
-httpcore2==2.18.0 ; sys_platform != 'emscripten'
+httpcore2==2.18.1 ; sys_platform != 'emscripten'
     # via httpx2
 httpx==0.29.0
     # via -r requirements.txt
-httpx2==2.18.0
+httpx2==2.18.1
     # via
     #   anthropic
     #   mcp
@@ -129,7 +130,7 @@ mcp-types==2.3.0
     # via mcp
 mdurl==0.1.2
     # via markdown-it-py
-msal==1.39.0
+msal==1.40.0
     # via
     #   azure-identity
     #   msal-extensions
@@ -139,7 +140,7 @@ msgpack==1.2.4
     # via cachecontrol
 msrest==0.7.1
     # via azure-monitor-opentelemetry-exporter
-narwhals==2.30.0
+narwhals==2.31.0
     # via scikit-learn
 networkx==3.6.1 ; python_full_version < '3.12'
     # via pymupdf
@@ -293,19 +294,19 @@ pip-audit==2.9.0
     # via -r requirements-ci.in
 pip-requirements-parser==32.0.1
     # via pip-audit
-platformdirs==4.14.9
+platformdirs==4.14.10
     # via pip-audit
 playwright==1.65.2
     # via -r requirements-ci.in
-protobuf==7.36.2
+protobuf==7.37.0
     # via onnxruntime
 psutil==7.2.2
     # via
     #   azure-monitor-opentelemetry-exporter
     #   pymupdf
-psycopg==3.3.9
+psycopg==3.3.10
     # via -r requirements.txt
-psycopg-binary==3.3.9 ; implementation_name != 'pypy'
+psycopg-binary==3.3.10 ; implementation_name != 'pypy'
     # via psycopg
 py-serializable==2.2.0
     # via cyclonedx-python-lib
@@ -373,7 +374,9 @@ rpds-py==2026.9.1
     #   referencing
 ruff==0.16.9
     # via -r requirements-ci.in
-scikit-learn==1.9.1
+scikit-learn==1.9.1 ; python_full_version < '3.12'
+    # via -r requirements.txt
+scikit-learn==1.10.0 ; python_full_version >= '3.12'
     # via -r requirements.txt
 scipy==1.17.1 ; python_full_version < '3.12'
     # via scikit-learn
@@ -436,7 +439,7 @@ tzdata==2026.6
     #   python-dateutil
 urllib3==2.8.0
     # via requests
-uvicorn==0.55.0
+uvicorn==0.56.0
     # via
     #   -r requirements.txt
     #   mcp

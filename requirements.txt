@@ -14,6 +14,8 @@ mcp>=2.0
 psycopg[binary]>=3.2
 scikit-learn>=1.4
 xlrd>=2.0
+# Web Push inside the app (RFC 8291 encryption, RFC 8292 VAPID; IA v3 part I, the 7 AM yarn prices)
+cryptography>=43
 # Azure Application Insights (GP, 3 Dec 2026: switched on; active only with APPLICATIONINSIGHTS_CONNECTION_STRING set)
 azure-monitor-opentelemetry==1.6.13
 # its OpenTelemetry parts pinned together: without them pip's resolver gave up on Azure's build (ResolutionTooDeep, 3 Dec 2026)
