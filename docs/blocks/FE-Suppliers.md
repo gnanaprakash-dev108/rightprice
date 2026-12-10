@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
+
+One line under the title; the lead and the Push-firm footnote behind the ⓘ. Crumb spaces fixed; tick cells are 44 px on a phone.
+
+No figure, rule or calculation changed. Checked: blocks_check, ruff, node --check, check_browser for the Purchases, Suppliers, Uploads, Users, Notifications and admin blocks; screenshots at 1440 and iPhone 13.
+
 ## The block split (7 Dec 2026, branch split-pur; GP approved: one front-end block a page)
 
 web/pages/rightcost-suppliers.js became two blocks: FE-Suppliers (the list, web/pages/suppliers.js) and FE-Supplier-Page (a supplier's page, web/pages/supplier-page.js); the helpers at its top (paisa, isFirm, rsShort, lakh) and freightNote and returnedSection moved to FE-Purchases-Shared (web/pages/purchases-shared.js), still global. This note keeps the history of both. Moved as is: nothing a person sees or does changed (the same HTML, CSS, behaviour, addresses and server calls). Checked: node --check of every moved file, ruff, tools/blocks_check.py; check_browser sections 1, 2-groups, 2-files, plines, fablib, suppliers, fabgroups; check_server's stage 2, library and access checks read the new files.

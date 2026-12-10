@@ -740,7 +740,7 @@ def phones_and_offline(browser, p, app, rich, check):
         folds, lit = {}, {}
         for addr in ("fab-library", "purchase-files", "purchase-lines"):
             page.evaluate(f"location.hash = '#{addr}'"); ready(page)
-            folds[addr] = page.locator(".about-btn").count()
+            folds[addr] = page.locator(".about-btn, .rp-purch .headrow .pginfo-btn").count()          # About: behind the ⓘ beside the title since look v2 (10 Dec 2026)
             lit[addr] = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active')")
         page.evaluate("location.hash = '#pilot'"); ready(page)
         pilot = page.evaluate("[...document.querySelectorAll('.pg .notice')].filter(n => n.offsetParent && n.textContent.length > 200).length === 0")          # no long note outside the fold

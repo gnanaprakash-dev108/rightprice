@@ -160,13 +160,15 @@ def the_page(page, app, look, check, total):
     errors0 = len(page.errors)
     n = app.api(API)["counts"]["groups"]
     got = page.evaluate("""() => { const m = document.querySelector('.main .rp-purch'); return {
-        title: (m.querySelector('.ptitle') || {}).textContent, lead: (m.querySelector('.lead') || {}).textContent || '',
-        how: !!m.querySelector('.about-btn, .how, details'), merge: !!m.querySelector('.mergerow input[aria-label="The group to merge"]'),
+        title: (m.querySelector('.ptitle') || {}).textContent, lead: (m.querySelector('.lead1') || {}).textContent || '',
+        about: (m.querySelector('.headrow .pginfo-pop') || {}).textContent || '',
+        how: !!m.querySelector('.headrow .pginfo-btn'), merge: !!m.querySelector('.mergerow input[aria-label="The group to merge"]'),
         table: !!m.querySelector('.rpt[data-table=groups]'), old: m.querySelectorAll('.rpg, .rpg-bar, .rpg-more').length,
         next: [...m.querySelectorAll('button')].filter(b => /Show the next/.test(b.textContent)).length }; }""")
-    check(f"Fab groups ({look}): the page as it was (the title, the intro with the count of groups, How this is worked out, the admin merge box), "
+    check(f"Fab groups ({look}): the page as it was (the title, the one line with the count of groups, the intro and How this is worked out "
+          "behind the ⓘ beside the title (look v2, 10 Dec 2026), the admin merge box), "
           "the list on Right cost's table; the old table tool's toolbar, count row and \"Show the next\" button gone",
-          got["title"] == "Fab groups" and got["lead"].startswith("Each Fab group is one cloth") and f"{n:,} group" in got["lead"] and got["how"] and got["merge"]
+          got["title"] == "Fab groups" and got["about"].startswith("Each Fab group is one cloth") and f"{n:,} group" in got["lead"] and got["how"] and got["merge"]
           and got["table"] and got["old"] == 0 and got["next"] == 0 and page.title() == "Fab groups - RightPrice" and n == total and len(page.errors) == errors0,
           f"{got} {n} {page.title()!r} {page.errors[errors0:][:3]}")
 
