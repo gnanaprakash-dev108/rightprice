@@ -1223,7 +1223,7 @@ def package_e(browser, p, app, check):
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.set_default_timeout(60000)
         return page
-    BAR = """() => { const r = document.querySelector('#rail').getBoundingClientRect(), tabs = [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+    BAR = """async () => { await document.fonts.ready; const r = document.querySelector('#rail').getBoundingClientRect(), tabs = [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
       return { rail: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
         ids: tabs.map(t => t.dataset.id), tall: Math.min(...tabs.map(t => t.getBoundingClientRect().height)), wide: Math.min(...tabs.map(t => t.getBoundingClientRect().width)),
         font: Math.min(...tabs.map(t => parseFloat(getComputedStyle(t.querySelector('.lbl')).fontSize))),
