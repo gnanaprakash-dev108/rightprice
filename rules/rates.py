@@ -77,15 +77,59 @@ ABOVE_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_Yarn
               "Fibre_Factors": ["Spun ratio to cotton"]}
 
 
-def save_masters(m, reason="Rate master edited", who=""):
-    """Write the rate master. The first change of each day keeps a dated copy of what was there (in a database, every
-    version is kept)."""
-    masters.save(m, reason=reason, who=who, backup=f" backup {dt.date.today():%Y%m%d}", backup_if_absent=True)
+MOVED = "Someone saved the rates since you opened this page. Reload to see their change, then enter yours again."
+MOVED_NOW = ("Someone saved the rates at the same moment, so this change was not saved (it was worked out on the rates as they "
+             "were). Try again: nothing was changed.")
+
+
+def base_seen(payload):
+    """The rate version the page (or the assistant) read the rates at, as sent (base_version), or None when not sent."""
+    v = (payload or {}).get("base_version")
+    if v in (None, ""):
+        return None
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        raise common.Refused(400, "base_version is the rate version the page read (a number). Nothing was saved.")
+
+
+def check_base(seen, at):
+    """Refused (409) at once when the page read the rates at an older version than the one in use now."""
+    if seen is not None and at is not None and seen != at:
+        raise common.Refused(409, MOVED)
+
+
+def save_masters(m, reason="Rate master edited", who="", base=None, seen=None):
+    """Write the rate master as a new version, only if the latest version is still `base` (the version `m` was read at,
+    common.get_masters_at): checked inside the rates' write transaction, so two saves from the same version give one new
+    version and one refusal (409), never a change lost without a word. seen: the version the page read, when it sent one
+    (the words then say so). Returns the new version's id (None with no database: the offline scripts). In a database
+    every version is kept, which is the dated copy."""
+    import store
+    if store.missing():
+        masters.save(m, reason=reason, who=who, backup=f" backup {dt.date.today():%Y%m%d}", backup_if_absent=True)
+        common._cache.pop("#rates", None)
+        return None
+    st = store.get()
+    data = masters.workbook(m)
+    with st.tx(write="rates") as c:
+        cur = c.one("SELECT max(id) FROM rate_version")[0]
+        if base is not None and (cur is None or int(cur) != int(base)):
+            raise common.Refused(409, MOVED if seen is not None else MOVED_NOW)
+        st._insert_rates(c, data, reason, who)
+        new = int(c.one("SELECT max(id) FROM rate_version")[0])        # ours: written under the lock, in this transaction
     common._cache.pop("#rates", None)
+    return new
 
 
 def save_table(sheet: str, payload: dict, who: str = ""):
-    m = dict(common.get_masters())
+    """A whole table saved from a page. payload.base_version: the rate version the page read (GET /api/table/{sheet} gives
+    it); a save since is refused (409) and the page keeps what was typed. Without it (an older page, a check), the save is
+    still refused if the rates change while it is being worked out."""
+    seen = base_seen(payload)
+    at, m = common.get_masters_at()
+    check_base(seen, at)
+    m = dict(m)
     if sheet not in EDITABLE or sheet not in m:
         raise common.Refused(404, "This table cannot be edited here")
     old = m[sheet]
@@ -131,12 +175,15 @@ def save_table(sheet: str, payload: dict, who: str = ""):
         masters.cost(masters.EXAMPLE_ROW, m)        # the example must still cost with the edited table
     except Exception as e:
         raise common.Refused(400, f"Not saved: with this change the example fabric can no longer be costed ({e})")
-    save_masters(m, reason=f"Table edited: {sheet}", who=who)
-    return {"saved": True, "rows": len(df)}
+    new = save_masters(m, reason=f"Table edited: {sheet}", who=who, base=seen if seen is not None else at, seen=seen)
+    return {"saved": True, "rows": len(df), "rate_version": new}
 
 
 def add_cotton(payload: dict, who: str = ""):
-    m = dict(common.get_masters())
+    seen = base_seen(payload)
+    at, m = common.get_masters_at()
+    check_base(seen, at)
+    m = dict(m)
     cot = m["Cotton_Prices"]
     try:
         date, price = pd.Timestamp(payload["date"]).date().isoformat(), float(payload["price"])
@@ -150,8 +197,8 @@ def add_cotton(payload: dict, who: str = ""):
     row = {"Date": date, "Variety": last["Variety"], "Price": price, "Unit": last["Unit"],
            "Source": str(payload.get("source") or "").strip() or "Typed in the tool"}
     m["Cotton_Prices"] = pd.concat([cot, pd.DataFrame([row])[cot.columns]], ignore_index=True)
-    save_masters(m, reason=f"Cotton price added: {date}, Rs {price:g}", who=who)
-    return {"saved": True}
+    new = save_masters(m, reason=f"Cotton price added: {date}, Rs {price:g}", who=who, base=seen if seen is not None else at, seen=seen)
+    return {"saved": True, "rate_version": new}
 
 
 # What the server read from each document brought in (stage 5): read token -> the dates found in it and the month it
@@ -327,7 +374,10 @@ def intake_add(payload: dict, who: str = ""):
         raise common.Refused(400, f"A yarn rate must be above zero: the row for {low.iloc[0]['Count']} has {low.iloc[0]['Low Rs/kg']:g}. Nothing was added.")
     if payload.get("source"):
         good["Source"] = good["Source"].fillna(payload["source"])
-    m = dict(common.get_masters())
+    seen = base_seen(payload)
+    at, m = common.get_masters_at()
+    check_base(seen, at)
+    m = dict(m)
     m["Market_Yarn"] = pd.concat([m["Market_Yarn"], good], ignore_index=True)
-    save_masters(m, reason=f"Market yarn prices brought in: {len(good)} rows", who=who)
-    return {"added": len(good)}
+    new = save_masters(m, reason=f"Market yarn prices brought in: {len(good)} rows", who=who, base=seen if seen is not None else at, seen=seen)
+    return {"added": len(good), "rate_version": new}

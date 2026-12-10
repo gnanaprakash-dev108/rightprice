@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+Added `checks/rate_conflict_checks.py` (from check_server's part "rates", one line) and `checks/rate_conflict_browser.py` (from checks/rates_browser.py, one line).
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk

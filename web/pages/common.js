@@ -350,13 +350,15 @@ window.RP = (function () {
     const addBtn = () => h("button", { class: "btn", type: "button", onclick: () => { addRow(null).querySelector("input").focus(); } }, "Add a row");
     if (opts.parts) {
       let first = JSON.stringify(collect());
-      return { node: h("div", {}, wrap(), h("div", { class: "row-actions" }, addBtn())), rows: collect, changed: () => JSON.stringify(collect()) !== first, saved: rows => { first = JSON.stringify(rows); }, columns: t.columns, label: t.label };
+      // base: the rate version the table was read at (GET /api/table), sent back with the save so a save by someone since is refused
+      return { node: h("div", {}, wrap(), h("div", { class: "row-actions" }, addBtn())), rows: collect, changed: () => JSON.stringify(collect()) !== first, saved: rows => { first = JSON.stringify(rows); }, columns: t.columns, label: t.label, base: t.rate_version };
     }
     const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
       const rows = collect();
       save.disabled = true;
-      try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }
-      catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); save.disabled = false; }
+      // base_version: the rate version this table was read at; someone's save since is refused (409) and what was typed stays on screen
+      try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows, base_version: t.rate_version }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }
+      catch (e) { fill(msg, h("div", { class: "notice err", role: "alert", "data-stale": e.status === 409 ? "rates" : null }, e.message)); save.disabled = false; }
     } }, "Save");
     return h("div", {},
       wrap(),

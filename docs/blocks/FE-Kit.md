@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+`editTable` sends `base_version` (the rate_version its table was read at) with its save; a 409 shows the server's words in the table's message (marked data-stale) and every typed figure stays in its box. In parts mode it gives `base` to the chip's one Save (FE-Rates-Shared).
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
 ## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
 
 Hooks for Right cost's two views (part G): each view's own column choices (`rcColKey`), a view's own cells (`c.cell`) and headers (`rcHead`), a column kept while its figures come (`c.keep`), the table's class per view (`rcTableClass`); a phone freezes the Costing view's Fabric column as it freezes the code. `common.css`: the 8 cost groups' colours `--rp-cg0` … `--rp-cg7`, light and dark. Checked: check_browser 1b, g-rc.

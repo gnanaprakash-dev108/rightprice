@@ -491,6 +491,7 @@ def main():
             ok_add = c.post("/api/cotton", json={"date": "2026-11-24", "price": 61000, "source": "check"}).status_code == 200
             check("Cotton price added", ok_add and len(c.get("/api/cotton").json()["points"]) == n0 + 1)
             check("Cotton price without a number refused", c.post("/api/cotton", json={"date": "2026-11-24", "price": ""}).status_code == 400)
+            __import__("checks.rate_conflict_checks").rate_conflict_checks.run(c, check)     # two saves at once: one 409, no change lost (10 Dec 2026)
 
         if TAGS.unit("rightcost"):
             # Right cost: every costing in one list
@@ -5088,7 +5089,7 @@ def assistant_checks():
         check(tag + "edit_rate_table: a cell changed through the assistant (row, column, old and new figure) is stored exactly as the same change saved "
                     "on the screen; the answer lists it, old and new; each save is a new rate version, the earlier ones kept; recorded as \"AI assistant\" "
                     "where the screen records the admin",
-              t_ai["rows"][n - 1][ri] == r0 + 7 and t_web == t_ai and done.get("saved") is True
+              t_ai["rows"][n - 1][ri] == r0 + 7 and t_web["rows"] == t_ai["rows"] and done.get("saved") is True
               and done["changed"]["cells"] == [{"row": n, "key": "Cotton 40S", "column": "Rate Rs/kg", "old": r0, "new": r0 + 7}]
               and v_ai[:-1] == v0 and v_ai[-1][1:] == (AI, "Table edited: Yarn_Rates") and v_web[:len(v_ai)] == v_ai and v_web[-1][1:] == ("gp@example.com", "Table edited: Yarn_Rates"),
               str(done)[:300])
@@ -5509,7 +5510,7 @@ def assistant_checks():
         t2, v2 = web("GET", f"/api/table/{d['table']}").json(), versions()
         check(tag + "apply_cost_sheet_drafts writes the ticked draft into the rate master exactly as the screen does (the rate and its Basis), after "
                     "keeping the rate master as it was; recorded as \"AI assistant\"",
-              ap["applied"] == apw["applied"] and ap["applied"] and t1 == t2 and t1 != t0 and v1[-1][1] == AI and v1[-1][2].startswith("Mill cost sheet drafts applied")
+              ap["applied"] == apw["applied"] and ap["applied"] and t1["rows"] == t2["rows"] and t1["rows"] != t0["rows"] and v1[-1][1] == AI and v1[-1][2].startswith("Mill cost sheet drafts applied")
               and v2[-1][1] == "gp@example.com", str(ap))
         check(tag + "apply_cost_sheet_drafts refuses what the screen refuses, in its words (nothing ticked; a draft no longer there)",
               same_refusal(call("apply_cost_sheet_drafts", drafts=[]), web("POST", "/api/costsheet/apply", json={"ids": []}))

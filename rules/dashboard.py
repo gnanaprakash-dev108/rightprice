@@ -211,10 +211,12 @@ def accuracy(p):
 
 
 def table(sheet: str):
-    m = common.get_masters()
+    """A rate table, with the rate version it was read at (rate_version): a page sends it back with its save, so a save
+    made by someone else since is refused, not overwritten (rules/rates.py save_table)."""
+    at, m = common.get_masters_at()
     if sheet not in rates.TABLES or sheet not in m:
         raise common.Refused(404, "No such table")
-    return {"label": rates.TABLES[sheet], **common.records(m[sheet])}
+    return {"label": rates.TABLES[sheet], **common.records(m[sheet]), "rate_version": at}
 
 
 def cotton():
