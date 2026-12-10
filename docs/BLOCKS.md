@@ -1053,14 +1053,16 @@ plain-words page when Claude cannot be allowed. No script; filled by BE-Connect.
 Mill and Plant shown when Freight included is ticked or when the dropped file's rows name no mill (the file is read on
 drop); a layout RightPrice does not know shows the column form (FE-RightCost-Shared's `calcColumnsForm`) and the check
 starts once the columns are chosen; Check the file hands the file to the server, which costs each line in the background
-(see Uploads); left open, the pop-up shows the count and, once ready, "Import N rows" with "Nothing is kept until you
-import." Each row keeps its own Supplier (the server's rule). Right cost's Upload quotes opens this tab.
+(see Uploads); left open, the pop-up shows the count ("1 failed · 3 passed") and, once ready, "Import N rows" (only the rows
+that passed; none: "No row passed the check") with "Nothing is kept until you import."; under the result line the failed rows
+(line, fabric, why; the first 10, "and N more on Uploads") and "Download the failed rows" (10 Dec 2026). Each row keeps its own
+Supplier (the server's rule). Right cost's Upload quotes opens this tab.
 
 **Files:**
 - `web/pages/bulk-upload.js`
 - `web/pages/bulk-upload.css` (the tab's own look)
 
-**Requests:** calls `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `GET /api/uploads/{batch}`, `POST /api/uploads/{batch}/import`; the template link is FE-RightCost-Shared's (`GET /api/calculator/template`).
+**Requests:** calls `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `GET /api/uploads/{batch}`, `GET /api/uploads/{batch}/failed-rows`, `POST /api/uploads/{batch}/import`; the template link is FE-RightCost-Shared's (`GET /api/calculator/template`).
 
 **Tables:** none.
 
@@ -1074,10 +1076,11 @@ import." Each row keeps its own Supplier (the server's rule). Right cost's Uploa
 
 **Purpose:** the Uploads page (`#all-uploads`, the Uploads icon at the side panel's foot; IA v3 part H, picture 07): every
 upload's batch on Right cost's table (RP.table): the status icon, Batch ID, Status, File Name, Object, Imported On,
-Completed On (India time, 12-hour), Records Processed ("done | total", a thin bar while In Progress), Summary (failed in red
-| passed in green); search by ID or name, sort, the filters Object and Status, Columns, tick boxes. A batch's side panel
+Completed On (India time, 12-hour), Records Processed ("done | total", a thin bar while In Progress), Summary ("1 failed" in
+red · "3 passed" in green); search by ID or name, sort, the filters Object and Status, Columns, tick boxes. A batch's side panel
 ("<Batch ID> · line by line", `#all-uploads/<batch>`): the count over a bar and one row a line (Line, Fabric, Should-cost
-Rs/m, Status); at Ready, "Import N rows", "Nothing is kept until you import." and Discard; Expired and Discarded said there.
+Rs/m, Status; after Import a failed line is "Not imported: why"); at Ready, "Import N rows", "Nothing is kept until you
+import." and Discard; "Download the failed rows"; Expired and Discarded said there.
 The Uploads icon's ring (`RP.shell.uploadsBusy`) while one of the person's uploads is working, asked about every 10 s
 only then. Each person sees their own uploads, an admin everyone's (the server's rule).
 
@@ -1085,7 +1088,7 @@ only then. Each person sees their own uploads, an admin everyone's (the server's
 - `web/pages/all-uploads.js`
 - `web/pages/all-uploads.css` (the page's and the side panel's own look)
 
-**Requests:** calls `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}`, `POST /api/uploads/{batch}/import`, `POST /api/uploads/{batch}/discard`.
+**Requests:** calls `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}`, `GET /api/uploads/{batch}/failed-rows`, `POST /api/uploads/{batch}/import`, `POST /api/uploads/{batch}/discard`.
 
 **Tables:** none.
 
@@ -1538,15 +1541,17 @@ Add, dated rates too), Blend yarn template, Freight charges, Exchange rates. Eac
 `@upload_log.logs(...)` (its row Completed with its counts, or Validation Failed with why); a purchase file's and a Fab
 library list's row follows their own job. A quote file from Bulk upload is held on the server and costed line by line in
 the background with today's check and costing (`rules/calculator.py` `_check_rows`, `rules/brain.py` `quote_costings`),
-going on after a restart; Import is today's upload of the same file (SHA-256 checked), Discard lets it go, 30 days unused
-and it is Expired. Each person sees their own uploads, an admin everyone's. Nothing here changes a figure or a rate.
+going on after a restart; Import is today's upload of the same file (SHA-256 checked) keeping only the lines that passed
+(costed; 10 Dec 2026: a failed line is never written to the fabric list, and the assistant's calculator_upload follows the
+same rule), the failed lines kept as an Excel in the file's layout with a Reason column to download; Discard lets it go, 30
+days unused and it is Expired. Each person sees their own uploads, an admin everyone's. Nothing here changes a figure or a rate.
 
 **Files:**
 - `rules/uploads.py` (the log: the row each upload makes, who sees what, the list, one batch line by line, India time)
 - `rules/quote_job.py` (Bulk upload's quote file: read on drop, the background job, Import, Discard, Expired)
 - `rules/uploads_routes.py` (the addresses, put on the app with one line in `server.py`; the AI assistant's read-only tools, one line in `mcp_server.py`)
 
-**Requests:** serves `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}` (anyone let in: each sees
+**Requests:** serves `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}`, `GET /api/uploads/{batch}/failed-rows` (anyone let in: each sees
 their own rows, an admin all), `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `POST /api/uploads/{batch}/import`,
 `POST /api/uploads/{batch}/discard` (do:upload). The upload points it logs keep their own addresses and blocks.
 
@@ -1804,6 +1809,7 @@ file held until Import (30 days at most), and each batch's lines (Line, Fabric, 
 
 **Files:**
 - `db/100_uploads.sql`
+- `db/170_upload_failed_rows.sql` (10 Dec 2026: upload_log.failed_file, a quote batch's failed rows as an Excel to download)
 - `data_uploads.py` (their SQL)
 
 **Tables:** upload_log, upload_log_line.
@@ -2039,6 +2045,7 @@ FE-Market-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/080_claude_connections.sql` | claude_request, claude_grant, claude_code, claude_token (DB-Connect) |
 | `db/110_notifications.sql` | notify_key, notify_device, notify_choice, notify_claim, notify_morning (DB-Notifications) |
 | `db/100_uploads.sql` | upload_log, upload_log_line (DB-Uploads) |
+| `db/170_upload_failed_rows.sql` | upload_log.failed_file (DB-Uploads) |
 | `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
 

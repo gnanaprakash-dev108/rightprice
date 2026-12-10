@@ -25,7 +25,8 @@
 .upl-pass { color: var(--rp-link); }
 .upl-fail { color: var(--rp-red); }
 .upl-quiet { color: var(--rp-text2); }
-.upl-sum b { font-weight: 700; }
+.upl-sum { white-space: nowrap; }
+.upl-sum .upl-fail, .upl-sum .upl-pass { font-weight: 600; }
 .upl-pipe { color: var(--rp-text2); }
 
 /* Records Processed: "done | total", a thin bar under it while In Progress */

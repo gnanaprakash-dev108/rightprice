@@ -4,6 +4,28 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Only the rows that passed are imported; the failed rows listed and downloaded (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
+
+GP saw "1 failed | 3 passed" and a button "Import 4 rows" that imported the failed row too. The rule now (one place:
+`quote_job._line_result`): Costed and Already kept pass; Not costed and Left out fail and are never written to the fabric
+list. `_finish` counts only the costed lines as importable (`Import 3 rows`, `1 row` singular; none: Completed, "No row passed
+the check", or "Nothing new to import" when every passed row is kept already); a batch checked before this change reads its
+importable from its counts (`uploads.shown`). Import passes the costed lines to `calculator.accept(only=...)`, which keeps
+only those rows when costed: the server refuses failed rows whatever the screen shows, and Import with no costed line is
+refused (409). After Import the failed lines say "Not imported: <why>". When the last line is done the failed lines are kept
+as an Excel in the file's own layout (the sheet read, its headings, only the failed rows) with a Reason column
+(`quote_job.failed_book`, upload_log.failed_file, db/170), served by `GET /api/uploads/{batch}/failed-rows` (the uploader or an
+admin); let go at Discard and Expired. `uploads.batch` gives the first 10 failed lines (`failed_lines`, `failed_count`,
+`failed_more`) and `no_import_words`. The Summary reads "1 failed · 3 passed" (`uploads.summary_words`) everywhere. The
+assistant's calculator_upload keeps only the rows that pass too (`quote_job.keep_passed`: each line checked and costed as the
+job does, then `accept(only=...)`; the rest returned in `not_imported` with why), and `uploads.quote_counts` counts them as
+failed. The Purchases page's "Rows left out" download was looked at for reuse: it lists PO lines in its own columns, so the
+quote file's own layout is written here instead.
+
+Checked: check_server uploads part and its assistant part (`checks/uploads_checks.py`: Summary "2 failed · 118 passed", Import
+118 rows, the line without PPI never kept, "Not imported: why", the failed rows' Excel in the template's columns + Reason read
+back as the template, a file of only not-costed rows refused at Import, calculator_upload keeping 1 of 2); ruff; blocks_check.
+
 ## IA v3 part H, the server side (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-uploads; GP's spec docs/specs/ia-v3.md H and answers 42-49, 53; not merged)
 
 New block. Every upload point's rules function is marked `@upload_log.logs(<object>, ...)` (one line each, so the screen's

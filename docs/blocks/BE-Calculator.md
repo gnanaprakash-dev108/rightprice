@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## accept(only=...): Bulk upload keeps only the rows that passed (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
+
+`calculator.accept` takes `only` (the Excel row numbers that passed Bulk upload's check, BE-Uploads' rule): only those rows are
+kept, and only when costed; every other row is said in `not_imported` and never written to the fabric list. Without `only`
+(Right cost's address, the Fabric list's upload and its tool) nothing changes. `open_book` sets aside a column named
+`Reason` (`REASON_COLUMN`): the failed rows downloaded from Bulk upload carry it, and are read back as the template. The
+assistant's calculator_upload now keeps only the rows that pass, through `quote_job.keep_passed` (BE-Uploads), as Bulk
+upload's Import does; its address `POST /api/calculator/upload` is unchanged (no screen calls it).
+
+Checked: check_server uploads part (`checks/uploads_checks.py`), calculator part's assistant check (one row, unchanged); ruff.
+
 ## The feature switch for Claude's tools (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `FEATURE_ROUTES` names the addresses the switch holds back (each calls `feature_or_403`; a connector check holds the list

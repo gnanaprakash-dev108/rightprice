@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Only the rows that passed; the failed rows under the result line (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
+
+The Import button says the server's `import_words` ("Import 3 rows", "Import 1 row"): only the rows that passed. With none,
+no button and "No row passed the check". The result line reads "1 failed · 3 passed". Under it, the failed rows (Line as the
+file has it, Fabric, Why; the first 10) with "and N more on Uploads" (opens the batch on the Uploads page) and "Download the
+failed rows" (`GET /api/uploads/{batch}/failed-rows`: the file's own layout with a Reason column, to fix and drop here again;
+Bulk upload sets the Reason column aside when it reads the file back). After Import the batch is read again, so the failed
+rows stay listed as "Not imported: why".
+
+Checked: check_browser uploads (`checks/all_uploads_browser.py`: the failed rows and the download, Import 10 rows, a file whose
+rows all fail) and 2-calc (`checks/calculator_browser.py`: Import 2 rows, B-3 not imported); node --check.
+
 ## IA v3 part H: Bulk upload (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 New block (picture 06). The drop zone and "Download the template"; Freight included, GST included (its % box) and Priced a

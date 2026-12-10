@@ -3,8 +3,12 @@ section "uploads" with one line. An app of its own with users and roles on (an a
 - New cost > Bulk upload: Freight included, GST included and Priced a kilo start unticked; Mill and Plant show when Freight
   included is ticked (and GST's % box when GST included is), and stay hidden for a file whose rows name their mill;
 - a made-up quote file dropped is read (its layout and lines), Check the file costs it in the background, the pop-up left
-  open shows the count and, once ready, "Import N rows" with "Nothing is kept until you import."; nothing is kept before
-  Import; Import keeps the rows (Right cost's list has them);
+  open shows the count and, once ready, "Import N rows" (only the rows that passed, 10 Dec 2026) with "Nothing is kept
+  until you import."; under the result line the rows that failed (line, fabric, why) and "Download the failed rows" (the
+  file's layout with a Reason column); nothing is kept before Import; Import keeps the rows that passed only (Right cost's
+  list has them), the failed ones then "Not imported: why";
+- a file whose rows all fail: "No row passed the check", no Import, the first 10 failed rows and "and 2 more on Uploads",
+  which opens the batch on the Uploads page;
 - the Uploads page (#all-uploads): picture 07's columns in its order, the newest first, the batch's Records Processed and
   Summary, an exact search by the batch ID, and the next page only when asked (a page of PAGE rows);
 - a batch's side panel: "<Batch ID> · line by line", the count words, one row per line (Line, Fabric, Should-cost Rs/m,
@@ -77,6 +81,7 @@ def run(data, check, cb):
             bulk_upload(page, app, check, path)
             uploads_page(page, app, check)
             side_panel(page, app, check, cb)
+            none_passed(page, app, check, data)
             paging(page, app, check, cb)
             check("Bulk upload and the Uploads page: no error in the browser's console", not page.errors, str(page.errors[:3]))
             page.context.close()
@@ -124,22 +129,38 @@ def bulk_upload(page, app, check, path):
     page.wait_for_selector(".popup .bulk-import", timeout=180000)
     batch_txt = page.inner_text(".popup .bulk-batch")
     label = page.inner_text(".popup .bulk-import")
+    failed = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable tbody tr')].map(tr => [...tr.cells].map(td => td.textContent.trim()))")
+    with page.expect_download() as got:
+        page.click(".popup .bulk-fdl")
+    xlsx = got.value.path()
+    import pandas as pd
+    sheet = pd.read_excel(xlsx)
+    sent = list(pd.read_excel(path).columns)
+    check("Bulk upload (10 Dec 2026): under the result line the rows that failed, each with its line as the file has it, its fabric code and why; "
+          "\"Download the failed rows\" gives an Excel in the file's own template with a Reason column, the failed rows only",
+          len(failed) == 2 and failed[0][:2] == ["3", "MUBU002"] and failed[0][2].startswith("Not costed: ")
+          and failed[1] == ["6", "(no code)", "Left out: no fabric code"] and got.value.suggested_filename.endswith("failed rows.xlsx")
+          and list(sheet.columns) == sent + ["Reason"] and len(sheet) == 2 and sheet["Fabric code"].iloc[0] == "MUBU002"
+          and sheet["Reason"].iloc[1] == "Left out: no fabric code", f"{failed} {list(sheet.columns)[-2:]} {len(sheet)}")
     kept_before = any(str((r.get("mill") or {}).get("Fab Code") or r.get("code") or "").startswith("MUBU") for r in app.api("/api/list", {}, who=ADMIN)["rows"])
     paths = [urllib.parse.urlsplit(u).path for u in page.asked]
     check("Bulk upload: the made-up file read when dropped (the RightPrice template, 12 lines; its rows name their mill, so Mill stays hidden); "
-          "Check the file says each line is costed in the background (see Uploads), the ring asked; left open: 12 | 12, Import 11 rows, "
-          "\"Nothing is kept until you import.\", and nothing kept yet",
+          "Check the file says each line is costed in the background (see Uploads), the ring asked; left open: 12 | 12, 2 failed · 10 passed, "
+          "Import 10 rows (the rows that passed), \"Nothing is kept until you import.\", and nothing kept yet",
           read.startswith("The RightPrice template · 12 lines") and mill_hidden and ("background" in said or "Ready to import" in said)
-          and "12 | 12" in batch_txt and label == "Import 11 rows" and "Nothing is kept until you import." in batch_txt and not kept_before
+          and "12 | 12" in batch_txt and "2 failed · 10 passed" in batch_txt and label == "Import 10 rows" and "Nothing is kept until you import." in batch_txt and not kept_before
           and "/api/uploads/quotes/read" in paths and "/api/uploads/working" in paths, f"{read!r} {mill_hidden} {said!r} {batch_txt!r} {label!r} {kept_before}")
     page.click(".popup .bulk-import")
     page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')")
     toast = page.inner_text("#toast")
+    page.wait_for_selector(".popup .bulk-ftable td:has-text('Not imported')")
+    after = page.evaluate("() => [...document.querySelectorAll('.popup .bulk-ftable tbody tr')].map(tr => tr.cells[2].textContent.trim())")
     kept = sorted({str((r.get("mill") or {}).get("Fab Code") or "") for r in app.api("/api/list", {}, who=ADMIN)["rows"]} & {f"MUBU{k:03d}" for k in range(1, 13)})
     batches = sum(1 for r in app.api("/api/uploads?limit=50", who=ADMIN)["rows"] if r["filename"] == "MU bulk quotes.xlsx")
-    check("Bulk upload: Check the file clicked twice made one batch; Import keeps the 11 rows (the costed ones and the one not costed; the line "
-          "without a code left out) and says so", batches == 1 and "Imported: 11 added" in toast and len(kept) == 11 and "MUBU005" not in kept,
-          f"{batches} batches {toast!r} {kept}")
+    check("Bulk upload: Check the file clicked twice made one batch; Import keeps only the 10 rows that passed (not the one not costed, not "
+          "the line without a code) and says so; the failed rows stay listed, \"Not imported: why\"",
+          batches == 1 and "Imported: 10 added" in toast and len(kept) == 10 and "MUBU005" not in kept and "MUBU002" not in kept
+          and len(after) == 2 and all(x.startswith("Not imported: ") for x in after), f"{batches} batches {toast!r} {kept} {after}")
     page.keyboard.press("Escape")
 
 
@@ -151,10 +172,10 @@ def uploads_page(page, app, check):
     api_first = app.api("/api/uploads?limit=1", who=ADMIN)["rows"][0]
     crumb = page.inner_text(".main .title")
     check("The Uploads page: picture 07's columns in its order (the status icon, Batch ID, Status, File Name, Object, Imported On, Completed On, "
-          "Records Processed, Summary), the newest first; the quote file Completed, 12 | 12, Summary 2 | 10, India time",
+          "Records Processed, Summary), the newest first; the quote file Completed, 12 | 12, Summary \"2 failed · 10 passed\", India time",
           crumb == "Uploads" and heads == HEADS and first.get("batch") == api_first["batch"] and first.get("status") == "Completed"
           and first.get("filename") == "MU bulk quotes.xlsx" and first.get("object") == "Right cost quotes" and first.get("records") == "12 | 12"
-          and first.get("summary") == "2 | 10" and first.get("imported_on", "")[-2:] in ("AM", "PM"), f"{crumb!r} {heads} {first}")
+          and first.get("summary") == "2 failed · 10 passed" and first.get("imported_on", "")[-2:] in ("AM", "PM"), f"{crumb!r} {heads} {first}")
     # an exact search by the batch ID
     page.fill(f"{T} .rctool input", api_first["batch"])
     page.click(f"{T} .rctool button[aria-label^='Exact search']")
@@ -179,19 +200,21 @@ def side_panel(page, app, check, cb):
     lines = {r[0]: r for r in page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table tbody tr')].map(tr => [...tr.cells].map(td => td.textContent.trim()))")}
     state_ = page.inner_text(".upl-side .upl-state") if page.locator(".upl-side .upl-state").count() else ""
     more = page.inner_text(".upl-side .upl-more") if page.locator(".upl-side .upl-more").count() else ""
+    dl_btn = page.locator(".upl-side .upl-foot .upl-fdl:has-text('Download the failed rows')").count()
     page.click(".upl-side .upl-more")
     page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table tbody tr').length === 10")
     page.click(".upl-side .upl-more")
     page.wait_for_function("() => document.querySelectorAll('.upl-side .upl-table tbody tr').length === 12")
     after = page.evaluate("() => [...document.querySelectorAll('.upl-side .upl-table tbody tr')].map(tr => tr.cells[0].textContent.trim())")
     check("A batch's side panel (picture 07, GP's answer 48): \"<Batch ID> · line by line\", the count over a bar, one row per line (Line, "
-          "Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: Costed at the example's should-cost (Rs 177.16 on the fresh made-up master), \"Not costed: why\", \"Left out: no fabric "
-          "code\"; after Import, Imported: 11 added",
+          "Fabric, Should-cost Rs/m, Status), a page of 5 and the next 5 when asked: Costed at the example's should-cost (Rs 177.16 on the fresh made-up master); "
+          "after Import, Imported: 10 added, the failed lines \"Not imported: why\" (\"Not imported: no fabric code\") and Download the failed rows",
           head == f"{batch} · line by line" and "12 of 12 lines" in count and "10 costed" in count and "1 not costed" in count and "1 left out" in count
           and cols == ["Line", "Fabric", "Should-cost Rs/m", "Status"] and len(lines) == 5 and more == "Show the next 5"
           and after == [str(k) for k in range(1, 13)] and lines["1"][2] == ex_cost and lines["1"][3] == "Costed"
-          and lines["2"][3].startswith("Not costed: ") and lines["5"][3] == "Left out: no fabric code" and lines["5"][1] == ""
-          and page.locator(".upl-side .upl-bar").count() == 1 and state_.startswith("Imported: 11 added"), f"{head!r} {count!r} {cols} {lines.get('2')} {lines.get('5')} {state_!r} {more!r} {after} {ex_cost}")
+          and lines["2"][3].startswith("Not imported: ") and lines["5"][3] == "Not imported: no fabric code" and lines["5"][1] == ""
+          and page.locator(".upl-side .upl-bar").count() == 1 and state_.startswith("Imported: 10 added") and dl_btn == 1,
+          f"{head!r} {count!r} {cols} {lines.get('2')} {lines.get('5')} {state_!r} {more!r} {after} {ex_cost} {dl_btn}")
     page.keyboard.press("Escape")
     # a batch waiting for Import: Import N rows, "Nothing is kept until you import.", Discard
     b = start(app, cb, quote_file(2, "MUBW"), "MU waiting.xlsx", ADMIN)
@@ -207,6 +230,37 @@ def side_panel(page, app, check, cb):
     check("A batch at Ready to import (its address opens its side panel): Import 2 rows, \"Nothing is kept until you import.\" and Discard; "
           "Discard leaves it Discarded, nothing kept", "Import 2 rows" in foot and "Nothing is kept until you import." in foot and "Discard" in foot
           and on_row == 1 and gone == "discarded", f"{foot!r} {on_row} {gone}")
+    page.keyboard.press("Escape")
+
+
+def none_passed(page, app, check, data):
+    """A file whose rows all fail (12 lines without PPI): "No row passed the check", no Import; the first 10 failed rows listed
+    and "and 2 more on Uploads", which opens the batch's side panel on the Uploads page."""
+    import os
+    import uploads_checks
+    path = os.path.join(data, "MU none passed.xlsx")
+    with open(path, "wb") as f:
+        f.write(uploads_checks._book([dict(r, PPI=None) for r in uploads_checks.quote_rows(12, "MUNP", 0, 0, MILL)]))
+    go(page, app, "rightcost?new=bulk")
+    page.wait_for_selector(".popup .bulk-zone")
+    page.set_input_files(".popup .bulk input[type=file]", path)
+    page.wait_for_selector(".popup .bulk-read:has-text('lines')")
+    page.click(".popup .bulk-check")
+    page.wait_for_selector(".popup .bulk-none", timeout=180000)
+    none = page.inner_text(".popup .bulk-none")
+    rows = page.locator(".popup .bulk-ftable tbody tr").count()
+    more = page.inner_text(".popup .bulk-more")
+    imp = page.locator(".popup .bulk-import").count()
+    dl = page.locator(".popup .bulk-fdl").count()
+    page.click(".popup .bulk-more")
+    page.wait_for_selector(".upl-side .upl-table tbody tr")
+    head = page.inner_text(".upl-side h2")
+    batch = app.api("/api/uploads?limit=1", who=ADMIN)["rows"][0]
+    check("Bulk upload: a file whose rows all fail says \"No row passed the check\" with no Import button; the first 10 failed rows listed and "
+          "\"and 2 more on Uploads\", which opens that batch on the Uploads page; its failed rows download",
+          none == "No row passed the check" and imp == 0 and rows == 10 and more == "and 2 more on Uploads" and dl == 1
+          and batch["filename"] == "MU none passed.xlsx" and head == f"{batch['batch']} · line by line" and "#all-uploads/" in page.url,
+          f"{none!r} {imp} {rows} {more!r} {dl} {head!r} {page.url}")
     page.keyboard.press("Escape")
 
 

@@ -3,8 +3,9 @@ costed line by line in the background, on made-up files only. Called by check_se
 after stage 2's and the Fab library's parts (their uploads must each have made a row).
 
 H12: a made-up 120-line quote file goes In Progress and counts to 120 | 120 while another page is asked; a line without PPI
-is "Not costed: why", a line without a fabric code "Left out: no fabric code"; Summary 2 | 118; Ready to import; Import
-119 rows; Completed; the Qlty-1 line costs 177.16 as Create cost does; a wrong file is Validation Failed and keeps nothing;
+is "Not costed: why", a line without a fabric code "Left out: no fabric code"; Summary "2 failed · 118 passed"; Ready to
+import; Import 118 rows (only the rows that passed, 10 Dec 2026: the failed rows are never written to the fabric list, they
+stay in the batch as "Not imported: why" and download as an Excel in the file's layout with a Reason column); Completed; the Qlty-1 line costs 177.16 as Create cost does; a wrong file is Validation Failed and keeps nothing;
 a job stopped halfway goes on after a restart to the same counts; a Buyer sees only their own rows; a purchase file and a
 Fab library upload each made a row. Paging is proved with a page of 2."""
 import io
@@ -103,8 +104,8 @@ def _run(c, check, server):
           b.get("records_shown") == "120 | 120" and moving == sorted(moving) and b.get("lines_done") == 120, f"{b.get('records_shown')} seen {moving[:5]}...{moving[-3:]}")
     lines = {x["n"]: x for x in c.get(f"/api/uploads/{bid}", params={"limit": 500}).json()["lines"]}
     qlty = c.post("/api/cost", json=__import__("masters").EXAMPLE_ROW).json()["total_per_m"]
-    check(f"{k} H12: Summary 2 | 118; Ready to import; Import 119 rows; nothing is kept until Import",
-          b.get("status") == "ready" and b.get("summary_shown") == "2 | 118" and b.get("importable") == 119 and b.get("import_words") == "Import 119 rows"
+    check(f"{k} H12 (10 Dec 2026): Summary '2 failed · 118 passed'; Ready to import; Import 118 rows (only the rows that passed); nothing is kept until Import",
+          b.get("status") == "ready" and b.get("summary_shown") == "2 failed · 118 passed" and b.get("importable") == 118 and b.get("import_words") == "Import 118 rows"
           and b.get("nothing_kept") == "Nothing is kept until you import." and b.get("icon") == "waiting" and len(common.read_log()) == log_before,
           str({x: b.get(x) for x in ("status", "summary_shown", "importable", "import_words")}))
     check(f"{k} H12: the line without PPI is 'Not costed: <why>', the one without a fabric code 'Left out: no fabric code'; the words "
@@ -146,18 +147,44 @@ def _run(c, check, server):
     lines2 = {x["n"]: x for x in c.get(f"/api/uploads/{r2['batch']}", params={"limit": 500}).json()["lines"]}
     check(f"{k} H12: a job stopped halfway (50 of 120 lines) goes on after a restart from the next line and ends with the same counts and lines",
           mid.get("status") == "working" and mid.get("lines_done") == 50 and b2.get("status") == "ready" and b2.get("records_shown") == "120 | 120"
-          and b2.get("summary_shown") == "2 | 118" and b2.get("importable") == 119
+          and b2.get("summary_shown") == "2 failed · 118 passed" and b2.get("importable") == 118
           and all((lines2[n]["status"], lines2[n]["should"]) == (lines[n]["status"], lines[n]["should"]) for n in lines),
           str({"mid": mid.get("lines_done"), "end": b2.get("records_shown"), "summary": b2.get("summary_shown")}))
 
-    # ---------------------------------------------------------------- Import
+    # ---------------------------------------------------------------- the failed rows, before Import: listed, and an Excel to fix
+    fl = b.get("failed_lines") or []
+    check(f"{k} the failed rows listed with the batch (line as the file has it, fabric code, why), the first {uploads.FAILED_SHOWN} at most",
+          [(x["line"], x["fabric"]) for x in fl] == [(3, "MUUP002"), (18, "")] and b.get("failed_count") == 2 and b.get("failed_more") == 0
+          and fl[0]["status_words"].startswith("Not costed: ") and fl[1]["status_words"] == "Left out: no fabric code"
+          and b.get("has_failed_rows") and b.get("failed_rows_url") == f"/api/uploads/{bid}/failed-rows", str(fl)[:300])
+    dl = c.get(f"/api/uploads/{bid}/failed-rows")
+    import pandas as pd
+    got_x = pd.read_excel(io.BytesIO(dl.content)) if dl.status_code == 200 else pd.DataFrame()
+    sent_cols = list(pd.read_excel(io.BytesIO(data)).columns)
+    again_x = c.post("/api/uploads/quotes/read", files={"file": ("MU fixed.xlsx", dl.content)}).json() if dl.status_code == 200 else {}
+    check(f"{k} Download the failed rows: an Excel in the file's own template (its columns, in order) with a Reason column, the 2 failed rows "
+          "only; dropped on Bulk upload again it reads as the RightPrice template (the Reason column set aside)",
+          dl.status_code == 200 and "failed rows" in dl.headers.get("content-disposition", "") and list(got_x.columns) == sent_cols + ["Reason"]
+          and len(got_x) == 2 and got_x["Fabric code"].iloc[0] == "MUUP002" and pd.isna(got_x["Fabric code"].iloc[1])
+          and str(got_x["Reason"].iloc[0]).startswith("Not costed: ") and got_x["Reason"].iloc[1] == "Left out: no fabric code"
+          and again_x.get("kind") == "RightPrice template" and again_x.get("lines") == 2,
+          f"{dl.status_code} {list(got_x.columns)[-3:]} {got_x.get('Reason', pd.Series(dtype=str)).tolist()} {again_x.get('kind')} {again_x.get('lines')}")
+
+    # ---------------------------------------------------------------- Import: only the rows that passed
     imp = c.post(f"/api/uploads/{bid}/import")
-    after = c.get(f"/api/uploads/{bid}").json()
+    after = c.get(f"/api/uploads/{bid}", params={"limit": 500}).json()
     kept = common.read_log()
     mine = kept[kept["Fabric code"].astype(str).str.startswith("MUUP")] if "Fabric code" in kept.columns else kept.iloc[0:0]
-    check(f"{k} H8: Import is today's upload of the held file: 119 rows added; the batch is Completed, 'Imported: 119 added', its file let go",
-          imp.status_code == 200 and imp.json().get("imported") == 119 and after.get("status") == "completed" and after.get("imported_words") == "Imported: 119 added"
-          and len(kept) == log_before + 119 and len(mine) == 119 and not after.get("can_import"), f"{imp.status_code} {str(imp.json())[:200]} {after.get('status')}")
+    check(f"{k} H8 (10 Dec 2026): Import keeps only the rows that passed: 118 rows added (not the line without PPI, not the one without a code); "
+          "the batch is Completed, 'Imported: 118 added', its file let go",
+          imp.status_code == 200 and imp.json().get("imported") == 118 and after.get("status") == "completed" and after.get("imported_words") == "Imported: 118 added"
+          and len(kept) == log_before + 118 and len(mine) == 118 and "MUUP002" not in set(mine["Fabric code"].astype(str)) and not after.get("can_import"),
+          f"{imp.status_code} {str(imp.json())[:200]} {after.get('status')} {len(mine)}")
+    by_n = {x["n"]: x for x in after.get("lines") or []}
+    check(f"{k} after Import the failed rows stay in the batch, 'Not imported: why', and still download",
+          by_n.get(2, {}).get("status_words", "").startswith("Not imported: ") and by_n.get(17, {}).get("status_words") == "Not imported: no fabric code"
+          and by_n.get(1, {}).get("status_words") == "Costed" and [x["status_words"] for x in after.get("failed_lines") or []][1:] == ["Not imported: no fabric code"]
+          and c.get(f"/api/uploads/{bid}/failed-rows").status_code == 200, str([by_n.get(2), by_n.get(17)])[:300])
     again = c.post(f"/api/uploads/{bid}/import")
     check(f"{k} a batch imported once cannot be imported again (409)", again.status_code == 409, str(again.status_code))
     rc = server._ready_costs(c, until=lambda d: any(x.get("code") == "MUUP001" for x in d["rows"]))
@@ -167,7 +194,7 @@ def _run(c, check, server):
     # the restarted batch: discarded; another, expired
     dis = c.post(f"/api/uploads/{r2['batch']}/discard")
     check(f"{k} Discard: the batch is Discarded, its file let go, nothing kept", dis.status_code == 200 and dis.json().get("status") == "discarded"
-          and len(common.read_log()) == log_before + 119, str(dis.json())[:200])
+          and len(common.read_log()) == log_before + 118 and c.get(f"/api/uploads/{r2['batch']}/failed-rows").status_code == 404, str(dis.json())[:200])
     r3 = start(c, _book(quote_rows(n=3, prefix="MUEX")), name="MU expiring.xlsx").json()
     b3 = wait(c, r3["batch"])
     with store.get().tx(write=du.WRITE) as cx:
@@ -196,7 +223,7 @@ def _run(c, check, server):
     c.get("/api/uploads", params={"limit": 1})
     b4 = wait(c, r4["batch"])
     check(f"{k} a batch whose worker died (no sign of life) is taken up again from a read of the Uploads list and finishes with the same counts",
-          stuck.get("status") == "working" and b4.get("status") == "ready" and b4.get("records_shown") == "5 | 5" and b4.get("summary_shown") == "1 | 4",
+          stuck.get("status") == "working" and b4.get("status") == "ready" and b4.get("records_shown") == "5 | 5" and b4.get("summary_shown") == "1 failed · 4 passed",
           str([stuck.get("status"), b4.get("status"), b4.get("records_shown"), b4.get("summary_shown")]))
 
     # ---------------------------------------------------------------- an Import a restart stopped
@@ -213,7 +240,7 @@ def _run(c, check, server):
     imp4 = c.post(f"/api/uploads/{r4['batch']}/import")
     check(f"{k} an Import a restart stopped ('Importing' with no sign of it for 5 minutes) is let go: the batch can be imported again; "
           "one going on now makes Import and Discard wait (409)",
-          busy_i == 409 and busy_d == 409 and freed == "" and imp4.status_code == 200 and imp4.json().get("imported") == 5,
+          busy_i == 409 and busy_d == 409 and freed == "" and imp4.status_code == 200 and imp4.json().get("imported") == 4,
           str([busy_i, busy_d, freed, imp4.status_code, str(imp4.json())[:120]]))
 
     # ---------------------------------------------------------------- held files: at most OPEN_CAP waiting per person
@@ -273,9 +300,16 @@ def _run(c, check, server):
     # ---------------------------------------------------------------- nothing to import; Validation Failed
     nothing = start(c, _book([dict(x, **{"Fabric code": None}) for x in quote_rows(n=2, prefix="MUNO")]), name="MU no codes.xlsx").json()
     bn = wait(c, nothing["batch"])
-    check(f"{k} answer 43: a file with nothing to import goes to Completed with ⚠, no Import",
-          bn.get("status") == "completed" and bn.get("icon") == "warn" and not bn.get("can_import") and bn.get("summary_shown") == "2 | 0",
-          str({x: bn.get(x) for x in ("status", "icon", "summary_shown")}))
+    no_ppi = wait(c, start(c, _book([dict(x, PPI=None) for x in quote_rows(n=2, prefix="MUNP")]), name="MU no ppi.xlsx").json()["batch"])
+    forced = c.post(f"/api/uploads/{no_ppi['batch']}/import")
+    check(f"{k} answer 43: a file with nothing to import goes to Completed with ⚠, no Import, 'No row passed the check' (a file of rows not "
+          "costed too: never imported, Import refused on the server); its failed rows still download",
+          bn.get("status") == "completed" and bn.get("icon") == "warn" and not bn.get("can_import") and bn.get("summary_shown") == "2 failed · 0 passed"
+          and bn.get("no_import_words") == "No row passed the check" and not bn.get("import_words")
+          and no_ppi.get("status") == "completed" and no_ppi.get("no_import_words") == "No row passed the check" and forced.status_code == 409
+          and not any(str(x).startswith("MUNP") for x in common.read_log().get("Fabric code", []))
+          and c.get(f"/api/uploads/{bn['batch']}/failed-rows").status_code == 200,
+          str({x: bn.get(x) for x in ("status", "icon", "summary_shown", "no_import_words")}) + f" {no_ppi.get('status')} {forced.status_code}")
     log_n = len(common.read_log())
     bad = start(c, b"this is not a workbook", name="MU not excel.xlsx").json()
     bb = wait(c, bad["batch"])
@@ -293,7 +327,7 @@ def _run(c, check, server):
     rows49[2]["Supplier"] = None
     b49 = wait(c, start(c, _book(rows49), name="MU q49.xlsx", mill="MU Box Mill").json()["batch"])
     l49 = {x["n"]: x["status_words"] for x in c.get(f"/api/uploads/{b49['batch']}").json()["lines"]}
-    nomill = [dict(x, Supplier=None) for x in quote_rows(n=2, prefix="MUNM")]
+    nomill = [dict(x, Supplier=None) for x in quote_rows(n=2, prefix="MUNM", no_ppi=0)]
     drop_nm = c.post("/api/uploads/quotes/read", files={"file": ("MU no mill.xlsx", _book(nomill))}).json()
     bnm = wait(c, start(c, _book(nomill), name="MU no mill.xlsx", mill="MU Box Mill", plant="F011", freight_included=1).json()["batch"])
     c.post(f"/api/uploads/{bnm['batch']}/import")
@@ -438,4 +472,13 @@ def assistant(call, check, tag):
     one = call("upload_batch", batch=rows[0]["batch"]) if rows else {}
     check(tag + "uploads_log lists the batches (the fixed key sees everyone's) and upload_batch gives one line by line",
           "all" in got and got.get("sees_all") is True and rows and one.get("batch") == rows[0]["batch"], str(got)[:200])
+    import base64
+    from rules import common
+    two = base64.b64encode(_book(quote_rows(n=2, prefix="MUAIP", no_code=0))).decode()
+    cu = call("calculator_upload", file_base64=two, file_name="MU ai passed only.xlsx")
+    kept = {str(x) for x in common.read_log().get("Fabric code", [])}
+    ni = cu.get("not_imported") or []
+    check(tag + "calculator_upload keeps only the rows that pass, as Bulk upload's Import (10 Dec 2026): the row without PPI is not kept and "
+                "is named with why", cu.get("added") == 1 and "MUAIP001" in kept and "MUAIP002" not in kept
+          and [x.get("code") for x in ni] == ["MUAIP002"] and str(ni[0].get("why")).startswith("Not costed: "), str(cu)[:300])
     return rows[0]["batch"] if rows else "U-0001"
