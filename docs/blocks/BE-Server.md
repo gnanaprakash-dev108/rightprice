@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+`rules/common.py`: `get_masters_at()` gives the rate master with the rate_version id it was read at (both of one version: read again if a save came between). The re-read after a change is under a lock, so requests at the same moment wait for one read instead of each making its own. `get_masters()` is unchanged for its callers.
+
+After the cold review: `get_masters_at` reads through `masters.load_at` (id and workbook in one statement), and the lock is an RLock.
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 `GET /api/costs/status` ({ready, updating}, from rules/brain.py busy, as /api/costs says them): what the pages other

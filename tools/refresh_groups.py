@@ -25,7 +25,8 @@ COSTED_NOW = {"100% cotton"}
 
 
 def main():
-    m = dict(masters.load())
+    at, m = masters.load_at()          # the version read: the save below is refused if anyone saved since
+    m = dict(m)
     wb = load_workbook(open(MASTER_DATA, "rb"), read_only=True)
     blends = {str(r[4]).strip() for n, r in enumerate(wb["BlendsMapping"].iter_rows(values_only=True)) if n and r[4]}
     rows = [r for r in wb["FabricDropDown"].iter_rows(values_only=True)]
@@ -60,7 +61,8 @@ def main():
         (add if g else skipped).append((w, g))
     if add:
         m["Weaves"] = pd.concat([wv, pd.DataFrame(add, columns=["Weave", "Weave group"])], ignore_index=True)
-    masters.save(m)
+    from rules import rates
+    rates.save_masters(m, reason="Content groups and weaves refreshed (tools/refresh_groups.py)", base=at)
     print(cg.to_string(index=False))
     print(f"Weaves: {len(have)} before, {len(add)} added. Not woven or not recognised, left out:",
           [w for w, _ in skipped])

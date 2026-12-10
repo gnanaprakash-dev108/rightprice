@@ -3234,9 +3234,11 @@ def main():
                     return got
                 first = warp_yarns()
                 yarn_table = app.api("/api/table/Yarn_Rates")
-                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"] + [["Cotton 99S", "Cotton", "99S", 99, 500, time.strftime("%Y-%m-%d"), "Browser check"]]}, method="PUT")
+                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"] + [["Cotton 99S", "Cotton", "99S", 99, 500, time.strftime("%Y-%m-%d"), "Browser check"]],
+                                                    "base_version": yarn_table["rate_version"]}, method="PUT")
                 second = warp_yarns()
-                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"]}, method="PUT")     # as it was
+                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"],
+                                                  "base_version": app.api("/api/table/Yarn_Rates")["rate_version"]}, method="PUT")     # as it was
                 check("Create cost reads the rate master's lists afresh each time the popup opens: a yarn added since shows without a reload",
                       not any("Cotton 99S" in o for o in first) and any("Cotton 99S" in o for o in second) and not page.errors, f"{len(first)} then {len(second)} yarns, {page.errors[:3]}")
                 page.context.close()

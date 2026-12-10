@@ -35,6 +35,17 @@ def load():
     """The rate master in use, as its tables: the database's latest version. With no PostgreSQL named (store.missing():
     a laptop running the offline scripts, tools/refresh_groups.py, check_engine.py),
     the rate master that comes with the code, data/Rate_Master.xlsx, which those scripts read and change."""
+    return load_at()[1]
+
+
+def _latest(c):
+    r = c.one("SELECT id, workbook FROM rate_version ORDER BY id DESC LIMIT 1")
+    return None if r is None else (int(r[0]), bytes(r[1]))
+
+
+def load_at():
+    """(the rate_version id, the rate master): both of one version, read in one statement, so a save can be refused when
+    someone saved since (rules/rates.py save_masters). The id is None with no database (the rate master in the code folder)."""
     if store.missing():
         if not _said["offline"]:
             _said["offline"] = True
@@ -43,10 +54,10 @@ def load():
         if not os.path.exists(SHIPPED_MASTER):
             _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
-            return _add_missing_tables(pd.read_excel(io.BytesIO(f.read()), sheet_name=None))
+            return None, _add_missing_tables(pd.read_excel(io.BytesIO(f.read()), sheet_name=None))
     s = store.get()
-    data = s.read_rates()
-    if data is None:
+    got = s._read(_latest)
+    if got is None:
         # first start, a database with no rate master at all: begin from the rate master that came with the code (made up:
         # tools/make_up_masters.py). A database that holds any rate version never takes it (store.begin_rates), so a deploy
         # never adds to, changes or replaces a server's rates (GP, 4 Dec 2026, "Repo clean-up").
@@ -54,9 +65,9 @@ def load():
             _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
             s.begin_rates(f.read(), reason="Begun from the rate master that came with the code")
-        data = s.read_rates()
-    m = pd.read_excel(io.BytesIO(data), sheet_name=None)
-    return _add_missing_tables(m)
+        got = s._read(_latest)
+    m = pd.read_excel(io.BytesIO(got[1]), sheet_name=None)
+    return got[0], _add_missing_tables(m)
 
 
 def _build_starting_master():

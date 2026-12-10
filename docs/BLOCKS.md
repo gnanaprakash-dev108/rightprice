@@ -1866,6 +1866,8 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/p2_checks.py` (check_server.py's part "p2" and its assistant part's P2 tools, part P2)
 - `checks/p2_browser.py` (check_browser.py's section "p2", part P2)
 - `checks/rates_browser.py` (check_browser.py's section "rates", IA v3 part E: Rates and settings)
+- `checks/rate_conflict_checks.py` (check_server.py's part "rates": two saves of the rates from the same version, one refused with 409, no change lost; 10 Dec 2026)
+- `checks/rate_conflict_browser.py` (check_browser.py's section "rates", from checks/rates_browser.py: the 409 shown on a Rate card chip, what was typed kept; 10 Dec 2026)
 - `checks/millcards_browser.py` (check_browser.py's section "millcards", IA v3 part F's screens: a rate card per mill, Freight charges' mills and default)
 - `checks/p1_checks.py` (check_server.py's part "p1", part P1)
 - `checks/p1_browser.py` (check_browser.py's section "p1", part P1)

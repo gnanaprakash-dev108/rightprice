@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+Two people saving the rates at nearly the same moment lost one change without a word: each save read the rate master, changed one sheet and wrote the whole master back as a new version. Now every save of the rate master (`rules/rates.py` save_table, add_cotton, intake_add; `rules/costsheets.py` costsheet_apply) goes through `save_masters(m, base=...)`, which writes inside the rates' write transaction only if the latest rate_version id is still the one `m` was read at (`common.get_masters_at`); otherwise 409 and nothing is written. A page may send `base_version` (the rate_version it read; GET /api/table/{sheet} gives it): a save since is refused at once with "Someone saved the rates since you opened this page. Reload to see their change, then enter yours again." Without it (cotton prices, Bring in prices, cost sheet drafts, older pages, the assistant) the save is still refused if the rates change between its own read and its write. Each save answers with its new `rate_version`. Blend yarn prices (stamp, checked in the transaction) and Go back (in_use_id) were already guarded; freight, exchange rates, dated yarn rates, the app settings and Create cost checks do not write the rate master.
+
+After the cold review: PUT /api/table/{sheet} (a page) without base_version is refused once the table is sound (409, "This page is out of date: reload it, then enter your change again."); a save with no base_version given (the assistant, cotton prices, Bring in prices, drafts) that meets a save made while it worked gets "The rates changed while this was being saved: try again." `masters.load_at()` reads the version id and the workbook in one statement (`load()` is its tables).
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
 ## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
 
 `masters.resolve` read its rate tables with pandas on every costing (`set_index` on eight tables, `setting()` filtering

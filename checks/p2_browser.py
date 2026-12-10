@@ -169,7 +169,7 @@ def run(data, check, cb):
             yr = api("/api/table/Yarn_Rates")
             i_rate, warp = yr["columns"].index("Rate Rs/kg"), meta["example"]["Warp yarn"]
             api("/api/table/Yarn_Rates", {"columns": yr["columns"], "rows": [[*r[:i_rate], float(r[i_rate]) + 10, *r[i_rate + 1:]] if r[0] == warp else r
-                                                                             for r in yr["rows"]]}, method="PUT")
+                                                                             for r in yr["rows"]], "base_version": yr["rate_version"]}, method="PUT")
             v0 = api("/api/rates/versions")
             page.goto(f"{app.base}/?at={time.time()}#rates")
             page.wait_for_selector(".ratesaved .savedby")

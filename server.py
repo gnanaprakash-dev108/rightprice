@@ -804,7 +804,7 @@ def bulk_download(payload: dict = Body(...)):
 
 @app.put("/api/table/{sheet}")
 def save_table(sheet: str, payload: dict = Body(...), request: Request = None):
-    return rates.save_table(sheet, payload, who=_who(request))
+    return rates.save_table(sheet, payload, who=_who(request), require_base=True)      # a page sends the version it read
 
 
 @app.post("/api/cotton")
