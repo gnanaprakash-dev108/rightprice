@@ -36,6 +36,32 @@ never kept, the offline answer). One line of wiring each, and the tag tables.
 
 New `checks/clock_checks.py` (called from checks/foundation_checks.py): at 00:30 India time on a made-up clock today is India's day, a meeting dated today is taken and tomorrow's refused, a tracker step dated tomorrow is refused, the new month's exchange rate is not "still to come"; every time shown is India time in one style; "last saved" is India time. check_server.py takes India's today (`clock.today_india()`) where it used the machine's date; the asserted date texts (check_server, check_browser's Log tab, negotiate_checks, p2_checks, f3b_browser's day cell) follow the new style. After the cold review: the made-up clock holds for the check's own thread only (checked), and two uploads of one file name in one minute keep two labels (the label is the upload's key, kept in its old form, to the second). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
 
+## The checks' isolation and speed (10 Dec 2026, branch worktree-agent-af40b0108aad76da5; improvement round, Track 7; not merged)
+
+- **Isolation:** the cost-sheet part changed the made-up rates and never put them back, so later parts saw Qlty-1 at
+  Rs 178.74 instead of 177.16 (CI run 256). check_server now keeps the rates at the start of each part and writes them
+  back (a new rate version, history kept) after the parts in `RATES_PUT_BACK` ("costsheets"); after every part a guard
+  compares Qlty-1 with the start and fails naming the part that leaked ("Isolation: the part X left ..."). check_browser
+  does the same after each section (Qlty-1 costed from the database's newest rate master), naming the section; its
+  `RATES_PUT_BACK` ("2-prices", which edits a rate table, applies a cost-sheet draft and adds a yarn) has the rates
+  written back as a new version when it ends (`put_rates_back`; Go back is refused while roles are off).
+- **One Qlty-1:** `QLTY1` lives once, in `checks/fixtures/made_up.py`, for golden checks on a fresh database only
+  (smoke, check_engine, mill cards); every other check compares with `/api/cost`'s live figure at the same rounding.
+  The mill cards' 180.19 assertions now always run (the base is clean, so they are strict). F2.5's expected figures
+  (`checks/negotiate_checks.py`) are the clean master's; F2.5, P1 and their neighbours no longer need "costsheets".
+- **CI balance:** the yarn forecast checks are a server part of their own ("forecast", with "list" as its need), a fourth
+  server job in `tools/blocks_check.py`'s plan; "suite" skips them. Browser shards rebalanced on fresh GitHub timings
+  (SECTIONS seconds updated); "2-supplier" is dealt with "2-calc" when sections are dealt by time.
+- **Waits:** fixed waits of 1 s or more became condition waits (no request in flight for a short quiet time, the page
+  drawn, a toast's text); timer tests use Playwright's clock (`page.clock.install`, `fast_forward`).
+- The cold review's fixes: Package B's "shown flat" check moved into the forecast part, after its training (the suite no
+  longer trains; untrained it fails); a section whose rates can be neither put back nor read fails the isolation check;
+  the browser costs Qlty-1 with the app's own fill-in (`masters.up_to_date`, saving nothing); the admin's "nothing opens"
+  checks wait 0.5 s of quiet; Create cost and the Costing view also assert the golden figures (`made_up.QLTY1`,
+  `QLTY1_GROUPS`) while the rates in use are the made-up master the database began with.
+- Checked: blocks_check ALL OK, ruff, node --check, check_engine ALL OK, check_server all parts, browser shards one at a
+  time.
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk

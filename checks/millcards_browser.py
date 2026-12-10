@@ -12,7 +12,8 @@ import urllib.parse
 
 ADMIN = "gp@example.com"
 BUYER = "mcb@example.com"          # a Buyer of its own (section "rates" adds b@example.com to the same database)
-QLTY1 = 177.16
+QLTY1 = __import__("made_up").QLTY1          # Qlty-1 on the fresh made-up master (checks/fixtures, on check_browser's path): every
+# section before this one leaves it so (check_browser's isolation), and GP's F8 figure 180.19 rests on it
 
 
 def run(data, check, cb):
@@ -129,7 +130,7 @@ def run(data, check, cb):
             same_color = {c["color"] for c in cells if "rc-same" in c["cls"]}
             line = page.inner_text(".pg .rc-line")
             t_a, t_b, t_n = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
-            f8 = abs(t0 - QLTY1) > 0.01 or abs(t_a - 180.19) <= 0.01
+            f8 = abs(t0 - QLTY1) <= 0.01 and abs(t_a - 180.19) <= 0.01
             check(f"{k} Edit on Mill A's Weaving chip shows its {n_tables} tables as inputs beside Standard's; one figure changed and saved "
                   f"(Dobby/Matt, Yarn Dyed {std_:g} to {new:g}) keeps one version holding that figure only, with its source as Basis; the chip "
                   "then shows it beside Standard's with the difference, every other figure a grey \"same\"; the line counts it; Qlty-1 for "

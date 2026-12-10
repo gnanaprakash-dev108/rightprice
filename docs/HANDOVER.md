@@ -113,8 +113,15 @@ Right after a deploy the old instance may answer for a minute or two, so check a
 - It is wired with one line each in server.py, mcp_server.py and check_server.py.
 - Every route gets a pinned assistant tool in check_server's `PINNED`, or a `NOT_MIRRORED` entry with a reason.
 
-**CI.** `.github/workflows/checks.yml` runs lint, the server suite in three groups and the browser checks in six shards
-(4 Dec 2026; a run of a few blocks uses up to three).
+**CI.** `.github/workflows/checks.yml` runs lint, the server suite in four groups (the yarn forecast's checks in a job of
+their own since 10 Dec 2026) and the browser checks in six shards (4 Dec 2026; a run of a few blocks uses up to three).
+- Isolation (10 Dec 2026): the suite's parts share one database. A part that changes the made-up rates on purpose is listed
+  in `RATES_PUT_BACK` (check_server's parts, check_browser's sections) and has them put back when it ends; after every part (check_server) and every section
+  (check_browser) Qlty-1 must cost what it did before, or the check names the part that leaked. Compare with `/api/cost`'s
+  figure (`qlty1_now`), never with 177.16; the one fixed copy, `checks/fixtures/made_up.py` `QLTY1`, is for golden checks
+  on a fresh database only.
+- Waits (10 Dec 2026): wait for a condition (`wait_for_selector`, `wait_for_function`, check_browser's `until` and
+  `settle`), or move the page's clock (`page.clock.install()` then `fast_forward`) for a timer, never a fixed second.
 - The six shards are a fixed table, `SHARDS` in check_browser.py; `tools/blocks_check.py` fails unless they hold every
   section exactly once. A new browser section goes in `SECTIONS`, `CHECK_TAGS`, `DEALT_LAST` (for the runs of a few
   blocks, dealt by time) and the shortest shard of `SHARDS`.

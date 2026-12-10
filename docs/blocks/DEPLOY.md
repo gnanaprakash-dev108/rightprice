@@ -9,6 +9,13 @@ Write a new entry at the top when a change is made in this block: the date, the 
 `docs/AZURE_DEPLOY.md`: the optional app setting `RIGHTPRICE_DB_POOL` (the pages' database connections, default 4, 1 to 20)
 and why four suits B1 with the B1ms database (16 at most per process, 32 during a deploy's overlap, of about 35; idle connections closed). Nothing to set on the live site.
 
+## The deploy keeps its packages (10 Dec 2026, branch worktree-agent-af40b0108aad76da5; improvement round, Track 7; not merged)
+
+The deploy workflow caches the built `antenv.tar.gz` (actions/cache) keyed on the build image tag, a hash of
+`requirements.txt` and the month (so security fixes still come in monthly). On a hit it skips the virtual env, pip,
+`pip check`, compiling `antenv` and packing it (about 94 s); the app's own files are always compiled. On a miss it builds
+as before. docs/AZURE_DEPLOY.md says so. Checked: the workflow file parses.
+
 ## The faster deploy, the cold review's fixes (4 Dec 2026, PR 67)
 
 - **The packages from the local disk:** the build compiles `antenv` (`compileall`) and packs it as one archive,

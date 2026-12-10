@@ -12,7 +12,6 @@ import io
 import os
 import time
 
-QLTY1 = 177.16
 MILL = "MU Uploads Test Mill"       # a made-up mill name
 
 
@@ -497,7 +496,7 @@ def _run(c, check, server):
           and bystat["rows"] and {x["status"] for x in bystat["rows"]} <= {"failed", "discarded"} and {x["status"] for x in bystat["rows"]} == {"failed", "discarded"}
           and [x["id"] for x in asc["rows"]] == sorted(ids)[:3] and c.get("/api/uploads", params={"sort": "nope"}).status_code == 400,
           str([len(like["rows"]), len(exact["rows"]), len(byobj["rows"]), len(bystat["rows"])]))
-    check(f"{k} no rate changed: Qlty-1 is still {QLTY1} on the made-up master", abs(c.post("/api/cost", json=__import__("masters").EXAMPLE_ROW).json()["total_per_m"] - qlty) < 0.001)
+    check(f"{k} no rate changed: Qlty-1 is still Rs {qlty:.2f}, as Create cost gave it before", abs(c.post("/api/cost", json=__import__("masters").EXAMPLE_ROW).json()["total_per_m"] - qlty) < 0.001)
 
 
 def assistant(call, check, tag):

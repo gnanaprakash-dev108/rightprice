@@ -19,8 +19,9 @@ What it runs:
 3. The data layer itself (layer): tables added once, writers waiting for each other, a dropped connection made again.
 
 One part only (GitHub's checks run the parts in jobs side by side; not set, everything runs):
-    RIGHTPRICE_CHECK_PARTS=suite,move python check_server.py        the parts: suite, access, assistant, connector, move, layer
-GitHub: suite, assistant, and access,connector,move,layer in three jobs: together they run every check of a full run.
+    RIGHTPRICE_CHECK_PARTS=suite,move python check_server.py        the parts: suite, forecast, access, assistant, connector, move, layer
+GitHub: suite, forecast, assistant, and access,connector,move,layer in four jobs: together they run every check of a full run.
+(forecast: the yarn forecast's checks, the suite's longest, on a database of their own since 10 Dec 2026; the suite skips them.)
 
 Some blocks only (docs/BLOCKS.md; named blocks, step 2): every check is in a part tagged with the blocks it covers
 (CHECK_TAGS below), and RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the parts tagged with them, what
@@ -45,7 +46,6 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STORE = os.environ.get("RIGHTPRICE_CHECK_STORE")       # set for one run, by the run that starts it
-QLTY1 = 177.16      # the example fabric (Qlty-1) on the made-up rate master (tools/make_up_masters.py; check_engine.QLTY1_MADE_UP)
 
 # Named blocks, step 2 (GP, 1 Dec 2026): each part of these checks and the blocks of docs/BLOCKS.md it covers. Every check
 # belongs to the part it is made in (TAGS.unit below; a check outside any part fails the run), so to those blocks.
@@ -165,6 +165,7 @@ CHECK_TAGS = {
 CHECK_NEEDS = {
     "rightcost": ["list"],          # the fabric list rows the list's checks load (run for BE-Server alone, it found no row)
     "drafts": ["supplier"], "alerts": ["supplier"], "mcp": ["alerts"], "alerts_end": ["alerts"],
+    "forecast": ["list"],           # the fabric list's rows on Cotton 40S that its checks see move (a part of its own since 10 Dec 2026)
     "dated": ["list", "stage2"],    # the row the list's checks leave (the RightPrice template's); the made-up purchases stage 2 loads
     "period": ["stage2"], "library": ["stage2"], "every_line": ["stage2"], "every_line_extra": ["stage2"], "upgrade": ["stage2"],
     "package_d": ["stage2"], "package_b_after": ["stage2"], "brain": ["stage2"], "brief": ["stage2"],
@@ -172,10 +173,11 @@ CHECK_NEEDS = {
     "blends": ["stage2"],           # blends (3 Dec 2026): the made-up PV fabric of stage 2's purchases
     "foundation": ["stage2"],       # its rules are checked on the made-up purchases stage 2 stores
     "home_money": ["stage2"],       # Home's money row, on the made-up purchases
-    # part F2.5: the purchases' metres (a club's fallback); the rate master as the parts before them leave it (the cost sheet applied), which EXPECT is on
-    "walkaway": ["stage2", "costsheets"], "meeting": ["stage2", "costsheets"], "quote_history": ["stage2", "costsheets"], "club": ["stage2", "costsheets"],
+    # part F2.5: the purchases' metres (a club's fallback); EXPECT is on the made-up rate master as it starts (since 10 Dec 2026
+    # "costsheets" puts its rates back, so no part needs it first)
+    "walkaway": ["stage2"], "meeting": ["stage2"], "quote_history": ["stage2"], "club": ["stage2"],
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
-    "p1": ["stage2", "costsheets"],  # part P1: F2.5's made-up sheets (on the rate master as costsheets leaves it) beside the made-up purchases
+    "p1": ["stage2"],  # part P1: F2.5's made-up sheets beside the made-up purchases
     "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
     "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
@@ -185,6 +187,14 @@ import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
 import made_up  # noqa: E402     the made-up purchases and PLM list (part F1: GP's files are no longer the checks' data)
 from foundation import clock  # noqa: E402     India's today, as the app's (foundation/clock.py)
+# the example fabric (Qlty-1) on a FRESH made-up rate master (tools/make_up_masters.py): for the smoke test's golden figures
+# only, which run first on the suite's new database; every later check compares with what /api/cost gives then (qlty1_now)
+QLTY1 = made_up.QLTY1
+
+
+def qlty1_now(c):
+    """Qlty-1 (masters.EXAMPLE_ROW) as /api/cost gives it now, to the paisa: what a check on a shared database compares with."""
+    return round(c.post("/api/cost", json=__import__("masters").EXAMPLE_ROW).json()["total_per_m"], 2)
 
 # Purchases' pages, one file a page since the block split (GP, 7 Dec 2026; web/purchases.js and web/library.js until then):
 # the shared file first, as web/rightcost.html loads them
@@ -236,6 +246,47 @@ def _lap(label, since):
     return time.time()
 
 
+# Isolation (improvement round, 10 Dec 2026): the suite's parts share one database, so a part that changes the made-up rates on
+# purpose has them put back as they were when it ends (RATES_PUT_BACK), and after every part the example fabric (Qlty-1) must
+# cost what it cost when the suite began: a part that leaves it moved fails, by name. (CI run 256 failed on such a leak: the
+# cost sheet's Overhead 7% for Dobby/Matt, applied by "costsheets", read two parts later as Rs 178.74.)
+RATES_PUT_BACK = ("costsheets",)
+
+
+def _guard_rates(c, check):
+    """For main(): wraps TAGS.unit so that at each part's end its rates are put back (a part of RATES_PUT_BACK: the rate master
+    written back as it was, as a new version) and Qlty-1 is asked of /api/cost and compared with its figure at the start.
+    Returns the call that ends the last part."""
+    import store
+    from rules import common as rules_common_
+    qlty1 = lambda: round(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"], 2)
+    state = {"start": qlty1(), "part": None, "rates": None, "parts": 0}
+    unit = TAGS.unit
+
+    def end(last=False):
+        part = state["part"]
+        if part is not None and TAGS.wanted(part):
+            if state["rates"] is not None and store.get().read_rates() != state["rates"]:
+                store.get().write_rates(state["rates"], reason=f"Checks: the rates put back as they were before the part {part}")
+                rules_common_._cache.pop("#rates", None)
+            now = qlty1()
+            state["parts"] += 1
+            if now != state["start"]:
+                check(f"Isolation: the part {part} left the example fabric (Qlty-1) at Rs {now:.2f}, not Rs {state['start']:.2f} as when "
+                      "the suite began (it changed a rate and did not put it back: undo the change, or add the part to RATES_PUT_BACK)", False)
+                state["start"] = now        # the parts after it are judged on their own
+        if last:
+            print(f"   (isolation: {state['parts']} parts compared)")
+
+    def step(name):
+        end()
+        state["part"] = name
+        state["rates"] = store.get().read_rates() if name in RATES_PUT_BACK and TAGS.wanted(name) else None
+        return unit(name)
+    TAGS.unit = step
+    return end
+
+
 def main():
     t0 = time.time()
     ok = True
@@ -259,6 +310,7 @@ def main():
                     "Upcharge for less qnty": 0, "Discoun>2000 mts": 0, "Total price with qnty disc/upcharge": 185,
                     "Ex mill price": 185, "C2FO @2.84%": 190.254}
         ev = lambda body: c.post("/api/negotiations/event", json=body)
+        end_guard = _guard_rates(c, check)      # isolation: each part's end puts its rates back (RATES_PUT_BACK) and checks Qlty-1
         if TAGS.unit("smoke"):          # the smoke test: the example fabric costed, the pages and files served
             meta = c.get("/api/meta").json()
             check("Lists for every drop-down", all(meta["lists"][k] for k in masters.lists(masters.load())))
@@ -352,6 +404,7 @@ def main():
 
         if TAGS.unit("saved"):
             # saved costings: saved with their choices, listed newest first, deleted by id
+            q0 = qlty1_now(c)
             sid = c.post("/api/save", json=dict(masters.EXAMPLE_ROW, **{"Quoted price (Rs/m)": 200})).json()["id"]
             d = c.get("/api/dashboard").json()
             check("Saved costing listed with its choices",
@@ -359,10 +412,10 @@ def main():
                   and "Inputs" not in d["saved"]["columns"])
             then = d["saved_items"][0]["then"]
             check("Saved costing keeps its cost and the rates it used",
-                  abs(then["total_per_m"] - QLTY1) < 0.01 and len(then["buckets"]) == 8
+                  abs(then["total_per_m"] - q0) < 0.01 and len(then["buckets"]) == 8
                   and any(u["Item"] == "Warp yarn" and u["Value"] == 340 for u in then["rates"]))
             lea = c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **{"Count system": "Lea (linen)", "Warp count": 112, "Weft count": 112})).json()
-            check("Count typed in lea through the server (112 lea = Ne 40)", abs(lea["total_per_m"] - QLTY1) < 0.01, f"{lea['total_per_m']:.2f}")
+            check("Count typed in lea through the server (112 lea = Ne 40)", abs(lea["total_per_m"] - q0) < 0.01, f"{lea['total_per_m']:.2f}")
             check("Saved costing deleted", c.delete(f"/api/saved/{sid}").status_code == 200
                   and c.get("/api/dashboard").json()["saved_count"] == 0)
             check("Deleting it twice refused", c.delete(f"/api/saved/{sid}").status_code == 404)
@@ -456,6 +509,7 @@ def main():
 
         if TAGS.unit("rates"):
             # editing the rate master (on the temporary copy)
+            q0 = qlty1_now(c)
             yr = c.get("/api/table/Yarn_Rates").json()
             ki, ri = yr["columns"].index("Yarn key"), yr["columns"].index("Rate Rs/kg")
             rows = [list(r) for r in yr["rows"]]
@@ -463,7 +517,7 @@ def main():
             row40[ri] = 350
             put = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": yr["rate_version"]})
             after = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"]
-            check("Yarn rate edit saved and used", put.status_code == 200 and after > QLTY1 + 0.01, f"{after:.2f}")
+            check("Yarn rate edit saved and used", put.status_code == 200 and after > q0 + 0.01, f"{after:.2f}")
             st = c.get("/api/store").json()
             # the database keeps every version: the one before the edit is still there, and no file is written
             import store as _store
@@ -486,8 +540,7 @@ def main():
             bad = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": gone})
             check("Edit that breaks the example fabric refused", bad.status_code == 400 and "can no longer be costed" in bad.json()["detail"])
             c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": c.get("/api/table/Yarn_Rates").json()["rate_version"]})
-            check("Rate restored, Qlty-1 back to its figure on the made-up rate master",
-                  abs(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] - QLTY1) < 0.01)
+            check("Rate restored, Qlty-1 back to its figure before the edit", qlty1_now(c) == q0)
             check("Read-only table refused", c.put("/api/table/Cotton_Prices", json={"columns": [], "rows": []}).status_code == 404)
             n0 = len(c.get("/api/cotton").json()["points"])
             ok_add = c.post("/api/cotton", json={"date": "2026-11-24", "price": 61000, "source": "check"}).status_code == 200
@@ -528,7 +581,8 @@ def main():
                 check(f"{css}: every brace closed", txt.count("{") == txt.count("}"))
 
         if TAGS.unit("costsheets"):
-            # mill cost sheets (on the temporary copy of the rate master)
+            # mill cost sheets (on the temporary copy of the rate master; put back as it was when the part ends: RATES_PUT_BACK)
+            q0 = qlty1_now(c)
             tpl = c.get("/api/costsheet/template")
             check("Cost sheet template downloads", tpl.status_code == 200 and tpl.content[:2] == b"PK")
             cs = pd.read_excel(io.BytesIO(tpl.content), sheet_name="Cost sheet")
@@ -546,7 +600,7 @@ def main():
             check("Cost sheet: rows read, a disagreement becomes a draft", up.get("added") == 3
                   and d is not None and abs(d["proposed"] - 0.07) < 1e-9 and d["sheets"] == 2)
             check("Cost sheet: nothing applied without a tick", c.post("/api/costsheet/apply", json={"ids": []}).status_code == 400
-                  and abs(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] - QLTY1) < 0.01)
+                  and qlty1_now(c) == q0)
             ap = c.post("/api/costsheet/apply", json={"ids": [d["id"]], "expect": {d["id"]: {"now": d["now"], "proposed": d["proposed"]}}}).json()
             cd = c.get("/api/table/Class_Defaults").json()
             row = next(r for r in cd["rows"] if r[0] == "Dobby/Matt" and r[1] == "Yarn Dyed")
@@ -939,7 +993,7 @@ def main():
             def br(**kw):
                 return c.post("/api/cost", json=dict(masters.EXAMPLE_ROW, **kw)).json()["brief"]
             b0 = br(**{"Quoted price (Rs/m)": 192.3})
-            up_ = round(QLTY1 * (1 + b0["band"]["hi"]), 2)          # the top of the type's range (part F1: from the made-up purchases' fit)
+            up_ = round(qlty1_now(c) * (1 + b0["band"]["hi"]), 2)          # the top of the type's range (part F1: from the made-up purchases' fit)
             check("Brief: a quote at the type's usual premium is Fair, not Push", br(**{"Quoted price (Rs/m)": up_})["stance"] == "fair" and b0["band"]["hi"] >= 0.05
                   and b0["fit"] is not None, str(b0["band"]))
             check("Brief: no brief for a quote of zero", br(**{"Quoted price (Rs/m)": 0}) is None)
@@ -1070,6 +1124,7 @@ def main():
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
+        end_guard(last=True)
         TAGS.report(check)
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
@@ -1451,13 +1506,7 @@ def package_b_checks(c, check, when):
         check(f"{k} Right cost's Excel says whether the tool is sure of each row", "Is the tool sure" in xl.columns
               and list(xl["Is the tool sure"].str.split(";").str[0]) == [r["trust"]["label"] for r in rows[:5]], str(list(xl.columns)))
 
-    # ---- after: the purchase history and a training
-    fp = c.get("/api/forecast").json()
-    if fp["trained"]:
-        flat = [y for y in fp["yarns"] if y["model"] == "naive" and y["today"] is not None]
-        check(f"{k} after a training, every yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat', its months ahead at today's rate",
-              flat and all(y["flat"] and y["flat_label"] == fr.FLAT_LABEL and all(f["rate"] in (y["today"], None) for f in y["forecast"]) for y in flat)
-              and all(not y["flat"] for y in fp["yarns"] if y["model"] != "naive") and fp["no_forecast"] is None, str([y["yarn"] for y in flat][:5]))
+    # ---- after: the purchase history (a yarn shown flat after a training: in forecast_checks, the part that trains, since 10 Dec 2026)
     groups = c.get("/api/groups").json()["groups"]
     pages = [c.get(f"/api/groups/{g['code']}").json() for g in sorted(groups, key=lambda g: -g["purchases"])[:25]]
     good_b, many = True, 0
@@ -3711,7 +3760,7 @@ def dated_checks(c, check):
     today = c.post("/api/cost", json=ex).json()
     oct_ = c.post("/api/cost", json=dict(ex, _rates_on="2026-10-05")).json()
     check("Dated rates: Create cost says it is on today's rates; asked for a month with no dated rate it gives today's figure and says so",
-          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (earlier checks applied a cost sheet draft: not the plain 177.16 here)
+          today["rates_of"]["label"] == "today" and oct_["total_per_m"] == today["total_per_m"]          # (today's figure as /api/cost gives it: never a fixed one)
           and oct_["rates_of"]["notes"] == ["No dated rate for Cotton 40S in Oct 2026: today's rate used (Rs 340)"]
           and c.post("/api/cost", json=dict(ex, _rates_on="Sept 2026")).status_code == 400)
     # purchase orders: each on its order month; with no dated rate for Aug to Nov 2026, every figure as before, said per row
@@ -4105,6 +4154,11 @@ def forecast_checks(c, check):
        str([(r["status"], r.get("error")) for r in stt["runs"]][:4]) + f" through {pg['run']['data_through']}, from {res['backtest_from']}, "
        f"{len(res['series'])} series, rule {rule_ok}, {len(pg['yarns'])} yarns against {len(before['yarn']['rows'])} + 1, "
        f"{[y['yarn'] for y in pg['yarns'] if y['today'] is not None and len(y['forecast']) != 12]}")
+    # UI package B (moved from package_b_checks' "after", 10 Dec 2026: the suite no longer trains); untrained, it fails, never skips
+    flat = [v for v in pg["yarns"] if v["model"] == "naive" and v["today"] is not None]
+    ck(f"[{STORE}] Package B: after a training, every yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat', its months ahead at today's rate",
+       pg["trained"] and flat and all(v["flat"] and v["flat_label"] == fr.FLAT_LABEL and all(f["rate"] in (v["today"], None) for f in v["forecast"]) for v in flat)
+       and all(not v["flat"] for v in pg["yarns"] if v["model"] != "naive") and pg["no_forecast"] is None, f"trained {pg['trained']}; " + str([v["yarn"] for v in flat][:5]))
     y = {v["yarn"]: v for v in pg["yarns"]}
     c40, pol, lin = y["Cotton 40S"], y["Polyester 75D"], y["Linen 40 Lea"]
     ck("each yarn says what it rests on: Cotton 40S on a cotton series of RightPrice's combined dataset (scope 1); Polyester 75D and Linen "
@@ -6148,9 +6202,12 @@ def connector_checks():
 def child():
     """One run on one store: the checks, or one step of the proof. Answers go to RIGHTPRICE_CHECK_OUT."""
     task, out = os.environ.get("RIGHTPRICE_CHECK_TASK", "suite"), os.environ.get("RIGHTPRICE_CHECK_OUT")
-    if task in ("suite", "access", "assistant", "connector"):
+    if task in ("suite", "forecast", "access", "assistant", "connector"):
         t0 = time.time()
-        run = {"suite": main, "access": access_checks, "assistant": assistant_checks, "connector": connector_checks}[task]
+        if task in ("suite", "forecast"):       # the forecast's checks are a part of their own (10 Dec 2026): main() runs them there, with what they need
+            apart = {"forecast", *CHECK_NEEDS["forecast"]}
+            TAGS.run = (TAGS.run & apart if task == "forecast" else TAGS.run - {"forecast"}) | {TAGS.RESERVED}
+        run = {"suite": main, "forecast": main, "access": access_checks, "assistant": assistant_checks, "connector": connector_checks}[task]
         code = run()
         print(f"   ({task} on {STORE}: {time.time() - t0:.0f} s)")
         return code
@@ -6768,7 +6825,7 @@ def made_up_data_checks(check, url, url2):
 
 
 
-PARTS = ("suite", "access", "assistant", "connector", "move", "layer")
+PARTS = ("suite", "forecast", "access", "assistant", "connector", "move", "layer")
 NEEDS_TEST_DB = ("check_server.py runs on PostgreSQL only: set RIGHTPRICE_TEST_DATABASE_URL to a test server (never the live "
                  "one), e.g. RIGHTPRICE_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres (README, \"The checks\")")
 
@@ -6788,7 +6845,7 @@ def _chosen(var, allowed):
 def parent():
     # a part of the run, so that GitHub's checks can run the parts side by side (each in a job of its own); not set (as
     # when run by hand), everything:
-    # RIGHTPRICE_CHECK_PARTS   which parts: suite (the checks), access (users and roles), assistant (the AI assistant and its
+    # RIGHTPRICE_CHECK_PARTS   which parts: suite (the checks), forecast (the yarn forecast's checks), access (users and roles), assistant (the AI assistant and its
     #                          MCP tools), connector (Claude's own sign-in), move (data files copied into an empty database at a first start, proved, with
     #                          the export and the guards), layer (the data layer on its own)
     # (RIGHTPRICE_CHECK_STORES, from when the files and SQLite were stores too: only "postgres" is taken now)
@@ -6823,6 +6880,8 @@ def _parent(pg):
 
     # 1. the checks, users and roles, and the AI assistant, side by side, each on a database of its own
     procs = [(("suite", "postgres"), _run("suite", url=pg.new()))] if "suite" in parts else []
+    if "forecast" in parts:     # the yarn forecast's checks (stage 6), apart from the suite since 10 Dec 2026: its longest part
+        procs.append((("forecast", "postgres, the yarn forecast"), _run("forecast", url=pg.new())))
     if "access" in parts:       # stage 3: users, roles and permissions
         procs.append((("access", "postgres, users and roles"), _run("access", url=pg.new())))
     if "assistant" in parts:    # GP's decision of 27 Nov 2026: the AI assistant does what an Admin can, each tool set beside its web route
