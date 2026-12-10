@@ -1,0 +1,27 @@
+/* FE-Rates-CostChecks: Rates and settings > Calculation settings > Create cost checks' own look (web/pages/costchecks.js).
+   Its own file since the Look v2 frame pass (10 Dec 2026): its rules moved as they were from FE-Kit (web/pages/common.css)
+   and FE-Rates-Shared (web/pages/rates-shared.css). It is drawn inside Calculation settings' chip card: its pairs and folds
+   are blocks with a line between them, not cards (no card in a card). Colours: FE-Kit's --rp-* only. */
+.pg .cc-h { font-size: var(--rp-fs-section); line-height: var(--rp-lh-section); font-weight: var(--rp-fw-section); margin: 22px 0 8px; }
+.pg .cc-pair { border: 0; border-top: 1px solid var(--rp-line); border-radius: 0; box-shadow: none; background: none; padding: 14px 0; margin: 0; }
+.pg .cc-diff { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.pg .cc-diff th, .pg .cc-diff td { padding: 4px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.pg .cc-diff .n { text-align: right; }
+.pg .cc-limits { width: 100%; border-collapse: collapse; }
+.pg .cc-limits th, .pg .cc-limits td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.pg .cc-num { width: 110px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--rp-radius-ctl); background: var(--panel2); color: var(--text); }
+.pg .cc-fold { border-top: 1px solid var(--rp-line); padding: 12px 0; margin: 8px 0 0; }
+.pg .cc-fold > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  /* the limits on a phone: one card a figure, its boxes 44 px */
+  .pg .table-wrap:has(> table.cc-limits) { overflow: visible; max-height: none; border: 0; border-radius: 0; }
+  .pg table.cc-limits thead { display: none; }
+  .pg table.cc-limits, .pg table.cc-limits tbody { display: block; }
+  .pg table.cc-limits tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--rp-line); }
+  .pg table.cc-limits td { display: block; border: 0; padding: 0; white-space: normal; }
+  .pg table.cc-limits td:first-child, .pg table.cc-limits td.sub, .pg table.cc-limits td:last-child { grid-column: 1 / -1; }
+  .pg table.cc-limits td[data-label]::before { content: attr(data-label); display: block; color: var(--rp-text2); font-size: 12px; }
+  .pg table.cc-limits .cc-num { width: 100%; min-height: 44px; font-size: 16px; }
+  .pg table.cc-limits .btn, .pg .cc-pair .btn, .pg .cc-pair select { min-height: 44px; }
+}

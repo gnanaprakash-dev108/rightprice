@@ -42,7 +42,8 @@ async function exportShown(fmt) {
 const density = () => { const d = store.get("density", "compact"); return d === "detailed" ? "detailed" : "compact"; };
 function toolbar(rows) {
   // an empty list (none yet): no sort or filter to offer, only the way in (the recheck of 2 Dec 2026)
-  if (state.loaded && !state.rows.length && !state.loadError) return h("div", { class: "toolbar rctool" }, h("span", { class: "spacer" }), ib("dots", "More", moreMenu(rows)));
+  // look v2 (10 Dec 2026): the ⋮ alone at the right, with no empty bar drawn round it
+  if (state.loaded && !state.rows.length && !state.loadError) return h("div", { class: "rctool rc-bare" }, ib("dots", "More", moreMenu(rows)));
   const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
   const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
   input.addEventListener("input", () => { s.text = input.value; searchTyped(); });
@@ -432,7 +433,7 @@ const rcGroupCols = () => RC_GROUP_HEADS.map((g, i) => ({ id: "cg" + i, header: 
 const rcShouldHelp = () => "Should-cost: what the fabric should cost ex-mill, Rs a metre (the sum of the cost break-up). " +
   (CALC.data && CALC.data.basis ? CALC.data.basis.line : "Each quote is set against should-cost + freight.");
 const rcVerdictCol = () => Object.assign({}, rcBase("band"), { header: "Verdict", width: 132, keep: true, cell: rcVerdictCell });
-const rcGapCols = () => [Object.assign({}, rcBase("gap_pct"), { width: 58, keep: true, cell: rcGapCell(pc) }), Object.assign({}, rcBase("excess"), { width: 70, keep: true, cell: rcGapCell(n0) })];
+const rcGapCols = () => [Object.assign({}, rcBase("gap_pct"), { width: 64, keep: true, cell: rcGapCell(pc) }), Object.assign({}, rcBase("excess"), { width: 70, keep: true, cell: rcGapCell(n0) })];
 const rcRest = (taken, skip) => RC_BASE.filter(c => !taken.has(c.id) && !skip.has(c.id) && c.type !== "status").map(c => Object.assign({}, c, { pinned: false, hidden: true }));
 const rcStatusCol = () => Object.assign({}, rcBase("rowstatus"), { width: 18 });
 const RC_COLS = {};

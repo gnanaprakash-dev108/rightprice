@@ -8,7 +8,9 @@
   const { when, failed, shut } = RP_ADM;
 
   RP.page("switches", { title: "Feature switches" }, async (arg, ctx) => {
-    const lead = "A new part of RightPrice can reach the live site switched off, and be switched on (or off again) here, at once, without a new version. Every change is in the change record.";
+    // look v2 (GP, 10 Dec 2026): one line under the title; the full lead and the method behind the ⓘ (FE-Kit's ctx.info)
+    const full = "A new part of RightPrice can reach the live site switched off, and be switched on (or off again) here, at once, without a new version. Every change is in the change record.", lead = "A new part of RightPrice can be switched on (or off again) here, at once.";
+    ctx.info(full);
     const off = await shut("Feature switches", lead); if (off) return off;
     let d;
     try { d = await getJSON("/api/admin/flags"); } catch (e) { return failed("Feature switches", lead, e); }
@@ -22,7 +24,8 @@
       h("td", {}, f.set ? `${f.changed_by || "(not signed in)"}, ${when(f.changed_at)}` : ""),
       edit ? h("td", { class: "nw" }, h("button", { type: "button", class: "btn small", "aria-label": `Switch ${f.name} ${f.enabled ? "off" : "on"}`, onclick: () => set(f.name, !f.enabled) }, f.enabled ? "Switch off" : "Switch on"),
         f.set ? [" ", h("button", { type: "button", class: "btn small ghost", onclick: () => set(f.name, null) }, "Back to default")] : null) : null));
-    return [...pageHead("Feature switches", lead, d.note),
+    ctx.info(full, d.note);
+    return [...pageHead("Feature switches", lead),
       h("div", { class: "card" }, h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Feature switches" },
         h("table", {}, h("thead", {}, h("tr", {}, ["Switch", "Now", "Set by", ...(edit ? [""] : [])].map(t => h("th", { scope: "col" }, t)))), h("tbody", {}, rows))))];
   });

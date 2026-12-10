@@ -50,12 +50,16 @@ def run(data, check, cb):
             home(page)
             tiles = page.locator(".hm-tile")
             texts = [tiles.nth(i).inner_text() for i in range(tiles.count())]
-            first = page.evaluate("() => { const m = document.querySelector('.main'); const c = m.querySelector('.card'); return c && c.classList.contains('hm'); }")
-            check("Home money: on a computer the money row is the first card on Home, four tiles side by side, each with its figure as the server "
-                  "works it out and a one-line \"how it is worked out\" (the full words on hover and folded under the heading)",
+            # look v2 (10 Dec 2026): the tiles sit on the page (the list behind a tile is its own card); each tile's formula is its tooltip
+            first = page.evaluate("() => { const m = document.querySelector('.main'); const c = m.querySelector('.card, .hm'); return c && c.classList.contains('hm') && !c.classList.contains('card'); }")
+            titles = [tiles.nth(i).get_attribute("title") or "" for i in range(tiles.count())]
+            folded = page.evaluate("() => (document.querySelector('.hm .howfold') || {}).textContent || ''")
+            check("Home money: on a computer the money row is first on Home, four tiles side by side, each with its figure as the server "
+                  "works it out; how it is worked out (the formula and the full words) is the tile's tooltip and folded under the heading, never on the tile",
                   first and len(texts) == 4 and _money(t["above"]["rs"]) in texts[0] and f"{t['codes']['n']} of {t['codes']['m']}" in texts[1]
-                  and _money(t["lever"]["one_pct"]) in texts[3] and all(page.locator(".hm-tile .hm-line").nth(i).inner_text().strip() for i in range(4))
-                  and page.locator(".hm-tile .hm-line").nth(0).get_attribute("title") == t["above"]["how"]
+                  and _money(t["lever"]["one_pct"]) in texts[3] and page.locator(".hm-tile .hm-line").count() == 0
+                  and all(t[k]["line"] in titles[i] and t[k]["how"] in titles[i] and t[k]["line"] not in texts[i] for i, k in enumerate(("above", "codes", "paid", "lever")))
+                  and t["above"]["line"] in folded and t["above"]["how"] in folded
                   and len({round(tiles.nth(i).bounding_box()["y"]) for i in range(4)}) == 1 and not page.errors, f"{texts} {page.errors[:3]}")
             rail = page.locator("#rail").bounding_box()
             main = page.locator(".hm").bounding_box()
@@ -113,11 +117,29 @@ def run(data, check, cb):
                   "sideways, no error",
                   round(boxes[0]["y"]) == round(boxes[1]["y"]) and boxes[2]["y"] > boxes[0]["y"] + 20 and wide <= 1 and btn["height"] >= 43
                   and _money(t["above"]["rs"]) in tiles.nth(0).inner_text() and not page.errors, f"{boxes} {wide} {btn} {page.errors[:3]}")
+            # Negotiate first's key figure sits top-right of its row, above the "label: value" lines and the buttons (look v2)
+            li = page.locator(".hm-body ol.hm-list > li").first
+            fig, head, acts = li.locator(".hm-fig").bounding_box(), li.locator(".hm-head b").bounding_box(), li.locator(".hm-acts").bounding_box()
+            kv = li.locator(".hm-kv").all_inner_texts()
+            check("Home money: on an iPhone 13 a Negotiate first row has its figure top-right, beside the code, and its facts as short \"label: value\" lines",
+                  fig["y"] < head["y"] + head["height"] and fig["x"] > head["x"] + 40 and fig["y"] < acts["y"]
+                  and [x.split(":")[0] for x in kv] == ["Mill", "Paid", "Against", "Right cost"], f"{fig} {head} {acts} {kv}")
             tiles.nth(3).click()
             page.wait_for_timeout(150)
             wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
             check("Home money: on an iPhone 13 the mills' tables read as cards, nothing sideways",
                   wide <= 1 and page.locator(".hm-body thead").first.is_hidden(), f"{wide}")
+            page.context.close()
+
+            # ------------------------------------------------------------ an iPhone SE (320 px): one tile a row, no figure cut
+            page = person(p.devices["iPhone SE"])
+            home(page)
+            tiles = page.locator(".hm-tile")
+            xs = {round(tiles.nth(i).bounding_box()["x"]) for i in range(4)}
+            cut = page.evaluate("() => [...document.querySelectorAll('.hm-v')].filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right).length")
+            wide = page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+            check("Home money: on an iPhone SE the tiles sit one a row and no figure is cut, nothing sideways",
+                  len(xs) == 1 and cut == 0 and wide <= 1 and not page.errors, f"{xs} {cut} {wide} {page.errors[:3]}")
             page.context.close()
             browser.close()
     finally:

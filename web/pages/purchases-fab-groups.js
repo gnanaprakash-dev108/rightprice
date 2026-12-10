@@ -3,7 +3,7 @@
    (window.RP_PUR). */
 "use strict";
 (function () {
-  const { may, known, api, day, crumbs, table, wide, groupLink, leave, needsDb, about, how, page, confirmBox,
+  const { may, known, api, day, crumbs, table, wide, groupLink, leave, needsDb, head, secHead, page, confirmBox,
     fillP, reloadCosts } = window.RP_PUR;
   // ---------------------------------------------------------------- #groups: every Fab group, and the admin merge
   // part F3 (GP, 4 Dec 2026): searched, filtered, sorted and paged on the server (GET /api/groups). Part F3-C (GP, 7 Dec
@@ -14,7 +14,7 @@
   const list = { ready: false, table: null, noted: false };
   const GROUP_RECENT = [["yes", "In the last 12 months"], ["no", "Not in the last 12 months"]];
   const groupsTable = () => list.table || (list.table = RP.table({
-    id: "groups", label: "Fab groups", code: "code",
+    id: "groups", label: "Fab groups", code: "code", tableClass: "fg-fill",          // the table fills the page's width (look v2)
     key: g => g.code, title: g => g.code,
     open: g => { if (may("page:groups")) leave("#group/" + encodeURIComponent(g.code)); },
     // the ids are the server's download columns (rules/table_tool.py GROUP_COLS); the server sorts by each
@@ -59,8 +59,8 @@
     const top = crumbs("Fab groups");
     $("#selbar").hidden = true;
     const g = groupsTable(), d = g.data;
-    if (g.error && !d && needsDb(g.error)) return fillP(main, top, h("h1", { class: "ptitle" }, "Fab groups"), h("p", { class: "note" }, g.error));
-    if (!list.ready) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
+    if (g.error && !d && needsDb(g.error)) return fillP(main, top, head("Fab groups"), h("p", { class: "note" }, g.error));
+    if (!list.ready) return fillP(main, top, head("Fab groups"), h("div", { class: "empty" }, "Loading…"));
     list.noted = !!d;
     const a = h("input", { type: "text", placeholder: "F0012", "aria-label": "The group to merge" }), b = h("input", { type: "text", placeholder: "F0003", "aria-label": "The group to merge it into" });
     const merge = async () => {
@@ -89,13 +89,13 @@
       catch (e) { toast(e.message, false); }
     };
     const c = d ? d.counts : null;
-    fillP(main, top, h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Fab groups")),
-      c ? about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, `Each Fab group is one cloth: the same construction in any colour, from any mill. ${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`),
-        how(h("p", {}, `From ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ". A group is the nine fields of the PLM specification: content, route, weave, warp and weft count, EPI, PPI, finished width (within half an inch) and finish.",
-          " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)))) : null,
-      g.node(),
-      may("do:merge_groups") ? h("section", { class: "sec noprint" }, h("h2", {}, "Admin: merge two Fab groups"),
-        h("p", { class: "muted" }, "When two groups are really one cloth (a finish or a count written two ways), merge one into the other. When they differ in more than width or finish you are asked twice."),
+    // the one line under the title (the counts); the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
+    fillP(main, top, c ? head("Fab groups", `${n0(c.groups)} ${c.groups === 1 ? "group" : "groups"} of ${n0(c.fabrics_grouped)} fabric codes.`, "Each Fab group is one cloth: the same construction in any colour, from any mill.",
+        h("p", {}, `From ${n0(c.lines)} purchase lines` + (c.first ? `, ${day(c.first)} to ${day(c.last)}` : "") + `. ${n0(c.fabrics - c.fabrics_grouped)} codes are not grouped` + (d.not_grouped.length ? ` (${d.not_grouped.map(([k, n]) => `${k}: ${n0(n)}`).join("; ")})` : "") + ". A group is the nine fields of the PLM specification: content, route, weave, warp and weft count, EPI, PPI, finished width (within half an inch) and finish.",
+          " ", may("page:purchase_files") ? h("a", { href: "#purchase-files" }, "Purchase files") : null)) : head("Fab groups"),
+      window.RP_PUR.ticks(g),
+      may("do:merge_groups") ? h("section", { class: "sec noprint" }, secHead("h2", "Admin: merge two Fab groups",
+        "When two groups are really one cloth (a finish or a count written two ways), merge one into the other. When they differ in more than width or finish you are asked twice."),
         h("div", { class: "mergerow" }, h("label", {}, "Merge ", a), h("label", {}, " into ", b), h("button", { type: "button", class: "btn fill", onclick: merge }, "Merge…"))) : null,
       d && d.merged.length ? h("section", { class: "sec" }, h("h3", {}, "Merged so far"), table(["Fab group", "Construction", "Counts in", "When", "By", ""], d.merged.map(m => [m.code, wide(m.name), groupLink(m.into), day(m.merged_at), m.merged_by || "",
         may("do:merge_groups") ? h("button", { type: "button", class: "btn line", onclick: () => undo(m.code) }, "Undo") : ""]), [])) : null);

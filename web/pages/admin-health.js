@@ -7,8 +7,10 @@
   const { h, fmt, getJSON, postJSON, toast, dataTable, pageHead, can } = RP.kit;
   const { when, failed, shut } = RP_ADM;
 
-  RP.page("health", { title: "Database health" }, async () => {
-    const lead = "Whether everything behind the site is well: the database, its tables and rules, the brain's costings and the errors. Nothing here changes anything.";
+  RP.page("health", { title: "Database health" }, async (arg, ctx) => {
+    // look v2 (GP, 10 Dec 2026): one line under the title; the full lead and the method behind the ⓘ (FE-Kit's ctx.info)
+    const full = "Whether everything behind the site is well: the database, its tables and rules, the brain's costings and the errors. Nothing here changes anything.", lead = "Whether everything behind the site is well. Nothing here changes anything.";
+    ctx.info(full);
     const off = await shut("Database health", lead); if (off) return off;
     let d;
     try { d = await getJSON("/api/health/deep"); } catch (e) { return failed("Database health", lead, e); }

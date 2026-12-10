@@ -3,7 +3,7 @@
    */
 "use strict";
 (function () {
-  const { may, known, api, day, crumbs, tile, table, groupLink, millLink, needsDb, about, priceChart, fillP } = window.RP_PUR;
+  const { may, known, api, day, crumbs, tile, table, groupLink, millLink, needsDb, priceChart, fillP } = window.RP_PUR;
   // ---------------------------------------------------------------- Purchases > Samples vs bulk (GP, 1 Dec 2026)
   // samples (orders 321, M70) are never in a price, a range or a verdict: shown beside the bulk purchases and should-cost,
   // over time, for a Fab group (and a mill), to learn from. The chart is the price popup's own (priceChart).
@@ -27,10 +27,13 @@
     tip.hidden = true;
     $("#selbar").hidden = true;
     const top = crumbs("Samples vs bulk");
-    const head = h("h1", { class: "ptitle" }, "Samples vs bulk");
+    // the one line under the title; the page's full lead and its data's note behind the ⓘ (look v2, 10 Dec 2026)
+    const note = smp.view === "mill" ? smp.millData && smp.millData.note : smp.data && smp.data.note;
+    const head = window.RP_PUR.head("Samples vs bulk", smp.list ? "What samples cost against bulk purchases and should-cost." : null,
+      "What samples cost against the bulk purchases of the same Fab group, and against should-cost, over time, in rupees a metre. Samples are never in a price, a range or a verdict: they are here to learn from.", note);
     if (smp.error) return fillP(main, top, head, h("p", { class: needsDb(smp.error) ? "note" : "err" }, smp.error));
     if (!smp.list) return fillP(main, top, head, h("div", { class: "empty" }, "Loading…"));
-    const lead = about(h("p", { class: "lead" }, "What samples cost against the bulk purchases of the same Fab group, and against should-cost, over time, in rupees a metre. Samples are never in a price, a range or a verdict: they are here to learn from."));
+    const lead = null;
     if (!smp.list.groups.length) return fillP(main, top, head, lead, h("div", { class: "empty" }, "No Fab group has both samples and bulk purchases yet."));
     const per = "/m";
     // by Fab group, or a mill across its groups (the cold review of 2 Dec 2026)
@@ -48,8 +51,7 @@
           : h("section", { class: "sec" }, h("h2", {}, `${md.mill}: samples against bulk, by Fab group`),
             table(["Fab group", "Samples", "Sample median Rs/m", "Bulk lines", "Bulk median Rs/m", "Samples against bulk", "Left out (far off)"],
               md.groups.map(g => [groupLink(g.code), n0(g.samples), g.sample_median === null ? "" : n2(g.sample_median), n0(g.bulk), g.bulk_median === null ? "" : n2(g.bulk_median),
-                g.sample_vs_bulk === null ? "" : pc(g.sample_vs_bulk), n0(g.outliers)]), [1, 2, 3, 4, 5, 6])),
-        md ? h("p", { class: "muted" }, md.note) : null);
+                g.sample_vs_bulk === null ? "" : pc(g.sample_vs_bulk), n0(g.outliers)]), [1, 2, 3, 4, 5, 6])));
     }
     const pick = h("select", { class: "smpsel", "aria-label": "Fab group", onchange: e => { smp.group = e.target.value; smp.mill = ""; smp.data = null; render(); enterSamples(); } },
       smp.list.groups.map(g => h("option", { value: g.code, selected: g.code === smp.group || null }, `${g.code} · ${n0(g.sample_lines ?? g.samples)} ${(g.sample_lines ?? g.samples) === 1 ? "sample" : "samples"}, ${n0(g.samples)} compared · ${n0(g.bulk)} bulk · ${g.name || ""}`.slice(0, 130))));
@@ -75,8 +77,7 @@
       h("section", { class: "sec" }, h("h2", {}, "By mill"),
         table(["Mill", "Samples", "Sample median Rs/m", "Bulk lines", "Bulk median Rs/m", "Samples against bulk"],
           d.mills.map(m => [millLink(m.name, m.key), n0(m.samples), m.sample_median === null ? "" : n2(m.sample_median), n0(m.bulk), m.bulk_median === null ? "" : n2(m.bulk_median),
-            m.sample_vs_bulk === null ? "" : pc(m.sample_vs_bulk)]), [1, 2, 3, 4, 5])),
-      h("p", { class: "muted" }, d.note));
+            m.sample_vs_bulk === null ? "" : pc(m.sample_vs_bulk)]), [1, 2, 3, 4, 5])));
   }
 
   // ---------------------------------------------------------------- what the shell sees

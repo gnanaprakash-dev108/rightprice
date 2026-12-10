@@ -371,8 +371,8 @@
       h("div", { class: "card-head", style: "margin-bottom:8px" }, h("h2", {}, `Since it was added on ${day(re.on)}`),
         h("span", { class: "tag " + (same ? "flat" : diff > 0 ? "down" : "up") }, same ? "no change" : `${diff > 0 ? "▲" : "▼"} ${rs(Math.abs(diff))} (${pct(Math.abs(diff) / then.total_per_m)}) ${diff > 0 ? "dearer" : "cheaper"}`)),
       h("p", { class: "sub", style: "margin:0 0 10px" }, same ? `It cost ${rs(then.total_per_m)} per metre then and costs the same on today's rates.` : `It cost ${rs(then.total_per_m)} per metre then and costs ${rs(res.total_per_m)} on today's rates.`),
-      rates.length && !same ? h("div", { class: "table-wrap tall" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Rate that changed"), h("th", {}, "Then"), h("th", {}, "Now"), h("th", {}, "Choice"))), h("tbody", {}, rates))) : (same ? null : h("p", { class: "sub", style: "margin:0" }, "No single rate in the list differs; a table behind the costing (for example crimp, wastage or a setting) has changed.")),
-      groups.length ? h("details", { style: "margin-top:10px" }, h("summary", { style: "cursor:pointer;color:var(--muted)" }, "By cost group, Rs per metre"), h("div", { class: "table-wrap tall", style: "margin-top:8px" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Group"), h("th", { class: "n" }, "Then"), h("th", { class: "n" }, "Now"), h("th", { class: "n" }, "Change"))), h("tbody", {}, groups)))) : null);
+      rates.length && !same ? h("div", { class: "table-wrap tall" }, stackable(h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Rate that changed"), h("th", {}, "Then"), h("th", {}, "Now"), h("th", {}, "Choice"))), h("tbody", {}, rates)))) : (same ? null : h("p", { class: "sub", style: "margin:0" }, "No single rate in the list differs; a table behind the costing (for example crimp, wastage or a setting) has changed.")),
+      groups.length ? h("details", { style: "margin-top:10px" }, h("summary", { style: "cursor:pointer;color:var(--muted)" }, "By cost group, Rs per metre"), h("div", { class: "table-wrap tall", style: "margin-top:8px" }, stackable(h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Group"), h("th", { class: "n" }, "Then"), h("th", { class: "n" }, "Now"), h("th", { class: "n" }, "Change"))), h("tbody", {}, groups))))) : null);
   }
 
   function waiting(sel) {
@@ -447,7 +447,7 @@
     }
     lineRows.push(h("tr", { class: "grp" }, h("td", {}, "Should-cost"), h("td", { class: "n" }, fmt(res.total_per_m)), h("td", { class: "n" }, "100.0%"), h("td", {})));
     const tableView = h("details", { class: "card" }, h("summary", {}, "Table of every line"),
-      h("div", { class: "table-wrap tall" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Line"), h("th", { class: "n" }, "Rs/m"), h("th", { class: "n" }, "Share"), h("th", {}, "How it is worked out"))), h("tbody", {}, lineRows))));
+      h("div", { class: "table-wrap tall" }, stackable(h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Line"), h("th", { class: "n" }, "Rs/m"), h("th", { class: "n" }, "Share"), h("th", {}, "How it is worked out"))), h("tbody", {}, lineRows)))));
     const used = { columns: ["Item", "Choice", "Value", "Unit", "Basis"], rows: res.rates_used.map(u => [u.Item, u.Choice, u.Value, u.Unit, u.Basis]) };
     const ratesView = h("details", { class: "card" }, h("summary", {}, "Rates used and where each came from"), dataTable(used, { label: "Rates used" }));
     const odd = (res.warnings || []).length ? h("div", { class: "notice err", role: "alert" }, h("b", {}, "Check what was typed. "), res.warnings.join(" ")) : null;
@@ -464,6 +464,14 @@
   /* "Paid for similar cloth" (read only): the Fab groups of this construction (the same content, route, weave, counts,
      EPI and PPI, a width within an inch; any finish), with what was paid for them in the last 12 months. Nothing here
      changes the cost or the brief. */
+  /* look v2 (10 Dec 2026): a wide table reads on a phone as one card a row; each cell carries its column's name (cost.css
+     .cc-stack). The table itself is unchanged on a computer and on paper. */
+  function stackable(table) {
+    const names = [...table.querySelectorAll("thead th")].map(th => th.textContent.trim());
+    table.classList.add("cc-stack");
+    for (const tr of table.querySelectorAll("tbody tr")) [...tr.children].forEach((td, i) => { if (names[i]) td.dataset.l = names[i]; });
+    return table;
+  }
   function similarCard(sel, res) {
     if (!can("page:groups") && !can("page:cost")) return null;
     const box = h("div", { class: "card similar", hidden: true });
@@ -485,14 +493,14 @@
       // nothing bought in the period: the sentence only, with the groups named (no table of empty cells)
       if (!bought.length) { RP.kit.fill(box, head, h("p", { class: "sub", style: "margin:0" }, `${d.matches.length === 1 ? "One Fab group has" : d.matches.length + " Fab groups have"} this construction (`,
         d.matches.slice(0, 6).map((m, i) => [i ? ", " : "", groupLink(m.code)]), `), but none was bought in ${d.period.label}.`)); box.hidden = false; return; }
-      const row = m => h("tr", {}, h("td", {}, groupLink(m.code), h("div", { class: "sub", style: "margin:0;font-size:12px" }, m.finish || "")),
+      const row = m => h("tr", {}, h("td", {}, groupLink(m.code), h("div", { class: "sub", style: "margin:0" }, m.finish || "")),
         h("td", { class: "n" }, m.n ? fmt(m.n, 0) : "none"), h("td", { class: "n" }, m.median === null ? "" : fmt(m.median)),
         h("td", { class: "n" }, m.n ? `${fmt(m.low)} to ${fmt(m.high)}` : ""), h("td", { class: "n" }, m.enough ? `${fmt(m.lower)} to ${fmt(m.upper)}` : m.n ? "too few orders" : ""),
         h("td", { class: "n" }, m.median === null ? "" : pctSigned((m.median / res.total_per_m - 1) * 100)));
       RP.kit.fill(box, head,
-        h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Fab group"), h("th", { class: "n" }, "Purchases"), h("th", { class: "n" }, "Median Rs/m"),
+        h("div", { class: "table-wrap" }, stackable(h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Fab group"), h("th", { class: "n" }, "Purchases"), h("th", { class: "n" }, "Median Rs/m"),
           h("th", { class: "n" }, "Lowest to highest Rs/m"), h("th", { class: "n", title: `The median, ±5% to ±10%: the middle half of the group's prices round its median; it needs purchases on ${d.min_for_range} separate orders` }, "Fab group price range Rs/m"),
-          h("th", { class: "n", title: "The median paid against this should-cost" }, "Median against should-cost"))), h("tbody", {}, bought.slice(0, 6).map(row)))),
+          h("th", { class: "n", title: "The median paid against this should-cost" }, "Median against should-cost"))), h("tbody", {}, bought.slice(0, 6).map(row))))),
         d.matches.length > Math.min(6, bought.length) ? h("p", { class: "sub", style: "margin:6px 0 0" }, `And ${d.matches.length - Math.min(6, bought.length)} more groups of this construction` + (d.matches.length > bought.length ? ", some not bought in the period." : ".")) : null);
       box.hidden = false;
     })();

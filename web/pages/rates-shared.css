@@ -3,7 +3,7 @@
 
 /* the page's one line, its ⓘ, the picker */
 .pg .rs-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 0 0 12px; flex-wrap: wrap; }
-.pg .rs-lead { display: flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 320px; color: var(--rp-text2); font-size: 13px; }
+.pg .rs-lead { display: flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 320px; color: var(--rp-text2); }
 .pg .rs-lead .ratesaved { margin: 0; }
 .pg .rs-lead .ratesaved .savedby { margin: 0; }
 .pg .rs-right { flex: 0 0 auto; margin-left: auto; }
@@ -16,7 +16,8 @@
 .pg .rs-info:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: 1px; }
 .pg .rs-infop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(420px, calc(100vw - 32px)); background: var(--rp-card);
   color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 12px; box-shadow: var(--rp-shadow); padding: 10px 14px;
-  font-size: 13px; font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; }
+  font-weight: 400; line-height: 1.5; text-align: left; white-space: normal;
+  text-transform: none; letter-spacing: normal; }          /* the ⓘ's words as written, also beside an uppercase heading */
 .pg .rs-infop.left { left: auto; right: 0; }
 .pg .rs-infop p { margin: 0 0 6px; }
 .pg .rs-infop p:last-child { margin-bottom: 0; }
@@ -25,7 +26,7 @@
 
 /* the Mill picker (picture 03) */
 .pg .rs-pickw { position: relative; }
-.pg .rs-pick { border: 1px solid var(--rp-line); background: var(--rp-card); color: var(--rp-link); font: inherit; font-size: 13px; font-weight: 500;
+.pg .rs-pick { border: 1px solid var(--rp-line); background: var(--rp-card); color: var(--rp-link); font: inherit; font-weight: 500;
   border-radius: 10px; padding: 7px 12px; min-height: 36px; cursor: pointer; white-space: nowrap; }
 .pg .rs-pick b { font-weight: 600; }
 .pg .rs-pick:hover { background: var(--rp-hover); }
@@ -36,7 +37,7 @@
   font-size: 14px; text-align: left; padding: 9px 12px; border-radius: 10px; cursor: pointer; min-height: 40px; align-items: center; }
 .pg .rs-pitem:hover { background: var(--rp-hover); }
 .pg .rs-pitem.on { background: var(--rp-aqua-soft); font-weight: 600; }
-.pg .rs-pnote { color: var(--rp-text2); font-weight: 400; font-size: 13px; }
+.pg .rs-pnote { color: var(--rp-text2); font-weight: 400; }
 .pg .rs-psep { border-top: 1px solid var(--rp-line); margin: 6px 4px; }
 .pg .rs-padd { display: block; width: 100%; border: 0; background: none; color: var(--rp-link); font: inherit; font-weight: 600; text-align: left; padding: 9px 12px; border-radius: 10px; cursor: pointer; }
 .pg .rs-padd:hover { background: var(--rp-hover); }
@@ -49,7 +50,7 @@
 .pg .rs-chipbody { clear: none; }
 .pg .rs-table { margin: 0 0 18px; scroll-margin-top: 12px; }
 .pg .rs-table:last-of-type { margin-bottom: 4px; }
-.pg .rs-table > .rs-th { font-size: 14px; font-weight: 600; margin: 8px 0 10px; color: var(--rp-text); text-transform: none; letter-spacing: normal; min-height: 36px; }
+.pg .rs-table > .rs-th { font-size: 14px; font-weight: 600; margin: 8px 0 10px; color: var(--rp-text); min-height: 36px; }
 .pg .rs-table.rs-asked > .rs-th { color: var(--rp-link); }
 .pg .rs-sub > .pg { padding: 0; }
 
@@ -59,6 +60,6 @@
   .pg .rs-right { margin-left: 0; }
   .pg .rs-pick { min-height: 44px; width: 100%; text-align: left; }
   .pg .rs-pmenu { left: 0; right: 0; min-width: 0; }
-  .pg .rs-info { min-width: 44px; min-height: 44px; margin: -12px -8px; }
+  .pg .rs-info { min-width: 44px; min-height: 44px; margin: -12px 0 -12px -8px; }          /* (never past the right edge: the page has no side inset) */
   .pg .rs-pitem { min-height: 44px; }
 }

@@ -50,7 +50,8 @@
       g ? h("p", { class: "muted" }, others ? `Grey dots: ${others} ${others === 1 ? "purchase" : "purchases"} of ${otherCodes} other ${otherCodes === 1 ? "code" : "codes"} of Fab group ${g.code}, ${g.name} (the group has ${g.codes} ${g.codes === 1 ? "code" : "codes"} in all). Most codes are ordered once, so the group shows the history.`
         : `No other code of Fab group ${g.code} has been bought${x.imports && x.imports.lines ? " domestically" : ""} yet.`) : h("p", { class: "muted" }, `Not in a Fab group: ${x.not_grouped}. Nothing is guessed, so there is no group history to show.`),
       (x.moved || []).map(m => h("p", { class: "note" }, m.from && m.from === m.to ? `On ${day(m.at)}: ${m.why}.` : `Moved ${m.from ? "from " + m.from + " " : ""}on ${day(m.at)}: ${m.why}.`)),
-      h("h3", {}, "Purchases of this code"),
+      // the popup's footnote, behind the ⓘ beside its table's heading (look v2, 10 Dec 2026)
+      window.RP_PUR.secHead("h3", "Purchases of this code", "Should-cost is as Right cost has it, for the metres bought (letters of intent left out). " + (g && g.basis ? g.basis + " " : "") + "Prices are the net price on each purchase-order line (ex-mill, Rs per metre)."),
       x.lines.length ? table(["Date", "Order", "Mill", "Metres", "Price Rs/m", "Against should-cost"], x.lines.map(l => [inside(l) ? day(l.date) : h("span", { class: "muted", title: "Outside the period chosen" }, day(l.date) + " (outside)"), `${l.po}/${l.item}`, l.mill, n0(l.metres), n2(l.price), x.should ? pc((l.price / x.should - 1) * 100) : ""]), [3, 4, 5])
         : h("p", { class: "muted" }, x.outliers.length ? "None but letters of intent, which are listed apart below: no price paid is shown." : "None."),
       outliers(x.outliers, "this code"),
@@ -58,8 +59,7 @@
       apartTiles(x),
       otherTable(x.others, "this code", false, x.others_count),
       h("div", { class: "acts" }, g && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => leave("#group/" + encodeURIComponent(g.code)) }, `Open Fab group ${g.code}`) : null,
-        h("button", { type: "button", class: "btn line", onclick: () => s.remove() }, "Close")),
-      h("p", { class: "muted" }, "Should-cost is as Right cost has it, for the metres bought (letters of intent left out). " + (g && g.basis ? g.basis + " " : "") + "Prices are the net price on each purchase-order line (ex-mill, Rs per metre)."));
+        h("button", { type: "button", class: "btn line", onclick: () => s.remove() }, "Close")));
   }
   window.RP_PUR.openHistory = openHistory;
 

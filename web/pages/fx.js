@@ -19,7 +19,7 @@
     // no paragraph on the page: what it is and the rule are behind the ⓘ beside the title (CLAUDE.md rule 5)
     ctx.info("Rupees per unit of each currency, by month: the import purchase lines are shown in rupees on their order month's rate, apart from every rupee figure (never in a range or a verdict).", d.rule);
     return [
-      need.length ? h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "What the purchase history needs"),
+      need.length ? h("div", { class: "card fx-need" }, h("div", { class: "card-head" }, h("h2", {}, "What the purchase history needs"),
         h("span", { class: "sub" }, d.missing ? `${d.missing} of ${need.length} months have no rate yet: their import lines show no rupee price` : "every month has a rate")),
         dataTable({ columns: ["Currency", "Month", "Import lines", "Rate in force (Rs)", "Source"], rows: need.map(x => [x.currency, monthWords(x.month), x.lines, x.rate === null ? "no rate yet" : x.rate, x.source || ""]) },
           { label: "Months and currencies the purchase history needs" })) : h("p", { class: "sub" }, "No import line is in the purchase history yet."),

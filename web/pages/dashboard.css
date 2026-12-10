@@ -13,8 +13,11 @@
 .pg table.sticky thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); box-shadow: 0 1px 0 var(--border); }
 .pg .stack-note { color: var(--muted); font-size: 12px; text-align: right; }
 .pg .year { width: 44px; font-weight: 600; flex: none; }
-.pg .asks { display: grid; gap: 8px; }
-.pg .ask { border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; background: var(--panel2); }
+.pg .asks { display: grid; gap: 0; }
+/* look v2 (10 Dec 2026): a question is a line of its card, not a card inside it */
+.pg .ask { border-top: 1px solid var(--border); padding: 10px 0; }
+.pg .ask:first-child { border-top: 0; }
+.pg .db-lead { margin: 0 0 16px; }
 .pg .ask summary { cursor: pointer; font-weight: 600; }
 .pg .ask p { margin: 8px 0 2px; color: var(--muted); max-width: 95ch; }
 /* won in negotiation */

@@ -8,7 +8,7 @@
   const { h, fill, fmt, day, getJSON, postJSON, toast, pageHead, can, dateBox, emptyState } = RP.kit;
   const { shown, notYet } = RP_RC;
 
-  RP.page("club", { title: "Club orders", rail: "costs" }, async (arg) => {
+  RP.page("club", { title: "Club orders", rail: "costs" }, async (arg, ctx) => {
     if (!(await shown())) return notYet("Club orders");
     let d;
     try { d = await getJSON("/api/club" + (arg ? "?group=" + encodeURIComponent(decodeURIComponent(arg)) : "")); }
@@ -23,7 +23,9 @@
           h("td", { class: "n", "data-l": "Saving Rs/m" }, fmt(x.saving_per_m)), h("td", { class: "n", "data-l": "Saving Rs" }, fmt(x.saving, 0))))))),
       h("p", {}, h("b", {}, `Saving: Rs ${fmt(c.saving_sure, 0)} the tool is sure of`), c.saving_unsure ? ` · apart, Rs ${fmt(c.saving_unsure, 0)} it is unsure of` : ""),
       c.left_out.length ? h("p", { class: "muted" }, "Not in the club: " + c.left_out.map(x => `${x.code} (${x.why})`).join("; ")) : null);
-    return [...pageHead("Club orders" + (d.group ? ` · ${d.group}` : ""), d.count ? `${fmt(d.count, 0)} ${d.count === 1 ? "club" : "clubs"} reach a better band: Rs ${fmt(d.saving_sure, 0)} the tool is sure of` + (d.saving_unsure ? `, and apart Rs ${fmt(d.saving_unsure, 0)} it is unsure of` : "") + "." : "No fabrics to club: none would reach a better band together.", d.how),
+    // look v2 (10 Dec 2026): the one line (the figures) stays; how it is worked out goes behind the ⓘ beside the title
+    if (d.how) ctx.info(d.how);
+    return [h("p", { class: "sub" }, d.count ? `${fmt(d.count, 0)} ${d.count === 1 ? "club" : "clubs"} reach a better band: Rs ${fmt(d.saving_sure, 0)} the tool is sure of` + (d.saving_unsure ? `, and apart Rs ${fmt(d.saving_unsure, 0)} it is unsure of` : "") + "." : "No fabrics to club: none would reach a better band together."),
       d.group ? h("p", {}, h("a", { href: "#club" }, "Every Items group"), " · ", h("a", { href: "#group/" + encodeURIComponent(d.group) }, `The group's page (${d.group})`)) : null,
       d.clubs.length ? h("div", { class: "ng-clubs" }, d.clubs.map(club)) : emptyState({ icon: "inbox", title: "Nothing to club", line: "Two or more fabrics of one Items group from one mill whose metres together reach a better quantity band come here." })];
   });

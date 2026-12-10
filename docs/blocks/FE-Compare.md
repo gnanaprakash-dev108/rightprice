@@ -6,6 +6,11 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
+
+One line under the title; "two suppliers' quotes for one fabric, or one fabric built two ways" folds under it (a tab of
+Right cost has no ⓘ of its own).
+
 ## Also in other notes and the history
 
 Sections that mention this block's files (`compare.js`):

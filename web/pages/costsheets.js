@@ -27,9 +27,10 @@
         const show = v => x.pct ? pct(v, 1) : x.table === "Weaving_Rates" ? "Rs " + Number(v).toFixed(3) : "Rs " + fmt(v, Number.isInteger(Number(v)) ? 0 : 2);
         // a percentage moves in points; a rupee rate in per cent; from nothing it is new
         const move = x.pct ? `${x.proposed >= x.now ? "+" : "−"}${(Math.abs(x.proposed - x.now) * 100).toFixed(1)} points` : x.now ? pctSigned((x.proposed / x.now - 1) * 100) : "new";
-        return h("tr", {}, h("td", {}, apply ? cb : null), h("td", { class: "wrap" }, x.label, h("div", { class: "sub", style: "margin:2px 0 0;font-size:12px" }, "Changes " + x.scope), x.mill_count === 1 ? h("div", { class: "sub", style: "margin:2px 0 0;font-size:12px;color:var(--amber)" }, "From one mill only") : null),
-          h("td", { class: "n" }, show(x.now)), h("td", { class: "n" }, h("b", {}, show(x.proposed))), h("td", { class: "n" }, move), h("td", { class: "wrap" }, RP.kit.plainBasis(x.basis)),
-          h("td", { class: "n" }, `${plural(x.mill_count, "mill")}, ${plural(x.sheets, "sheet")}`), h("td", { class: "wrap" }, x.values.map(show).join(", ") + " · " + x.rows.join(", ")));
+        // each cell names its heading (data-label): a phone shows one card a draft (web/pages/rates-shared.css, .cs-drafts)
+        return h("tr", {}, h("td", { class: "cs-tick" }, apply ? cb : null), h("td", { class: "wrap cs-what" }, x.label, h("div", { class: "sub", style: "margin:2px 0 0;font-size:12px" }, "Changes " + x.scope), x.mill_count === 1 ? h("div", { class: "sub", style: "margin:2px 0 0;font-size:12px;color:var(--amber)" }, "From one mill only") : null),
+          h("td", { class: "n", "data-label": "Now" }, show(x.now)), h("td", { class: "n", "data-label": "Draft" }, h("b", {}, show(x.proposed))), h("td", { class: "n", "data-label": "Change" }, move), h("td", { class: "wrap", "data-label": "Basis now" }, RP.kit.plainBasis(x.basis)),
+          h("td", { class: "n", "data-label": "Behind it" }, `${plural(x.mill_count, "mill")}, ${plural(x.sheets, "sheet")}`), h("td", { class: "wrap", "data-label": "The mills' figures" }, x.values.map(show).join(", ") + " · " + x.rows.join(", ")));
       });
       const applyBtn = h("button", { class: "btn primary", type: "button", disabled: true, onclick: async e => {
         // part P2 (gap study row 15): asked in the one confirm box, as every change for everyone
@@ -56,7 +57,7 @@
           r.upload && change ? sureButton(`Remove every row of ${r.upload}`, `Every row brought in from ${r.upload} goes for good, with the drafts worked out from them. Rates already applied stay as they are.`, async () => { const x = await (await postJSON("/api/costsheet/remove", { upload: r.upload })).json(); status.replaceChildren(h("div", { class: "notice info" }, `${plural(x.removed, "row")} removed.`)); load(); }) : null)));
       box.replaceChildren(
         h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", { class: "rs-th" }, "Draft rate changes", RPRates.info("Draft rate changes", "Each is the middle of the mills' figures for that rate, where they differ from the rate master. Nothing changes until you tick drafts and press Apply; the rate master before the change is kept with the date.")), apply ? applyBtn : null),
-          drafts.length ? h("div", { class: "table-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Rate"), h("th", { class: "n" }, "Now"), h("th", { class: "n" }, "Draft"), h("th", { class: "n" }, "Change"), h("th", {}, "Basis now"), h("th", { class: "n" }, "Behind it"), h("th", {}, "The mills' figures"))), h("tbody", {}, drafts)))
+          drafts.length ? h("div", { class: "table-wrap" }, h("table", { class: "cs-drafts" }, h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Rate"), h("th", { class: "n" }, "Now"), h("th", { class: "n" }, "Draft"), h("th", { class: "n" }, "Change"), h("th", {}, "Basis now"), h("th", { class: "n" }, "Behind it"), h("th", {}, "The mills' figures"))), h("tbody", {}, drafts)))
             : h("p", { class: "empty" }, "Every figure on the sheets matches the rate master.")),
         h("h2", { style: "margin:18px 0 8px" }, `${plural(d.rows.length, "row")} from the mills`), ...rows);
     };

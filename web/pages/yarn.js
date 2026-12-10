@@ -172,7 +172,7 @@
     P.addrSearch = byAddress ? want : null;
     const count = id => id === "all" ? P.rows.length : P.rows.filter(r => (id === "cotton") === r.cotton).length;
     const editBox = h("div", { class: "yp-editbox" });
-    const tableBox = h("div", { class: "card yp-table" });
+    const tableBox = h("div", { class: "yp-table" });          // no card round the table: the table is the card (look v2)
     const chips = h("div", { class: "chips yp-chips", role: "group", "aria-label": "Which yarns" }, CHIPS.map(([id, label]) =>
       h("button", { type: "button", class: "chip", "data-chip": id, "aria-pressed": String(id === P.chip), onclick: () => {
         history.replaceState(history.state, "", "#yarn" + (id === "all" ? "" : "/" + id));

@@ -467,9 +467,11 @@ window.RP = (function () {
      by a click outside it or Esc. A page asks for it while it draws: ctx.info(text or node, ...) (nothing given: no ⓘ).
      It sits in the frame's heading (.framehead .headrow), drawn by the shell (web/rightcost.js renderPage), which puts it
      back with placeInfo(box) when it draws the heading again over the same page. */
-  function infoBtn(parts) {
+  // label: the button's name for a screen reader ("About this page"; an ⓘ beside a section's heading or a tile names its own,
+  // "About <the section>")
+  function infoBtn(parts, label) {
     const pop = h("div", { class: "pginfo-pop", role: "note", hidden: true }, parts.map(x => typeof x === "string" ? h("p", {}, x) : x));
-    const btn = h("button", { type: "button", class: "pginfo-btn", "aria-label": "About this page", "aria-expanded": "false" }, "\u24D8");
+    const btn = h("button", { type: "button", class: "pginfo-btn", "aria-label": label || "About this page", "aria-expanded": "false" }, "\u24D8");
     const wrap = h("span", { class: "pginfo" }, btn, pop);
     const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc, true); };
     const outside = e => { if (!wrap.contains(e.target)) close(); };
@@ -487,6 +489,51 @@ window.RP = (function () {
     row.querySelectorAll(":scope > .pginfo").forEach(e => e.remove());
     if (box.rpInfo && box.rpInfo.length) row.append(infoBtn(box.rpInfo));
   }
+
+  /* ------------------------------------------------------------------ the page frame's pieces (Look v2, GP 10 Dec 2026)
+     One breadcrumb, one title row and one tab row for every page; the shell draws its own heading with them, and a page that
+     draws its own heading (step 2) calls them in place of its own copy. Their look is the shell's .crumb, .headrow, .title and
+     .tabs (web/rightcost.css), sized from the type scale here (web/pages/common.css). */
+  // the breadcrumb: Home's icon, then each part (words, or [words, "#address"] for a link), one " › " between, spaced alike
+  function crumb(...parts) {
+    const icon = typeof ICONS === "object" && ICONS.home          // the shell's icon (web/shell-base.js), as its own crumb draws it
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="12" height="12">${ICONS.home}</svg>` : "Home";
+    const home = h("a", { href: "#dashboard", "aria-label": "Home", html: icon });
+    const out = [home];
+    parts.filter(x => x !== null && x !== undefined && x !== "").forEach(x => {
+      out.push(h("span", { class: "crumb-sep", "aria-hidden": "true" }, " › "));
+      out.push(Array.isArray(x) ? h("a", { href: x[1] }, x[0]) : typeof x === "string" ? h("span", {}, x) : x);
+    });
+    return h("nav", { class: "crumb", "aria-label": "Breadcrumb" }, out);
+  }
+  // the title row: the page's title, and the ⓘ beside it when there is more to say (one line on the page at most, rule 5)
+  function titleRow(title, ...info) {
+    const parts = info.filter(x => x !== null && x !== undefined && x !== "");
+    return h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title), parts.length ? infoBtn(parts) : null);
+  }
+  // a tab row (an element of .tab buttons, the one picked .on): it slides sideways when the tabs do not fit (a phone), keeps
+  // the tab picked in view, and fades the edge that has more tabs beyond it
+  function tabRow(el) {
+    if (!el || el.rpTabRow) return el;
+    el.rpTabRow = true; el.classList.add("rp-tabrow");
+    const fade = () => { const max = el.scrollWidth - el.clientWidth; el.classList.toggle("fade-l", max > 1 && el.scrollLeft > 1); el.classList.toggle("fade-r", max > 1 && el.scrollLeft < max - 1); };
+    const settle = () => {
+      if (!el.isConnected) return;
+      const on = el.querySelector(".tab.on, [aria-selected=\"true\"]");
+      if (on && el.scrollWidth > el.clientWidth + 1) {
+        const left = on.offsetLeft - el.offsetLeft, right = left + on.offsetWidth;
+        if (left < el.scrollLeft || right > el.scrollLeft + el.clientWidth) el.scrollLeft = Math.max(0, left - (el.clientWidth - on.offsetWidth) / 2);
+      }
+      fade();
+    };
+    el.addEventListener("scroll", fade, { passive: true });
+    if (typeof ResizeObserver === "function") new ResizeObserver(fade).observe(el);
+    requestAnimationFrame(settle);
+    return el;
+  }
+  // the charts' colours, from the palette (aqua, navy, a warm tone): the CSS variables, or their values now (light or dark)
+  const CHART = ["--rp-chart-1", "--rp-chart-2", "--rp-chart-3"];
+  const chartColor = i => getComputedStyle(document.documentElement).getPropertyValue(CHART[((i % CHART.length) + CHART.length) % CHART.length]).trim();
 
   // ------------------------------------------------------------------ showing a page
   /* Draws page id into box, the shell's scrolling box for it: "Loading..." first, then the page. A page drawn again
@@ -523,5 +570,6 @@ window.RP = (function () {
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
     kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
       cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
+      crumb, titleRow, tabRow, CHART, chartColor,
       paisa, isFirm, rsShort, lakh, sameFigure, signedFigure } };
 })();

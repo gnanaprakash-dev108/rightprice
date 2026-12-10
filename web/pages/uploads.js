@@ -126,9 +126,11 @@
             h("label", { class: "calc-f" }, h("span", { class: "cl" }, "An index-linked price clause, outside its band (What-if step 5)"), band), go, last));
       }
     }
-    return [...pageHead("Quote uploads", "Every quote sheet kept for Right cost, with the terms its prices were written on. They stay until an admin clears them.",
+    // look v2 (10 Dec 2026): one line under the title, the rest behind the ⓘ beside it
+    ctx.info("Every quote sheet kept for Right cost, with the terms its prices were written on. They stay until an admin clears them.",
       "Quotes are put on one footing before they are compared: delivered (freight included) and before GST. A sheet with other terms says so when it is uploaded, and its prices are put on that footing; each row in Right cost says how.",
-      "Clear (an admin's, with user roles on) removes an upload's rows for good. The Negotiation desk keeps its rows, with the figures last seen."),
+      "Clear (an admin's, with user roles on) removes an upload's rows for good. The Negotiation desk keeps its rows, with the figures last seen.");
+    return [h("p", { class: "sub" }, "The quote sheets kept for Right cost."),
       h("p", {}, h("a", { href: "#rightcost" }, "← Right cost")), acts, list, cards, tpls, settingsCard].filter(Boolean);
   });
 })();

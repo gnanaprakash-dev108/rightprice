@@ -26,10 +26,10 @@
 .pg .wf-gap.over { background: var(--red); }
 .pg .wf-gap.under { background: var(--accent-fill); }
 .pg .wf-val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pg .wf-val small { color: var(--faint); font-size: 11px; display: block; line-height: 1.1; }
+.pg .wf-val small { color: var(--faint); font-size: 12px; display: block; line-height: 1.1; }
 .pg .wf-sep { grid-column: 1 / -1; height: 1px; background: var(--border); margin: 6px 0; padding: 0; }
 .pg .wf-row:hover > .wf-label, .pg .wf-row:hover > .wf-val { color: var(--text); }
-.pg .wf-axis { grid-column: 2; display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; padding-top: 4px; }
+.pg .wf-axis { grid-column: 2; display: flex; justify-content: space-between; color: var(--faint); font-size: 12px; padding-top: 4px; }
 
 /* ---------- steps on the left, cost on the right, both on one screen */
 .pg:has(.cost-split) { padding-bottom: 8px; }
@@ -47,7 +47,7 @@
 .pg .step-head h2 + .step-caret { margin-left: auto; }
 .pg .step.open .step-caret { transform: rotate(180deg); }
 .pg .step-head h2 { font-size: 14px; white-space: nowrap; }
-.pg .step-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; background: var(--accent-fill); color: #04130d; }
+.pg .step-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; background: var(--accent-fill); color: var(--on-accent); }          /* look v2: the number readable (white on navy) */
 .pg .step.done .step-n { background: var(--accent-soft); color: var(--accent); }
 .pg .step.locked .step-n { background: var(--panel2); color: var(--faint); border: 1px solid var(--border); }
 .pg .step.locked h2 { color: var(--faint); }
@@ -124,7 +124,7 @@
   .pg .card.brief { border-color: #0b7d57; }
 }
 /* a typed figure out of range (package D): its message under the box, in words */
-.pg .field .ferr { color: var(--red); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+.pg .field .ferr { color: var(--red); font-size: 12px; font-weight: 600; margin-top: 2px; }
 .pg .field input[aria-invalid="true"] { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
 .pg .similar table td .sub { color: var(--muted); }
 .pg .facts .gsmspec.warn { color: var(--red); font-weight: 700; }
@@ -230,3 +230,19 @@
 
 /* "with chart" and "with paid for similar" beside Print: those two sections print only when ticked */
 .pr-with { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); cursor: pointer; }
+
+/* look v2 (10 Dec 2026): on a phone a wide table (Paid for similar cloth, the table of every line, what changed since it was
+   added) is one card a row, each figure under its column's name; nothing scrolls sideways */
+@media screen and (max-width: 699.98px) {
+  .pg table.cc-stack thead { display: none; }
+  .pg table.cc-stack, .pg table.cc-stack tbody { display: block; width: 100%; }
+  .pg table.cc-stack tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+  .pg table.cc-stack tr:first-child { border-top: 0; }
+  .pg table.cc-stack td { display: block; padding: 0; border: 0; text-align: left; white-space: normal; min-width: 0; }
+  .pg table.cc-stack td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  .pg table.cc-stack td.wrap { grid-column: 1 / -1; }
+  .pg table.cc-stack td:empty { display: none; }
+  .pg table.cc-stack td[data-l]:not(:first-child)::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 500; color: var(--text2); }
+  .pg table.cc-stack td a { display: inline-block; padding: 12px 0; margin: -12px 0; }
+  .pg .table-wrap:has(> table.cc-stack) { overflow: visible; border: 0; }
+}

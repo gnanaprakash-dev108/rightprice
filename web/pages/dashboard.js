@@ -3,7 +3,7 @@
    benchmark except panel 5, which says so. */
 (function () {
   "use strict";
-  const { h, fmt, rs, day, pct, pctSigned, plural, getJSON, postJSON, toast, withTip, dataTable, pageHead, how, GROUP_COLOR, can } = RP.kit;
+  const { h, fmt, rs, day, pct, pctSigned, plural, getJSON, postJSON, toast, withTip, dataTable, how, GROUP_COLOR, can } = RP.kit;
   // a panel's heading: its title, one plain line under it, and how it is worked out folded below that
   const panelHead = (title, lead, ...method) => h("div", { class: "card-head" }, h("div", {}, h("h2", {}, title), h("div", { class: "sub", style: "margin:2px 0 0" }, lead), how(method)));
   const state = RP.state;
@@ -52,17 +52,20 @@
     num.addEventListener("input", () => { slider.value = Math.max(-20, Math.min(20, Number(num.value) || 0)); run(); });
     pick.addEventListener("change", run); run();
     return h("div", { class: "card whatif" },
-      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "If yarn prices move"), h("div", { class: "sub", style: "margin:2px 0 0" }, `A yarn price move does not reach the fabric in full. On the reference shirting, 10% on yarn is about ${(ref.yarn_share * 10).toFixed(1)}% on the fabric. Each Rs 10 a kilo on the warp yarn is ${rs(ref.warp_per_10)} a metre; on the weft, ${rs(ref.weft_per_10)}.`))),
+      h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "If yarn prices move"), h("div", { class: "sub", style: "margin:2px 0 0" }, "A yarn price move does not reach the fabric in full."),
+        how(`On the reference shirting, 10% on yarn is about ${(ref.yarn_share * 10).toFixed(1)}% on the fabric. Each Rs 10 a kilo on the warp yarn is ${rs(ref.warp_per_10)} a metre; on the weft, ${rs(ref.weft_per_10)}.`))),
       h("div", { class: "whatif-controls" }, h("div", { class: "field" }, h("label", { for: "wi-yarn" }, "Yarn"), pick), h("div", { class: "field grow" }, h("label", { for: "wi-pct" }, "Price change"), h("div", { class: "slider-row" }, h("span", { class: "sub", style: "margin:0" }, "−20%"), slider, h("span", { class: "sub", style: "margin:0" }, "+20%"), num, h("span", {}, "%")))),
       out);
   }
 
-  RP.page("dashboard", { title: "Dashboard", section: "Home" }, async () => {
+  RP.page("dashboard", { title: "Dashboard", section: "Home" }, async (arg, ctx) => {
     // offline (web/offline.js) the fabric list cannot be asked for (it is a POST, never kept): the rest of the page still shows
     const [ins, list] = await Promise.all([getJSON("/api/insights"), postJSON("/api/list", {}).then(r => r.json()).catch(e => { if (navigator.onLine === false) return { rows: [] }; throw e; })]);
     state.list = list;
-    const p = ins.fit, nodes = [...pageHead("Dashboard", "What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
-      "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""))];          // stage 5: and beside Right cost's rates
+    // look v2 (10 Dec 2026): one line under the title; the lead in full and the method behind the ⓘ beside it
+    const p = ins.fit, nodes = [h("p", { class: "sub db-lead" }, "What you pay against what it should cost, and what to ask before you negotiate.")];
+    if (ctx && ctx.info) ctx.info("What you pay against what it should cost, where the money goes, and what to ask before you negotiate.",
+      "Panels 1, 2 and 4 are every purchase of the last 12 months (bulk orders, per metre, in rupees), each costed on the yarn rates of its order month (the dated rate where there is one) and today's other rates, worked out again in the background after every change of purchases, rates or settings; the range against should-cost of every verdict comes from panel 1. Panel 3 is the cotton price history; panel 5 is from published accounts." + (ins.fit_rates ? " " + ins.fit_rates.replace(/^Panels 1, 2 and 4 are[^.]*\. */, "") : ""));          // stage 5: and beside Right cost's rates
     if (RP.homeMoney) nodes.push(RP.homeMoney.card(getJSON("/api/home/money")));        // part Home money: the money tiles and Negotiate first (home-money.js)
     nodes.push(bandCard());         // part P2 (gap study row 9): the mills furthest above their own band
     // first: newly quoted fabrics that need a look before their price is accepted
@@ -97,7 +100,8 @@
               h("ul", { class: "alert-list" }, ...rows.map(row)),
               g.rows.length > rows.length ? h("button", { type: "button", class: "linkish", onclick: () => { open.groups.add(gk); paint(a); } }, `Show the other ${g.rows.length - rows.length} from this upload (the largest sums are shown)`) : null); }),
           a.groups.length > groups.length ? h("p", { style: "margin:12px 0 0" }, h("button", { type: "button", class: "linkish", onclick: () => { open.all = true; paint(a); } }, `Show ${plural(a.groups.length - groups.length, "more upload")} (${plural(a.groups.slice(3).reduce((n, g) => n + g.rows.length, 0), "fabric")})`)) : null,
-          h("p", { class: "sub", style: "margin:10px 0 0" }, "The newest upload is first. Worked out from the list as it stands, on today's rates. An alert goes when it is marked seen (for everyone), when its row is removed, or when its price is agreed in the tracker." + (a.seen ? ` ${plural(a.seen, "alert")} marked seen. ` : ""), a.seen && marks ? h("button", { type: "button", class: "linkish", onclick: () => seen({ restore: true }) }, "Bring them all back") : null)].filter(Boolean));
+          a.seen ? h("p", { class: "sub", style: "margin:10px 0 0" }, `${plural(a.seen, "alert")} marked seen. `, marks ? h("button", { type: "button", class: "linkish", onclick: () => seen({ restore: true }) }, "Bring them all back") : null) : null,
+          how("The newest upload is first. Worked out from the list as it stands, on today's rates. An alert goes when it is marked seen (for everyone), when its row is removed, or when its price is agreed in the tracker.")].filter(Boolean));
       };
       // the shell's own alerts (the rail's count, asked every 30 s and on coming back to the window): Home asks for none of its
       // own and repaints when the shell's answer changes (track 5, 10 Dec 2026)
@@ -133,12 +137,12 @@
       nodes.push(h("div", { class: "card" }, panelHead("1. Cost per metre by fabric type", `What you paid against should-cost for each fabric type: ${fmt(p.period ? p.period.fabrics : p.fabrics, 0)} cotton fabrics bought in ${p.period ? p.period.label : "the last 12 months"}.` + (phoneView ? "" : " Dark bar: paid. Blue bar: should-cost."),
           "Averaged over the metres bought; fabric types with fewer than 20 fabrics are left out, so the rows add up to less. Plus means you paid above should-cost. Paid above should-cost is the average over the metres; the middle half is by fabric, half of them priced between the two figures. The average can sit outside the middle half when a few large orders were priced far from should-cost.",
           "The middle half, kept at least 5% and at most 10% either way, is the range against should-cost that every verdict for that fabric type uses.",
-          "Where the tool fits past prices poorly the gap is marked “tool unsure”: it says more about the tool than about the price."),
+          "Where the tool fits past prices poorly the gap is marked “tool unsure”: it says more about the tool than about the price.",
+          "Poly cotton and linen are not here: there are no costed purchases of them yet."),
         // a phone: one card a fabric type, its paid, should-cost and gap (the recheck of 2 Dec 2026); a computer: the table with bars
         phoneView ? h("div", { class: "typecards" }, p.categories.map(c => h("div", { class: "typecard" }, h("div", {}, h("b", {}, c.route), " · ", c.weave, h("span", { class: "sub", style: "margin:0 0 0 6px" }, `${fmt(c.fabrics, 0)} fabrics`)),
           h("div", { class: "typefigs" }, h("span", {}, h("small", {}, "Paid Rs/m"), h("b", {}, fmt(c.paid, 2))), h("span", {}, h("small", {}, "Should-cost Rs/m"), h("b", {}, fmt(c.should, 2))), h("span", {}, h("small", {}, "Median fabric above it"), gapTag(c.median_gap ?? c.gap, c.trust))))))
-        : h("div", { class: "table-wrap tall" }, h("table", { class: "cmp sticky" }, h("thead", {}, h("tr", {}, h("th", {}, "Fabric type"), h("th", { class: "cmp-cell" }, ""), h("th", { class: "n" }, "Paid Rs/m"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", { class: "n", title: "Paid against should-cost over the metres: the two averages to its left" }, "Paid above should-cost, over the metres"), h("th", { class: "n", title: "The median fabric's gap: it sits inside the middle half beside it" }, "Paid above should-cost, median fabric"), h("th", { class: "n", title: "Half of these fabrics were priced between these two figures against should-cost; one in four above the higher, one in four below the lower. Kept at least 5% and at most 10% either way, it is the range against should-cost that the verdicts use" }, "Middle half of fabrics"), h("th", { class: "n", title: "Share of these fabrics where the should-cost is within 10% of the price paid" }, "Tool within 10%"), h("th", { class: "n" }, "Fabrics"))), h("tbody", {}, rows))),
-        h("p", { class: "sub", style: "margin:10px 0 0" }, "Poly cotton and linen are not here: there are no costed purchases of them yet.")));
+        : h("div", { class: "table-wrap tall" }, h("table", { class: "cmp sticky" }, h("thead", {}, h("tr", {}, h("th", {}, "Fabric type"), h("th", { class: "cmp-cell" }, ""), h("th", { class: "n" }, "Paid Rs/m"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", { class: "n", title: "Paid against should-cost over the metres: the two averages to its left" }, "Paid above should-cost, over the metres"), h("th", { class: "n", title: "The median fabric's gap: it sits inside the middle half beside it" }, "Paid above should-cost, median fabric"), h("th", { class: "n", title: "Half of these fabrics were priced between these two figures against should-cost; one in four above the higher, one in four below the lower. Kept at least 5% and at most 10% either way, it is the range against should-cost that the verdicts use" }, "Middle half of fabrics"), h("th", { class: "n", title: "Share of these fabrics where the should-cost is within 10% of the price paid" }, "Tool within 10%"), h("th", { class: "n" }, "Fabrics"))), h("tbody", {}, rows)))));
 
       // 2. where the rupee goes
       const names = p.split[0].shares.map(s => s.name);
@@ -159,9 +163,10 @@
     const lastDay = last && last.to ? String(last.to).slice(0, 10) : null, age = lastDay ? Math.floor((Date.now() - new Date(lastDay + "T00:00:00")) / 864e5) : 0;
     const stale = lastDay && age > 60 ? h("div", { class: "notice warn", role: "note", style: "margin:10px 0 0" }, h("b", {}, `Old price: the latest cotton price is of ${day(lastDay)}, ${fmt(age, 0)} days ago.`), " The trend stops there. ", can("page:prices") ? h("a", { href: "#cotton" }, "Add newer prices on Cotton prices") : "Ask a rates editor to add newer prices.") : null;
     nodes.push(h("div", { class: "card" }, panelHead("3. Cost trend, 2022 to 2026: cotton", "Shankar-6 cotton, average of each year, rupees per candy.",
-        "Cotton is the trend the tool has data for; the yarn rates are of one date (Nov 2026), so a fabric cost per metre for earlier years cannot be drawn yet."), stale,
+        "Cotton is the trend the tool has data for; the yarn rates are of one date (Nov 2026), so a fabric cost per metre for earlier years cannot be drawn yet.",
+        "To see what a yarn move does to a fabric, use “If yarn prices move” above, or on Create cost."), stale,
       h("div", { class: "bars" }, yrs.map((y, i) => { const prev = yrs[i - 1]; const chg = prev ? y.average / prev.average - 1 : null; const el = h("div", { class: "bar-row grp", tabindex: "0" }, h("span", { class: "year num" }, String(y.year)), h("div", { class: "bar", style: `width:${y.average / ytop * 56}%;background:var(--g1)` }), h("span", { class: "bar-text" }, h("span", { class: "bar-amt num" }, `Rs ${fmt(y.average, 0)}`), chg === null ? null : h("span", { class: "bar-pct num" }, `${pctSigned(chg * 100)} on ${prev.year}`), y === last ? h("span", { class: "bar-pct" }, `to ${day(y.to)}`) : null)); withTip(el, () => `<b>${y.year}</b>average Rs ${fmt(y.average, 0)} per candy<br>low Rs ${fmt(y.low, 0)}, high Rs ${fmt(y.high, 0)}`); return el; })),
-      h("p", { class: "sub", style: "margin:10px 0 0" }, "To see what a yarn move does to a fabric, use “If yarn prices move” above, or on Create cost. ", can("page:prices") ? h("a", { href: "#cotton" }, "Cotton prices in full") : null)));
+      can("page:prices") ? h("p", { class: "sub", style: "margin:10px 0 0" }, h("a", { href: "#cotton" }, "Cotton prices in full")) : null));
 
     nodes.push(askCard(ins));
 
@@ -191,8 +196,8 @@
     // 5. supplier cost ratios, and suppliers against should-cost
     const sup = p ? h("div", {}, h("p", { class: "sub", style: "margin:0 0 6px" }, "The mills with 15 or more fabrics costed in the last 12 months, unsure ones tagged; ", can("page:rightcost") ? h("a", { href: "#suppliers" }, "the Supplier list") : "the Supplier list", " has every mill."), h("div", { class: "table-wrap tall" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Supplier"), h("th", { class: "n" }, "Fabrics costed"), h("th", { class: "n", title: "Paid against should-cost over the metres bought: the same figure as the supplier list and the supplier pages" }, "Paid above should-cost, over the metres"), h("th", { class: "n" }, "Tool within 10%"), h("th", {}, "Mostly buys"))),
       h("tbody", {}, p.suppliers.map(s => h("tr", {}, h("td", {}, millLink(s.supplier, s.key)), h("td", { class: "n" }, String(s.fabrics)), h("td", { class: "n" }, gapTag(s.gap, s.trust)), h("td", { class: "n" }, pct(s.within10, 1)), h("td", {}, `${s.mostly} (${pct(s.mostly_share, 1)})`))))))) : null;
-    nodes.push(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "5. Supplier cost ratios, % of sales")),
-      h("p", { class: "sub" }, "Whole-company figures from published accounts; they include yarn, garments and other businesses. Operating profit shows how much room a supplier has."),
+    nodes.push(h("div", { class: "card" }, h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "5. Supplier cost ratios, % of sales"),
+        how("Whole-company figures from published accounts; they include yarn, garments and other businesses. Operating profit shows how much room a supplier has."))),
       dataTable(ins.benchmarks, { label: "Supplier cost ratios" }),
       sup ? h("div", { style: "margin-top:16px" }, h("h3", {}, "Your purchases from each supplier, against should-cost"), sup) : null));
     return nodes;
