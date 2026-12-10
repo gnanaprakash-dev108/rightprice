@@ -149,7 +149,7 @@
   // the server's words about a file carry ISO dates ("orders up to 2026-11-25; saved 2026-11-23 05:48 UTC"): said as "25 Nov 26",
   // a time as India time ("23 Nov 26 11:18 AM")
   const isoWords = text => String(text || "").replace(/\b(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?(?: UTC)?)?/g, (m, d, t) => t ? RP.kit.when(`${d}T${t}`) : day(d));
-  const savedWhen = x => (x.report_used ? `taken on ${day(x.report_used)} (the report date it carries), ` : "") +
+  const savedWhen = x => (x.report_used ? `taken on ${day(String(x.report_used).slice(0, 10))} (the report date it carries), ` : "") +
     (x.covers_saved ? `saved ${utc(x.covers_saved)}` : "with no saved date it can be dated by");
   const upName = x => `upload #${x.id}${x.filename ? " (" + x.filename + ")" : ""}`;
   const nLines = k => `${n0(k)} ${k === 1 ? "line" : "lines"}`;

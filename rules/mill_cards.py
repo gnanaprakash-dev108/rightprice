@@ -597,7 +597,7 @@ def plan_drafts(key, drafts):
         raise common.Refused(409, f"{key} has no card now: look at the drafts again. Nothing was applied.")
     m = common.get_masters()
     figures = json.loads(json.dumps(cur["figures"]))
-    today = clock.day(clock.today_india())
+    today = f"{clock.today_india():%d %b %Y}"          # kept in the card's Basis: its form as before
     log, chips = [], set()
     for d in drafts:
         sheet = d["table"]

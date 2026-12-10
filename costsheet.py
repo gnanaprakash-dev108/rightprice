@@ -316,7 +316,7 @@ def apply(m, drafts, chosen, mills=None):
     mill cost sheet. Where a row holds several (wastage, overhead and margin; a finish's two routes) the
     Basis keeps what it said and adds which column now comes from which mills, so the others are not
     relabelled and a placeholder row keeps its warning."""
-    today = clock.day(clock.today_india())
+    today = f"{clock.today_india():%d %b %Y}"          # kept in the Basis: its form as before
     log = []
     for d in drafts:
         if d["id"] not in chosen:

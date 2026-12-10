@@ -1110,7 +1110,7 @@ def _accept(filename, data, payload=None, who="", template_by=""):  # noqa: C901
     if not keep:
         return out
     filename = clean_name(filename) or "sheet.xlsx"
-    label = f"{filename} · {clock.when(clock.now_utc())}"
+    label = upload_label(filename, clock.utc_naive())
     made = []
     for n, r in enumerate(keep):
         sel = dict(r["sel"])
@@ -1203,9 +1203,9 @@ def migrate(who="moved in at start (part F2)"):
     with st.tx(write=dc.LIST) as c:
         n = 0
         for qid, label, at, by in dc.unplaced_list_rows(c):
-            day_ = clock.day_iso(at)
+            day_ = str(at or "")[:10]
             try:
-                day_ = clock.day(dt.date.fromisoformat(day_))
+                day_ = dt.date.fromisoformat(day_).strftime("%d %b %Y")          # a stored label: its form as before
             except ValueError:
                 day_ = "before F2"
             lab = label or f"{ONE_AT_A_TIME} · {day_}"          # the label a row added from Create cost that day is given
@@ -1225,10 +1225,16 @@ def migrate(who="moved in at start (part F2)"):
     return n
 
 
+def upload_label(filename, at):
+    """An upload's label, kept as it always was ("sheet.xlsx · 10 Dec 05:28:59", the server's UTC clock, to the second): it is
+    the upload's key (data_calculator.add_upload), so two sheets of the same name a few seconds apart stay two uploads."""
+    return f"{filename} · {at:%d %b %H:%M:%S}"
+
+
 def add_one(row_id, sel, who="", like=None):
     """A row added from Create cost (Add to list): kept with the day's upload of rows added one at a time, on the usual terms.
     like: the row it takes the place of (opened from the list and saved again): it stays in that row's upload."""
-    label = f"{ONE_AT_A_TIME} · {clock.day(clock.today_india())}"
+    label = f"{ONE_AT_A_TIME} · {clock.today_india():%d %b %Y}"          # the day's upload: stored, its form as before
     placed = place({row_id: (sel.get("Fabric code"), sel)})
     with store.get().tx(write=dc.LIST) as c:
         old = dc.rows(c).get(str(like)) if like else None

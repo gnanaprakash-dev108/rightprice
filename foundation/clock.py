@@ -7,24 +7,27 @@ The server runs in UTC (Azure), the buyers in India. So:
 - every time shown to a person is India time, in the one style the Uploads page set (GP accepted it, picture 07):
   when() "09 Dec 26 9:05 PM", day() "09 Dec 26". A stored time without a zone is UTC.
 
-The checks run on a made-up clock: use(clock) takes a function giving seconds since 1970, None puts the real one back
-(rules/notify.py keeps its own hook for its morning run, on the same IST)."""
+The checks run on a made-up clock: use(clock) takes a function giving seconds since 1970, None puts the real one back. It
+holds for the calling thread only, so the app's background threads (the brain, uploads, heartbeats) keep the real clock
+meanwhile (rules/notify.py keeps its own hook for its morning run, on the same IST)."""
 import datetime as dt
+import threading
 import time
 
 UTC = dt.timezone.utc
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
-_hook = {"clock": time.time}
+_local = threading.local()          # the made-up clock of this thread (the checks), else None
 
 
 def use(clock=None):
-    """Replace the clock (a function giving seconds since 1970); None puts the real one back. The checks only."""
-    _hook["clock"] = clock or time.time
+    """Replace the clock (a function giving seconds since 1970) for the calling thread only; None puts the real one back.
+    The checks only."""
+    _local.clock = clock
 
 
 def now_utc():
     """The time now, an aware UTC datetime."""
-    return dt.datetime.fromtimestamp(_hook["clock"](), UTC)
+    return dt.datetime.fromtimestamp((getattr(_local, "clock", None) or time.time)(), UTC)
 
 
 def utc_naive():

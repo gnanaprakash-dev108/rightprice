@@ -1306,7 +1306,7 @@ def package_b_checks(c, check, when):
         check(f"{k} a setting out of its limits, not a whole number where one is needed, unknown, or nothing is refused; a change is kept with who and when, "
               "logged, and the trust flag follows it at once (and back)",
               bad_s == [400, 400, 400, 400] and ch.status_code == 200 and after["trust_gap_pct"]["value"] == 50.0 and after["trust_gap_pct"]["by"] == "gp@example.com"
-              and after["trust_gap_pct"]["at"][:4] == str(clock.today_india().year) and t31b["level"] == "firm" and t60["level"] == "unsure"
+              and clock.india(after["trust_gap_pct"]["at"]).year == clock.today_india().year and t31b["level"] == "firm" and t60["level"] == "unsure"
               and "more than 50% above" in t60["reasons"][0] and t_g14["level"] == "unsure" and "1.4 times" in t_g14["reasons"][0]
               and {(e["name"], e["old"], e["new"], e["by"]) for e in log_s} == {("trust_gap_pct", None, 50.0, "gp@example.com"), ("trust_group_far", None, 1.4, "gp@example.com")}
               and back.status_code == 200 and app_settings.values() == app_settings.DEFAULTS
@@ -1323,7 +1323,7 @@ def package_b_checks(c, check, when):
         log_b = c.get("/api/item-status/log", params={"key": b_}).json()["log"]
         check(f"{k} status and remarks are kept on the server for everyone: a field left out keeps its value, who and when are recorded, and every change is logged",
               r1.status_code == 200 and r2.status_code == 200 and now[a_]["status"] == "In negotiation" and now[a_]["remarks"] == "ask for the break-up"
-              and now[a_]["by"] == "buyer@example.com" and now[a_]["at"][:4] == str(clock.today_india().year)
+              and now[a_]["by"] == "buyer@example.com" and clock.india(now[a_]["at"]).year == clock.today_india().year
               and [(e["status"], e["by"], e["how"]) for e in log_a] == [("In negotiation", "buyer@example.com", "typed"), ("To negotiate", "gp@example.com", "typed")],
               str([now.get(a_), log_a]))
         check(f"{k} a browser's own status and remarks are moved to the server once: a fabric the server holds nothing for takes them; one it holds keeps the server's (listed as kept); an empty one is not moved",

@@ -86,7 +86,7 @@ def costsheet_upload(filename, data, who=""):
     if not new:
         raise common.Refused(400, "The sheet has the right headings but no rows (the template's example row is not counted)")
     now = clock.now_india().replace(tzinfo=None)            # its day ("_added") is a day in India
-    upload = f"{filename or 'sheet'}, {clock.when(clock.now_utc())}"
+    upload = f"{filename or 'sheet'}, {clock.utc_naive():%d %b %H:%M}"          # stored with the rows: its form as before
     key = lambda r: (str(r.get("Mill") or "").strip().lower(), str(r.get("Fabric code") or "").strip().lower())
     fresh = {key(r) for r in new if str(r.get("Fabric code") or "").strip()}
     rows = _sheets()
