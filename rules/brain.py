@@ -270,11 +270,13 @@ def stop_stale_runs():
 
 def watch():
     """At start: a run now (it carries on where a restart left it), and a look every WATCH seconds for a change made
-    elsewhere (another process, the 12 months moving on at midnight)."""
+    elsewhere (another process, the 12 months moving on at midnight). The look is on a connection of its own, never the
+    pages' (each time: before the database is in use, own_connection gives the store as it is)."""
     def loop():
         while True:
             try:
-                ensure()
+                with store.own_connection("brain-watch"):
+                    ensure()
             except Exception:
                 pass
             time.sleep(WATCH)

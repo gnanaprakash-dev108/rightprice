@@ -1908,11 +1908,12 @@ SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc":
             "notify": 40,           # the Notifications sheet, the bell (checks/notify_browser.py)
             "uploads": 90,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
             "market": 60,           # IA v3 part D: Market prices (checks/market_browser.py)
-            "g-rc": 60}             # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
+            "g-rc": 60,             # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
+            "speed": 60}            # track 5: the pages' own looks, the worker's cap and fonts (checks/speed_browser.py)             # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
-DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector", "notify", "uploads", "market")
+DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector", "notify", "uploads", "market", "speed")
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1934,7 +1935,7 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
 SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3-C) start their own apps
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
-          ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
+          ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards", "speed"),          # speed (track 5) starts its own app          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market"),          # market (IA v3 part D) starts its own app
           ("package_e", "blocks", "f25", "p2", "suppliers", "uploads", "g-rc"),        # suppliers (part F3-C), uploads (part H) and g-rc (IA v3 part G) start their own apps
           ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
@@ -2031,6 +2032,8 @@ CHECK_TAGS = {
                "FE-Market-FXIn", "FE-Market-BringIn", "FE-Market-YarnForecast", "FE-Market-CostAhead", "BE-Access"],
     # IA v3 part F's screens (track 4): the Mill picker's cards, a mill's card beside Standard, its Edit and Remove, Freight's picker
     "millcards": ["FE-Shell", "FE-Kit", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-Freight", "BE-Rates"],
+    # track 5 (checks/speed_browser.py): Home's and Right cost's looks while the costings are worked out, the worker's cap and fonts
+    "speed": ["FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "BE-Server"],
 }
 CHECK_NEEDS = {}
 # the block of each page section 1 and the smoke test open (docs/BLOCKS.md, "Pages and their blocks")
@@ -2068,6 +2071,7 @@ import fabgroups_browser  # noqa: E402     part F3-C: the Fab groups on Right co
 import rcviews_browser  # noqa: E402     IA v3 part G: Right cost's Costing view, its ⋮ menus and the phone's cards
 import all_uploads_browser  # noqa: E402     IA v3 part H: New cost > Bulk upload and the Uploads page
 import market_browser  # noqa: E402     IA v3 part D: Market prices
+import speed_browser  # noqa: E402     track 5: the pages' own looks, the service worker's cap and fonts
 TAGS = blocks_check.Tags(CHECK_TAGS, CHECK_NEEDS)
 
 
@@ -3230,9 +3234,11 @@ def main():
                     return got
                 first = warp_yarns()
                 yarn_table = app.api("/api/table/Yarn_Rates")
-                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"] + [["Cotton 99S", "Cotton", "99S", 99, 500, time.strftime("%Y-%m-%d"), "Browser check"]]}, method="PUT")
+                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"] + [["Cotton 99S", "Cotton", "99S", 99, 500, time.strftime("%Y-%m-%d"), "Browser check"]],
+                                                    "base_version": yarn_table["rate_version"]}, method="PUT")
                 second = warp_yarns()
-                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"]}, method="PUT")     # as it was
+                app.api("/api/table/Yarn_Rates", {"columns": yarn_table["columns"], "rows": yarn_table["rows"],
+                                                  "base_version": app.api("/api/table/Yarn_Rates")["rate_version"]}, method="PUT")     # as it was
                 check("Create cost reads the rate master's lists afresh each time the popup opens: a yarn added since shows without a reload",
                       not any("Cotton 99S" in o for o in first) and any("Cotton 99S" in o for o in second) and not page.errors, f"{len(first)} then {len(second)} yarns, {page.errors[:3]}")
                 page.context.close()
@@ -4110,6 +4116,12 @@ def main():
                 app.stop()          # an app of its own, on the purchases the setup loaded
                 app = None
             plines_browser.run(data, check, sys.modules[__name__])
+        # ---------------------------------------------------------------- speed: track 5, the pages' own looks and the worker's cap (checks/speed_browser.py)
+        if run_section("speed"):
+            if app:
+                app.stop()          # an app of its own, on an empty data folder
+                app = None
+            speed_browser.run(data, check, sys.modules[__name__])
         # ---------------------------------------------------------------- localtable: RP.table with the rows in the browser
         if run_section("localtable"):
             if app:

@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The app setting RIGHTPRICE_DB_POOL (10 Dec 2026, improvement round track 4; not merged)
+
+`docs/AZURE_DEPLOY.md`: the optional app setting `RIGHTPRICE_DB_POOL` (the pages' database connections, default 4, 1 to 20)
+and why four suits B1 with the B1ms database (16 at most per process, 32 during a deploy's overlap, of about 35; idle connections closed). Nothing to set on the live site.
+
 ## The faster deploy, the cold review's fixes (4 Dec 2026, PR 67)
 
 - **The packages from the local disk:** the build compiles `antenv` (`compileall`) and packs it as one archive,

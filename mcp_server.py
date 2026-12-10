@@ -724,7 +724,8 @@ def rate_table(sheet: str = "", max_rows: int = 300) -> dict:
     """The rate master's tables, as Rates and settings > Mill rate card shows them. Without `sheet`: every table, what it holds, its row
     count, and whether it can be edited (edit_rate_table). With `sheet` (a name from that list, for example "Yarn_Rates",
     "Weaving_Rates", "Class_Defaults", "Settings"): its columns and rows, numbered from 1 as edit_rate_table refers to them
-    (a long table shows its last `max_rows` rows; their numbers stay those of the whole table). A Basis that starts
+    (a long table shows its last `max_rows` rows; their numbers stay those of the whole table), and rate_version: the version
+    of the rates it was read at, to give as base_version when saving (edit_rate_table). A Basis that starts
     "Placeholder" means the rate has no data behind it: say so when a figure rests on it."""
     s = _s()
     m = s.common.get_masters()
@@ -737,6 +738,7 @@ def rate_table(sheet: str = "", max_rows: int = 300) -> dict:
     rows = t["rows"][-n:]
     first = len(t["rows"]) - len(rows) + 1
     return {"sheet": sheet, "holds": t["label"], "editable": sheet in s.rates.EDITABLE, "columns": t["columns"], "stamp": _stamp(t),
+            "rate_version": t["rate_version"],
             "rows_in_table": len(t["rows"]), "rows_shown": f"{first} to {len(t['rows'])}" if t["rows"] else "none",
             "rows": _rows_as_dicts({"columns": t["columns"], "rows": rows}, first)}
 
@@ -967,7 +969,7 @@ def _large(diff, before):
 
 @tool(mirrors="PUT /api/table/{sheet}", writes=True)
 def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | None = None, based_on: str = "",
-                    large_change_confirmed: bool = False) -> dict:
+                    large_change_confirmed: bool = False, base_version: int | None = None) -> dict:
     """Edit a table of the rate master and save it, as Rates and settings > Mill rate card does when a person edits a table and presses
     Save. THIS CHANGES THE RATES EVERY COSTING USES, FOR EVERYONE, from the moment it is saved; the person must confirm
     first. [RATE RULE]
@@ -983,12 +985,15 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
     unless large_change_confirmed is true: set it only after telling the person the old and the new figure of each such cell and
     hearing them confirm that figure. The save is checked as on the screen: numbers where numbers belong, no rate below
     zero (or zero, for a rate always paid), no blank or repeated key, and the example fabric must still cost; anything
-    wrong and nothing is saved. The rate master as it was is kept (the database keeps every
+    wrong and nothing is saved. base_version (optional): the rate_version rate_table gave; if anyone saved the rates since,
+    nothing is saved (409): read the table again. Without it, the save is still refused if the rates change between this
+    call's own read and its write. The rate master as it was is kept (the database keeps every
     version). The answer lists every cell that changed, old and new, and the rows added and removed. Recorded as
     "AI assistant" on the database."""
     s = _s()
     from rules.common import Refused
-    m = s.common.get_masters()
+    at, m = s.common.get_masters_at()
+    s.rates.check_base(s.rates.base_seen({"base_version": base_version}), at)      # given and stale: "since you opened" words
     if sheet not in s.rates.EDITABLE or sheet not in m:
         s.rates.save_table(sheet, {"columns": [], "rows": []}, who=caller_name())        # the screen's own refusal, in its words
     if (changes is None) == (rows is None):
@@ -1047,19 +1052,22 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
     if large and not large_change_confirmed:
         raise Refused(409, "These figures move to more than twice, or under half, what they are now: " + "; ".join(large) + ". Tell the "
                            "person the old and the new figure; only if they confirm it, call again with large_change_confirmed true. Nothing was saved.")
-    out = s.rates.save_table(sheet, {"columns": cols, "rows": new_rows}, who=caller_name())
+    # the version the old figures and the stamp were checked on: a save by anyone since is refused (409), never overwritten
+    out = s.rates.save_table(sheet, {"columns": cols, "rows": new_rows, "base_version": base_version}, who=caller_name(), base=at)
     return dict(out, sheet=sheet, changed=_table_changes(sheet, before, s.common.records(s.common.get_masters()[sheet])), recorded_as=_recorded(),
                 kept="The rate master as it was before this save is kept: put it back by saving the old figures again.")
 
 
 @tool(mirrors="POST /api/cotton", writes=True)
-def add_cotton_price(date: str, price_per_candy: float, source: str = "", large_change_confirmed: bool = False) -> dict:
+def add_cotton_price(date: str, price_per_candy: float, source: str = "", large_change_confirmed: bool = False,
+                     base_version: int | None = None) -> dict:
     """Add one cotton price to the rate master (Shankar-6, rupees per candy), as Market prices > Cotton prices does. THIS CHANGES
     THE RATE MASTER FOR EVERYONE; the person must confirm first. [RATE RULE] Tell them the date, the price, and
     the latest price held now (cotton_prices). date: YYYY-MM-DD. source: where the price is from (for example
     "CAI, 27 Nov 2026"); "Typed in the tool" when empty. A date still to come is refused (on the screen too). A price more
     than twice, or under half, the newest one held is refused unless large_change_confirmed is true: set it only after
-    telling the person both figures and hearing them confirm this one. Recorded as "AI assistant" on the database."""
+    telling the person both figures and hearing them confirm this one. base_version (optional): the rate_version rate_table
+    gave; if anyone saved the rates since, nothing is added (409). Recorded as "AI assistant" on the database."""
     import pandas as pd
     s = _s()
     cot = s.common.get_masters()["Cotton_Prices"]
@@ -1075,7 +1083,7 @@ def add_cotton_price(date: str, price_per_candy: float, source: str = "", large_
         from rules.common import Refused
         raise Refused(409, f"Rs {y:,.0f} a candy is more than twice, or under half, the newest price held (Rs {x:,.0f} on {was['Date']}). Tell the "
                            "person both figures; only if they confirm this one, call again with large_change_confirmed true. Nothing was added.")
-    out = s.rates.add_cotton({"date": date, "price": price_per_candy, "source": source}, who=caller_name())
+    out = s.rates.add_cotton({"date": date, "price": price_per_candy, "source": source, "base_version": base_version}, who=caller_name())
     now = s.common.get_masters()["Cotton_Prices"]
     return dict(out, added=_rows_as_dicts(s.common.records(now.tail(1)), len(now))[0], latest_before=was, recorded_as=_recorded())
 
@@ -1126,17 +1134,18 @@ def intake_map_columns(token: str, table: str, count_column: str, rate_column: s
 
 
 @tool(mirrors="POST /api/intake/add", writes=True)
-def intake_add_rows(rows: list, source: str = "") -> dict:
+def intake_add_rows(rows: list, source: str = "", base_version: int | None = None) -> dict:
     """Bring in prices, last step: add the checked rows to the rate master's market reference (the table Market_Yarn,
     which the Yarn prices page sets the yarn master against). THIS CHANGES THE RATE MASTER FOR EVERYONE; the person must
     confirm first. [RATE RULE] Show them the rows to be added and get their yes.
     rows: as intake_map_columns (or step 1, for a PDF) returned them, each a list in the order Date, Yarn, Count,
     Low Rs/kg, High Rs/kg, Source (or an object by those names); a row needs at least a count and a low rate. source: the
-    file or page they came from, for rows without one. Recorded as "AI assistant" on the database."""
+    file or page they came from, for rows without one. base_version (optional): the rate_version rate_table gave; if anyone
+    saved the rates since, nothing is added (409). Recorded as "AI assistant" on the database."""
     s = _s()
     cols = s.rates.pi.STAGE_COLS
     shaped = [[r.get(c) for c in cols] if isinstance(r, dict) else r for r in rows or []]
-    return dict(s.rates.intake_add({"rows": shaped, "source": source}, who=caller_name()), recorded_as=_recorded())
+    return dict(s.rates.intake_add({"rows": shaped, "source": source, "base_version": base_version}, who=caller_name()), recorded_as=_recorded())
 
 
 # ------------------------------------------------------------------ dated yarn rates (stage 5; a database only)
@@ -1311,15 +1320,16 @@ def remove_mill_cost_sheet_rows(ids: list[str] | None = None, upload: str = "") 
 
 
 @tool(mirrors="POST /api/costsheet/apply", writes=True)
-def apply_cost_sheet_drafts(drafts: list[dict], large_change_confirmed: bool = False) -> dict:
+def apply_cost_sheet_drafts(drafts: list[dict], large_change_confirmed: bool = False, base_version: int | None = None) -> dict:
     """Apply drafts from Mill cost sheets to the rate master, as its screen does when the person ticks drafts and applies
     them. THIS CHANGES THE RATES EVERY COSTING USES, FOR EVERYONE; the person must confirm first. [RATE RULE] For each
     draft tell them the rate, its figure now and the proposed figure (mill_cost_sheets), and which mills it comes from.
     drafts: each {"id": ..., "now": ..., "proposed": ...}, with the two figures exactly as mill_cost_sheets gave them and
     you told the person; a draft whose figures have changed since (more sheets came in, or a rate was changed) is refused
     and nothing is applied. A draft that moves a rate to more than twice, or under half, what it is is refused unless
-    large_change_confirmed is true: set it only after the person confirms that figure. The rate master as it was is kept
-    first. Recorded as "AI assistant" on the database."""
+    large_change_confirmed is true: set it only after the person confirms that figure. base_version (optional): the
+    rate_version rate_table gave; if anyone saved the rates since, nothing is applied (409). The rate master as it was is
+    kept first. Recorded as "AI assistant" on the database."""
     from rules.common import Refused
     if not isinstance(drafts, list) or not all(isinstance(d, dict) and {"id", "now", "proposed"} <= set(d) for d in drafts):
         raise Refused(400, 'Give each draft as {"id", "now", "proposed"}: the figures you told the person. Nothing was applied.')
@@ -1329,7 +1339,8 @@ def apply_cost_sheet_drafts(drafts: list[dict], large_change_confirmed: bool = F
         raise Refused(409, "These drafts move a rate to more than twice, or under half, what it is: " + "; ".join(far) + ". Tell the person the "
                            "old and the new figure; only if they confirm it, call again with large_change_confirmed true. Nothing was applied.")
     out = _s().costsheets.costsheet_apply({"ids": [str(d["id"]) for d in drafts],
-                                           "expect": {str(d["id"]): {"now": d["now"], "proposed": d["proposed"]} for d in drafts}}, who=caller_name())
+                                           "expect": {str(d["id"]): {"now": d["now"], "proposed": d["proposed"]} for d in drafts},
+                                           "base_version": base_version}, who=caller_name())
     return dict(out, recorded_as=_recorded())
 
 

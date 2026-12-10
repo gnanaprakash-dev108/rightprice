@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+A chip's one Save sends the oldest rate version its tables were read at, moved on by each of its own saves, so someone else's save since is refused (409) with the plain words and what was typed stays on screen.
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
 ## IA v3 part F's screens: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-screens; GP's spec docs/specs/ia-v3.md part F, picture 03, answers 24 to 40 with GP's 26, 33 and 35, GP's answer 2 before the build; not merged)
 
 `RPRates.picker(onPick, opts)`: a page with mills of its own passes `opts.list`, `opts.add`, `opts.store` (where the pick is kept this visit) and `opts.note`; `RPRates.setMill`. Each item carries `data-mill`. A picked mill no longer listed (a card removed) goes back to Standard rates and the page is drawn again. Checked: check_browser millcards, rates.

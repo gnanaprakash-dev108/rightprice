@@ -4,7 +4,26 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+`GET /api/costs/status` on page:rightcost (ROUTES), and in PAGE_USES for page:rightcost (web/rightcost.js asks it).
+Read-only. Checked: check_server.py's access part (PAGE_USES both ways), checks/speed_checks.py.
+
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
+
+## The people's look-up kept 30 s (10 Dec 2026, improvement round track 4; not merged)
+
+Every request from someone not named in `RIGHTPRICE_ADMINS` read the users table (`_person_of`), on the pages' one
+connection. Now `_looked_up(email)` keeps (the person's record, the roles' changed permissions) for `PEOPLE_TTL` = 30 s per
+address and store; a failure is never kept (the database away still refuses with 503, never a guess). Any committed write
+of kind "users" (`add_person`, `change_person`, `set_permissions`, or anything else writing it) forgets every look-up at once
+(`store.after_write`), and a look-up read while a change was made is not kept. **Only in this process:** a change made by
+another process (a laptop's MCP on stdio writing the same database, or a second web process) reaches this one's look-ups
+within 30 s, not at once; in that window someone switched off elsewhere can still use the live site, and a role changed
+elsewhere counts up to 30 s late. Live runs one web process, and Users and roles is changed on the site, so there it is at
+once. Checked: check_server access (`checks/pool_checks.py`: five requests, one read; a role changed counts at the next
+request; a person switched off is refused at the next request; read again after the time is over; and the existing "A role changed takes effect at once", "switched off" checks);
+the hung-database check forgets the look-ups first, so it still proves the refusal.
 
 ## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
 

@@ -1,8 +1,11 @@
 """Rate master access, drop-down resolution, upload template and bulk costing."""
+import collections
 import io
 import os
 import re
 import sys
+import threading
+import weakref
 
 import pandas as pd
 from openpyxl import Workbook
@@ -32,6 +35,17 @@ def load():
     """The rate master in use, as its tables: the database's latest version. With no PostgreSQL named (store.missing():
     a laptop running the offline scripts, tools/refresh_groups.py, check_engine.py),
     the rate master that comes with the code, data/Rate_Master.xlsx, which those scripts read and change."""
+    return load_at()[1]
+
+
+def _latest(c):
+    r = c.one("SELECT id, workbook FROM rate_version ORDER BY id DESC LIMIT 1")
+    return None if r is None else (int(r[0]), bytes(r[1]))
+
+
+def load_at():
+    """(the rate_version id, the rate master): both of one version, read in one statement, so a save can be refused when
+    someone saved since (rules/rates.py save_masters). The id is None with no database (the rate master in the code folder)."""
     if store.missing():
         if not _said["offline"]:
             _said["offline"] = True
@@ -40,10 +54,10 @@ def load():
         if not os.path.exists(SHIPPED_MASTER):
             _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
-            return _add_missing_tables(pd.read_excel(io.BytesIO(f.read()), sheet_name=None))
+            return None, _add_missing_tables(pd.read_excel(io.BytesIO(f.read()), sheet_name=None))
     s = store.get()
-    data = s.read_rates()
-    if data is None:
+    got = s._read(_latest)
+    if got is None:
         # first start, a database with no rate master at all: begin from the rate master that came with the code (made up:
         # tools/make_up_masters.py). A database that holds any rate version never takes it (store.begin_rates), so a deploy
         # never adds to, changes or replaces a server's rates (GP, 4 Dec 2026, "Repo clean-up").
@@ -51,9 +65,9 @@ def load():
             _build_starting_master()
         with open(SHIPPED_MASTER, "rb") as f:
             s.begin_rates(f.read(), reason="Begun from the rate master that came with the code")
-        data = s.read_rates()
-    m = pd.read_excel(io.BytesIO(data), sheet_name=None)
-    return _add_missing_tables(m)
+        got = s._read(_latest)
+    m = pd.read_excel(io.BytesIO(got[1]), sheet_name=None)
+    return got[0], _add_missing_tables(m)
 
 
 def _build_starting_master():
@@ -157,14 +171,98 @@ def method_settings(m):
     return ["Settings: " + ", ".join(r["Setting"] for r in new) + " added at the default"]
 
 
+# ---------------------------------------------------------------- lookups worked out once per table (track 3, 10 Dec 2026)
+# A costing reads the same rows of the same tables again and again (the brain costs thousands of constructions on one rate
+# master). Each lookup below is the very pandas expression a costing always used, worked out once per table object and kept:
+# a table is never changed in place here (every change copies it and puts the copy in: mill cards, what-if, drafts, saves),
+# so a table object kept is the table as it was read. A copy of the masters (dict(m), a mill's card) shares the tables it did
+# not change, and their lookups with them. FAST = False works every lookup out again each time, as before (the check
+# checks/fast_resolve.py costs both ways and compares every figure).
+FAST = True
+_MISS = object()
+# (what, id of each table) -> (a weak reference to each table, {args: value}); the oldest set dropped first past
+# _DERIVED_MAX. Tables are held weakly: a superseded rate master (or a what-if copy) is freed as usual, and its lookups are
+# dropped with it (its key is put on _dead when a table goes, and taken out at the next lookup).
+_derived = collections.OrderedDict()
+_dead = []
+_lock = threading.Lock()        # the cache's own steps only; a weakref's callback never takes it
+_DERIVED_MAX, _ARGS_MAX = 1024, 50000
+
+
+def _once(tables, what, args, make):
+    """make()'s value for these table objects and args, worked out once and kept while the tables are the same objects.
+    The cache's own steps are under _lock (requests and the brain's thread look up at once); make() runs outside it."""
+    if not FAST:
+        return make()
+    k = (what,) + tuple(id(t) for t in tables)
+    try:
+        with _lock:
+            while _dead:
+                _derived.pop(_dead.pop(), None)
+            hit = _derived.get(k)
+            if hit is None or any(w() is not t for w, t in zip(hit[0], tables)):
+                gone = lambda _, k=k: _dead.append(k)        # noqa: E731 (a table freed: its lookups go at the next one)
+                hit = _derived[k] = (tuple(weakref.ref(t, gone) for t in tables), {})
+                while len(_derived) > _DERIVED_MAX:
+                    _derived.popitem(last=False)
+            else:
+                _derived.move_to_end(k)
+            got = hit[1].get(args, _MISS)
+    except TypeError:               # args that cannot be kept (a list), or a table that cannot be held weakly: worked out each time
+        return make()
+    if got is _MISS:
+        got = make()                # an error is raised each time, never kept
+        with _lock:
+            if len(hit[1]) >= _ARGS_MAX:
+                hit[1].clear()
+            hit[1][args] = got
+    return got
+
+
+def forget():
+    """Drop every lookup kept (a test that changes a table in place, which the app never does)."""
+    with _lock:
+        _derived.clear()
+
+
+def _loc(df, index, key, col=_MISS):
+    """df.set_index(index).loc[key] (or .loc[key, col]); index a column, or a tuple of columns for a two-level index."""
+    def make():
+        ix = _once((df,), "index", index, lambda: df.set_index(list(index) if isinstance(index, tuple) else index))
+        return ix.loc[key] if col is _MISS else ix.loc[key, col]
+    return _once((df,), "loc", (index, key, col), make)
+
+
+def _first(hit, cols):
+    """The first row's values of these columns of a filtered table (hit[col].iloc[0] each); None when nothing is left."""
+    return None if hit.empty else tuple(hit[c].iloc[0] for c in cols)
+
+
 def setting(masters, name, default=None):
     s = masters["Settings"]
-    hit = s[s["Setting"] == name]
-    return hit["Value"].iloc[0] if len(hit) else default
+
+    def make():
+        hit = s[s["Setting"] == name]
+        return hit["Value"].iloc[0] if len(hit) else _MISS
+    got = _once((s,), "setting", name, make)
+    return default if got is _MISS else got
+
+
+_LIST_TABLES = ("Weaving_Uplifts", "Dobby_Charges", "Weaves", "Finishing_Rates", "Yarn_Rates", "Yarn_Dyeing", "Mill_Tier",
+                "Order_Slab", "Print_Methods", "Weft_Options", "Quantity_Terms")
+
+
+def _lists(masters):
+    """lists(masters), kept per table (resolve reads it and never changes it)."""
+    return _once(tuple(masters[n] for n in _LIST_TABLES), "lists", None, lambda: _lists_now(masters))
 
 
 def lists(masters):
-    """Allowed values for every drop-down, taken from the rate tables."""
+    """Allowed values for every drop-down, taken from the rate tables (a copy: the caller may change it)."""
+    return {k: list(v) for k, v in _lists(masters).items()}
+
+
+def _lists_now(masters):
     up = masters["Weaving_Uplifts"]
     dc = masters["Dobby_Charges"]
     return {
@@ -250,7 +348,7 @@ def resolve(sel, masters, on=None, dated=None):
     given), and where there is none, today's rate, said per yarn in inputs['rates_of'] (cost() moves it to the result).
     Only yarn rates are dated; every other rate is today's.
     """
-    L = lists(masters)
+    L = _lists(masters)
     used = []
     month = None if on is None else month_of(on)
     if month is not None and dated is None:
@@ -296,7 +394,8 @@ def resolve(sel, masters, on=None, dated=None):
     qband = pick("Rate card quantity", L["Rate card quantity"], rate_card.NO_QTY)
     labels = {}
 
-    group = masters["Weaves"].set_index("Weave")["Weave group"][weave]
+    wv = masters["Weaves"]
+    group = _once((wv,), "group", weave, lambda: wv.set_index("Weave")["Weave group"][weave])
     inp = {"k": float(setting(masters, "Yarn weight constant K", engine.K_DEFAULT)),
            "shrinkage": float(setting(masters, "Finishing shrinkage", 0.04)),
            "weft_method": str(setting(masters, "Weft method", "Corrected")),
@@ -324,14 +423,15 @@ def resolve(sel, masters, on=None, dated=None):
     inp["reed_in"] = reed
 
     # Yarn
-    yr = masters["Yarn_Rates"].set_index("Yarn key")
+    ytab = masters["Yarn_Rates"]
+    yr = _once((ytab,), "index", "Yarn key", lambda: ytab.set_index("Yarn key"))
     scoped = TODAY_YARN() if TODAY_YARN is not None else {}
     system = pick("Count system", L["Count system"], L["Count system"][0])
     blend = blends.of_sel(sel)          # a blend (blends.py) costs its sides there; None: a cotton costing, exactly as before
     fibres = blends.resolve_sides(sel, blend, L, yr, system, scoped, dated, month, dated_yarns, inp, note, masters) if blend else None
     for side in (("Warp", "Weft") if blend is None else ()):
         key = pick(f"{side} yarn", L["Yarn"])
-        row = yr.loc[key]
+        row = _loc(ytab, "Yarn key", key)
         rate = _num(sel.get(f"{side} yarn price override"))
         basis = "Typed override"
         if rate is None:
@@ -369,12 +469,12 @@ def resolve(sel, masters, on=None, dated=None):
         note(f"{side} yarn", label, rate, "Rs/kg", basis)
 
     # Yarn dyeing
-    ydt = masters["Yarn_Dyeing"].set_index("Shade")
+    ydt = masters["Yarn_Dyeing"]
     for side, shade in (("warp", warp_shade), ("weft", weft_shade)):
-        inp[f"{side}_dye"] = float(ydt.loc[shade, "Rs per kg yarn"])
-        note(f"{side.capitalize()} yarn dyeing", shade, inp[f"{side}_dye"], "Rs/kg", ydt.loc[shade, "Basis"])
+        inp[f"{side}_dye"] = float(_loc(ydt, "Shade", shade, "Rs per kg yarn"))
+        note(f"{side.capitalize()} yarn dyeing", shade, inp[f"{side}_dye"], "Rs/kg", _loc(ydt, "Shade", shade, "Basis"))
     if yd:      # dyed or undyed weft; anything but 'Dyed' takes the Rs per kg weft dyeing away
-        wo = masters["Weft_Options"].set_index("Weft (yarn dyed)").loc[weft_opt]
+        wo = _loc(masters["Weft_Options"], "Weft (yarn dyed)", weft_opt)
         if str(wo["Rs per kg weft dyeing applies"]).strip().lower() != "yes":
             inp["weft_dye"] = 0.0
             used.pop()
@@ -387,27 +487,33 @@ def resolve(sel, masters, on=None, dated=None):
 
     # Weaving
     wr = masters["Weaving_Rates"]
-    hit = wr[(wr["Weave group"] == group) & (wr["Route"] == route)]
-    if hit.empty:
+    hit = _once((wr,), "weaving", (group, route),
+                lambda: _first(wr[(wr["Weave group"] == group) & (wr["Route"] == route)], ("Rs per pick", "Basis")))
+    if hit is None:
         raise ValueError(f"No weaving rate for {group} / {route}")
     rate = _num(sel.get("Weaving rate override (Rs/pick)"))
     basis = "Typed override"
     if rate is None:
-        up = masters["Weaving_Uplifts"].set_index(["Type", "Value"])["Uplift % on weaving rate"]
-        uplift = float(up[("Pattern", pattern)]) + float(up[("Loom type", loom)])
-        rate = float(hit["Rs per pick"].iloc[0]) * (1 + uplift / 100)
-        basis = hit["Basis"].iloc[0] + (f", +{uplift:g}% uplift" if uplift else "")
+        upt = masters["Weaving_Uplifts"]
+        up = _once((upt,), "uplifts", None, lambda: upt.set_index(["Type", "Value"])["Uplift % on weaving rate"])
+        uplift = (float(_once((upt,), "uplift", ("Pattern", pattern), lambda: up[("Pattern", pattern)]))
+                  + float(_once((upt,), "uplift", ("Loom type", loom), lambda: up[("Loom type", loom)])))
+        rate = float(hit[0]) * (1 + uplift / 100)
+        basis = hit[1] + (f", +{uplift:g}% uplift" if uplift else "")
     inp["weaving_rate"] = rate
     note("Weaving", f"{weave} ({group}), {route}, {pattern}, {loom}", rate, "Rs/pick", basis)
 
     # Sizing
-    sz = masters["Sizing_Rates"]
-    sz = sz[sz["Route type"] == ("Yarn Dyed" if yd else "Other")].sort_values("Warp count up to (Ne)")
-    # a count converted from tex or denier may land a hair over a band's limit (Ne 40.007): it belongs to that band
-    fits = sz[sz["Warp count up to (Ne)"] >= inp["warp_ne"] - 0.05]
-    if fits.empty:
+    szt = masters["Sizing_Rates"]
+    sz = _once((szt,), "sizing", yd, lambda: szt[szt["Route type"] == ("Yarn Dyed" if yd else "Other")].sort_values("Warp count up to (Ne)"))
+
+    def band_of(ne):
+        # a count converted from tex or denier may land a hair over a band's limit (Ne 40.007): it belongs to that band
+        fits = sz[sz["Warp count up to (Ne)"] >= ne - 0.05]
+        return None if fits.empty else fits.iloc[0]
+    band = _once((szt,), "band", (yd, inp["warp_ne"]), lambda: band_of(inp["warp_ne"]))
+    if band is None:
         raise ValueError(f"Warp count Ne {inp['warp_ne']:.4g} is finer than any band in the sizing table")
-    band = fits.iloc[0]
     inp["sizing_rate"] = float(band["Rs per kg warp"])
     note("Sizing", f"warp up to Ne {band['Warp count up to (Ne)']:g}", inp["sizing_rate"], "Rs/kg warp", band["Basis"])
 
@@ -418,48 +524,52 @@ def resolve(sel, masters, on=None, dated=None):
         shade = piece_shade if route == "Piece Dyed" else "Any"
         # A print costed by rate card method carries preparation only; the method adds the printing.
         look = "RFD / Bleached" if printed and card_print else route
-        hit = pdn[(pdn["Route"] == look) & (pdn["Shade"] == shade)]
-        if hit.empty:
+        hit = _once((pdn,), "piece", (look, shade),
+                    lambda: _first(pdn[(pdn["Route"] == look) & (pdn["Shade"] == shade)], ("Rs per kg greige", "Basis")))
+        if hit is None:
             raise ValueError(f"No piece dyeing rate for {route} / {shade}")
-        inp["piece_dye_rate"] = float(hit["Rs per kg greige"].iloc[0])
+        inp["piece_dye_rate"] = float(hit[0])
         item = ("Preparation for print" if card_print else "Printing") if printed else "Piece dyeing"
         labels["piece_dye_name"] = item
-        note(item, f"{look}, {shade}", inp["piece_dye_rate"], "Rs/kg greige", hit["Basis"].iloc[0])
+        note(item, f"{look}, {shade}", inp["piece_dye_rate"], "Rs/kg greige", hit[1])
 
     # Print method, Rs per metre, only when one is chosen. Without it a printed fabric stays on the
     # printing rate per kg above. It can also be set for a print over yarn dyed cloth.
-    pm = masters["Print_Methods"].set_index("Print method").loc[method]
+    pm = _loc(masters["Print_Methods"], "Print method", method)
     inp["print_per_m"] = float(pm["Rs per metre"])
     if card_print:
         labels["print_per_m"] = method
         note("Print method", method, inp["print_per_m"], "Rs/m", pm["Basis"])
 
     # Dobby shafts and top beam, Rs per metre
-    dch = masters["Dobby_Charges"].set_index(["Type", "Value"])
+    dch = masters["Dobby_Charges"]
     for field, choice, key in (("Dobby shafts", shafts, "dobby_shaft_per_m"), ("Top beam", beam, "top_beam_per_m")):
         if choice != L[field][0] and group != "Dobby/Matt":
             raise ValueError(f"'{field}' applies to dobby weaves only; leave it blank for {weave}")
-        inp[key] = float(dch.loc[(field, choice), "Rs per metre"])
+        inp[key] = float(_loc(dch, ("Type", "Value"), (field, choice), "Rs per metre"))
         if choice != L[field][0]:
             labels[key] = choice
-            note(field, choice, inp[key], "Rs/m", dch.loc[(field, choice), "Basis"])
+            note(field, choice, inp[key], "Rs/m", _loc(dch, ("Type", "Value"), (field, choice), "Basis"))
 
     # Finishing
-    fr = masters["Finishing_Rates"].set_index("Finish")
+    fr = masters["Finishing_Rates"]
     col = "Rs per kg greige (yarn dyed)" if yd else "Rs per kg greige (piece dyed / RFD / printed)"
-    inp["finishing_rate"] = float(fr.loc[finish, col])
-    note("Finishing", finish, inp["finishing_rate"], "Rs/kg greige", fr.loc[finish, "Basis"])
-    inp["finish_upcharge_per_m"] = _num(fr.loc[finish].get(rate_card.FIN_UP)) or 0.0
+    inp["finishing_rate"] = float(_loc(fr, "Finish", finish, col))
+    note("Finishing", finish, inp["finishing_rate"], "Rs/kg greige", _loc(fr, "Finish", finish, "Basis"))
+    inp["finish_upcharge_per_m"] = _num(_loc(fr, "Finish", finish).get(rate_card.FIN_UP)) or 0.0
     if inp["finish_upcharge_per_m"]:
         labels["finish_upcharge_per_m"] = finish
-        note("Finish upcharge", finish, inp["finish_upcharge_per_m"], "Rs/m", fr.loc[finish, "Basis"])
+        note("Finish upcharge", finish, inp["finish_upcharge_per_m"], "Rs/m", _loc(fr, "Finish", finish, "Basis"))
 
     # Class defaults
     cd = masters["Class_Defaults"]
-    hit = cd[(cd["Weave group"] == group) & (cd["Route"] == route)]
-    if hit.empty:
-        hit = cd[cd["Weave group"] == "Default"]
-    row = hit.iloc[0]
+
+    def class_row():
+        hit = cd[(cd["Weave group"] == group) & (cd["Route"] == route)]
+        if hit.empty:
+            hit = cd[cd["Weave group"] == "Default"]
+        return hit.iloc[0]
+    row = _once((cd,), "class", (group, route), class_row)
     label = f"{row['Weave group']} / {row['Route']}"
     for key, colname in (("warp_crimp", "Warp crimp"), ("warp_wastage", "Warp wastage"),
                          ("weft_crimp", "Weft crimp (old method only)"), ("weft_wastage", "Weft wastage"),
@@ -479,8 +589,8 @@ def resolve(sel, masters, on=None, dated=None):
                 sources[key] = f"{cd_src} + Fibre_Factors: {fibres['blend']} (wastage add)"
 
     # Mill tier and order size
-    mt = masters["Mill_Tier"].set_index("Mill tier").loc[tier]
-    sl = masters["Order_Slab"].set_index("Order size").loc[slab]
+    mt = _loc(masters["Mill_Tier"], "Mill tier", tier)
+    sl = _loc(masters["Order_Slab"], "Order size", slab)
     # Quantity: a rate card band and the order size slab price the same thing, so by default only
     # one is charged. See rate_card.QTY_SETTING.
     slab_pts = float(sl["Overhead add (points)"])
@@ -506,12 +616,12 @@ def resolve(sel, masters, on=None, dated=None):
     else:
         note("Order size", slab, "not applied: the rate card quantity band is used instead", "", "Settings")
     if qband != rate_card.NO_QTY:
-        qt = masters["Quantity_Terms"].set_index("Quantity band").loc[qband]
+        qt = _loc(masters["Quantity_Terms"], "Quantity band", qband)
         pct, disc = float(qt["Small-lot upcharge %"]), float(qt["Volume discount Rs per metre"])
         if pct and not yd:
             raise ValueError(f"'Rate card quantity' {qband}: the rate card has small-lot terms for yarn dyed "
                              "fabrics only. Leave it blank and use 'Order size'")
-        counts = masters["Yarn_Rates"].set_index("Yarn key")["Count"].astype(str).str.strip().str.lower()
+        counts = _once((ytab,), "counts", None, lambda: ytab.set_index("Yarn key")["Count"].astype(str).str.strip().str.lower())
         if disc and all(str(sel.get(f"{s} yarn") or "").strip() in counts.index and counts[str(sel[f"{s} yarn"]).strip()] == "40s"
                         for s in ("Warp", "Weft")):
             disc = 0.0      # the card: volume discount is not applicable for 40s quality

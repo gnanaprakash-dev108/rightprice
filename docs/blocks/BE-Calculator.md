@@ -17,6 +17,20 @@ upload's Import does; its address `POST /api/calculator/upload` is unchanged (no
 
 Checked: check_server uploads part (`checks/uploads_checks.py`), calculator part's assistant check (one row, unchanged); ruff.
 
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+What-if (`rules/whatif.py` compute): each row's costing now was worked out again on every move asked. It is kept
+(`kept_costed`, around `costed`, whose signature is unchanged) per the rates object it was costed on (Standard or its mill's card), its choices and month, the
+dated rates' version and today's yarn prices from the Settings' scope (`memo_key`); a new rate master, a card's change,
+dated rates or today's prices forget all of it. The costing kept is shared and read only. The move itself is costed each
+time (it is the engine alone, `moved_costing`). Checked: check_server suite for BE-Calculator (its What-if checks).
+After the cold review: a kept costing is cut to what compute reads (`_slim`: the inputs' figures, base, total, greige
+kg, process wastage, the cost groups' amounts and the Warp yarn, Weft yarn and Process wastage lines): 5.4 KB a row instead of
+22.6 KB. At most 15,000 are kept (`NOW_KEEP`, about 80 MB; more than What-if's rows, so a scan in the same order still hits), the oldest
+dropped first, its steps under a lock (two requests at once never drop a row). The card or Standard is found once per row and passed to `_cost_row`. Checked: checks/fast_resolve.py's
+What-if part (What-if worked out twice the same as with nothing kept, after a dated-rates move, a card move, and on a Standard
+with "PPI is" Greige; a key that never forgets fails it); check_server suite for BE-Calculator.
+
 ## The feature switch for Claude's tools (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `FEATURE_ROUTES` names the addresses the switch holds back (each calls `feature_or_403`; a connector check holds the list

@@ -359,6 +359,8 @@ def main():
     _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "checks"))
     import golden_costing
     ok &= golden_costing.run()
+    import fast_resolve         # track 3: the lookups kept give every answer as worked out each time (checks/fast_resolve.py)
+    ok &= fast_resolve.run()
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 

@@ -228,7 +228,8 @@ def changed_blocks(files, mapped=None):
 # part) or runs every check (the harness). What stays shared runs every check: SHARED_CHECKS below, check_server.py and
 # check_browser.py themselves (except a change to their tables alone, below), check_engine.py, this file, the workflow.
 SHARED_CHECKS = ("checks/fixtures/",            # the made-up data and certificates every part runs on
-                 "checks/golden_costing.py")    # run by check_engine.py and the lint job, in no part
+                 "checks/golden_costing.py",    # run by check_engine.py and the lint job, in no part
+                 "checks/fast_resolve.py")      # run by check_engine.py (track 3), in no part
 HARNESS = "(the harness)"           # a check file used outside any part: every check
 TABLES = ("SECTIONS", "CHECK_TAGS", "CHECK_NEEDS", "DEALT_LAST", "SHARDS")
 

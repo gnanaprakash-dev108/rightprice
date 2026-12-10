@@ -145,6 +145,8 @@
       try { parts = await Promise.all(c.sheets.filter(editable).map(async s => [s, editTable(await getJSON("/api/table/" + s), s, null, { parts: true })])); }
       catch (e) { fill(body, h("div", { class: "notice err" }, e.message)); return; }
       const msg = h("div", { "aria-live": "polite" });
+      const bases = parts.map(([, p]) => p.base).filter(v => v != null);
+      let base = bases.length ? Math.min(...bases) : null;
       const done = async () => { await open(c); if (cfg.saved) savedLine(cfg.saved, () => open(current)); };
       const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
         const changed = parts.filter(([, p]) => p.changed());
@@ -152,10 +154,17 @@
         save.disabled = true;
         const saved = [];
         for (const [s, p] of changed) {
-          // a table saved becomes its own baseline, so a second Save after a later table failed does not save it again
-          try { const rows = p.rows(); await api("/api/table/" + s, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: p.columns, rows }) }); p.saved(rows); saved.push(label(s)); }
+          // a table saved becomes its own baseline, so a second Save after a later table failed does not save it again.
+          // base_version: the rate version the tables were read at (the oldest, if read across a save); each save of ours
+          // moves it on, so the chip's next table is refused only for someone else's save (409), never for our own
+          try {
+            const rows = p.rows();
+            const r = await (await api("/api/table/" + s, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: p.columns, rows, base_version: base }) })).json();
+            if (r.rate_version != null) base = r.rate_version;
+            p.saved(rows); saved.push(label(s));
+          }
           catch (e) {
-            fill(msg, h("div", { class: "notice err", role: "alert" }, `${label(s)}: ${e.message}`, saved.length ? ` (${saved.join(", ")} saved)` : ""));
+            fill(msg, h("div", { class: "notice err", role: "alert", "data-stale": e.status === 409 ? "rates" : null }, `${label(s)}: ${e.message}`, saved.length ? ` (${saved.join(", ")} saved)` : ""));
             save.disabled = false; if (saved.length) { RP.state.meta = await getJSON("/api/meta"); RP.state.dash = null; }
             return;
           }

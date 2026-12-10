@@ -4,6 +4,34 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+Added `checks/rate_conflict_checks.py` (from check_server's part "rates", one line) and `checks/rate_conflict_browser.py` (from checks/rates_browser.py, one line).
+
+After the cold review: the checks' table saves send base_version; added a page save without one (409), stale Bring in prices and cost sheet drafts (409), the assistant's four rate tools with a stale base_version, and a chip's partial save (the first table saved, someone saves, the second refused, "(<first> saved)" shown).
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+`checks/fast_resolve.py`, run by check_engine.py: the same fabrics costed with masters' lookups kept and worked out each
+time, every answer's repr the same (the golden set, Qlty-1, the made-up PLM fabrics through the purchase history's own
+choices, 400 made-up variations of every route, weave, shade, rate card choice, count system, override and blend, wrong
+choices too; on Standard, a made-up mill card, a what-if copy, and dated rates); and a table put in place of another on the
+same masters dict is followed at once. Prints the time a costing takes both ways.
+Its What-if part (after the cold review): What-if (rules/whatif.py compute, a % move and a Rs a kilo move with the switch
+off) worked out twice with its kept costings, the same as with every row costed again, then again after the dated rates move,
+after a mill's card moves, and on a Standard with "PPI is" Greige under the card (offline: the store's versions, dated rates,
+scope prices and cards stood in for). checks/calculator_v2_checks.py: the fabric list with a yarn move kept and worked out
+again when its key moves.
+
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+New: `checks/speed_checks.py` (check_server.py's part "speed": gzip on and off, the content stamp, immutable on a
+stamped file only, GET /api/costs/status) and `checks/speed_browser.py` (check_browser.py's section "speed", its own app:
+the looks while the costings are held "being worked out" by page.route, the service worker's cap of 200, its fonts, a poll
+never kept, the offline answer). One line of wiring each, and the tag tables.
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk

@@ -264,7 +264,7 @@ def restore_checks(c, check, k):
     for r in rows:
         if r[0] == masters.EXAMPLE_ROW["Warp yarn"]:
             r[i] = float(r[i]) + 10
-    assert c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows}, headers=GP).status_code == 200
+    assert c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": yr["rate_version"]}, headers=GP).status_code == 200
     t1 = ex()
 
     def on():
