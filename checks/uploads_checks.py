@@ -111,9 +111,10 @@ def _run(c, check, server):
           "over the lines count them", lines[2]["status_words"].startswith("Not costed: ") and len(lines[2]["status_words"]) > len("Not costed: ")
           and lines[17]["status_words"] == "Left out: no fabric code" and lines[17]["fabric"] == ""
           and b.get("words") == "120 of 120 lines · 118 costed · 1 not costed · 1 left out", f"{lines[2]['status_words']} | {lines[17]['status_words']} | {b.get('words')}")
-    check(f"{k} H12: each costed line equals Create cost for the same fabric (Qlty-1 = {QLTY1} on the made-up master)",
+    # Create cost's live figure, not a fixed one: earlier parts of the suite change the made-up rates (the cost sheet's Overhead 7 %)
+    check(f"{k} H12: each costed line equals Create cost for the same fabric (Qlty-1, Create cost's figure now)",
           all(abs((lines[n]["should"] or 0) - qlty) < 0.011 for n in lines if lines[n]["status"] == "costed") and abs(lines[1]["should"] - qlty) < 0.011
-          and abs(qlty - QLTY1) < 0.011 and lines[1]["line"] == 2, f"line 1 {lines[1]['should']} Create cost {qlty}")
+          and lines[1]["line"] == 2, f"line 1 {lines[1]['should']} Create cost {qlty}")
     shown_ = b.get("imported_on_shown") or ""
     check(f"{k} times come back in UTC and in India time, 12-hour ('09 Dec 26 10:22 PM')",
           str(b.get("imported_on") or "").endswith("+00:00") and shown_[-2:] in ("AM", "PM") and len(shown_.split()) == 5, shown_)
