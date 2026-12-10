@@ -2,7 +2,7 @@
    part D4, picture 02): the three ways in side by side, then Data sources and Our mills' prices. */
 .pg .ib-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .pg .ib-ways > .ib-way { margin: 0; position: relative; }
-.pg .ib-way h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 15px; }
+.pg .ib-way h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
 .pg .ib-way .ib-icon { display: inline-grid; color: var(--text); }
 .pg .ib-way > .sub { margin: 0 0 12px; }
 .pg .ib-way input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -14,10 +14,12 @@
 .pg .ib-part { margin-top: 14px; }
 .pg .ib-sources td { vertical-align: top; white-space: normal; }
 .pg .ib-sources td:first-child { min-width: 260px; }
+.pg .ib-tick { display: inline-flex; align-items: center; cursor: pointer; }
+.pg .ib-tick input { accent-color: var(--rp-aqua); }
 .pg .ib-sources .sub { margin: 2px 0 0; }
 .pg .ib-sources .ib-acts { white-space: nowrap; }
 .pg .ib-sources .ib-acts .btn + .btn { margin-left: 6px; }
-.pg .ib-terms { margin-top: 4px; font-size: 12.5px; }
+.pg .ib-terms { margin-top: 4px; }
 .pg .ib-terms > summary { cursor: pointer; color: var(--accent); }
 .pg .ib-readings { margin-top: 12px; }
 .pg .ib-readings > summary { cursor: pointer; font-weight: 600; }
@@ -30,5 +32,22 @@
   .pg .ib-ways { grid-template-columns: 1fr; }
   .pg .ib-way .btn, .pg .ib-sources .btn { min-height: 44px; }
   .pg .ib-sources .ib-acts { white-space: normal; }
-  .pg .ib-sources td:first-child { min-width: 200px; }
+  /* look v2 (10 Dec 2026): tap targets of 44 px; Data sources, the review and + Add prices as one card per row */
+  .pg .ib-sources .yf-url a, .pg .ib-terms > summary { display: inline-flex; align-items: center; min-height: 44px; }
+  .pg .ib-page .icon-btn.sm { width: 44px; height: 44px; }
+  .pg .ib-tick { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
+  .pg table.ib-sources, .pg table.ib-sources tbody, .pg .ib-page table.edit, .pg .ib-page table.edit tbody { display: block; }
+  .pg table.ib-sources thead, .pg .ib-page table.edit thead { display: none; }
+  .pg table.ib-sources tr, .pg .ib-page table.edit tr { display: grid; gap: 6px; padding: 12px; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 12px; }
+  .pg table.ib-sources td, .pg .ib-page table.edit td { display: block; padding: 0; border: 0; min-width: 0; }
+  .pg table.ib-sources td:first-child { min-width: 0; }
+  .pg table.ib-sources td { white-space: normal; overflow: visible; text-overflow: clip; max-width: none; }
+  .pg .ib-sources .ib-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pg .ib-sources .ib-acts .btn + .btn { margin-left: 0; }
+  .pg table.ib-sources td[data-label]::before, .pg .ib-page table.edit td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .pg .ib-page table.edit .cell, .pg .ib-page table.edit select { height: 44px; width: 100%; }
+  /* the cards are the rows: their box neither scrolls nor draws a frame round them */
+  .pg .ib-page .table-wrap:has(table.ib-sources), .pg .ib-page .table-wrap:has(table.edit) { max-height: none; overflow: visible; border: 0; border-radius: 0; }
 }
+/* look v2 (10 Dec 2026): one left edge with the title (the page's box adds no inset of its own) */
+.pg:has(> .ib-page) { padding-left: 0; padding-right: 0; }

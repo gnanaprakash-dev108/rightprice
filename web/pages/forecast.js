@@ -81,11 +81,13 @@
       setTimeout(poll, 5000);
     }
     const body = h("div", { class: "yf-body" });
-    const views = { forecast: () => forecastTab(p, body), report: () => reportTab(body), settings: () => settingsTab(body, ctx) };
+    // look v2 (10 Dec 2026): the tab's explanations go behind the ⓘ too, after the page's own (one line at most on the page)
+    const infoMore = p.trained ? [] : [emptyWords()];
+    const views = { forecast: () => forecastTab(p, body, infoMore), report: () => reportTab(body, infoMore), settings: () => settingsTab(body, ctx, infoMore) };
     try { await views[tab](); } catch (e) { err(body, e); }
     // no paragraph on the page: the method and the backtest's limits are behind the ⓘ beside the title (CLAUDE.md rule 5)
     ctx.info("Yarn prices a year ahead, for budgeting. A forecast never changes a rate or a verdict.",
-      "Each yarn's history and forecast with its interval, the method used, how it did on past prices against \"price stays as today\", and the data it rests on.", p.note, ...(Array.isArray(p.caveats) ? p.caveats : [p.caveats]));
+      "Each yarn's history and forecast with its interval, the method used, how it did on past prices against \"price stays as today\", and the data it rests on.", p.note, ...(Array.isArray(p.caveats) ? p.caveats : [p.caveats]), ...infoMore);
     return [h("div", { class: "yf-chips" }, chips),
       p.trained ? null : emptyState(p, st, ctx),
       // the cotton forecasts' spinner is kept as chosen; the data picking another is said here, never switched by itself
@@ -95,16 +97,18 @@
   // no training yet: say so plainly, and show no figure ahead (a flat line shown as a prediction misled: UI review, 30 Nov 2026)
   function emptyState(p, st, ctx) {
     return h("div", { class: "card yf-empty", role: "status" }, h("h2", {}, "No forecast yet — the forecast has not been worked out"),
-      h("p", { style: "margin:6px 0 0" }, "Nothing on this page is a prediction yet: the months ahead are left blank until the forecast has been worked out. Today's rates are shown as they are. " +
-        (can("do:yarn_data") ? "Work out the forecast now (it runs in the background), or read and keep a source on Bring in prices > Data sources, which starts it by itself." : "An admin works it out (or keeps a source on Bring in prices > Data sources, which starts it).")),
       can("do:yarn_data") ? h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "button", disabled: st.training || null, onclick: async () => {
         try { await postJSON("/api/forecast/train", {}); toast("Working out the forecast in the background"); ctx.reload(); } catch (e) { toast(e.message, false); }
       } }, st.training ? "Working it out…" : "Work out the forecast")) : null);
   }
+  // what the empty state says, behind the ⓘ (look v2: no paragraph on the page)
+  const emptyWords = () => "Nothing on this page is a prediction yet: the months ahead are left blank until the forecast has been worked out. Today's rates are shown as they are. " +
+    (can("do:yarn_data") ? "Work out the forecast now (it runs in the background), or read and keep a source on Bring in prices > Data sources, which starts it by itself." : "An admin works it out (or keeps a source on Bring in prices > Data sources, which starts it).");
   const ahead = (p, y, f) => !p.trained ? "—" : f && f.rate !== null && f.rate !== undefined ? (y.today === null ? fmt(f.rate, 0) : rs(f.rate)) : "—";
   const aheadSub = (p, y, f) => !p.trained ? "No forecast yet" : y.flat ? y.flat_label : ml((f || {}).month);
-  function forecastTab(p, body) {
+  function forecastTab(p, body, more) {
     const yarns = p.yarns;
+    more.push("The chart: the solid line is the series as held; the dashed line its forecast; the shaded band the 95% interval (from the backtest's errors at each horizon).", p.rule, p.ref_rule);
     const pick = h("select", { id: "yf-yarn", "aria-label": "Yarn" }, yarns.map(y => h("option", { value: y.yarn }, y.yarn)));
     const detail = h("div");
     const show = async () => {
@@ -121,10 +125,9 @@
         p.trained && y.flat ? h("p", { class: "yf-flat", style: "margin:6px 0 0;font-weight:600" }, `No model beat "price stays as today" for ${y.yarn}, so its months ahead are today's rate, flat: they are not a prediction that the price will hold.`) : null,
         h("p", { class: "sub", style: "margin:6px 0 0" }, y.why),
         h("p", { class: "sub", style: "margin:10px 0 0" }, h("b", {}, "Rests on: "), y.reference ? `${y.ref_label} (${y.ref_unit}), ${y.ref_source}; ${y.reference_why}. Scope: ${y.scope_name}${y.site ? " (" + y.site + ")" : ""}.` : `no series (scope: ${y.scope_name}).`),
-        y.reference ? chart(hist, res ? res.forecast : [], y.ref_unit || "", y.ref_label) : null,
-        y.reference ? h("p", { class: "sub", style: "margin:8px 0 0" }, "The solid line is the series as held; the dashed line its forecast; the shaded band the 95% interval (from the backtest's errors at each horizon).") : null),
-      y.backtest ? h("div", { class: "card" }, h("h2", { title: "The backtest against the baseline (the naive forecast)" }, "Tested on past prices, against “price stays as today”"), h("p", { class: "sub", style: "margin:6px 0 12px" }, p.rule), modelTable(y.backtest, p.models)) : null,
-      !p.trained ? null : h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead` + (y.flat ? ` (${y.flat_label.toLowerCase()})` : "")), h("p", { class: "sub", style: "margin:6px 0 12px" }, y.today === null ? "In the series' own unit." : p.ref_rule),
+        y.reference ? chart(hist, res ? res.forecast : [], y.ref_unit || "", y.ref_label) : null),
+      y.backtest ? h("div", { class: "card" }, h("h2", { title: "The backtest against the baseline (the naive forecast)" }, "Tested on past prices, against “price stays as today”"), modelTable(y.backtest, p.models)) : null,
+      !p.trained ? null : h("div", { class: "card" }, h("h2", {}, `${y.yarn}: the 12 months ahead` + (y.flat ? ` (${y.flat_label.toLowerCase()})` : "")), y.today === null ? h("p", { class: "sub", style: "margin:6px 0 12px" }, "In the series' own unit.") : null,
         y.forecast.some(f => f.lo !== null && f.lo !== undefined)
           ? dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "95% low", "95% high", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.lo, f.hi, f.ratio === null || f.ratio === undefined ? (f.why || "") : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })
           : dataTable({ columns: ["Month", y.today === null ? unit : "Rs/kg", "Movement from this month"], rows: y.forecast.map(f => [ml(f.month), f.rate, f.ratio === null || f.ratio === undefined ? (f.why || "") : y.flat ? "flat: today's rate" : sgn((f.ratio - 1) * 100) + "%"]) }, { label: "The months ahead" })),
@@ -144,13 +147,14 @@
   }
 
   // ------------------------------------------------------------------ the disagreement and backtest report
-  async function reportTab(body) {
+  async function reportTab(body, more) {
     let r;
     try { r = await getJSON("/api/forecast/report"); } catch (e) { return err(body, e); }
+    more.push(r.rule);
     const models = { seasonal_naive: "Seasonal naive", ar: "ARIMA(2,1,0)", gbm: "Gradient boosting" };
     fill(body, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Disagreement and backtest report"),
       h("button", { class: "btn", type: "button", onclick: async () => { try { await download(await api("/api/forecast/report/download"), "RightPrice yarn forecast backtest.xlsx"); } catch (e) { toast(e.message, false); } } }, "Download as Excel")),
-      h("p", { class: "sub", style: "margin:6px 0 0" }, r.summary), h("p", { class: "sub", style: "margin:6px 0 0" }, r.rule)),
+      h("p", { class: "sub", style: "margin:6px 0 0" }, r.summary)),
       h("div", { class: "card" }, h("h2", {}, "Which methods are good enough to use"), r.passing.length ? dataGrid({ columns: ["Series", "Method used", "Gain (points)", "95% interval"], rows: r.passing.map(p => [p.label, p.model, p.gain, `${sgn(p.ci[0])} to ${sgn(p.ci[1])}`]) }, { id: "forecast-passing", label: "Passing", unit: ["series", "series"], export: exp("Methods good enough to use") })
         : h("p", { class: "empty" }, "None: every series' forecast is \"price stays as today\".")),
       h("div", { class: "card" }, h("h2", {}, "Where a method and “price stays as today” disagree about the year ahead (5% or more)"),
@@ -163,8 +167,13 @@
   }
 
   // ------------------------------------------------------------------ Settings
-  async function settingsTab(body, ctx) {
+  async function settingsTab(body, ctx, more) {
     const s = await getJSON("/api/yarn-data/settings");
+    // the explanations behind the ⓘ (look v2): the settings' note, the scopes, today's rates from the scope, the price sites, the spinner
+    more.push(s.note, s.scopes.map(x => `${x.scope}. ${x.name}: ${x.what}.`).join(" "),
+      "Today's yarn rates from the scope: the yarns today's should-cost takes from their fibre's scope instead of the rate master (the rate master itself is not changed). Every other yarn is on the rate master's rate.",
+      "Price sites: a site's name, its address, and if you subscribe, its API's address and the header its key goes in. The key itself is never kept: type it on Bring in prices each time you call the API.",
+      s.cotton_spinner && s.cotton_spinner.choices.length ? "Spinner for the cotton forecasts: the semi-combed cotton series of the market file the cotton yarns' forecasts rest on. It stays as chosen when new data is kept." : null);
     const edit = can("do:yarn_data"), msg = h("div", { "aria-live": "polite" });
     const send = async payload => { try { const r = await (await postJSON("/api/yarn-data/settings", payload)).json(); toast(r.changed.length ? r.changed.join("; ") : "Nothing changed"); ctx.reload(); } catch (e) { err(msg, e); } };
     const srcRows = s.sources.map(x => h("tr", {}, h("td", {}, h("label", { class: "yf-switch" }, h("input", { type: "checkbox", checked: x.on || null, disabled: !edit || null, "aria-label": x.name + " on",
@@ -184,23 +193,22 @@
       return h("tr", {}, h("td", {}, f.fibre), h("td", {}, sel, " ", site), h("td", { class: "sub" }, f.scope === f.default ? "the default" : `default: ${f.default}`));
     });
     const sites = h("tbody");
-    const siteLine = x => sites.append(h("tr", {}, ["name", "address", "api_url", "header_name"].map(k => h("td", {}, h("input", { type: "text", class: "cell", value: x[k] || "", "aria-label": k, disabled: !edit || null }))),
+    const SITE_HEAD = { name: "Name", address: "Address", api_url: "API address", header_name: "Key header" };
+    const siteLine = x => sites.append(h("tr", {}, ["name", "address", "api_url", "header_name"].map(k => h("td", { "data-label": SITE_HEAD[k] }, h("input", { type: "text", class: "cell", value: x[k] || "", "aria-label": k, disabled: !edit || null }))),
       edit ? h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this site", onclick: e => e.target.closest("tr").remove() }, "×")) : null));
     s.sites.forEach(siteLine);
     const fibreName = h("input", { type: "text", id: "yf-add-fibre", placeholder: "e.g. nylon", "aria-label": "A fibre to add" });
-    fill(body, note(s.note, "info"), msg,
+    fill(body, msg,
       h("div", { class: "card" }, h("h2", {}, "Sources"), h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Sources" }, h("table", { class: "yf-wrap" }, h("tbody", {}, srcRows)))),
-      h("div", { class: "card" }, h("h2", {}, "Where the forecast takes a yarn price, per fibre"),
-        h("p", { class: "sub", style: "margin:6px 0 12px" }, s.scopes.map(x => `${x.scope}. ${x.name}: ${x.what}.`).join(" ")),
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Where the forecast takes a yarn price, per fibre")),
         h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Fibres" }, h("table", {}, h("thead", {}, h("tr", {}, ["Fibre", "Scope", ""].map(c => h("th", { scope: "col" }, c)))), h("tbody", {}, fibreRows))),
         edit ? h("div", { class: "row-actions" }, h("div", { class: "field", style: "max-width:240px" }, h("label", { for: "yf-add-fibre" }, "Add a fibre"), fibreName),
           h("button", { class: "btn", type: "button", style: "align-self:end", onclick: () => send({ add_fibre: fibreName.value }) }, "Add")) : null),
       spinnerCard(s, edit, send),
-      h("div", { class: "card" }, h("h2", {}, "Today's yarn rates from the scope"),
-        h("p", { class: "sub", style: "margin:6px 0 12px" }, "The yarns today's should-cost takes from their fibre's scope instead of the rate master (the rate master itself is not changed). Every other yarn is on the rate master's rate."),
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Today's yarn rates from the scope")),
         s.today.length ? dataGrid({ columns: ["Yarn", "Rs/kg", "Month", "From"], rows: s.today.map(t => [t.yarn, t.rate === null ? "rate master's rate" : t.rate, ml(t.month), t.basis || t.note]) }, { id: "forecast-scope-rates", label: "Today's yarn rates from the scope", unit: ["yarn", "yarns"], export: exp("Today's yarn rates from the scope") })
           : h("p", { class: "empty" }, "None: every yarn is on the rate master's rate.")),
-      h("div", { class: "card" }, h("h2", {}, "Price sites"), h("p", { class: "sub", style: "margin:6px 0 12px" }, "A site's name, its address, and if you subscribe, its API's address and the header its key goes in. The key itself is never kept: type it on Bring in prices each time you call the API."),
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Price sites")),
         h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Price sites" }, h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Name", "Address", "API address", "Key header", ""].map(c => h("th", { scope: "col" }, c)))), sites)),
         edit ? h("div", { class: "row-actions" }, h("button", { class: "btn", type: "button", onclick: () => siteLine({}) }, "Add a site"),
           h("button", { class: "btn primary", type: "button", onclick: () => send({ sites: [...sites.rows].map(tr => { const i = tr.querySelectorAll("input"); return { name: i[0].value, address: i[1].value, api_url: i[2].value, header_name: i[3].value }; }).filter(x => x.name.trim()) }) }, "Save the sites")) : null),
@@ -215,8 +223,7 @@
     const sel = h("select", { id: "yf-spinner", "aria-label": "Spinner for the cotton forecasts", disabled: !edit || null },
       cs.choices.map(x => h("option", { value: x, selected: x === cs.chosen || null }, up(x) + (x === cs.data_pick ? " (most counts in the data)" : ""))));
     sel.addEventListener("change", () => send({ cotton_spinner: sel.value }));
-    return h("div", { class: "card" }, h("h2", {}, "Spinner for the cotton forecasts"),
-      h("p", { class: "sub", style: "margin:6px 0 12px" }, "The semi-combed cotton series of the market file the cotton yarns' forecasts rest on. It stays as chosen when new data is kept."),
+    return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Spinner for the cotton forecasts")),
       cs.words ? h("div", { class: "notice warn", role: "status" }, cs.words) : null, h("label", { for: "yf-spinner" }, "Spinner "), sel);
   }
 
@@ -236,7 +243,7 @@
       return { r, sel };
     });
     const msg = h("div");
-    fill(box, h("div", { class: "card" }, h("h3", {}, "Add as a price site's data"),
+    fill(box, h("div", { class: "yf-siteadd" }, h("h3", {}, "Add as a price site's data"),          // no card: it opens inside the review card
       h("div", { class: "fields" }, h("div", { class: "field" }, h("label", {}, "Price site"), site), h("div", { class: "field" }, h("label", {}, "Month (rows without a date)"), month)),
       h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Rows" }, h("table", {}, h("tbody", {}, lines.map(l => h("tr", {}, h("td", {}, `${l.r[1] || ""} ${l.r[2]}`), h("td", { class: "n" }, String(l.r[3])), h("td", {}, l.r[0] || ""), h("td", {}, l.sel)))))), msg,
       h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "button", onclick: async () => {

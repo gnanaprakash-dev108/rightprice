@@ -16,7 +16,7 @@
     const COLS = ["Date", "Yarn", "Count", "Low Rs/kg", "High Rs/kg", "Source"];
     const review = (data) => {            // every source ends here: rows a person checks before they are added
       const body = h("tbody");
-      const addRow = r => { const tr = h("tr", {}, COLS.map((c, i) => h("td", {}, h("input", { class: "cell" + (i === 3 || i === 4 ? " n" : ""), type: i === 3 || i === 4 ? "number" : "text", step: "any", value: r ? (r[i] ?? "") : (i === 0 ? (data.date_read ? data.date_found || "" : RP.kit.todayIso()) : ""), "aria-label": c }))), h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this row", onclick: () => tr.remove() }, "×"))); body.append(tr); return tr; };
+      const addRow = r => { const tr = h("tr", {}, COLS.map((c, i) => h("td", { "data-label": c }, h("input", { class: "cell" + (i === 3 || i === 4 ? " n" : ""), type: i === 3 || i === 4 ? "number" : "text", step: "any", value: r ? (r[i] ?? "") : (i === 0 ? (data.date_read ? data.date_found || "" : RP.kit.todayIso()) : ""), "aria-label": c }))), h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this row", onclick: () => tr.remove() }, "×"))); body.append(tr); return tr; };
       data.rows.forEach(addRow);
       const msg = h("div");
       work.replaceChildren(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Review before adding")),
@@ -37,8 +37,7 @@
             const box = h("div"); msg.replaceChildren(box); RPYarn.siteFromIntake(rows, data.source, box);
           } }, "Add as a price site's data…") : null,
           h("button", { class: "btn", type: "button", onclick: () => addRow(null).querySelector("input").focus() }, "Add a row"),
-          h("button", { class: "btn", type: "button", onclick: () => work.replaceChildren() }, "Discard")),
-        h("p", { class: "sub", style: "margin:12px 0 0" }, "Each row needs a count and a rate. Nothing reaches the market reference until you press Add, and the yarn master is never changed from here." + (window.RPDated ? " Add as dated yarn rates keeps the rows instead as the rates of their month, for the purchase orders of that month (each row is given a yarn of the yarn master first)." : ""))));
+          h("button", { class: "btn", type: "button", onclick: () => work.replaceChildren() }, "Discard"))));
     };
     const mapper = (data) => {            // a table was read: say which column is which
       const names = Object.keys(data.sheets);
@@ -97,7 +96,10 @@
     ctx.info("From a price list, a circular, a web page or a price service. Every route ends in a table you review; only then is anything added to the market reference. The yarn master is never changed here.",
       "A scanned PDF or a picture cannot be read; it is kept as the source and you type its rates. Pages behind a login cannot be read. A price service's key is used for that one call and is not saved.",
       forecastOk ? "Data sources: each source is read on the server into a review table; nothing is kept until you keep it. Keeping works the forecast out again. A source that is off is not read, and what is kept from it is left out of the forecast." : null,
-      forecastOk ? "Our mills' prices and the price sites' data feed the forecast of the fibres whose scope is theirs, and today's should-cost of their yarns. A price site's PDF or Excel comes in through Upload a file above: review the rows, then \"Add as a price site's data\"." : null);
+      forecastOk ? "Our mills' prices and the price sites' data feed the forecast of the fibres whose scope is theirs, and today's should-cost of their yarns. A price site's PDF or Excel comes in through Upload a file above: review the rows, then \"Add as a price site's data\"." : null,
+      // look v2 (10 Dec 2026): the review's and the Add prices form's notes, here instead of under them
+      ways ? "Review before adding: each row needs a count and a rate. Nothing reaches the market reference until you press Add, and the yarn master is never changed from here." + (window.RPDated ? " Add as dated yarn rates keeps the rows instead as the rates of their month, for the purchase orders of that month (each row is given a yarn of the yarn master first)." : "") : null,
+      forecastOk && ways ? "+ Add prices: a yarn of the yarn master, the month, rupees a kilo and the mill; the latest month's price becomes today's rate of its fibre's scope (the rate master is not changed)." : null);
     return [h("div", { class: "ib-page" }, cards, ways ? h("div", { class: "ib-work" }, work) : null, forecastOk ? [srcBox, millBox] : null)];
   });
 })();

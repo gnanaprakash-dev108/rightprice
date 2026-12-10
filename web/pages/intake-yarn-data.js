@@ -48,9 +48,9 @@
       h("td", {}, h("b", {}, s.name), h("div", { class: "sub" }, s.what),
         s.url ? h("div", { class: "sub yf-url" }, h("a", { href: s.url, target: "_blank", rel: "noopener" }, SOURCE_LINK[s.id] || `${s.name.split(":")[0]}: its web page`)) : null,
         h("details", { class: "ib-terms" }, h("summary", {}, "Terms"), h("p", { class: "sub" }, s.terms), s.on ? null : h("p", { class: "sub" }, s.why_off))),
-      h("td", {}, h("span", { class: "tag " + (s.on ? "ok" : "warn") }, s.on ? "On" : "Off")),
-      h("td", {}, s.held.series ? `${s.held.series} series, ${fmt(s.held.points, 0)} monthly figures, ${ml(s.held.first)} to ${ml(s.held.last)}` : "nothing yet"),
-      h("td", {}, lastOf(s)),
+      h("td", { "data-label": "Switch" }, h("span", { class: "tag " + (s.on ? "ok" : "warn") }, s.on ? "On" : "Off")),
+      h("td", { "data-label": "Held" }, s.held.series ? `${s.held.series} series, ${fmt(s.held.points, 0)} monthly figures, ${ml(s.held.first)} to ${ml(s.held.last)}` : "nothing yet"),
+      h("td", { "data-label": "Last read" }, lastOf(s)),
       h("td", { class: "ib-acts" }, s.on && can("do:yarn_data") ? (s.local ? h("button", { class: "btn small", type: "button", onclick: () => read(s.id, "web") }, "Read") :
         [h("button", { class: "btn small", type: "button", onclick: () => read(s.id, "web") }, "Read from the web"),
           s.saved_copy.length ? h("button", { class: "btn small", type: "button", onclick: () => read(s.id, "saved copy") }, `Read the saved copy (${day(s.saved_copy[0].taken)})`) : null]) : null)));
@@ -69,15 +69,14 @@
     const lines = h("tbody");
     const addLine = () => {
       const yarn = h("select", { "aria-label": "Yarn" }, mill.yarns.map(y => h("option", { value: y.key }, y.key)));
-      const tr = h("tr", {}, h("td", {}, yarn), h("td", {}, h("input", { type: "month", "aria-label": "Month", max: RP.kit.todayIso().slice(0, 7) })),
-        h("td", {}, h("input", { type: "number", min: "50", max: "5000", step: "any", class: "cell n", "aria-label": "Rs/kg" })),
-        h("td", {}, h("input", { type: "text", class: "cell", "aria-label": "Mill", placeholder: "Mill" })), h("td", {}, h("input", { type: "checkbox", "aria-label": "Includes GST" })),
-        h("td", {}, h("input", { type: "text", class: "cell", "aria-label": "Note" })), h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this line", onclick: () => tr.remove() }, "×")));
+      const tr = h("tr", {}, h("td", { "data-label": "Yarn" }, yarn), h("td", { "data-label": "Month" }, h("input", { type: "month", "aria-label": "Month", max: RP.kit.todayIso().slice(0, 7) })),
+        h("td", { "data-label": "Rs/kg" }, h("input", { type: "number", min: "50", max: "5000", step: "any", class: "cell n", "aria-label": "Rs/kg" })),
+        h("td", { "data-label": "Mill" }, h("input", { type: "text", class: "cell", "aria-label": "Mill", placeholder: "Mill" })), h("td", { "data-label": "GST" }, h("label", { class: "ib-tick" }, h("input", { type: "checkbox", "aria-label": "Includes GST" }))),
+        h("td", { "data-label": "Note" }, h("input", { type: "text", class: "cell", "aria-label": "Note" })), h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this line", onclick: () => tr.remove() }, "×")));
       lines.append(tr);
     };
     addLine();
     const form = can("do:edit_rates") ? h("div", { class: "ib-add", hidden: true },
-      h("p", { class: "sub", style: "margin:0 0 12px" }, "A yarn of the yarn master, the month, rupees a kilo and the mill; the latest month's price becomes today's rate of its fibre's scope (the rate master is not changed)."),
       h("div", { class: "field", style: "max-width:320px" }, h("label", { for: "ym-whose" }, "Whose prices"), whose),
       h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Prices to add", style: "margin-top:12px" },
         h("table", { class: "edit" }, h("thead", {}, h("tr", {}, ["Yarn", "Month", "Rs/kg", "Mill", "GST", "Note", ""].map(c => h("th", { scope: "col" }, c)))), lines)), msg,
