@@ -23,6 +23,10 @@ Checked: check_engine.py ALL OK (Qlty-1 on GP's method, the golden set) with the
 costings both ways, each repr the same; a table put in place of another is followed at once; a broken memo key fails
 it); the 2,301 costings above compared with origin/main's code: none differs; ruff; blocks_check; check_server suite for
 BE-Rates, BE-Engine, BE-RightCost, BE-Calculator.
+After the cold review: the lookups are kept for up to 1,024 table sets, the oldest dropped first (no more wiping all
+at 256), and each table is held weakly, so a superseded rate master or what-if copy is freed and its lookups go with it
+(checked: the tables of a loaded master and of a card, let go, are freed and their lookups dropped). The 10,000-construction
+load: 4.8 s with this (0.48 ms each); the 2,301 costings still all the same as origin/main's.
 
 ## IA v3 part F: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-millcards; GP's spec part F and answers 24 to 40; not merged)
 

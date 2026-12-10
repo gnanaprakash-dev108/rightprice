@@ -11,6 +11,11 @@ time, every answer's repr the same (the golden set, Qlty-1, the made-up PLM fabr
 choices, 400 made-up variations of every route, weave, shade, rate card choice, count system, override and blend, wrong
 choices too; on Standard, a made-up mill card, a what-if copy, and dated rates); and a table put in place of another on the
 same masters dict is followed at once. Prints the time a costing takes both ways.
+Its What-if part (after the cold review): What-if (rules/whatif.py compute, a % move and a Rs a kilo move with the switch
+off) worked out twice with its kept costings, the same as with every row costed again, then again after the dated rates move,
+after a mill's card moves, and on a Standard with "PPI is" Greige under the card (offline: the store's versions, dated rates,
+scope prices and cards stood in for). checks/calculator_v2_checks.py: the fabric list with a yarn move kept and worked out
+again when its key moves.
 
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 

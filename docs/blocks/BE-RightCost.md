@@ -10,6 +10,8 @@ The fabric list with yarn moves (`list_view` with `yarn_pct`: What-if's, the pac
 every row on each ask. The last eight moves asked are kept, each while what the list rests on (`_memo_key`: the list, the
 rates and cards, today's yarn prices, the brain, freight, Fab groups, the calculator's settings) stays, as the list without
 moves already was. A move over 50% is refused before anything kept is looked at. Checked: check_server suite for BE-RightCost.
+A check (checks/calculator_v2_checks.py, server): the moved list is kept (the same object asked twice), equal to the
+list worked out again, and worked out again when its key moves.
 
 ## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
 
