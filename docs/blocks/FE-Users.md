@@ -6,6 +6,12 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
+
+The roles grid's note moved into an ⓘ beside "What each role may do". Headers are 12 px, not uppercase; no weight 800, no 10 px or half-pixel sizes.
+
+No figure, rule or calculation changed. Checked: blocks_check, ruff, node --check, check_browser for the Purchases, Suppliers, Uploads, Users, Notifications and admin blocks; screenshots at 1440 and iPhone 13.
+
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 
 Every date and time on this page now goes through FE-Kit's `RP.kit.day` ("09 Dec 26") or `RP.kit.when` ("09 Dec 26 9:05 PM"), India time whatever the device's zone; a time kept without a zone is UTC. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").

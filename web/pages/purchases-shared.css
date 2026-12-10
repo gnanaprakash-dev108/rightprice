@@ -12,12 +12,12 @@
 .pchart svg { display: block; overflow: visible; }
 .pchart .grid { stroke: var(--pgrid); stroke-width: 1; }
 .pchart .axis { stroke: var(--paxis); stroke-width: 1; }
-.pchart .tick { fill: var(--text2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.pchart .tick { fill: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pchart .band { fill: var(--pband); stroke: var(--pband-edge); stroke-width: 1; }
 .pchart .mark { stroke-width: 2; stroke-linecap: round; }
 .pchart .mark.should { stroke: var(--text); }
 .pchart .mark.median { stroke: var(--text2); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.pchart .mlabel { fill: var(--text); font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
+.pchart .mlabel { fill: var(--text); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .pchart .dotm { stroke: var(--panel); stroke-width: 2; }
 .pchart .dotm.s1 { fill: var(--s1); } .pchart .dotm.s2 { fill: var(--s2); } .pchart .dotm.s3 { fill: var(--s3); } .pchart .dotm.s0 { fill: var(--s0); }
 .pchart .hit { fill: transparent; cursor: default; }
@@ -34,7 +34,7 @@
 .dialog.pdialog { width: min(920px, 96vw); max-height: 92vh; }
 .pdialog .phead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .pdialog .phead h2 { margin: 0; }
-.pdialog h3 { font-size: 13px; margin: 14px 0 6px; color: var(--text2); }
+.pdialog h3 { margin: 14px 0 6px; color: var(--text2); }
 .pdialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .pdialog .stiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 /* scoped to stage 2's own pages and dialogs (web/purchases.js draws them inside .rp-purch): never other pages' notes */
@@ -45,14 +45,19 @@
 .rp-purch .btn { height: auto; min-height: 34px; white-space: normal; text-align: left; line-height: 1.3; padding-top: 6px; padding-bottom: 6px; }
 
 /* pages */
-.ptitle { font-size: 24px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 4px; }
+/* look v2 (GP, 10 Dec 2026): the title on the shared scale (24/600), the one line under it, a section's heading with its ⓘ */
+.ptitle { font-size: 24px; font-weight: 600; margin: 6px 0 4px; }
+.rp-purch .lead1 { margin: 0 0 12px; }
+.sechead { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.dhead .headrow { margin-top: 0; gap: 4px; }
+.dhead .headrow h1 { margin: 0; }
 .dhead .gname { font-size: 14px; color: var(--muted); margin-top: 2px; }
 .gfields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: 13px; margin: 6px 0; }
 .gfields dt { color: var(--text2); } .gfields dd { margin: 0; font-weight: 600; }
 .mergerow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0; }
 .mergerow input { width: 120px; border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; background: var(--panel2); margin-left: 4px; }
 .uprow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 4px; }
-.upst { display: inline-block; padding: 2px 9px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--tab-bg); }
+.upst { display: inline-block; padding: 2px 9px; border-radius: 8px; font-size: 12px; font-weight: 600; background: var(--tab-bg); }
 .upst.done { background: rgba(46, 158, 91, .16); } .upst.failed { background: rgba(229, 72, 77, .16); } .upst.working, .upst.queued { background: rgba(245, 197, 66, .25); }
 .updetail { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 8px; font-size: 13px; }
 .gridscroll.sup.pgt { min-height: 0; }
@@ -68,7 +73,6 @@
 .pbar .pslide { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; margin-top: 6px; }
 .pbar .pslide label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text2); }
 .pbar .pslide input[type=range] { flex: 1; min-width: 0; accent-color: var(--s1); }
-.pbar .pnote { margin: 4px 0 0; font-size: 12px; }
 .pchart .pt.out .dotm { opacity: .32; }
 .pchart .dotm.oth { fill: var(--panel); stroke: var(--s0); stroke-width: 1.6; }
 .plegend .dot.oth { background: transparent; border: 1.6px solid var(--s0); box-sizing: border-box; }
@@ -78,8 +82,13 @@
 .plegend .dot.faded { opacity: .32; }
 @media (max-width: 700px) {
   .pbar .pslide { grid-template-columns: 1fr; }
-  .ptitle { font-size: 20px; }
   .mergerow input { width: 100px; }
+}
+/* Fab groups: the table fills the page's width up to the Columns panel (look v2, 10 Dec 2026) */
+.rp-purch table.grid.fg-fill { min-width: 100%; }
+/* a phone: a row's tick box in a table's list view is a 44 px target (the cell takes the tap: RP_PUR.bigTicks) */
+@media (max-width: 699.98px) {
+  .rp-purch .rpt td:first-child:has(> input.cb), .rp-purch .rpt th:first-child:has(> input.cb) { min-width: 44px; height: 44px; cursor: pointer; }
 }
 /* a printed chart is always in light colours, whatever the screen's theme (the cold review of 28 Nov: a page printed in
    dark mode kept a near-white should-cost line, smeared labels and a heavy grid) */
@@ -90,6 +99,7 @@
 }
 .plshown { margin: 6px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .plshown .btn { padding: 4px 10px; }
+.plshown .pginfo { margin-left: -4px; }
 
 /* the Fab group page's table by mill fits at 1280 px with its ZLOI column (second review of UI package B) */
 .millt th, .millt td { padding-left: 6px !important; padding-right: 6px !important; }

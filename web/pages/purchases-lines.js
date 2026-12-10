@@ -3,7 +3,7 @@
    (window.RP_PUR). */
 "use strict";
 (function () {
-  const { may, known, api, day, crumbs, table, wide, groupLink, openHistory, codeLink, needsDb, about, how,
+  const { may, known, api, day, crumbs, table, wide, groupLink, openHistory, codeLink, needsDb, info, head, secHead,
     monthWords, unitLabel, qtyWords, priceWords, page, fillP, reloadCosts } = window.RP_PUR;
   // ---------------------------------------------------------------- #purchase-lines: every stored line, filtered (GP, 28 Nov 2026)
   // Filtered and paged on the server (it stays quick with a million lines); the download has what is filtered. The
@@ -35,6 +35,10 @@
   // a line with no price (a stock transfer between own plants is priced 0): said, never "Rs 0.00"
   const noPrice = r => !r.price ? h("span", { class: "muted" }, r.order_type === "Stock transfer" ? "transfer, no price" : "no price") : null;
   const lineRs = r => noPrice(r) ? "" : r.price_rs === null ? h("span", { class: "muted", title: r.rate_why || "" }, r.rate_why ? "no rate yet" : "") : n2(r.price_rs);
+  // a card's one price (look v2, 10 Dec 2026): the price as ordered; its rupees beside it only for another currency (an
+  // import), where they are another figure. Price and Price Rs are two fields (Price Rs is the price times the exchange
+  // rate, 1 for rupees): on a computer both columns stay.
+  const cardPrice = r => noPrice(r) || (r.currency && r.currency !== "INR" ? h("span", {}, priceWords(r), " · Rs ", lineRs(r)) : priceWords(r));
   const facet = L => (L.data && L.data.facets) || {};
   const linesTable = () => pl.table || (pl.table = plMake());
   function plMake() {
@@ -87,9 +91,9 @@
         { id: "code", label: PL_LABELS.code, text: true, placeholder: "A fabric code" },
       ],
       views: [{ name: "Default", filters: PL_DEFAULT }, { name: "Lines that count", filters: PL_DEFAULT }, { name: "All lines", filters: {} }],
-      card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.mill || "", r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
-        figs: [["Quantity", qtyWords(r)], ["Price", noPrice(r) || priceWords(r)], ["Price Rs", lineRs(r)], ["Counts", r.counts ? "yes" : "no"]],
-        lines: [r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null] }),
+      card: r => ({ code: r.code || `${r.po}/${r.item}`, side: day(r.date), desc: [r.order_type, `${r.po}/${r.item}`].filter(Boolean).join(" · "), icon: "fabric",
+        figs: [["Quantity", qtyWords(r)], ["Price", cardPrice(r)], ["Counts", r.counts ? "yes" : "no"]],
+        lines: [h("span", { class: "plmill" }, r.mill || "", r.mill && r.group ? " · " : "", r.group ? h("span", {}, "Fab group ", groupLink(r.group)) : null)] }),
       onLoad: () => plRefresh(),
       // the address follows the filters (a reload, a bookmark or Back keeps them); the page's own words above the table too
       onFilters: L => { const to = plAddress(L.filters); if (location.hash !== to && state.page && state.page.id === "purchase-lines") { pl.skip = to; location.hash = to; } else plRefresh(); },
@@ -129,7 +133,7 @@
   function plShownLine(L) {
     const f = L.filters, allBtn = h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("All lines") }, "All lines");
     const words = (k, v) => (Array.isArray(v) ? v : [v]).map(x => k === "counts" ? (x === "counts" ? "yes" : "no (kept apart)") : k === "month" ? monthWords(x) : x).join(", ");
-    return plIsDefault(f) ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices: "), "domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files. ", allBtn)
+    return plIsDefault(f) ? h("p", { class: "plshown" }, h("b", {}, "Showing the lines that count in prices"), info("Showing the lines that count in prices: domestic bulk orders per metre, priced; letters of intent and prices held apart to check (far from the code’s other prices) left out. The same lines as “Purchase lines that count” on Purchase files."), allBtn)
       : !Object.keys(f).length ? h("p", { class: "plshown" }, h("b", {}, "Showing all lines"), " (stock transfers, samples, letters of intent, imports and returns too). ",
         h("button", { type: "button", class: "btn line", onclick: () => L.applySaved("Lines that count") }, "Only the lines that count"))
       : h("p", { class: "plshown" }, h("b", {}, "Filtered: "), Object.entries(f).map(([k, v]) => `${PL_LABELS[k] || k} = ${words(k, v)}`).join("; ") + ". ", allBtn);
@@ -137,13 +141,14 @@
   function renderLines(main) {
     tip.hidden = true;
     $("#selbar").hidden = true;
-    const top = crumbs("Purchase lines"), title = h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Purchase lines"));
-    const L = linesTable(), d = L.data;
+    const top = crumbs("Purchase lines"), L = linesTable(), d = L.data;
+    // the one line under the title; the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
+    const title = head("Purchase lines", "Every order line of the purchase files, as in the orders.", "Only some count in prices, ranges and verdicts.", d ? d.note : null);
     if (L.error && !d && needsDb(L.error)) return fillP(main, top, title, h("p", { class: "note" }, L.error));
     if (!pl.ready) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
     pl.noted = !!d;
-    fillP(main, top, title, about(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every order line of the purchase files, as in the orders. Only some count in prices, ranges and verdicts."), d ? how(d.note) : null)), plShown(L),
-      L.node(), orderTypes());
+    fillP(main, top, title, plShown(L),
+      window.RP_PUR.ticks(L), orderTypes());
   }
   function orderTypes() {
     const t = pl.types;
@@ -155,7 +160,7 @@
       catch (e) { toast(e.message, false); }
     };
     const pick = (sap, now) => edit ? h("select", { "aria-label": `Order type of ${sap}`, onchange: e => put(sap, e.target.value) }, (now ? [] : [h("option", { value: "" }, "Other (not in the table)")]).concat(t.categories.map(cat => h("option", { value: cat, selected: cat === now ? true : null }, cat)))) : (now || "Other");
-    return h("section", { class: "sec" }, h("h2", {}, "Order types"), h("p", { class: "muted" }, t.rule + (edit ? " Changing one counts its lines again at once." : " A rates editor or an admin changes them.")),
+    return h("section", { class: "sec" }, secHead("h2", "Order types", t.rule + (edit ? " Changing one counts its lines again at once." : " A rates editor or an admin changes them.")),
       table(["SAP type", "Order type", "Lines", "From"], t.types.map(x => [x.sap_type, pick(x.sap_type, x.category), n0(x.lines), wide(h("span", { class: "muted" }, x.basis + (x.changed_by ? `, ${x.changed_by}` : "") + (x.basis.startsWith("Set") ? ` on ${day(x.changed_at)}` : "")))]), [2]),
       t.not_in_table.length ? [h("h3", {}, "Types the history has that the table does not (counted as Other)"),
         table(["SAP type", "Order type", "Lines"], t.not_in_table.map(x => [x.sap_type || "(blank)", x.sap_type ? pick(x.sap_type, null) : "Other", n0(x.lines)]), [2])] : null);

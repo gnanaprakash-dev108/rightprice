@@ -59,7 +59,7 @@
     r.status === "working" ? h("i", { class: "upl-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(r.lines_total || 0), "aria-valuenow": String(r.lines_done || 0), "aria-label": `${r.batch}: ${r.records_shown} lines` },
       h("i", { style: `width:${pctOf(r.lines_done, r.lines_total)}%` })) : null);
   // "1 failed · 3 passed" (the columns Failed and Passed; Bulk upload's pop-up says it the same way)
-  const summary = r => r.summary_shown ? h("span", { class: "upl-sum" }, h("span", { class: "upl-fail" }, `${n0(r.failed)} failed`), h("span", { class: "upl-pipe" }, " · "), h("span", { class: "upl-pass" }, `${n0(r.passed)} passed`)) : "";
+  const summary = r => r.summary_shown ? h("span", { class: "upl-sum" }, h("span", { class: "upl-fail" + (r.failed ? "" : " upl-zero") }, `${n0(r.failed)} failed`), h("span", { class: "upl-pipe" }, " · "), h("span", { class: "upl-pass" }, `${n0(r.passed)} passed`)) : "";
   const batchLink = r => h("button", { type: "button", class: "code upl-id", onclick: e => { e.stopPropagation(); openBatch(r.batch); } }, r.batch);
 
   // ---------------------------------------------------------------- the list (Right cost's table, from the server)
@@ -98,6 +98,9 @@
     L.el.addEventListener("click", e => {
       const tr = e.target.closest("tr.upl-r");
       if (!tr || e.target.closest("input, button, a, label, .ck")) return;
+      // a tap beside a row's tick box, in its cell (44 px on a phone: all-uploads.css), ticks it (look v2, 10 Dec 2026)
+      const cell = e.target.closest("td"), cb = cell && cell.firstElementChild;
+      if (cb && cb.matches("input.cb")) return cb.click();
       const id = Number((/upl-r-(\d+)/.exec(tr.className) || [])[1]), r = L.rows.find(x => x.id === id);
       if (r) openBatch(r.batch);
     });
@@ -173,7 +176,7 @@
     }
     return d.lines_total !== null && d.lines_total !== undefined ? h("p", { class: "upl-count" }, h("b", {}, `${n0(d.lines_total)} lines`),
       d.passed !== null && d.passed !== undefined ? h("span", { class: "upl-pass" }, `${n0(d.passed)} passed`) : null,
-      d.failed !== null && d.failed !== undefined ? h("span", { class: "upl-fail" }, `${n0(d.failed)} failed`) : null) : null;
+      d.failed !== null && d.failed !== undefined ? h("span", { class: "upl-fail" + (d.failed ? "" : " upl-zero") }, `${n0(d.failed)} failed`) : null) : null;
   }
   function drawPanel() {
     const d = P.data, c = d.counts || {};

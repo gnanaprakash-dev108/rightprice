@@ -32,10 +32,14 @@
   }
 
   RP.page("connections", { title: "Claude connections" }, async (arg, ctx) => {
+    // look v2 (GP, 10 Dec 2026): one line under the title; the full lead behind the ⓘ (FE-Kit's ctx.info)
+    const line = "The Claude apps you allowed to use RightPrice as you, with your role.";
+    ctx.info(LEAD);
     let d;
     try { d = await getJSON("/api/connections"); }
-    catch (e) { return [...pageHead("Claude connections", LEAD), h("div", { class: "notice err", role: "alert" }, e.message)]; }
-    const head = d.admin ? pageHead("Claude connections", LEAD, "As an admin you see everyone's connections and may withdraw any.") : pageHead("Claude connections", LEAD);
+    catch (e) { return [...pageHead("Claude connections", line), h("div", { class: "notice err", role: "alert" }, e.message)]; }
+    if (d.admin) ctx.info(LEAD, "As an admin you see everyone's connections and may withdraw any.");
+    const head = pageHead("Claude connections", line);
     if (!d.on) return [...head, h("div", { class: "notice info" }, d.why)];
     const off = d.switched_on ? null : h("div", { class: "notice info" }, "Claude's access is switched off on this server just now, so no connection works. An admin switches it on with the app setting RIGHTPRICE_MCP_TOKEN.");
     const mine = d.connections.filter(x => x.mine), others = d.connections.filter(x => !x.mine);

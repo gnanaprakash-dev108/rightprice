@@ -43,9 +43,11 @@ function returnedSection(x, whose) {
     return body;
   };
   const day = iso => iso ? RP.kit.day(iso) : "";
-  // the crumb: home › Purchases (the rail's entry these pages are under) › the page
+  // the crumb: home › Purchases (the rail's entry these pages are under) › the page. The crumb is a flex row, which drops
+  // a text's plain spaces at its ends: the spaces round "›" are no-break spaces, so they stay (look v2, 10 Dec 2026)
+  const SEP = "\u00A0›\u00A0";
   const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
-    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
+    ["Purchases", ...parts].map(p => [SEP, typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
   // the brain (part F1, 1 Dec 2026): every purchase costed in the background (rules/brain.py), how far it is
   const costingNote = x => {
     const last = x.last_done, run = x.run;
@@ -82,6 +84,26 @@ function returnedSection(x, whose) {
   const about = p => typeof RPPhone !== "undefined" ? RPPhone.about(p) : p;
   // a page's method, folded under its one-line lead ("How this is worked out", web/phone.js)
   const how = (...kids) => typeof RPPhone !== "undefined" ? RPPhone.how(...kids) : h("div", {}, kids);
+  /* Look v2 (GP, 10 Dec 2026: "No explanation paragraphs on a page"): the page's title with its ⓘ (FE-Kit's RP.kit.infoBtn)
+     and at most one line under it; the rest of the page's explanation is behind the ⓘ. more: strings or nodes (none: no ⓘ). */
+  const info = parts => { const p = [parts].flat(Infinity).filter(x => x !== null && x !== undefined && x !== false && x !== ""); return p.length && window.RP && RP.kit && RP.kit.infoBtn ? RP.kit.infoBtn(p) : null; };
+  const head = (title, line, ...more) => [h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, title), info(more)), line ? h("p", { class: "muted lead1" }, line) : null];
+  // a section's heading with its ⓘ: the footnote that sat under its table, moved behind it
+  /* a table's node (RP.table) whose tick boxes take a tap anywhere in their cell: on a phone the cell is 44 px
+     (purchases-shared.css), the box itself 16 (look v2, 10 Dec 2026). Installed once on the table's own box. */
+  const ticks = L => {
+    const el = L.node();
+    if (el && !el.rpTicks) {
+      el.rpTicks = true;
+      el.addEventListener("click", e => {
+        if (e.target.closest("input, a, button, label")) return;
+        const cell = e.target.closest("td, th"), cb = cell && cell.firstElementChild;
+        if (cb && cb.matches("input.cb")) cb.click();
+      });
+    }
+    return el;
+  };
+  const secHead = (tag, words, ...more) => h(tag, { class: "sechead" }, words, info(more));
 
   // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
   // series: [{key, name, cls}] in a fixed order; points: [{date, price, metres, series, text}]; band: {lower, upper, label};
@@ -209,8 +231,8 @@ function returnedSection(x, whose) {
     const per = d.period, months = d.months || [];
     const said = h("span", { class: "pwords" }, `What we usually pay rests on ${per.label}`);
     const reset = per.default ? null : h("button", { type: "button", class: "btn line", onclick: () => choose(null) }, "Last 12 months");
-    const view = h("p", { class: "muted pnote" }, "A view only: Right cost, the negotiation brief, quote alerts, supplier pages and the Dashboard stay on the last 12 months. Every purchase stays on the chart.");
-    if (months.length < 2) return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, reset), view);
+    const view = info("A view only: Right cost, the negotiation brief, quote alerts, supplier pages and the Dashboard stay on the last 12 months. Every purchase stays on the chart.");
+    if (months.length < 2) return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, view, reset));
     const at = (day, end) => { const i = months.indexOf(String(day).slice(0, 7)); return i >= 0 ? i : end ? months.length - 1 : day < months[0] ? 0 : months.length - 1; };
     const a = h("input", { type: "range", min: "0", max: String(months.length - 1), step: "1", value: String(at(per.from, false)), "aria-label": "From the month" });
     const b = h("input", { type: "range", min: "0", max: String(months.length - 1), step: "1", value: String(at(per.to, true)), "aria-label": "To the month" });
@@ -224,9 +246,9 @@ function returnedSection(x, whose) {
     const go = () => { const i = Math.min(+a.value, +b.value), j = Math.max(+a.value, +b.value); choose({ from: months[i], to: months[j] }); };
     for (const x of [a, b]) { x.addEventListener("input", show); x.addEventListener("change", go); }
     show();
-    return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, reset),
+    return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, view, reset),
       h("div", { class: "prow" }, h("span", { class: "muted" }, "Period:"), shown, h("span", { class: "muted" }, `(the history holds ${monthWords(months[0])} to ${monthWords(months[months.length - 1])})`)),
-      h("div", { class: "pslide" }, h("label", {}, "From ", a), h("label", {}, "To ", b)), view);
+      h("div", { class: "pslide" }, h("label", {}, "From ", a), h("label", {}, "To ", b)));
   }
   const periodQuery = per => per ? `from=${encodeURIComponent(per.from)}&to=${encodeURIComponent(per.to)}` : "";
 
@@ -243,8 +265,7 @@ function returnedSection(x, whose) {
     if (!list || !list.length) return null;
     // a buyer's words (recheck 3): no SAP type column; the order's kind, the mill's whole name (the admin's Purchase lines keep SAP's)
     const heads = ["Date", "Order", "Kind of order"].concat(withCode ? ["Fabric code"] : [], ["Mill", "Sourcing", "Quantity", "Price", "In rupees", "Why it counts in no figure"]);
-    return h("div", { class: "othl" }, h("h3", {}, `Other order lines of ${whose}, in no rupees-per-metre figure: ${n0(total || list.length)}`),
-      h("p", { class: "muted" }, OTHER_WORDS),
+    return h("div", { class: "othl" }, secHead("h3", `Other order lines of ${whose}, in no rupees-per-metre figure: ${n0(total || list.length)}`, OTHER_WORDS),
       table(heads, list.map(o => [day(o.date), `${o.po}/${o.item}`, o.order_type || ""].concat(withCode ? [codeLink(o.code)] : [], [millName(o.mill), o.sourcing + (o.currency && o.currency !== "INR" ? `, ${o.currency}` : ""), qtyWords(o), priceWords(o), rsWords(o),
         wide(h("span", { class: "muted" }, plainWhy(o.why)))])), withCode ? [6, 7] : [5, 6]),
       total && total > list.length ? h("p", { class: "muted" }, `The newest ${list.length} are shown.`) : null);
@@ -263,8 +284,8 @@ function returnedSection(x, whose) {
           : `none in the period (${n0(im.lines)} in all)`) +
         `. ${im.no_rate ? `${n0(im.no_rate)} with no exchange rate yet (Market prices > Exchange rates). ` : ""}${im.note}`, im.no_rate ? "amber" : "") : null);
   }
-  const imports = (list, whose) => list && list.length ? h("div", { class: "othl" }, h("h3", {}, `Imports of ${whose}: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"}, kept apart`),
-    h("p", { class: "muted" }, "Bulk orders priced in another currency, shown in rupees on their order month's exchange rate (Market prices > Exchange rates; blank where none is entered). They are in none of the rupee figures on this page."),
+  const imports = (list, whose) => list && list.length ? h("div", { class: "othl" }, secHead("h3", `Imports of ${whose}: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"}, kept apart`,
+    "Bulk orders priced in another currency, shown in rupees on their order month's exchange rate (Market prices > Exchange rates; blank where none is entered). They are in none of the rupee figures on this page."),
     table(["Date", "Order", "Fabric code", "Quantity", "Price", "Exchange rate", "In rupees", "Value Rs"], list.map(o => [day(o.date), `${o.po}/${o.item}`, codeLink(o.code), qtyWords(o), priceWords(o),
       o.rate === null ? h("span", { class: "muted", title: o.rate_why || "" }, "no rate yet") : n2(o.rate), rsWords(o), o.value_rs === null ? "" : n0(o.value_rs)]), [3, 4, 5, 7])) : null;
 
@@ -283,16 +304,15 @@ function returnedSection(x, whose) {
     const heads = (withCode ? ["Date", "Order", "Fabric code", "Mill"] : ["Date", "Order", "Mill"]).concat(["Metres", "Price Rs/m", "Why", ""]);
     const cells = x => (withCode ? [day(x.date), `${x.po}/${x.item}`, codeLink(x.code), x.mill] : [day(x.date), `${x.po}/${x.item}`, x.mill])
       .concat([n0(x.metres), n2(x.price), wide(x.counted_by ? `counted by ${x.counted_by} (${x.why})` : x.why), act(x)]);
-    return h("div", { class: "outl" }, h("h3", {}, `Prices to check in SAP: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
-      h("p", { class: "muted" }, "A price more than ten times, or under a tenth of, the code's other purchases is held apart: it is in no figure (price paid, metres, ranges) until an admin, having checked it in SAP, counts it."),
+    return h("div", { class: "outl" }, secHead("h3", `Prices to check in SAP: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`,
+      "A price more than ten times, or under a tenth of, the code's other purchases is held apart: it is in no figure (price paid, metres, ranges) until an admin, having checked it in SAP, counts it."),
       table(heads, list.map(cells), withCode ? [4, 5] : [3, 4]));
   }
   function outliers(list, whose, withCode) {
     if (!list || !list.length) return null;
     const heads = withCode ? ["Date", "Order", "Fabric code", "Mill", "Metres", "Price Rs/m"] : ["Date", "Order", "Mill", "Metres", "Price Rs/m"];
     const cells = o => withCode ? [day(o.date), `${o.po}/${o.item}`, codeLink(o.code), o.mill, n0(o.metres), n2(o.price)] : [day(o.date), `${o.po}/${o.item}`, o.mill, n0(o.metres), n2(o.price)];
-    return h("div", { class: "outl" }, h("h3", {}, `Letters of intent, kept apart: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`),
-      h("p", { class: "muted" }, ZLOI_WORDS), table(heads, list.map(cells), withCode ? [4, 5] : [3, 4]));
+    return h("div", { class: "outl" }, secHead("h3", `Letters of intent, kept apart: ${n0(list.length)} ${list.length === 1 ? "line" : "lines"} of ${whose}`, ZLOI_WORDS), table(heads, list.map(cells), withCode ? [4, 5] : [3, 4]));
   }
 
   // #group/<code>'s state (web/pages/purchases-fab-group.js); the Fab groups, Purchase files and order types pages clear it
@@ -313,7 +333,7 @@ function returnedSection(x, whose) {
 
   // what the pages of Purchases read from here (each page's file takes the names it uses)
   window.RP_PUR = { WHY_WORDS, plainWhy, may, known, api, day, crumbs, costingNote, tile, table, wide, groupLink,
-    openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, priceChart,
+    openHistory, codeLink, closePopups, popStep, closeByUser, leave, millLink, needsDb, about, how, info, head, secHead, SEP, ticks, priceChart,
     niceStep, millSeries, priceSpan, groupWord, groupMatches, rangeWords, rangeSub, MON, monthWords, periodBar,
     periodQuery, OTHER_WORDS, unitLabel, unitWords, qtyWords, priceWords, rsWords, otherTable, apartTiles, imports,
     ZLOI_WORDS, toCheck, outliers, page, BENCH_FAR, FR, takeFreight, basisNote, benchFar, confirmBox, fillP,

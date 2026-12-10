@@ -6,7 +6,6 @@
    shell's own helpers (h, fill, svg, ib, tipOn, n0, n2, toast, dayOf, state ...) when it runs, never while it loads.
    Pages: #fab-library (search, uploads) and #fab-library/<code> (one code). Drawn inside .rp-purch, with stage 2's look. */
 "use strict";
-  const aboutP = p => (window.RPPhone ? RPPhone.about(p) : p);          // folds behind "About this page" on a phone (web/phone.js)
 (function () {
   const may = perm => typeof can !== "function" || can(perm);
   const known = async () => { if (typeof RPA !== "undefined") await RPA.ready; };
@@ -20,7 +19,7 @@
   const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch rp-lib" }, ...kids));
   // the crumb: home › Purchases (the rail's entry these pages are under) › the page
   const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
-    ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
+    ["Purchases", ...parts].map(p => [window.RP_PUR.SEP, typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const table = (heads, rows, numeric) => h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } },
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
@@ -117,24 +116,25 @@
     tip.hidden = true;
     $("#selbar").hidden = true;
     if (state.page.arg) return renderCode(main);
-    const top = crumbs("Fab library"), title = h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, "Fab library"));
+    // the one line under the title; the rest of the page's words behind its ⓘ (look v2, 10 Dec 2026)
+    const top = crumbs("Fab library"), title = window.RP_PUR.head("Fab library", "Every PLM fabric code: what the cloth is made of and what was bought of it.",
+      "Every fabric code of the PLM, with what the cloth is made of and what was bought of it.",
+      "The PLM fabric code list: every code with its construction, its Fab group and its purchases. Once a list is uploaded, the purchase history takes each code's PLM specification from here (in place of the list that came with RightPrice), and a code whose specification a later list corrects is moved to its Fab group and costed again at once.");
     if (lib.error) return fillP(main, top, title, h("p", { class: needsDb(lib.error) ? "note" : "err" }, lib.error));
     if (!lib.data) return fillP(main, top, title, h("div", { class: "empty" }, "Loading…"));
     const d = lib.data;
     if (!d.available) return fillP(main, top, title, h("p", { class: "note" }, d.why));
     const latest = d.uploads.find(u => u.id === d.latest);
     fillP(main, top, title,
-      aboutP(h("div", { class: "muted leadbox" }, h("p", { class: "lead" }, "Every fabric code of the PLM, with what the cloth is made of and what was bought of it."),
-        typeof RPPhone !== "undefined" ? RPPhone.how("The PLM fabric code list: every code with its construction, its Fab group and its purchases. Once a list is uploaded, the purchase history takes each code's PLM specification from here (in place of the list that came with RightPrice), and a code whose specification a later list corrects is moved to its Fab group and costed again at once.") : null)),
 
       h("div", { class: "stiles" }, tile("Codes in the library", n0(d.codes), latest ? `from ${latest.filename}` : (d.uploads || []).some(u => u.status === "working") ? "written so far: the first list is being read" : "no list uploaded yet"),
         tile("Latest list", latest ? `#${latest.id}` : "None", latest ? `${day(latest.uploaded_at)}${latest.uploaded_by ? " by " + latest.uploaded_by : ""}` : ""),
         tile("Specifications come from", d.latest ? "The Fab library" : "No list yet", d.source)),
       // GP, 1 Dec 2026: the purchase codes the library lacks, or holds without their construction, for GP to complete
-      h("section", { class: "sec plmmissing" }, h("h2", {}, "Purchase codes to complete"),
-        h("p", { class: "muted" }, "Every fabric code bought (bulk) or sampled that the Fab library does not have, or has without a construction field the costing needs (which ones are said), and the other codes not costed with why. Such a code is left un-costed until the library gives its construction."),
+      h("section", { class: "sec plmmissing" }, window.RP_PUR.secHead("h2", "Purchase codes to complete",
+        "Every fabric code bought (bulk) or sampled that the Fab library does not have, or has without a construction field the costing needs (which ones are said), and the other codes not costed with why. Such a code is left un-costed until the library gives its construction."),
         h("a", { class: "btn line", href: "/api/purchases/plm-missing", download: "" }, "Download the list (Excel)")),
-      h("section", { class: "sec" }, h("h2", {}, "Find a code"), h("div", { class: "libfound" }, libTable().node())),
+      h("section", { class: "sec" }, h("h2", {}, "Find a code"), h("div", { class: "libfound" }, window.RP_PUR.ticks(libTable()))),
       may("do:upload_fab_library") ? uploadBox(d) : h("p", { class: "note" }, `Your role${typeof RPA !== "undefined" && RPA.me && RPA.me.role ? " (" + RPA.me.role + ")" : ""} may look at the library but not upload a list: that is an admin action.`),
       h("section", { class: "sec" }, h("h2", {}, "Uploads"),
         d.uploads.length ? h("div", { class: "gridscroll sup pgt libups" }, h("table", { class: "grid", style: { width: "100%" } }, h("thead", {}, h("tr", {}, ["Upload", "File", "Where it stands", "What was read"].map(t => h("th", {}, t)))), h("tbody", {}, d.uploads.map(uploadRow))))
@@ -155,8 +155,10 @@
       try { const r = await api("/api/fab-library/upload", { method: "POST", body: fd }); lib.open = r.id; lib.detail = null; input.value = ""; toast("Uploaded: it is read in the background"); enterLibrary({}); }
       catch (e) { lib.uploadError = e.message; render(); }
     };
-    return h("section", { class: "sec" }, h("h2", {}, "Upload the PLM fabric code list"), h("div", { class: "uprow" }, input, h("button", { type: "button", class: "btn fill", onclick: send }, "Upload")),
-      lib.uploadError ? h("p", { class: "err", role: "alert" }, lib.uploadError) : h("p", { class: "muted" }, `A .csv with the 26 columns of the PLM fabric list (article_code to article_cust_weftcount), a .zip holding that one .csv, or an .xlsx with the same columns. Up to ${Math.floor(d.max_bytes / 1048576)} MB for the list itself (a .zip's list counts unzipped). Codes with a blank EPI, PPI, width or count are kept with the blanks.`));
+    // what the file must be: behind the ⓘ beside the section's heading (look v2, 10 Dec 2026)
+    return h("section", { class: "sec" }, window.RP_PUR.secHead("h2", "Upload the PLM fabric code list", `A .csv with the 26 columns of the PLM fabric list (article_code to article_cust_weftcount), a .zip holding that one .csv, or an .xlsx with the same columns. Up to ${Math.floor(d.max_bytes / 1048576)} MB for the list itself (a .zip's list counts unzipped). Codes with a blank EPI, PPI, width or count are kept with the blanks.`),
+      h("div", { class: "uprow" }, input, h("button", { type: "button", class: "btn fill", onclick: send }, "Upload")),
+      lib.uploadError ? h("p", { class: "err", role: "alert" }, lib.uploadError) : null);
   }
   const kept = u => [u.rows_total !== null ? `${n0(u.rows_total)} ${u.rows_total === 1 ? "row" : "rows"}` : null, u.codes_total !== null ? `${n0(u.codes_total)} ${u.codes_total === 1 ? "code" : "codes"}` : null,
     u.codes_new !== null ? `${n0(u.codes_new)} new, ${n0(u.codes_changed || 0)} corrected, ${n0(u.codes_same || 0)} the same` : null,
@@ -214,9 +216,8 @@
         tile("In the latest list", d.in_latest ? "Yes" : "No", d.in_latest ? `upload #${d.latest}` : `last in ${up(d.last_in)}; it keeps that specification`, d.in_latest ? "" : "amber")),
       h("div", { class: "acts noprint" }, b && (b.lines || b.other_lines) && popupOk() && window.RP_PURCH ? h("button", { type: "button", class: "btn line", onclick: () => RP_PURCH.openHistory(d.code) }, "Price over time") : null,
         g.code && may("page:groups") ? h("button", { type: "button", class: "btn fill", onclick: () => { location.hash = "#group/" + encodeURIComponent(g.code); } }, `Open Fab group ${g.code}`) : null),
-      h("section", { class: "sec" }, h("h2", {}, "Its PLM specification"),
-        h("dl", { class: "kv gfields" }, d.values.map(v => [h("dt", {}, v.label), h("dd", {}, v.zero_blank ? h("span", { class: "muted" }, `blank (${v.value} in the PLM)`) : String(v.value).trim() ? v.value : h("span", { class: "muted" }, "blank"))])),
-        h("p", { class: "muted" }, `As the PLM fabric code list gives it (${up(d.spec_from)}); first in ${up(d.first_in)}. A blank stays blank: a code without EPI, PPI, width or counts is not put in a Fab group.`)),
+      h("section", { class: "sec" }, window.RP_PUR.secHead("h2", "Its PLM specification", `As the PLM fabric code list gives it (${up(d.spec_from)}); first in ${up(d.first_in)}. A blank stays blank: a code without EPI, PPI, width or counts is not put in a Fab group.`),
+        h("dl", { class: "kv gfields" }, d.values.map(v => [h("dt", {}, v.label), h("dd", {}, v.zero_blank ? h("span", { class: "muted" }, `blank (${v.value} in the PLM)`) : String(v.value).trim() ? v.value : h("span", { class: "muted" }, "blank"))]))),
       d.changes.length ? h("section", { class: "sec" }, h("h2", {}, "Corrected by later lists"), h("ul", { class: "mon" }, d.changes.map(x => h("li", {}, `Upload #${x.upload} (${x.filename}) on ${day(x.at)}${x.by ? " by " + x.by : ""}: ${x.what}.`)))) : null,
       d.same_construction.codes > 1 ? h("section", { class: "sec" }, h("h2", {}, "The same construction in the library"),
         h("p", {}, `${n0(d.same_construction.codes)} codes of the library have the same eight fields (any width): `, d.same_construction.first.filter(c => c !== d.code).slice(0, 12).flatMap((c, i) => [i ? ", " : "", codeLink(c)]), d.same_construction.codes > 13 ? " …" : "", ".")) : null);
