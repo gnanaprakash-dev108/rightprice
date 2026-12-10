@@ -492,7 +492,7 @@ window.RP = (function () {
     try {
       if (known()) await known();               // what this person may do is known before the page offers anything
       if (!state.meta || fresh) await loadMeta();
-    } catch (e) { if (box.rpToken === token) { fill(root, failed("Market prices could not be loaded", e)); again(); } return; }          // the rate master's lists (/api/meta)
+    } catch (e) { if (box.rpToken === token) { fill(root, failed("The page could not be loaded", e)); again(); } return; }          // the rate master's lists (/api/meta)
     try {
       const nodes = await p.render(arg || "", ctx);
       if (box.rpToken !== token) return;

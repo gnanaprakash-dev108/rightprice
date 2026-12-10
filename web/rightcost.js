@@ -387,9 +387,13 @@ function rcTabStrip() {
     return soon ? soonOn(b) : b;
   }));
 }
+/* The Compare box is built once per visit to the tab and kept across renders (the costing poll, the alerts, the catch-up),
+   so a choice being made is not lost; it is built again when the tab is entered again (the old box has left the page). */
+let rcCompareBox = null;
 function rcTabBody() {
   if (state.tab === "compare") {
-    const box = h("div", { class: "pgbox rc-compare" });
+    if (rcCompareBox && rcCompareBox.isConnected) return rcCompareBox;
+    const box = rcCompareBox = h("div", { class: "pgbox rc-compare" });
     RP.show("compare", "", box, { inPopup: false, tab: t => openPopup(t) });
     return box;
   }

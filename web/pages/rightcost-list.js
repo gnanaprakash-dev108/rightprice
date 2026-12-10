@@ -134,7 +134,7 @@ function skeletonRows() {
 function emptyState() {
   const s = state.search.active, kids = [];
   if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No quotes yet", line: "Upload a mill's quote sheet: each row is costed by the brain and set against its quote.",
-    button: can("do:upload") ? ["Upload quotes", () => calcUpload()] : null });
+    button: can("do:upload") ? ["Bulk upload", () => calcUpload()] : null });
   if (s && s.mode === "like") {
     const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));
     const offers = [];

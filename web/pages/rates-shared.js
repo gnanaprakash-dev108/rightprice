@@ -77,7 +77,10 @@
       label(); draw();
     }
     btn.addEventListener("click", e => { e.stopPropagation(); const show = menu.hidden; close(); if (show) { draw(); menu.hidden = false; btn.setAttribute("aria-expanded", "true"); const f = menu.querySelector(".rs-pitem.on"); if (f) f.focus(); } });
-    document.addEventListener("click", e => { if (!wrap.contains(e.target)) close(); });
+    // one document listener per picker, taken off once the picker has left the page (a click before it is placed keeps it)
+    let placed = false;
+    const away = e => { if (!wrap.isConnected) { if (placed) document.removeEventListener("click", away); return; } placed = true; if (!wrap.contains(e.target)) close(); };
+    document.addEventListener("click", away);
     wrap.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { e.stopPropagation(); close(); btn.focus(); } });
     label(); refresh();
     return wrap;

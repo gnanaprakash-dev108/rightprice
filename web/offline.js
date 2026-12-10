@@ -138,6 +138,15 @@ window.RPOffline = (function () {
   // ---------------------------------------------------------------- the worker
   const version = document.documentElement.dataset.v;
   if (version && "serviceWorker" in navigator && window.isSecureContext) {
+    // a notification clicked while this page could not be moved by the worker (web/sw.js notificationclick): go to its address
+    navigator.serviceWorker.addEventListener("message", e => {
+      const m = e.data || {};
+      if (m.type !== "open" || !m.url) return;
+      let u; try { u = new URL(m.url, location.href); } catch (err) { return; }
+      if (u.origin !== location.origin) return;
+      if (u.pathname === location.pathname && u.search === location.search) location.hash = u.hash;
+      else location.href = u.href;
+    });
     addEventListener("load", () => {
       navigator.serviceWorker.register("/sw.js?v=" + encodeURIComponent(version), { scope: "/" }).catch(() => { /* the app works without it */ });
       // the app opened: a push subscription made with a server key that has since changed is made again (web/sw.js "push-check", I7)

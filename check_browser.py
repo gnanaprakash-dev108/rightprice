@@ -1626,7 +1626,7 @@ def package_e(browser, p, app, check):
     page.click(".main .estate > .btn"); page.wait_for_selector(".grid tbody tr td .code")
     check("Package E, one empty and error state: a page that cannot load shows an icon, a title, one line, one button (Try again, which works) and the detail behind "
           "\"Details\"; Right cost finding nothing says so with one button that clears the search",
-          es[0] and es[1] == "Market prices could not be loaded" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
+          es[0] and es[1] == "The page could not be loaded" and es[2] and es[3] == ["Try again"] and es[4] == "Details" and es[5] is False and "the check's own failure" in es[6]
           and es[7] == "alert" and again and none == ["No records to view", ["Clear the search and filters"]] and not [e for e in page.errors if "500" not in e],
           f"{es} again {again} none {none} {page.errors[:3]}")
     page.context.close()
@@ -2832,7 +2832,7 @@ def main():
                       "the server answers its list within 2 s; an empty list says so with its way in (no grey outline for ever); a list that cannot be "
                       "loaded shows the error with Try again",
                       drawn_in < 2.5 + 2 and shown_big[0] >= 50 and api_s < 2 and "No quotes yet" in empty_words and skel == 0
-                      and "Upload quotes" in empty_words and "Try again" in failed_words,
+                      and "Bulk upload" in empty_words and "Try again" in failed_words,
                       f"drawn in {drawn_in:.1f} s {shown_big} api {api_s:.2f} s empty {empty_words[-160:]!r} skeleton {skel} failed {failed_words[-120:]!r}")
                 sm = app.api("/api/purchases/samples")
                 g_c = sm["groups"][0]["code"] if sm.get("groups") else None

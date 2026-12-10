@@ -77,13 +77,14 @@
     let d;
     try { d = await getJSON("/api/calculator"); }
     catch (e) { return [...pageHead("Quote uploads", "The quote sheets kept for Right cost."), h("div", { class: "notice" }, e.message)]; }
-    if (d.feature && !d.feature.shown) return [...pageHead("Quote uploads", "The quote sheets kept for Right cost."),
-      h("div", { class: "notice info" }, "Quote uploads, the Negotiation desk and What-if are shown to admins first. Upload quotes from New cost > Bulk upload as before."),
-      h("p", {}, h("a", { href: "#rightcost" }, "← Right cost"))];
+    if (d.feature && !d.feature.shown) {          // one line on the page, the rest behind the ⓘ (CLAUDE.md rule 5)
+      ctx.info("The quote sheets kept for Right cost.", "Quote uploads, the Negotiation desk and What-if are shown to admins first. Bring in quotes from New cost › Bulk upload as before.");
+      return [h("div", { class: "notice info" }, "Shown to admins first."), h("p", {}, h("a", { href: "#rightcost" }, "← Right cost"))];
+    }
     P.ctx = ctx; D = d;
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // the page drawn again (a Clear): each list's rows read again in place
     const acts = h("div", { class: "calc-acts" },
-      can("do:upload") && typeof calcUpload === "function" ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, "Upload quotes") : null,
+      can("do:upload") && typeof calcUpload === "function" ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, "Bulk upload") : null,
       h("button", { type: "button", class: "btn", onclick: () => save("/api/calculator/template", "RightPrice_quote_template.xlsx") }, "Download the template"),
       h("button", { type: "button", class: "btn", onclick: async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } } }, "Download the rows as uploaded"),
       can("do:clear_uploads") && d.uploads.length ? h("button", { type: "button", class: "btn danger", onclick: () => clear({ all: true }, `all ${d.uploads.length} uploads`) }, "Clear all") : null);
