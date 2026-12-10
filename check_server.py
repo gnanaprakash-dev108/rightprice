@@ -4797,15 +4797,13 @@ def access_checks():
 
         # a hung database: the shell still opens at once; the calls for data wait their limit, then refuse
         kept = store._store
-        held, release = threading.Event(), threading.Event()
-
-        def hold():
-            with kept._lock:
-                held.set()
-                release.wait(20)
+        __import__("checks.pool_checks").pool_checks.people(check, c, H, gp, tag)      # the people's look-up kept 30 s (checks/pool_checks.py)
+        access.forget_people()          # no look-up kept from before (rules/access.py keeps one PEOPLE_TTL seconds)
+        # hung on the database's side (this check's own database): the people's table locked by another connection
+        import psycopg as _pg
+        hung = _pg.connect(kept.url)
+        hung.execute("LOCK TABLE app_user IN ACCESS EXCLUSIVE MODE")
         wait_was, kept.WAIT = kept.WAIT, 1
-        threading.Thread(target=hold, daemon=True).start()
-        held.wait(5)
         try:
             t0 = time.time()
             home = c.get("/", headers=H("b@example.com"))
@@ -4813,7 +4811,8 @@ def access_checks():
             busy = c.get("/api/meta", headers=H("b@example.com"))
             busy_me = c.get("/api/me", headers=H("b@example.com")).json()
         finally:
-            release.set()
+            hung.rollback()
+            hung.close()
             kept.WAIT = wait_was
         check(tag + "A hung database: the shell page is served at once, without it; a call for data is refused with 503 saying so, never let in on a guess",
               home.status_code == 200 and quick < 0.9 and busy.status_code == 503 and "cannot be read just now" in busy.json()["detail"]
@@ -6832,6 +6831,7 @@ def _parent(pg):
     if "layer" in parts:        # the data layer on its own
         TAGS.unit("layer")
         store_checks(check, pg.new(), pg.new, pg.new())
+        __import__("checks.pool_checks").pool_checks.layer(check, pg.new())      # the pages' pool of connections (checks/pool_checks.py)
         made_up_data_checks(check, pg.new(), pg.new())        # repo clean-up (4 Dec 2026): the made-up files never reach live data
     TAGS.report(check)
     if os.environ.get("RIGHTPRICE_CHECK_KEEP") == "1":

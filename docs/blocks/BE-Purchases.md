@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The brain's watch on its own connection (10 Dec 2026, improvement round track 4; not merged)
+
+`rules/brain.py` `watch()`: the look every 20 s at whether the costings' inputs moved ran on the pages' connection; it now
+runs within `store.own_connection("brain-watch")` (each look, so a watch begun before the database answered moves to its
+own connection once it does). Checked: check_server layer (`checks/pool_checks.py`: "the brain's watch looks on a connection
+of its own").
+
 ## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
 
 `GET /api/purchases/lines`: a like search reads the first 8 words typed (as the Fab library's), an exact search or a pasted list the first 200 entries; what was left out is said in `search_note`. Checked: check_server f3 ("F3-C Purchase lines: a like search reads the first 8 words").
