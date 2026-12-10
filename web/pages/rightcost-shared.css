@@ -1,18 +1,17 @@
 /* FE-RightCost-Shared: the look Right cost's pages share (one style file per page, GP, 7 Dec 2026; cut from
-   calculator.css and nego.css, nothing changed): the page's head and tabs, the tiles, the actions over the list, Upload
+   calculator.css and nego.css, nothing changed): the page's head and tabs, What-if's tiles and ⋮, Upload
    quotes (the check of a sheet, the column mapping, the import check), and the parts two or more pages use (the cards,
    the steps' boxes, the counter ladder, the figures above and below). Each page's own look is in its own file. */
-.calc-head { margin: 4px 0 8px; }
+.calc-more { display: flex; justify-content: flex-end; margin: 0 0 4px; }   /* IA v3: the What-if tab's own ⋮ */
+.calc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }          /* the purchase plan's Download Excel row */
+.calc-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .calc-tiles { margin: 6px 0 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .stile.red .sb { color: var(--down, #C0392B); }
-.calc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }
-.calc-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .calc-body { margin-top: 6px; }
 .calc-grid .gridscroll { max-height: none; }
 .calc-grid td.wrap { white-space: normal; }
 .calc-up { color: var(--down, #C0392B); font-weight: 700; }
 .calc-why { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
-.calc-basis { font-size: 12.5px; color: var(--text2); margin: 0 0 6px; }
 .calc-crow { padding: 10px 12px; border-top: 1px solid var(--border); display: grid; gap: 4px; }
 .calc-crow:first-child { border-top: 0; }
 .calc-crow[role="button"] { cursor: pointer; }
@@ -42,12 +41,8 @@
   .main.listpage .tabsrow > div:first-child { flex-wrap: nowrap; min-width: 0; }
   .main.listpage .tabsrow > div:first-child .tabs { margin-top: 0; flex: 0 1 auto; min-width: 0; margin-right: 52px; }   /* clear of the avatar at the top right */
   .main.listpage .tabsrow .tabs .tab { flex: none; padding: 0 12px; }
-  .calc-head.items { display: none; }
   .calc-tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
   .calc-tiles .stile .ss { font-size: 12px; }
-  .calc-tiles.compact .stile .ss { display: none; }          /* the list on a phone: each figure alone (its words on the other tabs) */
-  .calc-tiles.compact .stile { padding: 8px 10px; }
-  .calc-tiles.compact .stile .sb { font-size: 20px; }
   .calc-acts .btn, .calc-row .btn, .calc-row select, .calc-row input, .calc-f input, .calc-dlg .dialog .acts .btn { min-height: 44px; }
   .calc-tick { min-height: 44px; }
   .calc-dlg .dialog { width: calc(100vw - 16px); }
@@ -81,9 +76,6 @@
 /* part F3-B: the desk's and Mills' cards in the shared table (grid.js): one panel, a line between cards, as before */
 .rpg-cards.crows { gap: 0; }
 .rpg-cards.crows > .rpg-card { border-radius: 0; }
-/* part P1 (4 Dec 2026): a tile that opens the rows behind its figure */
-.stile.open { cursor: pointer; }
-.stile.open:hover, .stile.open:focus-visible { outline: 2px solid var(--link, #2563eb); outline-offset: 1px; }
 /* a phone's tick box in its place inside a card of Right cost's table (RP.table), on every page that has one */
 .rpt .crow .ck { position: static; opacity: 1; }
 /* part F2.5: the counter ladder, on a fabric's Negotiation tab and on the meeting sheet */

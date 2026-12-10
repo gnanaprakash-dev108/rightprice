@@ -10,22 +10,35 @@ let meKnown;
 RPA.ready = new Promise(resolve => { meKnown = resolve; });       // the shell's own data waits for this: no call a role may not make
 const can = perm => !RPA.me || (RPA.me.allowed || []).includes(perm);
 const canAny = (...perms) => perms.some(can);
-// which permission each page of the shell, and each costing screen of the "New cost" popup, needs
-const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:prices", ratecard: "page:prices",
-  settings: "page:prices", costsheets: "page:costsheets", intake: "do:edit_rates", rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:prices", blendyarns: "page:prices",
+// IA v3 part E7: Rates and settings (rates, ratecard, freight, settings below) opens with its own permission, page:rates
+// (BE-Access); Market prices with page:prices. Written out, as check_server reads it.
+// which permission each page of the shell, and each costing screen of the "New cost" popup, needs; a list: any one of them;
+// { all: [...] }: every one of them
+const PAGE_NEEDS = { dashboard: "page:dashboard", yarn: "page:prices", cotton: "page:prices", rates: "page:rates", ratecard: "page:rates",
+  settings: "page:rates", costsheets: "page:costsheets", intake: ["do:edit_rates", "page:forecast"], rightcost: "page:rightcost", item: "page:rightcost", supplier: "page:rightcost", suppliers: "page:rightcost", users: "page:users", freight: "page:rates",
+  // IA v3 part D5, D6: the Bring in tabs of Cotton prices and Exchange rates: { all: [...] } needs every one of them (they read
+  // their list page's addresses and return to it, so page:prices as well as do:edit_rates; the first named is the one
+  // check_server reads their calls under)
+  "cotton-in": { all: ["page:prices", "do:edit_rates"] }, "fx-in": { all: ["page:prices", "do:edit_rates"] },
+  // (Yarn prices' Bring in prices, intake above: do:edit_rates for its three ways in, or page:forecast for Data sources and Our
+  // mills' prices, part D8; the first named is the one check_server reads its calls under)
   group: "page:groups", groups: "page:groups", samples: "page:groups", "purchase-files": "page:purchase_files",       // stage 2: web/pages/purchases-*.js
   "fab-library": "page:fab_library",                                                           // the Fab library: web/pages/purchases-fab-library.js
-  "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Prices > Exchange rates (web/pages/fx.js)
+  "purchase-lines": "page:purchase_lines", fx: "page:prices",          // every purchase line (web/pages/purchases-lines.js); Market prices > Exchange rates (web/pages/fx.js)
   forecast: "page:forecast", budget: "page:forecast",                                          // stage 6: web/pages/forecast.js
   "cost-checks": "do:edit_rates",
-  uploads: "page:list", plan: "page:plan_purchases", meeting: "page:rightcost", club: "page:rightcost",   // part F2.5: web/pages/rightcost-meeting.js, rightcost-club.js                 // part F2: Right cost > Uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
+  uploads: "page:list", plan: "page:plan_purchases", meeting: "page:rightcost", club: "page:rightcost",   // part F2.5: web/pages/rightcost-meeting.js, rightcost-club.js                 // part F2: Right cost > Quote uploads, Purchases > Plan purchases                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
   audit: "page:users", errors: "page:users", switches: "page:users", health: "page:users" };   // part F0: web/pages/admin-*.js                                    // Create cost checks (web/pages/costchecks.js): admin, rates editor                                        // stage 6: web/pages/forecast.js
 // pages open to anyone let in, with no permission of their own (their addresses are open to anyone let in too; the
 // checks hold them to it): Claude connections (web/pages/connections.js, BE-Connect)
-const OPEN_PAGES = ["connections"];
-const TAB_NEEDS = { cost: "page:cost", compare: "page:cost", pack: "page:pack" };
+const OPEN_PAGES = ["connections", "all-uploads"];          // and the Uploads page (IA v3 part H4: anyone let in; each sees their own)
+// the New cost popup's tabs (IA v3 part G2), and the Negotiation pack's popup of its own
+const TAB_NEEDS = { cost: "page:cost", bulk: "do:upload", compare: "page:cost", pack: "page:pack" };
 const ACTION_TABS = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" };
-const ACTION_NEEDS = { "Upload quotes": "do:upload", "Uploads": "page:list" };        // part F2: Right cost's ⋮ actions
+const ACTION_NEEDS = { "Upload quotes": "do:upload", "Uploads": "page:list", "Quote uploads": "page:list" };        // part F2: Right cost's ⋮ actions
+const needMet = need => !need || (Array.isArray(need) ? need.some(can) : need.all ? need.all.every(can) : can(need));
+// whether this person may open a page of the shell (the menus, a section's tabs)
+const pageOpen = id => needMet(PAGE_NEEDS[id]);
 
 async function loadMe() {
   let me = null;
@@ -39,17 +52,25 @@ async function loadMe() {
   applyMenus(); render(); meKnown();
 }
 function applyMenus() {
-  // the menus offer only what this person may use: the Prices links, the tabs above a page, the popup's screens, the list's ⋮ actions
+  // the menus offer only what this person may use (IA v3 part B9): the menus' links, a section's tabs (drawn through
+  // pageOpen), the popup's screens, the list's ⋮ actions; a menu with nothing to offer is hidden, on a phone's bar too
   const mod = CONFIG.modules.costs, flys = CONFIG.flyouts;
-  if (!RPA.orig) RPA.orig = { groups: Object.fromEntries(Object.entries(flys).map(([k, f]) => [k, f.groups])), popupTabs: CONFIG.popupTabs, sections: Object.assign({}, CONFIG.sections), moreActions: mod.moreActions };
-  const o = RPA.orig, pageOkFor = id => !PAGE_NEEDS[id] || can(PAGE_NEEDS[id]);
+  if (!RPA.orig) RPA.orig = { groups: Object.fromEntries(Object.entries(flys).map(([k, f]) => [k, f.groups])), popupTabs: CONFIG.popupTabs, moreActions: mod.moreActions };
+  const o = RPA.orig;
+  // a link to a section (its first tab's address) is offered when any of its tabs is open to this person
+  const linkOk = id => { const sec = Object.entries(CONFIG.sections).find(([, s]) => s.tabs[0][0] === id);
+    return sec && typeof sectionTabs === "function" ? sectionTabs(sec[0]).some(t => !(t[2] && t[2].soon)) : pageOpen(id); };
   for (const [k, f] of Object.entries(flys)) {
-    f.groups = o.groups[k].map(([g, links]) => [g, links.filter(([, href]) => !href.startsWith("#") || pageOkFor(href.slice(1)))]).filter(([, links]) => links.length);
+    f.groups = o.groups[k].map(([g, links]) => [g, links.filter(([, href]) => !href.startsWith("#") || linkOk(href.slice(1)))]).filter(([, links]) => links.length);
     // a rail item whose menu offers this person nothing is not shown (Purchases for a role without the purchase history)
     const b = document.querySelector(`.rail .item[data-id="${k}"]`); if (b) b.hidden = !f.groups.length;
   }
+  // the panel's foot: an item with a need of its own (the bell: page:prices) only for a role that has it
+  for (const it of CONFIG.foot) { const b = document.querySelector(`.rail .item[data-id="${it.id}"]`); if (b && it.need) b.hidden = !can(it.need); }
+  // Home and Right cost show only to whoever may open their page; a role Home is closed to opens on its first menu
+  for (const it of CONFIG.rail) if (it.page) { const b = document.querySelector(`.rail .item[data-id="${it.id}"]`); if (b) b.hidden = !pageOpen(it.page); }
+  if (state.frame === "dashboard" && !pageOpen("dashboard") && typeof route === "function") { route.page = null; route(); }
   CONFIG.popupTabs = o.popupTabs.filter(([id]) => can(TAB_NEEDS[id]));
-  for (const sec of Object.keys(o.sections)) CONFIG.sections[sec] = o.sections[sec].filter(pageOkFor);
   mod.moreActions = o.moreActions.filter(a => (!ACTION_TABS[a] || can(TAB_NEEDS[ACTION_TABS[a]])) && (!ACTION_NEEDS[a] || can(ACTION_NEEDS[a])));
 }
 function pageNeed() {
@@ -59,7 +80,7 @@ function pageNeed() {
 // not let in at all (the server serves the shell without asking the database, then refuses every call for data):
 // every page says why, in the server's words
 const shutOut = () => !!(RPA.me && RPA.me.permissions_on && !RPA.me.let_in);
-function pageOk() { if (!RPA.me || shutOut()) return false; const need = pageNeed(); return !need || can(need); }
+function pageOk() { if (!RPA.me || shutOut()) return false; return needMet(pageNeed()); }
 function noPage(main) {
   $("#selbar").hidden = true;
   // who this is not known yet: the page's grey outline while asking; the shared error design while the server does not

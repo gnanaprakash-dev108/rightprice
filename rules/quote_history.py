@@ -21,7 +21,7 @@ import threading
 import data_quote_history as dqh
 import data_yarn_claim as dy
 import store
-from rules import calculator, common, fab_groups, walkaway, yarn_claim as yc
+from rules import calculator, common, fab_groups, mill_cards, walkaway, yarn_claim as yc
 
 DAYS_DEFAULT, BAND_DEFAULT = 90, 3.0
 _memo = {"key": None, "val": None}
@@ -164,7 +164,7 @@ def _reasons(rows_, cfg, today):
             try:
                 if r.get("cost_month") and table is None:
                     table = data_dated.table()
-                ck = (json.dumps(r.get("cost_choices") or r.get("choices"), sort_keys=True, default=str), r.get("cost_month"))
+                ck = (json.dumps(r.get("cost_choices") or r.get("choices"), sort_keys=True, default=str), r.get("cost_month"), mill_cards.card_key(mill_cards.mill_of_row(r)))
                 if ck not in costed:
                     costed[ck] = whatif.costed(r, m, table)
                 ch, now = costed[ck]

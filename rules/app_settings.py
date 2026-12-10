@@ -1,6 +1,6 @@
 """The app's own settings that are not rates (GP's decision of 30 Nov 2026): the thresholds of Right cost's trust flag
 ("Tool unsure: ..."). GP was not sure of the build session's 1.5 times and asked to "keep all as in setting": each is a
-setting an admin or a rates editor changes on Prices > Calculation settings, kept through store.py (the app_setting
+setting an admin or a rates editor changes on Rates and settings > Calculation settings, kept through store.py (the app_setting
 table), with who changed it and when. A setting never changed holds its default.
 
 No costing number or rate rests on these: the trust thresholds decide only whether a verdict is shown as Firm or as Tool
@@ -33,7 +33,7 @@ DEFS = {
 }
 BASIS_WORDS = "Prices paid include freight and exclude GST"
 FREIGHT_NOT_SET = "Freight not set: the difference includes freight"
-# (freight is a table of rates by lane since 1 Dec 2026, rules/freight.py: Prices > Freight rates; no setting of its own here)
+# (freight is a table of rates by lane since 1 Dec 2026, rules/freight.py: Rates and settings > Freight charges; no setting of its own here)
 
 
 def freight():

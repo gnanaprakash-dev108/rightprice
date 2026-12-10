@@ -241,7 +241,8 @@ def supplier(mill: str):
     returned = fab_groups.returns_for_mill(key) if key else fab_groups.returns_summary([], {})     # GP, 1 Dec 2026: a quality flag
     if not key or (not rows and not zl and not to_check and not imports and not held_name and not returned["lines"]):
         raise common.Refused(404, "No fabric bought from or quoted by that mill")
-    m = common.get_masters()
+    from rules import mill_cards
+    m = mill_cards.masters_for(mill)        # IA v3 F5 (as named or by its card key, mill_cards.to_key): the mill's own card when it has one, else Standard rates
     po = [r for r in rows if r["source"] == "Purchase orders" and r.get("price") is not None]     # ZLOI-only codes: listed apart, not bought
     fl = [r for r in rows if r["source"] == "Fabric list"]
     negos = {k: tracker.nego_summary(v) for k, v in tracker._negos().items() if v.get("events")}
@@ -412,7 +413,7 @@ def supplier(mill: str):
         general.append(f"Please fill one cost sheet for each of these kinds of cloth: {', '.join(t for t, _ in top)}{' (and the others we buy from you, if you can)' if len(types) > 3 else ''}. "
                        "It should show the yarn, wastage, weaving per pick, dyeing, finish, overhead and margin.")
         hint = (f"The tool cannot judge {unsure} of this mill's fabrics yet ({', '.join(f'{t}: {n}' for t, n in top)}{', and others' if len(types) > 3 else ''}). "
-                "The cost sheet template is on Prices > Mill cost sheets; a filled sheet from the mill firms up the rates.")
+                "The cost sheet template is on Rates and settings > Mill rate card > Mill cost sheets; a filled sheet from the mill firms up the rates.")
     for t in track:
         if t["status"] != "Agreed":
             where = f"the mill is at Rs {common._inr(t['latest'])}" if t["latest"] is not None else "the mill has not quoted"
@@ -436,7 +437,8 @@ def supplier(mill: str):
             # the basis of every comparison of a price paid (GP, 1 Dec 2026): delivered, without GST; freight set or not
             "freight": _freight(),
             # bought from only on lines in no rupee figure (imports, sampling, stock transfers ...): said, not guessed
-            "history_only": not rows}
+            "history_only": not rows,
+            "rates_card": mill_cards.label_of_masters(m)}      # IA v3 F5: the rates its costings are on
 
 
 def _imports(key):

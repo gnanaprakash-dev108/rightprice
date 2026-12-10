@@ -105,7 +105,7 @@ function calcIndexStep(w, res) {
   const typed = !chosen;
   const fields = h("div", { class: "calc-ixf" }, h("label", { class: "calc-f calc-wide" }, h("span", { class: "cl" }, "Reference index"), pick),
     typed ? field("Index and its source", "source", { type: "text", placeholder: "e.g. 40s combed cotton yarn, a published price list" }) : h("p", { class: "muted" }, chosen.kind === "own"
-      ? "RightPrice's own dated yarn rates (Prices › Yarn prices), " + (chosen.basket && chosen.basket.length ? "the basket " + chosen.basket.join(", ") : "each fabric's own yarns") + ", weighted by each fabric's yarn mix."
+      ? "RightPrice's own dated yarn rates (Market prices › Yarn prices), " + (chosen.basket && chosen.basket.length ? "the basket " + chosen.basket.join(", ") : "each fabric's own yarns") + ", weighted by each fabric's yarn mix."
       : `${chosen.source || "A published index"}${chosen.unit ? ", " + chosen.unit : ""}: ${chosen.readings.length} ${chosen.readings.length === 1 ? "reading" : "readings"} typed in.`),
     field("Base date (blank: each fabric's order date)", "base_date", { type: "date" }), typed ? field("Base index", "base_index", { type: "number", step: "any", inputmode: "decimal" }) : null,
     field("Index date (blank: today)", "index_date", { type: "date" }), typed ? field("Index now", "index_now", { type: "number", step: "any", inputmode: "decimal" }) : null,

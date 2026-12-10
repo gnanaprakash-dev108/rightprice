@@ -77,7 +77,7 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 1. **Users:** add yourself as Admin on Users and roles (so a change to the app setting never locks you out), then each
    buyer (their Microsoft sign-in address and a role).
 2. **Fibre Dyed:** cost the dye method "Fibre Dyed" (about 795 PV codes) as Yarn Dyed, or leave it uncosted?
-3. **Blend yarn prices:** Prices > Blend yarns lists the fibre yarns to price; until then every blend is "Tool unsure" and
+3. **Blend yarn prices:** Market prices > Yarn prices lists the fibre yarns to price; until then every blend is "Tool unsure" and
    in no sum.
 4. **Data to send:** yarn prices July-November 2026; mill cost sheets from one or two mills; real poly cotton and linen
    rates; a current Amsler 24s quote; price sheets from more mills.

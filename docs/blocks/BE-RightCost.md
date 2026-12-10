@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+`GET /api/costs/template` (`rules/fabric_detail.py`, page:rightcost, GP's answer 17): each fabric-list row's quote template values as kept with it, for Right cost's List view; read only, no figure worked out; not a tool of Claude's connector (NOT_MIRRORED: fabric_list and find_fabrics give the same). Checked: check_browser g-rc.
+
 ## A step's sign-in address, recorded through Claude (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `tracker.negotiation_event(..., by_email=)`: the AI assistant's tools pass the address of the person Claude acts for; it

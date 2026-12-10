@@ -5,6 +5,7 @@ import io
 import re
 import pandas as pd
 from rules import common
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import masters
 import price_import as pi
 
@@ -28,7 +29,8 @@ def template():
     return common.Download(masters.make_template(common.get_masters()), "Should_Cost_Upload_Template.xlsx")
 
 
-def bulk(filename, data):
+@upload_log.logs("Cost template", counts=upload_log.bulk_counts)       # keeps nothing, but has its row (GP, 9 Dec 2026)
+def bulk(filename, data, who=""):
     m = common.get_masters()
     try:
         df = pd.read_excel(io.BytesIO(data), sheet_name="Fabrics").dropna(how="all")
@@ -37,7 +39,9 @@ def bulk(filename, data):
     missing = [c for c, _, req in masters.TEMPLATE_COLUMNS if req and c not in df.columns]
     if missing:
         raise common.Refused(400, "Required columns are missing: " + ", ".join(missing))
-    out = masters.cost_many(df, m)
+    from rules import mill_cards
+    # each row on its Supplier's rate card, else Standard rates (IA v3 F); the Rates column only once a mill has a card
+    out = masters.cost_many(df, m, (lambda mill: mill_cards.masters_for(mill, m)) if mill_cards.cards() else None)
     inputs = [{k: common.clean(v) for k, v in r.items()} for r in df.to_dict("records")]
     return {"results": common.records(out), "inputs": inputs, "rejected": int((out["Error"] != "").sum())}
 
@@ -313,6 +317,7 @@ def intake_map(payload: dict):
     return _stage(rows, note, _decide((hit[1], "the file name"), (payload.get("sheet"), "the sheet's name")))
 
 
+@upload_log.logs("Yarn prices", counts=upload_log.yarn_counts, name=upload_log.yarn_name)     # the row is made when Add is pressed (answer 44)
 def intake_add(payload: dict, who: str = ""):
     good = pi.clean_stage(pd.DataFrame(payload.get("rows", []), columns=pi.STAGE_COLS))
     if good.empty:

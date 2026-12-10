@@ -1,0 +1,34 @@
+/* FE-Market-BringIn: Market prices > Yarn prices > Bring in prices' own look (web/pages/intake.js, intake-yarn-data.js; IA v3
+   part D4, picture 02): the three ways in side by side, then Data sources and Our mills' prices. */
+.pg .ib-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.pg .ib-ways > .ib-way { margin: 0; position: relative; }
+.pg .ib-way h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 15px; }
+.pg .ib-way .ib-icon { display: inline-grid; color: var(--text); }
+.pg .ib-way > .sub { margin: 0 0 12px; }
+.pg .ib-way input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.pg .ib-way .ib-pick { display: inline-flex; align-items: center; cursor: pointer; }
+.pg .ib-way:focus-within .ib-pick { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pg .ib-more { margin-top: 12px; }
+.pg .ib-work { margin-top: 14px; }
+.pg .ib-work:empty { display: none; }
+.pg .ib-part { margin-top: 14px; }
+.pg .ib-sources td { vertical-align: top; white-space: normal; }
+.pg .ib-sources td:first-child { min-width: 260px; }
+.pg .ib-sources .sub { margin: 2px 0 0; }
+.pg .ib-sources .ib-acts { white-space: nowrap; }
+.pg .ib-sources .ib-acts .btn + .btn { margin-left: 6px; }
+.pg .ib-terms { margin-top: 4px; font-size: 12.5px; }
+.pg .ib-terms > summary { cursor: pointer; color: var(--accent); }
+.pg .ib-readings { margin-top: 12px; }
+.pg .ib-readings > summary { cursor: pointer; font-weight: 600; }
+.pg .ib-review { margin-top: 16px; }
+.pg .ib-add { margin-bottom: 14px; }
+.pg .ib-sites { margin-top: 18px; }
+.pg .ib-sites h3 { margin: 0 0 8px; }
+@container (max-width: 900px) { .pg .ib-ways { grid-template-columns: 1fr; } }
+@media (max-width: 699.98px) {
+  .pg .ib-ways { grid-template-columns: 1fr; }
+  .pg .ib-way .btn, .pg .ib-sources .btn { min-height: 44px; }
+  .pg .ib-sources .ib-acts { white-space: normal; }
+  .pg .ib-sources td:first-child { min-width: 200px; }
+}

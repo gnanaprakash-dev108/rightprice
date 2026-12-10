@@ -35,7 +35,7 @@ GP approved rebuilding the app as named blocks, so a change is asked for by name
 is checked only in that block. Step 1 is the map; no behaviour, no figure and nothing a non-admin sees changed.
 - **docs/BLOCKS.md:** 42 blocks (15 FE, 14 BE, 8 DB; TOOLS, CHECKS, DEPLOY, DOCS, DATA), each with its purpose, files,
   `/api` requests, tables, what it depends on and its checks; a table of pages and their blocks, of tables and their
-  blocks, and the changes from the proposal (FE-FabGroups is in FE-Purchases and FE-Budget/BE-Budget in FE-/BE-Forecast,
+  blocks, and the changes from the proposal (FE-FabGroups is in FE-Purchases and FE-Market-CostAhead/BE-Budget in FE-/BE-Forecast,
   as one file draws each pair; new FE-Bulk, FE-Compare, FE-Pack, BE-Server, BE-Dashboard, BE-Pack, DB-Store,
   DB-RightCost; `pilot.py`, `rate_card.py`, `yarn_seed.py`, `paths.py`, `grouping.py` are app code, not TOOLS, because the
   app imports them). Written on main after PostgreSQL only (PR 50: no file moved; `store.py` keeps `DataFiles` for the first copy into an empty database) and the front-end split (PR 51).

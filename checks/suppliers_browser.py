@@ -130,6 +130,7 @@ def desk(browser, app, check, cb):
     # ---- the toolbar: Right cost's pieces in Right cost's order (each list in its list view)
     page.goto(f"{app.base}/?at={time.time()}#rightcost")
     page.wait_for_selector(".main .toolbar.rctool #search")
+    page.wait_for_selector(".main .toolbar.rctool .count")          # the costings read (the count shows once they are)
     page.evaluate("() => { if (typeof setView === 'function') setView('list'); }")
     page.wait_for_timeout(300)
     rc = page.evaluate(SIG, ".main .toolbar.rctool:has(#search)")

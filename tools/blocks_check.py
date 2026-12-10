@@ -526,7 +526,7 @@ _FAKE_BROWSER = '''
 SECTIONS = {"smoke": 90, "1": 100, "2-prices": 60, "fablib": 60}
 DEALT_LAST = ("fablib",)
 SHARDS = (("smoke", "1"), ("2-prices", "fablib"))
-CHECK_TAGS = {"setup": ["SMOKE"], "smoke": ["SMOKE", "FE-Shell"], "1": ["FE-Shell", "FE-Prices-Yarn"], "2-prices": ["FE-Prices-Yarn"],
+CHECK_TAGS = {"setup": ["SMOKE"], "smoke": ["SMOKE", "FE-Shell"], "1": ["FE-Shell", "FE-Market-Yarn"], "2-prices": ["FE-Market-Yarn"],
               "fablib": ["FE-Purchases-FabLibrary", "BE-FabLibrary"]}
 CHECK_NEEDS = {}
 import fablib_browser
@@ -582,7 +582,7 @@ def self_check_problems():
             ("check_browser.py, the seconds of the section fablib in SECTIONS alone", _FAKE_BROWSER.replace('"fablib": 60}', '"fablib": 75}'),
              "blocks", "BE-FabLibrary,FE-Purchases-FabLibrary"),
             ("check_browser.py, a block added to the section 2-prices in CHECK_TAGS alone",
-             _FAKE_BROWSER.replace('"2-prices": ["FE-Prices-Yarn"]', '"2-prices": ["FE-Prices-Yarn", "BE-Rates"]'), "blocks", "BE-Rates,FE-Prices-Yarn"),
+             _FAKE_BROWSER.replace('"2-prices": ["FE-Market-Yarn"]', '"2-prices": ["FE-Market-Yarn", "BE-Rates"]'), "blocks", "BE-Rates,FE-Market-Yarn"),
             ("check_browser.py, a comment alone", _FAKE_BROWSER.replace("CHECK_NEEDS = {}", "CHECK_NEEDS = {}    # none"), "blocks", SMOKE),
             ("check_browser.py, a section moved to another shard in SHARDS", _FAKE_BROWSER.replace('("smoke", "1"), ("2-prices", "fablib")',
                                                                                                   '("smoke", "1", "2-prices"), ("fablib",)'), "full", None),

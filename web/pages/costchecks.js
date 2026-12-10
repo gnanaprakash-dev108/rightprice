@@ -1,13 +1,14 @@
-/* Prices > Calculation settings > Create cost checks (UI package D, GP's decisions of 30 Nov 2026), for an admin or a
+/* Rates and settings > Calculation settings > Create cost checks (UI package D, GP's decisions of 30 Nov 2026), for an admin or a
    rates editor (do:edit_rates). Two parts, every decision kept with who and when, and undoable (rules/choices.py):
    - Weave merge suggestions, "like contact merge suggestions": near-duplicate names of the rate master's weave list, each
      pair with whether the two cost the same on every route. Keep separate, or Merge (choosing the name that stays): a
      merge only changes what Create cost's drop-down offers; the rate master's weave list is never changed.
    - Create cost's limits: the range each typed figure may take, the defaults until changed.
-   Not a tab of Prices: reached from Calculation settings (the side panel's Prices menu is GP's). */
+   IA v3 (part E5): the Create cost checks chip of Calculation settings draws this page (#settings/checks; #cost-checks
+   opens it there); its explanation behind the ⓘ (CLAUDE.md rule 5). */
 (function () {
   "use strict";
-  const { h, fmt, day, getJSON, postJSON, toast, pageHead, can } = RP.kit;
+  const { h, fmt, day, getJSON, postJSON, toast, can } = RP.kit;
   const who = by => by || "(not signed in)";          // off Azure nobody is signed in: said so, as package B does
   const when = iso => iso ? `${day(String(iso).slice(0, 10))}, ${String(iso).slice(11, 16)}` : "";
   // a decision of the record in words: a weave pair's, a limit's, or its undo
@@ -15,7 +16,7 @@
     : r.area === "weave" ? (r.value.decision === "merge" ? `merged, keeping ${r.value.keep}` : "kept separate") : `${num(r.value[0])} to ${num(r.value[1])}`;
   const num = v => v === null || v === undefined ? "" : fmt(v, Number.isInteger(v) ? 0 : 2);
 
-  RP.page("cost-checks", { title: "Create cost checks", section: "Prices", tab: false, parent: "settings" }, async (arg, ctx) => {
+  RP.page("cost-checks", { title: "Create cost checks", section: "Rates and settings", tab: false, parent: "settings" }, async (arg, ctx) => {
     if (!can("do:edit_rates")) return [h("p", { class: "notice" }, "Create cost checks are for an admin or a rates editor.")];
     const d = await getJSON("/api/cost-checks");
     const send = async (path, body, said) => {
@@ -60,14 +61,13 @@
         h("tbody", {}, d.log.map(r => h("tr", {}, h("td", {}, r.area === "weave" ? r.key.replace("|", " · ") : r.key),
           h("td", {}, said(r)), h("td", {}, who(r.decided_by)), h("td", {}, when(r.decided_at))))))) : null;
 
-    return [...pageHead("Create cost checks", "Which weave names Create cost offers, and the range each typed figure may take. Nothing here changes a rate.",
+    return [RPRates.bar("Which weave names Create cost offers, and the range each typed figure may take. Nothing here changes a rate.", [
         "The rate master's weave list has names that look like the same weave written two ways. Each pair is suggested here with whether the two cost the same; until it is decided Create cost offers both. A merge only changes what Create cost's drop-down offers: the merged name is no longer offered, and a costing that had it is costed as the name kept. The rate master itself is never changed. " +
-        "Weaves that are not woven (" + (d.hidden.join(", ") || "none") + ") are not offered in Create cost; the rate master keeps them."),
+        "Weaves that are not woven (" + (d.hidden.join(", ") || "none") + ") are not offered in Create cost; the rate master keeps them."]),
       h("h2", { class: "cc-h" }, `Weave merge suggestions: ${open.length} to decide`),
       open.length ? open.map(pairCard) : h("p", { class: "sub" }, "Every suggested pair is decided."),
       done.length ? h("details", { class: "card", open: true }, h("summary", {}, `Decided (${done.length})`), done.map(pairCard)) : null,
-      h("h2", { class: "cc-h" }, "Create cost's limits"),
-      h("p", { class: "sub" }, "A figure typed outside its range is said in words under its box and the cost waits until it is put right. Reed space is also never narrower than the finished width and at most 35% wider, as the costing checks it."),
+      h("h2", { class: "cc-h rs-th" }, "Create cost's limits", RPRates.info("Create cost's limits", "A figure typed outside its range is said in words under its box and the cost waits until it is put right. Reed space is also never narrower than the finished width and at most 35% wider, as the costing checks it.")),
       h("div", { class: "table-wrap" }, h("table", { class: "cc-limits" }, h("thead", {}, h("tr", {}, ["Figure", "Lowest", "Highest", "To begin with", "Changed", ""].map(t => h("th", {}, t)))), h("tbody", {}, d.limits.map(limitRow)))),
       log];
   });

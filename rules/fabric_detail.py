@@ -12,6 +12,8 @@ from what the rest of the app already holds, with no costing of its own:
   any other says why not ("stale: ...", "unsure: ..."); a not-reliable one has no figure but its price.
 - cost_groups(): the Right cost list's optional cost-group columns (row 10), asked for only once one is shown, so the list
   itself stays as light as before.
+- template_values(): Right cost's List view (IA v3, part G9): each fabric-list row's quote template columns as kept with it,
+  asked for only while List view is shown. No figure changes.
 - workbook_sheets(rows): Right cost's Download Excel gets the sheets Cost lines and Rate card beside its own (row 11), worked
   out off the request's thread (rightcost.costs_download) from the brain's own costings.
 - gsm_check(spec, gsm): the spec sheet's GSM beside the worked-out GSM, a warning past GSM_WARN % (row 12). The spec is the one
@@ -128,9 +130,10 @@ def costing_of(rows, m=None):
     figures, each line with its basis). Each construction costed once."""
     import data_dated
     import masters
-    from rules import brain, rightcost
+    from rules import brain, mill_cards, rightcost
     m = m if m is not None else common.get_masters()
-    want = {rightcost.key_of(r): (_code(r), r.get("choices")) for r in rows}
+    # each row on the card of the mill named on it (IA v3 F5), as its should-cost was worked out
+    want = {rightcost.key_of(r): (_code(r), r.get("choices"), mill_cards.mill_of_row(r)) for r in rows}
     got = brain.quote_costings(want, m) if want else {}
     table, memo, out = None, {}, {}
     for k, g in got.items():
@@ -143,14 +146,15 @@ def costing_of(rows, m=None):
         if not g.get("choices") or g.get("error"):
             out[k] = (None, g.get("error") or "not costed")
             continue
-        mk = (json.dumps(g["choices"], sort_keys=True, default=str), g.get("month"))
+        mk = (json.dumps(g["choices"], sort_keys=True, default=str), g.get("month"), g.get("card_key"))
+        mm = mill_cards.masters_for_key(g.get("card_key"), m)
         if mk not in memo:
             try:
                 if g.get("month"):
                     table = table if table is not None else data_dated.table()
-                    memo[mk] = (masters.cost(dict(g["choices"]), m, on=g["month"], dated=table), None)
+                    memo[mk] = (masters.cost(dict(g["choices"]), mm, on=g["month"], dated=table), None)
                 else:
-                    memo[mk] = (masters.cost(dict(g["choices"]), m), None)
+                    memo[mk] = (masters.cost(dict(g["choices"]), mm), None)
             except Exception as e:          # a choice no longer on today's lists
                 memo[mk] = (None, f"not costed now: {e}")
         out[k] = memo[mk]
@@ -191,13 +195,18 @@ def cost_lines(key):
     if res is None:
         return dict(base, why=why)
     total = res["total_per_m"]
-    agree = abs(round(total, 2) - float(r["should"])) < 0.005
+    by_mill = r.get("by_mill")          # IA v3 F (GP's answer 26): bought from mills on different cards, each mill's line
+    agree = abs(round(total, 2) - float(r["should"])) < 0.005 or bool(by_mill)
     spec, src = spec_of(r)
     fl = r.get("freight_line")
     ro = res.get("rates_of") or {}
-    return dict(base, lines=lines_of(res), total=total, agrees=agree,
-                note=None if agree else (f"The rates have changed since this fabric was costed: these lines are on the rates now (Rs {total:,.2f} a "
-                                         f"metre) and its should-cost (Rs {float(r['should']):,.2f}) is being worked out again."),
+    note = None if agree else (f"The rates have changed since this fabric was costed: these lines are on the rates now (Rs {total:,.2f} a "
+                               f"metre) and its should-cost (Rs {float(r['should']):,.2f}) is being worked out again.")
+    if by_mill:
+        note = (f"Bought from mills on different rate cards: these lines are on {res.get('rates_card')} (the mill named on the row); its "
+                f"should-cost (Rs {float(r['should']):,.2f}) weighs each mill's by its metres: "
+                + "; ".join(f"{x['card']} Rs {x['should']:,.2f} on {x['metres']:,.0f} m" for x in by_mill) + ".")
+    return dict(base, lines=lines_of(res), total=total, agrees=agree, note=note, rates_card=res.get("rates_card"), by_mill=by_mill,
                 per_kg=res["per_kg"], gsm=res["gsm"], finished_g_per_m=res["finished_g_per_m"],
                 warp_kg=res["warp_kg"], weft_kg=res["weft_kg"], yarn_kg=res["warp_kg"] + res["weft_kg"],
                 gsm_check=gsm_check(spec, res["gsm"], src) if spec else None,
@@ -324,7 +333,8 @@ def brief(key, price=None):
         return dict(base, why=why)
     rr = dict(res, quote=float(p), total_per_m=res["total_per_m"] + fr)
     try:
-        b = costing.brief(rr, common.get_masters(), r.get("metres") or None, (), dict(r.get("choices") or {}))
+        from rules import mill_cards
+        b = costing.brief(rr, mill_cards.masters_for_row(r), r.get("metres") or None, (), dict(r.get("choices") or {}))
     except Exception as e:          # a choice no longer on today's lists
         return dict(base, why=f"no brief: {e}")
     q = r.get("metres") or None
@@ -394,6 +404,59 @@ def cost_groups():
             continue
         out[rightcost.key_of(r)] = [None if b.get(n) is None else round(float(b[n]), 2) for n in dashboard.BUCKETS]
     return {"groups": list(dashboard.BUCKETS), "rows": out}
+
+
+# ------------------------------------------------------------------ List view's quote template columns (IA v3, part G9)
+def template_columns():
+    """The quote template's columns in its order, as Right cost's List view shows them after the fabric code (the code and
+    the quoted price are shown by the list's own columns): masters.TEMPLATE_COLUMNS, then the Calculator's extra columns."""
+    import masters
+    from rules import calculator
+    return [c for c, _, _ in masters.TEMPLATE_COLUMNS if c not in ("Fabric code", "Quoted price (Rs/m)")] + [n for n, _ in calculator.TEMPLATE_EXTRA]
+
+
+def _blank(v):
+    return v is None or (isinstance(v, str) and not v.strip()) or (isinstance(v, float) and math.isnan(v))
+
+
+_template_memo = {"of": None, "val": None}          # GET /api/costs/template, kept for one reading of Right cost's list
+
+
+def template_values():
+    """GET /api/costs/template: {columns: the quote template's columns (template_columns), rows: {row key: {column: value}}}
+    for Right cost's List view (IA v3, part G9), asked only while List view is shown. Each fabric-list row's own values as
+    kept with it (its choices: the template's row, or Create cost's), else what the row was read with: its description,
+    its mill, its metres, the receiving plant of its lane, and the upload's terms (a price a kilo, GST or freight included).
+    Read only: no figure is worked out here."""
+    from rules import calculator, rightcost
+    held = rightcost.costs()          # the same answer object while rightcost._costs_memo's key holds: worked out once for it
+    if _template_memo["of"] is held:
+        return _template_memo["val"]
+    cols = template_columns()
+    out = {}
+    for r in held["rows"]:
+        if r["source"] != "Fabric list":
+            continue
+        ch, terms = r.get("choices") or {}, r.get("terms") or {}
+        own = {"Description": r.get("description"), "Supplier": r.get("supplier"), "Order quantity (m)": r.get("metres"),
+               "Receiving plant": r.get("plant")}
+        if terms:
+            for col in calculator.ROW_TERMS:
+                key = calculator.TERM_WORDS[col][0]
+                if key in terms and terms[key] is not None:
+                    own[col] = ("Rs/kg" if terms[key] else "Rs/m") if col == "Price unit" else ("Yes" if terms[key] else "No")
+        vals = {}
+        for col in cols:
+            v = own.get(col) if col == "Supplier" and not _blank(own.get(col)) else ch.get(col)          # the mill's name as the row shows it
+            if _blank(v):
+                v = own.get(col)
+            v = common.clean(v)
+            if not _blank(v):
+                vals[col] = v
+        out[rightcost.key_of(r)] = vals
+    val = {"columns": cols, "rows": out}
+    _template_memo.update(of=held, val=val)
+    return val
 
 
 # ------------------------------------------------------------------ Download Excel's sheets (row 11)
@@ -483,6 +546,11 @@ def costs_groups_route(request: Request = None):
     return cost_groups()
 
 
+@router.get("/api/costs/template", "page:rightcost")
+def costs_template_route(request: Request = None):
+    return template_values()
+
+
 def tools(tool, assistant):
     """The AI assistant's read-only tools for a fabric's cost lines and its quotes side by side (docs/adr/0017)."""
     import sys
@@ -490,6 +558,8 @@ def tools(tool, assistant):
     if ms is not None and hasattr(ms, "NOT_MIRRORED"):
         ms.NOT_MIRRORED.setdefault("GET /api/costs/groups", "the Right cost list's cost-group columns, the same figures as fabric_cost_lines "
                                                             "gives line by line for one fabric")
+        ms.NOT_MIRRORED.setdefault("GET /api/costs/template", "Right cost's List view: each fabric-list row's quote template values as "
+                                                              "kept with it, the same as fabric_list and find_fabrics give")
 
     @tool(mirrors="GET /api/costs/lines")
     def fabric_cost_lines(key: str) -> dict:

@@ -1,4 +1,4 @@
-"""Blend yarn prices (3 Dec 2026, blends part): Prices > Blend yarns, its Excel template, and the assistant's mirrors.
+"""Blend yarn prices (3 Dec 2026, blends part): Market prices > Yarn prices, its Excel template, and the assistant's mirrors.
 
 A blend is costed from its fibres' yarns (blends.py). Those yarns are rows of the rate master's Yarn_Rates with a fibre
 family as their Blend (Polyester, Viscose, Linen, Elastane, Wool ...) or a blended yarn (Poly Cotton 65/35). Until GP enters
@@ -11,8 +11,8 @@ An admin or a rates editor (do:edit_rates) changes them here, with the guards of
   - a price needs its source (what it rests on: a quote, a price list, a circular); without one it stays a Placeholder (rule 4);
   - every save is a new rate master version (the old one kept), and each change is recorded with who, when, the file and every
     row taken or turned down by its number (db/040_blend_yarn_uploads.sql).
-A new yarn (a family and a count the yarn master has not got) is added the same way. Cotton yarns are not changed here (Prices >
-Yarn prices and Rate tables).
+A new yarn (a family and a count the yarn master has not got) is added the same way. Cotton yarns are not changed here (Market prices >
+Yarn prices and Rates and settings > Mill rate card).
 """
 import datetime as dt
 import hashlib
@@ -25,6 +25,7 @@ import pandas as pd
 import blends
 import store
 from rules import common
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 from foundation import audit
 
 TEMPLATE_COLUMNS = ["Yarn key", "Yarn family", "Count", "Count Ne", "Rate in use Rs/kg", "Confirmed", "Basis now",
@@ -117,7 +118,7 @@ def _check(row, m, by_key, fams, today):
     key = next((k for k in by_key if k.lower() == key.lower()), key)      # a key typed in another case is the same yarn
     old = by_key.get(key)
     if old is None and key.lower() in {str(k).lower() for k in m["Yarn_Rates"]["Yarn key"]}:
-        return None, f"{key} is a cotton yarn: change it on Prices > Yarn prices"
+        return None, f"{key} is a cotton yarn: change it on Market prices > Yarn prices"
     try:
         rate = float(str(row.get("rate")).replace(",", ""))
     except (TypeError, ValueError):
@@ -244,6 +245,7 @@ def template():
     return common.Download(buf.getvalue(), "Blend yarn prices template.xlsx")
 
 
+@upload_log.logs("Blend yarn template", counts=upload_log.blend_counts, skip=upload_log.blend_waiting)
 def upload(filename, data, who="", large_change_confirmed=False, how="template"):
     """The template filled in: each row with a new rate checked (a yarn of the master or a family and a count that reads, a rate
     above 0, a date not to come, a source); the good ones saved as one new rate version, the rest listed by row number with why."""

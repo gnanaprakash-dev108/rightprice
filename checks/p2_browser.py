@@ -115,18 +115,15 @@ def run(data, check, cb):
                   "Escape keeps the step; the box's Remove removes it",
                   focus == "Cancel" and role == "alertdialog" and gone and kept == 1 and left == 0 and not page.errors, f"{focus} {role} {gone} {kept} {left} {page.errors[:3]}")
 
-            # the cost-group columns: hidden at first, filled once one is ticked
+            # the cost-group columns: IA v3 part G9, the Costing view shows the eight from the start, filled from the server
             page.goto(f"{app.base}/?at={time.time()}#rightcost")
             page.wait_for_selector(".grid.rc tbody tr")
-            first_head = page.locator(".grid.rc thead th", has_text="Yarn Rs/m").count()
-            page.evaluate("() => { state.colShown.add('cg0'); state.colHidden.delete('cg0'); render(); }")
-            page.wait_for_function("() => [...document.querySelectorAll('.grid.rc thead th')].some(t => /Yarn Rs\\/m/.test(t.textContent))")
+            first_head = page.locator(".grid.rc thead th[data-col=cg0]").count()
             groups = api("/api/costs/groups")["rows"]
             want_yarn = f"{groups[ka][0]:,.2f}"
             page.wait_for_function("t => [...document.querySelectorAll('.grid.rc tbody')].some(b => b.textContent.includes(t))", arg=want_yarn)
-            check("P2 cost-group columns: Right cost's list has none at first; ticking one (Yarn Rs/m) fills it from the server for every quote",
-                  first_head == 0 and not page.errors, f"{first_head} {want_yarn} {page.errors[:3]}")
-            page.evaluate("() => { state.colShown.delete('cg0'); render(); }")
+            check("P2 cost-group columns: Right cost's Costing view shows the cost groups (Yarn first), filled from the server for every quote (IA v3 part G9)",
+                  first_head == 1 and not page.errors, f"{first_head} {want_yarn} {page.errors[:3]}")
 
             # each mill against its own band: the Supplier list and Home
             sup = api("/api/suppliers")["suppliers"]
@@ -180,9 +177,11 @@ def run(data, check, cb):
             plain = page.evaluate("document.querySelector('.ratesaved').textContent")      # the earlier versions' fold too, closed
             check("P2 rates: the saved line and the earlier versions are in plain words (no tool name such as rate_versions)",
                   "rate_versions" not in plain and "Last saved" in plain, plain[:300])
-            page.locator(".chip[data-sheet='Class_Defaults']").click()
-            page.wait_for_selector(".pg .hints")
-            hints = page.inner_text(".pg .hints")
+            # IA v3: Class_Defaults is on the Rate card's Wastage, overhead and margin chip; its hints behind the ⓘ by its heading
+            page.locator(".pg .rs-chips .chip[data-sheets~='Class_Defaults']").click()
+            page.locator(".pg .rs-table[data-sheet='Class_Defaults'] .rs-info").click()
+            page.wait_for_selector(".pg .rs-table[data-sheet='Class_Defaults'] .hints")
+            hints = page.inner_text(".pg .rs-table[data-sheet='Class_Defaults'] .hints")
             check("P2 rates: \"Last saved <day> at <time> by <who>\" under the title, and under Crimp, wastage, overhead and margin what each "
                   "allowance is worked on",
                   said.startswith(f"Last saved {v0['in_use']['saved_words']} by {ADMIN}") and "On the base, process wastage and overhead" in hints
@@ -211,9 +210,10 @@ def run(data, check, cb):
             else:
                 check("P2 rates: going back (no earlier version that differs on this data)", True)
             page.goto(f"{app.base}/?at={time.time()}#settings")
-            page.wait_for_selector(".pg .hints")
-            check("P2 Calculation settings: under Settings what shrinkage does (the warp weight divided by 1 minus it) and the two method settings",
-                  (lambda t: "warp's weight is divided by (1 − shrinkage)" in t and "PPI is" in t and "Overhead on" in t)(page.inner_text(".pg .hints")) and not page.errors, page.errors[:3])
+            page.locator(".pg .rs-table[data-sheet='Settings'] .rs-info").click()
+            page.wait_for_selector(".pg .rs-table[data-sheet='Settings'] .hints")
+            check("P2 Calculation settings: by Settings (its ⓘ) what shrinkage does (the warp weight divided by 1 minus it) and the two method settings",
+                  (lambda t: "warp's weight is divided by (1 − shrinkage)" in t and "PPI is" in t and "Overhead on" in t)(page.inner_text(".pg .rs-table[data-sheet='Settings'] .hints")) and not page.errors, page.errors[:3])
             page.context.close()
 
             # ------------------------------------------------------------ an iPhone 13

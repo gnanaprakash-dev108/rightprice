@@ -5,12 +5,15 @@
 // a column is shown unless it was unticked, or it is hidden at first or empty for every row in view and was not ticked since.
 // A phone freezes only the fabric code and never shows the Image column.
 const headOf = c => c.head ? c.head() : c.header;
-const isPin = c => phone() ? c.id === "code" : !!c.pinned;
+const isPin = c => phone() ? c.id === "code" || c.id === "fabric" : !!c.pinned;          // a phone: the code alone frozen (the Costing view's Fabric holds it)
 const fixedCol = c => c.pinned || c.type === "status";
+// IA v3 part G: where the page has views (Right cost's Costing view and List view, web/pages/rightcost-list.js rcColKey),
+// each view keeps its own column choices in this browser; c.keep: a view's own column, shown even while its figures come
+const colKey = k => typeof rcColKey === "function" ? rcColKey(k) : k;
 function emptyCols(rows) {
   const out = new Set();
   for (const c of CONFIG.modules.costs.columns) {
-    if (fixedCol(c) || (c.type || "").startsWith("edit")) continue;
+    if (fixedCol(c) || c.keep || (c.type || "").startsWith("edit")) continue;
     const has = c.type === "fabgroup" ? r => r.fab_group || r.fab_group_name : c.type === "thumb" ? r => r.route : r => { const v = val(r, c.id); return v !== null && v !== undefined && String(c.fmt ? c.fmt(v) : v) !== ""; };
     if (!rows.some(has)) out.add(c.id);
   }
@@ -36,7 +39,7 @@ function columns(rows) {
 }
 function resetColumns() {
   state.colOrder = null; state.colHidden.clear(); state.colShown.clear(); state.colWidth = {};
-  store.set("colOrder", null); store.set("colHidden", []); store.set("colShown", []); store.set("colWidth", {});
+  store.set(colKey("colOrder"), null); store.set(colKey("colHidden"), []); store.set(colKey("colShown"), []); store.set(colKey("colWidth"), {});
 }
 // END COLUMNS
 const widthOf = c => state.colWidth[c.id] || (phone() && c.id === "code" ? 132 : c.width);          // a phone: the frozen code just wide enough to be read whole (package E follow-up)        // a phone: a narrow frozen code (the full code on its page)
@@ -47,17 +50,19 @@ function gridView(rows, skeleton) {
   const tail = !skeleton && rows.length > state.shown ? h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`) : null;
   return RP.table.grid({ cols: columns(rows), shown, skeleton, label: "Costings",
     picked: r => state.selection.has(keyOf(r)), pickAll: (list, on) => { list.forEach(r => on ? state.selection.add(keyOf(r)) : state.selection.delete(keyOf(r))); render(); },
-    head: headOf, canSort: c => !["image", "rowstatus"].includes(c.id), sortedBy: c => state.sort.field === c.id || (c.id === "epippi" && state.sort.field === "epi"), dir: state.sort.dir,
+    head: typeof rcHead === "function" ? rcHead : headOf, canSort: c => !["image", "rowstatus"].includes(c.id), sortedBy: c => state.sort.field === c.id || (c.id === "epippi" && state.sort.field === "epi"), dir: state.sort.dir,
     onSort: c => {
       const f = c.id === "epippi" ? "epi" : c.id;
       const big = c.type === "num";          // money and metres: largest first, then the other way
       state.sort = { field: f, dir: state.sort.field === f ? (state.sort.dir === "asc" ? "desc" : "asc") : big ? "desc" : "asc" }; rerunWithSkeleton();
     },
     isPin, width: widthOf, cell: (r, c, cls, pinStyle) => cellFor(r, c, cls, pinStyle, state.pending[keyOf(r)]), rowClass: r => state.selection.has(keyOf(r)) ? "picked" : null,
-    resize: startResize, tail, onScroll: sc => { if (sc.scrollTop + sc.clientHeight > sc.scrollHeight - 60) more(rows.length); }, chooser: () => columnChooser() });
+    resize: startResize, tail, onScroll: sc => { if (sc.scrollTop + sc.clientHeight > sc.scrollHeight - 60) more(rows.length); }, chooser: () => columnChooser(),
+    tableClass: typeof rcTableClass === "function" ? rcTableClass() : null });          // the view's own look (web/pages/rightcost-list.css)
 }
 function cellFor(r, c, cls, pinStyle, pend) {
   const k = keyOf(r), st = pinStyle(c);
+  if (c.cell) return c.cell(r, c, cls, st);          // a view's own cell (IA v3 part G: web/pages/rightcost-list.js)
   if (c.type === "select") { const b = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); b.checked = state.selection.has(k); b.addEventListener("change", () => { b.checked ? state.selection.add(k) : state.selection.delete(k); render(); }); return h("td", { class: cls(c), style: st }, b); }
   if (c.type === "itemsgroup") return h("td", { class: cls(c), style: st }, itemsGroupCell(r));          // part F2
   if (c.type === "fabgroup") return h("td", { class: cls(c), style: st }, typeof RP_PURCH !== "undefined" ? RP_PURCH.cell(r) : "");     // stage 2: web/purchases.js
@@ -93,27 +98,27 @@ function startResize(e, c) {
   e.preventDefault(); e.stopPropagation();
   const x0 = e.clientX, w0 = widthOf(c), cols = columns();
   const move = ev => { state.colWidth[c.id] = Math.max(40, w0 + ev.clientX - x0); const tbl = $("table.grid"); if (tbl) { const i = cols.indexOf(c); tbl.querySelectorAll("col")[i].style.width = state.colWidth[c.id] + "px"; tbl.style.width = cols.reduce((a, x) => a + widthOf(x), 0) + "px"; } };
-  const up = () => { removeEventListener("mousemove", move); removeEventListener("mouseup", up); store.set("colWidth", state.colWidth); render(); };
+  const up = () => { removeEventListener("mousemove", move); removeEventListener("mouseup", up); store.set(colKey("colWidth"), state.colWidth); render(); };
   addEventListener("mousemove", move); addEventListener("mouseup", up);
 }
 function columnChooser() {
   const empty = emptyCols(filtered());
   // part F3-C: the one table's Columns panel (RP.table.columnsPanel, below)
   RP.table.columnsPanel({ host: $(".gridwrap"),
-    note: "Tick to show. Drag to reorder. " + (phone() ? "Fabric code stays put." : "Fabric code and Supplier stay put.") + " A column empty for every row in view is hidden until ticked.",
+    note: "Tick to show. Drag to reorder. " + (phone() ? "Fabric code stays put." : colOrder().filter(c => c.pinned && c.type !== "select").map(headOf).join(" and ") + (colOrder().filter(c => c.pinned && c.type !== "select").length > 1 ? " stay put." : " stays put.")) + " A column empty for every row in view is hidden until ticked.",
     items: colOrder().filter(c => !fixedCol(c) && !(c.id === "image" && phone())).map(c => ({ id: c.id, label: headOf(c), on: colShown(c, empty), empty: empty.has(c.id) })),
     toggle: (id, on, p) => {
       if (on) { state.colHidden.delete(id); state.colShown.add(id); } else { state.colHidden.add(id); state.colShown.delete(id); }
-      store.set("colHidden", [...state.colHidden]); store.set("colShown", [...state.colShown]); render(); const w = $(".gridwrap"); if (w) w.append(p);
+      store.set(colKey("colHidden"), [...state.colHidden]); store.set(colKey("colShown"), [...state.colShown]); render(); const w = $(".gridwrap"); if (w) w.append(p);
     },
-    drop: (dragId, onId) => { const o = colOrder().map(x => x.id); o.splice(o.indexOf(dragId), 1); o.splice(o.indexOf(onId), 0, dragId); state.colOrder = o; store.set("colOrder", o); render(); columnChooser(); },
+    drop: (dragId, onId) => { const o = colOrder().map(x => x.id); o.splice(o.indexOf(dragId), 1); o.splice(o.indexOf(onId), 0, dragId); state.colOrder = o; store.set(colKey("colOrder"), o); render(); columnChooser(); },
     reset: () => {
       // Undo puts back the order, the ticks and the widths as they were (package E)
       const was = { colOrder: state.colOrder, colHidden: [...state.colHidden], colShown: [...state.colShown], colWidth: Object.assign({}, state.colWidth) };
       resetColumns(); render(); columnChooser();
       toast("Columns set back to the default", true, { undo: () => {
         state.colOrder = was.colOrder; state.colHidden = new Set(was.colHidden); state.colShown = new Set(was.colShown); state.colWidth = was.colWidth;
-        store.set("colOrder", was.colOrder); store.set("colHidden", was.colHidden); store.set("colShown", was.colShown); store.set("colWidth", was.colWidth);
+        store.set(colKey("colOrder"), was.colOrder); store.set(colKey("colHidden"), was.colHidden); store.set(colKey("colShown"), was.colShown); store.set(colKey("colWidth"), was.colWidth);
         const open = !!$(".colpanel"); render(); if (open) columnChooser(); toast("Columns as they were");
       } });
     } });
@@ -761,7 +766,8 @@ function itemsGroupCell(r) {
       } catch (e) { toast(e.message || String(e), false); }
     }
     L.exportShown = exportShown; L.exportPicked = exportPicked;
-    const canExport = !local || !!cfg.exportShown;          // a list in the browser exports through its page's own address
+    // a list in the browser exports through its page's own address; a list on the server through its download (none: no Export)
+    const canExport = (!local && !!cfg.download) || !!cfg.exportShown;
     const moreMenu = e => menu(e.currentTarget, [...(cfg.more ? cfg.more(L) : []).filter(Boolean),
       view() === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
       L.rows.length && canExport ? "-" : null,

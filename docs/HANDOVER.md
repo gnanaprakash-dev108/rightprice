@@ -73,7 +73,7 @@ standing instructions), then this file, then
 The ranked to-do list is in PROGRESS.md ("To-do, ranked"). Take the top item, one at a time; GP sets the order.
 
 Notes the to-do items need:
-- **Market file.** Live reads `inputs/Yarn_Inteliigence_Master.xlsx` only when an admin asks (Prices > Yarn prices "See
+- **Market file.** Live reads `inputs/Yarn_Inteliigence_Master.xlsx` only when an admin asks (Market prices > Yarn prices "See
   what it holds" / Load, the yarn data source "market_file", or their assistant tools), never at startup or for a forecast
   or yarn-data page; those read the database. The code's copy is made up and refused as data (409), so a new load needs
   GP's real file in `/home/rightprice-data/inputs/` (found at each load: no restart). The spinner the dated rates surely

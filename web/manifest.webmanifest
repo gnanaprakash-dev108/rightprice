@@ -2,12 +2,12 @@
  "name": "RightPrice - fabric should-cost",
  "short_name": "RightPrice",
  "description": "What a woven fabric should cost ex-mill, in rupees per metre and per kg.",
- "start_url": "./#dashboard?new=cost",
+ "start_url": "./#dashboard",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#F6F4EE",
- "theme_color": "#1B4D3E",
+ "background_color": "#f2f0eb",
+ "theme_color": "#0f172a",
  "icons": [
   {
    "src": "icons/icon-192.png",
@@ -42,11 +42,11 @@
  ],
  "shortcuts": [
   {
-   "name": "Cost a fabric",
-   "url": "./#dashboard?new=cost"
+   "name": "New cost",
+   "url": "./#rightcost?new=cost"
   },
   {
-   "name": "Dashboard",
+   "name": "Home",
    "url": "./#dashboard"
   },
   {

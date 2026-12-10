@@ -14,23 +14,29 @@ window.RP_BLOCKS = (() => {
   const PAGES = {
     dashboard: "FE-Home",
     rightcost: "FE-RightCost-List", item: "FE-Fabric-Page", uploads: "FE-RightCost-Uploads", meeting: "FE-Meeting", club: "FE-Club",
-    yarn: "FE-Prices-Yarn", cotton: "FE-Prices-Cotton", fx: "FE-Prices-FX", freight: "FE-Prices-Freight", blendyarns: "FE-Prices-BlendYarns",
-    intake: "FE-Prices-Intake", rates: "FE-Prices-RateTables", ratecard: "FE-Prices-RateCard", costsheets: "FE-Prices-CostSheets",
-    settings: "FE-Prices-Settings", "cost-checks": "FE-Prices-CostChecks", forecast: "FE-Forecast", budget: "FE-Budget",
+    yarn: "FE-Market-Yarn", cotton: "FE-Market-Cotton", fx: "FE-Market-FX", freight: "FE-Rates-Freight",
+    intake: "FE-Market-BringIn", "cotton-in": "FE-Market-CottonIn", "fx-in": "FE-Market-FXIn", ratecard: "FE-Rates-RateCard", costsheets: "FE-Rates-CostSheets",
+    settings: "FE-Rates-Settings", "cost-checks": "FE-Rates-CostChecks", forecast: "FE-Market-YarnForecast", budget: "FE-Market-CostAhead",
     "purchase-files": "FE-Purchases-Files", "purchase-lines": "FE-Purchases-Lines", groups: "FE-Purchases-FabGroups", group: "FE-Purchases-FabGroup",
     samples: "FE-Purchases-SamplesBulk", "fab-library": "FE-Purchases-FabLibrary", plan: "FE-Purchases-Plan",
     suppliers: "FE-Suppliers", supplier: "FE-Supplier-Page", users: "FE-Users",
     audit: "FE-Admin-ChangeRecord", errors: "FE-Admin-ErrorLog", switches: "FE-Admin-Switches", health: "FE-Admin-Health",
-    connections: "FE-Connections",
+    connections: "FE-Connections", "all-uploads": "FE-Uploads",
   };
+  // a page drawn under another page's address (IA v3 part D3: Fabric cost ahead under Yarn forecast's chips, #forecast/ahead)
+  const SUB_PAGES = { "forecast/ahead": "FE-Market-CostAhead" };
   // Right cost's Suppliers tab is drawn by FE-Suppliers, on the list's own address
   const SUPPLIERS_TAB = "FE-Suppliers";
-  // Right cost's tabs on the list's own address (part F2): the Negotiation desk, Mills and What-if, each its own block
-  const CALC_TABS = { desk: "FE-NegoDesk", mills: "FE-RightCost-Mills", whatif: "FE-RightCost-WhatIf" };
-  // the tabs of the New cost popup
-  const POPUP = { cost: "FE-CreateCost", compare: "FE-Compare", pack: "FE-Pack" };
+  // Right cost's tabs on the list's own address (IA v3): Compare, the Negotiation desk and What-if, each its own block
+  // (Items is the list's own; Group items is not built)
+  const CALC_TABS = { compare: "FE-Compare", desk: "FE-NegoDesk", whatif: "FE-RightCost-WhatIf" };
+  // Calculation settings' chips drawn by another block (IA v3 part E5): Create cost checks
+  const SETTINGS_CHIPS = { checks: "FE-Rates-CostChecks" };
+  // the New cost popup's tabs (New cost, Bulk upload), and the Negotiation pack's popup
+  const POPUP = { cost: "FE-CreateCost", bulk: "FE-BulkUpload", pack: "FE-Pack" };
   // the big panels drawn over a page, and the block that draws each
-  const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases-PricePopup"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"]];
+  const PANELS = [[".scrim.pdlg .pdialog", "FE-Purchases-PricePopup"], ["aside.side", "FE-Fabric-Page"], ["#drawer:not([hidden])", "FE-RightCost-List"],
+    [".nt-sheet", "FE-Notifications"]];          // the bell's sheet (IA v3 part I)
 
   const on = () => { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
   // an admin: this person may manage users (with permissions off everyone may, as everywhere in the app)
@@ -41,7 +47,15 @@ window.RP_BLOCKS = (() => {
     const id = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[0] || "dashboard";
     if (id === "rightcost" && typeof state !== "undefined" && state && state.tab === "suppliers") return SUPPLIERS_TAB;
     if (id === "rightcost" && typeof state !== "undefined" && state && CALC_TABS[state.tab]) return CALC_TABS[state.tab];
-    return PAGES[id] || "FE-Home";          // an address the shell does not know opens Home (the Dashboard)
+    const chip = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/")[1];
+    if (id === "settings" && SETTINGS_CHIPS[chip]) return SETTINGS_CHIPS[chip];
+    const sub = decodeURIComponent(location.hash.slice(1)).split("?")[0].split("/").slice(0, 2).join("/");
+    if (SUB_PAGES[sub]) return SUB_PAGES[sub];
+    if (PAGES[id]) return PAGES[id];
+    // an old address that now opens in a new place (IA v3: #blendyarns, #rates) is that place's block
+    const mv = typeof CONFIG !== "undefined" && CONFIG.moved ? CONFIG.moved.find(m => m[0] === id) : null, to = mv && mv[1]("");
+    if (to && PAGES[to.split("/")[0]]) return PAGES[to.split("/")[0]];
+    return "FE-Home";          // an address the shell does not know opens Home (the Dashboard)
   }
   const tag = (name, cls) => { const s = document.createElement("span"); s.className = "rp-block " + cls; s.dataset.block = name; s.textContent = name;
     s.title = "Block " + name + ": ask for a change as “" + name + ": …”"; return s; };

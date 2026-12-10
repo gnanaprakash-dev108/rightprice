@@ -9,7 +9,7 @@ KIND = "desk"               # store.KINDS: the Negotiation desk and Plan purchas
 LIST = "list"               # an upload's rows are the fabric list's: its version moves with them
 GROUPS = "calc_groups"      # a new Items group: under the purchase history's lock, its version left as it is (store.LOCKS_WITH)
 UPLOAD = ("id, label, filename, kind, mill, plant, freight_included, gst_included, gst_pct, per_kg, sha256, rows_total, rows_kept, "
-          "uploaded_by, uploaded_at")
+          "uploaded_by, uploaded_at, lane_from_upload")
 DESK = ("id, items_group, mill_key, mill, step, status, remarks, facts, agreed_price, created_at, created_by, updated_at, updated_by")
 PLAN = "id, fabric_code, mill_key, mill, items_group, price, metres, desk_id, added_at, added_by, updated_at, updated_by"
 
@@ -32,6 +32,7 @@ def uploads(c):
     out = _dicts(c, f"SELECT {UPLOAD} FROM calc_upload ORDER BY id")
     for u in out:
         u["freight_included"], u["gst_included"], u["per_kg"] = bool(u["freight_included"]), bool(u["gst_included"]), bool(u.get("per_kg"))
+        u["lane_from_upload"] = bool(u.get("lane_from_upload"))
     return out
 
 
@@ -59,6 +60,11 @@ def add_upload(c, u, at):
            int(bool(u.get("gst_included", False))), float(u.get("gst_pct") or 5), int(bool(u.get("per_kg", False))), u.get("file"), u.get("sha256"), int(u.get("rows_total") or 0),
            int(u.get("rows_kept") or 0), u.get("uploaded_by") or "", at))
     return upload_by_label(c, u["label"])
+
+
+def set_lane_from_upload(c, upload_id):
+    """Bulk upload with Freight included ticked (GP's answer 49, db/101): the upload's Mill and Plant give each row's lane."""
+    c.run("UPDATE calc_upload SET lane_from_upload = 1 WHERE id = %s", (upload_id,))
 
 
 def add_rows(c, rows):

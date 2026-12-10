@@ -35,6 +35,7 @@ import zipfile
 import warnings
 
 from rules import common, fab_groups
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import data_fab_library as dl
 import store
 
@@ -270,6 +271,7 @@ def _cols(name, first_line):
         _refuse_columns(name, missing)
 
 
+@upload_log.logs("Fab library", linked=lambda out: ("library", out["id"]))      # read by its own job: the row follows it
 def upload(filename, data, who=""):
     """The PLM fabric code list uploaded: kept as it came (a .csv kept compressed), checked at once (its columns; its size,
     a .zip's list unzipped included) and read in the background. Answers at once with its number. `data`: the bytes, or a

@@ -65,7 +65,9 @@ function sortSheet() {
   const mod = CONFIG.modules.costs, items = state.tab === "items", all = () => [...mod.savedSearches, ...state.userSearches];
   RP.table.sortSheet({ views: () => items ? { view: state.view, set: setView } : null, mode: () => state.search.mode,
     setMode: v => { state.search.mode = v; store.set("searchMode", v); if (state.search.active) runSearch(v); }, exactWord: "Exact code",
-    saved: () => items ? { names: all().map(x => x.name), current: state.saved, apply: v => applySaved(all().find(x => x.name === v)) } : null,
+    // IA v3 part G5: Costing view and List view first (the built-in Default under its two names), then the saved views
+    saved: () => items ? { names: [RC_VIEWS.costing, RC_VIEWS.list, ...all().slice(1).map(x => x.name)], current: rcViewName(),
+      apply: v => v === RC_VIEWS.costing ? rcPickView("costing") : v === RC_VIEWS.list ? rcPickView("list") : applySaved(all().find(x => x.name === v)) } : null,
     sortFields, sortField: () => sortState().field, sortName, dir: () => sortState().dir, setSort, flip: flipSort,
     filtersOn, unapplied: unappliedWords, openFilters: openDrawer, canSave: () => canSave(filtered().length), save: saveSearchPrompt });
 }

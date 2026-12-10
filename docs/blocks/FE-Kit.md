@@ -4,6 +4,35 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+Hooks for Right cost's two views (part G): each view's own column choices (`rcColKey`), a view's own cells (`c.cell`) and headers (`rcHead`), a column kept while its figures come (`c.keep`), the table's class per view (`rcTableClass`); a phone freezes the Costing view's Fabric column as it freezes the code. `common.css`: the 8 cost groups' colours `--rp-cg0` … `--rp-cg7`, light and dark. Checked: check_browser 1b, g-rc.
+
+## IA v3 part F's screens: figure helpers for a mill's card (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-screens; CLAUDE.md rule 5, number helpers live once; not merged)
+
+`RP.kit.sameFigure(a, b)` (a figure as typed, thousands commas dropped as the server drops them, the same as another) and
+`RP.kit.signedFigure(col, v)` (a difference with its sign, in the column's own way), used by the Rate card's mill view
+(FE-Rates-RateCard). `api()`'s error now carries the answer's `status`, so a page can tell a stale save (409) from a failure;
+the message is as before. Checked: check_browser millcards, rates.
+
+## IA v3 part H: no Export without a download (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
+
+RP.table on the server's rows offered Export even when the page gave no download address (`cfg.download`), and the click
+failed. Now Export shows only with a download (or `cfg.exportShown`); the Uploads page (FE-Uploads) has none. No other page
+changes: every other server list has its download. Checked: check_browser uploads.
+
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+Rates and settings (IA v3 part E, track 3): `RP.kit.tabbed` is gone (its pages draw their chips through FE-Rates-Shared); `savedLine` and `allowanceHints` are given out; `editTable(t, sheet, done, { parts: true })` gives a table's inputs without a Save of its own, for a chip's one Save. Nothing else changed.
+
+## IA v3, track 1: the new look's colours and Poppins (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md part C; not merged)
+
+Every colour is a variable here (`--rp-*` in web/pages/common.css), light and dark: page Cloud Dancer #f2f0eb, accent Aqua
+Splash #2bb9bd, ink navy #0f172a; a link is #0a777b on the light page and aqua in dark (Q9). The shell's and the pages'
+roles (`--bg`, `--panel`, `--link`, ...) are set from them. Words on the page, on the navy panel and on aqua are 4.5:1 or
+more. Poppins 400, 500, 600 and 700 (Latin and Latin Extended) is served by the app (web/fonts/, with its OFL licence);
+Manrope is gone. No request goes to Google's fonts.
+
 ## Number helpers in one place (7 Dec 2026, branch claude/page-styles-179666801320071; GP's rule "number helpers live once"; not merged)
 
 `paisa`, `isFirm`, `rsShort` and `lakh` moved as they were from `web/pages/purchases-shared.js` (FE-Purchases-Shared) to

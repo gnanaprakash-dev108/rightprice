@@ -1,0 +1,7 @@
+/* Rates and settings > Calculation settings (FE-Rates-Settings, web/pages/settings.js): its own look. The Tool unsure chip's
+   thresholds: each box a fixed width with its unit beside it (never over the next column), inside the chip's card. */
+.pg #trust-settings { padding: 0; }
+.pg #trust-settings .card-head { margin: 0 0 10px; }
+.pg #trust-settings td:nth-child(2) { white-space: nowrap; }
+.pg #trust-settings td:nth-child(2) .cell { width: 96px; min-width: 96px; }
+.pg #trust-settings td:first-child .sub { white-space: normal; margin: 2px 0 0; }

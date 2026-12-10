@@ -4,7 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
-## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
+## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
+
+check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk
+upload's ticks, Mill and Plant, a made-up file to Ready and Import, the Uploads page with a page of 5, a batch's side panel
+and Discard, a Buyer's own rows, an iPhone 13. Section 2-calc's Upload quotes now goes through Bulk upload
+(`checks/calculator_browser.py`). check_server's reading of the pages' calls (`front_end_calls`) now picks the address by the
+path after `${...}`: `/api/uploads/${b}` was read as `/api/uploads/{batch}/discard`, the longest address with that start.
+ (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
 
 The three table sections (fablib, suppliers, plines) are tagged with FE-RightCost-List (RP.table), FE-Kit (RP.grid.server and save, web/pages/grid.js) and BE-Server (rules/table_tool.py), and each with its page's FE and BE blocks: a change to the shared table, grid.js, rules/table_tool.py or rules/supplier.py runs every section it affects. checks/f3_browser.py: the dead Purchase lines code (next_page, the .plfilters branch) removed; check_browser.py's SECTIONS comment put right.
 
@@ -219,7 +226,7 @@ checks, the workflow and the docs.
   checks.yml once it has been the same run after run.
 - **Proof (local, on a machine shared with other sessions' checks):** every tagged part ran on its own or with few
   others and passed (server: FE-Fabric-Page; BE-RightCost; BE-Rates,BE-Settings; FE-FabLibrary,BE-Forecast. Browser:
-  FE-Fabric-Page; BE-RightCost; FE-Dashboard,BE-Server,FE-Bulk; BE-Forecast,FE-FabLibrary,BE-Purchases; FE-Forecast). One
+  FE-Fabric-Page; BE-RightCost; FE-Dashboard,BE-Server,FE-Bulk; BE-Forecast,FE-FabLibrary,BE-Purchases; FE-Market-YarnForecast). One
   hidden dependency found and declared: dated_checks reads the fabric-list row the list's checks leave. Full run: ALL OK
   everywhere; check_server 614 check lines as before (the same names; plus 1 smoke and 4 "tagged" checks), check_browser
   299 as before in three shards (the same names; plus 64 smoke and 3 "tagged"); check_engine, blocks_check ALL OK.

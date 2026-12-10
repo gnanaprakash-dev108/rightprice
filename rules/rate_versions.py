@@ -181,7 +181,7 @@ def _who(request):
     return access.identity(request.headers)["email"][:120] if request is not None else ""
 
 
-@router.get("/api/rates/versions", "page:prices")
+@router.get("/api/rates/versions", "page:rates")          # Rates and settings (IA v3 part E7)
 def versions_route(limit: int = SHOWN, request: Request = None):
     return versions(limit, headers=request.headers if request is not None else None)
 

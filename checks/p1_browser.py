@@ -102,17 +102,16 @@ def run(data, check, cb):
                       "sure of, and how many unsure quotes from how many mills are set aside below",
                       qx["lowest"] is None and page.locator(".p2tag.ok", has_text="Lowest").count() == 0 and qx["summary"] in qtxt
                       and page.locator(".qgrid-apart").count() == 1 and not page.errors, f"{qtxt[:300]!r} {page.errors[:3]}")
-                # ------------------------------------------------------------ a tile opens the rows behind it
+                # ------------------------------------------------------------ the list's "In the totals" filter: the rows behind a figure
+                # (IA v3 part G3: the tiles over the list are gone; the filter that each tile opened stays in the Filters drawer)
                 go(page, "rightcost", ".main .tabs .tab")
-                if dev != "desktop":            # a phone's Items tab is the list alone: the tiles are over the other tabs
-                    page.locator(".main .tabs .tab").nth(1).click()
-                page.wait_for_selector(".calc-tiles .stile.open")
-                page.locator(".calc-tiles .stile.open", has_text="Current quotes").first.click()
+                page.wait_for_function("() => CALC.data && CALC.data.kpis && CALC.data.kpis.tile && CALC.data.kpis.tile.quoted && state.rows.length")
+                page.evaluate("() => { state.filters = { tally: CALC.data.kpis.tile.quoted.slice() }; state.saved = 'Default'; render(); }")
                 page.wait_for_function("() => state.filters && state.filters.tally && document.querySelector('.count')")
                 page.wait_for_timeout(400)
                 cnt = page.locator(".count").first.inner_text()
                 n = int(re.sub(r"[^0-9]", "", cnt.split("of")[-1]) or 0) if "of" in cnt else (1 if cnt.startswith("1 record") else -1)
-                check(f"P1 on {dev}: the Current quotes tile opens the list on exactly the rows behind it ({kpis['quoted']}: \"In the totals\")",
+                check(f"P1 on {dev}: the list's \"In the totals\" filter on the current quotes' words gives exactly the rows behind that figure ({kpis['quoted']})",
                       n == kpis["quoted"] and page.evaluate(wide) <= 1 and not page.errors, f"{cnt!r} vs {kpis['quoted']} {page.errors[:3]}")
                 # ------------------------------------------------------------ the side panel lights Right cost
                 go(page, "meeting/" + q(rs["mill"]), ".ng-fab")

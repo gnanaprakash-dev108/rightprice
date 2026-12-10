@@ -92,7 +92,9 @@ def _pre(mill):
     if not mine:
         raise common.Refused(404, "No quote of that mill in Right cost")
     bo, idx = walkaway.briefs(), walkaway.RivalIndex(lt)
-    return {"mk": mk, "rows": rows_, "mine": mine, "ladders": [walkaway.ladder(r, idx, bo) for r in mine], "m": common.get_masters(),
+    from rules import mill_cards
+    # the mill's own card when it has one (IA v3 F5): the break-up's lines are on the rates its should-cost is on
+    return {"mk": mk, "rows": rows_, "mine": mine, "ladders": [walkaway.ladder(r, idx, bo) for r in mine], "m": mill_cards.masters_for(mill),
             "basis": calculator.basis()}
 
 
@@ -138,7 +140,8 @@ def _sheet(mill, c=None, pre=None):
             "sure_no_metres": len(above[quote_totals.ABOVE_SURE]) - len(sure), "unsure_no_metres": len(above[quote_totals.ABOVE_UNSURE]) - len(unsure),
             "no_figures": [{"code": x["code"], "why": x["none"]} for x in out if x.get("none") is not None],
             "desk_ids": sorted({x["desk_id"] for x in out if x["desk_id"]}), "tracker_keys": sorted({x["tracker_key"] for x in out if x["tracker_key"]}),
-            "basis": pre["basis"], "how": walkaway.HOW, "today": dt.date.today().isoformat()}
+            "basis": pre["basis"], "how": walkaway.HOW, "today": dt.date.today().isoformat(),
+            "rates_card": getattr(m, "card_label", masters.STANDARD_RATES)}         # IA v3 F5: the rates its break-up lines are on
 
 
 def sheet(mill):

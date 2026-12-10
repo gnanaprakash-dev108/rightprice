@@ -1,0 +1,193 @@
+"""IA v3 part G's browser checks (GP, 9 Dec 2026: Right cost, pictures 04, 05 and 08), called from check_browser.py's section
+"g-rc" with one line. An app of its own, on the run's setup data, with Qlty-1 added as Create cost's Add to list adds it
+(the made-up rate master: should-cost Rs 177.16 a metre).
+
+What GP asked to be checked (part G14): Qlty-1's row in the Costing view reads 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59,
+0.00 and should-cost 177.16; every row's 8 cost groups add up to its should-cost (± 0.05, GP's answer 14); the Excel download
+holds the same figures; Group items says "Coming soon" on hover and on click and opens nothing; ?new=compare and ?new=pack
+open their new places; the ⋮ menus (Items: Quote uploads and Download Excel; the Negotiation desk: the Negotiation pack and
+Download Excel; What-if: Download Excel); the ticked rows' bar; no tiles over the list; at 390 x 844 one card per fabric
+with no sideways scroll, the colour key of the 8 groups once above the cards, "Tool unsure: why" on an unsure card, a tap
+opening the fabric. The 1366 x 900 fit and the List view are section 1b's (check_browser.py). `cb` is check_browser itself."""
+import io
+import time
+
+QLTY1 = [74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00]
+SHOULD = 177.16
+
+
+def setup(app):
+    """Qlty-1 added to the list as Create cost's Add to list adds it (POST /api/list/add, the example's choices), with a made-up
+    mill and price; its row once costed."""
+    import masters
+    import made_up
+    row = dict(masters.EXAMPLE_ROW, Supplier=made_up.MILLS[0], **{"Quoted price (Rs/m)": 191.23, "Order quantity (m)": 4500})
+    app.api("/api/list/add", row)
+    for _ in range(300):
+        rows = [r for r in app.costs() if r["source"] == "Fabric list" and r["code"] == "Qlty-1"]
+        if rows and rows[0].get("band") != "Working it out" and rows[0].get("should") is not None:
+            return rows[0]
+        time.sleep(1)
+    raise RuntimeError("Qlty-1 was not costed")
+
+
+def server_side(app, q1, check):
+    rows = [r for r in app.costs() if r.get("should") is not None]
+    g = app.api("/api/costs/groups")
+    key = f"Fabric list|{q1['id']}"
+    mine = g["rows"].get(key)
+    off = [(r["code"], round(sum(g["rows"][k]), 2), r["should"]) for r in rows for k in [f"{r['source']}|{r.get('id') or r['code']}"] if k in g["rows"] and abs(sum(g["rows"][k]) - r["should"]) > 0.05]
+    check("Right cost (IA v3 part G14): Qlty-1's 8 cost groups are 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59 and 0.00, its should-cost 177.16; "
+          "every row's 8 groups add up to its should-cost (± 0.05)",
+          mine is not None and all(abs(a - b) <= 0.005 for a, b in zip(mine, QLTY1)) and abs(q1["should"] - SHOULD) <= 0.01 and not off,
+          f"{mine} {q1['should']} off {off[:5]}")
+    t = app.api("/api/costs/template")
+    import masters
+    want = {c: masters.EXAMPLE_ROW[c] for c in t["columns"] if c in masters.EXAMPLE_ROW and masters.EXAMPLE_ROW[c] not in (None, "")}
+    got = t["rows"].get(key) or {}
+    diff = {c: (v, got.get(c)) for c, v in want.items() if str(got.get(c)) != str(v)}
+    check("GET /api/costs/template (List view, part G9): Qlty-1's quote template values as kept with it; the price column left out (shown once, as Quoted)",
+          bool(want) and not diff and "Quoted price (Rs/m)" not in t["columns"] and t["columns"][:2] == ["Description", "Supplier"], f"{diff} {t['columns'][:4]}")
+    import openpyxl
+    raw = app.api("/api/calculator/download", {"kind": "range", "keys": [key]})
+    wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    found = []
+    for ws in wb.worksheets:
+        for r in ws.iter_rows(values_only=True):
+            if r and any(str(v).strip() == "Qlty-1" for v in r if v is not None):
+                found.append([v for v in r if isinstance(v, (int, float))])
+    hit = any(all(any(abs(v - x) <= 0.005 for v in nums) for x in QLTY1 + [SHOULD]) for nums in found)
+    check("Download Excel, the range table: Qlty-1's row holds the same figures (its 8 cost groups and should-cost 177.16)", hit, str(found[:2])[:300])
+
+
+def desktop(page, app, theme, check, cb):
+    page.goto(f"{app.base}/?at={time.time()}#rightcost")
+    page.wait_for_selector(".grid tbody tr td .code", timeout=60000)
+    page.wait_for_function("() => !!document.querySelector('.grid tbody tr td.rc-should b') && !!cgMemo")
+    page.wait_for_timeout(500)
+    page.evaluate("() => { state.shown = 100000; render(); }")
+    row = page.evaluate("""() => { const tr = [...document.querySelectorAll('.grid tbody tr')].find(t => (t.querySelector('td .code') || {}).textContent === 'Qlty-1');
+        const at = id => [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === id);          // a cell has no data-col: its header's place
+        if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => (tr.children[at('cg' + i)] || {}).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
+    head = page.evaluate("() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head, .main .crumb').length]")
+    check(f"Right cost's Costing view ({theme}): Qlty-1's row reads 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00 and should-cost 177.16; "
+          "the plain heading \"Right cost\", no tiles, path or buttons over the list (part G3)",
+          row == ["74.10", "30.95", "33.84", "8.28", "9.57", "8.83", "11.59", "0.00", "177.16"] and head == ["Right cost", 0] and not page.errors,
+          f"{row} {head} {page.errors[:3]}")
+    if theme != "light":
+        return
+    # Group items: Coming soon on hover and on click, nothing opened
+    grp = page.locator(".main .tabs .tab", has_text="Group items")
+    grp.hover()
+    page.wait_for_timeout(200)
+    hover = page.evaluate("() => !document.getElementById('tip').hidden && document.getElementById('tip').textContent")
+    page.mouse.move(5, 450)
+    grp.click(force=True)          # aria-disabled: a real click all the same
+    page.wait_for_timeout(200)
+    click = page.evaluate("() => [!document.getElementById('tip').hidden && document.getElementById('tip').textContent, state.tab, location.hash]")
+    check("Right cost's Group items tab says \"Coming soon\" on hover and on click, and opens nothing (part G1)",
+          hover == "Coming soon" and click == ["Coming soon", "items", "#rightcost"], f"{hover!r} {click}")
+    # the ⋮ of Items: Quote uploads (n) and Download Excel (today's menu); nothing else moved into it
+    page.click(".rctool button[aria-label='More']")
+    items_more = page.locator(".menu button").all_inner_texts()
+    page.click(".menu button:has-text('Download Excel')")
+    page.wait_for_selector(".menu button:has-text('The range table')")
+    dl = page.locator(".menu button").all_inner_texts()
+    page.keyboard.press("Escape")
+    gone = [w for w in ("Upload quotes", "Create cost", "Compare", "Negotiation pack") if any(t.startswith(w) for t in items_more)]
+    check("Right cost's ⋮ (part G3, GP's answer 2): Quote uploads (n) and Download Excel, which opens today's menu of files; Upload quotes, Create cost, "
+          "Compare and Negotiation pack not in it", any(t.startswith("Quote uploads (") for t in items_more) and "Download Excel" in items_more and not gone
+          and any(t.startswith("The range table") for t in dl), f"{items_more} {dl[:3]}")
+    # the ticked rows' bar: two ticked, Compare the two ticked (GP's answer 6)
+    boxes = page.locator(".grid tbody tr td input.cb")
+    boxes.nth(0).check()
+    boxes.nth(1).check()
+    page.wait_for_timeout(300)
+    page.click("#selbar button[aria-label^='Actions']")          # the bar's ⋮ holds its actions
+    page.wait_for_selector(".menu button")
+    bar = page.locator(".menu button").all_inner_texts()
+    page.keyboard.press("Escape")
+    check("Right cost's ticked rows' bar (GP's answer 6): with two rows ticked, Compare the two ticked and the Negotiation pack for the ticked rows",
+          any("Compare the two ticked" in t for t in bar) and any("Negotiation pack" in t for t in bar), str(bar))
+    page.evaluate("() => { state.selection.clear(); render(); }")
+    # the Negotiation desk's ⋮: the Negotiation pack and Download Excel; What-if's ⋮: Download Excel (GP's answers 2 and 3)
+    page.click(".main .tabs .tab:has-text('Negotiation desk')")
+    page.wait_for_selector(".rpt[data-table=desk] .rctool button[aria-label='More'], .rpt .rctool button[aria-label='More']", timeout=60000)
+    page.click(".main .rctool button[aria-label='More']")
+    desk_more = page.locator(".menu button").all_inner_texts()
+    page.keyboard.press("Escape")
+    page.click(".main .tabs .tab:has-text('What-if')")
+    page.wait_for_selector(".calc-more button[aria-label='More']", timeout=60000)
+    page.click(".calc-more button[aria-label='More']")
+    whatif_more = page.locator(".menu button").all_inner_texts()
+    page.click(".menu button:has-text('Download Excel')")
+    page.wait_for_selector(".menu button:has-text('The range table')")
+    page.keyboard.press("Escape")
+    check("The Negotiation desk's ⋮ holds the Negotiation pack and Download Excel; What-if's own ⋮ Download Excel (today's menu)",
+          "Negotiation pack" in desk_more and "Download Excel" in desk_more and whatif_more == ["Download Excel"] and not page.errors,
+          f"{desk_more} {whatif_more} {page.errors[:3]}")
+    # ?new=compare and ?new=pack open their new places (part G1-G2)
+    page.goto(f"{app.base}/?at={time.time()}#rightcost?new=compare")
+    page.wait_for_selector(".main .rc-compare > .pg", timeout=60000)
+    on = page.inner_text(".main .tabs .tab.on")
+    page.goto(f"{app.base}/?at={time.time()}#rightcost?new=pack")
+    page.wait_for_selector(".popup .pgbox > .pg", timeout=60000)
+    try:
+        page.wait_for_function("() => state.tab === 'desk'", timeout=30000)          # the tab asked for is taken once the switch is known
+    except Exception:
+        pass
+    pack = page.evaluate("() => [(document.querySelector('.popup') || {}).textContent || '', state.tab]")
+    check("?new=compare opens Right cost's Compare tab; ?new=pack the Negotiation pack in its own pop-up over the Negotiation desk",
+          on.strip() == "Compare" and "Negotiation pack" in pack[0] and pack[1] == "desk" and not page.errors, f"{on!r} {pack[1]} {page.errors[:3]}")
+
+
+def phone(page, app, check):
+    page.goto(f"{app.base}/?at={time.time()}#rightcost")
+    page.wait_for_selector(".rc-card", timeout=60000)
+    page.wait_for_timeout(500)
+    got = page.evaluate("""() => { const cards = [...document.querySelectorAll('.rc-card')];
+        const q = cards.find(c => /^Qlty-1/.test(c.querySelector('.rc-c1').textContent));
+        return { n: cards.length, side: document.documentElement.scrollWidth - innerWidth, out: cards.filter(c => c.getBoundingClientRect().right > innerWidth + 0.5).length,
+          key: document.querySelectorAll('.rc-key .rc-keyi').length, keys: document.querySelectorAll('.rc-key').length,
+          q: q ? [q.querySelector('.rc-sh').textContent, q.querySelectorAll('.rc-bar i').length, !!q.querySelector('.pill')] : null,
+          unsure: cards.filter(c => /Ask break-up/.test(c.textContent)).every(c => /Tool unsure: /.test(c.textContent)) }; }""")
+    n = sum(1 for r in app.costs() if r["source"] == "Fabric list")
+    check("Right cost at 390 x 844 (part G12, GP's answer 11): one card per fabric with no sideways scroll; the colour key of the 8 groups once above "
+          "the cards; Qlty-1's card with should-cost 177.16, its verdict and the bar of its cost groups; \"Tool unsure: why\" on every unsure card",
+          got["n"] == n and got["side"] <= 0 and not got["out"] and got["key"] == 8 and got["keys"] == 1 and got["q"] and got["q"][0] == "177.16"
+          and got["q"][1] >= 5 and got["q"][2] and got["unsure"] and not page.errors, f"{got} of {n} {page.errors[:3]}")
+    page.locator(".rc-card").first.tap()
+    page.wait_for_function("() => !/^#rightcost$/.test(location.hash)", timeout=30000)
+    check("Right cost at 390 x 844: a tap on a card opens the fabric", page.evaluate("location.hash") != "#rightcost", page.evaluate("location.hash"))
+
+
+def run(data, check, cb):
+    from playwright.sync_api import sync_playwright
+    app = cb.App(data)
+    try:
+        q1 = setup(app)
+        server_side(app, q1, check)
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            for theme in ("light", "dark"):
+                ctx = browser.new_context(viewport=cb.DESK, device_scale_factor=1, service_workers="block")
+                ctx.add_init_script(f"try {{ localStorage.setItem('rp-theme', '{theme}'); }} catch (e) {{}}\n" + cb.INIT)
+                page = ctx.new_page()
+                page.set_default_timeout(60000)
+                page.errors = []
+                page.on("pageerror", lambda e: page.errors.append(str(e)))
+                page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+                desktop(page, app, theme, check, cb)
+                ctx.close()
+            ctx = browser.new_context(viewport=cb.PHONE, device_scale_factor=2, is_mobile=True, has_touch=True, service_workers="block")
+            ctx.add_init_script(cb.INIT)
+            page = ctx.new_page()
+            page.set_default_timeout(60000)
+            page.errors = []
+            page.on("pageerror", lambda e: page.errors.append(str(e)))
+            page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
+            phone(page, app, check)
+            ctx.close()
+            browser.close()
+    finally:
+        app.stop()

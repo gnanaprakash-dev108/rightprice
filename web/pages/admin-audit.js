@@ -13,7 +13,7 @@
     const off = await shut("Change record", lead); if (off) return off;
     let d;
     try { d = await getJSON("/api/admin/audit?limit=500"); } catch (e) { return failed("Change record", lead, e); }
-    return [...pageHead("Change record", lead, "Rate tables need no row here: every save of the rate master is a version of its own (Prices > Rate tables). Dated yarn rates, exchange rates and Fab group merges keep who and when in their own lists."),
+    return [...pageHead("Change record", lead, "Rate tables need no row here: every save of the rate master is a version of its own (Rates and settings > Mill rate card). Dated yarn rates, exchange rates and Fab group merges keep who and when in their own lists."),
       d.entities.length ? h("p", { class: "sub" }, d.entities.map(e => `${e.label}: ${fmt(e.rows, 0)}`).join(" · ")) : null,
       h("div", { class: "card" }, dataTable({ columns: ["When", "Who", "What", "Which", "Change", "Was", "Now"],
         rows: d.rows.map(r => [when(r.at), r.who || "(not signed in)", (d.entities.find(e => e.entity === r.entity) || {}).label || r.entity, r.entity_id, r.action, short(r.before), short(r.after)]) },

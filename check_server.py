@@ -59,19 +59,19 @@ CHECK_TAGS = {
     "saved": ["BE-RightCost", "BE-Dashboard", "BE-Engine"],
     "list": ["BE-RightCost", "BE-Pack", "BE-Dashboard", "BE-Engine", "DB-Calculator", "BE-Calculator", "FE-RightCost-Shared",
              "FE-RightCost-Uploads", "FE-Pack"],
-    "rates": ["BE-Rates", "BE-Dashboard", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-RateTables",
-              "FE-Prices-RateCard", "FE-Prices-Settings"],
+    "rates": ["BE-Rates", "BE-Dashboard", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Rates-RateCard",
+              "FE-Rates-RateCard", "FE-Rates-Settings"],
     "brief": ["BE-Engine", "BE-RightCost", "FE-CreateCost"],
     "rightcost": ["BE-RightCost", "BE-Server", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page",
-                  "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+                  "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-WhatIf",
                   "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
-                  "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-FX", "FE-Prices-Freight", "FE-Prices-BlendYarns",
-                  "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings",
-                  "FE-Prices-CostChecks", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-PricePopup",
+                  "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
+                  "FE-Market-BringIn", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+                  "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup",
                   "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk",
                   "FE-Purchases-FabLibrary", "FE-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog",
                   "FE-Admin-Switches", "FE-Admin-Health"],
-    "costsheets": ["BE-Rates", "FE-Prices-CostSheets"],
+    "costsheets": ["BE-Rates", "FE-Rates-CostSheets"],
     "tracker": ["BE-RightCost", "DB-RightCost", "BE-Suppliers", "BE-Server", "FE-Fabric-Page", "FE-RightCost-Shared"],
     "supplier": ["BE-Suppliers", "BE-RightCost", "FE-Suppliers", "FE-Supplier-Page", "FE-Purchases-Shared"],
     "drafts": ["BE-Suppliers", "FE-Fabric-Page", "FE-RightCost-Shared"],
@@ -79,12 +79,12 @@ CHECK_TAGS = {
     "mcp": ["BE-Assistant", "BE-RightCost"],
     "alerts_end": ["BE-RightCost", "DB-RightCost"],
     "tracker_end": ["BE-RightCost", "DB-RightCost"],
-    "intake": ["BE-Rates", "FE-Prices-Shared", "FE-Prices-Intake"],
+    "intake": ["BE-Rates", "FE-Market-Shared", "FE-Market-BringIn"],
     "package_b_before": ["BE-RightCost", "DB-RightCost", "BE-Settings", "DB-Settings", "BE-Suppliers", "BE-Forecast", "BE-Purchases",
                          "BE-Engine", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
-                         "FE-Prices-Shared", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared"],
-    "dated": ["BE-Rates", "DB-Rates", "BE-Purchases", "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Intake"],
-    "forecast": ["BE-Forecast", "DB-Forecast", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
+                         "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared"],
+    "dated": ["BE-Rates", "DB-Rates", "BE-Purchases", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-BringIn"],
+    "forecast": ["BE-Forecast", "DB-Forecast", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
     "stage2": ["BE-Purchases", "DB-Purchases", "BE-FabGroups", "BE-RightCost", "BE-Suppliers", "BE-Dashboard", "FE-Suppliers",
                "FE-Supplier-Page", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
                "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
@@ -99,7 +99,7 @@ CHECK_TAGS = {
                 "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk"],
     "package_d": ["BE-Settings", "DB-Settings", "BE-FabGroups", "BE-Pack", "BE-Assistant", "BE-Suppliers", "FE-Kit", "FE-Home",
                   "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared",
-                  "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-Pack", "FE-Prices-Freight", "FE-Prices-CostChecks", "FE-Purchases-Shared",
+                  "FE-RightCost-WhatIf", "FE-Pack", "FE-Rates-Freight", "FE-Rates-CostChecks", "FE-Purchases-Shared",
                   "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
                   "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary", "FE-Users"],
     "package_b_after": ["BE-RightCost", "BE-FabGroups", "BE-Purchases", "BE-Settings"],
@@ -108,10 +108,10 @@ CHECK_TAGS = {
               "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines",
               "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary"],
     "calculator": ["BE-Calculator", "BE-NegoDesk", "DB-Calculator", "BE-RightCost", "BE-Purchases", "BE-FabGroups", "BE-Access",
-                   "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf", "FE-RightCost-Uploads",
+                   "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-WhatIf", "FE-RightCost-Uploads",
                    "FE-NegoDesk", "FE-Purchases-Plan"],
     "blends": ["BE-Engine", "BE-Rates", "DB-Rates", "BE-Purchases", "BE-RightCost", "BE-Assistant", "BE-FabGroups", "BE-Suppliers",
-               "BE-Dashboard", "FE-Prices-BlendYarns"],     # blends (3 Dec 2026)
+               "BE-Dashboard", "FE-Market-Yarn"],     # blends (3 Dec 2026)
     "foundation": ["BE-Platform", "DB-Platform", "BE-Server", "BE-Assistant", "BE-Settings", "DB-Settings", "BE-Rates", "BE-Purchases",
                    "DB-Users", "FE-Admin-Shared", "FE-Admin-ChangeRecord", "FE-Admin-ErrorLog", "FE-Admin-Switches", "FE-Admin-Health"],
     "home_money": ["BE-Dashboard", "BE-FabGroups", "BE-Suppliers", "BE-Assistant", "FE-Home"],     # part Home money: checks/home_money_checks.py
@@ -123,31 +123,37 @@ CHECK_TAGS = {
                       "FE-NegoDesk", "FE-Meeting"],
     "club": ["BE-NegoDesk", "BE-Assistant", "FE-RightCost-Shared", "FE-Club"],
     "p2": ["BE-RightCost", "BE-Rates", "BE-Suppliers", "BE-Engine", "BE-Access", "DB-Rates", "FE-RightCost-List", "FE-Suppliers",
-           "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-Prices-Freight", "FE-Prices-RateTables",
-           "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings", "FE-Purchases-Shared"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
+           "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-Rates-Freight", "FE-Rates-RateCard",
+           "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings", "FE-Purchases-Shared"],      # part P2 (the gap study's rows 7 to 16): checks/p2_checks.py
     # part P1 (checks/p1_checks.py): one mill one record, one cost basis, reconciled totals, an honest quote comparison
     "p1": ["BE-RightCost", "BE-Calculator", "BE-NegoDesk", "BE-Suppliers", "BE-Dashboard", "BE-Assistant", "DB-Calculator", "FE-Home",
-           "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-NegoDesk", "FE-Meeting", "FE-Club"],
+           "FE-RightCost-List", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-NegoDesk", "FE-Meeting", "FE-Club"],
     # part F3 (checks/f3_checks.py): the big lists as the one table tool asks them, and their downloads as shown
     "f3": ["BE-Server", "BE-Suppliers", "BE-FabGroups", "BE-FabLibrary", "BE-Purchases", "BE-RightCost", "BE-Access", "FE-Kit",
            "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared", "FE-Purchases-FabGroups", "FE-Purchases-Lines",
            "FE-Purchases-FabLibrary"],
     # part F3-B (checks/f3b_checks.py): the small lists' downloads as shown, each on its page's own address
-    "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-Uploads",
-            "FE-NegoDesk", "FE-Meeting", "FE-Prices-Shared", "FE-Forecast", "FE-Budget"],
+    "f3b": ["BE-Server", "BE-Access", "FE-Kit", "FE-Fabric-Page", "FE-RightCost-Shared", "FE-RightCost-Uploads",
+            "FE-NegoDesk", "FE-Meeting", "FE-Market-Shared", "FE-Market-YarnForecast", "FE-Market-CostAhead"],
+    "notifications": ["BE-Notifications", "DB-Notifications", "BE-Access"],     # IA v3 part I: checks/notify_checks.py
+    # IA v3 part H (checks/uploads_checks.py): the Uploads page's log, Bulk upload's quote file costed line by line, Import
+    "uploads": ["BE-Uploads", "DB-Uploads", "FE-BulkUpload", "FE-Uploads"],          # the addresses the two pages call
+    # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
+    "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
+                  "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
     "access": ["BE-Access", "DB-Users", "BE-Server", "BE-Assistant", "FE-Shell", "FE-Kit", "FE-Home", "FE-RightCost-List", "FE-Suppliers",
-               "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-Mills", "FE-RightCost-WhatIf",
+               "FE-Supplier-Page", "FE-Fabric-Page", "FE-CreateCost", "FE-RightCost-Shared", "FE-RightCost-WhatIf",
                "FE-RightCost-Uploads", "FE-NegoDesk", "FE-Meeting", "FE-Club", "FE-Purchases-Plan", "FE-Compare", "FE-Pack",
-               "FE-Prices-Shared", "FE-Prices-Yarn", "FE-Prices-Cotton", "FE-Prices-FX", "FE-Prices-Freight", "FE-Prices-BlendYarns",
-               "FE-Prices-Intake", "FE-Prices-RateTables", "FE-Prices-RateCard", "FE-Prices-CostSheets", "FE-Prices-Settings",
-               "FE-Prices-CostChecks", "FE-Forecast", "FE-Budget", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
+               "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton", "FE-Market-FX", "FE-Rates-Freight", "FE-Market-Yarn",
+               "FE-Market-BringIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
+               "FE-Rates-CostChecks", "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup",
                "FE-Purchases-FabGroups", "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-SamplesBulk", "FE-Purchases-FabLibrary",
-               "FE-Users"],
+               "FE-Users", "FE-BulkUpload", "FE-Uploads"],
     "assistant": ["BE-Assistant", "BE-Access", "BE-RightCost", "BE-Engine", "BE-Rates", "BE-Suppliers", "BE-Pack", "BE-Dashboard", "BE-Purchases",
-                  "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk"],
+                  "BE-FabGroups", "BE-FabLibrary", "BE-Forecast", "BE-Settings", "BE-Calculator", "BE-NegoDesk", "BE-Uploads"],
     # Claude's own sign-in (BE-Connect, 8 Dec 2026): checks/connector_checks.py
     "connector": ["BE-Connect", "DB-Connect", "FE-Connect-Allow", "FE-Connections", "BE-Access", "BE-Assistant", "BE-Server", "BE-Platform"],
     "move": ["DB-Store", "DB-RightCost", "DB-Rates", "DB-Purchases", "DB-Library", "DB-Forecast", "DB-Users", "DB-Settings", "DB-Calculator", "DB-Platform"],
@@ -169,6 +175,8 @@ CHECK_NEEDS = {
     "walkaway": ["stage2", "costsheets"], "meeting": ["stage2", "costsheets"], "quote_history": ["stage2", "costsheets"], "club": ["stage2", "costsheets"],
     "p2": ["stage2"],               # part P2: the mills' bands, on the made-up purchases
     "p1": ["stage2", "costsheets"],  # part P1: F2.5's made-up sheets (on the rate master as costsheets leaves it) beside the made-up purchases
+    "uploads": ["stage2", "library"],   # IA v3 part H: the rows their purchase file and Fab library list made
+    "millcards": ["list", "stage2"],     # IA v3 part F: Mill A is on the supplier list by its quotes; the made-up purchases' mills
     "f3": ["stage2", "library"],    # part F3: the lists and their downloads, on the made-up purchases and the Fab library it loads (F3-B: run alone, it found no code)
 }
 sys.path.insert(0, os.path.join(HERE, "tools"))
@@ -191,6 +199,7 @@ if STORE:
     os.environ.pop("DATABASE_URL", None)
     os.environ.pop("RIGHTPRICE_ADMINS", None)       # permissions off: every check runs as before; access_checks() switches them on
     os.environ.setdefault("RIGHTPRICE_REQUEST_LOG", "off")      # part F0: no JSON line per request in the checks' output
+    os.environ.setdefault("RIGHTPRICE_NOTIFY_TIMER", "off")     # the 7 AM yarn prices' timer: the checks run it on their own clock
     # part F0: the checks upload hundreds of files and call /mcp thousands of times from one caller; the limits themselves
     # are checked in checks/foundation_checks.py (which lowers them for its own check)
     os.environ.setdefault("RIGHTPRICE_UPLOADS_PER_MIN", "100000")
@@ -1039,6 +1048,19 @@ def main():
             import f3b_checks
             f3b_checks.run(c, check, server)
             lap = _lap("f3b_checks", lap)
+        if TAGS.unit("notifications"):  # IA v3 part I (9 Dec 2026): the yarn prices at 7 AM by Web Push, on a made-up clock and a fake push service
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import notify_checks
+            notify_checks.run(c, check, server)
+            lap = _lap("notify_checks", lap)
+        if TAGS.unit("uploads"):    # IA v3 part H (9 Dec 2026): the Uploads page's log, Bulk upload's background check, Import
+            __import__("checks.uploads_checks").uploads_checks.run(c, check, sys.modules[__name__])
+            lap = _lap("uploads_checks", lap)
+        if TAGS.unit("millcards"):      # IA v3 part F (9 Dec 2026): a rate card per mill, GP's F8 on made-up data
+            sys.path.insert(0, os.path.join(HERE, "checks"))
+            import millcards_checks
+            millcards_checks.run(c, check, server, _ready_costs)
+            lap = _lap("millcards_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)
@@ -1150,7 +1172,7 @@ def package_d_checks(c, check):
           c.post("/api/pack", json=dict(bad_ids, empty_ok=True)).json().get("empty") is True and c.post("/api/pack", json=bad_ids).status_code == 400)
     check("Package D: figures the Indian way with a true minus (1,14,350; −1,234.50; 0)",
           common.inr(114350) == "1,14,350" and common.inr(-1234.5, 2) == "−1,234.50" and common.inr(0) == "0" and common.inr(999) == "999")
-    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-shared.js", "web/pages/rightcost-mills.js", "web/pages/rightcost-whatif.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
+    texts = {f: open(os.path.join(HERE, f), encoding="utf8").read() for f in ("mcp_server.py", "rules/alerts.py", "rules/drafts.py", "web/pages/rightcost-shared.js", "web/pages/rightcost-whatif.js", "web/pages/pack.js", "web/pages/cost.js", "web/pages/dashboard.js")}
     left = [f for f, t in texts.items() if re.search(r"\busual range", t, re.I)]
     check("Package D: \"usual range\" is gone from the assistant's tools, the alerts, the drafts' reasons, Bulk upload, the pack, Create cost and the Dashboard "
           "(\"range against should-cost\" for the verdict's range)", not left and "range against should-cost" in texts["mcp_server.py"], str(left))
@@ -4259,11 +4281,15 @@ def front_end_calls(routes):
     web/pages/users.js: Users and roles; web/pages/forecast-shared.js: what Yarn forecast and Budget share."""
     templates = sorted({k.split(" ", 1)[1] for k in routes if " /api/" in k}, key=len, reverse=True)
 
-    def address(literal):
-        for t in templates:
-            if literal == t or ("{" in t and literal == t.split("{")[0]):
-                return t
-        return literal
+    def address(literal, after=""):
+        hits = [t for t in templates if literal == t or ("{" in t and literal == t.split("{")[0])]
+        # IA v3 part H: `/api/uploads/${b}` and `/api/uploads/${b}/discard` share a start: the path after the ${...} picks the template
+        tail = re.match(r"\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}([A-Za-z0-9_/-]*)", after)
+        if tail and len(hits) > 1:
+            for t in hits:
+                if "}" in t and t.split("}", 1)[1] == tail.group(1):
+                    return t
+        return hits[0] if hits else literal
 
     def calls(text):
         out = set()
@@ -4277,7 +4303,7 @@ def front_end_calls(routes):
                 verb = "POST"
             else:
                 verb = method.group(1).upper() if method else "GET"
-            out.add(f"{verb} {address(m.group(1))}")
+            out.add(f"{verb} {address(m.group(1), text[m.end():m.end() + 200])}")
         return out
 
     read = lambda name: open(os.path.join(HERE, "web", name), encoding="utf8").read()
@@ -4303,18 +4329,27 @@ def front_end_calls(routes):
     needs = {}
     for table in ("PAGE_NEEDS", "TAB_NEEDS"):
         body = re.search(table + r" = \{(.*?)\};", access_js, re.S).group(1)
-        needs.update(dict(re.findall(r"""(\w+):\s*["']([\w:]+)["']""", body)))
+        needs.update(dict(re.findall(r"""["']?([\w-]+)["']?:\s*(?:\{\s*all:\s*)?\[?\s*["']([\w:]+)["']""", body)))          # a list (any one) or { all: [...] }: its first; "cotton-in" and the like too
     # pages open to anyone let in (OPEN_PAGES: Claude connections, BE-Connect): every address they call must be too
     opened = re.search(r"OPEN_PAGES = \[(.*?)\];", access_js, re.S)
-    needs.update({pid: "member" for pid in re.findall(r"""["'](\w+)["']""", opened.group(1) if opened else "")})
+    needs.update({pid: "member" for pid in re.findall(r"""["']([\w-]+)["']""", opened.group(1) if opened else "")})
     per = {}
     for f in sorted(os.listdir(os.path.join(HERE, "web", "pages"))):
         if not f.endswith(".js") or f == "common.js":
             continue
         src = read("pages/" + f)
-        for pid in re.findall(r"""RP\.page\(\s*["'](\w+)["']""", src):
+        for pid in re.findall(r"""RP\.page\(\s*["']([\w-]+)["']""", src):
             perm = needs.get(pid, f"(web/access.js names no permission for the page {pid})")
-            per.setdefault(perm, set()).update(calls(src) | reach(src) | boot)
+            got = calls(src) | reach(src) | boot
+            if perm == "member":
+                # an open page's action that needs a "do:" permission (the Uploads page's Import and Discard, do:upload) is
+                # that permission's, not the page's: only when the page offers it behind can("<that permission>")
+                guarded = set(re.findall(r"""\bcan\(\s*["'](do:\w+)["']\s*\)""", src))
+                acts = {a for a in got if not a.startswith("GET ") and routes.get(a) in guarded}
+                for a in acts:
+                    per.setdefault(routes[a], set()).add(a)
+                got -= acts
+            per.setdefault(perm, set()).update(got)
     per.setdefault("page:rightcost", set()).update(calls(read("rightcost.js")))
     for f in ["shell-base.js"] + sorted("pages/" + f for f in os.listdir(os.path.join(HERE, "web", "pages")) if f.startswith("rightcost-") and f.endswith(".js")):
         per["page:rightcost"].update(calls(read(f)))           # Right cost's screens, split from rightcost.js (1 Dec 2026)
@@ -4322,6 +4357,9 @@ def front_end_calls(routes):
         per["page:rightcost"].update(calls(read(f)))
     per.setdefault("page:users", set()).update((calls(access_js) | calls(read("pages/users.js"))) - {"GET /api/me"})     # Users and roles: web/pages/users.js (7 Dec 2026)
     per.setdefault("page:forecast", set()).update(calls(read("pages/forecast-shared.js")))      # Yarn forecast's and Budget's helpers (7 Dec 2026)
+    rs_ = read("pages/rates-shared.js")         # IA v3 part E: what Rate card, Freight charges and Calculation settings share
+    per.setdefault("page:rates", set()).update(calls(rs_) | reach(rs_))
+    per["page:forecast"].update(calls(read("pages/intake-yarn-data.js")))      # Data sources and Our mills' prices, on Bring in prices (IA v3 part D4, D8)
     # stage 2, Purchases (one file a page since the block split, 7 Dec 2026): the price popup (opened from Right cost and from
     # the Fab group pages), the Fab group pages, the purchase files page
     # the price popup and what the Purchases pages share (purchases-shared.js: the prices held apart to check, counted from the
@@ -4401,10 +4439,10 @@ def access_checks():
               all(known(v) for v in access.ROUTES.values()) and not stale, str(stale))
         D, pages = access.DEFAULTS, {k for k in access.ALL if k.startswith("page:")} - {"page:users"}
         check(tag + "GP's roles: Admin everything; Rates editor edits rates and applies drafts, no user admin; Buyer every page, "
-                    "uploads, steps and drafts, no rate edits; Viewer read only",
+                    "uploads, steps and drafts, no rate edits; Viewer read only, without Rates and settings and Mill cost sheets (IA v3, GP's answer 34)",
               D["Admin"] == set(access.ALL) and {"do:edit_rates", "do:apply_drafts"} <= D["Rates editor"] and "do:manage_users" not in D["Rates editor"]
               and pages <= D["Buyer"] and {"do:upload", "do:record_steps", "do:draft"} <= D["Buyer"] and not {"do:edit_rates", "do:apply_drafts", "do:manage_users"} & D["Buyer"]
-              and D["Viewer"] == pages and all(not p.startswith("do:") for p in D["Viewer"]))
+              and D["Viewer"] == pages - {"page:rates", "page:costsheets"} and all(not p.startswith("do:") for p in D["Viewer"]))
         broken = [f"{q} unticked breaks {p} ({a})" for role in ("Rates editor", "Buyer", "Viewer") for q in pages
                   for p in sorted(D[role] - {q}) if p in access.PAGE_USES for a in access.PAGE_USES[p] if not access.opens(access.ROUTES.get(a), D[role] - {q})]
         check(tag + "Each page opens every address it reads (access.PAGE_USES), so unticking any one page, for any role, leaves every other page working",
@@ -4443,7 +4481,7 @@ def access_checks():
         r = c.get("/api/me").json()
         off = sweep({})
         F0_SHUT = ("GET /api/admin/audit", "GET /api/admin/errors", "GET /api/admin/flags", "POST /api/admin/flags", "GET /api/health/deep")   # shut while permissions are off (part F0 review)
-        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec)
+        bad = {k: v for k, v in off.items() if v in (401, 500) or (v == 403 and k not in ("GET /api/users", "POST /api/purchases/purge", "POST /api/calculator/clear", "POST /api/desk/agree", "POST /api/calculator/settings", "GET /api/calculator/clear/backups", "GET /api/calculator/clear/backups/{backup_id}", "POST /api/rates/restore", "POST /api/mill-cards/{key}/restore", *F0_SHUT))}      # (the purge is refused while roles are off, 2 Dec 2026; F0's admin pages, 3 Dec; going back to a rates version, part P2, 4 Dec; or on a mill's card, IA v3 F)
         check(tag + f"Setting off: /api/me says permissions are off; every one of the {len(off)} addresses answers without a sign-in, "
                     "none refused for a role, none failing (Users and roles alone is not shown: it lists people's addresses)",
               r["permissions_on"] is False and "off" in r["why"] and set(r["allowed"]) == set(access.ALL) and not bad
@@ -4565,6 +4603,9 @@ def access_checks():
                   ("POST", "/api/cost", masters.EXAMPLE_ROW, "POST /api/cost", 200), ("GET", "/api/forecast/status", None, "GET /api/forecast/status", 200),
                   ("GET", "/api/dashboard", None, "GET /api/dashboard", 200), ("POST", "/api/list", {}, "POST /api/list", 200),
                   ("GET", "/api/users", None, "GET /api/users", 200),
+                  # IA v3 part E7: addresses only Rates and settings opens (a Viewer has no page:rates: 403)
+                  ("GET", "/api/freight-rates", None, "GET /api/freight-rates", 200), ("GET", "/api/app-settings", None, "GET /api/app-settings", 200),
+                  ("GET", "/api/rates/versions", None, "GET /api/rates/versions", 200),
                   ("PUT", "/api/table/Nope", {}, "PUT /api/table/{sheet}", 404), ("POST", "/api/cotton", {}, "POST /api/cotton", 400),
                   ("POST", "/api/costsheet/apply", {"ids": []}, "POST /api/costsheet/apply", 400), ("POST", "/api/list/remove", {"ids": []}, "POST /api/list/remove", 400),
                   ("POST", "/api/negotiations/event", {}, "POST /api/negotiations/event", 400), ("POST", "/api/alerts/seen", {"ids": []}, "POST /api/alerts/seen", 200),
@@ -4641,6 +4682,40 @@ def access_checks():
         check(tag + "Put back, they are the defaults again", back["changed"] == [] and back["grid"]["Viewer"]["page:forecast"]["allowed"]
               and c.get("/api/forecast/status", headers=H("v@example.com")).status_code == 200)
 
+        # IA v3 part E7 and GP's answer 37: page:rates follows a role's saved page:prices choice while it has none of its
+        # own (the Viewer left out), worked out in code; ticking one never moves the other; unticking either never breaks
+        # the other's pages
+        st_ = access._store_for_users()
+        with st_.tx(write="users") as c_:            # saved choices from before page:rates existed (made up)
+            data_users.set_override(c_, "Buyer", "page:prices", False, store._now(), "check")
+            data_users.set_override(c_, "Viewer", "page:prices", True, store._now(), "check")
+        me_ = lambda e: set(c.get("/api/me", headers=H(e)).json()["allowed"])
+        old = (me_("b@example.com"), me_("v@example.com"), me_("r@example.com"))
+        follows = ("page:rates" not in old[0] and "page:prices" not in old[0] and "page:rates" not in old[1] and "page:prices" in old[1]
+                   and "page:rates" in old[2] and c.get("/api/freight-rates", headers=H("b@example.com")).status_code == 403)
+        perm([{"role": "Buyer", "permission": "page:prices", "allowed": True}])           # Market prices back: Rates stays as it was
+        kept = me_("b@example.com")
+        perm([{"role": "Buyer", "permission": "page:rates", "allowed": True}, {"role": "Buyer", "permission": "page:prices", "allowed": False}])
+        no_prices = (me_("b@example.com"), c.get("/api/freight-rates", headers=H("b@example.com")).status_code, c.get("/api/app-settings", headers=H("b@example.com")).status_code,
+                     c.get("/api/table/Weaving_Rates", headers=H("b@example.com")).status_code, c.get("/api/rates/versions", headers=H("b@example.com")).status_code,
+                     c.get("/api/fx-rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code)
+        perm([{"role": "Buyer", "permission": "page:prices", "allowed": True}, {"role": "Buyer", "permission": "page:rates", "allowed": False}])
+        no_rates = (me_("b@example.com"), c.get("/api/table/Yarn_Rates", headers=H("b@example.com")).status_code, c.get("/api/cotton", headers=H("b@example.com")).status_code,
+                    c.get("/api/fx-rates", headers=H("b@example.com")).status_code, c.get("/api/freight-rates", headers=H("b@example.com")).status_code,
+                    c.get("/api/costsheet", headers=H("b@example.com")).status_code)
+        perm([{"role": "Buyer", "permission": "page:rates", "allowed": True}, {"role": "Viewer", "permission": "page:prices", "allowed": False}])
+        perm([{"role": "Viewer", "permission": "page:prices", "allowed": True}])
+        again = c.get("/api/users", headers=gp).json()
+        check(tag + "IA v3 (GP's answer 37): Rates and settings follows a role's saved Market prices choice while it has none of its own, the "
+                    "Viewer left out; ticking one never moves the other; with either unticked the other's pages keep every address they read; "
+                    "put back, no change is left",
+              follows and "page:prices" in kept and "page:rates" not in kept
+              and "page:rates" in no_prices[0] and "page:prices" not in no_prices[0] and no_prices[1:] == (200, 200, 200, 200, 403, 403)
+              and "page:prices" in no_rates[0] and "page:rates" not in no_rates[0] and no_rates[1:] == (200, 200, 200, 403, 200)
+              and again["changed"] == [] and again["grid"]["Viewer"]["page:rates"] == {"allowed": False, "default": False}
+              and again["grid"]["Buyer"]["page:rates"] == {"allowed": True, "default": True},
+              f"{follows} {sorted(kept & {'page:prices', 'page:rates'})} {no_prices[1:]} {no_rates[1:]} {again['changed']}")
+
         # the AI assistant's tools go through the same check: with a permission taken from its role, the tool refuses
         if server.mcp_server is not None:
             os.environ["RIGHTPRICE_MCP_TOKEN"] = tok
@@ -4698,7 +4773,11 @@ def access_checks():
         acts = [a["action"] for a in reversed(log)]
         check(tag + "Every change is in the record, with who made it and when, and only the changes that were made",
               acts == ["person added"] * 4 + ["permission taken away", "permission given"] + ["permission taken away"] * 3 + ["permission given"] * 3
-              + ["permission given", "permission taken away", "role changed", "role changed", "switched off", "switched on", "person added",
+              + ["permission given", "permission taken away"]
+              # the answer-37 check's own five changes (the pin it writes when page:prices moves is not a change made, so not in the record)
+              + ["permission given", "permission given", "permission taken away", "permission given", "permission taken away",
+                 "permission given", "permission taken away", "permission given"]
+              + ["role changed", "role changed", "switched off", "switched on", "person added",
                  "role changed", "role changed"]
               and all(a["who"] and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d", a["at"]) for a in log)
               and log[0]["who"] == "a3@example.com" and log[0]["detail"] == {"from": "Rates editor", "to": "Admin"}
@@ -4927,6 +5006,7 @@ def assistant_checks():
                        "meeting_agreed_prices": "POST /api/meeting/agreed", "quote_history_of": "GET /api/quotes/history", "quotes_to_requote": "GET /api/quotes/requote",
                        "club_orders": "GET /api/club"})
         PINNED.update({"fabric_brief_at_price": "GET /api/costs/brief"})           # part P1: a fabric's brief on should-cost + freight
+        PINNED.update({"uploads_log": "GET /api/uploads", "upload_batch": "GET /api/uploads/{batch}"})     # IA v3 part H: the Uploads page
         check(tag + "Each tool mirrors the route it really does the work of (pinned here, so a tool cannot quietly name a weaker address; a new "
                     "tool adds its line)", dict(mirrors) == PINNED,
               str({k: (mirrors.get(k), PINNED.get(k)) for k in set(mirrors) | set(PINNED) if mirrors.get(k) != PINNED.get(k)}))
@@ -4968,7 +5048,7 @@ def assistant_checks():
             access.ASSISTANT_ALLOWED.update(kept)
         check(tag + f"Each of the {len(names) - len(free)} tools with a permission is refused in words when its address's permission is taken from the "
                     f"assistant's role, and nothing is done ({', '.join(free)}: what anyone let in reads)",
-              not gated and fingerprint() == before and len(free) <= 2, "; ".join(gated[:4]))
+              not gated and fingerprint() == before and len(free) <= 4, "; ".join(gated[:4]))
 
         # reading: what the screens read
         meta, yr = web("GET", "/api/meta").json(), web("GET", "/api/table/Yarn_Rates").json()
@@ -5111,7 +5191,7 @@ def assistant_checks():
                     "refused, on the screen too, in the same words",
               "more than twice" in tenfold.get("error", "") and "large_change_confirmed" in tenfold["error"] and same_refusal(*future)
               and "still to come" in future[0]["error"] and len(web("GET", "/api/table/Cotton_Prices").json()["rows"]) == len(cot), f"{tenfold} {future[0]}"[:300])
-        check(tag + "add_cotton_price adds the same row as Prices > Cotton prices (its row number right), says the newest price before it (by "
+        check(tag + "add_cotton_price adds the same row as Market prices > Cotton prices (its row number right), says the newest price before it (by "
                     "date, not the table's last row), recorded as \"AI assistant\"; "
                     "a bad date or price is refused in the screen's words",
               len(cot) == cot0 + 2 and cot[-1] == cot[-2] and cm["added"]["Price"] == 55555 and cm["added"]["row"] == cot0 + 1
@@ -5791,7 +5871,7 @@ def assistant_checks():
         imp_m = call("import_exchange_rates", file_base64=b64(tbl), file_name="rates.csv")
         imp_w = upload("/api/fx-rates/import", "rates.csv", tbl.replace(b"103.5", b"103.6")).json()
         eur = sql("SELECT rate, source, entered_by, removed_at IS NULL FROM fx_rate WHERE currency = 'EUR' AND month = '2026-09-01' ORDER BY id")
-        check(tag + "add_exchange_rate enters a rate as Prices > Exchange rates does (the rate paid holds over the RBI rate), entered by \"AI "
+        check(tag + "add_exchange_rate enters a rate as Market prices > Exchange rates does (the rate paid holds over the RBI rate), entered by \"AI "
                     "assistant\" where the page records the admin; set_order_type puts a SAP type in an order type as Purchase lines does; the reading "
                     "tools read what the pages read; a refusal is in the page's words",
               fx_m.get("in_force") is True and fx_m.get("source") == "rate paid" and [tuple(r) for r in by_] == [("RBI reference rate", "gp@example.com"), ("rate paid", AI)]
@@ -5841,7 +5921,7 @@ def assistant_checks():
         import store as store_
         lane = web("GET", "/api/freight-rates").json()["lanes"][0]
         fr_m = call("set_freight_rate", plant=lane["plant"], rs_per_kg=6, supplier_code=lane["supplier_code"], mill_group=lane["mill_group"], valid_from="2026-01-01")
-        __import__("checks.check_blends", fromlist=["*"]).assistant_calls(call, check, tag)     # Prices > Blend yarns' tools (3 Dec 2026)
+        __import__("checks.check_blends", fromlist=["*"]).assistant_calls(call, check, tag)     # Market prices > Yarn prices' tools (3 Dec 2026)
         loc_m = call("set_supplier_location", supplier_code=lane["supplier_code"] or "1290203", location="Unit 2")
         with store_.get().tx(write=dp_.KIND) as cur:            # a line of a series not kept, held from before (as GP's live data holds them)
             up_id, fid = cur.one("SELECT max(id) FROM upload")[0], cur.one("SELECT min(id) FROM fabric")[0]
@@ -5849,7 +5929,7 @@ def assistant_checks():
             cur.run("INSERT INTO purchase_line (upload_id, po_number, item, doc_date, doc_type, fabric_id, mill_id, supplier, qty_m, price, state_upload_id, state_from) "
                     "VALUES (%s, '5309900009', '10', '2026-07-01', 'YB', %s, %s, 'MADE UP', 100, 150, %s, '2026-07-01')", (up_id, fid, mid, up_id))
         pg_m = call("purge_other_series", plan=call("purge_other_series_dry_run")["plan"], confirm="DELETE")       # two steps (2 Dec 2026)
-        check(tag + "set_freight_rate, set_supplier_location and purge_other_series do what Prices > Freight rates and Purchase files do, recorded as "
+        check(tag + "set_freight_rate, set_supplier_location and purge_other_series do what Rates and settings > Freight charges and Purchase files do, recorded as "
                     "\"AI assistant\" (part F1)", fr_m.get("recorded_as") == AI and loc_m.get("location") == "Unit 2" and pg_m.get("dry_run") is False
               and (pg_m.get("backup") or {}).get("rows") == 1, str([fr_m, loc_m, pg_m])[:400])
 
@@ -5857,6 +5937,7 @@ def assistant_checks():
         __import__("checks.negotiate_checks").negotiate_checks.assistant(call=call, web=web, check=check, tag=tag, AI=AI)      # part F2.5: meeting_agreed_prices
         sys.path.insert(0, os.path.join(HERE, "checks"))
         __import__("p2_checks").assistant(call=call, web=web, check=check, tag=tag)     # part P2: cost lines, quotes, going back to a rate version
+        up_batch = __import__("checks.uploads_checks").uploads_checks.assistant(call=call, check=check, tag=tag)     # IA v3 part H: uploads_log, upload_batch
         # part F0: a feature switch changed by the assistant, as the admin's page does it, recorded as "AI assistant", then back
         fs_off = call("set_feature_switch", name="rate_limits", enabled=False)
         fs_rec = call("change_record", entity="feature_flag", limit=1)
@@ -5888,11 +5969,12 @@ def assistant_checks():
                 "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {},                          # part F2 stage two
                 "recent_errors": {"limit": 5}, "change_record": {"limit": 5}, "deep_health": {}, "feature_switches": {},
                 "home_money_tiles": {"limit": 3}}
-        READ["blend_yarn_rates"] = {}          # Prices > Blend yarns (3 Dec 2026)
+        READ["blend_yarn_rates"] = {}          # Market prices > Yarn prices (3 Dec 2026)
         READ.update(walkaway_prices={}, meeting_sheet_mills={}, meeting_sheet={"mill": "Check Mills"}, quote_history_of={"code": "AI-3"},     # part F2.5
                     quotes_to_requote={}, club_orders={})
         READ.update({"fabric_cost_lines": {"key": key3}, "fabric_quotes_side_by_side": {"key": key3}, "rate_versions": {}})     # part P2
         READ.update({"fabric_brief_at_price": {"key": key3}})     # part P1
+        READ.update({"uploads_log": {}, "upload_batch": {"batch": up_batch}})     # IA v3 part H
         read_only = {n for n in names if ann[n].get("readOnlyHint")}
         errs = {n: str(call(n, **READ.get(n, {})).get("error"))[:80] for n in sorted(read_only & set(READ))}
         changing = {n for n in names if ann[n].get("destructiveHint") and not ann[n].get("readOnlyHint")}

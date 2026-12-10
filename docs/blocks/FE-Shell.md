@@ -4,6 +4,51 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, track 7: the bell for page:prices only, and "push-check" when the app opens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t7-screen; part I4 and I7; not merged)
+
+The Notifications sheet itself is FE-Notifications. Here: the foot item may name a permission (`need` in
+`web/shell-base.js` CONFIG.foot; the bell's is page:prices, GP's answer 52), hidden in the side panel (`web/rightcost.js`
+renderRail, `web/access.js` applyMenus once /api/me answers) and left out of a phone's account sheet; `web/offline.js`
+posts `{type: "push-check"}` to the service worker once it is ready, so a subscription made with a server key that has
+since changed is made again (web/sw.js). Checked: check_browser section notify (a Viewer without page:prices has no bell).
+
+## IA v3, track 1: the cold review's fixes (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-fix; not merged)
+
+The panel folds when the pointer leaves it even after a click (only the keyboard's focus, `:focus-visible`, keeps it
+open; the clicked item is let go); after a click folds it, moving the pointer on it opens it again; hovering an item
+with no pop-up closes the open one. Home and Right cost show only to whoever may open their page (part B9), on the
+phone's bar too; a role Home is closed to opens on its first menu (`landing()`). Account pages (Change record, Error log,
+Feature switches, Database health, Claude connections, Users and roles) light no menu. `?new=<tab>` for a screen the role
+may not open opens nothing (no other screen in its place); New cost opens the first screen the role has. Between 700 and
+900 px the pop-up sits beside the open panel. The trust badge's amber, the column mark and two red figures on the page
+read 4.5:1. The offline copy keeps every Poppins weight. Checked: the side panel check (mouse) and the roles walk (Home
+and Right cost in the panel, closed popup screens), sections package_d, package_e and 3.
+
+## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
+
+Track 3 (IA v3 E7): web/access.js PAGE_NEEDS opens rates, ratecard, freight and settings with page:rates; web/rightcost.html loads FE-Rates-Shared (`web/pages/rates-shared.js`, `.css`) in place of the old Rate tables page. web/pages/blocks.js labels Calculation settings' Create cost checks chip (`#settings/checks`) FE-Rates-CostChecks, the block that draws it.
+
+## IA v3, track 1: the new side panel, menus and addresses (9 Dec 2026, branch claude/peaceful-gates-22pf80-t1-shell; GP's spec docs/specs/ia-v3.md parts B and C; not merged)
+
+The side panel is ink navy, 56 px folded, and opens to 224 px over the page while the pointer or the keyboard is on it
+(no toggle; a tablet's first tap opens it). Menus, in GP's order: Home, Right cost, Market prices (Yarn prices, Cotton
+prices, Exchange rates), Rates and settings (Mill rate card, Freight charges, Calculation settings), Purchases; at its foot
+Uploads (`#all-uploads`, Coming soon until part H; a ring turns while an upload is read, `RP.shell.uploadsBusy`),
+Downloads (Coming soon, one line when clicked), Notifications (part I's sheet through `window.RP_NOTIFY.open`, else one
+line), then the initials (the account menu: name and e-mail, role, Colours, the admin pages, Show block names, Log out).
+`CONFIG.sections` (web/shell-base.js) holds each section's menu, title and tabs (Q16 sub-addresses); `CONFIG.moved` sends
+each old address to its new place once that place's page says `v3: true` or the old page is gone (B6). Right cost's tabs:
+Items · Group items (Coming soon) · Compare · Negotiation desk · What-if; the Mills tab is gone (its files stay for part
+G); the tabs after Items follow the Calculator switch (Q3). New cost's popup: New cost · Bulk upload (today Upload quotes,
+until part H). The New cost button is on Right cost only, on a phone too (Q4, Q8). On a phone the bar reads Home · Prices ·
+Right cost (raised, centre, also when Rates is hidden: Q21) · Rates · Purchases; the initials open the account sheet, with
+Uploads, Downloads and Notifications in it. A menu that offers a person nothing is hidden (B9, web/access.js). The
+browser bar is navy and the icon an aqua square with a navy R (Q19); the home-screen app starts on Home (Q5). Block
+names follow (B10): FE-Prices-* became FE-Market-* and FE-Rates-*, FE-Forecast FE-Market-YarnForecast, FE-Budget
+FE-Market-CostAhead (docs/PAGES.md says where each page opens now). Every "Prices > ..." path in the app, its help, the
+docs and the connector's tools names its new place (C9). Checked: check_engine, blocks_check, ruff, check_browser's side
+panel check (rewritten per C10) and the sections of FE-Shell.
+
 ## Claude connections in the account menu (8 Dec 2026, branch claude/claude-connector-179670146619623; not merged)
 
 `web/access.js`: the account menu offers Claude connections (FE-Connections) to anyone let in with Users and roles on;

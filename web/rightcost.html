@@ -5,23 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RightPrice</title>
 <meta name="description" content="What a woven fabric should cost ex-mill, and what to say to the mill about it.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231B4D3E'/%3E%3Cpath d='M9 22V10h7a4 4 0 0 1 0 8h-4m4 0 4 4' fill='none' stroke='%23F2B23E' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<!-- the app's mark (Q19): an aqua square, a navy R -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232bb9bd'/%3E%3Cpath d='M10 24V8h7a4.5 4.5 0 0 1 0 9h-5m5 0 5 7' fill='none' stroke='%230f172a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<meta name="theme-color" content="#1B4D3E">
+<meta name="theme-color" content="#0f172a">          <!-- the browser's bar: navy (Q19) -->
 <!-- added to an iPhone's home screen: opens as an app, a light status bar over the light app -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="RightPrice">
-<!-- Manrope from the app itself (web/fonts.css), so a slow connection never waits on another site for it -->
-<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- Poppins from the app itself (web/fonts.css), so a slow connection never waits on another site for it -->
+<link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="fonts.css">
 <!-- what shows while the scripts come (a slow phone connection): a line that moves, and the page's outline -->
 <style>
   .boot { padding: 26px 8px; max-width: 720px; }
-  .boot .bootline { height: 3px; border-radius: 2px; overflow: hidden; background: rgba(31, 111, 74, .14); margin-bottom: 22px; }
-  .boot .bootline::after { content: ""; display: block; width: 35%; height: 100%; background: #F2B23E; animation: bootline 1.1s ease-in-out infinite; }
+  .boot .bootline { height: 3px; border-radius: 2px; overflow: hidden; background: rgba(43, 185, 189, .18); margin-bottom: 22px; }
+  .boot .bootline::after { content: ""; display: block; width: 35%; height: 100%; background: #2bb9bd; animation: bootline 1.1s ease-in-out infinite; }
   @keyframes bootline { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
   /* the words are for a screen reader; the eye gets the moving line and the page's outline (package E follow-up) */
   .boot p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
@@ -48,8 +49,10 @@
 <!-- Right cost's pages, one style file each (7 Dec 2026, cut from calculator.css and nego.css); this order keeps every
      rule's place against the rules it meets (Uploads' before the shared file, whose phone rules win over it) -->
 <link rel="stylesheet" href="pages/uploads.css">
+<link rel="stylesheet" href="pages/bulk-upload.css">
+<link rel="stylesheet" href="pages/all-uploads.css">
 <link rel="stylesheet" href="pages/rightcost-shared.css">
-<link rel="stylesheet" href="pages/rightcost-mills.css">
+<link rel="stylesheet" href="pages/rightcost-list.css">
 <link rel="stylesheet" href="pages/rightcost-whatif.css">
 <link rel="stylesheet" href="pages/rightcost-desk.css">
 <link rel="stylesheet" href="pages/plan.css">
@@ -59,7 +62,14 @@
 <link rel="stylesheet" href="pages/pack.css">
 <link rel="stylesheet" href="pages/forecast.css">
 <link rel="stylesheet" href="pages/budget.css">
+<link rel="stylesheet" href="pages/yarn.css">
+<link rel="stylesheet" href="pages/intake.css">
 <link rel="stylesheet" href="pages/purchases-shared.css">
+<link rel="stylesheet" href="pages/notify.css">          <!-- Notifications, the bell's sheet (FE-Notifications) -->
+<link rel="stylesheet" href="pages/rates-shared.css">
+<link rel="stylesheet" href="pages/settings.css">
+<link rel="stylesheet" href="pages/ratecard.css">          <!-- Rate card, a mill's card beside Standard (FE-Rates-RateCard) -->
+<link rel="stylesheet" href="pages/freight.css">          <!-- Freight charges, Standard's default line (FE-Rates-Freight) -->
 <!-- phones and touch screens, for every page (package C): last, so it wins where it must -->
 <link rel="stylesheet" href="phone.css">
 </head>
@@ -84,14 +94,16 @@
 <script src="pages/grid.js" defer></script>
 <script src="pages/yarn.js" defer></script>
 <script src="pages/cotton.js" defer></script>
+<script src="pages/cotton-in.js" defer></script>
 <script src="pages/intake.js" defer></script>
-<script src="pages/rates.js" defer></script>
+<script src="pages/rates-shared.js" defer></script>
 <script src="pages/ratecard.js" defer></script>
 <script src="pages/settings.js" defer></script>
 <script src="pages/costsheets.js" defer></script>
 <script src="pages/forecast-shared.js" defer></script>
 <script src="pages/forecast.js" defer></script>
 <script src="pages/budget.js" defer></script>
+<script src="pages/intake-yarn-data.js" defer></script>
 <script src="pages/dashboard.js" defer></script>
 <script src="pages/home-money.js" defer></script>
 <script src="pages/cost.js" defer></script>
@@ -100,8 +112,8 @@
 <script src="pages/compare.js" defer></script>
 <script src="pages/pack.js" defer></script>
 <script src="pages/fx.js" defer></script>
+<script src="pages/fx-in.js" defer></script>
 <script src="pages/freight.js" defer></script>
-<script src="pages/blendyarns.js" defer></script>
 <script src="pages/costchecks.js" defer></script>
 <script src="pages/blocks.js" defer></script>
 <script src="pages/admin-shared.js" defer></script>
@@ -110,6 +122,7 @@
 <script src="pages/admin-switches.js" defer></script>
 <script src="pages/admin-health.js" defer></script>
 <script src="pages/connections.js" defer></script>
+<script src="pages/notify.js" defer></script>          <!-- Notifications: window.RP_NOTIFY, the bell's sheet (FE-Notifications) -->
 <script src="access.js" defer></script>
 <script src="pages/users.js" defer></script>
 <!-- Purchases, one file a page (the block split, 7 Dec 2026): what they share first, then the price popup, then the pages -->
@@ -130,11 +143,12 @@
 <script src="pages/supplier-page.js" defer></script>
 <script src="pages/rightcost-item.js" defer></script>
 <script src="pages/rightcost-shared.js" defer></script>
-<script src="pages/rightcost-mills.js" defer></script>
 <script src="pages/rightcost-whatif.js" defer></script>
 <script src="pages/rightcost-desk.js" defer></script>
 <script src="pages/rightcost-meeting.js" defer></script>
 <script src="pages/rightcost-club.js" defer></script>
+<script src="pages/bulk-upload.js" defer></script>
+<script src="pages/all-uploads.js" defer></script>
 <script src="rightcost.js" defer></script>
 </body>
 </html>

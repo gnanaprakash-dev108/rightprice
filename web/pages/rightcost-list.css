@@ -1,0 +1,65 @@
+/* FE-RightCost-List: Right cost's list, its own look (one style file per page, GP, 7 Dec 2026). IA v3 (GP, 9 Dec 2026,
+   part G, pictures 04, 05 and 08): the Costing view (table.grid.rc-v-costing) fits 1366 x 900 with 13 rows and no sideways
+   scroll; the List view (table.grid.rc-v-list) scrolls sideways; on a phone, one card per fabric. Colours are FE-Kit's
+   variables (web/pages/common.css). */
+.rc-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--rp-text); }
+
+/* the header: words wrap only at a space (a word is never cut), the 8 cost groups on one light aqua band */
+table.grid.rc-v-costing th, table.grid.rc-v-list th { text-overflow: clip; }
+table.grid.rc-v-costing th .hl, table.grid.rc-v-list th .hl { overflow: visible; overflow-wrap: normal; }
+th .rc-w { white-space: nowrap; }
+th .rc-i { margin-left: 3px; font-weight: 400; text-transform: none; color: var(--rp-link); }
+table.grid.rc th[data-col^="cg"] { background: var(--rp-aqua-band); color: var(--rp-text); }
+table.grid.rc td.rc-should { background: var(--rp-aqua-band); }
+table.grid.rc tr:hover td.rc-should { background: var(--rp-hover); }
+table.grid.rc tr.picked td.rc-should { background: var(--rp-selected); }
+td.rc-should b { font-weight: 700; color: var(--rp-text); }
+
+/* the Costing view: two lines a row, set tight so every column shows in full at 1366 px */
+table.grid.rc-v-costing th, table.grid.rc-v-list th { padding: 3px 6px; font-size: 10.5px; letter-spacing: 0; }
+@media (pointer: coarse) { table.grid.rc-v-costing th, table.grid.rc-v-list th { font-size: 12px; } }          /* a touch screen (an iPad): headers 12 px (package E) */
+table.grid.rc-v-costing td { height: 46px; padding: 0 6px; font-size: 12.5px; line-height: 1.25; }
+table.grid.rc-v-list td { padding: 0 6px; font-size: 12.5px; }          /* the List view: one line a row, the cost groups as set as in the Costing view */
+table.grid.rc-v-costing td.rc-fab, table.grid.rc-v-costing td.rc-verdict, table.grid.rc-v-costing td.rc-should, table.grid.rc-v-costing td.rc-two { white-space: normal; }
+.rc-l1, .rc-l2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-l1 .code { font-weight: 700; color: var(--rp-link); }
+.rc-l1 .rc-name { color: var(--rp-text); }
+.rc-l2 { font-size: 11px; color: var(--rp-text2); }
+td.rc-should .rc-l2 { overflow: visible; text-overflow: clip; }
+td.rc-two > div:first-child { white-space: nowrap; }
+td.rc-two .rc-l2 .code.mill { font-size: 11px; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }          /* the quote whole; a long mill name under it ends in "…" (its full name on hover) */
+table.grid.rc-v-costing td.rc-verdict .pill { max-width: none; }
+table.grid.rc-v-costing td.rc-verdict .pill .pt { white-space: normal; }
+.rc-up { color: var(--rp-above); font-weight: 600; }
+.rc-down { color: var(--rp-link); }
+.rc-soft { color: var(--rp-text2); }
+.chip.rc-updating { font-size: 11.5px; padding: 1px 8px; border-radius: 10px; background: var(--rp-amber-soft); color: var(--rp-amber); white-space: nowrap; }
+
+/* the colours of the 8 cost groups: the key above the cards and each card's bar */
+.rc-cg0 { background: var(--rp-cg0); } .rc-cg1 { background: var(--rp-cg1); } .rc-cg2 { background: var(--rp-cg2); } .rc-cg3 { background: var(--rp-cg3); }
+.rc-cg4 { background: var(--rp-cg4); } .rc-cg5 { background: var(--rp-cg5); } .rc-cg6 { background: var(--rp-cg6); } .rc-cg7 { background: var(--rp-cg7); }
+
+/* a phone (picture 08): one card per fabric, no sideways scroll; its tick box and its text as the compact rows (web/phone.css
+   .crow), the lines set here (three classes, over phone.css's .crow .c1 ...) */
+.rc-cards { min-width: 0; }
+.rc-key { display: flex; flex-wrap: wrap; gap: 1px 9px; margin: 0 0 6px; font-size: 12px; line-height: 1.25; color: var(--rp-text2); }
+.rc-keyi { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.rc-keyi i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.rc-crows { background: var(--rp-card); border: 1px solid var(--rp-line); border-radius: 12px; overflow: hidden; }
+.crow.rc-card .rc-text { gap: 2px; min-width: 0; cursor: pointer; padding-top: 7px; padding-bottom: 7px; line-height: 1.3; }          /* four cards above the bar on a 664 px phone (package E) */
+.crow.rc-card .ck { margin-top: 0; }
+.crow.rc-card .rc-c1, .crow.rc-card .rc-c2, .crow.rc-card .rc-c3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; flex-wrap: nowrap; }
+.crow.rc-card .rc-c3 { align-items: center; flex-wrap: wrap; row-gap: 2px; font-size: 12.5px; }          /* a long verdict goes under the gap, whole */
+.crow.rc-card .rc-id { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crow.rc-card .rc-c3 .rc-id { flex: none; overflow: visible; }
+.crow.rc-card .rc-c1 .ccode { color: var(--rp-link); }
+.crow.rc-card .rc-c1 .rc-name { color: var(--rp-text); font-size: 13px; }
+.crow.rc-card .rc-sh { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; }
+.crow.rc-card .rc-c2 { font-size: 12px; color: var(--rp-text2); }
+.crow.rc-card .rc-fr { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.crow.rc-card .rc-c3 .pill { flex: none; max-width: 100%; margin-left: auto; }
+.rc-gap { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-gap small { font-size: 12px; }
+.crow.rc-card .rc-c4 { font-size: 12px; color: var(--rp-text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-bar { display: flex; height: 5px; border-radius: 3px; overflow: hidden; margin-top: 3px; background: var(--rp-line); }
+.rc-bar i { display: block; height: 100%; }

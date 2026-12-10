@@ -63,6 +63,7 @@ from collections import namedtuple
 import pandas as pd
 
 from rules import common, fab_groups, mills, rightcost
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import data_purchases as dp
 import grouping
 import masters
@@ -1214,6 +1215,7 @@ def too_big(size, name):
             "Split it in SAP by 6 months or by year, and upload each part.")
 
 
+@upload_log.logs("Purchase file", linked=lambda out: ("purchase", out["id"]))      # read by its own job: the row follows it
 def upload(filename, data, who=""):
     """A purchase-order file uploaded: kept as it came, and read in the background. Answers at once with its number.
     (Until 1 Dec 2026 the purchase file that came with the code went in first; part F1 retired it: the history holds
@@ -1418,6 +1420,7 @@ def history(code, frm=None, to=None):
         moves = dp.regroups_of(c, fab["id"])
     grp = fab_groups.history(got, p) if got is not None else None
     should, why, on = fab_groups.shoulds({code: fab}, own)[code]          # on its order month's yarn rates, as in Right cost
+    by_mill = fab_groups.shoulds_by_mill({code: fab}, own).get(code) or []    # IA v3 F (answer 26): each mill's line on its card
     if should is not None and fab_groups.route_note(fab):                 # not reliable: no figure leaves the server (recheck 4)
         should, why = None, "Not reliable (data conflict): " + fab_groups.route_note(fab)
     s = fab_groups.short_spec(fab["spec"]) if fab["spec"] else {}
@@ -1426,7 +1429,7 @@ def history(code, frm=None, to=None):
     others = [fab_groups.other_line(r, types_, rates_) for r in others_rows]
     out = {"code": code, "description": fab["description"], "lines": lines, "outliers": outliers, "to_check": to_check, "others": others[-300:][::-1], "others_count": len(others),
            **fab_groups.apart(others, p),
-           "should": should, "should_why": why, "should_on": on,
+           "should": should, "should_why": why, "should_on": on, "should_by_mill": by_mill if should is not None else [],
            "route_note": fab_groups.route_note(fab) if fab.get("choices") else None,      # GP, 30 Nov 2026: a print pattern costed with printing
            # metres and orders as Right cost has them: the last 12 months, ending today (GP's 12-month rule); the period
            # chosen on the slider has its own figures (in_period)

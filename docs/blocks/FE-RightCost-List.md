@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+Two views in the view menu (picture 05), each with its own column choices kept in the browser (`rc-colOrder:costing`, `rc-colOrder:list` …; the choices kept before dropped once, GP's answer 13): the Costing view (picture 04: Fabric with the construction line, the 8 cost groups on one aqua band, Should-cost with "… with freight" when freight is set (GP's answer 12) and the price basis behind its ⓘ, Quoted with the mill, Gap %, Gap Rs, Verdict with Firm or Tool unsure; whole at 1366 x 900, 13 rows, no sideways scroll) and the List view (the fabric code, the quote template's columns from `GET /api/costs/template`, asked only while it is shown, then the cost groups and the figures). On a phone one card per fabric (picture 08) with the colour key once above the cards and "Tool unsure: why" on an unsure card (GP's answer 11). The ⋮: Quote uploads (n) and Download Excel (today's menu, GP's answer 2); the ticked rows' bar: Compare the two ticked, the Negotiation pack only while the Calculator's switch shows it (GP's answers 3 and 6); "being brought up to date" a small chip by the count (GP's answer 7). New file `web/pages/rightcost-list.css`. Figures and verdicts unchanged. Checked: check_browser 1b, g-rc (`checks/rcviews_browser.py`).
+
 ## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
 
 GP: each page its own front-end block, its code moved as is. `web/pages/rightcost-table.js` (the one table design) is FE-Kit's now; the page's head and tabs are FE-RightCost-Shared's (`renderRightCost`, moved from the shell's render()). This block keeps `rightcost-filters.js` and `rightcost-list.js`, unchanged.

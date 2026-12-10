@@ -1,4 +1,4 @@
-/* FE-RightCost-Uploads: Right cost > Uploads' own look (web/pages/uploads.js; cut from calculator.css, 7 Dec 2026). */
+/* FE-RightCost-Uploads: Right cost > Quote uploads' own look (web/pages/uploads.js; cut from calculator.css, 7 Dec 2026). */
 .upl-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .upl-set { display: grid; gap: 8px; max-width: 640px; }
 .upl-set select, .upl-set input { min-height: 36px; font: inherit; max-width: 100%; box-sizing: border-box; }

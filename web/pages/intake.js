@@ -1,10 +1,15 @@
-/* Prices > Bring in prices: yarn prices from a file, a web page or a price service. Every route ends in a table a
-   person reviews; only then is anything added to the market reference. The yarn master is never changed here. */
+/* Market prices > Yarn prices > Bring in prices: yarn prices from a file, a web page or a price service. Every route ends in a table a
+   person reviews; only then is anything added to the market reference. The yarn master is never changed here.
+   IA v3 part D4 (picture 02): three cards, Upload a file · From a web page · From a price service (do:edit_rates); below
+   them Data sources and Our mills' prices with Price sites' data, moved from Yarn forecast (web/pages/intake-yarn-data.js),
+   for a role with page:forecast (part D8: such a role without do:edit_rates sees those two only). #intake/sources and
+   #intake/mills (#forecast/sources and /mills open them) bring that card into view. */
 (function () {
   "use strict";
-  const { $, h, api, postJSON, toast, dataTable, pageHead } = RP.kit;
+  const { $, h, fill, api, postJSON, toast, dataTable, can } = RP.kit;
 
-  RP.page("intake", { title: "Bring in prices", section: "Prices" }, async () => {
+  RP.page("intake", { title: "Bring in prices", section: "Prices", v3: true }, async (arg, ctx) => {
+    const ways = can("do:edit_rates"), forecastOk = can("page:forecast") && !!window.RPYarnData;
     const work = h("div", { "aria-live": "polite" });
     const fail = e => work.replaceChildren(h("div", { class: "notice err", role: "alert" }, e.message));
     const busy = () => work.replaceChildren(h("p", { class: "empty" }, "Reading..."));
@@ -62,11 +67,37 @@
     file.addEventListener("change", async () => { if (!file.files[0]) return; const fd = new FormData(); fd.append("file", file.files[0]); busy(); try { got(await (await api("/api/intake/file", { method: "POST", body: fd })).json()); } catch (e) { fail(e); } });
     const inp = (id, label, attrs) => h("div", { class: "field" }, h("label", { for: id }, label), h("input", Object.assign({ id, type: "text" }, attrs)));
     const send = (path, body) => async e => { e.preventDefault(); busy(); try { got(await (await postJSON(path, body())).json()); } catch (err) { fail(err); } };
-    return [...pageHead("Bring in yarn prices", "From a price list, a circular, a web page or a price service. Every route ends in a table you review; only then is anything added to the market reference."),
-      h("div", { class: "grid g3" },
-        h("div", { class: "card" }, h("h3", {}, "A file"), h("label", { for: "in-file", class: "sub", style: "display:block;margin-bottom:8px" }, "Excel, CSV, PDF or a picture of a price list"), file, h("p", { class: "sub", style: "margin:10px 0 0" }, "A scanned PDF or a picture cannot be read; it is kept as the source and you type its rates.")),
-        h("form", { class: "card", onsubmit: send("/api/intake/link", () => ({ url: $("#in-url").value })) }, h("h3", {}, "A web page"), inp("in-url", "Page address", { placeholder: "https://...", required: true }), h("div", { class: "row-actions" }, h("button", { class: "btn", type: "submit" }, "Read page")), h("p", { class: "sub", style: "margin:10px 0 0" }, "Pages behind a login cannot be read.")),
-        h("form", { class: "card", onsubmit: send("/api/intake/api", () => ({ url: $("#in-api").value, header_name: $("#in-hn").value, header_value: $("#in-hv").value })) }, h("h3", {}, "A price service (JSON)"), inp("in-api", "Web address of the price service", { required: true }), h("div", { class: "fields", style: "margin-top:10px" }, inp("in-hn", "Header name", { placeholder: "x-api-key" }), inp("in-hv", "Header value", { type: "password", autocomplete: "off" })), h("div", { class: "row-actions" }, h("button", { class: "btn", type: "submit" }, "Call")), h("p", { class: "sub", style: "margin:10px 0 0" }, "The key is used for this one call and is not saved."))),
-      h("div", { style: "margin-top:16px" }, work)];
+    // a card's fields open under its button (picture 02: each card a title, one line and its button)
+    const more = (label, fields) => {
+      const box = h("div", { class: "ib-more", hidden: true }, fields);
+      return [h("button", { class: "btn", type: "button", "aria-expanded": "false", onclick: e => { box.hidden = !box.hidden; e.currentTarget.setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) { const f = box.querySelector("input"); if (f) f.focus(); } } }, label), box];
+    };
+    const icon = d => h("span", { class: "ib-icon", html: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>` });
+    const cards = ways ? h("div", { class: "ib-ways" },
+      h("div", { class: "card ib-way", "data-way": "file" }, h("h3", {}, icon('<path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5"/><path d="M12 20v-9m0 0-3 3m3-3 3 3"/>'), "Upload a file"),
+        h("p", { class: "sub" }, "Excel, CSV, PDF or a picture"), h("label", { for: "in-file", class: "btn ib-pick" }, "Choose a file"), file),
+      h("form", { class: "card ib-way", "data-way": "page", onsubmit: send("/api/intake/link", () => ({ url: $("#in-url").value })) },
+        h("h3", {}, icon('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'), "From a web page"), h("p", { class: "sub" }, "Paste the page's address"),
+        more("Read the page", [inp("in-url", "Page address", { placeholder: "https://...", required: true }), h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "submit" }, "Read page"))])),
+      h("form", { class: "card ib-way", "data-way": "api", onsubmit: send("/api/intake/api", () => ({ url: $("#in-api").value, header_name: $("#in-hn").value, header_value: $("#in-hv").value })) },
+        h("h3", {}, icon('<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 11 7.6-4M8.2 13l7.6 4"/>'), "From a price service (API)"),
+        h("p", { class: "sub" }, "A connected service, its key typed here"),
+        more("Connect", [inp("in-api", "Web address of the price service", { required: true }), h("div", { class: "fields", style: "margin-top:10px" }, inp("in-hn", "Header name", { placeholder: "x-api-key" }), inp("in-hv", "Header value", { type: "password", autocomplete: "off" })),
+          h("div", { class: "row-actions" }, h("button", { class: "btn primary", type: "submit" }, "Call"))]))) : null;
+    // Data sources and Our mills' prices (page:forecast), each drawn into its own card
+    const srcBox = h("div", { class: "card ib-part yf-body", id: "ib-sources", "data-part": "sources" }, h("p", { class: "empty" }, "Loading…"));
+    const millBox = h("div", { class: "card ib-part", id: "ib-mills", "data-part": "mills" }, h("p", { class: "empty" }, "Loading…"));
+    if (forecastOk) {
+      const draw = async (box, f, head) => { try { await f(box, ctx); if (head) box.prepend(head); } catch (e) { fill(box, h("div", { class: "notice err", role: "alert" }, e.message)); } };
+      await Promise.all([draw(srcBox, RPYarnData.sources, h("div", { class: "card-head" }, h("h2", {}, "Data sources"))), draw(millBox, RPYarnData.mills)]);
+    }
+    const want = String(arg || "").split("/")[0];
+    if (forecastOk && (want === "sources" || want === "mills")) setTimeout(() => { const el = want === "sources" ? srcBox : millBox; if (el.isConnected) el.scrollIntoView({ block: "start" }); }, 0);
+    // one line at most on the page; the rest behind the ⓘ beside the title (CLAUDE.md rule 5)
+    ctx.info("From a price list, a circular, a web page or a price service. Every route ends in a table you review; only then is anything added to the market reference. The yarn master is never changed here.",
+      "A scanned PDF or a picture cannot be read; it is kept as the source and you type its rates. Pages behind a login cannot be read. A price service's key is used for that one call and is not saved.",
+      forecastOk ? "Data sources: each source is read on the server into a review table; nothing is kept until you keep it. Keeping works the forecast out again. A source that is off is not read, and what is kept from it is left out of the forecast." : null,
+      forecastOk ? "Our mills' prices and the price sites' data feed the forecast of the fibres whose scope is theirs, and today's should-cost of their yarns. A price site's PDF or Excel comes in through Upload a file above: review the rows, then \"Add as a price site's data\"." : null);
+    return [h("div", { class: "ib-page" }, cards, ways ? h("div", { class: "ib-work" }, work) : null, forecastOk ? [srcBox, millBox] : null)];
   });
 })();

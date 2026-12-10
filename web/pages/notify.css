@@ -1,0 +1,76 @@
+/* Notifications (FE-Notifications, IA v3 part I): the sheet the bell opens. A computer: a card beside the folded side panel,
+   level with its foot. A phone: the shared bottom sheet (.bsheet, web/phone.css) with this body. FE-Kit's colours only. */
+.nt-pop { position: fixed; bottom: 10px; left: 72px; z-index: 32; width: min(380px, calc(100vw - 80px)); max-height: calc(100vh - 20px); overflow: auto;
+  background: var(--rp-card); color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 14px; padding: 14px 16px 16px;
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--rp-ink) 18%, transparent); font-family: var(--rp-font); animation: nt-pop .14s ease-out; }
+@keyframes nt-pop { from { transform: translateX(-6px); opacity: 0; } }
+.nt-pop .nt-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 4px; }
+.nt-pop .nt-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--rp-text); }
+.nt-x { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--rp-text2); cursor: pointer; }
+.nt-x:hover { background: var(--rp-hover); color: var(--rp-text); }
+
+.nt-body { font-size: 13px; color: var(--rp-text); }
+.nt-sec { padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--rp-line); }
+.nt-sec.nt-first { border-top: 0; margin-top: 0; padding-top: 4px; }
+.nt-sec h3 { margin: 0 0 4px; font-size: 13.5px; font-weight: 700; color: var(--rp-text); }
+.nt-line { margin: 0 0 8px; color: var(--rp-text2); line-height: 1.45; }
+.nt-warn { color: var(--rp-amber); }
+.nt-sub { color: var(--rp-text2); font-size: 12px; }
+
+.nt-state { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; margin: 2px 0 10px; color: var(--rp-text2); }
+.nt-state .nt-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rp-line); box-shadow: inset 0 0 0 1px var(--rp-text2); }
+.nt-state.on { color: var(--rp-text); }
+.nt-state.on .nt-dot { background: var(--rp-aqua); box-shadow: none; }
+.nt-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-acts .btn.fill { background: var(--rp-primary); color: var(--rp-on-primary); }
+.nt-acts .btn.line, .nt-dev .btn.line { border: 1px solid var(--rp-line); background: var(--rp-card); color: var(--rp-text); }
+.nt-acts .btn:disabled { opacity: .45; cursor: default; }
+.nt-test { margin: 10px 0 0; padding: 8px 10px; border-radius: 9px; background: var(--rp-card2); font-weight: 600; }
+.nt-test.nt-shown { background: var(--rp-aqua-soft); }
+.nt-test.nt-refused, .nt-test.nt-error { background: var(--rp-amber-soft); color: var(--rp-amber); }
+.nt-test .nt-sub { font-weight: 400; }
+.nt-msg { margin: 10px 0 0; color: var(--rp-text2); }
+
+/* the message, as a phone's lock screen shows it (picture 08) */
+.nt-prev { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--rp-card2); border: 1px solid var(--rp-line); margin-top: 6px; }
+.nt-logo { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--rp-aqua); color: var(--rp-on-aqua); font-weight: 700; }
+.nt-ptext { min-width: 0; flex: 1; }
+.nt-ptop { display: flex; justify-content: space-between; gap: 8px; }
+.nt-ptop span { color: var(--rp-text2); font-size: 11.5px; }
+.nt-pbody { color: var(--rp-text); line-height: 1.45; overflow-wrap: anywhere; }
+
+/* which yarns */
+.nt-shead { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.nt-count, .nt-saved { color: var(--rp-text2); font-size: 12px; }
+.nt-saved { color: var(--rp-link); }
+.nt-link { margin-left: auto; background: none; border: 0; padding: 2px 0; color: var(--rp-link); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.nt-find { width: 100%; box-sizing: border-box; height: 36px; margin: 8px 0 6px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--rp-line);
+  background: var(--rp-card); color: var(--rp-text); font: inherit; font-size: 13px; }
+.nt-find:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: 0; }
+.nt-list { max-height: 220px; overflow: auto; border: 1px solid var(--rp-line); border-radius: 10px; padding: 4px 0; }
+.nt-g { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--rp-text2); padding: 8px 12px 2px; }
+.nt-pick { display: flex; align-items: center; gap: 10px; padding: 6px 12px; cursor: pointer; }
+.nt-pick:hover { background: var(--rp-hover); }
+.nt-pick.on { font-weight: 600; }
+.nt-pick input { width: 16px; height: 16px; margin: 0; accent-color: var(--rp-aqua); flex: none; }
+.nt-pname { flex: 1; min-width: 0; }
+.nt-pval { color: var(--rp-text2); font-size: 12px; font-weight: 400; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* your devices */
+.nt-devs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.nt-dev { display: flex; align-items: center; gap: 10px; }
+.nt-dtext { flex: 1; min-width: 0; }
+.nt-here { margin-left: 8px; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--rp-aqua-soft); color: var(--rp-text); }
+.nt-dev .nt-small { height: 30px; padding: 0 10px; font-size: 12px; flex: none; }
+
+/* an iPhone in a Safari tab: the Add to Home Screen steps */
+.nt-steps { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.45; }
+
+/* a phone: the shared sheet's body; rows big enough for a finger */
+.bsheet.nt-sheet .nt-body { font-size: 14px; }
+.bsheet.nt-sheet .nt-acts .btn { min-height: 44px; flex: 1; }
+.bsheet.nt-sheet .nt-pick { min-height: 44px; }
+.bsheet.nt-sheet .nt-find { height: 44px; font-size: 15px; }
+.bsheet.nt-sheet .nt-list { max-height: 260px; }
+.bsheet.nt-sheet .nt-dev .nt-small { height: 40px; }
+@media (prefers-reduced-motion: reduce) { .nt-pop { animation: none; } }

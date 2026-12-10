@@ -2,7 +2,10 @@
    cards, the selection bar, status and remarks kept on the server, the More actions). Split from web/rightcost.js on
    1 Dec 2026, moved as it was. */
 "use strict";
-const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.moreActions.map(a => ({ label: a, run: () => moreAction(a, rows) })),
+// IA v3 part G3: the ⋮ holds Quote uploads (n) (for whoever opens that page, shown to admins first) and Download Excel, which
+// opens today's menu of files (GP's answer 2), anchored at the ⋮
+const moreMenu = rows => e => { const at = e.currentTarget; return menu(at, [...CONFIG.modules.costs.moreActions.filter(a => a !== "Quote uploads" || (can("page:list") && calcShown()))
+    .map(a => ({ label: actionLabel(a), run: () => a === "Download Excel" ? calcDownloadMenu(at) : moreAction(a, rows) })),
   state.tab === "items" && state.view === "list" ? { label: "Columns…", run: () => columnChooser() } : null,
   // part F3: the shared table's Export, as shown: every row the search and filters keep, sorted as shown, the columns
   // shown in their order (the server writes the file: POST /api/costs/download {shown}, rules/table_tool.py shown_file)
@@ -13,15 +16,16 @@ const moreMenu = rows => e => menu(e.currentTarget, [...CONFIG.modules.costs.mor
   // a phone's one control for how the rows look (package E): compact rows, the detailed cards, or the table
   ...(phone() && state.tab === "items" ? ["-", { head: "Rows" }, { label: "Compact", on: state.view === "card" && density() === "compact", run: () => { store.set("density", "compact"); setView("card"); } },
     { label: "Detailed", on: state.view === "card" && density() === "detailed", run: () => { store.set("density", "detailed"); setView("card"); } },
-    { label: "Table", on: state.view === "list", run: () => setView("list") }] : [])].filter(Boolean), { right: true, title: "More" });
+    { label: "Table", on: state.view === "list", run: () => setView("list") }] : [])].filter(Boolean), { right: true, title: "More" }); };
 // the list as shown, for Export: the headings and each row's cells as the table shows them (a figure as its number)
 function shownTable(rows) {
   const cols = columns(rows).filter(c => !["select", "status", "thumb"].includes(c.type));
   const cellText = (r, c) => {
     if (c.type === "num") { const v = c.value ? c.value(r) : r[c.id]; return v === null || v === undefined || v === "" || !isFinite(Number(v)) ? null : Number(v); }
     if (c.type === "edit-dd" || c.type === "edit-text") return String(val(r, c.id) || "");
-    const td = cellFor(r, c, () => "", () => null, null);
-    return (td.textContent || "").replace(/\s+/g, " ").trim();
+    const td = cellFor(r, c, () => "", () => null, null), said = e => (e.textContent || "").replace(/\s+/g, " ").trim();
+    if (td.querySelector(".rc-l2")) return [...td.children].map(said).filter(Boolean).join(" · ");          // a two-line cell (part G9): its lines apart
+    return said(td);
   };
   return { heads: cols.map(c => headOf(c) || c.header || c.id), rows: rows.map(r => cols.map(c => cellText(r, c))) };
 }
@@ -51,9 +55,9 @@ function toolbar(rows) {
   const slider = items && state.view === "card" ? h("input", { type: "range", class: "slider", min: "80", max: "200", value: String(state.cardSize), "aria-label": "Card size", oninput: e => { state.cardSize = Number(e.target.value); store.set("cardSize", state.cardSize); const c = $(".cards"); if (c) c.style.gridTemplateColumns = `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))`; } }) : null;
   // part F3-C: the one table's toolbar (web/pages/rightcost-table.js RP.table.toolbar), handed Right cost's own state
   return RP.table.toolbar({ input, mode: s.mode, run: runSearch, likeTip: "Search: code, description or supplier contains", exactTip: "Exact search: the fabric code matches exactly",
-    count: !items || !state.rows.length ? null : countWords(rows.length, true), afterCount: [sch],
+    count: !items || !state.rows.length ? null : countWords(rows.length, true), afterCount: [sch, rcUpdating()],
     views: items ? { view: state.view, set: setView } : null, slider,
-    saved: { name: state.saved, menu: e => menu(e.currentTarget, [...mod.savedSearches, ...state.userSearches].map(x => ({ label: x.name, on: state.saved === x.name, run: () => applySaved(x) })).concat(state.userSearches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])) },
+    saved: { name: rcViewName(), menu: e => rcViewMenu(e.currentTarget) },          // IA v3 part G5: Costing view, List view, then the saved views
     sort: { name: sortName(), tip: st.dir === "asc" ? (st.field === "added" ? "Oldest to latest" : "Ascending") + ": click for descending" : (st.field === "added" ? "Latest to oldest" : "Descending") + ": click for ascending", flip: flipSort,
       menu: e => menu(e.currentTarget, sortFields().map(([k, l]) => ({ label: l, on: st.field === k, run: () => setSort(k) }))) },
     filtersOn: filtersOn(), openFilters: openDrawer, more: moreMenu(rows), sheet: sortSheet });
@@ -68,6 +72,9 @@ function searchTyped() {
     runSearch("like");
   }, 300);
 }
+// GP's answer 7: while the list is being brought up to date (the brain at work after a change), a small chip by the count
+const rcUpdating = () => state.updating && state.rows.length ? tipOn(h("span", { class: "chip rc-updating" }, "Being brought up to date"),
+  "A minute or two after a change: the figures shown are the last worked out") : null;
 // "Showing 100 of 1,696 records", "1 record"
 const countWords = (n, showing) => n === 1 ? "1 record" : `${showing ? "Showing " : ""}${Math.min(state.shown, n).toLocaleString("en-IN")} of ${n.toLocaleString("en-IN")} records`;
 // filters or a search not yet saved under a name: offered as a link, never asked for
@@ -76,7 +83,7 @@ function chipsRow(rows) {
   const chips = [], s = state.search;
   if (phone()) {
     if (!state.rows.length) { /* no count while the costings come, or when they could not be loaded */ }
-    else if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)));
+    else if (state.tab === "items") chips.push(h("span", { class: "count", "aria-live": "polite" }, countWords(rows.length, false)), rcUpdating());
     else chips.push(h("span", { class: "count" }, `Sorted by ${sortName()} ${state.supSort.dir === "asc" ? "\u25B2" : "\u25BC"}`));
     if (s.active) chips.push(h("span", { class: "chip" }, `${s.active.mode === "exact" ? "Exact" : "Search"}: ${s.active.text.length > 24 ? s.active.text.slice(0, 24) + "…" : s.active.text}`, tipOn(h("button", { type: "button", onclick: () => { s.active = null; s.text = ""; rerunWithSkeleton(); } }, "✕"), "Clear the search")));
   }
@@ -127,7 +134,7 @@ function skeletonRows() {
 function emptyState() {
   const s = state.search.active, kids = [];
   if (state.cls === "Fabric list" && !state.counts["Fabric list"]) return RP.kit.emptyState({ title: "No quotes yet", line: "Upload a mill's quote sheet: each row is costed by the brain and set against its quote.",
-    button: can("do:upload") ? ["Upload quotes", () => calcUpload()] : null });
+    button: can("do:upload") ? ["Bulk upload", () => calcUpload()] : null });
   if (s && s.mode === "like") {
     const pool = state.rows.filter(r => state.cls === "*" || r.source === state.cls), ts = terms(s.text).map(t => t.toLowerCase().replace(/(ed|s)$/, ""));
     const offers = [];
@@ -170,43 +177,10 @@ const ABOVE = new Set(["Push", "Ask break-up, above range"]);
 // ("Printed*", "Yarn Dyed + print") and a short line on a phone's row, the reason on hover or a tap (the cold review of 9aa559a)
 const routeMark = r => !r.route_note ? (r.route || "") : r.route === "Printed" ? "Printed*" : `${r.route} + print`;
 const routeShort = r => !r.route_note ? "" : r.route === "Printed" ? "Costed as Printed: its pattern says print" : `Costed as ${r.route} with printing: its pattern says print`;
-/* A phone's compact rows (package E, GP's choice of 30 Nov 2026, as Mailhub's list): flush rows with dividers, about 100 px
-   each, so four or more show on an iPhone 13. Line 1 the code and the supplier; line 2 Paid, Should-cost and the gap (%
-   and Rs); line 3 the verdict and whether the tool is sure. A tap anywhere opens the fabric; the tick box is its own 44 px
-   target. The figures are the cards' (the same fields, the same formats); "Detailed" in ⋮ gives the cards back. */
-function compactView(rows) {
-  const shown = rows.slice(0, state.shown);
-  const list = h("div", { class: "crows", role: "list" }, shown.map(r => {
-    const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
-    ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
-    const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
-    // as the cards (PR 43): a row the tool is unsure of has its gap figures grey
-    const up = ABOVE.has(r.band) && isFirm(r) ? " up" : r.trust && !isFirm(r) ? " soft" : "", working = r.band === "Working it out";
-    const part = (label, v, cls) => h("span", { class: "cf" + (cls || "") }, h("small", {}, label), " ", h("b", {}, v));
-    // the gap in rupees on the verdict's line, said short as the tiles say it (Rs 4.9 lakh; package C's RPPhone.short), the full figure in its title
-    const gapFull = priced && costed && r.excess !== null && r.excess !== undefined ? "Rs " + n0(r.excess) : "";
-    const gapRs = gapFull && typeof RPPhone !== "undefined" ? RPPhone.short(gapFull) || gapFull : gapFull;
-    const row = h("div", { class: "crow" + (state.selection.has(k) ? " picked" : ""), role: "listitem", "data-key": k },
-      h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
-      h("div", { class: "ctext", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
-        h("div", { class: "c1" }, h("b", { class: "ccode" }, r.code), r.supplier ? h("span", { class: "csup2" }, r.supplier) : null),
-        h("div", { class: "c2" }, part(priceWord(r), priced ? n2(r.price) : "no price"), part(r.basis_label === "should-cost + freight" ? "Should+fr" : "Should", costed ? n2(r.should_delivered ?? r.should) : "not costed"),
-          priced && costed ? h("span", { class: "cf gap" + up }, h("small", {}, "Gap"), " ", h("b", {}, pc(r.gap_pct))) : null),
-        h("div", { class: "c3" }, working ? h("span", { class: "cmuted" }, "Verdict being worked out") : r.replaced_words || r.duplicate_of ? h("span", { class: "cmuted" }, r.replaced_words || "Duplicate of " + r.duplicate_of) : bandPill(r.band),
-          r.trust && !working && !r.duplicate_of && !r.replaced_words && r.trust.level === "firm" ? h("span", { class: "ctrust", title: [r.trust.label + (r.trust.note ? " · " + r.trust.note : "")].concat(r.trust.reasons || []).join(". ") }, r.trust.note ? "Firm · " + r.trust.note : "Firm") : null,
-          val(r, "nego") ? h("span", { class: "cnego" }, val(r, "nego")) : null,
-          gapRs ? h("span", { class: "cgrs" + up, title: (r.source === "Purchase orders" ? "Gap Rs (total): " : "Gap Rs, total (quote): ") + gapFull }, gapRs) : null),
-        // a row the tool is unsure of says why, as the computer's list does ("Tool unsure: placeholder rates"): a phone shows no
-        // tooltips, so the reason is a line of its own on these rows only (the combined review of 1 Dec 2026)
-        r.trust && !working && !r.duplicate_of && r.trust.level !== "firm" ? h("div", { class: "c4" }, h("span", { class: "ctrust unsure" }, r.trust.label || "Tool unsure")) : null,
-        r.route_note ? h("div", { class: "c4 croute", title: r.route_note }, routeShort(r)) : null));
-    row.addEventListener("click", e => { if (!e.target.closest(".ck, .ctext")) openDetail(r); });
-    return row;
-  }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`));
-  return list;
-}
+/* A phone's compact rows (package E) are, since IA v3 part G12, the cards of picture 08 (rcPhoneCards, below); "Detailed" in
+   ⋮ gives package A's cards back, "Table" the table. */
 function cardView(rows) {
-  if (phone() && density() === "compact") return compactView(rows);
+  if (phone() && density() === "compact") return rcPhoneCards(rows);          // IA v3 part G12: picture 08's cards
   const shown = rows.slice(0, state.shown);
   const grid = h("div", { class: "cards", style: { gridTemplateColumns: `repeat(auto-fill, minmax(${Math.round(state.cardSize * 1.3)}px, 1fr))` } }, shown.map(r => {
     const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
@@ -253,7 +227,8 @@ function renderSelbar() {
         { label: "Add to a saved search", run: () => addToSaved(picked) },
         { label: "Download selected", run: () => download("/api/costs/download", { keys: picked.map(keyOf), extra: extras(picked) }, "RightCost selected.xlsx").then(() => toast("Downloaded")).catch(err => toast(err.message, false)) },
         { label: picked.length === 1 ? "Open in Create cost" : "Open in Create cost (tick one)", run: () => picked.length === 1 ? openCostPopup(picked[0]) : toast("Tick one row to open it", false) },
-        { label: "Negotiation pack for the ticked rows", run: () => moreAction("Negotiation pack", picked) },
+        !(can("page:pack") && calcShown()) ? null : { label: "Negotiation pack for the ticked rows", run: () => moreAction("Negotiation pack", picked) },
+        picked.length !== 2 || !rcTabShown(CONFIG.modules.costs.tabs.find(t => t[0] === "compare") || ["compare", "", { soon: true }]) ? null : { label: "Compare the two ticked", run: () => moreAction("Compare", picked) },
         !can("do:draft") ? null : { label: "Draft a message to the mill on the ticked rows", run: () => draftDialog({ type: "rows", keys: picked.map(keyOf) }, [...new Set(picked.map(r => r.supplier).filter(Boolean))][0] || "the mill", (picked.find(r => r.mill) || {}).mill) },
         !can("do:mark_seen") ? null : { label: "Mark quote alerts seen (for everyone)", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Yes").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has a quote alert to look at", false); markSeen(ids); } },
         !can("do:mark_seen") ? null : { label: "Bring back quote alerts marked seen", run: () => { const ids = picked.filter(r => val(r, "has_alert") === "Seen").map(r => r.id); if (!ids.length) return toast("None of the ticked rows has an alert marked seen", false); markSeen(ids, true); } },
@@ -337,7 +312,7 @@ function saveEdits() {
 }
 function moreAction(a, rows) {
   if (a === "Upload quotes") return calcUpload();          // part F2: Right cost is the Calculator
-  if (a === "Uploads") { location.hash = "#uploads"; return; }
+  if (a === "Uploads" || a === "Quote uploads") { location.hash = "#uploads"; return; }
   if (a === "Download Excel") return download("/api/costs/download", { keys: rows.map(keyOf), extra: extras(rows) }, "RightCost.xlsx").then(() => toast("Excel downloaded")).catch(e => toast(e.message, false));
   const tab = { "Create cost": "cost", "Compare": "compare", "Negotiation pack": "pack" }[a];
   if (tab === "pack") {
@@ -353,4 +328,203 @@ function moreAction(a, rows) {
     if (ticked.length && listed.length !== 2) return toast("Compare takes exactly two fabric-list rows. To compare a purchase order, open it in Create cost and press Add to list first", false);
   }
   if (tab) openPopup(tab);
+}
+
+// ================================================================== IA v3 part G (GP, 9 Dec 2026): Costing view and List view
+/* The view menu's first two entries set the table's columns, with no filter (part G5):
+   - Costing view (picture 04): Fabric (pinned: the code and the name; a grey line of warp × weft counts · EPI × PPI · route),
+     the eight cost groups under one light aqua band (hover: "Cost break-up, Rs per metre"), Should-cost (its second line
+     "<should-cost + freight> with freight" where the lane's freight is set, GP's answer 12), Quoted (the mill under it), Gap %,
+     Gap Rs (total) and Verdict (Firm or Tool unsure under it). Every other column is in the Columns panel, unticked.
+   - List view (picture 05): the fabric code (pinned), the quote template's columns in its order (GET /api/costs/template,
+     asked only while List view is shown), then the break-up, should-cost, should-cost + freight, the quote, the gap and the
+     verdict. A column empty on every row shown is hidden, as before.
+   Each view keeps its own column choices in this browser (rc-colOrder:costing, rc-colHidden:list ...: rcColKey); a saved
+   view keeps its filters and shows the columns of the last of the two used (Costing view at first). Everyone starts from the
+   Costing view: the column choices kept before IA v3 are dropped once (GP's answer 13). Layout only: every figure is the
+   server's, as before. */
+const RC_VIEWS = { costing: "Costing view", list: "List view" };
+const rcView = () => state.rcView === "list" ? "list" : "costing";
+const rcColKey = k => `${k}:${rcView()}`;
+// the cost groups' words on the table (GET /api/costs/groups gives them in COST_GROUPS' order)
+const RC_GROUP_HEADS = ["Yarn", "Yarn dyeing", "Sizing & weaving", "Dyeing & finishing", "Process wastage", "Overhead", "Margin", "Upcharges"];
+const RC_GROUP_WIDTHS = [52, 52, 64, 66, 66, 70, 56, 78];          // each header's longest word whole at 1366 x 900 (part G8)
+// the quote template's columns in its order after the fabric code (masters.TEMPLATE_COLUMNS, then rules/calculator.py
+// TEMPLATE_EXTRA; the code and the quoted price are the list's own columns): rules/fabric_detail.py template_columns
+const RC_TEMPLATE = ["Description", "Supplier", "Route", "Weave", "Pattern", "Finish", "Warp yarn", "Weft yarn", "Count system", "Warp count",
+  "Weft count", "Warp yarn dyeing", "Weft yarn dyeing", "Piece shade", "EPI", "PPI", "Finished width (in)", "Reed space (in)", "Loom type", "Mill tier",
+  "Order size", "Print method", "Dobby shafts", "Top beam", "Weft (yarn dyed)", "Rate card quantity", "Warp yarn price override",
+  "Weft yarn price override", "Weaving rate override (Rs/pick)", "Extra charge (Rs/m)", "Order quantity (m)", "Receiving plant", "Price unit",
+  "GST included", "Freight included"];
+const RC_TEMPLATE_NUM = new Set(["Warp count", "Weft count", "EPI", "PPI", "Finished width (in)", "Reed space (in)", "Dobby shafts", "Warp yarn price override",
+  "Weft yarn price override", "Weaving rate override (Rs/pick)", "Extra charge (Rs/m)", "Order quantity (m)"]);
+const RC_TEMPLATE_WIDE = { Description: 170, Supplier: 160, Route: 120, Weave: 116, "Piece shade": 110, "Loom type": 110, "Mill tier": 100, Finish: 120, "Warp yarn": 120, "Weft yarn": 120, "Order size": 120, "Rate card quantity": 130 };
+// the list's columns a template column shows in List view (not offered twice in its Columns panel)
+const RC_IN_TEMPLATE = new Set(["description", "supplier", "route", "weave", "finish", "pattern", "warp", "weft", "epippi", "width", "order_size", "metres"]);
+
+// the figures asked of the server for the views, each once per reading of the list: the cost groups (both views and the
+// phone's cards; the cache FE-Shell's costGroup keeps) and the template's values (List view only)
+const rcTpl = { rows: null, data: null, asking: false };
+// an answer that comes once the person has gone to another page redraws nothing there (that page asks for its own data)
+const rcRedraw = () => { if (!state.users && !state.frame && !state.supplier && !state.page && !state.detail) render(); };
+function rcGroups() {
+  if (cgMemo.rows !== state.rows && !cgMemo.asking && state.rows.length) {
+    cgMemo.asking = true; const rows = state.rows;
+    fetch("/api/costs/groups").then(x => x.ok ? x.json() : null).then(d => { cgMemo.rows = rows; cgMemo.data = d && d.rows || {}; cgMemo.asking = false; rcRedraw(); })
+      .catch(() => { cgMemo.rows = rows; cgMemo.data = {}; cgMemo.asking = false; });
+  }
+  return cgMemo.data;          // the last answer while the list's next reading is asked for: no blank flash on each refresh
+}
+const rcGroup = (r, i) => { const d = rcGroups(), g = d && d[keyOf(r)]; return g ? g[i] : null; };
+function rcTemplate(r, col) {
+  if (rcTpl.rows !== state.rows && !rcTpl.asking && state.rows.length && rcView() === "list") {
+    rcTpl.asking = true; const rows = state.rows;
+    fetch("/api/costs/template").then(x => x.ok ? x.json() : null).then(d => { rcTpl.rows = rows; rcTpl.data = d && d.rows || {}; rcTpl.asking = false; rcRedraw(); })
+      .catch(() => { rcTpl.rows = rows; rcTpl.data = {}; rcTpl.asking = false; });
+  }
+  const v = rcTpl.data && rcTpl.data[keyOf(r)];          // the last answer while the next is asked for
+  return v && v[col] !== undefined ? v[col] : null;
+}
+// "Cotton 40S" -> "40S", "Cotton 2/80" -> "2/80", "Linen 40 Lea" -> "40 Lea": the count in a yarn's name
+const rcCount = y => { const m = /(\d+(?:\/\d+)?(?:\s*(?:S|D|Lea|Nm|Ne))?)\s*$/i.exec(String(y || "").trim()); return m ? m[1] : String(y || ""); };
+const rcConstruction = r => [r.warp || r.weft ? `${rcCount(r.warp)} × ${rcCount(r.weft)}` : "", r.epi ? `${n0(r.epi)} × ${n0(r.ppi)}` : ""].filter(Boolean).join(" · ");
+const rcTrustWord = r => !r.trust || r.band === "Working it out" || r.duplicate_of || r.replaced_words ? "" : r.trust.level === "firm" ? "Firm" : "Tool unsure";
+// the gap's colour: above in red only where the tool is sure (as the cards: an unsure row's gap is just a gap)
+const rcGapClass = r => r.gap_pct === null || r.gap_pct === undefined ? "" : !isFirm(r) ? " rc-soft" : r.gap_pct > 0 ? " rc-up" : r.gap_pct < 0 ? " rc-down" : "";
+
+// the views' own cells
+function rcFabricCell(r, c, cls, st) {
+  const line2 = [rcConstruction(r), routeMark(r)].filter(Boolean).join(" · ");
+  return h("td", { class: cls(c, "rc-fab"), style: st, title: [r.code, r.description, line2].filter(Boolean).join(" · ") },
+    h("div", { class: "rc-l1" }, h("button", { type: "button", class: "code", onclick: () => openDetail(r) }, r.code), r.description ? h("span", { class: "rc-name" }, " " + r.description) : null),
+    line2 ? h("div", { class: "rc-l2" }, line2) : null);
+}
+function rcShouldCell(r, c, cls, st) {
+  const costed = r.should !== null && r.should !== undefined;
+  // GP's answer 12: no second line where the lane's freight is not set
+  const fr = costed && r.freight_set && r.should_delivered !== null && r.should_delivered !== undefined ? h("div", { class: "rc-l2" }, `${n2(r.should_delivered)} with freight`) : null;
+  return h("td", { class: cls(c, "rc-should"), style: st }, costed ? h("b", {}, n2(r.should)) : "", fr);
+}
+function rcQuotedCell(r, c, cls, st) {
+  const priced = r.price !== null && r.price !== undefined && r.price !== "";
+  return h("td", { class: cls(c, "rc-two"), style: st, title: r.supplier || null }, priced ? h("div", {}, n2(r.price)) : "", r.supplier ? h("div", { class: "rc-l2" }, r.mill ? h("button", { type: "button", class: "code mill", onclick: e => { e.stopPropagation(); location.hash = "#supplier/" + encodeURIComponent(r.mill); } }, millName(r.supplier)) : millName(r.supplier)) : null);          // the mill opens its supplier page, as the Supplier column does
+}
+function rcGapCell(fmt) {
+  return (r, c, cls, st) => { const v = val(r, c.id); return h("td", { class: cls(c, rcGapClass(r).trim()), style: st }, v === null || v === undefined || v === "" ? "" : fmt(v)); };
+}
+function rcVerdictCell(r, c, cls, st) {
+  if (r.band === "Working it out") return h("td", { class: cls(c, "rc-verdict"), style: st });          // said once, above the list
+  const off = r.replaced_words || r.duplicate_of;
+  const pill = h("span", { class: "pill", title: off ? (r.replaced_words || "Same order as " + r.duplicate_of) + ": in no total (part P1: each mill's latest quote of a code counts)" : r.band === "Ask break-up" && r.why_unsure ? r.why_unsure.join("; ") : null },
+    h("i", { style: { background: off ? "#B9BEC7" : BAND_COLOR[r.band] || "#B9BEC7" } }), h("span", { class: "pt" }, off ? r.replaced_words || "Duplicate of " + r.duplicate_of : r.band));
+  const w = rcTrustWord(r);
+  return h("td", { class: cls(c, "rc-verdict"), style: st, title: r.trust && w ? [r.trust.label].concat(r.trust.reasons || []).join(". ") : null }, pill, w ? h("div", { class: "rc-l2" }, w) : null);
+}
+// a header's words wrap only at a space (part G8): each word kept whole
+const rcHead = c => { const t = headOf(c); const words = typeof t === "string" ? t.split(" ").map((w, i) => [i ? " " : null, h("span", { class: "rc-w" }, w)]) : t;
+  return c.id === "should" ? [words, h("span", { class: "rc-i", "aria-hidden": "true" }, "ⓘ")] : words; };          // the price basis behind the ⓘ (part G3)
+
+// each view's columns: its own, in its order, then every other column of the list (unticked, in the Columns panel)
+const RC_BASE = CONFIG.modules.costs.columns.slice();
+const rcBase = id => RC_BASE.find(c => c.id === id);
+const RC_BREAKUP_HELP = "Cost break-up, Rs per metre";
+const rcGroupCols = () => RC_GROUP_HEADS.map((g, i) => ({ id: "cg" + i, header: g, width: RC_GROUP_WIDTHS[i], type: "num", fmt: n2, keep: true, band: true, value: r => rcGroup(r, i), help: RC_BREAKUP_HELP }));
+const rcShouldHelp = () => "Should-cost: what the fabric should cost ex-mill, Rs a metre (the sum of the cost break-up). " +
+  (CALC.data && CALC.data.basis ? CALC.data.basis.line : "Each quote is set against should-cost + freight.");
+const rcVerdictCol = () => Object.assign({}, rcBase("band"), { header: "Verdict", width: 132, keep: true, cell: rcVerdictCell });
+const rcGapCols = () => [Object.assign({}, rcBase("gap_pct"), { width: 58, keep: true, cell: rcGapCell(pc) }), Object.assign({}, rcBase("excess"), { width: 70, keep: true, cell: rcGapCell(n0) })];
+const rcRest = (taken, skip) => RC_BASE.filter(c => !taken.has(c.id) && !skip.has(c.id) && c.type !== "status").map(c => Object.assign({}, c, { pinned: false, hidden: true }));
+const rcStatusCol = () => Object.assign({}, rcBase("rowstatus"), { width: 18 });
+const RC_COLS = {};
+function rcColumns(view) {
+  if (RC_COLS[view]) return RC_COLS[view];
+  const should = Object.assign({}, rcBase("should"), { width: 96, keep: true });
+  Object.defineProperty(should, "help", { get: rcShouldHelp, enumerable: true });          // the price basis, behind the header's ⓘ (part G3)
+  let own;
+  if (view === "list") {
+    own = [rcBase("select"), Object.assign({}, rcBase("code"), { keep: true, width: 104 }),
+      ...RC_TEMPLATE.map(t => ({ id: "t:" + t, header: t, width: RC_TEMPLATE_WIDE[t] || Math.max(84, Math.min(150, t.length * 7 + 20)), type: RC_TEMPLATE_NUM.has(t) ? "num" : null,
+        fmt: RC_TEMPLATE_NUM.has(t) ? (v => v === null || v === undefined || v === "" ? "" : isFinite(Number(v)) ? Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 }) : String(v)) : null,
+        ...(t === "Supplier" ? { fmt: v => v ? millName(v) : "" } : {}),          // the mill's name, as on the other views (the code kept stays in the export)
+        value: r => rcTemplate(r, t), help: `${t}: as the quote template has it for the row` })),
+      ...rcGroupCols(), should, Object.assign({}, rcBase("should_delivered"), { width: 112, keep: true }),
+      Object.assign({}, rcBase("price"), { width: 84, keep: true }), ...rcGapCols(), rcVerdictCol()];
+  } else {
+    own = [Object.assign({}, rcBase("select"), { width: 30 }), { id: "fabric", header: "Fabric", width: 162, pinned: true, keep: true, value: r => r.code, cell: rcFabricCell,
+        help: "The fabric code and its name; under them the warp × weft counts, EPI × PPI and the route. A click on the code opens the fabric" },
+      ...rcGroupCols(), Object.assign(should, { width: 114, cell: rcShouldCell }), Object.assign({}, rcBase("price"), { width: 100, keep: true, cell: rcQuotedCell }), ...rcGapCols(), rcVerdictCol()];
+    Object.defineProperty(own[1], "width", { get: () => phone() ? 136 : 162, enumerable: true });          // a phone's frozen Fabric column stays narrow (package E)
+  }
+  const taken = new Set(own.map(c => c.id));
+  const skip = new Set(view === "list" ? RC_IN_TEMPLATE : ["code"]);
+  RC_COLS[view] = [...own, ...rcRest(taken, skip), rcStatusCol()];
+  return RC_COLS[view];
+}
+const rcTableClass = () => "rc-v-" + rcView();          // table.grid.rc-v-costing / rc-v-list (web/pages/rightcost-list.css)
+Object.defineProperty(CONFIG.modules.costs, "columns", { configurable: true, get: () => rcColumns(rcView()) });
+// the column choices of the view shown, as kept in this browser
+function rcLoadCols() {
+  state.colOrder = keptIds(store.get(rcColKey("colOrder"), null), null);
+  state.colHidden = new Set(keptIds(store.get(rcColKey("colHidden"), []), []));
+  state.colShown = new Set(keptIds(store.get(rcColKey("colShown"), []), []));
+  state.colWidth = keptWidths(store.get(rcColKey("colWidth"), {}));
+}
+(function rcViewsStart() {
+  // GP's answer 13: everyone starts from picture 04's Costing view; the column choices kept before are dropped, once
+  if (!store.get("viewsV3", false)) {
+    for (const k of ["colOrder", "colHidden", "colShown", "colWidth"]) { try { localStorage.removeItem("rc-" + k); } catch (e) { /* nothing kept */ } }
+    store.set("viewsV3", true);
+  }
+  state.rcView = store.get("rcView", "costing") === "list" ? "list" : "costing";
+  rcLoadCols();
+})();
+// Costing view or List view picked in the view menu: its columns, and no filter (part G5)
+function rcPickView(v) {
+  state.rcView = v === "list" ? "list" : "costing"; store.set("rcView", state.rcView); rcLoadCols();
+  document.querySelectorAll(".colpanel").forEach(e => e.remove());
+  if (state.view !== "list" && !phone()) { state.view = "list"; store.set(viewKey(), "list"); }          // the two views are the table's
+  applySaved(CONFIG.modules.costs.savedSearches[0]);
+}
+// the view menu (picture 05): Costing view, List view, a line, then the saved views and the person's own
+const rcViewName = () => state.saved === "Default" ? RC_VIEWS[rcView()] : state.saved;
+function rcViewMenu(anchor) {
+  const mod = CONFIG.modules.costs, plain = state.saved === "Default";
+  menu(anchor, [{ label: RC_VIEWS.costing, on: plain && rcView() === "costing", run: () => rcPickView("costing") },
+    { label: RC_VIEWS.list, on: plain && rcView() === "list", run: () => rcPickView("list") }, "-",
+    ...[...mod.savedSearches.slice(1), ...state.userSearches].map(x => ({ label: x.name, on: state.saved === x.name, run: () => applySaved(x) })),
+    ...(state.userSearches.length ? ["-", { label: "Delete a saved search…", run: deleteSaved }] : [])], { title: "Views" });
+}
+
+/* A phone's cards (part G12, picture 08; GP's answer 11): one card per fabric: the code and the name with the should-cost on
+   the right; the construction and the mill with "<should-cost + freight> with freight"; Quoted, the gap in Rs a metre and %
+   and the verdict; "Tool unsure: why" in grey on an unsure card; a thin bar of the eight cost groups, their colour key once
+   above the cards. A tap opens the fabric. */
+const rcGroupKey = () => h("div", { class: "rc-key", role: "note", "aria-label": "The colours of the cost groups" }, RC_GROUP_HEADS.map((g, i) => h("span", { class: "rc-keyi" }, h("i", { class: "rc-cg" + i }), g)));
+function rcGroupBar(r) {
+  const g = rcGroups(), v = g && g[keyOf(r)], tot = v ? v.reduce((a, x) => a + (x > 0 ? x : 0), 0) : 0;
+  if (!tot) return null;
+  return h("div", { class: "rc-bar", role: "img", "aria-label": "Cost break-up: " + v.map((x, i) => `${RC_GROUP_HEADS[i]} ${n2(x)}`).join(", ") },
+    v.map((x, i) => x > 0 ? h("i", { class: "rc-cg" + i, style: { width: (x / tot * 100).toFixed(2) + "%" } }) : null));
+}
+function rcPhoneCards(rows) {
+  const shown = rows.slice(0, state.shown);
+  return h("div", { class: "rc-cards" }, rcGroupKey(), h("div", { class: "crows rc-crows", role: "list" }, shown.map(r => {
+    const costed = r.should !== null && r.should !== undefined, priced = r.price !== null && r.price !== undefined && r.price !== "";
+    const working = r.band === "Working it out", unsure = r.trust && !working && !r.duplicate_of && !r.replaced_words && r.trust.level !== "firm";
+    const gap = priced && costed && r.gap !== null && r.gap !== undefined ? h("span", { class: "rc-gap" + rcGapClass(r) }, (r.gap > 0 ? "+" : r.gap < 0 ? "−" : "") + n2(Math.abs(r.gap)) + " ", h("small", {}, `(${pc(r.gap_pct)})`)) : null;
+    const verdict = working ? h("span", { class: "cmuted" }, "Verdict being worked out") : r.replaced_words || r.duplicate_of ? h("span", { class: "cmuted" }, r.replaced_words || "Duplicate of " + r.duplicate_of) : bandPill(r.band);
+    // a tick box of its own, 44 px, as the compact rows had (the ticked rows' bar: the pack, Compare); a tap elsewhere opens the fabric
+    const k = keyOf(r), ck = h("input", { type: "checkbox", class: "cb", "aria-label": `Select ${r.code}` }); ck.checked = state.selection.has(k);
+    ck.addEventListener("change", () => { ck.checked ? state.selection.add(k) : state.selection.delete(k); render(); });
+    return h("div", { class: "crow rc-card" + (state.selection.has(k) ? " picked" : ""), role: "listitem", "data-key": k },
+      h("label", { class: "ck", onclick: e => e.stopPropagation() }, ck),
+      h("div", { class: "ctext rc-text", role: "link", tabindex: "0", "aria-label": `Open ${r.code}`, onclick: () => openDetail(r), onkeydown: e => { if (e.key === "Enter") openDetail(r); } },
+        h("div", { class: "c1 rc-c1" }, h("span", { class: "rc-id" }, h("b", { class: "ccode" }, r.code), r.description ? h("span", { class: "rc-name" }, " " + r.description) : null), h("b", { class: "rc-sh" }, costed ? n2(r.should) : "not costed")),
+        h("div", { class: "c2 rc-c2" }, h("span", { class: "rc-id" }, [rcConstruction(r), r.supplier ? millName(r.supplier) : ""].filter(Boolean).join(" · ")),
+          costed && r.freight_set && r.should_delivered !== null && r.should_delivered !== undefined ? h("span", { class: "rc-fr" }, `${n2(r.should_delivered)} with freight`) : null),
+        h("div", { class: "c3 rc-c3" }, h("span", { class: "rc-id" }, `${priceWord(r)} ${priced ? n2(r.price) : "no price"} `, gap), verdict),
+        unsure ? h("div", { class: "c4 rc-c4" }, r.trust.label || "Tool unsure") : null,          // GP's answer 11: "Tool unsure: why"
+        r.route_note ? h("div", { class: "rc-c4 rc-route", title: r.route_note }, routeShort(r)) : null,
+        rcGroupBar(r)));
+  }), rows.length <= state.shown ? null : h("div", { class: "more" }, `Scroll for the next ${Math.min(CONFIG.pageSize, rows.length - state.shown)}…`)));
 }

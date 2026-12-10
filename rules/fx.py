@@ -1,5 +1,5 @@
 """Exchange rates by month (GP's decisions, 28 Nov 2026): rupees per unit of a currency, so an import purchase line (USD,
-EUR ...) is shown in rupees, apart from the rupee figures. Prices > Exchange rates; kept in the database only.
+EUR ...) is shown in rupees, apart from the rupee figures. Market prices > Exchange rates; kept in the database only.
 
 The rule (RULE below, also on the page):
 - one rate per currency and month, the month's: by default the RBI (FBIL) reference rate, its monthly average, entered
@@ -14,6 +14,7 @@ import datetime as dt
 import re
 
 from rules import common
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import store
 
 KIND = "fx"
@@ -77,12 +78,12 @@ def rate_for(currency, day, tab=None):
         return None, "no date on the line"
     hit = (tab if tab is not None else table()).get((cur, day[:7]))
     if hit is None:
-        return None, f"no exchange rate for {cur} in {dt.date.fromisoformat(day[:7] + '-01'):%b %Y} yet (Prices > Exchange rates)"
+        return None, f"no exchange rate for {cur} in {dt.date.fromisoformat(day[:7] + '-01'):%b %Y} yet (Market prices > Exchange rates)"
     return hit["rate"], f"{cur} at Rs {hit['rate']:,.4g} ({hit['source']}, {dt.date.fromisoformat(day[:7] + '-01'):%b %Y})"
 
 
 def rates():
-    """Prices > Exchange rates: every rate in force and every one kept, and the months and currencies the purchase history's
+    """Market prices > Exchange rates: every rate in force and every one kept, and the months and currencies the purchase history's
     import lines need, with or without a rate."""
     st = need_db()
     with st.tx() as c:
@@ -147,6 +148,7 @@ def add(payload, who=""):
             "said": None if held and held["id"] == new_id else "kept, but the rate paid holds for this month"}
 
 
+@upload_log.logs("Exchange rates", counts=upload_log.fx_counts)
 def import_file(filename, data, who=""):
     """A table of rates brought in as it is (.csv or .xlsx), one rate per row: month (YYYY-MM), currency, rate (or rate_inr:
     rupees per unit), and its source (a "source" column, else RBI's reference rate, described by a "days" or "method" column:

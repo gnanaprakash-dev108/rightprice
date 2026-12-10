@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
+
+The page is "Quote uploads" (part G13), at the same address (#uploads); its table "Mills' rate cards" reads "Mills' sheet terms read" (GP's answer 41). Checked: check_browser 2-calc.
+
 ## One block per page (7 Dec 2026, branch split-rc; GP's decision "one block per page"; not merged)
 
 Split from FE-Calculator (GP: each page its own front-end block): `web/pages/uploads.js`, unchanged. Its history before this is FE-Calculator's, now [FE-RightCost-Shared.md](FE-RightCost-Shared.md).

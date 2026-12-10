@@ -16,7 +16,7 @@ Quote terms (GP): quotes are delivered prices, freight included, GST excluded. E
                                + the freight a metre where the sheet's prices exclude freight
     should-cost, delivered = should-cost + the freight a metre (when the lane has a rate)
     gap = quote, delivered - should-cost, delivered
-The freight a metre is the lane's rate a kilo (Prices > Freight rates: the mill to the receiving plant) times the cloth's kilos
+The freight a metre is the lane's rate a kilo (Rates and settings > Freight charges: the mill to the receiving plant) times the cloth's kilos
 a metre (GSM x finished width in metres / 1000). With no rate for the lane: "Freight not set: the difference includes
 freight". The terms are ticked per upload, and every row says how its quote was put on that footing.
 
@@ -52,6 +52,7 @@ import masters
 import mill_sheet
 import store
 from rules import common, mills
+from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 
 TERMS_DEFAULT = {"freight_included": True, "gst_included": False, "gst_pct": 5.0}
 GST_RANGE = (0.0, 28.0)
@@ -61,7 +62,7 @@ PRICE_LIMITS = (1.0, 50000.0)            # a price a metre (as the tracker's)
 WHATIF_LIMITS = {"yarn": (-25.0, 40.0), "conv": (-20.0, 30.0)}      # the iFactory blueprint's sliders
 NOT_RELIABLE = "Not reliable (data conflict)"
 TEMPLATE_EXTRA = [("Order quantity (m)", "The metres the quote is for (the Rs at stake is the gap times these)"),
-                  ("Receiving plant", "The plant the cloth goes to (its freight lane: Prices > Freight rates); blank: the upload's plant"),
+                  ("Receiving plant", "The plant the cloth goes to (its freight lane: Rates and settings > Freight charges); blank: the upload's plant"),
                   ("Price unit", "Rs/m or Rs/kg: a price a kilo is put a metre (x the fabric's kg a metre); blank: the upload's terms"),
                   ("GST included", "Yes or No: Yes takes the GST out (/ 1.05 at 5%); blank: the upload's terms"),
                   ("Freight included", "Yes or No: No adds the lane's freight to the quote; blank: the upload's terms")]
@@ -182,7 +183,7 @@ FEATURE_ROUTES = frozenset({
     "GET /api/plan", "GET /api/plan/download", "GET /api/walkaway", "GET /api/meeting/mills", "GET /api/meeting",
     "GET /api/meeting/download", "POST /api/meeting/agreed", "GET /api/quotes/history", "GET /api/quotes/requote", "GET /api/club"})
 FEATURE_WORDS = ("The Negotiation desk, Mills, What-if, Uploads and Plan purchases are shown to admins first: an admin can show "
-                 "them to everyone (Right cost > Uploads > Settings).")
+                 "them to everyone (Right cost > Quote uploads > Settings).")
 
 
 def feature_shown_to(caller):
@@ -357,11 +358,14 @@ def lane_rate(supplier, plant):
     plant = str(plant or "").strip()
     if plant:
         r = freight.rate_for(supplier, plant, day, h)
-        if r is not None:
+        if r is not None and r["how"] != freight.DEFAULT_HOW:
             return float(r["rs_per_kg"]), f"the lane's rate ({r['how']}) to plant {plant}"
     group = mills.mill_key(freight.split_supplier(supplier)[1] if supplier else "")
+    dflt = freight.default_for(day, h)          # IA v3 F4: Standard's default, whenever no lane rate is found
+    if dflt is not None:
+        dflt = (float(dflt["rs_per_kg"]), f"Standard rates' default freight (from {dflt['valid_from']}): no lane rate found")
     if not group:
-        return None, "no mill named"
+        return dflt or (None, "no mill named")
     to = {}
     for rows in by.values():
         mine = [x for x in rows if x.get("mill_group") == group and (not plant or x["plant"] == plant)]
@@ -369,7 +373,7 @@ def lane_rate(supplier, plant):
             r = freight._in_force(mine, day)
             to.setdefault(r["plant"], []).append(float(r["rs_per_kg"]))
     if not to:
-        return None, f"no freight rate for {supplier}" + (f" to plant {plant}" if plant else "")
+        return dflt or (None, f"no freight rate for {supplier}" + (f" to plant {plant}" if plant else ""))
     if len(to) > 1:
         return None, f"{supplier} has freight lanes to {len(to)} plants: name the receiving plant on the upload"
     p, rates = next(iter(to.items()))
@@ -844,6 +848,8 @@ def rate_card_check(rows, m, mill=""):
     (mill_sheet.check_sums), and where its per-end or per-pick rate differs from the rest of the sheet or from the mill's
     earlier sheets. Returns {mill, card (this sheet's), words, earlier, earlier_words, rows_off}; each row gets r["card_msgs"]."""
     mill = _mill_of_sheet(rows, mill)
+    from rules import mill_cards
+    m = mill_cards.masters_for(mill, m)         # the mill's own card's terms when it has one (Q33), as its list rows are checked
     cards = {r["n"]: mill_sheet.implied_card(r["mill"]) for r in rows if r.get("mill")}
     card = mill_sheet.sheet_card(list(cards.values()))
     before = earlier_card(mill)
@@ -893,6 +899,8 @@ def _check_rows(rows, m, known, mill=""):
             errors.append(f"the metres ({qty:g}) are below zero")
         if not r["code"] and not r["mill"]:
             errors.append("no fabric code")
+        if r.get("no_mill"):
+            errors.append("no mill")            # Bulk upload: a file that names mills, and this row names none (mill_rule)
         if r["mill"] is None and not errors and not r["problems"]:
             try:
                 fabric_list.costing.cost_or_400(sel, m)
@@ -917,6 +925,20 @@ def _check_rows(rows, m, known, mill=""):
             r["status"], r["messages"] = "kept", r["notes"] + msgs
         seen.setdefault(r["_key"], r["n"])
     return rows
+
+
+def mill_rule(rows, mill):
+    """Bulk upload (GP's answer 49, 9 Dec 2026): each row keeps its Supplier as the file has it. The Mill box fills the rows
+    only when the whole file names no mill (a mill's own price sheet); in a file that names mills, a row with no Supplier is
+    left out ("no mill"). Whether the file names a mill."""
+    names = any(not _blank(r["sel"].get("Supplier")) for r in rows)
+    for r in rows:
+        if _blank(r["sel"].get("Supplier")):
+            if names:
+                r["no_mill"] = True
+            elif mill:
+                r["sel"]["Supplier"] = mill
+    return names
 
 
 def _list_sel(sel):
@@ -997,7 +1019,7 @@ def _preview(rows, m, mill=""):
         for code, sup in zip(log["Fabric code"], log["Supplier"] if "Supplier" in log.columns else [None] * len(log)):
             if not _blank(code):
                 held.setdefault(str(code).strip(), set()).add(mills.mill_key(str(sup or "")) if not _blank(sup) else "")
-    want = {r["n"]: (r["code"], r["sel"]) for r in rows if r["status"] in ("kept", "not costed") and not r.get("problems")}
+    want = {r["n"]: (r["code"], r["sel"], r["supplier"] or mill) for r in rows if r["status"] in ("kept", "not costed") and not r.get("problems")}
     try:
         got = brain.quote_costings(want, m) if want else {}
     except Exception:
@@ -1041,32 +1063,38 @@ def start_placing(source="start"):
         return False
 
 
+@upload_log.logs(upload_log.QUOTES, counts=upload_log.quote_counts)        # Claude's calculator_upload and today's upload: kept at once (answer 47)
 @common.one_at_a_time
-def accept(filename, data, payload=None, who=""):
+def accept(filename, data, payload=None, who="", template_by=""):
     """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
-    A start-up placing that failed is tried again first."""
+    A start-up placing that failed is tried again first. template_by: whose column template the file is read with and kept
+    under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it."""
     start_placing("upload")
     try:
-        return _accept(filename, data, payload, who)
+        return _accept(filename, data, payload, who, template_by)
     finally:
         forget_book()
 
 
-def _accept(filename, data, payload=None, who=""):  # noqa: C901
+def _accept(filename, data, payload=None, who="", template_by=""):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
     m = common.get_masters()
     t = terms_of(payload)
     payload = payload or {}
+    owner = str(template_by or who)                     # whose column template (Uploads' Import by an admin: the uploader's)
     try:
-        kind, rows, _, mapping = read_book(filename, data, m, payload, who)
+        kind, rows, _, mapping = read_book(filename, data, m, payload, owner)
     except NeedsMapping as e:
         raise common.Refused(400, "Say which of the sheet's columns is which first (Check the file asks for it). Its headings: "
                              + ", ".join(e.headings[:40]) + ". The tool's guess: " + json.dumps(e.guess))
     if not rows:
         raise common.Refused(400, "The sheet has the right headings but no fabric rows")
+    ticked = t["freight_included"]
     t = basis_of_kind(t, kind, mapping)
+    if payload.get("bulk"):         # Bulk upload's Import (rules/quote_job.py): its rows' mill as answer 49 says
+        mill_rule(rows, str(payload.get("mill") or "").strip())
     card = rate_card_check(rows, m, str((payload or {}).get("mill") or "").strip()) if kind == "mill sheet" else None
     rows = _check_rows(rows, m, _known(), str((payload or {}).get("mill") or "").strip())
     want = payload.get("sha256")
@@ -1099,6 +1127,8 @@ def _accept(filename, data, payload=None, who=""):  # noqa: C901
         dc.add_rows(c, [(row["Id"], uid, *placed.get(row["Id"], (None, "")), r["plant"]) for row, r in made])
         dc.set_info(c, [(row["Id"], r.get("info")) for row, r in made])
         dc.set_kept(c, uid)
+        if payload.get("bulk") and ticked and mill:        # answer 49: with Freight included ticked, Mill and Plant give the lane
+            dc.set_lane_from_upload(c, uid)
         record("calc_upload", uid, "kept", after={"label": label, "filename": filename, "kind": kind, "mill": mill, "plant": plant,
                                                  "rows_total": len(rows), "rows_kept": len(made), **t}, who=who, c=c)
     out.update(added=len(made), upload_id=uid)
@@ -1107,13 +1137,13 @@ def _accept(filename, data, payload=None, who=""):  # noqa: C901
             dc.add_card(c, dict(card["card"], mill_key=mills.mill_key(card["mill"]), mill=card["mill"], upload_id=uid, upload=label), who, _now())
         out["rate_card"] = {"mill": card["mill"], "words": card["words"], "rows_off": card["rows_off"]}
     if mapping:                     # GP: a layout is kept as a named template (the mill's, else the uploader's) and used again
-        key = mills.mill_key(mill) if mill else (f"by:{who}" if who else "")
+        key = mills.mill_key(mill) if mill else (f"by:{owner}" if owner else "")
         if key:
-            name = str(payload.get("template") or "").strip()[:80] or (f"{mill} layout" if mill else f"{who}'s layout")
+            name = str(payload.get("template") or "").strip()[:80] or (f"{mill} layout" if mill else f"{owner}'s layout")
             heads = sorted({v for v in mapping.values() if isinstance(v, str)})
             with st.tx(write=dc.KIND) as c:
-                dc.set_mapping(c, key, mill or who, mapping, who, _now(), name=name, headings=heads)
-            out["mapping_saved_for"] = mill or who
+                dc.set_mapping(c, key, mill or owner, mapping, who, _now(), name=name, headings=heads)
+            out["mapping_saved_for"] = mill or owner
             out["template"] = name
     try:
         desk.sync(who)
@@ -1231,15 +1261,18 @@ def price_items(items, m, sim=None):
     Sets on each: should_cost, per_kg, gsm, gap, gap_pct, placeholders, yarn, quantity, brief, at_stake, the what-if figures
     when sim is given, and calc: {source, month, items_group, group_name, group_how, upload_id, upload, terms, quote_written,
     quote, freight, freight_line, freight_set, freight_how, should_delivered, notes, not_reliable, buckets, kg_per_m}."""
-    from rules import brain, costing
+    from rules import brain, costing, mill_cards
     place_ = placing()
     bs = basis()
-    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"]) for i in items
+    # IA v3 F5: each row on the card of the mill named on it (its Supplier, else its upload's Mill), else Standard rates
+    mill_of = lambda i: i["supplier"] or (((place_.get(i["id"]) or {}).get("upload") or {}).get("mill")) or ""
+    want = {i["id"]: ((i["inputs"] or {}).get("Fabric code") or (i["mill"] or {}).get("Fab Code"), i["inputs"], mill_of(i)) for i in items
             if i["inputs"] is not None and not i["problems"]}
     got = brain.quote_costings(want, m)
     names = group_names(sorted({p["items_group"] for p in place_.values() if p.get("items_group")}))
     from rules import fab_groups
     by_code = fab_groups.by_code()
+    have_cards = mill_cards.cards()             # read once for the list (IA v3 F)
     for i in items:
         p = place_.get(i["id"]) or {}
         up = p.get("upload") or {}
@@ -1253,6 +1286,7 @@ def price_items(items, m, sim=None):
             if "freight_included" in own:
                 t.pop("freight_why", None)
         code = str(want.get(i["id"], (None,))[0] or (i["inputs"] or {}).get("Fabric code") or "").strip()
+        mm = mill_cards.masters_for(mill_of(i), m, have_cards)      # the rates its should-cost is on: the brief and what-if follow them
         bc = by_code.get(code) if code else None
         grp = (bc or {}).get("code") or p.get("items_group")
         gname = (bc or {}).get("name") if bc and bc.get("code") else (names.get(grp) or {}).get("name")
@@ -1265,7 +1299,8 @@ def price_items(items, m, sim=None):
                 "quote_written": written, "quote": None, "freight": 0.0, "freight_line": None, "freight_set": False, "freight_how": None,
                 "should_delivered": None, "notes": ([f"This quote's own terms: {terms_words(t)[len('Prices as written: '):]}"] if own else []) + own_notes,
                 "not_reliable": None, "buckets": None, "kg_per_m": None, "own_terms": own,
-                "plant": p.get("plant") or up.get("plant") or "", "basis": bs["key"], "c2fo": None, "c2fo_how": None, "ex_mill": None}
+                "plant": p.get("plant") or up.get("plant") or "", "basis": bs["key"], "c2fo": None, "c2fo_how": None, "ex_mill": None,
+                "rates_card": mill_cards.label_of_masters(mm), "rates_mill": mill_of(i)}
         info = dict(p.get("info") or {})
         if i["from_mill"]:
             info = dict(mill_sheet.info_of(i["mill"] or {}), **{k: v for k, v in info.items() if k == "extra"})
@@ -1284,11 +1319,16 @@ def price_items(items, m, sim=None):
         if cg["source"] == "brain":
             calc["notes"].append("Costed as the brain costs its purchases of " + code + (f", on the yarn rates of {sh['rates_of']['label']}" if (sh.get("rates_of") or {}).get("label") else "")
                                  + " (the same should-cost as on its purchase)")
+        elif cg["source"] == "card":
+            calc["notes"].append(f"Costed on {cg['card']} with the brain's choices for {code}" + (f", on the yarn rates of {sh['rates_of']['label']}" if (sh.get("rates_of") or {}).get("label") else "")
+                                 + " (its purchases were costed on other rates)")
         if cg["route_note"]:
             # the brain's data conflict: no should-cost, gap or verdict leaves the server for it (as on its purchase's row)
             calc["not_reliable"] = NOT_RELIABLE + ": " + cg["route_note"]
             continue
         sup = i["supplier"] or up.get("mill") or ""
+        if up.get("lane_from_upload"):          # Bulk upload, Freight included ticked (answer 49): the upload's Mill and Plant
+            sup, calc["plant"] = up.get("mill") or sup, up.get("plant") or calc["plant"]
         per_kg, how = lane_rate(sup, calc["plant"]) if sup else (None, "no mill named")
         if per_kg is None and cg.get("freight_kg") is not None:
             per_kg, how = cg["freight_kg"], f"the freight of {code}'s own purchases' lanes"
@@ -1342,7 +1382,7 @@ def price_items(items, m, sim=None):
         if quote is not None and res is not None:
             rr = dict(res, quote=quote, total_per_m=res["total_per_m"] + fr)
             try:
-                i["brief"] = costing.brief(rr, m, qty, i["notes"], dict(cg["choices"] or {}))
+                i["brief"] = costing.brief(rr, mm, qty, i["notes"], dict(cg["choices"] or {}))
             except Exception as e:
                 i["brief"] = None
                 calc["notes"].append(f"no verdict: {e}")
@@ -1351,11 +1391,12 @@ def price_items(items, m, sim=None):
             try:
                 # one yarn-move rule everywhere (rules/yarn_claim.py, What-if's step 1): overhead and margin the same in rupees
                 from rules import yarn_claim
-                simulated = round(should + yarn_claim.justified(masters.cost(cg["choices"], m), masters.cost(cg["choices"], sim), keep=True), 2)
+                sim_mm = mill_cards.masters_for(mill_of(i), sim, have_cards)        # the what-if's yarn on the row's own card
+                simulated = round(should + yarn_claim.justified(masters.cost(cg["choices"], mm), masters.cost(cg["choices"], sim_mm), keep=True), 2)
                 i.update(simulated=simulated, sim_gap=None if quote is None else round(quote - simulated - fr, 2),
                          sim_gap_pct=None if quote is None else (quote - simulated - fr) / (simulated + fr))
                 if quote is not None and res is not None:
-                    i["sim_brief"] = costing.brief(dict(res, quote=quote, total_per_m=simulated + fr), sim, qty, i["notes"], dict(cg["choices"]))
+                    i["sim_brief"] = costing.brief(dict(res, quote=quote, total_per_m=simulated + fr), sim_mm, qty, i["notes"], dict(cg["choices"]))
             except Exception:
                 pass
     return items
@@ -1504,8 +1545,8 @@ def template():
         ws.column_dimensions[cell.column_letter].width = max(14, len(name) + 2)
     notes = wb["Read me"] if "Read me" in wb.sheetnames else wb.create_sheet("Read me")
     r = notes.max_row + 2
-    notes.cell(row=r, column=1, value="Right cost (the Calculator): quotes are taken as delivered prices, freight included and GST excluded; "
-                                       "tick the terms on the upload when a sheet differs.")
+    notes.cell(row=r, column=1, value="Right cost (the Calculator): prices are taken without freight and without GST unless Freight included "
+                                       "or GST included is ticked on the upload; a row's own Freight included and GST included columns win.")
     for k, (name, words) in enumerate(TEMPLATE_EXTRA, start=1):
         notes.cell(row=r + k, column=1, value=f"{name}: {words}")
     buf = io.BytesIO()

@@ -7,7 +7,7 @@
           --warn-bg: #3A2E12; --warn-edge: #F2B23E; }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Manrope, "Segoe UI", system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Poppins, "Segoe UI", system-ui, sans-serif; }
 .cc-card { max-width: 34rem; margin: 8vh auto; padding: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; }
 .cc-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--brand); margin-bottom: 16px; }
 .cc-brand img { border-radius: 10px; }

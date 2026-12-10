@@ -1,4 +1,4 @@
-/* Right cost > Uploads (part F2, GP's decisions of 3 Dec 2026): every quote sheet kept, with its mill, its terms (freight
+/* Right cost > Quote uploads (part F2, GP's decisions of 3 Dec 2026): every quote sheet kept, with its mill, its terms (freight
    included or not, GST included or not), who uploaded it and when, and its rows now; its file as uploaded, the RightPrice
    template, and the rows with the mill's own columns, to download. Uploads stay in the database until an admin clears them:
    Clear removes their rows for good (the Negotiation desk keeps its rows). Replaces New cost > Bulk upload. */
@@ -49,8 +49,8 @@
       { id: "uploaded_at", header: "Uploaded", width: 140, value: u => String(u.uploaded_at || "") || null, cell: u => when(u.uploaded_at) },
       { id: "acts", header: "Actions", width: 240, sort: false, export: false, cell: uplActs }],
     card: uplCard, empty: () => "No upload yet." }));
-  const cardsTable = () => T.cards || (T.cards = RP.table({ id: "rate-cards", label: "Mills' rate cards", code: "mill", exactWhole: true, key: c => c.id, title: c => c.mill,
-    local: { rows: () => D.rate_cards || [] }, exportShown: exp("Mills' rate cards"), cardMin: 300, sort: { field: "at", dir: "desc" },
+  const cardsTable = () => T.cards || (T.cards = RP.table({ id: "rate-cards", label: "Mills' sheet terms read", code: "mill", exactWhole: true, key: c => c.id, title: c => c.mill,
+    local: { rows: () => D.rate_cards || [] }, exportShown: exp("Mills' sheet terms read"), cardMin: 300, sort: { field: "at", dir: "desc" },
     search: search("Search a mill", "Search the rate cards", "mill"),
     filters: [{ id: "mill", label: "Mill", options: sorted_(c => c.mill) }],
     columns: [{ id: "mill", header: "Mill", pin: true, width: 180, cell: c => h("b", {}, c.mill) }, { id: "upload", header: "From", width: 200, value: c => c.upload || "an upload" },
@@ -73,24 +73,25 @@
       h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(String(m.saved_at).slice(0, 10))}`)),
     empty: () => "No layout kept yet." }));
 
-  RP.page("uploads", { title: "Uploads", section: "Right cost", tab: false }, async (arg, ctx) => {
+  RP.page("uploads", { title: "Quote uploads", section: "Right cost", tab: false }, async (arg, ctx) => {
     let d;
     try { d = await getJSON("/api/calculator"); }
-    catch (e) { return [...pageHead("Uploads", "The quote sheets kept for Right cost."), h("div", { class: "notice" }, e.message)]; }
-    if (d.feature && !d.feature.shown) return [...pageHead("Uploads", "The quote sheets kept for Right cost."),
-      h("div", { class: "notice info" }, "Uploads, the Negotiation desk, Mills and What-if are shown to admins first. Upload quotes from Right cost as before."),
-      h("p", {}, h("a", { href: "#rightcost" }, "← Right cost"))];
+    catch (e) { return [...pageHead("Quote uploads", "The quote sheets kept for Right cost."), h("div", { class: "notice" }, e.message)]; }
+    if (d.feature && !d.feature.shown) {          // one line on the page, the rest behind the ⓘ (CLAUDE.md rule 5)
+      ctx.info("The quote sheets kept for Right cost.", "Quote uploads, the Negotiation desk and What-if are shown to admins first. Bring in quotes from New cost › Bulk upload as before.");
+      return [h("div", { class: "notice info" }, "Shown to admins first."), h("p", {}, h("a", { href: "#rightcost" }, "← Right cost"))];
+    }
     P.ctx = ctx; D = d;
     for (const L of Object.values(T)) if (L.loaded) L.refresh();          // the page drawn again (a Clear): each list's rows read again in place
     const acts = h("div", { class: "calc-acts" },
-      can("do:upload") && typeof calcUpload === "function" ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, "Upload quotes") : null,
+      can("do:upload") && typeof calcUpload === "function" ? h("button", { type: "button", class: "btn fill", onclick: () => calcUpload() }, "Bulk upload") : null,
       h("button", { type: "button", class: "btn", onclick: () => save("/api/calculator/template", "RightPrice_quote_template.xlsx") }, "Download the template"),
       h("button", { type: "button", class: "btn", onclick: async () => { try { const r = await postJSON("/api/list/download", {}); const url = URL.createObjectURL(await r.blob()), a = h("a", { href: url, download: "RightPrice_fabric_list.xlsx" }); document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message, false); } } }, "Download the rows as uploaded"),
       can("do:clear_uploads") && d.uploads.length ? h("button", { type: "button", class: "btn danger", onclick: () => clear({ all: true }, `all ${d.uploads.length} uploads`) }, "Clear all") : null);
     const list = d.uploads.length ? h("div", { class: "upl-kept" }, uploadsTable().node())
       : RP.kit.emptyState({ icon: "inbox", title: "No upload yet", line: "Upload a mill's quote sheet from Right cost: it is checked first, then kept here until an admin clears it." });
     // each mill's rate card, worked back from its own sheets (GP, 3 Dec 2026): a later sheet is set against it
-    const cards = (d.rate_cards || []).length ? h("div", { class: "card" }, h("h2", {}, "Mills' rate cards"),
+    const cards = (d.rate_cards || []).length ? h("div", { class: "card" }, h("h2", {}, "Mills' sheet terms read"),
       h("p", { class: "sub" }, "Worked back from each mill's own price sheet: its base price at the standard construction, and what it adds for an extra end and an extra pick. A later sheet is checked against these."),
       cardsTable().node()) : null;
     // the column-mapping templates: a mill's (or an uploader's) layout, used again without asking
@@ -121,11 +122,11 @@
           h("p", { class: "sub" }, st.basis.line),
           h("div", { class: "upl-set" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Price basis"), basis),
             h("label", { class: "calc-f" }, h("span", { class: "cl" }, "C2FO % (the mill's payment terms)"), pct),
-            h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Who sees the Negotiation desk, Mills, What-if, Uploads and Plan purchases"), shown),
+            h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Who sees the Negotiation desk, What-if, Quote uploads and Plan purchases"), shown),
             h("label", { class: "calc-f" }, h("span", { class: "cl" }, "An index-linked price clause, outside its band (What-if step 5)"), band), go, last));
       }
     }
-    return [...pageHead("Uploads", "Every quote sheet kept for Right cost, with the terms its prices were written on. They stay until an admin clears them.",
+    return [...pageHead("Quote uploads", "Every quote sheet kept for Right cost, with the terms its prices were written on. They stay until an admin clears them.",
       "Quotes are put on one footing before they are compared: delivered (freight included) and before GST. A sheet with other terms says so when it is uploaded, and its prices are put on that footing; each row in Right cost says how.",
       "Clear (an admin's, with user roles on) removes an upload's rows for good. The Negotiation desk keeps its rows, with the figures last seen."),
       h("p", {}, h("a", { href: "#rightcost" }, "← Right cost")), acts, list, cards, tpls, settingsCard].filter(Boolean);

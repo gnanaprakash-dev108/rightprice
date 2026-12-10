@@ -1,4 +1,4 @@
-"""Prices > Blend yarns' addresses (3 Dec 2026, blends.py, rules/blend_rates.py), in their own module as part F0 asks of a
+"""Market prices > Yarn prices' addresses (3 Dec 2026, blends.py, rules/blend_rates.py), in their own module as part F0 asks of a
 part (foundation/parts.py): server.py puts them on the app with one line (foundation.parts.include), each with its
 permission (read with Prices; changed by an admin or a rates editor). The permission check, the error answers and the
 sign-in are the app's own. The assistant's tools for them are in mcp_blends.py."""
