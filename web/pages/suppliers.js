@@ -20,7 +20,7 @@ const SUP_COLS = [
   { id: "gap", label: () => "Average gap %", n: true, width: 150, show: x => x.gap === null ? h("span", { class: "muted" }, "not costed") : x.gap_unsure ? h("span", { class: "nw", title: "The tool is unsure of most of these metres' verdicts: not a figure to push on" }, pc(x.gap), " ", h("span", { class: "tag warn" }, "tool unsure")) : pc(x.gap) },
   // part P2 (gap study row 9): the gap against the mill's own band, as a bar about 0 (web/pages/common.js bandBar)
   { id: "band", label: () => "Gap against its own band", sort: "Gap against its own band", width: 300, show: (x, span) => RP.kit.bandBar(x, span) },
-  { id: "metres_uncosted", label: () => "Not costed: metres, paid Rs/m", n: true, width: 132, show: x => x.metres_uncosted ? h("span", { class: "nw" }, `${n0(x.metres_uncosted)} m · ${n2(x.paid_uncosted)}`) : "0" },
+  { id: "metres_uncosted", label: () => "Not costed: metres, paid Rs/m", n: true, width: 160, show: x => x.metres_uncosted ? h("span", { class: "nw" }, `${n0(x.metres_uncosted)} m · ${n2(x.paid_uncosted)}`) : "0" },
   { id: "bought_above_range", label: () => "Rs paid above range (Push, firm)", n: true, width: 160, show: x => n0(x.bought_above_range) },
   { id: "bought_push", label: () => "Push, firm", sort: "Push, firm (fabrics)", n: true, width: 92, show: x => n0(x.bought_push) },
   { id: "bought_above_range_unsure", label: () => "Push, tool unsure: fabrics, Rs above range (not in the totals)", sort: "Push, tool unsure (Rs above range)", n: true, width: 260, show: x => x.bought_push_unsure ? h("span", { class: "nw" }, `${n0(x.bought_push_unsure)} · Rs ${n0(x.bought_above_range_unsure)}`) : "0" },

@@ -433,7 +433,7 @@ const rcGroupCols = () => RC_GROUP_HEADS.map((g, i) => ({ id: "cg" + i, header: 
 const rcShouldHelp = () => "Should-cost: what the fabric should cost ex-mill, Rs a metre (the sum of the cost break-up). " +
   (CALC.data && CALC.data.basis ? CALC.data.basis.line : "Each quote is set against should-cost + freight.");
 const rcVerdictCol = () => Object.assign({}, rcBase("band"), { header: "Verdict", width: 132, keep: true, cell: rcVerdictCell });
-const rcGapCols = () => [Object.assign({}, rcBase("gap_pct"), { width: 58, keep: true, cell: rcGapCell(pc) }), Object.assign({}, rcBase("excess"), { width: 70, keep: true, cell: rcGapCell(n0) })];
+const rcGapCols = () => [Object.assign({}, rcBase("gap_pct"), { width: 64, keep: true, cell: rcGapCell(pc) }), Object.assign({}, rcBase("excess"), { width: 70, keep: true, cell: rcGapCell(n0) })];
 const rcRest = (taken, skip) => RC_BASE.filter(c => !taken.has(c.id) && !skip.has(c.id) && c.type !== "status").map(c => Object.assign({}, c, { pinned: false, hidden: true }));
 const rcStatusCol = () => Object.assign({}, rcBase("rowstatus"), { width: 18 });
 const RC_COLS = {};
