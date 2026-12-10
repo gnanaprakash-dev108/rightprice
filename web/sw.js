@@ -41,7 +41,7 @@ self.addEventListener("install", event => {
         const assets = [...html.matchAll(/(?:src|href)="([^"#:]+\?v=[^"]+)"/g)].map(m => "/" + m[1].replace(/^\//, ""));
         // every weight the pages use, Latin and Latin Extended (web/fonts.css: a name with ā, ś or ’ needs the second)
         assets.push("/manifest.webmanifest", ...[400, 500, 600, 700].flatMap(w => [`/fonts/poppins-latin-${w}.woff2`, `/fonts/poppins-latin-ext-${w}.woff2`]), "/icons/icon-192.png");
-        await Promise.all([...new Set(assets)].map(a => fetch(a, { credentials: "same-origin" }).then(r => r.ok && !r.redirected ? cache.put(a, r) : null).catch(() => null)));
+        await Promise.all([...new Set(assets)].map(a => fetch(a, { credentials: "same-origin" }).then(r => r.ok && !r.redirected && (!a.includes("?v=") || /immutable/i.test(r.headers.get("Cache-Control") || "")) ? cache.put(a, r) : null).catch(() => null)));
       }
     } catch (e) { /* offline at install: the next visit fills the cache */ }
     await self.skipWaiting();
@@ -129,7 +129,11 @@ async function savedFirst(req) {
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (keepable(res)) cache.put(req, res.clone()).catch(() => null);
+  // a script or stylesheet kept only when the server says its address never changes (immutable: the ?v= is its content's
+  // stamp); fonts, icons and the manifest as before. A file answered during a deploy under a stamp it does not match
+  // (no-cache) is never pinned under that stamp
+  const url = new URL(req.url), stamped = url.searchParams.has("v");
+  if (keepable(res) && (!stamped || /immutable/i.test(res.headers.get("Cache-Control") || ""))) cache.put(req, res.clone()).catch(() => null);
   return res;
 }
 

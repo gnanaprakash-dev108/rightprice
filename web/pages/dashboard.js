@@ -7,6 +7,7 @@
   // a panel's heading: its title, one plain line under it, and how it is worked out folded below that
   const panelHead = (title, lead, ...method) => h("div", { class: "card-head" }, h("div", {}, h("h2", {}, title), h("div", { class: "sub", style: "margin:2px 0 0" }, lead), how(method)));
   const state = RP.state;
+  let alertsHeard = null;          // Home's listener for the shell's alerts ("rp-alerts"): one at most
 
   // a mill's name, opening its supplier page
   function millLink(name, key) {
@@ -100,13 +101,17 @@
       };
       // the shell's own alerts (the rail's count, asked every 30 s and on coming back to the window): Home asks for none of its
       // own and repaints when the shell's answer changes (track 5, 10 Dec 2026)
+      // one listener at most: Home drawn again lets the earlier one go; it goes too once its box has left the page. Added
+      // before the first answer, so a first ask that failed is made good by the next look that answers
+      let last = null;
+      const again = e => { if (box.isConnected) box.wasOn = true; else if (box.wasOn) { removeEventListener("rp-alerts", again); return; }
+        const now = JSON.stringify(e.detail); if (now !== last) { last = now; paint(e.detail); } };
+      if (alertsHeard) removeEventListener("rp-alerts", alertsHeard);
+      alertsHeard = again; addEventListener("rp-alerts", again);
+      nodes.push(box);
       const first = RP.shell && RP.shell.alerts ? await RP.shell.alerts() : await getJSON("/api/alerts");
       if (!first) throw new Error("no alerts");
-      let last = JSON.stringify(first); paint(first);
-      nodes.push(box);
-      const again = e => { if (!box.isConnected) { removeEventListener("rp-alerts", again); return; }
-        const now = JSON.stringify(e.detail); if (now !== last) { last = now; paint(e.detail); } };
-      addEventListener("rp-alerts", again);
+      again({ detail: first });
     } catch (e) { /* no alerts on this server yet */ }
     nodes.push(yarnWhatIf(ins, list));
     // the basis of every comparison of a price paid (GP, 1 Dec 2026): prices paid include freight and exclude GST

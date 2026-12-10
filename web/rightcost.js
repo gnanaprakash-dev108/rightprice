@@ -449,7 +449,7 @@ function renderPage(main) {
   const on = main.querySelector(".tab.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 // what a page may ask of the shell
-RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), alerts: () => alertsAsk || (loadAlerts(), alertsAsk), listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r),
+RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), alerts: () => !alertsAsk || alertsAsk.failed ? (loadAlerts(), alertsAsk) : alertsAsk, listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r),
   uploadsBusy: on => { uploadsBusyNow = !!on; uploadsRing(); }, soon: soonOn, openNotifications };
 // the class of costings shown is in the address: #rightcost (purchase orders), #rightcost/fabric-list, #rightcost/all
 const CLS_SLUG = { "Fabric list": "" }, CLS_OF = { "fabric-list": "Fabric list", "all": "Fabric list", "purchase-orders": "Fabric list" };
@@ -494,13 +494,14 @@ function loadAlerts(poll) {
     state.alerts = a; paintBadge();
     dispatchEvent(new CustomEvent("rp-alerts", { detail: a }));
     if (wasAll !== JSON.stringify(a.all) && !state.frame && !state.supplier && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
-  }, () => { /* the next look will try again */ });
+  }, () => { ask.failed = true; /* the next look will try again */ });
 }
 async function markSeen(ids, undo) {
   try {
     const res = await fetch("/api/alerts/seen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids, undo: !!undo }) });
     if (!res.ok) throw new Error(res.statusText);
     state.alerts = await res.json(); paintBadge(); toast(`${undo ? "Brought back" : "Marked seen"}: ${ids.length}`); state.selection.clear(); render();
+    alertsAsk = Promise.resolve(state.alerts); dispatchEvent(new CustomEvent("rp-alerts", { detail: state.alerts }));          // Home shows them marked too
   } catch (e) { toast(e.message, false); }
 }
 async function loadNegos(always, poll) {
@@ -635,7 +636,10 @@ async function costsLook() {
   if (document.hidden) { load.t = setTimeout(costsLook, COSTS_WAIT[COSTS_WAIT.length - 1]); return; }          // a tab out of sight: once a minute
   if (rcOnScreen()) return load(true);
   try {
-    const s = await (await fetch("/api/costs/status", { headers: POLL })).json();
+    const res = await fetch("/api/costs/status", { headers: POLL });
+    if (res.status === 401 || res.status === 403) return;          // signed out, or no longer allowed: no more looks
+    if (!res.ok) throw new Error(res.statusText || String(res.status));
+    const s = await res.json();
     state.updating = !!s.updating;
     if (s.ready) { state.costsStale = true; return costsLater(true); }
   } catch (e) { /* asked again later */ }

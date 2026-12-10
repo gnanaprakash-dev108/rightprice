@@ -15,7 +15,10 @@ rows are read again when Right cost is opened (state.costsStale). A look that fa
 carry the header X-RP-Poll; `web/sw.js` answers them from the network and never keeps them (offline, a kept copy still
 answers). The alerts: one ask for the shell and Home together (RP.shell.alerts, the event "rp-alerts").
 `web/sw.js`: every kept API answer counts towards MAX_API = 200 (the oldest go; the lists' own MAX_LISTS = 40 stays);
-install keeps the Latin Extended Poppins files too. Measured (empty made-up data, Home, Chromium, the worker off so the browser's own cache is what counts): first visit 1541 KB on the wire before, 618 KB after; a repeat visit 150 KB before (every file asked again, 304s), 32 KB after (the scripts and stylesheets not asked at all). Checked: checks/speed_browser.py (section "speed": Home
+install keeps the Latin Extended Poppins files too. Measured (empty made-up data, Home, Chromium, the worker off so the browser's own cache is what counts): first visit 1541 KB on the wire before, 618 KB after; a repeat visit 150 KB before (every file asked again, 304s), 32 KB after (the scripts and stylesheets not asked at all). After the cold review: marking alerts seen updates what Home is handed (RP.shell.alerts); a failed alerts ask is asked
+afresh; the status look stops on 401/403; the worker keeps a stamped script or stylesheet (install or first ask) only
+when the server calls it immutable, so a deploy-window mismatch is never pinned under the new stamp; Home holds one
+"rp-alerts" listener at most, added before its first answer. Checked: checks/speed_browser.py (section "speed": Home
 asks /api/costs once and the alerts once in 20 s; Right cost's list at once and after 8 s; the worker's cap, fonts, a poll
 never kept, offline answer), sections smoke, phones (offline), f3b (the worker's lists) and home_money.
 
