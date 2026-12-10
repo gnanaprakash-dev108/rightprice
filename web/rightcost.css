@@ -339,7 +339,7 @@ select { appearance: none; -webkit-appearance: none; background: var(--panel2) u
 body { --rail-c: 48px; --rail-w: var(--rail-c); --rail-open: 232px; --rail-gap: 0px; --gutter: 24px; }
 body.rail-open { --rail-w: var(--rail-open); }
 .rail { position: fixed; inset: 0 auto 0 0; width: var(--rail-w); background: var(--rail); color: var(--rail-ink);
-  display: flex; flex-direction: column; align-items: stretch; z-index: 30; padding: 8px 6px; gap: 4px; border-radius: 0; overflow: hidden;
+  display: flex; flex-direction: column; align-items: stretch; z-index: 30; padding: 8px 5px 8px 6px; gap: 4px; border-radius: 0; overflow: hidden;          /* 6 + 36 + 5 + the 1 px line = 48 */
   border-right: 1px solid var(--rp-rail-edge); box-shadow: none; transition: width .18s ease; }
 body.rail-open .rail { box-shadow: var(--rp-shadow-pop); }
 .main { margin-left: var(--rail-c); padding: 22px var(--gutter) 90px; min-height: 100%; }
@@ -381,7 +381,7 @@ body.rail-open .rail .caret { opacity: .8; }
 .rail :focus-visible { outline: 2px solid var(--rail-active); outline-offset: -2px; }
 /* a tablet (a touch screen, not a phone): the panel's items 44 px to tap, the panel still 48 px */
 @media (pointer: coarse) and (min-width: 700px) and (min-height: 500px) {
-  .rail { padding-left: 2px; padding-right: 2px; }
+  .rail { padding-left: 2px; padding-right: 1px; }          /* 2 + 44 + 1 + the line = 48 */
   .rail .item, .rail .item.foot { height: 44px; padding: 0 13px; }
   .rail .rhead { padding-left: 6px; }
   .rail .acctrow { padding-left: 4px; }

@@ -125,7 +125,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .pg .btn.small { min-height: 40px; }
   .menu button { min-height: 44px; }
   /* buttons, search boxes and New cost: 44 px (Fab groups, the Fab library, Create cost) */
-  .main .btn, .pg .btn, .pg .btn.small, .popup .btn { min-height: 44px; min-width: 44px; }
+  .main .btn, .pg .btn, .pg .btn.small, .pg .btn.primary, .popup .btn { min-height: 44px; min-width: 44px; }
   .main input.search, .pg input.search, .main .search input { min-height: 44px; }
   .fab { min-height: 44px; }
   .pg select, .pg input.filter, .pg input[type=search], .pg input[type=text] { min-height: 44px; }
@@ -346,7 +346,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 }
 @media (max-width: 699.98px), (max-height: 499.98px) {
   .linkish, .supcard button.code, .supcard .ctop button { min-height: 44px; display: inline-flex; align-items: center; }
-  a.btn, .btn { min-height: 44px; }
+  a.btn, .btn, .pg .btn.primary { min-height: 44px; }
 }
 /* the narrowest phones (iPhone SE, 320 px): a tab is 64 px and "Purchases" fills it, a point or two over in some browsers'
    fonts; the word then shows whole, a point past its tab, never cut to "Purc…" */
