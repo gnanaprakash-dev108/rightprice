@@ -15,7 +15,7 @@
   // show every lane and Standard's default Rs per kg (dated, with its history; empty at first: freight then works as before)
   const PICK = "rp-rates-freight-mill";
   RP.page("freight", { title: "Freight charges", section: "Rates and settings" }, async (arg, ctx) => {
-    // (phones: the boxes 44 px tall, web/rightcost.css .freight-lanes)
+    // (phones: one card a lane and the boxes 44 px tall, web/pages/freight.css)
     let d;
     const read = m => getJSON("/api/freight-rates" + (m ? "?mill=" + encodeURIComponent(m) : ""));
     try {
@@ -28,41 +28,61 @@
     const picker = RPRates.picker(() => ctx.reload(), { store: PICK, add: null, note: "every lane",
       list: async () => d.mills.map(x => ({ key: x.key, name: x.name, note: "its lanes" })) });
     const set = d.lanes.filter(x => x.rate !== null && x.rate !== undefined).length;
-    const rateBox = x => {
-      const inp = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", style: "width:90px", "aria-label": `Rs per kg, ${x.mill} to ${x.plant}`, value: x.rate ?? "" });
-      // the day it holds from: blank is today; a lane's first rate also covers the invoices before it (GP, 2 Dec 2026)
-      const from = h("input", { type: "date", style: "width:140px", "aria-label": `Valid from (blank: today), ${x.mill} to ${x.plant}`, title: "Valid from (blank: today)" });
-      const go = h("button", { type: "button", class: "btn small", onclick: async () => {
-        if (inp.value === "") { toast("Type the rate in Rs a kg (0 is a rate: no freight on this lane)", false); return; }
-        try {
-          const r = await postJSON("/api/freight-rates", { supplier_code: x.supplier_code, mill_group: x.mill_group, location: x.location, plant: x.plant, rs_per_kg: inp.value, valid_from: from.value });
-          if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
-          toast(`Freight Rs ${fmt(+inp.value, 2)} a kg from ${x.mill} to ${x.plant}, from ${from.value ? day(from.value) : "today"}: every comparison of its prices paid follows`); ctx.reload();
-        } catch (e) { toast(e.message, false); }
-      } }, "Save");
-      return h("span", { class: "nw" }, inp, " ", from, " ", go);
+    // a date box's day in the app's style ("dd Mon yy"; blank: today), as the native box may show the browser's own order
+    const dayEcho = box => {
+      const out = h("span", { class: "fr-day", "aria-live": "polite" });
+      const say = () => { out.textContent = box.value ? day(box.value) : "today"; };
+      box.addEventListener("input", say); box.addEventListener("change", say); say();
+      return out;
     };
-    const locBox = x => {
-      if (!x.supplier_code) return x.location || "";
-      const inp = h("input", { type: "text", style: "width:120px", "aria-label": `Factory location of supplier ${x.supplier_code}`, value: x.location || "" });
-      return h("span", { class: "nw" }, inp, " ", h("button", { type: "button", class: "btn small", onclick: async () => {
-        try { const r = await postJSON("/api/freight-rates/location", { supplier_code: x.supplier_code, location: inp.value }); if (!r.ok) throw new Error((await r.json()).detail || r.statusText); toast(`Supplier ${x.supplier_code}: location ${inp.value || "none"}`); ctx.reload(); }
-        catch (e) { toast(e.message, false); }
-      } }, "Save"));
+    const lane = x => `${x.mill} to ${x.plant ? "Plant " + x.plant : "(not known)"}`;
+    // a lane's Edit (the cold UI review of 10 Dec 2026): one small form for that row, its rate (with the day it holds from) and
+    // its factory location, each with its own Save: the same requests and the same rules as the boxes the row had before
+    const editLane = x => {
+      const close = () => s.remove();
+      const parts = [];
+      if (x.plant) {
+        const inp = h("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", "aria-label": `Rs per kg, ${x.mill} to ${x.plant}`, value: x.rate ?? "" });
+        // the day it holds from: blank is today; a lane's first rate also covers the invoices before it (GP, 2 Dec 2026)
+        const from = h("input", { type: "date", "aria-label": `Valid from (blank: today), ${x.mill} to ${x.plant}`, title: "Valid from (blank: today)" });
+        const go = h("button", { type: "button", class: "btn primary", onclick: async () => {
+          if (inp.value === "") { toast("Type the rate in Rs a kg (0 is a rate: no freight on this lane)", false); return; }
+          try {
+            const r = await postJSON("/api/freight-rates", { supplier_code: x.supplier_code, mill_group: x.mill_group, location: x.location, plant: x.plant, rs_per_kg: inp.value, valid_from: from.value });
+            if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+            toast(`Freight Rs ${fmt(+inp.value, 2)} a kg from ${x.mill} to ${x.plant}, from ${from.value ? day(from.value) : "today"}: every comparison of its prices paid follows`); close(); ctx.reload();
+          } catch (e) { toast(e.message, false); }
+        } }, "Save the rate");
+        parts.push(h("div", { class: "fr-form", "data-part": "rate" },
+          h("label", {}, h("span", {}, "New rate, Rs a kg"), inp),
+          h("label", {}, h("span", {}, "Valid from (blank: today)"), from, dayEcho(from)), go));
+      }
+      if (x.supplier_code) {
+        const loc = h("input", { type: "text", "aria-label": `Factory location of supplier ${x.supplier_code}`, value: x.location || "" });
+        parts.push(h("div", { class: "fr-form", "data-part": "location" }, h("label", {}, h("span", {}, "Factory location"), loc),
+          h("button", { type: "button", class: "btn", onclick: async () => {
+            try { const r = await postJSON("/api/freight-rates/location", { supplier_code: x.supplier_code, location: loc.value }); if (!r.ok) throw new Error((await r.json()).detail || r.statusText); toast(`Supplier ${x.supplier_code}: location ${loc.value || "none"}`); close(); ctx.reload(); }
+            catch (e) { toast(e.message, false); }
+          } }, "Save the location")));
+      }
+      const s = dialog(lane(x), h("div", { class: "fr-dlg" },
+        h("p", { class: "sub" }, `Supplier ${x.supplier_code || "(none)"} · in force: ${x.rate === null || x.rate === undefined ? "not set" : "Rs " + fmt(x.rate, 2) + " a kg"}`), parts),
+        [h("button", { type: "button", class: "btn", onclick: close }, "Close")]);
+      s.querySelector(".dialog").classList.add("fr-edit");
     };
-    // the standard list's look (a table in its own scrolling box); a row's boxes for an editor
-    // the rate and its box first (never cut off at the right edge), then the lane's purchases; a plant named "Plant F012", so
-    // it is never taken for a Fab group code (the cold review of 2 Dec 2026)
+    // a read table that fits the width (the cold UI review of 10 Dec 2026: no boxes on the rows); an editor's Edit on a row
+    // opens that lane's form; a plant named "Plant F012", so it is never taken for a Fab group code (the cold review of 2 Dec 2026)
     const per = d.period ? `${day(d.period.from)} to ${day(d.period.to)}` : "the last 12 months";
-    const heads = ["Mill", "Supplier code", "Receiving plant", "Rs per kg in force", ...(edit ? ["New rate: Rs a kg, valid from (blank: today)"] : []), "From", "Found by", "Factory location",
-      `Lines, ${per}`, `Metres, ${per}`, "Last ordered"];
-    const off = edit ? 1 : 0, num = new Set([3, 8 + off, 9 + off]);
+    const heads = ["Mill", "Supplier code", "Receiving plant", "Rs per kg in force", "From", "Found by", "Factory location",
+      `Lines, ${per}`, `Metres, ${per}`, "Last ordered", ...(edit ? [""] : [])];
+    const num = new Set([3, 7, 8]), act = edit ? heads.length - 1 : -1;
     const lanes = d.lanes.length ? h("div", { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Freight lanes seen in the bulk purchases" },
-      h("table", { class: "freight-lanes" }, h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: num.has(i) ? "n" : null }, t)))),
+      h("table", { class: "freight-lanes" }, h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: num.has(i) ? "n" : null, scope: "col" }, t)))),
         h("tbody", {}, d.lanes.map(x => h("tr", {}, [millName(x.mill), x.supplier_code, x.plant ? "Plant " + x.plant : "(not known)",
-          x.rate === null || x.rate === undefined ? "not set" : fmt(x.rate, 2), ...(edit ? [x.plant ? rateBox(x) : ""] : []), x.valid_from ? day(x.valid_from) : "", x.how || "",
-          edit ? locBox(x) : x.location, fmt(x.lines, 0), fmt(x.metres, 0), day(x.last)]
-          .map((v, i) => h("td", { class: num.has(i) ? "n" : null }, v)))))))
+          x.rate === null || x.rate === undefined ? "not set" : fmt(x.rate, 2), x.valid_from ? day(x.valid_from) : "", x.how || "",
+          x.location || "", fmt(x.lines, 0), fmt(x.metres, 0), day(x.last),
+          ...(edit ? [x.plant || x.supplier_code ? h("button", { type: "button", class: "btn small fr-editbtn", "aria-label": "Edit " + lane(x), onclick: () => editLane(x) }, "Edit") : ""] : [])]
+          .map((v, i) => h("td", { class: i === act ? "fr-act" : num.has(i) ? "n" : null, "data-label": heads[i] || null }, v)))))))
       : h("p", { class: "empty" }, "No bulk purchase is in the history yet: its lanes show here once a purchase file is read.");
     // Standard rates' default Rs per kg (F4): one line, the rate in force and since when (or not set), an editor's boxes, its history
     const defaultLine = () => {
@@ -81,7 +101,7 @@
         h("div", { class: "fr-defrow" }, h("h2", { class: "rs-th" }, "Default Rs per kg", RPRates.info("the default", df.words)),
           h("span", { class: "fr-defnow" }, has ? h("b", {}, `Rs ${fmt(df.rate, 2)} a kg`) : h("span", { class: "muted" }, "Not set"),
             has ? ` from ${day(df.valid_from)}` : ": a lane with no rate has no freight, as before"),
-          edit ? h("span", { class: "nw fr-defedit" }, inp, " ", from, " ", go) : null),
+          edit ? h("span", { class: "nw fr-defedit" }, inp, " ", from, dayEcho(from), " ", go) : null),
         df.history.length ? h("details", { class: "howfold" }, h("summary", {}, `Every default entered (${df.history.length}), newest first`),
           dataTable({ columns: ["Rs per kg", "From", "Note", "By", "On"], rows: df.history.map(r => [fmt(r.rs_per_kg, 2), day(r.valid_from), r.note || "", r.updated_by || "", day(r.updated_at)]) },
             { label: "Every default freight rate entered" })) : null);
@@ -105,12 +125,14 @@
           h("a", { class: "btn line", href: "/api/freight-rates/template", download: "" }, "Download the template (Excel)"), input, h("button", { class: "btn primary", type: "submit" }, "Bring in the rates")), msg);
     };
     // the page's one line (a warning while no lane has a rate); the basis, and how a rate a kilo becomes rupees a metre, behind the ⓘ
-    const lead = d.set ? `${set} of ${d.lanes.length} lanes have a rate.` : h("span", { class: "rs-warn" }, `No lane has a rate yet (0 of ${d.lanes.length}): until one is entered, a price paid's difference includes freight.`);
-    return [RPRates.bar(lead, [d.set ? d.words : null, d.rule,
+    // (look v2: the line kept to 80 characters; the rest of the warning first behind the ⓘ)
+    const lead = d.set ? `${set} of ${d.lanes.length} lanes have a rate.` : h("span", { class: "rs-warn" }, `No lane has a rate yet (0 of ${d.lanes.length}).`);
+    return [RPRates.bar(lead, [d.set ? null : "Until one is entered, a price paid's difference includes freight.", d.set ? d.words : null, d.rule,
         "Prices paid include freight and exclude GST. A rate is in rupees a kilo; a fabric's freight a metre is that rate times its kilos a metre (GSM × finished width in metres ÷ 1000): 0.133 kg/m × Rs 6.00/kg = Rs 0.80/m, its own line of the cost break-up. A lane's first rate also covers the invoices before it.",
         d.default.words, edit ? null : "A rates editor or an admin enters the rates."], picker),
       d.mill ? null : defaultLine(),
-      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, picked ? `${picked}'s lanes` : "Lanes of the bulk purchases"), h("span", { class: "sub" }, "mill factory to receiving plant; the rate in force today")), lanes),
+      h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", { class: "rs-th" }, picked ? `${picked}'s lanes` : "Lanes of the bulk purchases",
+        RPRates.info("the lanes", "Mill factory to receiving plant; the rate in force today."))), lanes),
       edit ? upload() : null,
       d.rates.length ? h("details", { class: "card" }, h("summary", {}, `Every rate entered (${d.rates.length}), newest first: none is ever overwritten`),
         dataTable({ columns: ["Mill group", "Supplier code", "Location", "Plant", "Rs per kg", "From", "Note", "By", "On"],

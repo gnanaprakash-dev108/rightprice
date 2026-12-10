@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2, the rates group (10 Dec 2026, branch look-g3; GP's approval of the cold UI/UX review of 10 Dec 2026; not merged)
+
+One left edge for every Rates and settings page (the page's extra 16 px inset taken off, so the line and the cards start where the title starts). Its own 13 px font sizes and the table headings' text-transform and letter-spacing overrides dropped (the shared scale and step 1's header rule apply). Holds Mill cost sheets' and Create cost checks' few rules until they have style files of their own. The ⓘ's words keep their own case beside a heading shown in capitals; the ⓘ on a phone no longer reaches past the right edge. checks/rate_conflict_browser.py reads a table heading's words as written (text_content), as the heading may now be shown in capitals. Screens only: no request, rate, rule or figure changes. Checked: blocks_check, ruff, node --check, check_browser for the Rates blocks; screenshots before and after at 1280, 1440, 1920 and on an iPhone 13 on a throwaway app with made-up data.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 A chip's one Save sends the oldest rate version its tables were read at, moved on by each of its own saves, so someone else's save since is refused (409) with the plain words and what was typed stays on screen.
