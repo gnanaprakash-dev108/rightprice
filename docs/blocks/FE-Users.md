@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- The ⓘ beside "What each role may do" is named "About what each role may do".
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
 ## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)

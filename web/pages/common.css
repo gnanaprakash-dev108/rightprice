@@ -75,6 +75,9 @@
 .main.framepage > .pgbox { flex: 1 1 auto; min-height: 0; margin-top: 12px; border-radius: var(--radius); }
 .popup .pgbox { flex: 1 1 auto; min-height: 0; }
 .pg { font: var(--rp-fs-body)/var(--rp-lh-body) var(--font); color: var(--text); padding: 12px 16px 40px; }
+/* one left edge (Look v2): a page in the shell adds no side inset of its own, so its title, tabs, toolbar and cards start
+   at one edge (the shell's gutter); a page in a popup keeps its inset */
+.main .pgbox > .pg { padding-left: 0; padding-right: 0; }
 .pg.paper { color-scheme: light; background: var(--bg); min-height: 100%; }
 .pg a { color: var(--accent); }
 .pg h2 { font-size: var(--rp-fs-section); line-height: var(--rp-lh-section); margin: 0; font-weight: var(--rp-fw-section); }
@@ -293,15 +296,6 @@
   body:has(.scrim[data-popup]) .popup { width: auto; height: auto; display: block; overflow: visible; box-shadow: none; border-radius: 0; background: #fff; }
   body:has(.scrim[data-popup]) .popup .ph { display: none; }
 }
-/* ---------- Create cost checks (web/pages/costchecks.js, package D) */
-.pg .cc-h { font-size: var(--rp-fs-section); line-height: var(--rp-lh-section); font-weight: var(--rp-fw-section); margin: 22px 0 8px; }
-.pg .cc-pair { padding: 14px 16px; margin-bottom: 10px; }
-.pg .cc-diff { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
-.pg .cc-diff th, .pg .cc-diff td { padding: 4px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-.pg .cc-diff .n { text-align: right; }
-.pg .cc-limits { width: 100%; border-collapse: collapse; }
-.pg .cc-limits th, .pg .cc-limits td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
-.pg .cc-num { width: 110px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--rp-radius-ctl); background: var(--panel2); color: var(--text); }
 /* ---------- a date typed dd/mm/yyyy (RP.kit.dateBox): its box, the calendar button, the browser's own picker hidden under it */
 .datebox { position: relative; display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
 .datebox .datebox-t { width: 11ch; min-width: 0; }
@@ -321,6 +315,9 @@
 @media (max-width: 699.98px) {
   .pg .hints { grid-template-columns: minmax(0, 1fr); } .pg .hints dd { margin-bottom: 6px; }
   .pg .verlist .btn { min-height: 44px; width: 100%; }
+  /* a form's boxes and a file's Choose button: 44 px to tap on a phone (Look v2 frame pass, 10 Dec 2026) */
+  .pg .field input, .pg .field select { height: 44px; }
+  .pg input[type=file]::file-selector-button { min-height: 44px; }
 }
 /* the ⓘ beside a page's title (CLAUDE.md rule 5, IA v3: one line on the page at most, the rest behind it): RP.kit.infoBtn */
 .pginfo { position: relative; display: inline-flex; align-items: center; }
@@ -341,6 +338,10 @@
 input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--rp-aqua); }
 /* the frame's pieces (RP.kit.crumb, RP.kit.titleRow, RP.kit.tabRow; their look is the shell's .crumb, .headrow and .tabs) */
 .crumb .crumb-sep { white-space: pre; color: var(--rp-text2); }          /* " › ": a space each side, kept */
+/* a tab not built yet (Right cost's Group items, Cotton forecast, Exchange rate forecast; the shell's .tab.soon): one look,
+   lighter than a tab you can open and never lit; "Coming soon" shows only when hovered or clicked (the shell's soonOn), never
+   a badge (CLAUDE.md rule 5) */
+.tabs .tab.soon, .tabs .tab.soon:hover { color: var(--rp-text2); font-weight: 400; background: none; box-shadow: none; cursor: help; }
 .rp-tabrow { position: relative; }
 .rp-tabrow.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
 .rp-tabrow.fade-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }

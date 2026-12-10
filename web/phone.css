@@ -129,7 +129,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .main input.search, .pg input.search, .main .search input { min-height: 44px; }
   .fab { min-height: 44px; }
   .pg select, .pg input.filter, .pg input[type=search], .pg input[type=text] { min-height: 44px; }
-  .crumb > a:first-child { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px -10px -14px -14px; vertical-align: middle; }          /* the home icon: 44 px to tap */
+  .crumb > a:first-child { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px -16px -14px -16px; vertical-align: middle; }          /* the home icon: 44 px to tap, drawn where it sits on a computer (its edges at the line's, " › " a space away) */
   .main.listpage .title { position: relative; }
   .main.listpage .title::after { content: ""; position: absolute; inset: -8px -6px; }
   /* a chart's points: 44 px to tap, the same dot to see */

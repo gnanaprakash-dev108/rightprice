@@ -467,9 +467,11 @@ window.RP = (function () {
      by a click outside it or Esc. A page asks for it while it draws: ctx.info(text or node, ...) (nothing given: no ⓘ).
      It sits in the frame's heading (.framehead .headrow), drawn by the shell (web/rightcost.js renderPage), which puts it
      back with placeInfo(box) when it draws the heading again over the same page. */
-  function infoBtn(parts) {
+  // label: the button's name for a screen reader ("About this page"; an ⓘ beside a section's heading or a tile names its own,
+  // "About <the section>")
+  function infoBtn(parts, label) {
     const pop = h("div", { class: "pginfo-pop", role: "note", hidden: true }, parts.map(x => typeof x === "string" ? h("p", {}, x) : x));
-    const btn = h("button", { type: "button", class: "pginfo-btn", "aria-label": "About this page", "aria-expanded": "false" }, "\u24D8");
+    const btn = h("button", { type: "button", class: "pginfo-btn", "aria-label": label || "About this page", "aria-expanded": "false" }, "\u24D8");
     const wrap = h("span", { class: "pginfo" }, btn, pop);
     const close = () => { pop.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", esc, true); };
     const outside = e => { if (!wrap.contains(e.target)) close(); };

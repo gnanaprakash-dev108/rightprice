@@ -13,9 +13,8 @@
 @container (max-width: 900px) { .pg .yf-grid { grid-template-columns: 1fr; } }
 .pg a.chip { text-decoration: none; }
 .pg table.yf-wrap td, .pg .yf-wrap td { white-space: normal; overflow-wrap: anywhere; }
-/* look v2 (10 Dec 2026): one left edge with the title (the page's box adds no inset of its own); Add as a price site's data
-   opens inside Bring in prices' review card, so it is no card of its own */
-.pg:has(> .yf-chips) { padding-left: 0; padding-right: 0; }
+/* look v2 (10 Dec 2026): Add as a price site's data opens inside Bring in prices' review card, so it is no card of its own
+   (the page's one left edge is FE-Kit's shared rule) */
 .pg .yf-siteadd { margin-top: 14px; }
 @media (max-width: 699.98px) {
   /* tap targets of 44 px: a source's switch, a price site's remove */

@@ -513,6 +513,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/cotton.js`
+- `web/pages/cotton.css`
 
 **Requests:** calls `GET /api/cotton`.
 
@@ -530,6 +531,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/cotton-in.js`
+- `web/pages/cotton-in.css`
 
 **Requests:** calls `POST /api/cotton`.
 
@@ -547,6 +549,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/fx.js`
+- `web/pages/fx.css`
 
 **Requests:** calls `GET /api/fx-rates`.
 
@@ -564,6 +567,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/fx-in.js`
+- `web/pages/fx-in.css`
 
 **Requests:** calls `GET /api/fx-rates` (the sources a rate may name), `POST /api/fx-rates`, `POST /api/fx-rates/import`.
 
@@ -591,7 +595,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Freight rates opens"), rates ("IA v3"), millcards ("IA v3 F4").
 
-**Check tags:** check_server: rightcost, package_d, p2, access; check_browser: package_d, rates, millcards
+**Check tags:** check_server: rightcost, package_d, p2, access; check_browser: 1, package_d, rates, millcards
 
 ### FE-Market-BringIn
 
@@ -636,6 +640,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/costsheets.js`
+- `web/pages/costsheets.css`
 
 **Requests:** calls `GET /api/costsheet`, `GET /api/costsheet/template`, `POST /api/costsheet/upload`, `POST /api/costsheet/remove`, `POST /api/costsheet/apply`, `GET /api/meta`.
 
@@ -671,6 +676,7 @@ rows ticked, with the questions to ask.
 
 **Files:**
 - `web/pages/costchecks.js`
+- `web/pages/costchecks.css`
 
 **Requests:** calls `GET /api/cost-checks`, `POST /api/cost-checks/weave`, `POST /api/cost-checks/limits`, `POST /api/cost-checks/undo`.
 
@@ -854,7 +860,7 @@ rows ticked, with the questions to ask.
 
 **Checks:** check_browser 1 ("Stage 2: {title} opens"); check_server stage2_checks.
 
-**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, access; check_browser: 1c
+**Check tags:** check_server: rightcost, stage2, every_line, every_line_extra, upgrade, package_d, brain, access; check_browser: 1, 1c
 
 ### FE-Purchases-FabLibrary
 

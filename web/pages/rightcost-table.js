@@ -1028,6 +1028,13 @@ function itemsGroupCell(r) {
       return chips.length ? h("div", { class: "chips" }, chips) : h("div");
     }
     function body() {
+      if (L.error && navigator.onLine === false) {
+        // no connection: not the server's refusal nor a filter's fault; the list asks again by itself once the browser is
+        // back online (Look v2 frame pass, 10 Dec 2026)
+        if (!L.onlineAgain) { L.onlineAgain = true; addEventListener("online", () => { L.onlineAgain = false; if (L.error && L.el && L.el.isConnected) L.reload(); }, { once: true }); }
+        return RP.kit.emptyState({ error: true, icon: "offline", title: "The list could not be loaded", line: "You're offline: this list shows when you're back online",
+          button: ["Try again", () => L.reload()], detail: L.error });
+      }
       if (L.error) {
         const asked = !!L.search.active || filtersOn();
         return RP.kit.emptyState({ error: true, icon: "alert", title: "The list could not be loaded", line: asked ? "The search or a filter may be what the server refused: clear them, or try again." : "Try again; if it keeps happening, the detail below says why.",

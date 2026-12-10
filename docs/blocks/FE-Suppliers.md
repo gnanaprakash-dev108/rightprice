@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- The crumb is FE-Kit's; the tab row comes with the title. At 1440 px the columns up to "Not costed: metres, paid Rs/m" end inside the
+  table, none cut at its edge: Fabrics bought 88 px (was 96), Metres costed 96 (104), Paid 112 (132), Should-cost 140 (160), Not costed
+  132 (160); every header whole on two lines and the band words whole at 1280 and 1440.
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
 ## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
 
 One line under the title; the lead and the Push-firm footnote behind the ⓘ. Crumb spaces fixed; tick cells are 44 px on a phone.

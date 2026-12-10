@@ -43,11 +43,11 @@ function returnedSection(x, whose) {
     return body;
   };
   const day = iso => iso ? RP.kit.day(iso) : "";
-  // the crumb: home › Purchases (the rail's entry these pages are under) › the page. The crumb is a flex row, which drops
-  // a text's plain spaces at its ends: the spaces round "›" are no-break spaces, so they stay (look v2, 10 Dec 2026)
+  // the crumb: home › Purchases (the rail's entry these pages are under) › the page: FE-Kit's one breadcrumb (a part: words, or
+  // [words, "#address"] for a link). Purchases' tab row is under the page's title (head below, or the page's own title block),
+  // as on every page of the frame (Look v2 frame pass, 10 Dec 2026)
   const SEP = "\u00A0›\u00A0";
-  const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
-    ["Purchases", ...parts].map(p => [SEP, typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
+  const crumbs = (...parts) => [RP.kit.crumb("Purchases", ...parts)];
   // the brain (part F1, 1 Dec 2026): every purchase costed in the background (rules/brain.py), how far it is
   const costingNote = x => {
     const last = x.last_done, run = x.run;
@@ -86,8 +86,10 @@ function returnedSection(x, whose) {
   const how = (...kids) => typeof RPPhone !== "undefined" ? RPPhone.how(...kids) : h("div", {}, kids);
   /* Look v2 (GP, 10 Dec 2026: "No explanation paragraphs on a page"): the page's title with its ⓘ (FE-Kit's RP.kit.infoBtn)
      and at most one line under it; the rest of the page's explanation is behind the ⓘ. more: strings or nodes (none: no ⓘ). */
-  const info = parts => { const p = [parts].flat(Infinity).filter(x => x !== null && x !== undefined && x !== false && x !== ""); return p.length && window.RP && RP.kit && RP.kit.infoBtn ? RP.kit.infoBtn(p) : null; };
-  const head = (title, line, ...more) => [h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, title), info(more)), line ? h("p", { class: "muted lead1" }, line) : null];
+  // label: the ⓘ's name for a screen reader when it is not the page's ("About <the section>")
+  const info = (parts, label) => { const p = [parts].flat(Infinity).filter(x => x !== null && x !== undefined && x !== false && x !== ""); return p.length && window.RP && RP.kit && RP.kit.infoBtn ? RP.kit.infoBtn(p, label) : null; };
+  // the page's title, Purchases' one tab row (FE-Shell's purchTabs) and at most one line
+  const head = (title, line, ...more) => [h("div", { class: "headrow" }, h("h1", { class: "ptitle" }, title), info(more)), purchTabs(), line ? h("p", { class: "muted lead1" }, line) : null];
   // a section's heading with its ⓘ: the footnote that sat under its table, moved behind it
   /* a table's node (RP.table) whose tick boxes take a tap anywhere in their cell: on a phone the cell is 44 px
      (purchases-shared.css), the box itself 16 (look v2, 10 Dec 2026). Installed once on the table's own box. */
@@ -103,7 +105,7 @@ function returnedSection(x, whose) {
     }
     return el;
   };
-  const secHead = (tag, words, ...more) => h(tag, { class: "sechead" }, words, info(more));
+  const secHead = (tag, words, ...more) => h(tag, { class: "sechead" }, words, info(more, typeof words === "string" ? "About " + words : null));
 
   // ---------------------------------------------------------------- the chart: price over time, one dot per purchase
   // series: [{key, name, cls}] in a fixed order; points: [{date, price, metres, series, text}]; band: {lower, upper, label};
@@ -231,7 +233,7 @@ function returnedSection(x, whose) {
     const per = d.period, months = d.months || [];
     const said = h("span", { class: "pwords" }, `What we usually pay rests on ${per.label}`);
     const reset = per.default ? null : h("button", { type: "button", class: "btn line", onclick: () => choose(null) }, "Last 12 months");
-    const view = info("A view only: Right cost, the negotiation brief, quote alerts, supplier pages and the Dashboard stay on the last 12 months. Every purchase stays on the chart.");
+    const view = info("A view only: Right cost, the negotiation brief, quote alerts, supplier pages and the Dashboard stay on the last 12 months. Every purchase stays on the chart.", "About the period");
     if (months.length < 2) return h("div", { class: "pbar noprint" }, h("div", { class: "prow" }, said, view, reset));
     const at = (day, end) => { const i = months.indexOf(String(day).slice(0, 7)); return i >= 0 ? i : end ? months.length - 1 : day < months[0] ? 0 : months.length - 1; };
     const a = h("input", { type: "range", min: "0", max: String(months.length - 1), step: "1", value: String(at(per.from, false)), "aria-label": "From the month" });

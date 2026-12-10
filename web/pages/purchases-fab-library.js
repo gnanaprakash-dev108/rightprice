@@ -17,9 +17,7 @@
   };
   const day = iso => iso ? RP.kit.day(iso) : "";
   const fillP = (main, ...kids) => fill(main, h("div", { class: "rp-purch rp-lib" }, ...kids));
-  // the crumb: home › Purchases (the rail's entry these pages are under) › the page
-  const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
-    ["Purchases", ...parts].map(p => [window.RP_PUR.SEP, typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];
+  const crumbs = window.RP_PUR.crumbs;          // the crumb: home › Purchases › the page (FE-Kit's one breadcrumb)
   const tile = (label, big, sub, cls) => h("div", { class: "stile" + (cls ? " " + cls : "") }, h("div", { class: "sl" }, label), h("div", { class: "sb" }, big), sub ? h("div", { class: "ss" }, sub) : null);
   const table = (heads, rows, numeric) => h("div", { class: "gridscroll sup pgt" }, h("table", { class: "grid", style: { width: "100%" } },
     h("thead", {}, h("tr", {}, heads.map((t, i) => h("th", { class: numeric.includes(i) ? "n" : "" }, t)))),
@@ -200,14 +198,15 @@
   }
   function renderCode(main) {
     const top = crumbs(["Fab library", "#fab-library"], one.code || state.page.arg);
-    if (one.error) return fillP(main, top, h("div", { class: "empty" }, one.error));
+    if (one.error) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, one.error));
     const d = one.data;
-    if (!d || d.code.toLowerCase() !== String(state.page.arg).toLowerCase()) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
+    if (!d || d.code.toLowerCase() !== String(state.page.arg).toLowerCase()) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, "Loading…"));
     document.title = d.code + " - RightPrice";
     const g = d.group, b = d.bought, up = x => x ? `upload #${x.id} (${x.filename}), ${day(x.at)}${x.by ? " by " + x.by : ""}` : "";
     fillP(main, top,
       h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, "Fab library · PLM fabric code" + (d.product ? " · " + d.product : "")), h("h1", {}, d.code), h("div", { class: "gname" }, d.construction || "Its construction is blank in the PLM")),
         h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()))),
+      purchTabs(),
       h("div", { class: "stiles" },
         tile("Fab group", g.code || (g.how === "none yet" ? "None yet" : "Not grouped"), g.code ? (g.how === "construction" ? "its construction is this group's; not bought under this code" : g.name) : g.why, g.code ? "" : "amber"),
         tile("Purchases", b ? `${n0(b.lines)} ${b.lines === 1 ? "line" : "lines"}` : "Not bought", b ? `${n0(b.metres)} m on ${n0(b.orders)} ${b.orders === 1 ? "order" : "orders"}` + (b.last ? `; last Rs ${n2(b.last_price)} on ${day(b.last)}` : "")

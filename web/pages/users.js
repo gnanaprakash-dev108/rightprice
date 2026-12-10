@@ -103,7 +103,7 @@ function renderUsers(main) {
       p.unticked ? h("div", { class: "muted ua-note" }, p.unticked) : null), roles.map(r => cell(r, p))))]);
   // the grid's notes behind the ⓘ beside its heading (FE-Kit's RP.kit.infoBtn; look v2, 10 Dec 2026)
   const grid = h("div", { class: "ua-card" }, h("h2", { class: "ua-h2i" }, "What each role may do", RP.kit.infoBtn([v.grid_note, h("p", {}, "Admin always has everything. A shaded box differs from the role's default. ", v.assistant.name, ": ", v.assistant.note,
-      Object.keys(v.assistant.tools).length ? ` Its tools: ${Object.keys(v.assistant.tools).join(", ")}.` : "")])),
+      Object.keys(v.assistant.tools).length ? ` Its tools: ${Object.keys(v.assistant.tools).join(", ")}.` : "")], "About what each role may do")),
     swipe.cloneNode(true), h("div", { class: "ua-scroll" }, h("table", { class: "ua-table ua-grid" }, h("thead", {}, h("tr", {}, h("th", {}, ""), roles.map(r => h("th", { class: "c" }, r)))), h("tbody", {}, groups))),
     h("div", { class: "ua-acts" }, h("button", { type: "button", class: "btn fill", disabled: !nPend || !editable || null, onclick: async () => {
       const changes = Object.entries(pend).map(([k, allowed]) => { const [role, permission] = k.split("|"); return { role, permission, allowed }; });

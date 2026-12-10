@@ -1,3 +1,5 @@
 /* FE-Purchases-Plan: Plan purchases' own look (web/pages/plan.js; cut from calculator.css, 7 Dec 2026). */
 .plan-list { display: grid; gap: 10px; margin: 8px 0 16px; }
 .plan-hist summary { cursor: pointer; font-size: 13px; }
+/* Purchases' one tab row first in the page's box: as near the title as the frame's own tab row (Look v2 frame pass, 10 Dec 2026) */
+.pg > .purchtabs:first-child .tabs { margin-top: -10px; }

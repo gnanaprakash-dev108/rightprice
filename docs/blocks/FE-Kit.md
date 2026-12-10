@@ -4,6 +4,22 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- **One left edge:** one shared rule, `.main .pgbox > .pg { padding-left: 0; padding-right: 0 }` (web/pages/common.css): a page in the
+  shell adds no side inset of its own, so the title, tabs, toolbar and cards start at the shell's gutter (72 px on a computer, 12 on a
+  phone); a page in a popup keeps its inset. The per-page workarounds (Yarn prices, Yarn forecast, Bring in prices, Rates and settings)
+  are gone.
+- **Coming soon tabs:** one look for every tab not built yet (`.tabs .tab.soon`: Right cost's Group items, Cotton forecast, Exchange
+  rate forecast): lighter than a tab you can open (it was darker), never lit, the help cursor; it was FE-RightCost-Shared's and the shell's.
+- **Offline:** a table (RP.table and RP.grid) whose list fails while the browser is offline says "You're offline: this list shows when
+  you're back online" (no "the server refused a filter", no Clear filters) and asks again by itself once back online. Other errors as before.
+- `RP.kit.infoBtn(parts, label)`: an optional name for the ⓘ ("About <the section>"); "About this page" when none.
+- Create cost checks' rules moved to its own file (FE-Rates-CostChecks). On a phone a form's boxes and a file's Choose button are 44 px;
+  a list's cards inside a page's card are rows with a line between (no card in a card: Yarn forecast).
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
 ## Look v2, step 1: one type scale, one shape, the frame's pieces (10 Dec 2026, branch look-step1; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
 `web/pages/common.css`, the variables every page and the shell now take their look from (light and dark):

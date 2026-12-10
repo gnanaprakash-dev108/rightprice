@@ -411,7 +411,7 @@ body.rail-open .rail .caret { opacity: .8; }
 .footnote p { margin: 0; font-size: 12.5px; color: var(--text2); line-height: 1.45; }
 /* Coming soon: never a badge; a dark bubble only while hovered or after a click */
 .tip.soontip { white-space: normal; max-width: 260px; line-height: 1.4; }
-.tab.soon { cursor: help; }
+/* a tab not built yet: FE-Kit's one look (.tabs .tab.soon, web/pages/common.css) */
 
 @media (prefers-reduced-motion: reduce) { .rail, .rail .lbl, .flyout, .footnote { transition: none; animation: none; } }
 @media print { .main { margin-left: 0 !important; } }
@@ -643,9 +643,11 @@ body.selbar-on .main.fixed.listpage { padding-bottom: 84px; }
 .grid td .routemark { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
 .croute { color: var(--text2); font-size: 12px; }
 
-/* Purchases' tabs and the pages under the tab picked (part F1; the cold review of 2 Dec 2026): spaced chips, the current
-   one marked, 44 px tall on a phone */
-.purchtabs { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 4px 0 10px; }
+/* Purchases' one tab row (Look v2 frame pass, 10 Dec 2026): the frame's tab row (.tabs) under the page's title, as on every
+   page; a phone slides it sideways (FE-Kit's tabRow) */
+.purchtabs { margin: 0 0 12px; }
+.purchtabs .tabs { margin-top: 12px; }
+/* pills: Samples vs bulk's view (By Fab group, By mill) */
 .purchsub { display: flex; flex-wrap: wrap; gap: 8px; }
 .purchsub a { display: inline-flex; align-items: center; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 17px;
   background: var(--panel); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }

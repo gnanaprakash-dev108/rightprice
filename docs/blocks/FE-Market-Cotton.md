@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- Its own style file, `web/pages/cotton.css`: the period buttons' 44 px width moved out of the script. The chart's colour override (`--g1`) did nothing (the line is FE-Kit's `--rp-chart-1`) and is gone. The 16 px side inset gone (FE-Kit's one left edge).
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
 ## Look v2, step 2: Market prices (10 Dec 2026, branch look-g2; GP's approval after the cold UI/UX review; not merged)
 
 The chart's line in the palette's aqua (`--chart-1`, else `--rp-aqua`), set on the chart's box as this page has no style file; the 1Y / 3Y / All buttons at least 44 px wide. The left edge is left to step 1's frame: a style file of its own would need a line in the shell's `rightcost.html`, which this step may not touch. Checked: blocks_check ALL OK, ruff, node --check, check_browser for the Market blocks; screenshots before and after at 1440 and on an iPhone 13 (made-up data).

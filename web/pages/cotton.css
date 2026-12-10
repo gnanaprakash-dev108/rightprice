@@ -1,0 +1,3 @@
+/* FE-Market-Cotton: Market prices > Cotton prices > Cotton prices' own look (web/pages/cotton.js). Its own file since the Look
+   v2 frame pass (10 Dec 2026): the styles it set inline moved here. The chart's line is FE-Kit's --rp-chart-1. */
+.pg .cot-range button { min-width: 44px; }          /* 1Y, 3Y, All: a 44 px target each */

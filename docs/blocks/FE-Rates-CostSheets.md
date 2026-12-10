@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- Its own style file, `web/pages/costsheets.css`: its phone rules moved as they were from FE-Rates-Shared.
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
 ## Look v2, step 2, the rates group (10 Dec 2026, branch look-g3; GP's approval of the cold UI/UX review of 10 Dec 2026; not merged)
 
 One left edge (FE-Rates-Shared). On a phone each draft is a card (Now, Draft and Change side by side, the rest under their headings' names), its tick box a 44 px target; a row's summary reads as lines of text (it was squeezed into columns). The page has no style file of its own (a new one needs a line in the shell's web/rightcost.html): its phone rules sit in web/pages/rates-shared.css under its own classes (cs-drafts, cs-row) until then. Screens only: no request, rate, rule or figure changes. Checked: blocks_check, ruff, node --check, check_browser for the Rates blocks; screenshots before and after at 1280, 1440, 1920 and on an iPhone 13 on a throwaway app with made-up data.

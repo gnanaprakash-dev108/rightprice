@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- Its one-left-edge workaround is gone (FE-Kit's shared rule). On a phone its lists' cards inside a card are rows (FE-Kit).
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
 ## Look v2, step 2: Market prices (10 Dec 2026, branch look-g2; GP's approval after the cold UI/UX review; not merged)
 
 No explanation paragraph on the page: the empty state's paragraph, the chart's caption, the backtest's rule, the months-ahead rule, the report's rule and Settings' note, scopes, today's-rates, price-sites and spinner paragraphs moved behind the ⓘ beside the title (the text unchanged; the four card paragraphs start with their card's name there). The forecast chart in the palette: history aqua (`--chart-1`, else `--rp-aqua`), forecast ink navy (`--chart-2`, else the text colour, so it reads in dark). One left edge with the title. Add as a price site's data is no card inside Bring in prices' review card. On a phone: the source switches and a price site's remove at 44 px, Price sites one card per site. Checked: blocks_check ALL OK, ruff, node --check, check_browser for the Market blocks; screenshots before and after at 1440 and on an iPhone 13 (made-up data).

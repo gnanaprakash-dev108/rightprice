@@ -44,8 +44,8 @@
     const p = page.group || {}, d = p.data;
     const top = crumbs(["Fab groups", "#groups"], (d && d.code) || p.code || "");
     $("#selbar").hidden = true;
-    if (p.error) return fillP(main, top, h("div", { class: "empty" }, p.error));
-    if (!d) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
+    if (p.error) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, p.error));
+    if (!d) return fillP(main, top, purchTabs(), h("div", { class: "empty" }, "Loading…"));
     document.title = d.code + " - RightPrice";
     const r = d.range, sh = d.should, series = millSeries(d.mills_all || d.mills), shown = new Set(series.map(x => x.key));
     const pts = d.lines.filter(l => !l.implausible).map(l => ({ date: l.date, price: l.price, metres: l.metres, inside: l.inside !== false, series: shown.has(l.mill_key) ? l.mill_key : "*", text: `${l.mill}, ${l.code}` }));
@@ -64,10 +64,11 @@
     fillP(main, top, basisNote(),
       h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, `Fab group · ${n0(d.fabrics.length)} fabric ${d.fabrics.length === 1 ? "code" : "codes"} · the same construction in any colour` + (d.first ? (d.first === d.last ? ` · all bought on ${day(d.first)}` : ` · bought ${day(d.first)} to ${day(d.last)}`) : "")),
         // the page's method, once at its foot, is behind the ⓘ beside the title (look v2, 10 Dec 2026)
-        h("div", { class: "headrow" }, h("h1", {}, d.code), info(`"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} A purchase whose code has no reliable should-cost is judged against the range's top alone. Should-cost is as Right cost has it, each code for the metres bought. ${d.basis || ""}`)),
+        h("div", { class: "headrow" }, h("h1", {}, d.code), info(`"Priced well above the group" uses the negotiation brief's own rule: the Fab group price range is the middle half of the group's prices in the period (by default the last 12 months, ending today), kept between 5% and 10% either side of its median, and it needs purchases on at least ${d.min_for_range} separate orders. ${ZLOI_WORDS} A purchase whose code has no reliable should-cost is judged against the range's top alone. Should-cost is as Right cost has it, each code for the metres bought. ${d.basis || ""}`, `About Fab group ${d.code}`)),
         h("div", { class: "gname" }, d.name)),
         h("div", { class: "dicons noprint" }, ib("pdf", "Print this page", () => print()),
           may("page:rightcost") ? h("a", { class: "btn line", href: "#club/" + encodeURIComponent(d.code) }, "Club orders") : null)),       // part F2.5: fabrics to order together
+      purchTabs(),          // Purchases' one tab row, under the title (FE-Shell)
       d.asked ? h("p", { class: "note" }, `${d.asked.code} (${d.asked.name}) was merged into this group` + (d.asked.merged_at ? ` on ${day(d.asked.merged_at)}` : "") + (d.asked.merged_by ? ` by ${d.asked.merged_by}` : "") + `. Its code stays ${d.asked.code} and is never given to another group.`) : null,
       // codes costed with printing because their PLM pattern says print (decided on 30 Nov 2026), said under the heading, not
       // only in a hover (the cold review of 9aa559a)
@@ -82,10 +83,10 @@
           return tile("Mills", `${bought.length}`, [bought.slice(0, 3).map(m => millName(m.name)).join(", ") + (bought.length > 3 ? ` and ${bought.length - 3} more` : ""),
             only ? `${bought.length ? only + " more" : only} with letters of intent only, not counted` : ""].filter(Boolean).join(" · ")); })(),
         tile("Median price paid", r.median ? `Rs ${n2(r.median)}` : "None", r.median ? "paid " + priceSpan(r.low, r.high) : (d.imports && d.imports.lines ? "no domestic purchase in the period" : "")),
-        // the range's method under the tile is its tooltip; the tile keeps its figures (look v2, 10 Dec 2026)
+        // the range's method is behind an ⓘ beside the tile's note (a tap or a key opens it); the tile keeps its figures (look v2)
         (() => { const one = r.enough && d.mills.filter(m => m.lines).length === 1 ? "; one mill only: no cross-mill check" : "";
           const t = tile("Fab group price range", rangeWords(r), (r.enough ? `${pc(r.lo)} to ${pc(r.hi)} round the median` : rangeSub(r, d.min_for_range)) + one, r.enough ? "" : "amber");
-          const ss = t.querySelector(".ss"); if (r.enough && ss && typeof tipOn === "function") tipOn(ss, rangeSub(r, d.min_for_range) + one);
+          const ss = t.querySelector(".ss"); if (r.enough && ss) ss.append(" ", info(rangeSub(r, d.min_for_range) + one, "About the Fab group price range"));
           return t; })(),
         conflict ? tile("Should-cost", "Not reliable", `the group says ${d.fields.route}, ${n0(clash)} of its ${n0(d.unreliable.of)} codes' pattern in the Fab library says print: the data conflicts; correct the Fab library first`, "amber") :
         tile("Should-cost", sh.median ? `Rs ${n2(sh.median)}` : "Not costed", sh.median ? (sh.low !== sh.high ? `Rs ${n2(sh.low)} to ${n2(sh.high)} across its codes (order size, pattern); ` : "") + (d.basis || "") + (vsShould !== null ? `; the median paid is ${pc(vsShould)} against it` : "") : (sh.why_not[0] || "")),

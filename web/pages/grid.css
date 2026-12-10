@@ -25,6 +25,10 @@ table.grid.rpg-t { table-layout: auto; width: max-content; min-width: 100%; }
 .rpg-more { text-align: center; padding: 10px 0; }
 .rpg-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .rpg-card { padding: 10px 12px; }
+/* a list's cards inside a page's card (Yarn forecast's lists on a phone): rows with a line between, not a card in a card
+   (Look v2 frame pass, 10 Dec 2026) */
+.pg .card .rpg-cards { gap: 0; }
+.pg .card .rpg-card { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; padding: 10px 0; margin: 0; }
 .rpg-card .rpg-ct { font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .rpg-card .rpg-cs { font-size: 12px; color: var(--text2); margin-top: 3px; overflow-wrap: anywhere; }
 .rpg-card .rpg-cf { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; }

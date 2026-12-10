@@ -60,7 +60,7 @@
     $("#selbar").hidden = true;
     const g = groupsTable(), d = g.data;
     if (g.error && !d && needsDb(g.error)) return fillP(main, top, head("Fab groups"), h("p", { class: "note" }, g.error));
-    if (!list.ready) return fillP(main, top, h("div", { class: "empty" }, "Loading…"));
+    if (!list.ready) return fillP(main, top, head("Fab groups"), h("div", { class: "empty" }, "Loading…"));
     list.noted = !!d;
     const a = h("input", { type: "text", placeholder: "F0012", "aria-label": "The group to merge" }), b = h("input", { type: "text", placeholder: "F0003", "aria-label": "The group to merge it into" });
     const merge = async () => {

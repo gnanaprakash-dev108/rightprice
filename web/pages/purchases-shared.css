@@ -48,6 +48,8 @@
 /* look v2 (GP, 10 Dec 2026): the title on the shared scale (24/600), the one line under it, a section's heading with its ⓘ */
 .ptitle { font-size: 24px; font-weight: 600; margin: 6px 0 4px; }
 .rp-purch .lead1 { margin: 0 0 12px; }
+/* a section inside a section (a Fab group's Returned to supplier under By mill) is a block with a line above it, not a card in a card */
+.rp-purch .sec .sec { background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; padding: 12px 0 0; }
 .sechead { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .dhead .headrow { margin-top: 0; gap: 4px; }
 .dhead .headrow h1 { margin: 0; }
@@ -89,6 +91,13 @@
 /* a phone: a row's tick box in a table's list view is a 44 px target (the cell takes the tap: RP_PUR.bigTicks) */
 @media (max-width: 699.98px) {
   .rp-purch .rpt td:first-child:has(> input.cb), .rp-purch .rpt th:first-child:has(> input.cb) { min-width: 44px; height: 44px; cursor: pointer; }
+  /* 44 px to tap (Look v2 frame pass, 10 Dec 2026): a button (Fab library's Download the list), a file's Choose button
+     (Purchase files, Fab library), a code's price-over-time icon */
+  .rp-purch .btn { min-height: 44px; }
+  .rp-purch a.btn { display: inline-flex; align-items: center; }
+  .rp-purch input[type=file] { min-height: 44px; }
+  .rp-purch input[type=file]::file-selector-button { min-height: 44px; }
+  .rp-purch .ib.pib { width: 44px; height: 44px; }
 }
 /* a printed chart is always in light colours, whatever the screen's theme (the cold review of 28 Nov: a page printed in
    dark mode kept a near-white should-cost line, smeared labels and a heavy grid) */

@@ -22,9 +22,6 @@
 .pg .yarnp .rpt .chips { gap: 6px; margin: 0 0 10px; }
 .pg .yarnp .rpt .chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--selected); color: var(--text); padding: 3px 8px 3px 11px; font-size: 12px; font-weight: inherit; white-space: nowrap; min-height: 0; cursor: auto; }
 .pg .yarnp .rpt .cards > .card { padding: 0; margin-top: 0; box-shadow: none; }
-/* one left edge with the title (look v2, 10 Dec 2026): the page's box adds no inset of its own, and the table sits
-   straight on the page, not in a card of its own (no card inside a card) */
-.pg:has(> .yarnp) { padding-left: 0; padding-right: 0; }
 /* a card's or a phone row's basis: a long one wraps inside it, never cut off */
 .pg .yarnp .yp-basis { display: block; max-width: 100%; min-width: 0; }
 .pg .yarnp .yp-basis .tag { white-space: normal; max-width: 100%; height: auto; }

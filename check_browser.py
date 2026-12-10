@@ -932,6 +932,82 @@ def signed_out(browser, p, app, check):
         ctx.close()
 
 
+def frame_pass(tab, open_at, app, rich, check):
+    """The Look v2 frame pass (GP, 10 Dec 2026: "one page frame ... one left edge"): the title, tabs, toolbar and cards share
+    one left edge on Home, Yarn prices, Freight charges and Purchase lines (a computer and a phone); Purchases has one tab row
+    (a tab a page, under the title, the page shown lit, the tab picked in view on a phone; no second row of pills); a table
+    asked for while the browser is offline says so ("You're offline: this list shows when you're back online"), not that the
+    server refused a filter, and shows its rows again by itself once back online."""
+    EDGE = """sel => { const L = s => { const e = [...document.querySelectorAll(s)].find(e => e.getClientRects().length && e.getBoundingClientRect().width > 0); return e ? Math.round(e.getBoundingClientRect().left) : null; };
+      return [L('.main h1'), L('.main .crumb'), L(sel)]; }"""
+    pages = (("dashboard", ".pgbox > .pg", ".main .pg .hm-tile, .main .pg .card"), ("yarn", ".pgbox > .pg", ".main .pg .rpt .rctool"),
+             ("freight", ".pgbox > .pg", ".main .pg .card, .main .pg .table-wrap"), ("purchase-lines", None, ".main .rpt .rctool"))
+    edges = {}
+    for size, look in ((DESK, "computer"), (PHONE, "phone")):
+        for addr, where, sel in pages:
+            if not page_wanted(addr):
+                continue
+            page = tab("light", size)
+            open_at(page, addr, where)
+            page.wait_for_selector(sel.split(", ")[0], state="attached")
+            page.wait_for_timeout(400)
+            edges[f"{addr} {look}"] = page.evaluate(EDGE, sel) + [page.evaluate("document.documentElement.scrollWidth - innerWidth")] + page.errors[:2]
+            page.context.close()
+    if edges:
+        check("Look v2 frame pass: one left edge: the title, the crumb and the first card (Home's tiles, Yarn prices' and Purchase lines' "
+              "toolbars, Freight charges' card) start at the same x on a computer and a phone, nothing sideways",
+              all(len(v) == 4 and v[0] is not None and v[0] == v[1] == v[2] and v[3] <= 1 for v in edges.values()), f"{edges}")
+
+    if page_wanted("purchase-lines"):
+        TABS = """() => { const rows = [...document.querySelectorAll('.main .purchtabs .tabs')], row = rows[0], h1 = document.querySelector('.main h1');
+          const on = row && row.querySelector('.tab.on'), r = row && row.getBoundingClientRect(), o = on && on.getBoundingClientRect();
+          return { rows: rows.length, pills: document.querySelectorAll('.main .purchtabs .purchsub, .main .purchtabs a').length,
+            tabs: row ? [...row.querySelectorAll('.tab')].map(t => t.textContent) : [], on: on ? on.textContent : null,
+            under: !!(row && h1) && r.top >= h1.getBoundingClientRect().bottom, inView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
+            sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+        want = ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list", "Plan purchases"]
+        got = {}
+        for size, look in ((DESK, "computer"), (PHONE, "phone")):
+            for addr, lit in (("purchase-lines", "Purchase lines"), ("samples", "Samples vs bulk"), ("plan", "Plan purchases"),
+                              (f"group/{rich['group']}" if rich else "groups", "Fab groups")):
+                page = tab("light", size)
+                open_at(page, addr, None)
+                page.wait_for_selector(".main .purchtabs .tab.on")
+                page.wait_for_timeout(600)          # the tab row settles the tab picked into view after a frame
+                t = page.evaluate(TABS)
+                got[f"{addr} {look}"] = [t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
+                page.context.close()
+        check("Look v2 frame pass: Purchases has one tab row under the title (Purchase lines · Purchase files · Fab library · Fab groups · "
+              "Samples vs bulk · Supplier list · Plan purchases), no row of pills; the page shown is lit (a Fab group's page lights Fab groups), "
+              "in view on a phone, nothing sideways",
+              all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
+
+        # a table asked for while the browser is offline
+        page = tab("light", DESK)
+        open_at(page, "purchase-lines", None)
+        page.wait_for_selector(".main .rpt .grid tbody tr")
+        page.context.set_offline(True)
+        page.fill(".main .rpt .rctool input.search", "MU")
+        page.keyboard.press("Enter")
+        try:
+            page.wait_for_selector(".main .rpt .estate.err", timeout=15000)
+        except Exception:  # noqa: BLE001 - said by the check
+            pass
+        said = page.evaluate("(document.querySelector('.main .rpt .estate.err .eline') || {}).textContent || ''")
+        clear = page.locator(".main .rpt .rpt-clear").count()
+        page.context.set_offline(False)
+        try:
+            page.wait_for_selector(".main .rpt .grid tbody tr", timeout=20000)
+        except Exception:  # noqa: BLE001 - said by the check
+            pass
+        back = page.locator(".main .rpt .grid tbody tr").count()
+        check("Look v2 frame pass: a table asked for while offline says \"You're offline: this list shows when you're back online\" (not that the "
+              "server refused a filter, no Clear filters), and shows its rows by itself once back online",
+              said == "You're offline: this list shows when you're back online" and clear == 0 and back > 0,
+              f"said {said!r} clear {clear} rows back {back} {[e for e in page.errors if 'Failed to load resource' not in e and 'ERR_INTERNET' not in e][:3]}")
+        page.context.close()
+
+
 def package_d(browser, p, app, check):
     """Package D (30 Nov 2026), from the cold reviews of 30 Nov: the side panel's menu entries (Purchases with the purchase
     history; Yarn forecast, Budget and Exchange rates under Prices; no setup lists kept in a browser:
@@ -2059,7 +2135,8 @@ CHECK_TAGS = {
           "FE-RightCost-Uploads", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton",
           "FE-Market-FX", "FE-Market-BringIn", "FE-Market-CottonIn", "FE-Market-FXIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
           "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
-          "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-BulkUpload", "FE-Uploads"],
+          "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-BulkUpload", "FE-Uploads", "FE-Rates-Freight",
+          "FE-Purchases-SamplesBulk"],
     "1b": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared"],
     "1c": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
            "FE-Purchases-Shared", "FE-Purchases-FabGroup", "FE-Purchases-SamplesBulk"],
@@ -2586,6 +2663,7 @@ def main():
                                      else page.locator(".main .grid .upst.done").count() >= 1))
                         check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
+                frame_pass(tab, open_at, app, rich, check)          # Look v2 frame pass (10 Dec 2026): one left edge, Purchases' tab row, offline
 
             # ---------------------------------------------------------------- 1b. Right cost made readable (GP's UI review, 30 Nov 2026)
             if run_section("1b"):
