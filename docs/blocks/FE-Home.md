@@ -4,6 +4,19 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
+
+One line under the title (79 characters); the lead in full and the method behind the ⓘ beside the title (`ctx.info`), so
+"How this is worked out" no longer shows twice (page and Money at stake; seen on an iPad). The money tiles sit on the page
+and the list behind a tile is its own card (no card inside a card); each tile's formula caption is its tooltip and is in
+Money at stake's fold, never on the tile. Below 360 px one tile a row (an iPhone SE cut "Rs 15.17 lak"). Negotiate first's
+rows: the key figure top-right (on a phone too), the two prose lines now short "label: value" lines (Mill, Paid, Against,
+Right cost: the same facts, no new figure). Second sentences of panel leads and the footnotes under panels 1 and 3, the
+alerts and panel 5 moved into each panel's "How this is worked out". The questions of panel 4 are lines of its card, not
+boxes. Type: no 800, no half-pixel or sub-12 px sizes; labels 12/500, the key figure 28/600. Checked: check_browser package
+D (the Dashboard's line and its ⓘ, on a computer and an iPhone SE), checks/home_money_browser.py (the tooltip, the figure
+top-right on an iPhone 13, one tile a row on an iPhone SE).
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 Home no longer asks for the quote alerts itself every 30 s: it shows the shell's answer (`RP.shell.alerts()`, the

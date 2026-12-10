@@ -1,27 +1,33 @@
-/* Home > Dashboard: the money row and Negotiate first (web/pages/home-money.js, part Home money). Scoped to the page. */
-.pg .hm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 4px; }
-.pg .hm-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
-  background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+/* Home > Dashboard: the money row and Negotiate first (web/pages/home-money.js, part Home money). Scoped to the page.
+   Look v2 (10 Dec 2026): the tiles sit on the page and the list behind a tile is its own card (no card inside a card); the
+   shared type scale (labels 12/500, the key figure 28/600); each tile's formula is its tooltip. */
+.pg .hm { margin: 0 0 16px; }
+.pg .hm-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 12px 0 0; }
+.pg .hm-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; max-width: 100%; }
 .pg .hm-tile:hover { background: var(--hover); }
-.pg .hm-tile.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--panel); }
+.pg .hm-tile.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .pg .hm-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.pg .hm-label { font-size: 12.5px; font-weight: 700; color: var(--text2); }
-.pg .hm-v { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
+.pg .hm-label { font-size: 12px; font-weight: 500; color: var(--text2); }
+.pg .hm-v { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
 .pg .hm-red { color: var(--above); }
-.pg .hm-tsub { font-size: 12.5px; color: var(--muted); }
-.pg .hm-line { font-size: 11.5px; color: var(--text2); border-top: 1px dashed var(--border); padding-top: 5px; margin-top: auto; width: 100%; }
-.pg .hm-body { margin-top: 14px; }
+.pg .hm-tsub { color: var(--muted); }
+.pg .hm-body { margin-top: 16px; }
 .pg .hm-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 0; }
-.pg .hm-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--border); }
-.pg .hm-main { min-width: 0; }
+/* a row: the code and its description, the key figure top-right; under them the "label: value" lines and the buttons */
+.pg .hm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 2px; padding: 10px 0; border-top: 1px solid var(--border); }
+.pg .hm-row > .hm-main { grid-column: 1; min-width: 0; }
+.pg .hm-row > .hm-fig { grid-column: 2; grid-row: 1 / span 2; }
+.pg .hm-head { grid-column: 1; min-width: 0; }
 .pg .hm-desc { color: var(--text2); }
-.pg .hm-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.pg .hm-faint { color: var(--text2); }
+.pg .hm-sub { color: var(--muted); margin-top: 2px; }
+.pg .hm-kv { color: var(--muted); margin-top: 2px; }
+.pg .hm-k { color: var(--text2); }
 .pg .hm-fig { text-align: right; white-space: nowrap; flex: none; }
 .pg .hm-above { color: var(--above); font-variant-numeric: tabular-nums; }
-.pg .hm-pct { color: var(--above); font-size: 12.5px; }
+.pg .hm-pct { color: var(--above); }
 .pg .hm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
-.pg .hm-note { font-size: 12px; color: var(--text2); }
+.pg .hm-note { color: var(--text2); }
 .pg .hm-all { margin-top: 8px; }
 .pg .hm-apart { margin-top: 12px; }
 .pg .hm-apart summary { cursor: pointer; color: var(--muted); font-weight: 600; }
@@ -32,13 +38,22 @@
 @media (max-width: 699.98px) {
   .pg .hm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .pg .hm-tile { padding: 10px; }
-  .pg .hm-v { font-size: 21px; }
-  .pg .hm-row { flex-direction: column; gap: 4px; }
-  .pg .hm-fig { text-align: left; white-space: normal; }
+  .pg .hm-v { font-size: 22px; }
+  /* the key figure stays top-right of the row; the lines and buttons take the row's whole width under it */
+  .pg .hm-row > .hm-fig { grid-row: 1; white-space: normal; max-width: 45vw; }
+  .pg .hm-row > .hm-main { grid-column: 1 / -1; }
+  /* Negotiate first: the code beside the figure, the description under both at full width (no narrow column of words) */
+  .pg .hm-row > .hm-head { display: contents; }
+  .pg .hm-head > b { grid-column: 1; grid-row: 1; align-self: baseline; }
+  .pg .hm-head > .hm-desc { grid-column: 1 / -1; grid-row: 2; }
+  .pg .hm-head ~ .hm-main { grid-row: 3; }
   .pg .hm-acts .btn { min-height: 44px; }
+  .pg .hm-kv a { display: inline-block; padding: 12px 0; margin: -12px 0; }
   .pg .hm-table thead { display: none; }
   .pg .hm-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--border); }
   .pg .hm-table td { padding: 2px 0; text-align: left; }
-  .pg .hm-table td:first-child { grid-column: 1 / -1; font-weight: 700; }
-  .pg .hm-table td.n::before { content: attr(data-l); display: block; font-size: 11px; color: var(--text2); }
+  .pg .hm-table td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  .pg .hm-table td.n::before { content: attr(data-l); display: block; font-size: 12px; font-weight: 500; color: var(--text2); }
 }
+/* an iPhone SE and narrower: one tile a row, so the figure is never cut */
+@media (max-width: 359.98px) { .pg .hm-tiles { grid-template-columns: minmax(0, 1fr); } }

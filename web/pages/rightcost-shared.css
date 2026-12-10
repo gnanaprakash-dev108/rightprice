@@ -2,6 +2,10 @@
    calculator.css and nego.css, nothing changed): the page's head and tabs, What-if's tiles and ⋮, Upload
    quotes (the check of a sheet, the column mapping, the import check), and the parts two or more pages use (the cards,
    the steps' boxes, the counter ladder, the figures above and below). Each page's own look is in its own file. */
+/* look v2 (10 Dec 2026): a tab not built yet (Group items) looks disabled; "Coming soon" shows only on hover or a click
+   (the shell's soonOn), never as a badge */
+.tabsrow .tabs .tab.soon { color: var(--faint); font-weight: 500; background: none; box-shadow: none; }
+.tabsrow .tabs .tab.soon:hover { color: var(--faint); background: none; }
 .calc-more { display: flex; justify-content: flex-end; margin: 0 0 4px; }   /* IA v3: the What-if tab's own ⋮ */
 .calc-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 10px; }          /* the purchase plan's Download Excel row */
 .calc-acts .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
@@ -11,7 +15,7 @@
 .calc-grid .gridscroll { max-height: none; }
 .calc-grid td.wrap { white-space: normal; }
 .calc-up { color: var(--down, #C0392B); font-weight: 700; }
-.calc-why { font-size: 12.5px; color: var(--text2); margin-top: 2px; }
+.calc-why { color: var(--text2); margin-top: 2px; }
 .calc-crow { padding: 10px 12px; border-top: 1px solid var(--border); display: grid; gap: 4px; }
 .calc-crow:first-child { border-top: 0; }
 .calc-crow[role="button"] { cursor: pointer; }
@@ -82,8 +86,8 @@
 .ng-ladder { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; margin: 6px 0; }
 .ng-step { display: grid; gap: 1px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel2); min-width: 0; }
 .ng-step b { font-size: 16px; }
-.ng-step small { font-size: 11.5px; }
-.ng-l { font-size: 11.5px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: .03em; }
+.ng-step small { font-size: 12px; }
+.ng-l { font-size: 12px; font-weight: 500; color: var(--text2); }          /* look v2: a label, 12/500 in sentence case */
 .ng-arrow { align-self: center; color: var(--text2); }
 .ng-words { font-size: 13px; margin: 4px 0; }
 @media (max-width: 700px) {

@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
+
+Type only: 13.5 px and 12.5 px sizes moved to 14, 13 and 12 px.
+
 ## Only the rows that passed; the failed rows under the result line (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
 
 The Import button says the server's `import_words` ("Import 3 rows", "Import 1 row"): only the rows that passed. With none,

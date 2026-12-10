@@ -21,11 +21,13 @@ function noMetres(n) {
   const today = () => RP.kit.todayIso();          // India's today
   const { shown, notYet } = RP_RC;
 
-  async function mills() {
+  async function mills(ctx) {
     const [m, q] = await Promise.all([getJSON("/api/meeting/mills"), getJSON("/api/quotes/requote")]);
     const reqs = q.rows.filter(x => x.requote);
-    return [...pageHead("Meeting sheets", "One page per mill to take into the meeting: each fabric's quote, should-cost, the counter ladder and what to ask, with a blank for the price agreed.",
-      "The fabrics are in the order of the rupees above the range against should-cost. Print it (A4) or download it; after the meeting, type the agreed prices back on the sheet and save them: each goes to the negotiation tracker and the Negotiation desk."),
+    // look v2 (10 Dec 2026): one line under the title, the rest behind the ⓘ beside it
+    ctx.info("One page per mill to take into the meeting: each fabric's quote, should-cost, the counter ladder and what to ask, with a blank for the price agreed.",
+      "The fabrics are in the order of the rupees above the range against should-cost. Print it (A4) or download it; after the meeting, type the agreed prices back on the sheet and save them: each goes to the negotiation tracker and the Negotiation desk.");
+    return [h("p", { class: "sub" }, "One page per mill to take into the meeting."),
     // part F3-B: the mills and the quotes to re-quote in RP.grid held in the browser (these answers): sort, search,
     // Columns…, Export as shown (POST /api/lists/rightcost/download), a phone's cards, the view kept
     !m.mills.length ? emptyState({ icon: "inbox", title: "No quotes yet", line: "A mill's sheet comes once its quotes are uploaded to Right cost." })
@@ -97,7 +99,7 @@ function noMetres(n) {
 
   RP.page("meeting", { title: "Meeting sheet", rail: "costs" }, async (arg, ctx) => {
     if (!(await shown())) return notYet("Meeting sheet");
-    try { return arg ? await sheet(decodeURIComponent(arg), ctx) : await mills(); }
+    try { return arg ? await sheet(decodeURIComponent(arg), ctx) : await mills(ctx); }
     catch (e) { return [...pageHead("Meeting sheet", "One page per mill to take into the meeting."), emptyState({ error: true, title: "The sheet could not be made", line: e.message })]; }
   });
 

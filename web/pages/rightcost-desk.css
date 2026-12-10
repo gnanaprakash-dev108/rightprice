@@ -15,8 +15,10 @@
   .desk-crow select { flex: 1 1 140px; border-radius: 8px; }
 }
 .ng-deskbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
-.ng-deskbar .btn { text-decoration: none; }
+.ng-deskbar .btn { display: inline-flex; align-items: center; text-decoration: none; }
 .ng-requote { font-weight: 700; font-size: 13px; }
 .ng-requote.warn { color: var(--above); }
-.ng-dl { font-size: 12.5px; margin-top: 3px; color: var(--muted); }
-.desk-acts a.btn { text-decoration: none; }
+.ng-dl { font-size: 12px; margin-top: 3px; color: var(--muted); }
+/* look v2 (10 Dec 2026): Meeting sheet (a link) looks and sits as the buttons beside it: not underlined, centred, the same height */
+.desk-acts { align-items: center; }
+.desk-acts a.btn { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; vertical-align: middle; text-decoration: none; }
