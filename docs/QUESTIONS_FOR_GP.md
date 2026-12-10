@@ -337,3 +337,92 @@ B. **The 265 purchase-order fabrics not costed (item 5)**, mostly two yarns in o
     no verdict at all. *Which blends next?*
 19. **The fit by fabric type moves** from the pilot's 1,513 fabrics (median −1.4%) to every bulk purchase costed (median
     about −10%): should-cost now sits further above what is paid on most types. *Review the placeholder rates behind it?*
+
+## IA v3 builder choices, 10 Dec 2026 (waiting for GP, with the live site open)
+
+Each line: what was built, then the other way. GP answers "all as built" or the numbers to change.
+### Side panel and look
+1. On a phone, a page's tabs wrap onto a second line. Other: a drop-down box.
+2. Old addresses #cost, #compare, #pack and #bulk open Right cost with that screen. Other: open Home.
+3. A page under a tab shows its section's title, e.g. "Mill rate card" on Mill cost sheets. Other: the page's own name.
+4. Account pages (Users and roles, Error log and the rest) light no menu, and only Users and roles lights the initials. Other: light the initials for all of them.
+5. The New cost button opens the first screen the role may use, e.g. Bulk upload for someone without New cost. Other: show no button for them.
+6. After a click folds the panel, moving the mouse on it opens it again. Other: leave it folded until the mouse leaves and comes back.
+7. Hovering Uploads, Downloads or Notifications closes an open pop-up, the account menu too. Other: keep it open.
+8. Two warning figures that were too pale to read now use the existing red. Other: add a new darker colour.
+
+### Right cost
+9. A phone card keeps its tick box on the left, so rows can be ticked on a phone. Other: no tick box on phones.
+10. A long mill name under Quoted ends in "…", with the full name on hover. Other: wrap onto a second line.
+11. List view's Supplier column shows the clean mill name. Other: the code as the template keeps it.
+12. List view: the template's columns can be hidden in the Columns panel. Other: always shown.
+13. Header text is 10.5 px on a computer and 12 px on a touch screen. Other: tell me the sizes you want.
+14. "Export, as shown" writes Fabric as "code name · construction · route" and Verdict as "Push · Firm", as seen on screen. Other: code alone and verdict alone.
+15. While the list is read again, the last figures stay on screen. Other: blank cells until the new figures come.
+16. Group items shows only "Coming soon" on hover and click. Other: also open an empty page.
+17. Upload quotes, the empty list's button and the Uploads page's button all open New cost › Bulk upload. Other: also a button over the list.
+
+### Market prices
+18. Yarn prices has no Export, because no download exists for it yet. Other: build one.
+19. After saving on Cotton or Exchange rates' Bring in tab, the page goes back to the list. Other: stay on the form.
+20. Data sources is a table with buttons on each row. Other: cards.
+21. Edit on All or Cotton opens the yarn master editor; Edit on Blends opens the blend editor. Other: one editor for all.
+22. Fabric cost ahead keeps Budget's own words inside it, "Budget" in its table and export too. Other: rename them to "Fabric cost ahead".
+
+### Rates and settings
+23. The Mill picker and the ⓘ sit in a bar under the tabs. Market prices puts its ⓘ beside the title. Other: the same as Market prices, beside the title.
+24. One Save on a chip saves each changed table as its own version, stops at the first error and names it. Other: all or nothing.
+25. When you change a role's Market prices tick, its Rates and settings tick stays as it was. Other: they move together.
+26. The rate version list opens with Rates and settings only. Other: Market prices opens it too.
+27. The Create cost checks chip shows only to those who may edit rates. Other: everyone, read only.
+28. Freight shows a warning line while no lane has a rate. Other: no line.
+29. When a role's Rates and settings tick is kept as above (25), no line goes into the change record. Other: write a line.
+30. The Mill picker's choice lasts while the browser tab is open. Other: remembered on this device.
+
+### Mill rate cards
+31. The picker note for a card reads "own card · 3 differ". Other: just "own card", as in picture 03.
+32. The difference column's heading reads "Difference". Other: tell me the word.
+33. Each table on a mill's card ends with a Basis column, the source of each changed figure. Other: no Basis column, as in the picture.
+34. Remove card sits beside the picker, top right. Other: next to Edit on each chip.
+35. Edit has one "Where the new figures come from" box, plus a Basis box on each row (the row's own wins). Other: only the one box.
+36. Finishing shrinkage reads 0.045, as on Calculation settings. Other: 4.5%.
+37. Freight with one mill picked hides the Default line but keeps "Fill the template" and "Every rate entered". Other: show the Default line too.
+38. A mill card's Edit accepts figures typed with commas; Standard's Edit does not yet. Other: make Standard accept commas too.
+39. A code bought from several mills: its cost lines, What-if and break-up use the card of the mill most metres came from; should-cost and verdict are weighted by metres. Other: tell me.
+40. A card can't add a new row; new rows go on Standard. Other: let a card add rows.
+41. Every changed figure on a card needs a source, or the save is refused. Other: allow no source.
+42. The default freight, once set, can't be emptied, only replaced by a newer dated figure. Other: add a way to clear it.
+43. The bulk template's "Rates" column appears only once any mill card exists. Other: always.
+
+### Bulk upload and Uploads
+44. "passed" and "Completed" show in the teal link colour, as the look has no green. Other: add a green.
+45. "Line" in a batch's panel is the line's place in the file (1, 2, …), not the Excel row number. Other: the Excel row.
+46. "Import 1 rows" will read "Import 1 row". Other: leave as is.
+47. The Uploads page has no Export yet. Other: build one.
+48. Discard asks "are you sure?" first. Other: no question.
+49. One line under the drop zone says what the file is, e.g. "The RightPrice template · 12 lines". Other: no line.
+50. A line still being worked out, or with a data conflict, shows "Not costed". Other: a separate status.
+51. At most 20 batches waiting for Import per person, queued and being costed ones included. Other: tell me the number.
+52. A batch still not costed 30 days after it came becomes Expired. Other: tell me the days.
+
+### Notifications and the 7 AM message
+53. The message lists yarns that moved first, as in picture 08. Other: always your picked order.
+54. On a day with no new prices: title "Yarn prices today", first line "No new yarn prices since <date>". Other: that as the title.
+55. A stale currency shows its month, e.g. "USD Rs 84.35 (Oct)". Other: the day it was entered.
+56. A device turned on after 7 AM still gets that morning's message, up to 10 AM. Other: start the next day.
+57. With every figure unticked, the message says "No figures chosen: pick them on Notifications." Other: send nothing.
+58. A picked figure with no value now (e.g. USD with no rate) drops from your picks on save. Other: keep it until it has a value.
+59. An iPhone in a Safari tab sees the Add to Home Screen steps, with the preview, yarn list and devices below them. Other: only the steps.
+60. A "Back to the first five" link shows when your picks differ from the defaults. Other: no link.
+61. When a role loses Market prices, its people's devices are kept but skipped; a person switched off or removed loses theirs. Other: delete the devices in both cases.
+
+### Added by the last fix
+62. Quote uploads, while it is shown to admins only: the page shows one line, "Shown to admins first.", and the ← Right cost link; its explanation sits behind the ⓘ. Other: keep the old subtitle line too.
+
+### Seen on the final screenshots: fix before merge, or later?
+63. Home's title still reads "Dashboard", and its tiles show formula text and a paragraph under the title. Fix: title "Home", formulas and paragraph behind the ⓘ. Other: leave for a later Home job.
+64. Phone: the red alert count on the raised Right cost button sits over the page just above the bar. Fix: tuck it inside the button. Other: leave.
+65. Uploads shows times as "10 Dec 26 8:29 AM" (India); a mill card's "last saved" reads "10 Dec 2026 at 02:59" (UTC). Fix: one style, India time, everywhere. Other: leave.
+66. Standard rates on a phone reads "Last saved … with no one signed in · The rates the app started with". Fix: "The rates the app started with" only. Other: leave.
+67. Right cost on a computer: while "Being brought up to date" shows, the ⋮ drops to a second line, and the search hint is cut ("…supplier or"). Fix: keep the toolbar on one line, shorter hint "Search". Other: leave.
+68. Right cost's tabs on a phone are cut ("Compar…") behind New cost; they scroll sideways. Fix: wrap as on other pages (see 1). Other: leave.

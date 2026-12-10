@@ -1,6 +1,6 @@
 # Handover for the next build session
 
-Written 4 December 2026, updated 9 December 2026 (`main` at fec5f30). Read [CLAUDE.md](../CLAUDE.md) first (GP's
+Written 4 December 2026, updated 10 December 2026 (`main` at f927ddb). Read [CLAUDE.md](../CLAUDE.md) first (GP's
 standing instructions), then this file, then
 [PROGRESS.md](../PROGRESS.md) (what is live, GP's open decisions, the nine rules) and [BLOCKS.md](BLOCKS.md).
 
@@ -57,6 +57,25 @@ standing instructions), then this file, then
   "Overhead on" (Base / Base + wastage). Create cost's Print / PDF follows GP's reference
   (docs/reference/create-cost-print.pdf); "with chart" and "with paid for similar" are off by default, giving 2 A4 pages.
   Live `/mcp/health` 9 Dec: code 2026-12-09 04:00 UTC, 129 tools.
+- **IA v3 merged and live (10 Dec 2026, PR 83; spec docs/specs/ia-v3.md, GP's Q1-Q53 answers in it):** the new side
+  panel (Home, Right cost, Market prices, Rates and settings, Purchases; Uploads, Downloads, Notifications at the foot),
+  Market prices and Rates and settings as their own areas (new permission `page:rates`; a role with no saved choice
+  follows `page:prices`, Viewer excluded), mill rate cards with the Mill picker, Right cost's Costing and List views and
+  phone cards, Bulk upload batches (U-0001...) and the Uploads page, the Notifications sheet and the 7 AM yarn-price Web
+  Push. Built as seven tracks (builder, cold review, fixes), then one whole-branch review (nothing serious). Live check 10
+  Dec: build header f927ddb, deep health OK, 29 migrations (newest 110_notifications.sql), 131 tools, the brain re-costed
+  in 57 s, no errors in 24 hours. **GP chose "merge, then look on live" (no preview site on B1).**
+- **Open after IA v3 (ask GP once GP has looked at the live site):**
+  - The 68 questions in the session's GP-choices list: 61 builder choices, 1 from the final fixes, 6 seen on the final
+    screenshots (Home still titled "Dashboard" with formula text; the phone's alert badge over the page above the bar;
+    UTC vs India time on a mill card's "last saved"; "with no one signed in" on Standard rates; Right cost's toolbar
+    wrapping and its phone tabs cut). GP's first pass (10 Dec) ticked whole groups without having seen the build; ask
+    again with the live site open. They are copied in docs/QUESTIONS_FOR_GP.md, "IA v3 builder choices".
+  - Azure "Always on" (the 7 AM message needs it) and GP's iPhone test (home-screen app > Notifications > Turn on > Send
+    a test).
+- **Check lessons from PR 83:** never compare with a fixed figure such as 177.16 in a check that shares its database
+  with others (an older check sets the made-up Overhead to 7 %): compare with the server's own live figure. Text widths
+  differ a point or two between GitHub's runner and this container: leave room or let the word show whole.
 - **Open for GP (ask one topic at a time):**
   1. A mill break-up saved before 9 Dec with a figure on the old "Finishing shrinkage" line no longer shows it: keep, or
      put it under "Process wastage"?
