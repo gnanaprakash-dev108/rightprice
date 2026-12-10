@@ -23,7 +23,7 @@ import traceback
 
 import store
 import data_foundation as dfd
-from foundation import context
+from foundation import clock, context
 
 KEEP_DAYS, KEEP_ROWS, TRIM_EVERY = 90, 50000, 200
 _written = {"n": 0}
@@ -76,7 +76,7 @@ def note(exc=None, *, source="request", path="", method="", status=None, message
 
 def trim():
     try:
-        cut = (dt.datetime.now() - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
+        cut = (clock.utc_naive() - dt.timedelta(days=KEEP_DAYS)).isoformat(timespec="seconds")
         with store.get().tx(write=dfd.ERRORS) as c:
             return dfd.trim_errors(c, cut, KEEP_ROWS)
     except Exception:
@@ -89,7 +89,7 @@ def recent(limit=50, since=""):
     since = str(since or "").strip()
     if since and len(since) == 10:
         since += "T00:00:00"
-    day = (dt.datetime.now() - dt.timedelta(days=1)).isoformat(timespec="seconds")
+    day = (clock.utc_naive() - dt.timedelta(days=1)).isoformat(timespec="seconds")
     with store.get().tx() as c:
         rows = dfd.errors(c, limit, since)
         n24, last = dfd.error_counts(c, day)
@@ -109,7 +109,7 @@ JOBS = [("upload", "background: a purchase file", "coalesce(finished_at, uploade
 def copy_failed_jobs(since_days=7):
     """Each failed job of the last `since_days` not yet in the log, written once (its request id is "<table>:<id>")."""
     added = 0
-    cut = (dt.datetime.now() - dt.timedelta(days=since_days)).isoformat(timespec="seconds")
+    cut = (clock.utc_naive() - dt.timedelta(days=since_days)).isoformat(timespec="seconds")
     for table, source, when, what_col in JOBS:
         try:
             with store.get().tx() as c:

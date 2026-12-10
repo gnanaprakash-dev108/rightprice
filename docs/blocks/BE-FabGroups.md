@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`fab_groups.today()` is the clock's India day (RIGHTPRICE_TODAY still fixes it for the checks); a period's label is in the one style. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Part F3-A, one table tool on the big lists (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; not merged)
 
 GP's decision: grow Right cost's table into one shared table tool and use it on the five big lists (Right cost's list, the Supplier list, the Fab groups, Purchase lines, the Fab library). No figure, rule or permission changed; the desktop side panel is as it was. `GET /api/groups` goes through `rules/table_tool.py groups_view`: as before when no window is asked; else a page, searched as the page searched (a code, F12 for F0012, or words of the construction), filtered by `recent`, sorted on the server, with `total`. New `GET /api/groups/download` (page:groups). The groups themselves (`rules/fab_groups.py`) are untouched. Checked: check_server part f3.

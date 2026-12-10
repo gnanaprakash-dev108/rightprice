@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`rules/uploads.py`: its own IST and local-time reading go; `india()` and `now()` use the one clock (the same words). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3 part H, the server side (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-uploads; GP's spec docs/specs/ia-v3.md H and answers 42-49, 53; not merged)
 
 New block. Every upload point's rules function is marked `@upload_log.logs(<object>, ...)` (one line each, so the screen's

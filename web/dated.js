@@ -24,7 +24,7 @@ window.RPDated = (() => {
   const money = (v, d = 0) => v === null || v === undefined ? "" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: 2 });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const label = m => `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-  const dayW = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}` : String(iso || ""); };          // "23 Nov 2026" (package D)
+  const dayW = iso => iso ? RP.kit.day(iso) : "";          // "09 Dec 26", India time (FE-Kit)
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const SOURCE = { typed: "Typed here", "brought in": "Brought in", "market history": "Market history" };
   const say = (box, text, kind) => box.replaceChildren(text ? el("div", { class: "notice" + (kind ? " " + kind : ""), role: kind === "err" ? "alert" : "status" }, text) : "");
@@ -183,10 +183,10 @@ window.RPDated = (() => {
         el("td", {}, ln.r[0] || ""), ln.month, el("td", {}, el("label", { class: "dr-check" }, ln.gst, " GST")), el("td", {}, ln.sel));
     });
     // the month: the server's reading of the document, or one the person chooses
-    const one = el("input", { type: "month", id: "dr-in-month", max: new Date().toISOString().slice(0, 7), "aria-label": "The month these prices are for" });
+    const one = el("input", { type: "month", id: "dr-in-month", max: RP.kit.todayIso().slice(0, 7), "aria-label": "The month these prices are for" });
     if (!info.date_read && info.month_suggested) one.value = info.month_suggested;
     const useOne = el("input", { type: "checkbox", id: "dr-in-one" }); useOne.checked = !info.date_read;
-    const undated = el("input", { type: "month", id: "dr-in-undated", max: new Date().toISOString().slice(0, 7), "aria-label": "Month for the rows without a date" });
+    const undated = el("input", { type: "month", id: "dr-in-undated", max: RP.kit.todayIso().slice(0, 7), "aria-label": "Month for the rows without a date" });
     const undatedBox = el("div", { class: "field", hidden: true, style: "max-width:320px" }, el("label", { for: "dr-in-undated" }, "Month for the rows without a date of the document's"), undated);
     one.disabled = !useOne.checked;
     const gstAll = v => lines.forEach(ln => { ln.gst.checked = v; });

@@ -4,7 +4,6 @@ What is kept, read, trained and shown is decided in rules/yarn_data.py and rules
 rows. Writers of the data take the 'yarndata' kind's lock, writers of a training the 'forecast' kind's; a reading's or a
 training's progress moves no version (no page needs working out again for it).
 """
-import datetime as dt
 import json
 
 import store
@@ -18,7 +17,7 @@ RUN_COLS = ["id", "status", "why", "asked_by", "started_at", "beat_at", "progres
 
 
 def now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def version(kind="yarndata"):

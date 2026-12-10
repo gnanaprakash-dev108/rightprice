@@ -20,6 +20,7 @@ import threading
 import traceback
 
 from rules import common
+from foundation import clock
 import data_yarn
 import masters
 import price_import as pi
@@ -236,7 +237,7 @@ def page():
 def _stale(f):
     if f["status"] != "reading" or not f.get("beat_at"):
         return False
-    return (dt.datetime.now() - dt.datetime.fromisoformat(f["beat_at"])).total_seconds() > STALE_BEAT
+    return (clock.utc_naive() - dt.datetime.fromisoformat(f["beat_at"])).total_seconds() > STALE_BEAT
 
 
 # ------------------------------------------------------------------ reading a source, in the background
@@ -432,7 +433,7 @@ def _today_compute():
     by = {}
     for p in data_yarn.points(series=list(want), sources=sorted(SCOPE_SOURCES)):
         by.setdefault(p["series"], []).append(p)
-    this = masters.month_of(dt.date.today())
+    this = masters.month_of(clock.today_india())
     out = {}
     for series, pts in by.items():
         key, scope, site = want[series]
@@ -540,7 +541,7 @@ def add_prices(payload: dict, who: str = ""):
     if scope == "site" and site not in {s["name"] for s in sites()}:
         raise common.Refused(400, "Choose one of the price sites (add it in Settings first)")
     yarns = _yarn_rows()
-    this = masters.month_of(dt.date.today())
+    this = masters.month_of(clock.today_india())
     good = []
     for i, r in enumerate(payload.get("rows") or [], 1):
         key = str(r.get("yarn_key") or "").strip()

@@ -51,6 +51,7 @@ import data_purchases as dp
 import masters
 import mill_sheet
 import store
+from foundation import clock
 from rules import common, mills
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 
@@ -97,7 +98,7 @@ def row_terms(sel):
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 # ------------------------------------------------------------------ the Calculator's settings (an admin's), kept in app_setting
@@ -354,7 +355,7 @@ def lane_rate(supplier, plant):
     from rules import freight
     h = freight.held()
     by = h[0]
-    day = dt.date.today().isoformat()
+    day = clock.today_iso()
     plant = str(plant or "").strip()
     if plant:
         r = freight.rate_for(supplier, plant, day, h)
@@ -1109,7 +1110,7 @@ def _accept(filename, data, payload=None, who="", template_by=""):  # noqa: C901
     if not keep:
         return out
     filename = clean_name(filename) or "sheet.xlsx"
-    label = f"{filename} · {dt.datetime.now():%d %b %H:%M:%S}"
+    label = f"{filename} · {clock.when(clock.now_utc())}"
     made = []
     for n, r in enumerate(keep):
         sel = dict(r["sel"])
@@ -1202,9 +1203,9 @@ def migrate(who="moved in at start (part F2)"):
     with st.tx(write=dc.LIST) as c:
         n = 0
         for qid, label, at, by in dc.unplaced_list_rows(c):
-            day_ = str(at or "")[:10]
+            day_ = clock.day_iso(at)
             try:
-                day_ = dt.date.fromisoformat(day_).strftime("%d %b %Y")
+                day_ = clock.day(dt.date.fromisoformat(day_))
             except ValueError:
                 day_ = "before F2"
             lab = label or f"{ONE_AT_A_TIME} · {day_}"          # the label a row added from Create cost that day is given
@@ -1227,7 +1228,7 @@ def migrate(who="moved in at start (part F2)"):
 def add_one(row_id, sel, who="", like=None):
     """A row added from Create cost (Add to list): kept with the day's upload of rows added one at a time, on the usual terms.
     like: the row it takes the place of (opened from the list and saved again): it stays in that row's upload."""
-    label = f"{ONE_AT_A_TIME} · {dt.date.today():%d %b %Y}"
+    label = f"{ONE_AT_A_TIME} · {clock.day(clock.today_india())}"
     placed = place({row_id: (sel.get("Fabric code"), sel)})
     with store.get().tx(write=dc.LIST) as c:
         old = dc.rows(c).get(str(like)) if like else None
@@ -1604,7 +1605,7 @@ def clear(payload, who=""):
                 zf.writestr(f"files/{fid} {clean_name(fname) or 'upload.xlsx'}", data)
         which = [{"id": i, "label": by_id[i]["label"], "filename": by_id[i]["filename"], "rows": counts.get(i, 0),
                   "uploaded_by": by_id[i]["uploaded_by"], "uploaded_at": by_id[i]["uploaded_at"]} for i in ids]
-        name = f"RightPrice uploads cleared {dt.datetime.now():%Y-%m-%d %H%M%S}.zip"
+        name = f"RightPrice uploads cleared {clock.now_india():%Y-%m-%d %H%M%S}.zip"
         bid = dc.add_clear_backup(c, at, who, name, which, sum(counts.values()), buf.getvalue())
         u, n = dc.clear(c, ids)
         for w in which:

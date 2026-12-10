@@ -3420,10 +3420,10 @@ def main():
                 other.wait_for_function("() => { const d = [...document.querySelectorAll('.main .log > div')]; return d.length && d.every(x => !/Loading/.test(x.textContent)) && d.some(x => /Status Agreed/.test(x.textContent)); }", timeout=30000)
                 log_lines = other.evaluate("() => [...document.querySelectorAll('.main .log > div')].map(d => d.textContent)")
                 agreed = [x for x in log_lines if "Status Agreed" in x]
-                check("Package B: the Log tab shows each change of status and remarks once, with who made it and when as the app writes a time (\"30 Nov 2026 at 06:13\"), "
+                check("Package B: the Log tab shows each change of status and remarks once, with who made it and when as the app writes a time (\"30 Nov 26 11:43 AM\", India time), "
                       "and never a change of this browser as if it were from before the server kept them",
                       len(agreed) == 1 and not any("kept in this browser only" in x for x in log_lines) and any("(buyer.b@example.com)" in x for x in log_lines) and any("Status Agreed" in x and "(not signed in)" in x for x in log_lines)
-                      and all(re.match(r"^\d{1,2} [A-Z][a-z]{2} \d{4} at \d\d:\d\d · ", x) for x in log_lines) and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
+                      and all(re.match(r"^\d\d [A-Z][a-z]{2} \d\d \d{1,2}:\d\d [AP]M · ", x) for x in log_lines) and not other.errors, f"{log_lines[:6]} {other.errors[:3]}")
                 other.context.close()
                 app.api("/api/item-status", {"changes": {key_b: {"status": "", "remarks": ""}}})
                 # 6. the Suppliers tab counts firm Push rows and their rupees, the unsure ones apart, as each supplier's page does

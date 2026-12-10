@@ -12,7 +12,6 @@ weaving, dyeing and finishing rates, its wastage, overhead and margin, and its p
 
 Nothing here changes a rate. apply() does, only for the drafts GP ticks, after a dated backup.
 """
-import datetime as dt
 import re
 import statistics
 
@@ -20,6 +19,7 @@ import pandas as pd
 
 import engine
 import masters
+from foundation import clock
 
 # column, the engine input it replaces, unit, what it is
 COLUMNS = [
@@ -316,7 +316,7 @@ def apply(m, drafts, chosen, mills=None):
     mill cost sheet. Where a row holds several (wastage, overhead and margin; a finish's two routes) the
     Basis keeps what it said and adds which column now comes from which mills, so the others are not
     relabelled and a placeholder row keeps its warning."""
-    today = f"{dt.date.today():%d %b %Y}"
+    today = clock.day(clock.today_india())
     log = []
     for d in drafts:
         if d["id"] not in chosen:
@@ -345,7 +345,7 @@ def apply(m, drafts, chosen, mills=None):
             else:
                 t.loc[mask, "Basis"] = f"Mill cost sheet ({who}), {today}"
         if d["table"] == "Yarn_Rates" and "Rate date" in t.columns:
-            t.loc[mask, "Rate date"] = dt.date.today().isoformat()
+            t.loc[mask, "Rate date"] = clock.today_iso()
         m[d["table"]] = t
         show = (lambda v: f"{v * 100:.1f}%") if d["pct"] else (lambda v: f"Rs {v:g}")
         log.append(f"{d['label']}: {show(d['now'])} to {show(d['proposed'])}")

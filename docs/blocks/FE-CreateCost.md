@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every date and time on this page now goes through FE-Kit's `RP.kit.day` ("09 Dec 26") or `RP.kit.when` ("09 Dec 26 9:05 PM"), India time whatever the device's zone; a time kept without a zone is UTC. The Print / PDF footer's "printed" time is India time. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Print / PDF laid out as GP's reference (9 Dec 2026, branch builder-print-ref on claude/method-v2; GP's reference; not merged)
 
 GP's reference, docs/reference/create-cost-print.pdf, and GP's decisions of 9 Dec 2026 (CLAUDE.md section 12). The

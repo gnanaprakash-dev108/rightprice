@@ -150,7 +150,7 @@ FE-Purchases-Shared), tables, buttons, the empty and error state, the grey outli
 requests to the server, the font.
 
 **Files:**
-- `web/pages/common.js` (RP.page, RP.kit; `lakh`, `rsShort`, `isFirm`, `paisa`, global and in RP.kit)
+- `web/pages/common.js` (RP.page, RP.kit; `lakh`, `rsShort`, `isFirm`, `paisa`, global and in RP.kit; since 10 Dec 2026 the one copy of how a date and a time are written, India time: `day` "09 Dec 26", `when` "09 Dec 26 9:05 PM", `todayIso` India's today for date boxes, `dayIso`)
 - `web/pages/common.css`
 - `web/pages/rightcost-table.js` (RP.table, Right cost's table, the one table design of every list page; in FE-RightCost-List until 7 Dec 2026)
 - `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
@@ -1463,7 +1463,7 @@ database's own rules checked in the background, the deep health check, optional 
 assistant's tools for them. Kept apart from the business rules; `server.py` calls `foundation.install(app)` once.
 
 **Files:**
-- `foundation/` (`__init__.py`, `web.py`, `audit.py`, `flags.py`, `errors.py`, `integrity.py`, `health.py`, `telemetry.py`, `context.py`, `mcp_tools.py`, `parts.py`: how a later part plugs in with one line in server.py, mcp_server.py and each check file, docs/adr/0017)
+- `foundation/` (`__init__.py`, `web.py`, `audit.py`, `flags.py`, `errors.py`, `integrity.py`, `health.py`, `telemetry.py`, `context.py`, `mcp_tools.py`, `parts.py`: how a later part plugs in with one line in server.py, mcp_server.py and each check file, docs/adr/0017; `clock.py` (10 Dec 2026): the app's one clock, India's today, the time kept in UTC, every time shown in India time in one style, a made-up clock for the checks)
 
 **Requests:** serves `GET /api/admin/audit`, `GET /api/admin/errors`, `GET /api/admin/flags`, `POST /api/admin/flags`, `GET /api/flags`, `GET /api/health/deep`; the MCP tools `recent_errors`, `change_record`, `deep_health`, `feature_switches`, `set_feature_switch` (registered by `mcp_server.py`). Its addresses' permissions are added to rules/access.py ROUTES by `foundation.web.install`.
 
@@ -1471,7 +1471,7 @@ assistant's tools for them. Kept apart from the business rules; `server.py` call
 
 **Depends on:** DB-Platform, DB-Store, BE-Access (who is asking), BE-Assistant (`tool`), BE-Purchases (the brain's status).
 
-**Checks:** check_server foundation part ("F0:"), checks/foundation_checks.py; check_browser admin.
+**Checks:** check_server foundation part ("F0:", "One clock:"), checks/foundation_checks.py, checks/clock_checks.py; check_browser admin.
 
 **Check tags:** check_server: foundation, connector, layer; check_browser: admin
 
@@ -1856,6 +1856,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
+- `checks/clock_checks.py` (the app's one clock, foundation/clock.py: called from checks/foundation_checks.py, check_server.py's part "foundation")
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
 - `checks/millcards_checks.py` (check_server.py's part "millcards", IA v3 part F: a rate card per mill, GP's F8 on made-up data)

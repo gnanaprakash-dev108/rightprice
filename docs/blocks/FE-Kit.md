@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`web/pages/common.js`: the one copy of how a date and a time are written: `day` ("09 Dec 26"; a day alone is never moved, a time is said as its day in India), `when` ("09 Dec 26 9:05 PM", the Uploads page's style GP accepted), `todayIso` (India's today, for date boxes and month boxes' max), `dayIso`. `words` writes an ISO day in a note the same way; the table's sort key reads "09 Dec 26" and "09 Dec 26 9:05 PM" too. Every page that wrote its own date now calls these. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
 
 Hooks for Right cost's two views (part G): each view's own column choices (`rcColKey`), a view's own cells (`c.cell`) and headers (`rcHead`), a column kept while its figures come (`c.keep`), the table's class per view (`rcTableClass`); a phone freezes the Costing view's Fabric column as it freezes the code. `common.css`: the 8 cost groups' colours `--rp-cg0` … `--rp-cg7`, light and dark. Checked: check_browser 1b, g-rc.

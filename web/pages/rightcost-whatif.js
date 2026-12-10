@@ -145,7 +145,7 @@ function calcIndexAdmin(chosen) {
   const day = h("input", { type: "date", "aria-label": "Reading date" }), val = h("input", { type: "number", step: "any", inputmode: "decimal", "aria-label": "Reading value" });
   const note = h("input", { type: "text", maxlength: "160", "aria-label": "Where it was read", placeholder: "Where it was read" });
   const readings = h("details", { class: "calc-ixadd" }, h("summary", {}, `${chosen.name}: its readings (${chosen.readings.length})`),
-    chosen.readings.length ? h("ul", { class: "calc-ixread" }, chosen.readings.slice().reverse().map(r => h("li", {}, `${calcDay(r.on_date)}: ${n2(r.value)}` + (r.source_note ? ` · ${r.source_note}` : "") + ` · ${r.by_whom || "someone"}, ${calcDay(String(r.at).slice(0, 10))}`))) : h("p", { class: "muted" }, "No reading yet."),
+    chosen.readings.length ? h("ul", { class: "calc-ixread" }, chosen.readings.slice().reverse().map(r => h("li", {}, `${calcDay(r.on_date)}: ${n2(r.value)}` + (r.source_note ? ` · ${r.source_note}` : "") + ` · ${r.by_whom || "someone"}, ${calcDay(r.at)}`))) : h("p", { class: "muted" }, "No reading yet."),
     h("div", { class: "calc-ixf" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Date"), day), h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Value"), val),
       h("label", { class: "calc-f calc-wide" }, h("span", { class: "cl" }, "Source"), note)),
     h("button", { type: "button", class: "btn fill", onclick: async () => {

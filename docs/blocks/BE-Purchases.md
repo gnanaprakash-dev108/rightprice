@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`rules/purchases.py`: IST from the clock; times in a file's notes are India time (they said UTC); stale-job checks count in UTC. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
 
 `GET /api/purchases/lines`: a like search reads the first 8 words typed (as the Fab library's), an exact search or a pasted list the first 200 entries; what was left out is said in `search_note`. Checked: check_server f3 ("F3-C Purchase lines: a like search reads the first 8 words").

@@ -10,11 +10,11 @@ the example fabric, or it is refused; the person names the version in use as the
 refused (409) rather than gone back over. An older version is brought up to date as the app brings any older rates up to
 date (masters.up_to_date), and kept so: reading the rates afterwards saves nothing more. A version holding the same rates
 as the one in use is refused."""
-import datetime as dt
 import io
 
 from fastapi import Body, Request
 
+from foundation import clock
 from foundation.parts import Router
 from rules import access, common
 
@@ -33,12 +33,8 @@ _audit_label()
 
 
 def when_words(at):
-    """'4 Dec 2026 at 14:05' from the database's ISO time; the text as it is when it is not one."""
-    try:
-        t = dt.datetime.fromisoformat(str(at))
-    except ValueError:
-        return str(at or "")
-    return f"{t.day} {t:%b %Y} at {t:%H:%M}"
+    """'04 Dec 26 7:35 PM' in India time from the database's UTC time (foundation/clock.py); the text as it is when it is not one."""
+    return clock.when(at) if at else ""
 
 
 # a reason the app itself wrote, in a buyer's words (the database keeps it as written)

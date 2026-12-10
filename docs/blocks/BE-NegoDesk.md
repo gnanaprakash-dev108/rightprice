@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Tracker steps, the meeting sheet's date and the desk's times use the one clock; "their break-up of" says the day in India. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Part P1, the cold review of PR 68 (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "P1"; not merged)
 
 `rules/walkaway.py`: latest() keeps a quote with no code, on its own, as quote_totals counts it (one rule for the meeting sheet and the totals); such a quote is no rival of another with no code; the "Rival offers ..." sentence is also in walk_from.cheaper_not_counted.words, so the screens say it once. `rules/meeting.py`: a row's Rs above the top of the range is quote_totals', and "Rs X on N fabrics" adds up on the sheet (X the sum of the rows', N the rows adding to it; the quotes above the range without metres said apart: sure_no_metres, unsure_no_metres; the Excel's About line the same).

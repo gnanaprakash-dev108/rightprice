@@ -11,6 +11,8 @@ import re
 
 import pandas as pd
 
+from foundation import clock
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE_DIR = os.path.join(os.environ.get("RIGHTPRICE_DATA") or os.path.join(HERE, "data"), "price_sources")
 STAGE_COLS = ["Date", "Yarn", "Count", "Low Rs/kg", "High Rs/kg", "Source"]
@@ -21,7 +23,7 @@ NUM_RE = re.compile(r"(?<![\d/])(\d{2,4}(?:\.\d+)?)(?![\d/%])")
 
 def empty_stage(rows=8):
     df = pd.DataFrame({c: [None] * rows for c in STAGE_COLS})
-    df["Date"] = dt.date.today().isoformat()
+    df["Date"] = clock.today_iso()
     return df
 
 
@@ -38,7 +40,7 @@ def _day(y, mo, d):
         day = dt.date(y, mo, d)
     except ValueError:
         return None
-    return day if dt.date(2019, 1, 1) <= day <= dt.date.today() else None
+    return day if dt.date(2019, 1, 1) <= day <= clock.today_india() else None
 
 
 def read_dates(text):
@@ -64,7 +66,7 @@ def read_dates(text):
         if any(a <= m.start() < b for a, b in taken):
             continue            # the month of a day already read
         y = int(m.group(2)) if m.group(2) else 2000 + int(m.group(3))       # a two-digit year only as 'Oct'26
-        if _day(y, _MONTHS[m.group(1)[:3].lower()], 1) or (y == dt.date.today().year and _MONTHS[m.group(1)[:3].lower()] == dt.date.today().month):
+        if _day(y, _MONTHS[m.group(1)[:3].lower()], 1) or (y == clock.today_india().year and _MONTHS[m.group(1)[:3].lower()] == clock.today_india().month):
             found.append((m.start(), {"kind": "month", "value": f"{y:04d}-{_MONTHS[m.group(1)[:3].lower()]:02d}", "text": m.group(0)}))
     return [f for _, f in sorted(found, key=lambda x: x[0])]
 
@@ -127,7 +129,7 @@ def rows_from_text(text, source, lo=100, hi=2000):
             continue
         label = re.sub(r"[\d.,/\-–]+|\bto\b|\brs\b", " ", rest, flags=re.I)
         label = re.sub(r"\s+", " ", label).strip(" :|-")
-        out.append({"Date": dt.date.today().isoformat(), "Yarn": label[:60] or None,
+        out.append({"Date": clock.today_iso(), "Yarn": label[:60] or None,
                     "Count": m.group(0).strip(), "Low Rs/kg": min(nums[:2]), "High Rs/kg": max(nums[:2]),
                     "Source": source})
     return pd.DataFrame(out, columns=STAGE_COLS)
@@ -421,7 +423,7 @@ def fetch_api(url, header_name=None, header_value=None, timeout=20):
 
 def map_columns(df, count_col, low_col, high_col=None, yarn_col=None, date_col=None, source="Upload"):
     out = pd.DataFrame({
-        "Date": df[date_col].map(read_date) if date_col else dt.date.today().isoformat(),     # day first, Excel dates; blank: None
+        "Date": df[date_col].map(read_date) if date_col else clock.today_iso(),     # day first, Excel dates; blank: None
         "Yarn": df[yarn_col].astype(str) if yarn_col else None,
         "Count": df[count_col].astype(str),
         "Low Rs/kg": pd.to_numeric(df[low_col], errors="coerce"),

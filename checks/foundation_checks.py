@@ -113,6 +113,8 @@ def run(c, check, server):
     finally:
         os.environ.pop("RIGHTPRICE_ADMINS", None)
     _assistant_part(c, check)
+    import clock_checks             # the app's one clock (10 Dec 2026): India's today, India time shown (checks/clock_checks.py)
+    clock_checks.run(c, check)
 
 
 def _admin_part(c, check, me):

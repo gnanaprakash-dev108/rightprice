@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+New `checks/clock_checks.py` (called from checks/foundation_checks.py): at 00:30 India time on a made-up clock today is India's day, a meeting dated today is taken and tomorrow's refused, a tracker step dated tomorrow is refused, the new month's exchange rate is not "still to come"; every time shown is India time in one style; "last saved" is India time. check_server.py takes India's today (`clock.today_india()`) where it used the machine's date; the asserted date texts (check_server, check_browser's Log tab, negotiate_checks, p2_checks) follow the new style. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk

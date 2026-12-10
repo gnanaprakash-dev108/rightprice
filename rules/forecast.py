@@ -23,6 +23,7 @@ import threading
 import pandas as pd
 
 from rules import common, mill_cards, yarn_data
+from foundation import clock
 import data_dated
 import data_yarn
 import forecast as fc
@@ -42,7 +43,7 @@ _job = {"lock": threading.Lock(), "again": None, "proc": None}
 
 
 def _this_month():
-    return masters.month_of(dt.date.today())
+    return masters.month_of(clock.today_india())
 
 
 def _add(month, k):
@@ -53,7 +54,7 @@ def _add(month, k):
 def _stale(r):
     if r["status"] != "training" or not r.get("beat_at"):
         return False
-    return (dt.datetime.now() - dt.datetime.fromisoformat(r["beat_at"])).total_seconds() > STALE_BEAT
+    return (clock.utc_naive() - dt.datetime.fromisoformat(r["beat_at"])).total_seconds() > STALE_BEAT
 
 
 def _settings_snapshot():
@@ -652,4 +653,4 @@ def report_xlsx():
         pd.DataFrame(rows).to_excel(xw, sheet_name="Backtest", index=False)
         pd.DataFrame(r["disagree"] or [{"label": "No model disagrees with the baseline by 5% or more a year ahead"}]).to_excel(xw, sheet_name="Disagreements", index=False)
         pd.DataFrame(yarns).to_excel(xw, sheet_name="Yarns", index=False)
-    return common.Download(buf.getvalue(), f"RightPrice yarn forecast backtest {dt.date.today():%Y-%m-%d}.xlsx")
+    return common.Download(buf.getvalue(), f"RightPrice yarn forecast backtest {clock.today_iso()}.xlsx")

@@ -13,7 +13,6 @@ is never a figure here or in a draft: that code is named apart, with no number.
 
 The drafts (an e-mail and a short WhatsApp) are in GP's voice: the ask first, short, "Plz", "Kindly", "will validate
 internally", a time for the answer, a table only for the figures; e-mails end "Regards, Gnanaprakash M"; nothing is sent."""
-import datetime as dt
 import json
 import threading
 
@@ -37,7 +36,7 @@ _busy = threading.local()
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def rs(v, d=2):

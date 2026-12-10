@@ -8,6 +8,7 @@ from rules import uploads as upload_log      # IA v3 part H: each file brought i
 import costsheet
 import masters
 import store
+from foundation import clock
 
 
 def _sheets():
@@ -84,8 +85,8 @@ def costsheet_upload(filename, data, who=""):
     new = [r for r in costsheet.read(sheet) if str(r.get("Mill") or "").strip() != "Example mill"]   # the template's example is not a mill
     if not new:
         raise common.Refused(400, "The sheet has the right headings but no rows (the template's example row is not counted)")
-    now = dt.datetime.now()
-    upload = f"{filename or 'sheet'}, {now:%d %b %H:%M}"
+    now = clock.now_india().replace(tzinfo=None)            # its day ("_added") is a day in India
+    upload = f"{filename or 'sheet'}, {clock.when(clock.now_utc())}"
     key = lambda r: (str(r.get("Mill") or "").strip().lower(), str(r.get("Fabric code") or "").strip().lower())
     fresh = {key(r) for r in new if str(r.get("Fabric code") or "").strip()}
     rows = _sheets()
@@ -172,7 +173,7 @@ def costsheet_apply(payload: dict, who: str = ""):
     if std:
         # Standard first: the cards are then checked again on the new Standard rates and written on it
         # the copy is taken only once the change is known to be good, and to the second, so none is overwritten
-        store.get().keep_copy(f" backup {dt.date.today():%Y%m%d}", if_absent=True)       # the day's copy, as every rate save keeps
+        store.get().keep_copy(f" backup {clock.today_india():%Y%m%d}", if_absent=True)       # the day's copy, as every rate save keeps
         kept = masters.save(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
                             backup=f" before mill cost sheet {dt.datetime.now():%Y%m%d-%H%M%S}")
         common._cache.pop("#rates", None)

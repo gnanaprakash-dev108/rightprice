@@ -10,7 +10,7 @@
   "use strict";
   const { h, fmt, day, getJSON, postJSON, toast, can } = RP.kit;
   const who = by => by || "(not signed in)";          // off Azure nobody is signed in: said so, as package B does
-  const when = iso => iso ? `${day(String(iso).slice(0, 10))}, ${String(iso).slice(11, 16)}` : "";
+  const when = iso => iso ? RP.kit.when(iso) : "";
   // a decision of the record in words: a weave pair's, a limit's, or its undo
   const said = r => r.value === null ? (r.area === "weave" ? "undone: not decided" : "undone: back to the default")
     : r.area === "weave" ? (r.value.decision === "merge" ? `merged, keeping ${r.value.keep}` : "kept separate") : `${num(r.value[0])} to ${num(r.value[1])}`;

@@ -1,6 +1,5 @@
 """The fabric list: every fabric costed here, added from Cost a fabric or an upload (the RightPrice template or a
 mill's own price sheet), each row costed again on today's rates whenever the list is shown."""
-import datetime as dt
 import io
 import json
 import pandas as pd
@@ -9,6 +8,7 @@ from rules import uploads as upload_log      # IA v3 part H: each file brought i
 import masters
 import mill_sheet
 import store
+from foundation import clock
 
 
 # One list holds every fabric costed here: added one at a time from Cost a fabric, or many at once
@@ -27,7 +27,7 @@ def _then(res):
 
 def _list_row(sel, m, mill=None, problems=(), notes=(), n=0):
     """One list row. A fabric that cannot be costed yet is kept, with the reason, and no cost."""
-    now = dt.datetime.now()
+    now = clock.now_india().replace(tzinfo=None)            # "Saved on" is a day in India
     sel = {k: (v if isinstance(v, str) else common.clean(v)) for k, v in sel.items() if v not in ("", None)}
     problems, res = list(problems), None
     if not problems:

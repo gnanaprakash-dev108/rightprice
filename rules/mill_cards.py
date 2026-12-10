@@ -16,7 +16,6 @@ Every save of a chip is one version of the card, all its tables or none (answer 
 (do:restore_rates, as the rate master's). A change is written under the rates' kind, so every page and the brain take it as a
 change of rates (the purchases are costed again where a card moved them). Standard rates and their versions are never
 written here."""
-import datetime as dt
 import json
 import threading
 import time
@@ -26,6 +25,7 @@ import pandas as pd
 import data_mill_cards as dmc
 import masters as masters_mod
 import store
+from foundation import clock
 from rules import common, mills
 
 STANDARD = masters_mod.STANDARD_RATES
@@ -57,7 +57,7 @@ ROLES_OFF = "Turn on user roles to go back to an earlier version of a mill's car
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 # ------------------------------------------------------------------ the cards in use
@@ -597,7 +597,7 @@ def plan_drafts(key, drafts):
         raise common.Refused(409, f"{key} has no card now: look at the drafts again. Nothing was applied.")
     m = common.get_masters()
     figures = json.loads(json.dumps(cur["figures"]))
-    today = f"{dt.date.today():%d %b %Y}"
+    today = clock.day(clock.today_india())
     log, chips = [], set()
     for d in drafts:
         sheet = d["table"]
