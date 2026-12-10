@@ -8,6 +8,7 @@ every construction (Yarn kg/m, Justified rise), downloadable. Step 4, a rise ask
 5, an index-linked price clause on a reference index: a published one with its readings typed in, or RightPrice's own dated
 yarn rates for a count or a basket. The arithmetic is rules/yarn_claim.py; every costing is masters.cost's (the engine)."""
 import datetime as dt
+import json
 import math
 
 import data_dated
@@ -101,16 +102,47 @@ def unmoved(key, rate, moves, today):
     return bool(asked) and rs_delta(key, rate, moves, today) == 0.0
 
 
-def costed(r, m, table=None):
+def costed(r, m, table=None, keep=None):
     """(choices, the costing now) of a Right cost row, exactly as its should-cost was costed: the brain's own choices and
-    order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026)."""
+    order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026).
+    keep: what the costings rest on besides the rates object and the choices (memo_key()); with it the costing is kept
+    and given again while none of them moves (track 3: What-if costs every row again on each move asked). The costing
+    kept is shared: read it, never change it."""
     from rules import mill_cards
     ch = r.get("cost_choices") or r.get("choices")
     month = r.get("cost_month")
     m = mill_cards.masters_for_row(r, m)        # IA v3 F5: on the row's mill's card, as its should-cost (Standard without one)
+    k = None
+    if keep is not None:
+        k = (id(m), json.dumps(ch, sort_keys=True, default=str), month or None) + keep
+        hit = _now_memo["costings"].get(k)
+        if hit is not None and hit[0] is m:
+            return ch, hit[1]
     if month:
-        return ch, masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
-    return ch, masters.cost(dict(ch), m)
+        res = masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
+    else:
+        res = masters.cost(dict(ch), m)
+    if k is not None:
+        if len(_now_memo["costings"]) >= NOW_KEEP:
+            _now_memo["costings"].clear()
+        _now_memo["costings"][k] = (m, res)
+    return ch, res
+
+
+# the costings now of What-if's rows (costed(keep=...)): kept for the Standard rates object and what memo_key() names, all
+# forgotten when either moves (a new rate master, a card, dated rates or today's scope prices)
+_now_memo = {"key": None, "costings": {}}
+NOW_KEEP = 20000
+
+
+def memo_key(m):
+    """What a costing now rests on besides its rates object and its choices: the dated rates' version and today's yarn prices
+    from the Settings' scope (stage 6). A new Standard rates object or a change of either forgets every costing kept."""
+    from rules import yarn_data
+    keep = (data_dated.version(), yarn_data.today_digest())
+    if _now_memo["key"] != (id(m),) + keep or _now_memo.get("m") is not m:
+        _now_memo.update(key=(id(m),) + keep, m=m, costings={})
+    return keep
 
 
 def moved_costing(now, ch, moves, today, conv_pct=0.0):
@@ -150,12 +182,13 @@ def compute(p, rows, today, m=None):
     claim_pct = _check(_num(p, "claim_pct", what="The mill's claim (%)"), "mill's claim", "claim")
     moves = moves_of(p, today)
     table = None                # (the dated rates read by costed() only for a row costed on its order month)
+    keep = memo_key(m)          # each row's costing now kept while its rates, dated rates and today's yarn prices stay (track 3)
     out, not_moved = [], {}
     for r in rows:
         if not (r.get("cost_choices") or r.get("choices")) or r.get("should") is None:
             continue
         try:
-            ch, now = costed(r, m, table)
+            ch, now = costed(r, m, table, keep)
         except Exception:          # a costing the engine refuses today: left out of the What-if, as before
             continue
         moved = moved_costing(now, ch, moves, today, cv) if (moves or cv) else now

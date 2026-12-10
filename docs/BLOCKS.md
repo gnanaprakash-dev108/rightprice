@@ -1855,6 +1855,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches; every check file of `checks/` called by a part; the CI lock made from requirements.txt as it is)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
+- `checks/fast_resolve.py` (track 3, 10 Dec 2026: the lookups masters.resolve keeps give every costing exactly as worked out each time: the golden set, the made-up fabrics and 400 made-up variations on Standard, a mill's card, a what-if copy and dated rates; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)

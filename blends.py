@@ -241,12 +241,14 @@ def factors(m):
     t = m.get(FACTORS)
     if t is None:
         return {}
-    return {str(r["Fibre"]).strip(): r for r in t.to_dict("records")}
+    import masters          # worked out once per table (masters._once, track 3); read only by every caller
+    return masters._once((t,), "blend factors", None, lambda: {str(r["Fibre"]).strip(): r for r in t.to_dict("records")})
 
 
 def tolerance(m):
     s = m["Settings"]
-    hit = s[s["Setting"] == TOLERANCE]
+    import masters
+    hit = masters._once((s,), "blend tolerance", None, lambda: s[s["Setting"] == TOLERANCE])
     try:
         return float(hit["Value"].iloc[0]) if len(hit) else DEFAULT_TOLERANCE
     except (TypeError, ValueError):
@@ -269,18 +271,26 @@ def cotton_ref(m, ne):
     """The cotton singles yarn of the count nearest ne (Yarn_Rates, blend Cotton, counts like '40S'): {'key', 'ne', 'rate',
     'basis'}. The reference every placeholder ratio is taken against, and the count curve a yarn is scaled by."""
     yr = m["Yarn_Rates"]
-    rows = yr[(yr["Blend"].astype(str) == "Cotton") & yr["Count"].astype(str).str.fullmatch(r"\d+(?:\.\d+)?[sS]")]
-    if rows.empty:
+    import masters
+    rows = masters._once((yr,), "cotton singles", None, lambda: yr[(yr["Blend"].astype(str) == "Cotton")
+                                                                   & yr["Count"].astype(str).str.fullmatch(r"\d+(?:\.\d+)?[sS]")].to_dict("records"))
+    if not rows:
         raise ValueError("The yarn master has no cotton singles yarn to price a blend against")
-    best = min(rows.to_dict("records"), key=lambda r: (_dist(r["Count Ne (resultant)"], ne), str(r["Yarn key"])))
+    best = min(rows, key=lambda r: (_dist(r["Count Ne (resultant)"], ne), str(r["Yarn key"])))
     return {"key": best["Yarn key"], "ne": float(best["Count Ne (resultant)"]), "rate": float(best["Rate Rs/kg"]), "basis": str(best["Basis"])}
 
 
 def _blended_yarns(m):
     """Blended yarns of the yarn master: [(row, {fibre: per cent})], read from a Blend of two or more fibres and a key with
     their shares ('Poly Cotton 65/35 30S', blend 'Polyester Cotton')."""
+    import masters
+    yr = m["Yarn_Rates"]
+    return masters._once((yr,), "blended yarns", None, lambda: _blended_yarns_now(yr))
+
+
+def _blended_yarns_now(yr):
     out = []
-    for r in m["Yarn_Rates"].to_dict("records"):
+    for r in yr.to_dict("records"):
         words = [grouping.FIBRE.get(re.sub(r"[^a-z]", "", w.lower())) for w in str(r["Blend"]).split()]
         shares = re.search(r"(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)", str(r["Yarn key"]))
         if len(words) == 2 and all(words) and words[0] != words[1] and shares:
@@ -332,7 +342,8 @@ def fibre_rate(m, fibre, ne, kind, ply, rate_of, fac=None):
         ne, kind = ELASTANE_NE, "Filament"
     filament = kind == "Filament" and float(f.get("Filament ratio to cotton") or 0) > 0
     yr = m["Yarn_Rates"]
-    rows = [r for r in yr[yr["Blend"].astype(str) == family].to_dict("records")]
+    import masters
+    rows = list(masters._once((yr,), "family yarns", family, lambda: yr[yr["Blend"].astype(str) == family].to_dict("records")))
     if fibre != "Elastane":
         rows = [r for r in rows if _is_filament(r["Count"]) == filament] or ([] if filament else rows)
     if rows:
