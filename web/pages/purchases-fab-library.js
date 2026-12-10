@@ -60,7 +60,7 @@
   // the words a ticked row's export gives: as the server's "as shown" file has them (rules/table_tool.py LIBRARY_COLS)
   const groupWords = g => !g ? null : g.code ? g.code : g.how === "none yet" ? "No group yet" : "Not grouped: " + String(g.why || "").replace(/^PLM specification /, "");
   const boughtWords = b => !b ? "Not bought" : `${en(b.lines)} ${b.lines === 1 ? "line" : "lines"}, ${Number(b.metres).toLocaleString("en-US", { maximumFractionDigits: 0 })} m`
-    + (b.last_price !== null && b.last_price !== undefined ? `; last Rs ${Number(b.last_price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} on ${day(b.last)}` : "")
+    + (b.last_price !== null && b.last_price !== undefined ? `; last Rs ${Number(b.last_price).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} on ${String(b.last).slice(0, 10)}` : "")          // as the server's file: the ISO day
     + (b.other_lines ? `; ${en(b.other_lines)} other order ${b.other_lines === 1 ? "line" : "lines"} in no figure` : "");
   const libTable = () => lib.table || (lib.table = RP.table({
     id: "fab-library", label: "Fab library", code: "code",

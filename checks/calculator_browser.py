@@ -74,6 +74,8 @@ def section(ns):
           yarn_default == "5" and n_counts >= 1 and not page.errors, f"{yarn_default!r} {n_counts} {page.errors[:3]}")
     page.evaluate("""() => { const s = document.querySelector(".calc-whatif input[aria-label='Yarn rates']"); s.value = '10'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }""")
     page.wait_for_selector(".calc-whatif .calc-grid tbody tr", timeout=60000)
+    # the +10% run answered (the rows above may be +5%'s): a render after it would put back the claim box typed in below
+    page.wait_for_function("() => !CALC.whatif.busy && CALC.whatif.res && CALC.whatif.res.yarn_pct === 10", timeout=60000)
     moved = page.locator(".calc-whatif .calc-grid tbody tr").count()
     check("What-if with yarn +10% works every costed row out again; Right cost has no Mills tab (IA v3)",
           moved >= 3 and page.locator(".main .tabs .tab:has-text('Mills')").count() == 0 and not page.errors, f"{moved} rows {page.errors[:3]}")
