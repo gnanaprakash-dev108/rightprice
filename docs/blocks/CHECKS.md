@@ -11,6 +11,12 @@ time, every answer's repr the same (the golden set, Qlty-1, the made-up PLM fabr
 choices, 400 made-up variations of every route, weave, shade, rate card choice, count system, override and blend, wrong
 choices too; on Standard, a made-up mill card, a what-if copy, and dated rates); and a table put in place of another on the
 same masters dict is followed at once. Prints the time a costing takes both ways.
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+New: `checks/speed_checks.py` (check_server.py's part "speed": gzip on and off, the content stamp, immutable on a
+stamped file only, GET /api/costs/status) and `checks/speed_browser.py` (check_browser.py's section "speed", its own app:
+the looks while the costings are held "being worked out" by page.route, the service worker's cap of 200, its fonts, a poll
+never kept, the offline answer). One line of wiring each, and the tag tables.
 
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 

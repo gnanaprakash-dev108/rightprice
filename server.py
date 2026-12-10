@@ -23,6 +23,7 @@ import sys
 import threading
 import time
 from contextlib import asynccontextmanager
+from urllib.parse import parse_qs
 
 import anyio.to_thread
 from fastapi import Body, FastAPI, File, Query, Request, UploadFile
@@ -431,6 +432,33 @@ import foundation  # noqa: E402
 foundation.install(app)
 
 
+# track 5 (10 Dec 2026): answers of 1 KB or more go compressed (gzip) to a browser that takes it: the page, its scripts and
+# stylesheets, the JSON and CSV answers. Starlette's own GZipMiddleware, which leaves alone what is compressed already
+# (fonts, pictures, zip files) and a stream of events; the Excel files (a zip inside) are left alone too, and /mcp (the
+# AI assistant's own streamed answers, behind its token) is never touched.
+from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
+try:
+    from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES as _NOT_GZIPPED  # noqa: E402
+except ImportError:          # an older Starlette: it has no such setting
+    _NOT_GZIPPED = None
+
+
+class Compressed:
+    def __init__(self, inner):
+        self.inner = inner
+        more = {} if _NOT_GZIPPED is None else {"exclude_content_types": (*_NOT_GZIPPED, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                                                        "application/vnd.ms-excel", "application/pdf")}
+        self.gzip = GZipMiddleware(inner, minimum_size=1024, compresslevel=6, **more)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path", "").startswith("/mcp"):
+            return await self.inner(scope, receive, send)
+        return await self.gzip(scope, receive, send)
+
+
+app.add_middleware(Compressed)
+
+
 # the addresses App Service's sign-in lets through without the Microsoft screen (docs/AZURE_DEPLOY.md, excludedPaths;
 # it matches an address that only begins with one): there no sign-in header comes from Azure, so any that arrives was
 # sent by the caller, and it is dropped before anything reads it. Every other address is left exactly as it was.
@@ -616,6 +644,16 @@ def costs(source: str = "", key: str = ""):
         body = JSONResponse(jsonable_encoder(rightcost.costs_view(source or None))).body
         _costs_body[0] = ((full, source), body)
     return Response(body, media_type="application/json")
+
+
+@app.get("/api/costs/status")
+def costs_status():
+    # track 5 (10 Dec 2026): whether the costings are being brought up to date, without the rows. The pages other than
+    # Right cost's own ask this while the work runs (web/rightcost.js), instead of the whole list. Read-only: what
+    # /api/costs says as its ready and updating, from the same rule (rules/brain.py busy)
+    from rules import brain
+    busy = brain.busy()
+    return {"ready": not busy, "updating": busy}
 
 
 @app.post("/api/costs/download")
@@ -1193,25 +1231,58 @@ from rules import calculator_routes; calculator_routes.attach(app)   # noqa: E40
 
 
 # ------------------------------------------------------------------ the front end
+_stamps = {}            # {file: ((its change time, its size), its stamp)}: a file is read again only when it changed
+
+
+def _stamp(name):
+    """A script's or stylesheet's version stamp (?v=): the first 12 hex of its content's SHA-256 (track 5, 10 Dec 2026).
+    Its content alone decides it, so the address changes exactly when the file does, whatever a deploy does to the files'
+    times (a zip's times, a copy), and a file a deploy leaves as it was keeps its address and the browser's copy."""
+    path = os.path.join(WEB, name)
+    st = os.stat(path)
+    seen = (st.st_mtime_ns, st.st_size)
+    kept = _stamps.get(name)
+    if kept and kept[0] == seen:
+        return kept[1]
+    with open(path, "rb") as f:
+        stamp = hashlib.sha256(f.read()).hexdigest()[:12]
+    _stamps[name] = (seen, stamp)
+    return stamp
+
+
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
 class FreshFiles(StaticFiles):
-    """Static files the browser must check before reusing, so a new version shows without a hard refresh."""
+    """The front end's files. A script or stylesheet asked for with the ?v= the page gave it (its content's stamp) never
+    changes at that address: kept by the browser for a year and never asked again (immutable). Everything else (no ?v=,
+    an earlier stamp, the service worker itself) the browser checks before reusing, so a new version shows without a
+    hard refresh."""
     async def get_response(self, path, scope):
         r = await super().get_response(path, scope)
         r.headers["Cache-Control"] = "no-cache"
+        if r.status_code in (200, 304) and path.endswith((".js", ".css")) and path != "sw.js":
+            got = parse_qs((scope.get("query_string") or b"").decode("latin-1")).get("v", [])
+            try:
+                if got and got[0] == _stamp(path):
+                    r.headers["Cache-Control"] = IMMUTABLE
+            except OSError:
+                pass
         return r
 
 
 def _page(file, assets):
-    # the script and stylesheet addresses carry the time they were last changed: a new deploy is a new address
+    # the script and stylesheet addresses carry their content's stamp: a changed file is a new address, an unchanged one keeps its own
     html = open(os.path.join(WEB, file), encoding="utf8").read()
     for name in assets:
-        html = html.replace(f'"{name}"', f'"{name}?v={int(os.path.getmtime(os.path.join(WEB, name)))}"')
+        html = html.replace(f'"{name}"', f'"{name}?v={_stamp(name)}"')
     return Response(html, media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 def _web_version():
     """The deployed version of the front end, for the service worker (web/sw.js): the code's version and the newest change
-    time among the files in web/. A deploy changes it, so the worker is replaced and its caches start afresh."""
+    time among the files in web/, and the build (BUILD, GitHub's commit id, written by every deploy). A deploy changes it,
+    so the worker is replaced and its caches start afresh."""
     newest = 0
     for folder, _, files in os.walk(WEB):
         for f in files:
@@ -1219,7 +1290,7 @@ def _web_version():
                 newest = max(newest, int(os.path.getmtime(os.path.join(folder, f))))
             except OSError:
                 pass
-    return hashlib.sha256(f"{_code_version()}|{newest}".encode()).hexdigest()[:12]
+    return hashlib.sha256(f"{BUILD_ID}|{_code_version()}|{newest}".encode()).hexdigest()[:12]
 
 
 @app.get("/")

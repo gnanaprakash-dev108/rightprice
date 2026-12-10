@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+`GET /api/costs/status` on page:rightcost (ROUTES), and in PAGE_USES for page:rightcost (web/rightcost.js asks it).
+Read-only. Checked: check_server.py's access part (PAGE_USES both ways), checks/speed_checks.py.
+
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
 ## The people's look-up kept 30 s (10 Dec 2026, improvement round track 4; not merged)

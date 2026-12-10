@@ -4,6 +4,17 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+`GET /api/costs/status` ({ready, updating}, from rules/brain.py busy, as /api/costs says them): what the pages other
+than Right cost's ask while the costings are worked out. Compression: Starlette's GZipMiddleware (no new package), 1 KB
+and over, level 6, for the page, scripts, stylesheets, JSON and CSV; fonts, pictures, zip, Excel and PDF left alone, /mcp
+never touched (class Compressed). The `?v=` of each script and stylesheet is now its content's stamp (the first 12 hex
+of its SHA-256, kept per file until its time or size changes), so it changes exactly when the file does, whatever a
+deploy does to the files' times; a file asked with its own stamp is served `public, max-age=31536000, immutable`,
+anything else (no stamp, an old stamp, sw.js) stays no-cache. The service worker's version (`data-v`) also takes the
+build id (BUILD), so every deploy starts a new worker. Measured (empty made-up data, Home, Chromium, the worker off so the browser's own cache is what counts): first visit 1541 KB on the wire before, 618 KB after; a repeat visit 150 KB before (every file asked again, 304s), 32 KB after (the scripts and stylesheets not asked at all). Checked: checks/speed_checks.py (part "speed").
+
 ## Sign-in headers dropped where App Service skips its sign-in (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `NoSignInHeadersWhereSkipped`, the outermost layer: on /mcp*, /.well-known/oauth-*, /oauth/token* and /oauth/revoke*
