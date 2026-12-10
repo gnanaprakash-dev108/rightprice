@@ -1227,7 +1227,7 @@ def package_e(browser, p, app, check):
       return { rail: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
         ids: tabs.map(t => t.dataset.id), tall: Math.min(...tabs.map(t => t.getBoundingClientRect().height)), wide: Math.min(...tabs.map(t => t.getBoundingClientRect().width)),
         font: Math.min(...tabs.map(t => parseFloat(getComputedStyle(t.querySelector('.lbl')).fontSize))),
-        cut: tabs.filter(t => { const l = t.querySelector('.lbl'); return l.scrollWidth > l.clientWidth + 1; }).map(t => t.dataset.id),
+        cut: tabs.filter(t => { const l = t.querySelector('.lbl'); return l.scrollWidth > l.clientWidth + 1; }).map(t => [t.dataset.id, t.querySelector('.lbl').scrollWidth, t.querySelector('.lbl').clientWidth, getComputedStyle(t.querySelector('.lbl')).fontFamily.slice(0, 20), document.fonts.check('600 12px Poppins')]),
         under: tabs.every(t => { const ic = t.querySelector('.ico').getBoundingClientRect(), l = t.querySelector('.lbl').getBoundingClientRect(); return ic.bottom <= l.top + 1; }),
         active: tabs.filter(t => t.classList.contains('active')).map(t => t.dataset.id),
         line: (a => a ? getComputedStyle(a, '::before').height : '')(document.querySelector('#rail .item.active')),
@@ -1239,6 +1239,7 @@ def package_e(browser, p, app, check):
         page = ctx_page(dev)
         page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".crows .crow")
         page.wait_for_timeout(500)
+        page.wait_for_function("() => document.fonts.check('600 12px Poppins')", timeout=15000)
         b = page.evaluate(BAR)
         page.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
         end = page.evaluate("(() => { const m = document.querySelector('.main'), kids = [...m.children].filter(e => e.getBoundingClientRect().height); const last = kids[kids.length - 1].getBoundingClientRect(); return [Math.round(last.bottom), Math.round(document.querySelector('#rail').getBoundingClientRect().top)]; })()")
