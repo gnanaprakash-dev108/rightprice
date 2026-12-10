@@ -42,7 +42,8 @@ async function exportShown(fmt) {
 const density = () => { const d = store.get("density", "compact"); return d === "detailed" ? "detailed" : "compact"; };
 function toolbar(rows) {
   // an empty list (none yet): no sort or filter to offer, only the way in (the recheck of 2 Dec 2026)
-  if (state.loaded && !state.rows.length && !state.loadError) return h("div", { class: "toolbar rctool" }, h("span", { class: "spacer" }), ib("dots", "More", moreMenu(rows)));
+  // look v2 (10 Dec 2026): the ⋮ alone at the right, with no empty bar drawn round it
+  if (state.loaded && !state.rows.length && !state.loadError) return h("div", { class: "rctool rc-bare" }, ib("dots", "More", moreMenu(rows)));
   const mod = CONFIG.modules.costs, s = state.search, st = sortState(), items = state.tab === "items";
   const input = h("input", { class: "search", id: "search", type: "search", enterkeyhint: "search", placeholder: phone() ? "Search" : "Search code, name, supplier or Fab group", value: s.text, "aria-label": "Search code, name, supplier or Fab group" });
   input.addEventListener("input", () => { s.text = input.value; searchTyped(); });

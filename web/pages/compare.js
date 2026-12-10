@@ -11,7 +11,8 @@
     const sources = [];
     if (state.sel && ready(state.sel)) sources.push({ id: "now", label: "Open in Create cost now" + (state.sel["Fabric code"] ? ": " + state.sel["Fabric code"] : ""), inputs: payload(state.sel) });
     for (const r of list.rows) if (r.inputs && !r.problems.length) sources.push({ id: r.id, label: [r.mill["Fab Code"], r.supplier, r.description, "added " + day(r.added)].filter(v => !blank(v)).join(" · "), inputs: r.inputs });
-    const head = pageHead("Compare", "Two fabrics from the list side by side, both on today's rates: two suppliers' quotes for one fabric, or one fabric built two ways.");
+    // look v2 (10 Dec 2026): one line; the rest folds under it (a tab of Right cost has no ⓘ of its own)
+    const head = pageHead("Compare", "Two fabrics from the list side by side, both on today's rates.", "Two suppliers' quotes for one fabric, or one fabric built two ways.");
     if (sources.length < 2) return [...head, h("div", { class: "card" }, h("p", { class: "empty" }, "Comparing needs two costed fabrics in the list. Upload a mill's sheet on Right cost (New cost › Bulk upload), or cost a fabric and press Add to list; a fabric open on Create cost counts as one."), h("a", { class: "btn primary", href: "#cost", onclick: e => { e.preventDefault(); ctx.tab("cost"); } }, "Create cost"))];
     const pickBox = (id, label, start) => { const sel = h("select", { id }, sources.map(s => h("option", { value: s.id }, s.label))); sel.value = sources[start].id; return [h("div", { class: "field" }, h("label", { for: id }, label), sel), sel]; };
     state.cmp = state.cmp || {};

@@ -1225,15 +1225,18 @@ def package_d(browser, p, app, check):
     # the Dashboard: one plain line a panel, the method folded; labels at 4.5:1; panel 1's headers stay in view
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
     folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].map(d => d.open)")
-    lead = page.evaluate("document.querySelector('.pg .leadbox .lead').textContent")
+    lead = page.evaluate("document.querySelector('.pg .db-lead').textContent")          # look v2 (10 Dec 2026): one line; the rest behind the ⓘ
     ratios = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         return [...document.querySelectorAll('.pg .stack-seg span')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(e.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); }""")
     page.evaluate("document.querySelector('.pgbox').scrollTop = document.querySelector('.pg table.sticky').getBoundingClientRect().top - document.querySelector('.pgbox').getBoundingClientRect().top + 60"); page.wait_for_timeout(300)      # (part F1: the made-up data's table is short)
     stuck = page.evaluate("(() => { const th = document.querySelector('.pg table.sticky thead th'), box = document.querySelector('.pgbox'); return Math.abs(th.getBoundingClientRect().top - box.getBoundingClientRect().top) < 3; })()")
-    check("Package D: the Dashboard opens with one plain line, each panel's method folded under \"How this is worked out\"; panel 2's labels at 4.5:1 or more; "
-          "panel 1's headers stay in view as the page scrolls",
-          lead.startswith("What you pay against what it should cost") and len(lead) < 140 and len(folds) >= 4 and not any(folds) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
-          f"{lead!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
+    page.click(".framehead .pginfo-btn"); page.wait_for_timeout(200)
+    info = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
+    page.keyboard.press("Escape")
+    check("Package D: the Dashboard opens with one plain line (80 characters at most; the lead in full and the method behind the ⓘ), each panel's method folded "
+          "under \"How this is worked out\"; panel 2's labels at 4.5:1 or more; panel 1's headers stay in view as the page scrolls",
+          lead.startswith("What you pay against what it should cost") and len(lead) <= 80 and "where the money goes" in info and "Panels 1, 2 and 4" in info and len(folds) >= 4 and not any(folds) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
+          f"{lead!r} {info[:80]!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
     # Budget asked for with nothing chosen: said on the page, nothing refused in the console
     page.goto(f"{app.base}/#budget"); page.wait_for_selector("#bg-codes")
     page.click(".pg button:has-text('Work out')")
@@ -1242,14 +1245,14 @@ def package_d(browser, p, app, check):
     check("Package D: Budget asked for with no fabric chosen says so on the page, with no refusal in the console", "Choose the fabrics first" in said and not page.errors, f"{said!r} {page.errors[:3]}")
     page.context.close()
 
-    # phones: the lead and the method fold behind "About this page", as package C's pages do
+    # phones: the lead in full and the method behind the ⓘ beside the title (look v2, 10 Dec 2026; was "About this page")
     page = page_at(device="iPhone SE")
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
-    hid = page.evaluate("getComputedStyle(document.querySelector('.pg .leadbox')).display === 'none' && !!document.querySelector('.pg .about-btn')")
-    page.tap(".pg .about-btn"); page.wait_for_timeout(300)
-    opened = page.evaluate("getComputedStyle(document.querySelector('.pg .leadbox')).display !== 'none' && !!document.querySelector('.pg .leadbox .howfold')")
+    hid = page.evaluate("!document.querySelector('.pg .leadbox') && !document.querySelector('.pg .about-btn') && !!document.querySelector('.framehead .pginfo-btn')")
+    page.tap(".framehead .pginfo-btn"); page.wait_for_timeout(300)
+    opened = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
     wide = page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    check("Package D: on a phone the Dashboard's lead and method fold behind \"About this page\", nothing sideways", hid and opened and wide and not page.errors, f"{hid} {opened} {wide} {page.errors[:3]}")
+    check("Package D: on a phone the Dashboard's lead and method are behind the ⓘ beside the title, nothing sideways", hid and "Panels 1, 2 and 4" in opened and wide and not page.errors, f"{hid} {opened[:80]!r} {wide} {page.errors[:3]}")
 
 
 def package_e(browser, p, app, check):

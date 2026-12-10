@@ -16,9 +16,9 @@
    card and chip rules (web/pages/common.css) kept off it, so it looks as on Right cost; the page's own card is the card's
    text (one border, the tick box beside it) */
 .pg .rpt { font-size: 13px; line-height: normal; }
-.pg .rpt table.grid { display: table; gap: 0; border-collapse: separate; font-size: 12.5px; }
+.pg .rpt table.grid { display: table; gap: 0; border-collapse: separate; font-size: 13px; }
 .pg .rpt .grid th, .pg .rpt .grid td { text-align: left; border-bottom: 1px solid var(--border); }
-.pg .rpt .grid th { padding-left: 10px; padding-right: 10px; color: var(--text2); font-weight: 800; z-index: 3; font-variant-numeric: normal; }
+.pg .rpt .grid th { padding-left: 10px; padding-right: 10px; color: var(--text2); font-weight: 600; z-index: 3; font-variant-numeric: normal; }
 .pg .rpt .grid th.pin { z-index: 4; }
 .pg .rpt .grid td { padding: 0 10px; }
 .pg .rpt .grid th.n, .pg .rpt .grid td.n { text-align: right; }

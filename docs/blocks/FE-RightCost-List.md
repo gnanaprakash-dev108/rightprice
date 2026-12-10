@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
+
+An empty list draws the ⋮ alone at the right (`.rctool.rc-bare`), not an empty bar. Type: the title takes the shared
+size and weight; the Costing and List views' headers 12 px (were 10.5), cells 13 px (were 12.5), second lines 12 px (were 11).
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 `loadItems(init)` takes the fetch options, so the shell's own 30 s look marks its request as a poll (X-RP-Poll: the
