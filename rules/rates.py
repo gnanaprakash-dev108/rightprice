@@ -78,8 +78,8 @@ ABOVE_ZERO = {"Yarn_Rates": ["Rate Rs/kg", "Count Ne (resultant)"], "Market_Yarn
 
 
 MOVED = "Someone saved the rates since you opened this page. Reload to see their change, then enter yours again."
-MOVED_NOW = ("Someone saved the rates at the same moment, so this change was not saved (it was worked out on the rates as they "
-             "were). Try again: nothing was changed.")
+MOVED_NOW = "The rates changed while this was being saved: try again. Nothing was saved."
+OUT_OF_DATE = "This page is out of date: reload it, then enter your change again."
 
 
 def base_seen(payload):
@@ -93,10 +93,10 @@ def base_seen(payload):
         raise common.Refused(400, "base_version is the rate version the page read (a number). Nothing was saved.")
 
 
-def check_base(seen, at):
+def check_base(seen, at, words=MOVED):
     """Refused (409) at once when the page read the rates at an older version than the one in use now."""
     if seen is not None and at is not None and seen != at:
-        raise common.Refused(409, MOVED)
+        raise common.Refused(409, words)
 
 
 def save_masters(m, reason="Rate master edited", who="", base=None, seen=None):
@@ -122,13 +122,18 @@ def save_masters(m, reason="Rate master edited", who="", base=None, seen=None):
     return new
 
 
-def save_table(sheet: str, payload: dict, who: str = ""):
-    """A whole table saved from a page. payload.base_version: the rate version the page read (GET /api/table/{sheet} gives
-    it); a save since is refused (409) and the page keeps what was typed. Without it (an older page, a check), the save is
-    still refused if the rates change while it is being worked out."""
+def save_table(sheet: str, payload: dict, who: str = "", require_base: bool = False, base: int | None = None):
+    """A whole table saved. payload.base_version: the rate version the page read (GET /api/table/{sheet} gives it); a save
+    since is refused (409) and the page keeps what was typed. require_base (PUT /api/table/{sheet}, a page): a save without
+    it is refused (409, an out-of-date page), once the table itself is sound. base: the version the caller itself read
+    (the assistant's edit_rate_table, which sends no base_version unless given one); else the version read here. Either
+    way the save is refused if the rates change while it is being worked out."""
     seen = base_seen(payload)
     at, m = common.get_masters_at()
     check_base(seen, at)
+    if seen is None and base is not None:
+        check_base(int(base), at, MOVED_NOW)
+        at = int(base)
     m = dict(m)
     if sheet not in EDITABLE or sheet not in m:
         raise common.Refused(404, "This table cannot be edited here")
@@ -175,6 +180,8 @@ def save_table(sheet: str, payload: dict, who: str = ""):
         masters.cost(masters.EXAMPLE_ROW, m)        # the example must still cost with the edited table
     except Exception as e:
         raise common.Refused(400, f"Not saved: with this change the example fabric can no longer be costed ({e})")
+    if require_base and seen is None:
+        raise common.Refused(409, OUT_OF_DATE)
     new = save_masters(m, reason=f"Table edited: {sheet}", who=who, base=seen if seen is not None else at, seen=seen)
     return {"saved": True, "rows": len(df), "rate_version": new}
 

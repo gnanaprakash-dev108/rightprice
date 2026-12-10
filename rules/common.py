@@ -78,12 +78,7 @@ def cached(path, loader):
     return _cache[path][1]
 
 
-_masters_lock = threading.Lock()
-
-
-def _latest_rates_id(st):
-    got = st._read(lambda c: c.one("SELECT max(id) FROM rate_version"))
-    return int(got[0]) if got and got[0] is not None else None
+_masters_lock = threading.RLock()        # an RLock: a load that comes back here on the same thread does not hang
 
 
 def get_masters_at():
@@ -99,15 +94,11 @@ def get_masters_at():
     with _masters_lock:
         key = st.version("rates")
         if key is None:                 # no rate master yet: the first load makes one
-            masters.load()
+            masters.load_at()
             key = st.version("rates")
         hit = _cache.get("#rates")
         if not hit or hit[0] != key:
-            for _ in range(5):          # the id and the workbook of one version: read again if a save came between them
-                at = _latest_rates_id(st)
-                m = masters.load()
-                if _latest_rates_id(st) == at:
-                    break
+            at, m = masters.load_at()   # the id and the workbook of one version, in one statement
             _cache["#rates"] = hit = (key, m, at)
     return hit[2], hit[1]
 

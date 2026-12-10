@@ -8,6 +8,8 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 Added `checks/rate_conflict_checks.py` (from check_server's part "rates", one line) and `checks/rate_conflict_browser.py` (from checks/rates_browser.py, one line).
 
+After the cold review: the checks' table saves send base_version; added a page save without one (409), stale Bring in prices and cost sheet drafts (409), the assistant's four rate tools with a stale base_version, and a chip's partial save (the first table saved, someone saves, the second refused, "(<first> saved)" shown).
+
 Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
 
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)

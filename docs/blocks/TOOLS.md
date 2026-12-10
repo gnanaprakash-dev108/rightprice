@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+`tools/refresh_groups.py` saves through `rules/rates.py` save_masters with the version it read at the start (`masters.load_at`): with a database, a save made meanwhile is refused (409) instead of overwritten. Checked: ruff, blocks_check.
+
 ## The cold review of the one table (7 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "One table: Right cost's"; not merged)
 
 tools/blocks_check.py: requirements-ci.lock records the hash of its own pins (`# pins: sha256 ...`): a pin edited by hand fails the check until the lock is made again with --lock (a self-check proves it).

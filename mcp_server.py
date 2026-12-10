@@ -993,7 +993,7 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
     s = _s()
     from rules.common import Refused
     at, m = s.common.get_masters_at()
-    s.rates.check_base(s.rates.base_seen({"base_version": base_version}), at)
+    s.rates.check_base(s.rates.base_seen({"base_version": base_version}), at)      # given and stale: "since you opened" words
     if sheet not in s.rates.EDITABLE or sheet not in m:
         s.rates.save_table(sheet, {"columns": [], "rows": []}, who=caller_name())        # the screen's own refusal, in its words
     if (changes is None) == (rows is None):
@@ -1053,8 +1053,7 @@ def edit_rate_table(sheet: str, changes: list[dict] | None = None, rows: list | 
         raise Refused(409, "These figures move to more than twice, or under half, what they are now: " + "; ".join(large) + ". Tell the "
                            "person the old and the new figure; only if they confirm it, call again with large_change_confirmed true. Nothing was saved.")
     # the version the old figures and the stamp were checked on: a save by anyone since is refused (409), never overwritten
-    out = s.rates.save_table(sheet, {"columns": cols, "rows": new_rows, "base_version": base_version if base_version is not None else at},
-                             who=caller_name())
+    out = s.rates.save_table(sheet, {"columns": cols, "rows": new_rows, "base_version": base_version}, who=caller_name(), base=at)
     return dict(out, sheet=sheet, changed=_table_changes(sheet, before, s.common.records(s.common.get_masters()[sheet])), recorded_as=_recorded(),
                 kept="The rate master as it was before this save is kept: put it back by saving the old figures again.")
 

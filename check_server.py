@@ -459,7 +459,7 @@ def main():
             rows = [list(r) for r in yr["rows"]]
             row40 = next(r for r in rows if r[ki] == "Cotton 40S")
             row40[ri] = 350
-            put = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows})
+            put = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": yr["rate_version"]})
             after = c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"]
             check("Yarn rate edit saved and used", put.status_code == 200 and after > QLTY1 + 0.01, f"{after:.2f}")
             st = c.get("/api/store").json()
@@ -483,7 +483,7 @@ def main():
             gone = [r for r in rows if r[ki] != "Cotton 40S"]
             bad = c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": gone})
             check("Edit that breaks the example fabric refused", bad.status_code == 400 and "can no longer be costed" in bad.json()["detail"])
-            c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows})
+            c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": c.get("/api/table/Yarn_Rates").json()["rate_version"]})
             check("Rate restored, Qlty-1 back to its figure on the made-up rate master",
                   abs(c.post("/api/cost", json=masters.EXAMPLE_ROW).json()["total_per_m"] - QLTY1) < 0.01)
             check("Read-only table refused", c.put("/api/table/Cotton_Prices", json={"columns": [], "rows": []}).status_code == 404)
@@ -5083,8 +5083,9 @@ def assistant_checks():
         v_stale = versions()
         done = call("edit_rate_table", sheet="Yarn_Rates", changes=[{"row": n, "column": "Rate Rs/kg", "old": r0, "new": r0 + 7}])
         t_ai, v_ai = web("GET", "/api/table/Yarn_Rates").json(), versions()
-        web("PUT", "/api/table/Yarn_Rates", json={"columns": cols, "rows": yr["rows"]})            # back as it was, on the screen
-        web("PUT", "/api/table/Yarn_Rates", json={"columns": cols, "rows": t_ai["rows"]})          # the same change, made on the screen
+        web("PUT", "/api/table/Yarn_Rates", json={"columns": cols, "rows": yr["rows"], "base_version": t_ai["rate_version"]})     # back as it was, on the screen
+        web("PUT", "/api/table/Yarn_Rates", json={"columns": cols, "rows": t_ai["rows"],
+                                                  "base_version": web("GET", "/api/table/Yarn_Rates").json()["rate_version"]})     # the same change, on the screen
         t_web, v_web = web("GET", "/api/table/Yarn_Rates").json(), versions()
         check(tag + "edit_rate_table: a cell changed through the assistant (row, column, old and new figure) is stored exactly as the same change saved "
                     "on the screen; the answer lists it, old and new; each save is a new rate version, the earlier ones kept; recorded as \"AI assistant\" "
@@ -5095,6 +5096,7 @@ def assistant_checks():
               str(done)[:300])
         check(tag + "edit_rate_table: an old figure that is not what the table holds now is refused, saying so, and nothing is saved",
               "does not hold the old figures" in stale.get("error", "") and f"{r0!r}" in stale["error"] and v_stale == v0, str(stale)[:200])
+        __import__("checks.rate_conflict_checks").rate_conflict_checks.assistant(call, web, check, tag)     # a stale base_version: 409 (10 Dec 2026)
         now_ = call("rate_table", sheet="Yarn_Rates")
         v_rows = versions()
         no_stamp = call("edit_rate_table", sheet="Yarn_Rates", rows=mt["rows"])
@@ -5151,11 +5153,12 @@ def assistant_checks():
         oi = tier["columns"].index("Overhead add (points)")
         cheaper = [list(r) for r in tier["rows"]]
         cheaper[0][oi] = -2
-        neg_w = web("PUT", "/api/table/Mill_Tier", json={"columns": tier["columns"], "rows": cheaper}).status_code
-        web("PUT", "/api/table/Mill_Tier", json={"columns": tier["columns"], "rows": tier["rows"]})
+        tier_v = lambda: web("GET", "/api/table/Mill_Tier").json()["rate_version"]          # the version in use, as a page sends it
+        neg_w = web("PUT", "/api/table/Mill_Tier", json={"columns": tier["columns"], "rows": cheaper, "base_version": tier_v()}).status_code
+        web("PUT", "/api/table/Mill_Tier", json={"columns": tier["columns"], "rows": tier["rows"], "base_version": tier_v()})
         neg_m = call("edit_rate_table", sheet="Mill_Tier", changes=[{"row": 1, "column": "Overhead add (points)", "old": tier["rows"][0][oi], "new": -2}],
                      large_change_confirmed=True)
-        web("PUT", "/api/table/Mill_Tier", json={"columns": tier["columns"], "rows": tier["rows"]})
+        web("PUT", "/api/table/Mill_Tier", json={"columns": tier["columns"], "rows": tier["rows"], "base_version": tier_v()})
         check(tag + "A cheaper mill tier (an overhead add below zero) is still saved, on the screen and through the assistant: only true rates are kept "
                     "from going below zero", neg_w == 200 and neg_m.get("saved") is True, str(neg_m)[:200])
         bad = [list(r) for r in yr["rows"]]
@@ -5505,7 +5508,8 @@ def assistant_checks():
               bare_ids.status_code == 409 and "did not come with the request" in bare_ids.json()["detail"] and web("GET", f"/api/table/{d['table']}").json() == t0)
         ap = call("apply_cost_sheet_drafts", drafts=[told])
         t1, v1 = web("GET", f"/api/table/{d['table']}").json(), versions()
-        web("PUT", f"/api/table/{d['table']}", json={"columns": t0["columns"], "rows": t0["rows"]})
+        web("PUT", f"/api/table/{d['table']}", json={"columns": t0["columns"], "rows": t0["rows"],
+                                                     "base_version": web("GET", f"/api/table/{d['table']}").json()["rate_version"]})
         apw = web("POST", "/api/costsheet/apply", json={"ids": [d["id"]], "expect": {d["id"]: {"now": d["now"], "proposed": d["proposed"]}}}).json()
         t2, v2 = web("GET", f"/api/table/{d['table']}").json(), versions()
         check(tag + "apply_cost_sheet_drafts writes the ticked draft into the rate master exactly as the screen does (the rate and its Basis), after "
@@ -5515,7 +5519,8 @@ def assistant_checks():
         check(tag + "apply_cost_sheet_drafts refuses what the screen refuses, in its words (nothing ticked; a draft no longer there)",
               same_refusal(call("apply_cost_sheet_drafts", drafts=[]), web("POST", "/api/costsheet/apply", json={"ids": []}))
               and same_refusal(call("apply_cost_sheet_drafts", drafts=[{"id": "nope", "now": 0, "proposed": 0}]), web("POST", "/api/costsheet/apply", json={"ids": ["nope"]})))
-        web("PUT", f"/api/table/{d['table']}", json={"columns": t0["columns"], "rows": t0["rows"]})
+        web("PUT", f"/api/table/{d['table']}", json={"columns": t0["columns"], "rows": t0["rows"],
+                                                     "base_version": web("GET", f"/api/table/{d['table']}").json()["rate_version"]})
         rmm = call("remove_mill_cost_sheet_rows", ids=[vw["rows"][0]["id"]])
         left_ai = web("GET", "/api/costsheet").json()
         upload("/api/costsheet/upload", "cost sheets.xlsx", csx)
@@ -5532,7 +5537,8 @@ def assistant_checks():
         big_ap = call("apply_cost_sheet_drafts", drafts=[told_big])
         v_d2 = versions()
         sure_ap = call("apply_cost_sheet_drafts", drafts=[told_big], large_change_confirmed=True)
-        web("PUT", f"/api/table/{d['table']}", json={"columns": t0["columns"], "rows": t0["rows"]})
+        web("PUT", f"/api/table/{d['table']}", json={"columns": t0["columns"], "rows": t0["rows"],
+                                                     "base_version": web("GET", f"/api/table/{d['table']}").json()["rate_version"]})
         web("POST", "/api/costsheet/remove", json={"upload": next(r["upload"] for r in web("GET", "/api/costsheet").json()["rows"] if r["mill"] == "Mill D")})
         check(tag + "apply_cost_sheet_drafts refuses a draft that moves a rate past twice what it is until it is confirmed explicitly",
               big_d["proposed"] / big_d["now"] > 2 and "more than twice" in big_ap.get("error", "") and v_d2 == v_d and sure_ap.get("applied"), f"{big_ap} {sure_ap}"[:300])
@@ -6040,7 +6046,7 @@ def build(c):
     ki, ri = yr["columns"].index("Yarn key"), yr["columns"].index("Rate Rs/kg")
     rows = [list(r) for r in yr["rows"]]
     next(r for r in rows if r[ki] == "Cotton 40S")[ri] = 352
-    assert c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows}).status_code == 200
+    assert c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": yr["rate_version"]}).status_code == 200
     assert c.post("/api/cotton", json={"date": day(1), "price": 55400, "source": "check"}).status_code == 200
     listed = {r["mill"].get("Fab Code") or (r["inputs"] or {}).get("Fabric code"): r for r in c.post("/api/list", json={}).json()["rows"]}
     k1, k2 = f"Fabric list|{listed['S-1']['id']}", f"Fabric list|{listed['R-2']['id']}"
