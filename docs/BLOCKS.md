@@ -2003,7 +2003,7 @@ holds the same list). An old address (`#rates`, `#blendyarns`) opens its new pla
 | (panel) | the price popup (price over time) | FE-Purchases-PricePopup |
 | (panel) | Right cost's quick view | FE-Fabric-Page |
 | (panel) | Right cost's Filters drawer | FE-RightCost-List |
-| (panel) | the Notifications sheet (the bell at the foot of the side panel) | FE-Notifications |
+| (panel) | the Notifications sheet (the bell) | FE-Notifications |
 | (menu) | the side panel, its menus, the account menu | FE-Shell |
 
 Not pages, so no label: FE-Kit (what every page shares) and the shared parts of an area, FE-RightCost-Shared,

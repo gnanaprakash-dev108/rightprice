@@ -1829,10 +1829,10 @@ def block_labels(data, check):
                 except Exception as e:  # noqa: BLE001 - reported with the check
                     wrong.append(f"{addr}: {str(e).splitlines()[0]}")
             in_js = page.evaluate("() => ({ pages: RP_BLOCKS.pages, popup: RP_BLOCKS.popup, panels: RP_BLOCKS.panels })")
-            # every `#page` named in a row's address (an alias such as "(`#budget` opens it)" too); an address with a "/" is a
-            # page drawn under another page's address (blocks.js's SUB_PAGES), not a page of its own
-            table_pages = {t[1:]: b for a, _, b in rows if a.startswith("`#") and " tab" not in a
-                           for t in re.findall(r"`(#[^`]+)`", a) if "/" not in t}
+            # every `#page` named in a row's address (an alias such as "(`#budget` opens it)" too); a fixed "/" address such
+            # as `#forecast/ahead` is a page drawn under another page's address (blocks.js's SUB_PAGES), not a page of its own
+            table_pages = {t[1:].split("/")[0]: b for a, _, b in rows if a.startswith("`#") and " tab" not in a
+                           for t in re.findall(r"`(#[^`]+)`", a) if "/" not in t or "/<" in t}
             if in_js["pages"] != table_pages:
                 wrong.append(f"web/pages/blocks.js's pages differ from the table: {sorted(set(in_js['pages'].items()) ^ set(table_pages.items()))}")
             table_popup = {a.split("`")[1].split("=")[1]: b for a, _, b in rows if a.startswith("`?new=")}
