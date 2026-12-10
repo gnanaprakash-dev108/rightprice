@@ -11,6 +11,7 @@ import collections
 import datetime as dt
 import json
 import math
+import threading
 
 import data_dated
 import data_yarn_claim as dy
@@ -126,7 +127,8 @@ _COSTED = costed            # (the checks put a stand-in in costed's place: kept
 # was costed on and what memo_key() names, all forgotten when the Standard rates object or either of those moves (a new rate
 # master, which a card's change also makes; dated rates; today's prices). Only the current Standard object is held.
 _now_memo = {"key": None, "m": None, "costings": collections.OrderedDict()}
-NOW_KEEP = 6000             # about the rows What-if has; a kept costing is cut to what compute reads (_slim)
+NOW_KEEP = 15000            # above the rows What-if has (a scan larger than the cap would never hit); ~5.4 KB each (_slim)
+_now_lock = threading.Lock()     # requests at once: a get, move, insert or drop never meets another's
 NOW_PARTS = ("inputs", "base", "total_per_m", "greige_kg", "process_wastage")
 NOW_LINES = ("Warp yarn", "Weft yarn", "Process wastage")      # the lines compute and yarn_claim.carry read by name
 
@@ -150,16 +152,19 @@ def kept_costed(r, m, table, keep):
     mm = mill_cards.masters_for_row(r, m)
     ch = r.get("cost_choices") or r.get("choices")
     k = (id(mm), json.dumps(ch, sort_keys=True, default=str), r.get("cost_month") or None) + keep
-    memo = _now_memo["costings"]
-    hit = memo.get(k)
-    if hit is not None and hit[0] is mm:
-        memo.move_to_end(k)
-        return hit[1]
+    with _now_lock:
+        memo = _now_memo["costings"]
+        hit = memo.get(k)
+        if hit is not None and hit[0] is mm:
+            memo.move_to_end(k)
+            return hit[1]
     ch, res = _cost_row(r, mm, table) if costed is _COSTED else costed(r, m, table)
     got = (ch, _slim(res))
-    memo[k] = (mm, got)
-    while len(memo) > NOW_KEEP:
-        memo.popitem(last=False)
+    with _now_lock:
+        memo = _now_memo["costings"]
+        memo[k] = (mm, got)
+        while len(memo) > NOW_KEEP:
+            memo.popitem(last=False)
     return got
 
 
@@ -168,8 +173,9 @@ def memo_key(m):
     from the Settings' scope (stage 6). A new Standard rates object or a change of either forgets every costing kept."""
     from rules import yarn_data
     keep = (data_dated.version(), yarn_data.today_digest())
-    if _now_memo["key"] != (id(m),) + keep or _now_memo.get("m") is not m:
-        _now_memo.update(key=(id(m),) + keep, m=m, costings=collections.OrderedDict())
+    with _now_lock:
+        if _now_memo["key"] != (id(m),) + keep or _now_memo.get("m") is not m:
+            _now_memo.update(key=(id(m),) + keep, m=m, costings=collections.OrderedDict())
     return keep
 
 
