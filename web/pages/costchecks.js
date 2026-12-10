@@ -38,7 +38,7 @@
       const state = !dec ? h("p", { class: "sub", style: "margin:4px 0" }, "Not decided: Create cost offers both names.")
         : h("p", { class: "sub", style: "margin:4px 0" }, h("b", {}, dec.decision === "merge" ? `Merged: Create cost offers ${dec.keep} only` : "Kept separate"),
           ` · ${who(dec.by)}, ${when(dec.at)} `, h("button", { type: "button", class: "btn small", onclick: () => undo(dec.name, "Decision undone: not decided again") }, "Undo"));
-      return h("div", { class: "card cc-pair", "data-pair": p.key }, h("h3", { style: "margin:0" }, `${p.a}  ·  ${p.b}`), how, state,
+      return h("div", { class: "cc-pair", "data-pair": p.key }, h("h3", { style: "margin:0" }, `${p.a}  ·  ${p.b}`), how, state,
         dec ? null : h("div", { class: "row-actions", style: "margin:6px 0 0;align-items:center" },
           h("button", { type: "button", class: "btn", onclick: () => send("/api/cost-checks/weave", { a: p.a, b: p.b, decision: "separate" }, `${p.a} and ${p.b} kept separate`) }, "Keep separate"),
           h("span", { class: "sub", style: "margin:0" }, "or merge, keeping"), keepSel,
@@ -51,22 +51,22 @@
       const lo = h("input", { type: "number", step: "any", value: l.lo, "aria-label": l.label + ", lowest", class: "cc-num" });
       const hi = h("input", { type: "number", step: "any", value: l.hi, "aria-label": l.label + ", highest", class: "cc-num" });
       return h("tr", { "data-field": l.field }, h("td", {}, h("b", {}, l.label), l.unit ? h("div", { class: "sub", style: "margin:0;font-size:12px" }, l.unit) : null),
-        h("td", {}, lo), h("td", {}, hi),
-        h("td", { class: "sub", style: "font-size:12px" }, `${num(l.default[0])} to ${num(l.default[1])}, ${l.why}`),
-        h("td", { class: "sub", style: "font-size:12px" }, l.changed ? [`${who(l.changed.by)}, ${when(l.changed.at)} `, h("button", { type: "button", class: "btn small", onclick: () => undo(l.changed.name, `${l.label}: back to the default`) }, "Undo")] : "not changed"),
+        h("td", { "data-label": "Lowest" }, lo), h("td", { "data-label": "Highest" }, hi),
+        h("td", { class: "sub", style: "font-size:12px", "data-label": "To begin with" }, `${num(l.default[0])} to ${num(l.default[1])}, ${l.why}`),
+        h("td", { class: "sub", style: "font-size:12px", "data-label": "Changed" }, l.changed ? [`${who(l.changed.by)}, ${when(l.changed.at)} `, h("button", { type: "button", class: "btn small", onclick: () => undo(l.changed.name, `${l.label}: back to the default`) }, "Undo")] : "not changed"),
         h("td", {}, h("button", { type: "button", class: "btn small primary", onclick: () => send("/api/cost-checks/limits", { field: l.field, lo: lo.value, hi: hi.value }, `${l.label}: ${lo.value} to ${hi.value}`) }, "Save")));
     };
-    const log = d.log.length ? h("details", { class: "card" }, h("summary", {}, `Record of decisions (${d.log.length})`),
+    const log = d.log.length ? h("details", { class: "cc-fold" }, h("summary", {}, `Record of decisions (${d.log.length})`),
       h("table", { class: "cc-diff" }, h("thead", {}, h("tr", {}, ["What", "Decision", "By", "When"].map(t => h("th", {}, t)))),
         h("tbody", {}, d.log.map(r => h("tr", {}, h("td", {}, r.area === "weave" ? r.key.replace("|", " · ") : r.key),
           h("td", {}, said(r)), h("td", {}, who(r.decided_by)), h("td", {}, when(r.decided_at))))))) : null;
 
-    return [RPRates.bar("Which weave names Create cost offers, and the range each typed figure may take. Nothing here changes a rate.", [
+    return [RPRates.bar("Which weave names Create cost offers, and the range each typed figure may take.", ["Nothing here changes a rate.",
         "The rate master's weave list has names that look like the same weave written two ways. Each pair is suggested here with whether the two cost the same; until it is decided Create cost offers both. A merge only changes what Create cost's drop-down offers: the merged name is no longer offered, and a costing that had it is costed as the name kept. The rate master itself is never changed. " +
         "Weaves that are not woven (" + (d.hidden.join(", ") || "none") + ") are not offered in Create cost; the rate master keeps them."]),
       h("h2", { class: "cc-h" }, `Weave merge suggestions: ${open.length} to decide`),
       open.length ? open.map(pairCard) : h("p", { class: "sub" }, "Every suggested pair is decided."),
-      done.length ? h("details", { class: "card", open: true }, h("summary", {}, `Decided (${done.length})`), done.map(pairCard)) : null,
+      done.length ? h("details", { class: "cc-fold", open: true }, h("summary", {}, `Decided (${done.length})`), done.map(pairCard)) : null,
       h("h2", { class: "cc-h rs-th" }, "Create cost's limits", RPRates.info("Create cost's limits", "A figure typed outside its range is said in words under its box and the cost waits until it is put right. Reed space is also never narrower than the finished width and at most 35% wider, as the costing checks it.")),
       h("div", { class: "table-wrap" }, h("table", { class: "cc-limits" }, h("thead", {}, h("tr", {}, ["Figure", "Lowest", "Highest", "To begin with", "Changed", ""].map(t => h("th", {}, t)))), h("tbody", {}, d.limits.map(limitRow)))),
       log];

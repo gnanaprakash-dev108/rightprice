@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2, the rates group (10 Dec 2026, branch look-g3; GP's approval of the cold UI/UX review of 10 Dec 2026; not merged)
+
+One left edge (FE-Rates-Shared). On a phone each draft is a card (Now, Draft and Change side by side, the rest under their headings' names), its tick box a 44 px target; a row's summary reads as lines of text (it was squeezed into columns). The page has no style file of its own (a new one needs a line in the shell's web/rightcost.html): its phone rules sit in web/pages/rates-shared.css under its own classes (cs-drafts, cs-row) until then. Screens only: no request, rate, rule or figure changes. Checked: blocks_check, ruff, node --check, check_browser for the Rates blocks; screenshots before and after at 1280, 1440, 1920 and on an iPhone 13 on a throwaway app with made-up data.
+
 ## IA v3 part F's screens: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-screens; GP's spec docs/specs/ia-v3.md part F, picture 03, answers 24 to 40 with GP's 26, 33 and 35, GP's answer 2 before the build; not merged)
 
 A row from a mill with a card (the server sets it beside that card, GP's answer 28) says so: "should-cost Rs … on Mill A's card", and its figures' column is headed with the card. Checked: check_browser rates (opens).
