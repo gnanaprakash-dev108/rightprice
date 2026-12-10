@@ -1413,7 +1413,7 @@ ahead) and the Budget view.
 
 **Depends on:** DB-Users, DB-Store, BE-Assistant (the tools' permissions).
 
-**Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
+**Checks:** check_server access part (access_checks, `front_end_calls`, `checks/pool_checks.py` people: "read from the database once per person for 30 s"); check_browser 3.
 
 **Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3, rates, market
 
@@ -1586,7 +1586,7 @@ back to files, locks, and the store's own bookkeeping.
 
 **Depends on:** BE-Rates (`masters`, `rate_card`, `yarn_seed`), BE-RightCost (`mill_sheet`).
 
-**Checks:** check_server layer part (store_checks, background_lock_checks), move part ("Moved into {kind}:", "Written back out", "The files were only read").
+**Checks:** check_server layer part (store_checks, background_lock_checks, `checks/pool_checks.py` "Pool:"), move part ("Moved into {kind}:", "Written back out", "The files were only read").
 
 **Check tags:** check_server: move, layer; check_browser: setup; a change here runs every check
 
@@ -1881,6 +1881,7 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/market_browser.py` (check_browser.py's section "market": IA v3 part D, Market prices: Yarn prices' rows and chips, a blend rate confirmed in Edit, Fabric cost ahead, what a Viewer sees, the old addresses)
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
+- `checks/pool_checks.py` (check_server.py's parts "layer" and "access": the pages' pool of database connections, a connection killed while idle, the brain's watch on its own connection; the people's look-up kept 30 s, 10 Dec 2026)
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)

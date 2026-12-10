@@ -4,6 +4,34 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A pool of connections for the pages (10 Dec 2026, improvement round track 4; not merged)
+
+The review found every page sharing one database connection against 120 worker threads: one slow query held up the rest,
+which failed "busy" after 20 s (this fits the live StoreUnavailable of 3-4 Dec), and a save on a connection that had died
+while idle failed at once (only reads were tried again).
+- **`SqlStore` holds a small pool:** each `tx()` takes a connection for its length and gives it back. Size: the app setting
+  `RIGHTPRICE_DB_POOL` (1 to 20), default 5 (one B1 core; the B1ms database's ~35 app connections hold the pages' 5, about
+  a dozen background connections, and both again while a deploy overlaps the old process). A background worker's store
+  (`own_connection`) keeps one connection of its own, as before. In-house (`threading.Condition`), no new package.
+- **A liveness check on checkout:** before every write, and before a read after 5 s idle (`PING`), one `SELECT 1` outside a
+  transaction; a dead connection is replaced before the save. A broken connection found mid-transaction lets every idle one
+  go (a restart or a network drop took them all); a read is still tried once more.
+- **Kept as it was:** writers of a kind wait for each other through the kind's advisory lock (`pg_advisory_xact_lock`), now
+  across the pool's connections as across processes; `SLICE` still gives the connection back while another writer holds
+  the kind; one transaction per change with its version moved; reads `REPEATABLE READ, READ ONLY`; `WAIT` bounds the wait
+  for a free connection too (Busy after).
+- **A `tx()` within a transaction of the same thread joins it** (same connection, the kind's lock and version, committed with
+  it): with one connection it ran on the same connection and committed the outer one early; with a pool it would have
+  waited on its own lock. No such nesting was found in the checks; the join is a guard.
+- `store.after_write(kind, fn)`: run after a committed write of that kind in this process (BE-Access forgets its people).
+- `describe()` (`GET /api/store`, `store_status`) says how the pool stands: size, open, in use.
+
+Checked: check_server layer (`checks/pool_checks.py` "Pool:": 30 requests at once beside a long transaction answered at once
+on at most the pool; every connection in use: Busy at the wait, served when one is free; same-kind writers serialised,
+another kind not; a nested transaction committed and undone with its outer one; every idle connection killed with
+`pg_terminate_backend`, the next save works with no failed attempt; the brain's watch on its own connection), the existing
+store_checks and background_lock_checks, and the access part's hung-database check.
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `store.py`: `begin_rates(data, reason)`, the first rate version of an empty database only (inside one transaction,

@@ -4797,6 +4797,8 @@ def access_checks():
 
         # a hung database: the shell still opens at once; the calls for data wait their limit, then refuse
         kept = store._store
+        __import__("checks.pool_checks").pool_checks.people(check, c, H, gp, tag)      # the people's look-up kept 30 s (checks/pool_checks.py)
+        access.forget_people()          # no look-up kept from before (rules/access.py keeps one PEOPLE_TTL seconds)
         held, release = threading.Event(), threading.Event()
 
         def hold():
@@ -6832,6 +6834,7 @@ def _parent(pg):
     if "layer" in parts:        # the data layer on its own
         TAGS.unit("layer")
         store_checks(check, pg.new(), pg.new, pg.new())
+        __import__("checks.pool_checks").pool_checks.layer(check, pg.new())      # the pages' pool of connections (checks/pool_checks.py)
         made_up_data_checks(check, pg.new(), pg.new())        # repo clean-up (4 Dec 2026): the made-up files never reach live data
     TAGS.report(check)
     if os.environ.get("RIGHTPRICE_CHECK_KEEP") == "1":
