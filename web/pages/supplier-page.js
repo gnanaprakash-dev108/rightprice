@@ -19,7 +19,8 @@ const BAND_WORDS = [["Push", "above the range against should-cost (Push)"], ["As
 function renderSupplier(main) {
   const sp = state.supplier, d = sp.data;
   $("#selbar").hidden = true;
-  const crumbs = RP.kit.crumb("Purchases", ["Supplier list", "#suppliers"], d ? d.name : sp.key);          // FE-Kit's one breadcrumb
+  const crumbs = RP.kit.crumb("Purchases", ["Supplier list", "#suppliers"], d ? d.name : sp.key);
+  crumbs.classList.add("noprint");          // FE-Kit's one breadcrumb, kept off paper as before
   if (sp.error) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, sp.error));          // the tab row: under the title once there is one
   if (!d) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, "Loading…"));
   const B = d.bought, Q = d.quoted, T = d.tracker, qs = d.questions;

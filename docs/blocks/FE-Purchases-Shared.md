@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
-- The crumb is FE-Kit's (`RP.kit.crumb`); `head()` puts Purchases' one tab row (FE-Shell) under the title; a section's ⓘ is named
+- The crumb is FE-Kit's (`RP.kit.crumb`, given the class noprint so it stays off paper as the old crumb did); `head()` puts Purchases' one tab row (FE-Shell) under the title; a section's ⓘ is named
   "About <the section>". A section inside a section (a Fab group's Returned to supplier) is a block with a line above it, not a card in a
   card. On a phone a button, a file's Choose button and a code's price-over-time icon are 44 px.
 

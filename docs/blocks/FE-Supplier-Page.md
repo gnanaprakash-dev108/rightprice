@@ -6,7 +6,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 ## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
 
-- The crumb is FE-Kit's (its spaces round " › " were uneven); the tab row under the mill's title block; the title's ⓘ is named "About <the mill>".
+- The crumb is FE-Kit's (its spaces round " › " were uneven); the tab row under the mill's title block; the title's ⓘ is named "About <the mill>". The crumb keeps the class noprint, as the old one had: the supplier page prints with no crumb (check_browser caught the crumb printing grey in dark).
 
 Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
 

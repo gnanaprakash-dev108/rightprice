@@ -47,7 +47,7 @@ function returnedSection(x, whose) {
   // [words, "#address"] for a link). Purchases' tab row is under the page's title (head below, or the page's own title block),
   // as on every page of the frame (Look v2 frame pass, 10 Dec 2026)
   const SEP = "\u00A0›\u00A0";
-  const crumbs = (...parts) => [RP.kit.crumb("Purchases", ...parts)];
+  const crumbs = (...parts) => { const c = RP.kit.crumb("Purchases", ...parts); c.classList.add("noprint"); return [c]; };          // kept off paper, as before
   // the brain (part F1, 1 Dec 2026): every purchase costed in the background (rules/brain.py), how far it is
   const costingNote = x => {
     const last = x.last_done, run = x.run;
