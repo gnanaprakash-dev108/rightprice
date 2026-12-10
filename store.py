@@ -298,7 +298,7 @@ class SqlStore:
     WAIT = 20                   # seconds a request waits for a free connection or another writer before it is told to try again
     WAIT_OWN = 600              # the same for a background worker on a connection of its own (own_connection): no page waits on it
     SLICE = 0.25                # seconds a writer waits in the database for its kind's lock before it gives the connection back a moment
-    PING = 5                    # seconds a connection may sit idle before a read checks it first (a write always does)
+    PING = 5                    # seconds a connection may sit idle before a read checks it first (a write: past PING_FRESH)
     PING_FRESH = 1.0            # ... except one given back from a transaction less than this long ago (a writer's SLICE retries)
     PING_LIMIT = 3.0            # seconds the check waits for an answer before the connection is taken for dead
     IDLE_CLOSE, KEEP_OPEN = 60, 1       # the pages' pool: a connection idle this long is closed, keeping at least this many open
@@ -523,7 +523,7 @@ class SqlStore:
     def _broken(self, e):
         import psycopg
         from psycopg import errors
-        if isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled, errors.TransactionRollback, errors.DeadlockDetected, errors.SerializationFailure)):
+        if isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled, errors.DeadlockDetected, errors.SerializationFailure)):
             return False            # waited too long for another writer, or made to give way in a deadlock: the connection is fine
         return isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError))
 
@@ -553,9 +553,10 @@ class SqlStore:
 
     def _waited(self, e):
         """Whether this error is a wait for another writer that ran out, or a transaction the database rolled back to end a
-        deadlock or a clash (DeadlockDetected, SerializationFailure, TransactionRollback): the connection is fine; Busy."""
+        deadlock or a clash (DeadlockDetected, SerializationFailure): the connection is fine; Busy. Not any other
+        TransactionRollback (40003: a commit whose outcome is unknown must not be retried as "busy")."""
         from psycopg import errors
-        return isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled, errors.TransactionRollback, errors.DeadlockDetected, errors.SerializationFailure))
+        return isinstance(e, (errors.LockNotAvailable, errors.QueryCanceled, errors.DeadlockDetected, errors.SerializationFailure))
 
     def _begin(self, conn, write, end):
         """Begin a transaction; for a writer, with its kind's lock. Waits in the database at most SLICE (and never past

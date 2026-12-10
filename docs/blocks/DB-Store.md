@@ -20,7 +20,7 @@ while idle failed at once (only reads were tried again).
   transaction, sent and read without blocking and given up after 3 s (`PING_LIMIT`); skipped for a connection given back
   under 1 s ago (`PING_FRESH`: a writer's SLICE retries). A dead connection is replaced before the save. A broken connection
   found mid-transaction lets every idle one go (a restart or a network drop took them all); a read is still tried once more.
-- **A deadlock or a clash is not a broken connection:** DeadlockDetected, SerializationFailure and TransactionRollback answer
+- **A deadlock or a clash is not a broken connection:** DeadlockDetected and SerializationFailure (not any other TransactionRollback: 40003, a commit outcome unknown) answer
   Busy (try again), and no connection is let go.
 - **A read's lock waits are bounded too:** `SET LOCAL lock_timeout` to what is left of its wait (at most WAIT) in the same
   round trip as `SET TRANSACTION`; before, a read waited up to the session's 20 s for a locked table.
