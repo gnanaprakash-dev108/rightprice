@@ -274,8 +274,7 @@ def _guard_rates(c, check):
                       "the suite began (it changed a rate and did not put it back: undo the change, or add the part to RATES_PUT_BACK)", False)
                 state["start"] = now        # the parts after it are judged on their own
         if last:
-            check(f"Isolation: after each of the {state['parts']} parts run the example fabric (Qlty-1) costs what it did before it; the parts "
-                  f"that change rates on purpose ({', '.join(RATES_PUT_BACK)}) had them put back", True)
+            print(f"   (isolation: {state['parts']} parts compared)")
 
     def step(name):
         end()
@@ -1501,13 +1500,7 @@ def package_b_checks(c, check, when):
         check(f"{k} Right cost's Excel says whether the tool is sure of each row", "Is the tool sure" in xl.columns
               and list(xl["Is the tool sure"].str.split(";").str[0]) == [r["trust"]["label"] for r in rows[:5]], str(list(xl.columns)))
 
-    # ---- after: the purchase history and a training
-    fp = c.get("/api/forecast").json()
-    if fp["trained"]:
-        flat = [y for y in fp["yarns"] if y["model"] == "naive" and y["today"] is not None]
-        check(f"{k} after a training, every yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat', its months ahead at today's rate",
-              flat and all(y["flat"] and y["flat_label"] == fr.FLAT_LABEL and all(f["rate"] in (y["today"], None) for f in y["forecast"]) for y in flat)
-              and all(not y["flat"] for y in fp["yarns"] if y["model"] != "naive") and fp["no_forecast"] is None, str([y["yarn"] for y in flat][:5]))
+    # ---- after: the purchase history (a yarn shown flat after a training: in forecast_checks, the part that trains, since 10 Dec 2026)
     groups = c.get("/api/groups").json()["groups"]
     pages = [c.get(f"/api/groups/{g['code']}").json() for g in sorted(groups, key=lambda g: -g["purchases"])[:25]]
     good_b, many = True, 0
@@ -4155,6 +4148,11 @@ def forecast_checks(c, check):
        str([(r["status"], r.get("error")) for r in stt["runs"]][:4]) + f" through {pg['run']['data_through']}, from {res['backtest_from']}, "
        f"{len(res['series'])} series, rule {rule_ok}, {len(pg['yarns'])} yarns against {len(before['yarn']['rows'])} + 1, "
        f"{[y['yarn'] for y in pg['yarns'] if y['today'] is not None and len(y['forecast']) != 12]}")
+    # UI package B (moved from package_b_checks' "after", 10 Dec 2026: the suite no longer trains); untrained, it fails, never skips
+    flat = [v for v in pg["yarns"] if v["model"] == "naive" and v["today"] is not None]
+    ck(f"[{STORE}] Package B: after a training, every yarn no model beat 'price stays as today' for is labelled 'No better than today's price: shown flat', its months ahead at today's rate",
+       pg["trained"] and flat and all(v["flat"] and v["flat_label"] == fr.FLAT_LABEL and all(f["rate"] in (v["today"], None) for f in v["forecast"]) for v in flat)
+       and all(not v["flat"] for v in pg["yarns"] if v["model"] != "naive") and pg["no_forecast"] is None, f"trained {pg['trained']}; " + str([v["yarn"] for v in flat][:5]))
     y = {v["yarn"]: v for v in pg["yarns"]}
     c40, pol, lin = y["Cotton 40S"], y["Polyester 75D"], y["Linen 40 Lea"]
     ck("each yarn says what it rests on: Cotton 40S on a cotton series of RightPrice's combined dataset (scope 1); Polyester 75D and Linen "

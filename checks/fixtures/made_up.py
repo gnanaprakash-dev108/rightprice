@@ -19,6 +19,8 @@ import random
 # copy every check shares (10 Dec 2026). For golden checks on a new database only (check_engine.py, the smoke test, a check app of
 # its own before it changes anything); a check on a database other checks share compares with /api/cost's figure at the time.
 QLTY1 = 177.16
+# its 8 cost groups, in /api/costs/groups' order (Right cost's Costing view, IA v3 part G14), on the same fresh master
+QLTY1_GROUPS = (74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00)
 
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",

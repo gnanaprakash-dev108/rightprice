@@ -16,6 +16,7 @@ import time
 # shard's, so never fixed figures; on a fresh made-up master 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00 and 177.16)
 QLTY1 = []
 SHOULD = None
+FRESH = None        # whether the rates in use are the made-up master the database began with (then the golden figures hold too)
 
 
 def setup(app):
@@ -23,7 +24,7 @@ def setup(app):
     mill and price; its row once costed."""
     import masters
     import made_up
-    global QLTY1, SHOULD
+    global QLTY1, SHOULD, FRESH
     live = app.api("/api/cost", masters.EXAMPLE_ROW)
     amount = {b["name"]: b["amount"] for b in live["buckets"]}
     QLTY1 = [round(amount.get(n, 0.0) + 0.0, 2) for n in app.api("/api/costs/groups")["groups"]]
@@ -39,15 +40,17 @@ def setup(app):
 
 
 def server_side(app, q1, check):
-    rows = [r for r in app.costs() if r.get("should") is not None]
+    import made_up
+    rows =[r for r in app.costs() if r.get("should") is not None]
     g = app.api("/api/costs/groups")
     key = f"Fabric list|{q1['id']}"
     mine = g["rows"].get(key)
     off = [(r["code"], round(sum(g["rows"][k]), 2), r["should"]) for r in rows for k in [f"{r['source']}|{r.get('id') or r['code']}"] if k in g["rows"] and abs(sum(g["rows"][k]) - r["should"]) > 0.05]
     check(f"Right cost (IA v3 part G14): Qlty-1's 8 cost groups are {', '.join(f'{x:.2f}' for x in QLTY1)} as Create cost gives them, its should-cost {SHOULD:.2f}; "
           "every row's 8 groups add up to its should-cost (± 0.05)",
-          mine is not None and all(abs(a - b) <= 0.005 for a, b in zip(mine, QLTY1)) and abs(q1["should"] - SHOULD) <= 0.01 and not off,
-          f"{mine} {q1['should']} off {off[:5]}")
+          mine is not None and all(abs(a - b) <= 0.005 for a, b in zip(mine, QLTY1)) and abs(q1["should"] - SHOULD) <= 0.01 and not off
+          and (not FRESH or (QLTY1 == list(made_up.QLTY1_GROUPS) and SHOULD == made_up.QLTY1)),
+          f"{mine} {q1['should']} off {off[:5]}; the made-up master as begun in use {FRESH} (then {made_up.QLTY1_GROUPS} and {made_up.QLTY1})")
     t = app.api("/api/costs/template")
     import masters
     want = {c: masters.EXAMPLE_ROW[c] for c in t["columns"] if c in masters.EXAMPLE_ROW and masters.EXAMPLE_ROW[c] not in (None, "")}
@@ -173,6 +176,8 @@ def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data)
     try:
+        global FRESH
+        FRESH = cb.made_up_master_in_use()
         q1 = setup(app)
         server_side(app, q1, check)
         with sync_playwright() as p:

@@ -22,6 +22,11 @@ Write a new entry at the top when a change is made in this block: the date, the 
   (SECTIONS seconds updated); "2-supplier" is dealt with "2-calc" when sections are dealt by time.
 - **Waits:** fixed waits of 1 s or more became condition waits (no request in flight for a short quiet time, the page
   drawn, a toast's text); timer tests use Playwright's clock (`page.clock.install`, `fast_forward`).
+- The cold review's fixes: Package B's "shown flat" check moved into the forecast part, after its training (the suite no
+  longer trains; untrained it fails); a section whose rates can be neither put back nor read fails the isolation check;
+  the browser costs Qlty-1 with the app's own fill-in (`masters.up_to_date`, saving nothing); the admin's "nothing opens"
+  checks wait 0.5 s of quiet; Create cost and the Costing view also assert the golden figures (`made_up.QLTY1`,
+  `QLTY1_GROUPS`) while the rates in use are the made-up master the database began with.
 - Checked: blocks_check ALL OK, ruff, node --check, check_engine ALL OK, check_server all parts, browser shards one at a
   time.
 

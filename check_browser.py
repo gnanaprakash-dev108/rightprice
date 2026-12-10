@@ -2193,6 +2193,15 @@ def put_rates_back(version_id, section):
         conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'rates'")
 
 
+def made_up_master_in_use():
+    """Whether the rates in use are the made-up master this run's database began with (its first version's, or the same
+    written back by put_rates_back): the golden figures (made_up.QLTY1) then hold, besides /api/cost's."""
+    import psycopg
+    with psycopg.connect(DB["url"], connect_timeout=10) as conn:
+        return conn.execute("SELECT (SELECT sha256 FROM rate_version ORDER BY id DESC LIMIT 1) = "
+                            "(SELECT sha256 FROM rate_version ORDER BY id LIMIT 1)").fetchone()[0] is True
+
+
 def qlty1_in_database(kept={}):
     """Isolation (10 Dec 2026): the example fabric (Qlty-1) on the rate master in use in this run's database, to the paisa,
     costed here on that version's workbook (the sections stop and start apps of their own; the database is the one they
@@ -2207,7 +2216,8 @@ def qlty1_in_database(kept={}):
         return None
     if row[1] not in kept:
         m = pd.read_excel(io.BytesIO(bytes(row[0])), sheet_name=None)
-        masters.method_settings(m)
+        # the app's own fill-in (masters._add_missing_tables reads through up_to_date, then saves; here nothing is saved)
+        masters.up_to_date(m, None)
         kept[row[1]] = round(masters.cost(dict(masters.EXAMPLE_ROW), m)["total_per_m"], 2)
     return kept[row[1]]
 
@@ -2249,18 +2259,15 @@ def main():
         Isolation (10 Dec 2026): a section that leaves the example fabric (Qlty-1) costing other than before it fails, by name."""
         if clock["name"]:
             print(f"   ({clock['name']}: {time.time() - clock['t']:.0f} s)")
+            now = None
             try:
                 was, now_v = clock.get("rates"), rates_in_use()
                 if was is not None and now_v is not None and now_v[1] != was[1]:
                     put_rates_back(was[0], clock["name"])
                     print(f"   (the rates put back as they were before {clock['name']})")
-            except Exception as e:  # noqa: BLE001 - reported by the comparison below
-                print(f"   (the rates not put back: {e})")
-            try:
                 now = qlty1_in_database() if DB["url"] else None
-            except Exception as e:  # noqa: BLE001 - the database gone (a crash): nothing to compare
-                print(f"   (Qlty-1 not read: {e})")
-                now = None
+            except Exception as e:  # noqa: BLE001 - failed, never skipped: the next section would be judged on unknown rates
+                check(f"Isolation: after the section {clock['name']} the rates could be neither put back nor read", False, repr(e)[:300])
             if clock["qlty1"] is not None and now is not None and now != clock["qlty1"]:
                 check(f"Isolation: the section {clock['name']} left the example fabric (Qlty-1) at Rs {now}, not Rs {clock['qlty1']:.2f} as "
                       "before it (it changed a rate and did not put it back)", False)
@@ -3029,7 +3036,9 @@ def main():
                 page.click(".popup button:has-text('Load the example')")
                 page.wait_for_selector(".popup .hero .big")
                 big = page.inner_text(".popup .hero .big")
-                check(f"Create cost: the example (Qlty-1) costs Rs {q1} a metre, as /api/cost gives it (Rs 177.16 on a fresh made-up master)", big.strip() == f"Rs {q1} / m", big)
+                fresh = made_up_master_in_use()
+                check(f"Create cost: the example (Qlty-1) costs Rs {q1} a metre, as /api/cost gives it (Rs {made_up.QLTY1:.2f} on the made-up master the "
+                      f"database began with: in use now {fresh})", big.strip() == f"Rs {q1} / m" and (not fresh or q1 == f"{made_up.QLTY1:.2f}"), big)
                 rates_of = page.inner_text(".popup .hero .rates-of") if page.locator(".popup .hero .rates-of").count() else ""
                 check("Create cost: under the figure, the rates it is on (stage 5)", rates_of.startswith("Today's rates"), repr(rates_of))
                 page.click(".popup .seg button:has-text('Waterfall')")
@@ -4012,7 +4021,7 @@ def main():
                     def at(address, where=".pgbox > .pg"):
                         page.goto(f"{app.base}/?at={time.time()}#{address}")
                         page.wait_for_function(shut, arg=where, timeout=60000)          # IA v3: a Viewer is told Rates and settings is not open (GP's answer 34)
-                        settle(page)
+                        settle(page, quiet=0.5)
                         return page.locator(where)
 
                     box = at("yarn")
@@ -4087,7 +4096,7 @@ def main():
                             elif not may(addr):
                                 # a screen of the popup closed to the role: nothing opens, no other screen in its place
                                 page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me", timeout=60000)
-                                settle(page, quiet=0.3)
+                                settle(page, quiet=0.5)
                                 if page.locator(".scrim[data-popup]").count() or "new=" in page.url:
                                     wrong.append(f"{hsh}: a popup opened ({page.url})")
                             else:
@@ -4096,7 +4105,7 @@ def main():
                                 label = dict(POPUP_TABS)[addr]
                                 if (label in tabs) != may(addr) or (may(addr) and page.inner_text(".popup .ptab.on") != label):
                                     wrong.append(f"{hsh}: tabs {tabs}")
-                            settle(page)
+                            settle(page, quiet=0.5)
                         except Exception as e:  # noqa: BLE001 - a page that never draws is reported like any other fault
                             wrong.append(f"{hsh}: never drew ({str(e).splitlines()[0]})")
                         if addr == "dashboard":
@@ -4133,7 +4142,7 @@ def main():
                 page = person("stranger@example.com")
                 page.goto(f"{app.base}/?at={time.time()}#dashboard?new=compare")
                 page.wait_for_function("() => /not been given access/.test((document.querySelector('.main .ua-nopage') || {}).textContent || '')", timeout=60000)
-                settle(page, quiet=0.3)
+                settle(page, quiet=0.5)
                 check("Someone not let in, at the address of a New cost screen, gets no popup: only the page that says they have no access, nothing refused asked, no popup in the address",
                       page.locator(".scrim[data-popup]").count() == 0 and "new=" not in page.url and not page.refused and not page.errors,
                       f"{page.url} popups {page.locator('.scrim[data-popup]').count()} refused {page.refused[:3]} {page.errors[:3]}")
