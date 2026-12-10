@@ -20,7 +20,8 @@
 .pg .rs-info:focus-visible { outline: 2px solid var(--rp-aqua); outline-offset: 1px; }
 .pg .rs-infop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(420px, calc(100vw - 32px)); background: var(--rp-card);
   color: var(--rp-text); border: 1px solid var(--rp-line); border-radius: 12px; box-shadow: var(--rp-shadow); padding: 10px 14px;
-  font-weight: 400; line-height: 1.5; text-align: left; white-space: normal; }
+  font-weight: 400; line-height: 1.5; text-align: left; white-space: normal;
+  text-transform: none; letter-spacing: normal; }          /* the ⓘ's words as written, also beside an uppercase heading */
 .pg .rs-infop.left { left: auto; right: 0; }
 .pg .rs-infop p { margin: 0 0 6px; }
 .pg .rs-infop p:last-child { margin-bottom: 0; }
@@ -63,7 +64,7 @@
   .pg .rs-right { margin-left: 0; }
   .pg .rs-pick { min-height: 44px; width: 100%; text-align: left; }
   .pg .rs-pmenu { left: 0; right: 0; min-width: 0; }
-  .pg .rs-info { min-width: 44px; min-height: 44px; margin: -12px -8px; }
+  .pg .rs-info { min-width: 44px; min-height: 44px; margin: -12px 0 -12px -8px; }          /* (never past the right edge: the page has no side inset) */
   .pg .rs-pitem { min-height: 44px; }
 }
 
