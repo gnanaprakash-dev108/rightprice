@@ -15,6 +15,11 @@ import csv
 import io
 import random
 
+# The example fabric (Qlty-1, masters.EXAMPLE_ROW) on a FRESH made-up rate master (tools/make_up_masters.py), Rs a metre: the one
+# copy every check shares (10 Dec 2026). For golden checks on a new database only (check_engine.py, the smoke test, a check app of
+# its own before it changes anything); a check on a database other checks share compares with /api/cost's figure at the time.
+QLTY1 = 177.16
+
 COLUMNS = ["article_code", "article_lifecyclestage_name", "article_productgroup_name",
            "article_productsubcategory_name", "article_division_name", "article_cust_dyemethod_name",
            "article_cust_blend_name", "article_cust_weight", "article_cust_weight_uom",

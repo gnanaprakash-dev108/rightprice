@@ -4,6 +4,27 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The checks' isolation and speed (10 Dec 2026, branch worktree-agent-af40b0108aad76da5; improvement round, Track 7; not merged)
+
+- **Isolation:** the cost-sheet part changed the made-up rates and never put them back, so later parts saw Qlty-1 at
+  Rs 178.74 instead of 177.16 (CI run 256). check_server now keeps the rates at the start of each part and writes them
+  back (a new rate version, history kept) after the parts in `RATES_PUT_BACK` ("costsheets"); after every part a guard
+  compares Qlty-1 with the start and fails naming the part that leaked ("Isolation: the part X left ..."). check_browser
+  does the same after each section (Qlty-1 costed from the database's newest rate master), naming the section; its
+  `RATES_PUT_BACK` ("2-prices", which edits a rate table, applies a cost-sheet draft and adds a yarn) has the rates
+  brought back with Rates and settings' Go back (`/api/rates/restore`) when it ends.
+- **One Qlty-1:** `QLTY1` lives once, in `checks/fixtures/made_up.py`, for golden checks on a fresh database only
+  (smoke, check_engine, mill cards); every other check compares with `/api/cost`'s live figure at the same rounding.
+  The mill cards' 180.19 assertions now always run (the base is clean, so they are strict). F2.5's expected figures
+  (`checks/negotiate_checks.py`) are the clean master's; F2.5, P1 and their neighbours no longer need "costsheets".
+- **CI balance:** the yarn forecast checks are a server part of their own ("forecast", with "list" as its need), a fourth
+  server job in `tools/blocks_check.py`'s plan; "suite" skips them. Browser shards rebalanced on fresh GitHub timings
+  (SECTIONS seconds updated); "2-supplier" is dealt with "2-calc" when sections are dealt by time.
+- **Waits:** fixed waits of 1 s or more became condition waits (no request in flight for a short quiet time, the page
+  drawn, a toast's text); timer tests use Playwright's clock (`page.clock.install`, `fast_forward`).
+- Checked: blocks_check ALL OK, ruff, node --check, check_engine ALL OK, check_server all parts, browser shards one at a
+  time.
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk

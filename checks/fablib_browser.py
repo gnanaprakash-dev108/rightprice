@@ -55,6 +55,7 @@ def run(data, check, cb):
                 page.on("pageerror", lambda e: page.errors.append(str(e)))
                 page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
                 page.on("request", lambda r: page.asked.append(r.url))
+                page.settle = lambda quiet=0.1, pg=cb.track_requests(page): cb.settle(pg, quiet)          # waits until its requests are in (10 Dec 2026)
                 total = app.api(API + "?limit=1")["total"]
                 if phone:
                     on_phone(page, app, look, check, total)
@@ -469,12 +470,12 @@ def paging(page, app, look, phone, check, total):
     fresh(page, app)
     errors0 = len(page.errors)
     rows_at = f"{T} " + (".crows .crow" if phone else "table.grid tbody tr")
-    page.wait_for_timeout(2500)
+    page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     first = [len(asked(page)), page.locator(rows_at).count()]
     page.evaluate("s => { document.querySelector(s).dataset.mark = 'kept'; }", rows_at)
     # a scroll made by the page itself (not the reader): nothing asked
     page.evaluate("t => { const sc = document.querySelector(t + ' .gridscroll'); if (sc && getComputedStyle(sc).overflowY !== 'hidden') sc.scrollTop = 1e9; else document.querySelector(t + ' .rpt-more').scrollIntoView(); }", T)
-    page.wait_for_timeout(2500)
+    page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     by_page = len(asked(page))
     # the reader's own wheel, a little at a time (as a reader scrolls), until the next page came
     if not phone:
@@ -488,7 +489,7 @@ def paging(page, app, look, phone, check, total):
         page.wait_for_timeout(120)
         if page.locator(rows_at).count() > PAGE:
             break
-    page.wait_for_timeout(2500)
+    page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     second = [len(asked(page)), page.locator(rows_at).count()]
     kept = page.evaluate("s => (document.querySelector(s) || {dataset: {}}).dataset.mark === 'kept'", rows_at)
     offsets = [dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(u).query)).get("offset") for u in asked(page)]

@@ -17,15 +17,15 @@ G1, G2, G3 = dict(EPI=136, PPI=80), dict(EPI=140, PPI=92), dict(EPI=120, PPI=70)
 INDEX = "MU25 made-up yarn index"
 _setup = {}
 
-# the exact figures on the sheets below (Rs a metre unless said), as the engine costs them on the rate master the checks
-# leave by then (the part "costsheets" applies a mill's cost sheet to it; CHECK_NEEDS runs it before these parts in a run of
-# some blocks only, so the figures are the same in every run)
+# the exact figures on the sheets below (Rs a metre unless said), as the engine costs them on the made-up rate master as it
+# starts (since 10 Dec 2026 check_server's part "costsheets" puts back the rates it changes, so every run has the same
+# figures whichever parts ran before: they moved then, from the master with that cost sheet applied, about Rs 1.5 down)
 # part P1 (4 Dec 2026): MILL_D's 245, the rival both ladders rest on, is itself above its own range (Push), so their walk-aways
 # stop at the top of their range (a1 was 245.0, ba1 240.0)
 # GP's costing method of 8 Dec 2026 (CLAUDE.md section 12: shrinkage on the warp kg only) moved every figure; these are its
-EXPECT = {"a1": (185.4, 201.02, 201.02), "ba1": (179.26, 194.36, 194.36), "c1": (192.76, 192.76, 192.76), "d1": (155.5, 168.6, 168.6),
-          "sheet_a": [("MU25A1", 32388), ("MU25A2", 24490), ("MU25C2", None)], "sheet_a_sure": (56878, 0),
-          "club_a": (185.4, 179.26, 6.13, 6743, 0), "index_change": 2.37}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
+EXPECT = {"a1": (183.84, 201.17, 201.17), "ba1": (177.7, 194.45, 194.45), "c1": (191.06, 191.06, 191.06), "d1": (154.13, 168.66, 168.66),
+          "sheet_a": [("MU25A1", 32298), ("MU25A2", 24415), ("MU25C2", None)], "sheet_a_sure": (56713, 0),
+          "club_a": (183.84, 177.7, 6.13, 6743, 0), "index_change": 2.37}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
 
 
 def _rpc(c):
@@ -122,8 +122,11 @@ def explore(c, cs):
 
 
 def _exp(name, got):
-    """got as EXPECT holds it (any figure when EXPECT has none yet)."""
-    return EXPECT.get(name, got) == got
+    """got as EXPECT holds it (any figure when EXPECT has none yet); a figure that differs is printed, for setting EXPECT again."""
+    same = EXPECT.get(name, got) == got
+    if not same:
+        print(f"   (EXPECT[{name!r}] is {EXPECT[name]!r}; the pages gave {got!r})")
+    return same
 
 
 # ------------------------------------------------------------------ the walk-away price

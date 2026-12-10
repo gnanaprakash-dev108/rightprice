@@ -27,7 +27,7 @@ the code is loaded through the app (stage 2's purchase history), so every page i
    columns; on an iPhone SE, an iPhone 13 and a Pixel 7: cards first with no figure broken, the toolbar one row, the list
    freezing only the code with no Image column and Columns in the menu, the whole page scrolling with the table's header
    row pinned, the Suppliers tab as cards (name, metres, paid against should-cost, Push count), nothing sideways;
-2. the main paths: Create cost (the example, Qlty-1, is Rs 177.16 on the made-up rate master, with the rates it is on under the figure; Add to list
+2. the main paths: Create cost (the example, Qlty-1, as /api/cost gives it: Rs 177.16 on a fresh made-up rate master, with the rates it is on under the figure; Add to list
    adds a row; Print prints the cost alone, the cost in light colours and the shell left in its theme); Right cost's Upload quotes
    (part F2: a mill sheet checked, then kept, its rows with their Items group, its alert and the rail's count; a sheet in
    its own layout mapped; the Negotiation desk, Mills and What-if, on a computer and an iPhone 13; Uploads and Plan
@@ -138,6 +138,55 @@ THEME = {"light": ("rgb(242, 240, 235)", "rgb(15, 23, 42)", "rgb(255, 255, 255)"
 # the browser may be offline from the web font; that is not a fault of the app
 IGNORE = ("fonts.googleapis.com", "fonts.gstatic.com")
 DRAWN = """sel => { const r = document.querySelector(sel); return !!r && r.textContent.trim() !== 'Loading...' && r.children.length > 0 && !r.querySelector('.skelpage') }"""          # a page's grey outline (package E) is not the page
+
+
+def track_requests(page):
+    """Keeps the page's requests in flight (page.pending; the web font's aside), for settle()."""
+    page.pending = set()
+    page.on("request", lambda r: page.pending.add(r) if not any(x in r.url for x in IGNORE) else None)
+    page.on("requestfinished", lambda r: page.pending.discard(r))
+    page.on("requestfailed", lambda r: page.pending.discard(r))
+    return page
+
+
+def until(page, js, arg=None, timeout=30000):
+    """A condition wait that never raises (10 Dec 2026, in place of a fixed wait): whether `js` came true within `timeout` ms.
+    The check that follows reports what it finds either way."""
+    try:
+        page.wait_for_function(js, arg=arg, timeout=timeout)
+        return True
+    except Exception:  # noqa: BLE001 - the check that follows says what was there
+        return False
+
+
+OFF_BAR = """re => { const o = document.querySelector('#offline'); return !!o && !o.hidden && new RegExp(re).test(o.innerText) }"""          # the offline line says this
+
+
+def settle(page, quiet=0.1, limit=10.0):
+    """A condition wait in place of a fixed one (10 Dec 2026): until the page (track_requests) has had no request in flight
+    for `quiet` seconds, so every answer it asked for (a refusal too) is in; at most `limit` seconds."""
+    if not hasattr(page, "pending"):        # a page made without track_requests: its requests from now on
+        track_requests(page)
+    end, calm = time.time() + limit, None
+    while time.time() < end:
+        if page.pending:
+            calm = None
+        elif calm is None:
+            calm = time.time()
+        elif time.time() - calm >= quiet:
+            return True
+        page.wait_for_timeout(25)
+    return False
+
+
+def ready(page, quiet=0.3, limit=20.0):
+    """A page opened (or a tab clicked) has drawn: no grey outline or "Loading..." left in .main, and its requests in
+    (settle; the page made with track_requests). In place of a fixed 1.5 to 2.5 s (10 Dec 2026)."""
+    until(page, """() => { const m = document.querySelector('.main'); return !!m && !m.querySelector('.skel, .skelpage')
+        && !/^\\s*Loading\\.\\.\\.\\s*$/.test(m.innerText) }""", timeout=limit * 1000)
+    return settle(page, quiet, limit)
+
+
 # package A's cards on a phone are "Detailed" since package E (the compact rows are the first view): its checks ask for them
 DETAILED = """try { localStorage.setItem('rc-density', '"detailed"'); } catch (e) {}"""
 # how far anything reaches past what can be seen or scrolled to, with where: the document or the page's own box scrolling
@@ -557,7 +606,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.set_default_timeout(60000)
-        return page
+        return track_requests(page)
 
     # the side panel on a phone: since package E a bar of tabs at the foot of the screen (Mailhub's), its menus bottom sheets
     page = phone()
@@ -690,12 +739,12 @@ def phones_and_offline(browser, p, app, rich, check):
         small_groups = page.evaluate(HIT, ".main .btn, .main input.search")
         folds, lit = {}, {}
         for addr in ("fab-library", "purchase-files", "purchase-lines"):
-            page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
+            page.evaluate(f"location.hash = '#{addr}'"); ready(page)
             folds[addr] = page.locator(".about-btn").count()
             lit[addr] = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active')")
-        page.evaluate("location.hash = '#pilot'"); page.wait_for_timeout(2500)
+        page.evaluate("location.hash = '#pilot'"); ready(page)
         pilot = page.evaluate("[...document.querySelectorAll('.pg .notice')].filter(n => n.offsetParent && n.textContent.length > 200).length === 0")          # no long note outside the fold
-        page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(1500)
+        page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); ready(page)
         tiny = page.evaluate("[...document.querySelectorAll('.pg .stack-seg span')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 12).length")
         page.evaluate("location.hash = '#dashboard?new=cost'"); page.wait_for_selector(".popup .ptab"); page.wait_for_timeout(800)
         tabs = page.evaluate("(() => { const x = document.querySelector('.popup .ph > .ib, .popup .ph .ib').getBoundingClientRect(); return [...document.querySelectorAll('.popup .ptab')].every(t => { const r = t.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && (r.right <= x.left + 1 || r.top >= x.bottom - 1 || r.bottom <= x.top + 1) && r.height >= 44; }); })()")
@@ -708,9 +757,9 @@ def phones_and_offline(browser, p, app, rich, check):
         # links in columns on a phone on its side and the dimmed edge closing it
         grids = {}
         for addr in ("groups", "fab-library", "purchase-lines", "purchase-files"):
-            page.evaluate(f"location.hash = '#{addr}'"); page.wait_for_timeout(1500)
+            page.evaluate(f"location.hash = '#{addr}'"); ready(page)
             grids[addr] = page.evaluate("[...document.querySelectorAll('.main .gridscroll.pgt')].filter(g => g.scrollWidth > g.clientWidth + 4 && g.scrollLeft < 4).every(g => g.classList.contains('more-r') && g.previousElementSibling && g.previousElementSibling.classList.contains('scrollhint') && !g.previousElementSibling.hidden)")
-        page.evaluate("location.hash = '#groups'"); page.wait_for_timeout(1000)
+        page.evaluate("location.hash = '#groups'"); ready(page)
         groups_lit = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active') && [...document.querySelectorAll('.rail .item.active')].filter(e => e.offsetParent).length === 1")
         crumb = page.evaluate(HIT, ".crumb > a:first-child")
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
@@ -718,7 +767,7 @@ def phones_and_offline(browser, p, app, rich, check):
         page.tap('.rail .item[data-id="home"]'); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(800)
         rtips = page.evaluate("[...document.querySelectorAll('.rail .rtip')].filter(t => getComputedStyle(t).display !== 'none').length")
         tall = page.evaluate("[...document.querySelectorAll('.pg select, .pg input[type=range]')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height)")
-        page.evaluate("location.hash = '#yarn'"); page.wait_for_timeout(1500)
+        page.evaluate("location.hash = '#yarn'"); ready(page)
         tall += page.evaluate("[...document.querySelectorAll('.pg input.filter')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().height)")
         page.evaluate(f"RP_PURCH.openHistory({json.dumps(rich['code'])})"); page.wait_for_selector(".pdialog .pchart svg")
         sizes = page.evaluate("[...document.querySelectorAll('.pdialog .pcount')].map(e => parseFloat(getComputedStyle(e).fontSize))")
@@ -740,7 +789,7 @@ def phones_and_offline(browser, p, app, rich, check):
             const r = m.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (e === m || m.contains(e)); }"""
         dots = {}
         for addr in ("rightcost", "fab-library", "purchase-lines", "suppliers", "groups"):
-            page.goto(f"{app.base}/?at={time.time()}#{addr}"); page.wait_for_selector(".rctool button[aria-label=More]"); page.wait_for_timeout(1000)
+            page.goto(f"{app.base}/?at={time.time()}#{addr}"); page.wait_for_selector(".rctool button[aria-label=More]"); ready(page)
             at_top = [page.evaluate(tappable, ".rctool button[aria-label=More]"), page.evaluate(tappable, "#avatar")]
             page.evaluate("() => { const t = [...document.querySelectorAll('.rctool')].find(b => b.offsetParent); scrollTo(0, Math.max(0, t.getBoundingClientRect().top + scrollY - 10)); }")
             page.wait_for_timeout(500)
@@ -754,12 +803,9 @@ def phones_and_offline(browser, p, app, rich, check):
     for device in ("iPhone SE", "iPhone 13 landscape"):
         page = phone(device); bad = []
         for addr in [a for a, _ in PAGES] + ["rightcost", "groups", "group/" + rich["group"], "purchase-lines", "purchase-files", "fab-library", "dashboard?new=cost"]:
-            page.goto(f"{app.base}/?at={time.time()}#{addr}"); page.wait_for_timeout(1500)
-            try:
-                page.wait_for_function("() => !document.querySelector('.boot') && !/^Loading/.test((document.querySelector('.main') || {}).innerText || '')", timeout=30000)
-            except Exception:  # noqa: BLE001 - measured as it is
-                pass
-            page.wait_for_timeout(500)
+            page.goto(f"{app.base}/?at={time.time()}#{addr}")
+            until(page, "() => !document.querySelector('.boot') && !/^Loading/.test((document.querySelector('.main') || {}).innerText || '')")          # measured as it is
+            ready(page)
             sw, iw = page.evaluate("[document.documentElement.scrollWidth, innerWidth]")
             if sw > iw:
                 bad.append(f"{addr}: {sw} > {iw}")
@@ -776,12 +822,12 @@ def phones_and_offline(browser, p, app, rich, check):
     page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pg .btn >> text=Edit", timeout=30000)          # seen once, so kept
     page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(500)
     page.context.set_offline(True)
-    page.reload(); page.wait_for_timeout(3000)            # the app opened afresh with no connection
+    page.reload(); until(page, OFF_BAR, "showing data from"); until(page, DRAWN, ".pgbox > .pg")            # the app opened afresh with no connection
     line = page.evaluate("(document.querySelector('#offline') && !document.querySelector('#offline').hidden) ? document.querySelector('#offline').innerText : ''")
     opened = page.locator(".rail .item").count() > 0 and page.locator(".pgbox > .pg").count() > 0
     said = page.evaluate("""async () => { try { await fetch('/api/rates/cell', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return 'sent'; } catch (e) { return e.message; } }""")
     text = page.inner_text("body")
-    page.evaluate("location.hash = '#yarn'"); page.wait_for_timeout(2500)
+    page.evaluate("location.hash = '#yarn'"); until(page, "() => [...document.querySelectorAll('.pg .btn')].some(b => /Edit/.test(b.textContent))")
     edit = page.locator(".pg .btn", has_text="Edit")
     refused = edit.count() > 0
     if refused:
@@ -803,12 +849,12 @@ def phones_and_offline(browser, p, app, rich, check):
     page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow"); page.wait_for_timeout(1500)
     page.evaluate("location.hash = '#dashboard'"); page.wait_for_function(DRAWN, arg=".pgbox > .pg", timeout=60000); page.wait_for_timeout(1000)
     page.context.set_offline(True)
-    page.reload(); page.wait_for_timeout(4000)
+    page.reload(); until(page, OFF_BAR, "You're offline"); until(page, DRAWN, ".pgbox > .pg")
     dash = page.inner_text(".main")
     page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
     page.locator(".crows .crow .ck").first.tap(); page.wait_for_timeout(500)
     sel = page.evaluate("(() => { const s = document.querySelector('#selbar').getBoundingClientRect(), o = document.querySelector('#offline').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect(); return [s.bottom, o.top, o.bottom, r.top]; })()")
-    page.evaluate("location.hash = '#users'"); page.wait_for_timeout(3000)
+    page.evaluate("location.hash = '#users'"); until(page, "() => /^You're offline/.test(document.querySelector('#offline').innerText) && !/showing data/.test(document.querySelector('#offline').innerText)")
     plain = page.evaluate("document.querySelector('#offline').innerText")
     page.context.set_offline(False)
     check("Offline: the Dashboard opened first (before the worker) is kept; a page with nothing kept says only \"You're offline\"; Right cost's selection bar sits above the offline line, and the offline line above the bottom bar",
@@ -820,8 +866,10 @@ def phones_and_offline(browser, p, app, rich, check):
     conf = dict(p.devices["iPhone SE"]); conf.pop("default_browser_type", None)
     ctx = browser.new_context(**conf, service_workers="block"); page = ctx.new_page()
     page.route("**/api/me", lambda r: r.abort())
-    page.goto(f"{app.base}/#dashboard"); page.wait_for_timeout(1500)
-    ctx.set_offline(True); page.wait_for_timeout(6500)
+    page.clock.install()            # the page's own timers on a clock the check moves on (its 5 s asking again), not waited for
+    page.goto(f"{app.base}/#dashboard"); until(page, "() => /database is slow|offline/i.test((document.querySelector('.main') || {}).innerText || '')")
+    ctx.set_offline(True); page.clock.fast_forward(6500)
+    until(page, "() => /You're offline/.test(document.querySelector('.main').innerText)")
     said = page.inner_text(".main")
     check("Offline: on a first visit with no connection the page says \"You're offline\", never that the database is slow",
           "You're offline" in said and "database" not in said, said[:120])
@@ -837,7 +885,7 @@ def signed_out(browser, p, app, check):
     conf = dict(p.devices["iPhone 13"]); conf.pop("default_browser_type", None)
     lapsed = lambda r: r.fulfill(status=302, headers={"Location": "https://login.microsoftonline.invalid/authorize"})
     for sw in ("allow", "block"):
-        ctx = browser.new_context(**conf, service_workers=sw); page = ctx.new_page(); errors = []
+        ctx = browser.new_context(**conf, service_workers=sw); page = track_requests(ctx.new_page()); errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{app.base}/api/store"); page.wait_for_timeout(1500)
         landed = page.url
@@ -847,15 +895,15 @@ def signed_out(browser, p, app, check):
             page.evaluate("location.hash = '#yarn'"); page.wait_for_selector(".pg .btn >> text=Edit", timeout=30000)    # kept by the worker
             page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".cards .card, .crows .crow", timeout=30000)
         ctx.route("**/api/**", lapsed)
-        page.evaluate("location.hash = '#yarn'"); page.wait_for_timeout(3000)
-        page.evaluate("location.hash = '#rightcost/all'"); page.wait_for_timeout(2500)
-        page.evaluate("location.hash = '#users'"); page.wait_for_timeout(2500)
+        page.evaluate("location.hash = '#yarn'"); until(page, OFF_BAR, "sign-in has ended"); ready(page)
+        page.evaluate("location.hash = '#rightcost/all'"); ready(page)
+        page.evaluate("location.hash = '#users'"); ready(page)
         line = page.evaluate("(() => { const b = document.querySelector('#offline'); return b && !b.hidden ? b.innerText : ''; })()")
         # the bar sits above the phone's bottom tab bar (package E), not over it
         above = page.evaluate("(() => { const o = document.querySelector('#offline').getBoundingClientRect(), r = document.querySelector('#rail').getBoundingClientRect(); return o.bottom <= r.top + 1; })()")
         text = page.inner_text("body")
         # a page whose data the lapsed sign-in stopped: the shared state says so with Sign in, not "could not be loaded"
-        page.evaluate("RP.state.meta = null; location.hash = '#cotton'"); page.wait_for_timeout(2500)
+        page.evaluate("RP.state.meta = null; location.hash = '#cotton'"); ready(page)
         state_ = page.inner_text(".main")
         ctx.unroute("**/api/**", lapsed)
         back = ""
@@ -871,7 +919,7 @@ def signed_out(browser, p, app, check):
             ctx.route(f"{app.base}/**", sign_in)
             page.locator("#offline button", has_text="Sign in").click()
             page.wait_for_selector("#signed-in", timeout=30000); page.click("#signed-in")
-            page.wait_for_function("() => !document.querySelector('.boot')", timeout=60000); page.wait_for_timeout(1500)
+            page.wait_for_function("() => !document.querySelector('.boot')", timeout=60000); ready(page)
             back = page.url
         check(f"Signed out ({'service worker' if sw == 'allow' else 'no service worker'}): an /api/ address opened as a page goes to the app; "
               "the app's requests answered by Azure's sign-in say \"Your sign-in has ended\" with Sign in, never offline or a JSON error"
@@ -900,7 +948,7 @@ def package_d(browser, p, app, check):
         pg.on("console", lambda m: pg.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
         pg.on("pageerror", lambda e: pg.errors.append(str(e)))
         pg.set_default_timeout(60000)
-        return pg
+        return track_requests(pg)
 
     # the side panel: its entries and the item lit
     page = page_at()
@@ -1051,7 +1099,7 @@ def package_d(browser, p, app, check):
     page = page_at()
     seen, bad = {}, []
     for addr in ("dashboard", "freight", "yarn", "cotton", "rates", "groups", "purchase-lines", "purchase-files"):
-        page.goto(f"{app.base}/#{addr}"); page.wait_for_timeout(2500)
+        page.goto(f"{app.base}/#{addr}"); ready(page)
         page.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)"); page.wait_for_timeout(300)
         t = page.evaluate("document.querySelector('.main').innerText")
         for line in t.splitlines():
@@ -1066,27 +1114,27 @@ def package_d(browser, p, app, check):
     texts = {}
     for addr in ("rates", "settings", "ratecard", "purchase-files", "freight"):
         # IA v3: #rates opens the Rate card; its Weaving chip holds the weaving rates (a Basis "Set from past purchases")
-        page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); page.wait_for_timeout(2500)
+        page.goto(f"{app.base}/#{'rates/Weaving_Rates' if addr == 'rates' else addr}"); ready(page)
         texts[addr] = page.evaluate("document.querySelector('.main').innerText")
-    page.goto(f"{app.base}/#ratecard"); page.wait_for_timeout(1500)
+    page.goto(f"{app.base}/#ratecard"); ready(page)
     wt = page.locator(".pg .chip", has_text="Weft (yarn dyed)")
     if wt.count():
-        wt.first.click(); page.wait_for_timeout(1200); texts["ratecard"] += page.evaluate("document.querySelector('.main').innerText")
-    page.goto(f"{app.base}/#forecast"); page.wait_for_timeout(2500)
+        wt.first.click(); ready(page); texts["ratecard"] += page.evaluate("document.querySelector('.main').innerText")
+    page.goto(f"{app.base}/#forecast"); ready(page)
     fc = ""
     for t in ("Data sources", "How well it predicted the past", "Settings"):
         loc = page.locator(".pg button", has_text=t)
         if loc.count():
-            loc.first.click(); page.wait_for_timeout(2500); fc += page.evaluate("document.querySelector('.pg').innerText")
+            loc.first.click(); ready(page); fc += page.evaluate("document.querySelector('.pg').innerText")
     heads = page.evaluate("[...document.querySelectorAll('.pg th')].map(t => t.textContent)")
-    page.goto(f"{app.base}/#pilot"); page.wait_for_timeout(2000)
+    page.goto(f"{app.base}/#pilot"); ready(page)
     crumb_pilot = re.sub(r"\s+", " ", page.evaluate("document.querySelector('.main .crumb').textContent")).strip()
     page.goto(f"{app.base}/#purchase-files"); page.wait_for_selector(".stile")
     counted = page.evaluate("[...document.querySelectorAll('.stile')].find(t => /Purchase lines that count/.test(t.textContent)).querySelector('.sb').textContent")
     page.goto(f"{app.base}/#purchase-lines"); page.wait_for_selector(".plshown")
     page.wait_for_function("() => /\\d/.test((document.querySelector('.main .rpt .count') || {}).textContent || '')")      # part F3-C: the table's count ("Showing X of Y records") once its rows came
     lines_count = (re.findall(r"of ([\d,]+) records", page.inner_text(".main .rpt .count")) or [page.inner_text(".main .rpt .count").split(" ")[0]])[0]
-    page.goto(f"{app.base}/#users"); page.wait_for_timeout(1500)
+    page.goto(f"{app.base}/#users"); ready(page)
     av = page.evaluate("document.querySelector('#avatar').classList.contains('here')")
     page.goto(f"{app.base}/#rates"); page.wait_for_selector(".framehead .tab")
     tab_ratio = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
@@ -1129,33 +1177,33 @@ def package_d(browser, p, app, check):
                 found.setdefault(addr, []).append(line.strip()[max(0, at - 40):at + 60])
     for addr in ("dashboard", "freight", "yarn", "cotton", "fx", "intake", "rates", "ratecard", "costsheets", "settings", "forecast", "budget",
                  "groups", "group/" + app.rich_group, "purchase-files", "purchase-lines", "fab-library", "users", "cost-checks", "rightcost"):
-        page.goto(f"{app.base}/#{addr}"); page.wait_for_timeout(2500)
+        page.goto(f"{app.base}/#{addr}"); ready(page)
         chips = page.locator(".pg .chips .chip, .pg .yf-tabs button, .pg [role=tablist] button")
         if chips.count() and addr in ("rates", "ratecard", "settings", "forecast"):
             for i in range(chips.count()):
                 try:
-                    chips.nth(i).click(); page.wait_for_timeout(1200); scan(addr)
+                    chips.nth(i).click(); ready(page); scan(addr)
                 except Exception:
                     pass
         else:
             scan(addr)
     # Right cost's Suppliers tab, a supplier's page and a purchase order's page (each of its tabs)
-    page.goto(f"{app.base}/#suppliers"); page.wait_for_selector(".suptab td[data-col=name] .code, .rpt[data-table=suppliers] .card, .rpt[data-table=suppliers] .crow, .main .empty"); page.wait_for_timeout(1500); scan("suppliers")      # Purchases > Supplier (part F1)
+    page.goto(f"{app.base}/#suppliers"); page.wait_for_selector(".suptab td[data-col=name] .code, .rpt[data-table=suppliers] .card, .rpt[data-table=suppliers] .crow, .main .empty"); ready(page); scan("suppliers")      # Purchases > Supplier (part F1)
     rows_ = app.api("/api/costs?source=*")["rows"]
     po_ = next((r for r in rows_ if r["source"] == "Purchase orders" and r.get("price") is not None and r.get("mill")), None)
     if po_:
-        page.goto(f"{app.base}/#supplier/{po_['mill']}"); page.wait_for_timeout(4000); scan("supplier/" + po_["mill"])
+        page.goto(f"{app.base}/#supplier/{po_['mill']}"); page.wait_for_selector(".dhead h1"); ready(page); scan("supplier/" + po_["mill"])
         page.goto(f"{app.base}/#item/" + urllib.parse.quote(f"Purchase orders|{po_['code']}")); page.wait_for_selector(".main .tab")
         for t_ in ("Item", "Costing", "Negotiation", "Log"):
-            page.locator(".main .tab", has_text=t_).first.click(); page.wait_for_timeout(1800); scan("item " + t_)
+            page.locator(".main .tab", has_text=t_).first.click(); ready(page); scan("item " + t_)
     # package E's phone screens too: the bottom bar, the Account sheet, the Sort and filter sheet, its empty states
     conf_ = dict(p.devices["iPhone 13"]); conf_.pop("default_browser_type", None)
-    ph = browser.new_context(**conf_).new_page(); ph.errors = []
+    ph = track_requests(browser.new_context(**conf_).new_page()); ph.errors = []
     ph.on("console", lambda m: ph.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
     PHONE_TEXT = TEXT.replace("document.querySelector('.main').innerText", "document.body.innerText").replace(".main [title], #flyout [title]", "[title]")
     for addr, opener in (("dashboard", None), ("rightcost", ".rctool .sfbtn"), ("purchase-lines", None), ("rightcost", "#avatar"),
                          ("yarn", '.rail .item[data-id="market"]'), ("groups", None)):
-        ph.goto(f"{app.base}/#{addr}"); ph.wait_for_timeout(2500)
+        ph.goto(f"{app.base}/#{addr}"); ready(ph)
         if opener and ph.locator(opener).count():
             ph.tap(opener); ph.wait_for_timeout(800)
         t = ph.evaluate(PHONE_TEXT.replace("document.querySelectorAll('.main details')", "document.querySelectorAll('details')").replace("document.querySelectorAll('.main code, .main select, .main textarea')", "document.querySelectorAll('code, select, textarea')"))
@@ -1166,7 +1214,7 @@ def package_d(browser, p, app, check):
             if hit or zl:
                 at = hit.start() if hit else line.index("ZLOI")
                 found.setdefault("phone " + addr + (" " + opener if opener else ""), []).append(line.strip()[max(0, at - 40):at + 60])
-    ph.goto(f"{app.base}/#cost-checks"); ph.wait_for_timeout(2500)
+    ph.goto(f"{app.base}/#cost-checks"); ready(ph)
     pick_cc = ph.evaluate("[(document.querySelector('.main .title') || {}).textContent, [...document.querySelectorAll('#rail .item.active')].map(b => b.dataset.id).join()]")
     check("IA v3: on a phone Create cost checks opens under Calculation settings (its heading), Rates lit on the bar", pick_cc == ["Calculation settings", "rates"], repr(pick_cc))
     check("Package D: no jargon on any page (its tables, folds and hover titles included; and package E's phone sheets and bar): no initials, no \"V1\" or pilot words for a rate's basis, no file "
@@ -1222,7 +1270,7 @@ def package_e(browser, p, app, check):
         page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) and "Failed to load resource" not in m.text else None)
         page.on("pageerror", lambda e: page.errors.append(str(e)))
         page.set_default_timeout(60000)
-        return page
+        return track_requests(page)
     BAR = """async () => { await document.fonts.ready; const r = document.querySelector('#rail').getBoundingClientRect(), tabs = [...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
       return { rail: [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)], w: innerWidth, h: innerHeight,
         ids: tabs.map(t => t.dataset.id), tall: Math.min(...tabs.map(t => t.getBoundingClientRect().height)), wide: Math.min(...tabs.map(t => t.getBoundingClientRect().width)),
@@ -1247,7 +1295,7 @@ def package_e(browser, p, app, check):
         page.evaluate("scrollTo(0, document.documentElement.scrollHeight)"); page.wait_for_timeout(300)
         end2 = page.evaluate("[Math.round(document.querySelector('.pgbox').getBoundingClientRect().bottom), Math.round(document.querySelector('#rail').getBoundingClientRect().top)]")
         home = page.evaluate("[...document.querySelectorAll('#rail .item.active')].map(t => t.dataset.id)")
-        page.evaluate("location.hash = '#purchase-files'"); page.wait_for_timeout(1200)
+        page.evaluate("location.hash = '#purchase-files'"); ready(page)
         purch_lit = page.evaluate("[...document.querySelectorAll('#rail .item.active')].filter(t => t.offsetParent).map(t => t.dataset.id)")
         av = page.evaluate("(() => { const a = document.querySelector('#avatar').getBoundingClientRect(); return [a.top < 80, a.right >= innerWidth - 24, Math.round(a.width) >= 44]; })()")
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
@@ -1355,7 +1403,7 @@ def package_e(browser, p, app, check):
     page.touchscreen.tap(30, max(3, top / 2)); page.wait_for_timeout(700)
     by_tap = [page.is_visible("#drawer"), page.url.split("#")[1]]
     opened_filters()
-    page.tap("#drawer .btn.fill:has-text('Apply')"); page.wait_for_timeout(1500)
+    page.tap("#drawer .btn.fill:has-text('Apply')"); ready(page)
     applied = page.evaluate("JSON.stringify(state.filters.supplier || [])")
     check("Package E after review: on a phone Filters is the shared bottom sheet (a handle, a dialog, from the bottom edge, 44 px rows, the focus in it); Back closes only it, "
           "stays on Right cost and keeps a pick not yet applied; a tap above it closes it; Apply applies the pick",
@@ -1456,7 +1504,7 @@ def package_e(browser, p, app, check):
     # database's words nor offline; the sign-in bar above the bottom bar
     page = ctx_page("iPhone 13")
     page.route("**/api/**", lambda r: r.fulfill(status=302, headers={"Location": "https://login.microsoftonline.invalid/authorize"}))
-    page.goto(f"{app.base}/#dashboard"); page.wait_for_timeout(4000)
+    page.goto(f"{app.base}/#dashboard"); until(page, "() => !!document.querySelector('.main .estate .etitle') && !document.querySelector('#offline').hidden")
     lapsed = page.evaluate("""() => [(document.querySelector('.main .estate .etitle') || {}).textContent || '', /database|offline/i.test(document.querySelector('.main').innerText),
         [...document.querySelectorAll('.main .estate > .btn')].map(b => b.textContent), (b => b && !b.hidden ? b.innerText : '')(document.querySelector('#offline')),
         document.querySelector('#offline').getBoundingClientRect().bottom <= document.querySelector('#rail').getBoundingClientRect().top + 1]""")
@@ -1559,6 +1607,7 @@ def package_e(browser, p, app, check):
 
     # 5. toasts: about 10 seconds, waiting while the pointer is on them, Undo where the change can be undone
     page = ctx_page(None, {"width": 1440, "height": 900})
+    page.clock.install()            # the toast's 10 s on a clock the check moves on, not waited for (10 Dec 2026)
     page.goto(f"{app.base}/#rightcost"); page.wait_for_selector(".grid tbody tr td .code")
     key = page.evaluate("keyOf(state.rows[0])")
     was = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
@@ -1566,12 +1615,13 @@ def package_e(browser, p, app, check):
     page.evaluate(f"putItems({{ {json.dumps(key)}: {{ status: {json.dumps(want)} }} }})")
     page.wait_for_selector("#toast:not([hidden]) .tact")
     saved = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
-    page.hover("#toast .tmsg"); page.wait_for_timeout(10800)
+    page.hover("#toast .tmsg"); page.clock.fast_forward(10800)
     held = page.is_visible("#toast")
-    page.click("#toast .tact"); page.wait_for_timeout(1500)
+    page.click("#toast .tact"); until(page, "() => !document.querySelector('#toast').hidden && /Undone|Nothing changed|Not saved/.test(document.querySelector('#toast').innerText)")
     undone = (app.api("/api/item-status")["items"].get(key) or {}).get("status", "")
     said = page.inner_text("#toast") if page.is_visible("#toast") else ""
-    page.mouse.move(700, 300); page.wait_for_timeout(10800)
+    page.mouse.move(700, 300); page.wait_for_timeout(50); page.clock.fast_forward(10800)
+    until(page, "() => document.querySelector('#toast').hidden", timeout=2000)
     gone = not page.is_visible("#toast")
     # a first change undone leaves the fabric "Not set yet" (not "Last changed ...") when nothing was set before
     entry = app.api("/api/item-status")["items"].get(key) or {}
@@ -1888,31 +1938,34 @@ def block_labels(data, check):
         app.stop()
 
 
-SECTIONS = {"smoke": 90, "1": 106, "1b": 21, "1c": 34, "2-create": 10, "2-calc": 10, "2-fabric": 10, "2-supplier": 10, "2-prices": 115,
-            "2-packageb": 40, "2-forecast": 30, "2-classic": 2, "2-groups": 10, "2-library": 8, "2-pilot": 2, "2-files": 70,
-            "phones": 256, "package_d": 194, "package_e": 207, "3": 539, "admin": 40, "blocks": 60,
-            "home_money": 45,       # part Home money (checks/home_money_browser.py)
-            "f25": 60,              # part F2.5 (checks/negotiate_browser.py)
-            "p2": 60,               # part P2 (checks/p2_browser.py)
-            "rates": 60,            # IA v3 part E, Rates and settings (checks/rates_browser.py)
-            "millcards": 60,        # IA v3 part F's screens, a rate card per mill (checks/millcards_browser.py)
-            "p1": 60,               # part P1 (checks/p1_browser.py)
-            "f3": 90,               # part F3 (checks/f3_browser.py)
-            "f3b": 150,             # part F3-B (checks/f3b_browser.py)
-            "fablib": 60,           # the Fab library on the one table (checks/fablib_browser.py)
-            "suppliers": 60,        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
-            "plines": 60,           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
-            "localtable": 40,       # Right cost's table with the rows in the browser (checks/localtable_browser.py)
-            "fabgroups": 60,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
-            "connector": 40,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
-            "notify": 40,           # the Notifications sheet, the bell (checks/notify_browser.py)
-            "uploads": 90,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
-            "market": 60,           # IA v3 part D: Market prices (checks/market_browser.py)
-            "g-rc": 60}             # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
+SECTIONS = {"smoke": 90, "1": 80, "1b": 11, "1c": 25, "2-create": 6, "2-calc": 22, "2-fabric": 4, "2-supplier": 4, "2-prices": 25,
+            "2-packageb": 16, "2-forecast": 9, "2-classic": 1, "2-groups": 5, "2-library": 3, "2-pilot": 5, "2-files": 11,
+            "phones": 180, "package_d": 140, "package_e": 70, "3": 265, "admin": 11, "blocks": 45,
+            "home_money": 10,       # part Home money (checks/home_money_browser.py)
+            "f25": 9,              # part F2.5 (checks/negotiate_browser.py)
+            "p2": 25,               # part P2 (checks/p2_browser.py)
+            "rates": 33,            # IA v3 part E, Rates and settings (checks/rates_browser.py)
+            "millcards": 11,        # IA v3 part F's screens, a rate card per mill (checks/millcards_browser.py)
+            "p1": 10,               # part P1 (checks/p1_browser.py)
+            "f3": 38,               # part F3 (checks/f3_browser.py)
+            "f3b": 160,             # part F3-B (checks/f3b_browser.py)
+            "fablib": 45,           # the Fab library on the one table (checks/fablib_browser.py)
+            "suppliers": 35,        # part F3-C: the Supplier list on Right cost's table (checks/suppliers_browser.py)
+            "plines": 48,           # part F3-C: Purchase lines on Right cost's table (checks/plines_browser.py)
+            "localtable": 28,       # Right cost's table with the rows in the browser (checks/localtable_browser.py)
+            "fabgroups": 37,        # part F3-C: the Fab groups on Right cost's table (checks/fabgroups_browser.py)
+            "connector": 8,        # Claude's own sign-in: "Allow Claude?" and Claude connections (checks/connector_browser.py)
+            "notify": 18,           # the Notifications sheet, the bell (checks/notify_browser.py)
+            "uploads": 13,          # IA v3 part H: Bulk upload and the Uploads page (checks/all_uploads_browser.py)
+            "market": 25,           # IA v3 part D: Market prices (checks/market_browser.py)
+            "g-rc": 7}             # IA v3 part G: Right cost's Costing view, the ⋮ menus, the phone's cards (checks/rcviews_browser.py)
 # Sections placed after all the others, each to the shard with the least time then, so adding one never moves another
 # section to another shard: some lean on what an earlier one in their shard did (3 Dec 2026, part Home money: with
 # "home_money" dealt like the rest, "2-supplier" lost "2-bulk"'s quote alert and "2-packageb" found no unsure rupees).
 DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers", "plines", "localtable", "fabgroups", "connector", "notify", "uploads", "market")
+# A section that rests on what another did, dealt (a run of a few blocks) to the shard that other went to (10 Dec 2026: with
+# the seconds measured again they could be dealt apart); the other is the longer, so it is dealt first.
+WITH = {"2-supplier": "2-calc"}
 # GitHub's full run in six shards (GP, 4 Dec 2026: six instead of three, to shorten the run). A fixed table, not dealt by
 # time, so that the order dependencies stay as they were proved. Each shard is cut from the three shards that ran green on
 # main (0d69aad, eb15d44: 2-packageb, 2-forecast, 2-groups, 2-pilot, 3, home_money, f3 | 1, 2-create, 2-calc, 2-supplier,
@@ -1930,14 +1983,17 @@ DEALT_LAST = ("home_money", "f25", "p2", "f3", "f3b", "p1", "fablib", "suppliers
 # quotes; all four green in 5/6 on PR 67 and here); "admin", "home_money", "f3" (home_money and f3 start their own app;
 # green in 6/6 on PR 67); "f3b" (starts its own app; green after the 2- parts on PR 67, and alone here). Seconds measured on GitHub, 4 Dec 2026 (runs 47303130215, 47314415181), plus about 20 s of setup and about 70 s of
 # the job's own start each: 351 | 394 | 239 | 293 | 309 | 249 s of sections.
+# 10 Dec 2026 (Track 7): GitHub's medians of runs 251, 257, 258 gave 501 | 427 | 293 | 344 | 251 | 122 s; with the fixed
+# waits turned into condition waits (section 3 ran 625 -> 422 s here) "plines" moved to 6/6 (it starts its own app):
+# about 302 | 320 | 290 | 300 | 205 | 170 s expected (SECTIONS has the seconds).
 # A new section goes in SECTIONS, CHECK_TAGS and one of these (the shortest, unless it leans on another section);
 # tools/blocks_check.py fails unless the six together hold every section of SECTIONS exactly once.
-SHARDS = (("3", "plines", "fabgroups"),          # plines and fabgroups (part F3-C) start their own apps
+SHARDS = (("3", "fabgroups"),          # fabgroups (part F3-C) starts its own app
           ("1", "2-create", "2-calc", "2-supplier", "2-prices", "2-classic", "2-files", "phones"),
           ("f3b", "p1", "fablib", "connector", "notify", "rates", "millcards"),          # p1 (part P1) starts its own app: in the shortest shard (run before f3b, in SECTIONS order); fablib, connector and rates too
           ("smoke", "1b", "1c", "2-fabric", "2-library", "package_d", "market"),          # market (IA v3 part D) starts its own app
           ("package_e", "blocks", "f25", "p2", "suppliers", "uploads", "g-rc"),        # suppliers (part F3-C), uploads (part H) and g-rc (IA v3 part G) start their own apps
-          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable"))          # localtable starts its own app
+          ("2-packageb", "2-forecast", "2-groups", "2-pilot", "admin", "home_money", "f3", "localtable", "plines"))          # localtable and plines start their own apps
 # Named blocks, step 2 (GP, 1 Dec 2026): each section and the blocks of docs/BLOCKS.md it covers (every check belongs to the
 # section it is made in; "setup", the app started and the purchase file and the Fab library loaded, runs for every run).
 # RIGHTPRICE_CHECK_BLOCKS=FE-Fabric-Page,BE-RightCost runs only the sections tagged with one of them, and the smoke test;
@@ -2102,13 +2158,47 @@ def shard_sections(spec=None):
             raise SystemExit("check_browser.py's SHARDS: " + "; ".join(wrong))
         return [s for s in chosen if s in SHARDS[i - 1]]           # in the order of a full run
     load = [0.0] * n
-    mine = set()
+    mine, dealt = set(), {}
     for name in sorted(chosen, key=lambda s: (s in DEALT_LAST, -SECTIONS[s], list(SECTIONS).index(s))):
         to = min(range(n), key=lambda k: (load[k], k))
+        if WITH.get(name) in dealt:         # a section that rests on another goes where that one went (10 Dec 2026)
+            to = dealt[WITH[name]]
+        dealt[name] = to
         load[to] += SECTIONS[name]
         if to == i - 1:
             mine.add(name)
     return [s for s in chosen if s in mine]        # in the order of a full run
+
+
+# Isolation (10 Dec 2026): sections that change the made-up rates on purpose (2-prices edits a rate table, applies a cost-sheet
+# draft and adds a yarn); when one ends, the rates it found are brought back (Rates and settings' Go back, a new version).
+RATES_PUT_BACK = ("2-prices",)
+
+
+def rates_in_use():
+    """(id, hash) of the rate master's version in use in this run's database, or None."""
+    import psycopg
+    with psycopg.connect(DB["url"], connect_timeout=10) as conn:
+        return conn.execute("SELECT id, sha256 FROM rate_version ORDER BY id DESC LIMIT 1").fetchone()
+
+
+def qlty1_in_database(kept={}):
+    """Isolation (10 Dec 2026): the example fabric (Qlty-1) on the rate master in use in this run's database, to the paisa,
+    costed here on that version's workbook (the sections stop and start apps of their own; the database is the one they
+    share). Kept by the version's hash."""
+    import io
+    import psycopg
+    import pandas as pd
+    import masters
+    with psycopg.connect(DB["url"], connect_timeout=10) as conn:
+        row = conn.execute("SELECT workbook, sha256 FROM rate_version ORDER BY id DESC LIMIT 1").fetchone()
+    if row is None:
+        return None
+    if row[1] not in kept:
+        m = pd.read_excel(io.BytesIO(bytes(row[0])), sheet_name=None)
+        masters.method_settings(m)
+        kept[row[1]] = round(masters.cost(dict(masters.EXAMPLE_ROW), m)["total_per_m"], 2)
+    return kept[row[1]]
 
 
 def shards_problems(shards=SHARDS, sections=SECTIONS):
@@ -2140,14 +2230,32 @@ def main():
     if not mine:            # a shard with nothing to run (a run of a few blocks): nothing to start
         print("ALL OK")
         return 0
-    clock = {"name": "setup", "t": time.time()}
+    clock = {"name": "setup", "t": time.time(), "qlty1": None}
     TAGS.unit("setup")
 
     def run_section(name):
-        """Whether this run runs the section; prints how long the one before took. Its checks are tagged with its blocks."""
+        """Whether this run runs the section; prints how long the one before took. Its checks are tagged with its blocks.
+        Isolation (10 Dec 2026): a section that leaves the example fabric (Qlty-1) costing other than before it fails, by name."""
         if clock["name"]:
             print(f"   ({clock['name']}: {time.time() - clock['t']:.0f} s)")
+            try:
+                was, now_v = clock.get("rates"), rates_in_use()
+                if was is not None and now_v is not None and now_v[1] != was[1]:
+                    app.api("/api/rates/restore", {"version_id": was[0], "in_use_id": now_v[0]})
+                    print(f"   (the rates put back as they were before {clock['name']})")
+            except Exception as e:  # noqa: BLE001 - reported by the comparison below
+                print(f"   (the rates not put back: {e})")
+            try:
+                now = qlty1_in_database() if DB["url"] else None
+            except Exception as e:  # noqa: BLE001 - the database gone (a crash): nothing to compare
+                print(f"   (Qlty-1 not read: {e})")
+                now = None
+            if clock["qlty1"] is not None and now is not None and now != clock["qlty1"]:
+                check(f"Isolation: the section {clock['name']} left the example fabric (Qlty-1) at Rs {now}, not Rs {clock['qlty1']:.2f} as "
+                      "before it (it changed a rate and did not put it back)", False)
+            clock["qlty1"] = now
         clock.update(name=name if name in mine else None, t=time.time())
+        clock["rates"] = rates_in_use() if clock["name"] in RATES_PUT_BACK and DB["url"] else None
         if name is not None:
             TAGS.unit(name)
         return name in mine
@@ -2200,7 +2308,7 @@ def main():
                 page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in IGNORE) else None)
                 page.on("pageerror", lambda e: page.errors.append(str(e)))
                 page.set_default_timeout(30000)
-                return page
+                return track_requests(page)
 
             def open_at(page, address, where=".pgbox > .pg"):
                 """Load the app afresh at this address (a full load, as a bookmark), and wait for the page to draw."""
@@ -2884,7 +2992,7 @@ def main():
                     side: document.documentElement.scrollWidth - innerWidth, per: [...document.querySelectorAll('.main .stile .sb')].filter(e => /^Rs/.test(e.textContent)).every(e => e.textContent.trim().endsWith('/m')),
                     legend: (document.querySelector('.main .plegend') || {}).textContent || '', inplot: document.querySelectorAll('.main .pchart .mlabel').length,
                     counts: document.querySelectorAll('.main .pchart .pcount').length, tap: (document.querySelector('.main .chartcap') || {}).textContent || '' })""")
-                page.tap(".main .smpview a:has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); page.wait_for_timeout(1500)
+                page.tap(".main .smpview a:has-text('By mill')"); page.wait_for_selector(".main .sec table, .main .sec .muted, .main p.muted", timeout=20000); ready(page)
                 mill_view = page.inner_text(".main")
                 check("Cold review, Samples vs bulk on an iPhone 13: its pickers inside the screen, nothing sideways; every price \"/m\"; the lines named in the legend "
                       "with their values, none written on the plot; no pile counts over the dots on a phone; \"Tap a dot\"; a mill's view across its Fab groups",
@@ -2900,6 +3008,7 @@ def main():
                 getComputedStyle(document.querySelector('.popup .pgbox > .pg')).color]"""
             if run_section("2-create"):
                 # Create cost: the example and the rates it is on; a chart's tooltip and Escape; Print (in dark: only the cost turns light)
+                q1 = f"{app.api('/api/cost', app.api('/api/meta')['example'])['total_per_m']:.2f}"      # the shard's database: /api/cost's figure, never a fixed one
                 page = tab("dark")
                 open_at(page, "rightcost", None)          # New cost is only on Right cost (IA v3 Q8)
                 page.wait_for_selector(".main .fab")
@@ -2909,7 +3018,7 @@ def main():
                 page.click(".popup button:has-text('Load the example')")
                 page.wait_for_selector(".popup .hero .big")
                 big = page.inner_text(".popup .hero .big")
-                check("Create cost: the example (Qlty-1) costs Rs 177.16 a metre (the made-up rate master)", big.strip() == "Rs 177.16 / m", big)
+                check(f"Create cost: the example (Qlty-1) costs Rs {q1} a metre, as /api/cost gives it (Rs 177.16 on a fresh made-up master)", big.strip() == f"Rs {q1} / m", big)
                 rates_of = page.inner_text(".popup .hero .rates-of") if page.locator(".popup .hero .rates-of").count() else ""
                 check("Create cost: under the figure, the rates it is on (stage 5)", rates_of.startswith("Today's rates"), repr(rates_of))
                 page.click(".popup .seg button:has-text('Waterfall')")
@@ -2919,7 +3028,7 @@ def main():
                 shown = page.is_visible(".pgtip")
                 page.keyboard.press("Escape")
                 check("Escape closes a chart's tooltip first, and leaves the popup and the fabric open",
-                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == "Rs 177.16 / m")
+                      shown and not page.is_visible(".pgtip") and page.locator(".scrim[data-popup]").count() == 1 and page.inner_text(".popup .hero .big").strip() == f"Rs {q1} / m")
                 page.mouse.move(5, 5)
                 page.click(".popup .hero button:has-text('Print')")
                 page.wait_for_function("() => window.__printed === 1")
@@ -2931,7 +3040,7 @@ def main():
                 after = page.evaluate("""() => [document.body.classList.contains('printing'), [...document.querySelectorAll('style')].some(s => /@page/.test(s.textContent))]""") + page.evaluate(look)
                 check("Create cost: Print lays out the should-cost report alone (A4 portrait, its footer with the date it was printed), in light colours on white "
                       "paper (no dark edge with background graphics ticked) while the screen stays dark, then puts the page back",
-                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and "Rs 177.16" in text and "printed" in text and "Load the example" not in text
+                      during == [True, True, True, "dark", THEME["dark"][0], THEME["light"][1]] and f"Rs {q1}" in text and "printed" in text and "Load the example" not in text
                       and "Settings and account" not in text and "Cost lines" in text and "Table of every line" not in text and white(edges)
                       and after == [False, False, "dark", THEME["dark"][0], THEME["dark"][1]],
                       f"{during} {count} pages, paper's corners {edges}, {after}")
@@ -2979,7 +3088,7 @@ def main():
                 want = ["hero", "Inputs", "Constants it uses", "Yarn weight per metre", "Cost lines (Rs per metre)", "Rates used and where each came from"]
                 check("Print / PDF: the should-cost report of Qlty-1 (Method v2) has GP's sections in GP's order, alone on paper; \"with chart\" and "
                       "\"with paid for similar\" beside Print, both unticked, so neither section prints",
-                      rep["order"] == want and rep["screen"] and f"Rs {fig} / m" in text and fig == "177.16"
+                      rep["order"] == want and rep["screen"] and f"Rs {fig} / m" in text and fig == q1
                       and ticks == [["with chart", False], ["with paid for similar", False]] and "Paid for similar cloth" not in text and "Where the price comes from" not in text,
                       f"{rep['order']} {rep['screen']} {ticks}")
                 check("Print / PDF: A4 portrait at 12 mm; a footer on every page with the fabric, its should-cost, when it was printed and page n of N (no method version)",
@@ -3877,7 +3986,7 @@ def main():
                     page.refused, page.errors = [], []
                     page.on("response", lambda r: page.refused.append(f"{r.status} {r.request.method} {r.url.split(app.base)[-1]}") if r.status in (401, 403) else None)
                     page.on("pageerror", lambda e: page.errors.append(str(e)))
-                    return page
+                    return track_requests(page)
 
                 # a page has drawn, or says it is not open to the role
                 shut = """sel => /not open to your role/.test((document.querySelector('.main .ua-nopage') || {}).textContent || '')
@@ -3892,7 +4001,7 @@ def main():
                     def at(address, where=".pgbox > .pg"):
                         page.goto(f"{app.base}/?at={time.time()}#{address}")
                         page.wait_for_function(shut, arg=where, timeout=60000)          # IA v3: a Viewer is told Rates and settings is not open (GP's answer 34)
-                        page.wait_for_timeout(700)
+                        settle(page)
                         return page.locator(where)
 
                     box = at("yarn")
@@ -3967,7 +4076,7 @@ def main():
                             elif not may(addr):
                                 # a screen of the popup closed to the role: nothing opens, no other screen in its place
                                 page.wait_for_function("() => typeof RPA !== 'undefined' && !!RPA.me", timeout=60000)
-                                page.wait_for_timeout(1500)
+                                settle(page, quiet=0.3)
                                 if page.locator(".scrim[data-popup]").count() or "new=" in page.url:
                                     wrong.append(f"{hsh}: a popup opened ({page.url})")
                             else:
@@ -3976,7 +4085,7 @@ def main():
                                 label = dict(POPUP_TABS)[addr]
                                 if (label in tabs) != may(addr) or (may(addr) and page.inner_text(".popup .ptab.on") != label):
                                     wrong.append(f"{hsh}: tabs {tabs}")
-                            page.wait_for_timeout(400)
+                            settle(page)
                         except Exception as e:  # noqa: BLE001 - a page that never draws is reported like any other fault
                             wrong.append(f"{hsh}: never drew ({str(e).splitlines()[0]})")
                         if addr == "dashboard":
@@ -4013,7 +4122,7 @@ def main():
                 page = person("stranger@example.com")
                 page.goto(f"{app.base}/?at={time.time()}#dashboard?new=compare")
                 page.wait_for_function("() => /not been given access/.test((document.querySelector('.main .ua-nopage') || {}).textContent || '')", timeout=60000)
-                page.wait_for_timeout(1500)
+                settle(page, quiet=0.3)
                 check("Someone not let in, at the address of a New cost screen, gets no popup: only the page that says they have no access, nothing refused asked, no popup in the address",
                       page.locator(".scrim[data-popup]").count() == 0 and "new=" not in page.url and not page.refused and not page.errors,
                       f"{page.url} popups {page.locator('.scrim[data-popup]').count()} refused {page.refused[:3]} {page.errors[:3]}")

@@ -150,15 +150,23 @@ def run(data, check, cb):
                                                     body=json.dumps({"ready": False, "updating": True, "suppliers": [], "zloi_only": [], "freight": None}))
             page.route("**/api/suppliers*", not_ready)
             page.on("request", lambda r: asked.append(time.monotonic()) if "/api/suppliers" in r.url else None)
+            page.clock.install()            # Home's 3 s asking again on a clock the check moves on, not waited for (10 Dec 2026)
             page.goto(f"{app.base}/?at={time.time()}#dashboard")
             page.wait_for_selector(".bandcard")
-            page.wait_for_timeout(7000)
+            for _ in range(2):              # two rounds of 3.5 s: each asks again (the request seen within 5 s)
+                n_ = len(asked)
+                page.clock.fast_forward(3500)
+                end_ = time.time() + 5
+                while len(asked) == n_ and time.time() < end_:
+                    page.wait_for_timeout(25)
             on_home = len(asked)
             page.evaluate("location.hash = '#rates'")
             page.wait_for_selector(".ratesaved .savedby")
+            page.wait_for_timeout(500)          # an ask already on its way when Home was left is not counted
             left_at = time.monotonic()
-            page.wait_for_timeout(8000)
-            after = [t for t in asked if t > left_at + 0.5]
+            page.clock.fast_forward(8000)
+            page.wait_for_timeout(500)          # an ask the 8 s moved on would start now
+            after = [t for t in asked if t > left_at]
             page.unroute("**/api/suppliers*")
             check("P2 Home: while the verdicts are worked out the mills' card asks again every 3 s, and stops asking once another page is opened",
                   on_home >= 2 and not after and not page.errors, f"{on_home} on Home, {len(after)} after leaving {page.errors[:3]}")

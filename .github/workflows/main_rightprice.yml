@@ -16,6 +16,11 @@
 # A run by hand (Actions > this workflow > Run workflow) can change the setting first: "no" sets it false, "yes" true.
 # If the image cannot be pulled, pip fails, or the app does not start from the zip, the run fails before anything is
 # deployed. After the deploy the site must answer /mcp/health from the new build within about 10 minutes, or the run is red.
+# Packages kept between deploys (10 Dec 2026): the built antenv.tar.gz is kept in GitHub's cache (actions/cache), keyed on
+# requirements.txt's hash, the build image's tag and the month, so a deploy that changes neither (most of them) skips the
+# 1.5-minute install and unpacks the same packages; requirements.txt or BUILD_IMAGE changed, or a new month, builds afresh as
+# before (the month: packages requirements.txt does not pin, and their fixes, are taken again at least monthly). The app's
+# own files are compiled, the zip made and the app's start checked on every run, as before.
 # Before reverting this file to the earlier workflow, set SCM_DO_BUILD_DURING_DEPLOYMENT back to true (run this one by
 # hand with "yes", or in the portal): the earlier workflow ships the code without packages and relies on Azure's build.
 
@@ -63,24 +68,42 @@ jobs:
         with:
           persist-credentials: false    # the build image mounts the checkout: no token left in .git/config
 
+      - name: The month (part of the packages' cache key)
+        id: month
+        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+
+      - name: The packages built by an earlier deploy (antenv.tar.gz), when requirements.txt and the build image are the same
+        id: antenv
+        uses: actions/cache@v4
+        with:
+          path: antenv.tar.gz
+          # saved at the end of a green run that built it; a hit skips the install below
+          key: antenv-${{ env.BUILD_IMAGE }}-${{ hashFiles('requirements.txt') }}-${{ steps.month.outputs.month }}
+
       - name: Install the packages into antenv, in the App Service's Python image (pip failing stops the run)
+        env:
+          KEPT: ${{ steps.antenv.outputs.cache-hit }}
         run: |
           echo "$GITHUB_SHA" > BUILD      # which build this is: the app names it in a header (X-RightPrice-Build)
           docker pull --quiet "$BUILD_IMAGE"
-          # no environment passed in: nothing pip runs sees the job's tokens
-          docker run --rm -v "$PWD:/src" -w /src --entrypoint bash "$BUILD_IMAGE" -c '
+          # no environment passed in but KEPT (whether antenv.tar.gz came from the cache): nothing pip runs sees the job's tokens
+          docker run --rm -e KEPT="$KEPT" -v "$PWD:/src" -w /src --entrypoint bash "$BUILD_IMAGE" -c '
             set -euo pipefail
             python --version
             python -c "import sys; sys.exit(sys.version_info[:2] != (3, 11))" || { echo "The image is not Python 3.11"; exit 1; }
-            python -m venv antenv
-            antenv/bin/python -m pip install --disable-pip-version-check --no-cache-dir --no-input -r requirements.txt
-            antenv/bin/python -m pip check || echo "pip check: see above (report only)"
-            # compiled here, so the web app does not compile 25,000 files at its first start (a file 3.11 cannot compile,
-            # such as a package test for another version, is only reported)
-            antenv/bin/python -m compileall -q -j 0 antenv/lib > /dev/null || echo "compileall: some files did not compile (report only)"
+            if [ "$KEPT" = "true" ] && [ -s antenv.tar.gz ]; then
+              echo "antenv.tar.gz from the cache (requirements.txt and the build image as when it was built): no install"
+            else
+              python -m venv antenv
+              antenv/bin/python -m pip install --disable-pip-version-check --no-cache-dir --no-input -r requirements.txt
+              antenv/bin/python -m pip check || echo "pip check: see above (report only)"
+              # compiled here, so the web app does not compile 25,000 files at its first start (a file 3.11 cannot compile,
+              # such as a package test for another version, is only reported)
+              antenv/bin/python -m compileall -q -j 0 antenv/lib > /dev/null || echo "compileall: some files did not compile (report only)"
+              # one archive, which startup.sh unpacks to the local disk (the packages are not run from the network share)
+              tar -czf antenv.tar.gz antenv/lib antenv/pyvenv.cfg
+            fi
             python -m compileall -q -j 0 -x "(^|/)antenv/" . > /dev/null || echo "compileall: some app files did not compile (report only)"
-            # one archive, which startup.sh unpacks to the local disk (the packages are not run from the network share)
-            tar -czf antenv.tar.gz antenv/lib antenv/pyvenv.cfg
             ls -l antenv.tar.gz'
 
       - name: Zip the app with antenv.tar.gz and BUILD (as the web app gets it)

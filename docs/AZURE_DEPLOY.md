@@ -511,7 +511,10 @@ Every push to `main` (and Actions > "Build and deploy Python app to Azure Web Ap
    `antenv/`, inside the App Service's own Python 3.11 image (`mcr.microsoft.com/appsvc/python:3.11_...`, the
    `BUILD_IMAGE` in the workflow), so the packages fit the web app's Python and Linux exactly. If the image cannot be
    pulled or pip fails (ResolutionTooDeep, a package gone), the run stops here, red, and the site keeps running the code
-   it has.
+   it has. Since 10 Dec 2026 the built `antenv.tar.gz` is kept in GitHub's cache, keyed on `requirements.txt`'s hash, the
+   `BUILD_IMAGE` tag and the month: a deploy that changes neither (most of them) takes it from there and skips the install
+   (about 1.5 minutes); a changed `requirements.txt`, a new image or a new month builds afresh (the month: packages
+   `requirements.txt` does not pin are taken again at least monthly). The app's own files are compiled every run.
 2. The packages are compiled (`.pyc`) and packed into one archive, `antenv.tar.gz` (about 245 MB). The zip holds the app,
    `BUILD` and that archive: about 250 MB but only about 400 files. The app is started from the zip in the same image
    with `bash startup.sh` and no database; `/mcp/health` must answer, naming this build in its header. If it does not, the
