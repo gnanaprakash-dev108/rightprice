@@ -56,6 +56,14 @@ being reminded. When GP gives a new standing instruction, add it here in the sam
 - **Side panel (GP, 9 Dec 2026):** menus Home, Right cost, Market prices, Rates and settings, Purchases; ink navy, 56 px
   folded, opens over the page on hover, no toggle; at the bottom Uploads, Downloads, Notifications and the initials.
   Phone: a bottom bar Home · Prices · Right cost (raised centre) · Rates · Purchases.
+  **(GP, 10 Dec 2026):** flush to the screen's edge (no floating gap), 48 px folded, 18 px icons, a thin line instead of a
+  shadow, opens after a short pause on hover; the page starts at 72 px. Phone bar: room for the iPhone's home bar, a
+  smaller raised centre button, toasts and floating buttons above the bar.
+- **Look v2 (GP, 10 Dec 2026, after the cold UI/UX review):** one type scale on every page (title 24/600, section
+  16-18/600, body 14 px, 15 on a phone, labels 12/500 in sentence case, key figure 28/600; no 800 weight, nothing under
+  12 px); one page frame (breadcrumb, title with ⓘ, one tab row, toolbar, table, one left edge, no card inside a card);
+  cards radius 12 with a border and no shadow, controls radius 8; aqua checkboxes, sliders and chart colours from the
+  palette, one red and one green.
 - **Look (GP, 9 Dec 2026):** Poppins; page #f2f0eb (Cloud Dancer), accent aqua #2bb9bd (Aqua Splash), ink navy #0f172a;
   every colour a CSS variable in FE-Kit.
 - **Coming soon is never a badge:** a feature not built yet says Coming soon only when it is hovered or clicked.

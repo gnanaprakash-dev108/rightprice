@@ -4,10 +4,28 @@
 .pg .yf-chart { margin-top: 14px; }
 .pg .yf-chart svg { width: 100%; height: auto; display: block; }
 .pg .yf-chart .yf-band { fill: var(--accent-soft); stroke: none; opacity: .9; }
-.pg .yf-chart .yf-fc { fill: none; stroke: var(--g2); stroke-width: 2.2; stroke-dasharray: 6 5; }
-.pg .yf-url { overflow-wrap: anywhere; font-size: 12px; }
+.pg .yf-chart .line { stroke: var(--chart-1, var(--rp-aqua)); }
+.pg .yf-chart .yf-fc { fill: none; stroke: var(--chart-2, var(--rp-text)); stroke-width: 2.2; stroke-dasharray: 6 5; }
+.pg .yf-url { overflow-wrap: anywhere; }
 .pg .yf-switch { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; }
+.pg .yf-switch input[type="checkbox"] { accent-color: var(--rp-aqua); }
 .pg .yf-src .card-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 @container (max-width: 900px) { .pg .yf-grid { grid-template-columns: 1fr; } }
 .pg a.chip { text-decoration: none; }
 .pg table.yf-wrap td, .pg .yf-wrap td { white-space: normal; overflow-wrap: anywhere; }
+/* look v2 (10 Dec 2026): Add as a price site's data opens inside Bring in prices' review card, so it is no card of its own
+   (the page's one left edge is FE-Kit's shared rule) */
+.pg .yf-siteadd { margin-top: 14px; }
+@media (max-width: 699.98px) {
+  /* tap targets of 44 px: a source's switch, a price site's remove */
+  .pg .yf-switch { min-height: 44px; }
+  .pg .yf-body .icon-btn.sm { width: 44px; height: 44px; }
+  /* Price sites: one card per site on a phone, each field with its name */
+  .pg .yf-body table.edit, .pg .yf-body table.edit tbody { display: block; }
+  .pg .yf-body table.edit thead { display: none; }
+  .pg .yf-body table.edit tr { display: grid; gap: 6px; padding: 12px; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 12px; }
+  .pg .yf-body table.edit td { display: block; padding: 0; border: 0; }
+  .pg .yf-body table.edit td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .pg .yf-body table.edit .cell { height: 44px; }
+  .pg .yf-body .table-wrap:has(table.edit) { max-height: none; overflow: visible; border: 0; border-radius: 0; }
+}

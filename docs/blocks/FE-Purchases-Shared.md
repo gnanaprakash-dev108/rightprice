@@ -4,6 +4,20 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- The crumb is FE-Kit's (`RP.kit.crumb`, given the class noprint so it stays off paper as the old crumb did); `head()` puts Purchases' one tab row (FE-Shell) under the title; a section's ⓘ is named
+  "About <the section>". A section inside a section (a Fab group's Returned to supplier) is a block with a line above it, not a card in a
+  card. On a phone a button, a file's Choose button and a code's price-over-time icon are 44 px.
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
+## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
+
+Purchases pages share a title row: the title, an ⓘ with the longer words, and one line of 80 characters at most (`head`, `secHead`, `info`). Crumb separators are no-break spaces so "Purchases › Purchase lines" keeps its spaces. The period bar's note and the footnotes under the other-series, imports, to-check and outlier tables moved into an ⓘ. Type: titles 24 px 600, chart labels 12 px, no weight 800. On a phone a tick box's cell is a 44 px tap area (`ticks`). The segmented bar and pills above the title come from FE-Shell (purchTabs): left to step 1.
+
+No figure, rule or calculation changed. Checked: blocks_check, ruff, node --check, check_browser for the Purchases, Suppliers, Uploads, Users, Notifications and admin blocks; screenshots at 1440 and iPhone 13.
+
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 
 Every date and time on this page now goes through FE-Kit's `RP.kit.day` ("09 Dec 26") or `RP.kit.when` ("09 Dec 26 9:05 PM"), India time whatever the device's zone; a time kept without a zone is UTC. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").

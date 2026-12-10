@@ -19,8 +19,9 @@ const BAND_WORDS = [["Push", "above the range against should-cost (Push)"], ["As
 function renderSupplier(main) {
   const sp = state.supplier, d = sp.data;
   $("#selbar").hidden = true;
-  const crumbs = h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", html: svg("home", 'width="12" height="12"') }), " › ", "Purchases", " › ", h("button", { type: "button", onclick: () => { location.hash = "#suppliers"; } }, "Supplier list"), " › ", h("span", {}, d ? d.name : sp.key));
-  if (sp.error) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, sp.error));
+  const crumbs = RP.kit.crumb("Purchases", ["Supplier list", "#suppliers"], d ? d.name : sp.key);
+  crumbs.classList.add("noprint");          // FE-Kit's one breadcrumb, kept off paper as before
+  if (sp.error) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, sp.error));          // the tab row: under the title once there is one
   if (!d) return fill(main, crumbs, purchTabs(), h("div", { class: "empty" }, "Loading…"));
   const B = d.bought, Q = d.quoted, T = d.tracker, qs = d.questions;
   const openRow = r => { const row = state.rows.find(x => x.source === r.source && (r.id ? x.id === r.id : x.code === r.code)) || (r.source === "Purchase orders" ? Object.assign({}, r) : null); if (row) { openDetail(row); state.detail.tab = "negotiation"; tabMemo(keyOf(row), "negotiation"); } };
@@ -50,11 +51,14 @@ function renderSupplier(main) {
   const shown = sp.all ? B.rows : B.rows.slice(0, 25);
   const trackWords = t => (t.warnings.length ? "Check a step · " : "") + (t.status === "Agreed" ? `Agreed Rs ${n2(t.agreed)}` + (t.first === null ? " (no mill quote recorded)" : t.won_per_m === 0 ? " (the first quote)" : ` (${n2(Math.abs(t.won_per_m))} ${t.won_per_m > 0 ? "below" : "above"} the first quote of ${n2(t.first)})`)
     : (t.reopened !== null ? "Open again: " : "Open: ") + (t.latest !== null ? `mill at Rs ${n2(t.latest)}` : "no mill quote yet") + (t.counter !== null ? `, our counter Rs ${n2(t.counter)}` : ""));
-  fill(main, crumbs, purchTabs(), freightNote(d.freight),
-    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, "Supplier" + (d.names.length > 1 ? " \u00B7 also written " + d.names.slice(1).join(", ") : "")), h("h1", { title: d.name }, millName(d.name)), d.line && d.line.gap !== null ? h("div", { class: "millline" }, `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres`, d.line.gap_unsure ? [" ", h("span", { class: "tag warn" }, "tool unsure")] : null) : null, h("div", { class: "muted" }, `As of ${d.today}: quotes on that day's rates, purchases on the rates said at the foot of the page.`)),
+  fill(main, crumbs, freightNote(d.freight),
+    h("div", { class: "dhead" }, h("div", {}, h("div", { class: "small" }, "Supplier" + (d.names.length > 1 ? " \u00B7 also written " + d.names.slice(1).join(", ") : "")), h("div", { class: "headrow" }, h("h1", { title: d.name }, millName(d.name)),
+      // the page's footnote, behind the ⓘ beside the title (look v2, 10 Dec 2026)
+      window.RP_PUR.info("Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric.", "About " + d.name)), d.line && d.line.gap !== null ? h("div", { class: "millline" }, `Paid Rs ${n2(d.line.paid)}/m against should-cost Rs ${n2(d.line.should)}/m: ${pc(d.line.gap)}, over ${n0(d.line.metres)} costed metres`, d.line.gap_unsure ? [" ", h("span", { class: "tag warn" }, "tool unsure")] : null) : null, h("div", { class: "muted" }, `As of ${d.today}: quotes on that day's rates, purchases on the rates said at the foot of the page.`)),
       h("div", { class: "dicons noprint" }, can("do:draft") ? h("button", { type: "button", class: "btn line", onclick: () => draftDialog({ type: "supplier", mill: d.key }, d.name, d.key) }, "Draft a message to the mill") : null, ib("pdf", "Print this page", () => print()),
         typeof negoSupplierLink === "function" ? negoSupplierLink(d.key) : null,     // part F2.5: the mill's meeting sheet
         ib("pin", "Show this mill's fabrics in the list", () => { state.filters.mill = [d.key]; state.cls = "*"; store.set("cls", "*"); state.tab = "items"; location.hash = "#rightcost"; }))),
+    purchTabs(),          // Purchases' one tab row, under the title (FE-Shell)
     !d.ready ? h("p", { class: "muted" }, "The verdicts on the purchase orders are still being worked out; this page fills in when they are ready (about 20 seconds).") : null,
     h("div", { class: "stiles" },
       tile("Bought (purchase orders)", `${n0(B.fabrics)} ${B.fabrics === 1 ? "fabric" : "fabrics"}`, B.fabrics ? `${n0(B.metres_all ?? B.metres)} m · ${lakh(B.value_all ?? B.value)} paid` : "none on record"),
@@ -86,6 +90,5 @@ function renderSupplier(main) {
     typeof RP_PURCH !== "undefined" && (d.outliers || []).length ? h("section", { class: "sec" }, RP_PURCH.outliers(d.outliers, "this mill", true)) : null,      // stage 2
     typeof RP_PURCH !== "undefined" && (d.to_check || []).length ? h("section", { class: "sec" }, RP_PURCH.toCheck(d.to_check, "this mill", true, () => loadSupplier())) : null,
     d.history_only ? h("p", { class: "note" }, "Nothing bought from this mill in rupees per metre, and nothing quoted: its lines in the purchase history are " + ((d.imports || []).length ? "imports (below) or " : "") + "orders that count in no rupee figure (see Purchase lines, under your initials, filtered by this mill).") : null,
-    typeof RP_PURCH !== "undefined" && (d.imports || []).length ? h("section", { class: "sec rp-purch" }, RP_PURCH.imports(d.imports, "this mill")) : null,      // imports, apart (GP, 28 Nov 2026)
-    h("p", { class: "muted", style: "margin-top:18px" }, "Quotes: should-cost and verdicts on today's rates. " + (B.rates && B.rates.text ? B.rates.text + " " : "") + "“Above the range against should-cost” is the price less the top of the range for that fabric type, times the metres; it is counted only where the tool is sure of the fabric."));
+    typeof RP_PURCH !== "undefined" && (d.imports || []).length ? h("section", { class: "sec rp-purch" }, RP_PURCH.imports(d.imports, "this mill")) : null);      // imports, apart (GP, 28 Nov 2026)
 }

@@ -4,6 +4,12 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
+
+"0 failed" is grey, not red; the smallest text is 12 px (was 10 px); no weight 700/800 or half-pixel sizes. On a phone the tick cell is a 44 px tap area.
+
+No figure, rule or calculation changed. Checked: blocks_check, ruff, node --check, check_browser for the Purchases, Suppliers, Uploads, Users, Notifications and admin blocks; screenshots at 1440 and iPhone 13.
+
 ## The Summary labelled; Download the failed rows in the side panel (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
 
 The Summary column reads "1 failed · 3 passed" (the words of the page's Failed and Passed columns, as Bulk upload's pop-up

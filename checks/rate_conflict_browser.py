@@ -44,7 +44,7 @@ def run(page, api, at, check):
     w_new, d_new = str(round(float(w_was) + 0.01, 4)), str(round(float(d_was) + 2.5, 2))
     first_box("Weaving_Rates").fill(w_new)
     first_box("Dobby_Charges").fill(d_new)
-    w_label = page.locator(".pg .rs-table[data-sheet='Weaving_Rates'] .rs-th").inner_text().strip()
+    w_label = page.locator(".pg .rs-table[data-sheet='Weaving_Rates'] .rs-th").text_content().strip()          # its words as written (the heading may be shown in capitals)
 
     def someone_first(route):          # someone saves the rates between the chip's two saves
         if route.request.method == "PUT":

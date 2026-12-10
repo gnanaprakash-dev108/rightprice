@@ -5,3 +5,5 @@
 .pg .yf-rests { margin-top: 8px; }
 .pg .yf-rests .notice { overflow-wrap: anywhere; }
 @container (max-width: 560px) { .pg .bg-fields { grid-template-columns: 1fr; } }
+/* look v2 (10 Dec 2026): the fields' box on a phone keeps its controls at 44 px */
+@media (max-width: 699.98px) { .pg .bg-fields select, .pg .bg-fields .btn { min-height: 44px; } }

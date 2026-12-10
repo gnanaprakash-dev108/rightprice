@@ -15,10 +15,10 @@
     const tag = v => v === null ? "—" : h("span", { class: "tag " + (v >= 0 ? "down" : "up") }, `${v >= 0 ? "▲" : "▼"} ${pct(Math.abs(v))}`);
     const stat = (lbl, val, note) => h("div", { class: "card stat" }, h("div", { class: "lbl" }, lbl), h("div", { class: "val num" }, val), note ? h("div", { class: "note" }, note) : null);
     const age = Math.round((Date.now() - last[0]) / 864e5);
-    const box = h("div", { class: "chart" });
+    const box = h("div", { class: "chart" });          // its line in the palette's aqua (FE-Kit's --rp-chart-1)
     let range = "3Y";
     const draw = () => { const days = { "1Y": 365, "3Y": 1095, All: 1e6 }[range]; box.replaceChildren(lineChart(pts.filter(p => p[0] >= last[0] - days * 864e5), c.unit)); };
-    const chips = h("div", { class: "seg", role: "group", "aria-label": "Period" });
+    const chips = h("div", { class: "seg cot-range", role: "group", "aria-label": "Period" });
     for (const r of ["1Y", "3Y", "All"]) chips.append(h("button", { type: "button", "aria-pressed": String(r === range), onclick: e => { range = r; [...chips.children].forEach(b => b.setAttribute("aria-pressed", String(b === e.target))); draw(); } }, r));
     draw();
     return [h("div", { class: "grid g4" }, stat("Latest Shankar-6", "Rs " + fmt(last[1], 0), "per candy"), stat("As of", day(last[0]), age > 30 ? `${age} days old` : null), stat("Over 30 days", tag(chg(m1))), stat("Over 12 months", tag(chg(y1)))),

@@ -26,21 +26,24 @@
     return out.length ? h("div", { class: "hm-acts" }, out) : null;
   }
   const barWords = r => r.bar_is === "range" ? `its group ${r.fab_group}'s usual top` : r.bar_is === "own" ? "its own should-cost + freight" : "its bar";
+  // one "label: value" line (look v2, 10 Dec 2026: Negotiate first's rows say the same facts as short lines, not prose)
+  const kv = (label, ...value) => h("div", { class: "hm-kv" }, h("span", { class: "hm-k" }, label + ": "), ...value);
   function row(r) {
     const mill = can("page:rightcost") && r.mill_key ? h("a", { href: "#supplier/" + encodeURIComponent(r.mill_key) }, short(r.mill)) : short(r.mill);
     return h("li", { class: "hm-row" },
-      h("div", { class: "hm-main" },
-        h("div", {}, h("b", {}, r.code), r.description ? h("span", { class: "hm-desc" }, " " + r.description) : null),
-        h("div", { class: "hm-sub" }, mill, `: ${rs2(r.paid)} paid against ${rs2(r.bar)} (${barWords(r)}), on ${fmt(r.well_metres, 0)} m`
-          + (r.purchases > 1 ? ` (${r.purchases} purchases)` : "")),
-        h("div", { class: "hm-sub hm-faint" }, `Right cost: ${r.band}, ${r.firm ? "firm" : "tool unsure"} · ${signed(r.gap_pct)} on should-cost + freight (${rs2(r.delivered)}) over all its metres`),
-        actions(r)),
+      h("div", { class: "hm-head" }, h("b", {}, r.code), r.description ? h("span", { class: "hm-desc" }, " " + r.description) : null),
       h("div", { class: "hm-fig" }, h("b", { class: "hm-above" }, `+${rs2(r.above_per_m)}`), h("span", { class: "hm-pct" }, ` (${signed(r.above_pct)})`),
-        h("div", { class: "hm-sub" }, `${money(r.above_range)} above the range`)));
+        h("div", { class: "hm-sub" }, `${money(r.above_range)} above the range`)),
+      h("div", { class: "hm-main" },
+        kv("Mill", mill),
+        kv("Paid", `${rs2(r.paid)} on ${fmt(r.well_metres, 0)} m` + (r.purchases > 1 ? ` (${r.purchases} purchases)` : "")),
+        kv("Against", `${rs2(r.bar)} (${barWords(r)})`),
+        kv("Right cost", `${r.band}, ${r.firm ? "firm" : "tool unsure"} · ${signed(r.gap_pct)} on should-cost + freight (${rs2(r.delivered)}) over all its metres`),
+        actions(r)));
   }
 
   function card(promise) {
-    const box = h("section", { class: "card hm", "aria-label": "Money at stake" }, h("p", { class: "sub", style: "margin:0" }, "Working out the money row…"));
+    const box = h("section", { class: "hm", "aria-label": "Money at stake" }, h("p", { class: "sub", style: "margin:0" }, "Working out the money row…"));
     let d = null, pick = "above", tries = 0;
     const load = async limit => {
       try {
@@ -72,7 +75,8 @@
       if (pick === "above") {
         const rows = d.negotiate;
         return [h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Negotiate first"),
-            h("div", { class: "sub", style: "margin:2px 0 0" }, "Purchases above the range that the tool is sure of, the most rupees first. Each mill's purchases of a fabric are one row."))),
+            h("div", { class: "sub", style: "margin:2px 0 0" }, "Purchases above the range that the tool is sure of, the most rupees first."),
+            how("Each mill's purchases of a fabric are one row."))),
           rows.length ? h("ol", { class: "hm-list" }, rows.map(row)) : h("p", { class: "empty" }, "No purchase is above the range where the tool is sure of its verdict."),
           seeAll(d.negotiate_total, d.negotiate.length),
           apart("Push on should-cost, but inside what the group usually pays (not added)", d.inside, d.inside_total,
@@ -102,9 +106,9 @@
     function tile(id, value, sub, red) {
       const t = d.tiles[id];
       return h("button", { type: "button", class: "hm-tile" + (pick === id ? " on" : ""), "aria-pressed": String(pick === id), "aria-controls": "hm-list",
-          onclick: () => { pick = id; paint(); } },
-        h("span", { class: "hm-label" }, t.label), h("span", { class: "hm-v" + (red ? " hm-red" : "") }, value), h("span", { class: "hm-tsub" }, sub),
-        h("span", { class: "hm-line", title: t.how }, t.line));
+          onclick: () => { pick = id; paint(); },
+        title: `${t.line}\n\n${t.how}` },
+        h("span", { class: "hm-label" }, t.label), h("span", { class: "hm-v" + (red ? " hm-red" : "") }, value), h("span", { class: "hm-tsub" }, sub));
     }
     function paint() {
       if (!d) return;
@@ -120,10 +124,10 @@
         tile("paid", pa.gap === null ? "not costed" : signed(pa.gap), pa.gap === null ? "no purchase with a reliable should-cost" : `Rs ${fmt(pa.paid, 2)} against Rs ${fmt(pa.should, 2)} a metre, over ${fmt(pa.metres, 0)} m` + (pa.unsure ? " (the tool is unsure of most)" : "")),
         tile("lever", money(le.one_pct), `on ${money(le.base)} bought, ${fmt(le.metres, 0)} m, ${d.period.label.replace(/^the last 12 months \((.*)\)$/, "$1")}`));
       const head = h("div", { class: "card-head" }, h("div", {}, h("h2", {}, "Money at stake"),
-        h("div", { class: "sub", style: "margin:2px 0 0" }, `Bulk orders in rupees a metre, ${d.period.label}. Press a tile for the list behind it.`),
-        how(Object.values(t).map(x => `${x.label}: ${x.how}`), d.basis, d.freight ? d.freight.words : null,
+        h("div", { class: "sub", style: "margin:2px 0 0" }, `Bulk orders in rupees a metre, ${d.period.label}.`),
+        how("Press a tile for the list behind it.", Object.values(t).map(x => `${x.label} (${x.line}): ${x.how}`), d.basis, d.freight ? d.freight.words : null,
           `Against should-cost alone (the supplier pages' "paid above the range"): ${money(ab.vs_should_rs)} on ${plural(ab.vs_should_codes, "Push code")} the tool is sure of. Home counts a purchase only when it is also above what its Fab group usually pays.`)));
-      box.replaceChildren(head, tiles, h("div", { id: "hm-list", class: "hm-body" }, list()));
+      box.replaceChildren(head, tiles, h("div", { id: "hm-list", class: "card hm-body" }, list()));
     }
     load();
     return box;

@@ -15,7 +15,7 @@
       try { await postJSON("/api/cotton", { date: $("#cot-date").value, price: $("#cot-price").value, source: $("#cot-source").value }); toast("Cotton price added"); location.hash = "#cotton"; }
       catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
     } }, h("h3", {}, "Add a cotton price"),
-      h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end" },
+      h("div", { class: "fields cot-in-fields" },
         h("div", { class: "field" }, h("label", {}, "Date"), RP.kit.dateBox({ id: "cot-date", label: "Date (dd/mm/yyyy)", value: RP.kit.todayIso() })), f("cot-price", "Shankar-6, Rs per candy", { type: "number", min: "1", step: "any", required: true }), f("cot-source", "Source", { type: "text", placeholder: "Where the price is from" }),
         h("button", { class: "btn primary", type: "submit" }, "Add price")), msg)];
   });

@@ -4,6 +4,20 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- The crumb is FE-Kit's; the tab row comes with the title. At 1440 px the columns up to "Not costed: metres, paid Rs/m" end inside the
+  table, none cut at its edge: Fabrics bought 88 px (was 96), Metres costed 96 (104), Paid 112 (132), Should-cost 140 (160), Not costed
+  132 (160); every header whole on two lines and the band words whole at 1280 and 1440.
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
+## Look v2, step 2: less text, clean type (10 Dec 2026, branch look-g4)
+
+One line under the title; the lead and the Push-firm footnote behind the ⓘ. Crumb spaces fixed; tick cells are 44 px on a phone.
+
+No figure, rule or calculation changed. Checked: blocks_check, ruff, node --check, check_browser for the Purchases, Suppliers, Uploads, Users, Notifications and admin blocks; screenshots at 1440 and iPhone 13.
+
 ## The block split (7 Dec 2026, branch split-pur; GP approved: one front-end block a page)
 
 web/pages/rightcost-suppliers.js became two blocks: FE-Suppliers (the list, web/pages/suppliers.js) and FE-Supplier-Page (a supplier's page, web/pages/supplier-page.js); the helpers at its top (paisa, isFirm, rsShort, lakh) and freightNote and returnedSection moved to FE-Purchases-Shared (web/pages/purchases-shared.js), still global. This note keeps the history of both. Moved as is: nothing a person sees or does changed (the same HTML, CSS, behaviour, addresses and server calls). Checked: node --check of every moved file, ruff, tools/blocks_check.py; check_browser sections 1, 2-groups, 2-files, plines, fablib, suppliers, fabgroups; check_server's stage 2, library and access checks read the new files.

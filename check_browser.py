@@ -740,7 +740,7 @@ def phones_and_offline(browser, p, app, rich, check):
         folds, lit = {}, {}
         for addr in ("fab-library", "purchase-files", "purchase-lines"):
             page.evaluate(f"location.hash = '#{addr}'"); ready(page)
-            folds[addr] = page.locator(".about-btn").count()
+            folds[addr] = page.locator(".about-btn, .rp-purch .headrow .pginfo-btn").count()          # About: behind the ⓘ beside the title since look v2 (10 Dec 2026)
             lit[addr] = page.evaluate("document.querySelector('.rail .item[data-id=purchases]').classList.contains('active')")
         page.evaluate("location.hash = '#pilot'"); ready(page)
         pilot = page.evaluate("[...document.querySelectorAll('.pg .notice')].filter(n => n.offsetParent && n.textContent.length > 200).length === 0")          # no long note outside the fold
@@ -930,6 +930,82 @@ def signed_out(browser, p, app, check):
               and '"store"' not in text and not errors and (sw == "allow" or back.endswith("/#cotton")),
               f"landed {landed} line {line!r} above {above} page {state_[:120]!r} back {back} errors {errors[:2]} text {text[:160]!r}")
         ctx.close()
+
+
+def frame_pass(tab, open_at, app, rich, check):
+    """The Look v2 frame pass (GP, 10 Dec 2026: "one page frame ... one left edge"): the title, tabs, toolbar and cards share
+    one left edge on Home, Yarn prices, Freight charges and Purchase lines (a computer and a phone); Purchases has one tab row
+    (a tab a page, under the title, the page shown lit, the tab picked in view on a phone; no second row of pills); a table
+    asked for while the browser is offline says so ("You're offline: this list shows when you're back online"), not that the
+    server refused a filter, and shows its rows again by itself once back online."""
+    EDGE = """sel => { const L = s => { const e = [...document.querySelectorAll(s)].find(e => e.getClientRects().length && e.getBoundingClientRect().width > 0); return e ? Math.round(e.getBoundingClientRect().left) : null; };
+      return [L('.main h1'), L('.main .crumb'), L(sel)]; }"""
+    pages = (("dashboard", ".pgbox > .pg", ".main .pg .hm-tile, .main .pg .card"), ("yarn", ".pgbox > .pg", ".main .pg .rpt .rctool"),
+             ("freight", ".pgbox > .pg", ".main .pg .card, .main .pg .table-wrap"), ("purchase-lines", None, ".main .rpt .rctool"))
+    edges = {}
+    for size, look in ((DESK, "computer"), (PHONE, "phone")):
+        for addr, where, sel in pages:
+            if not page_wanted(addr):
+                continue
+            page = tab("light", size)
+            open_at(page, addr, where)
+            page.wait_for_selector(sel.split(", ")[0], state="attached")
+            page.wait_for_timeout(400)
+            edges[f"{addr} {look}"] = page.evaluate(EDGE, sel) + [page.evaluate("document.documentElement.scrollWidth - innerWidth")] + page.errors[:2]
+            page.context.close()
+    if edges:
+        check("Look v2 frame pass: one left edge: the title, the crumb and the first card (Home's tiles, Yarn prices' and Purchase lines' "
+              "toolbars, Freight charges' card) start at the same x on a computer and a phone, nothing sideways",
+              all(len(v) == 4 and v[0] is not None and v[0] == v[1] == v[2] and v[3] <= 1 for v in edges.values()), f"{edges}")
+
+    if page_wanted("purchase-lines"):
+        TABS = """() => { const rows = [...document.querySelectorAll('.main .purchtabs .tabs')], row = rows[0], h1 = document.querySelector('.main h1');
+          const on = row && row.querySelector('.tab.on'), r = row && row.getBoundingClientRect(), o = on && on.getBoundingClientRect();
+          return { rows: rows.length, pills: document.querySelectorAll('.main .purchtabs .purchsub, .main .purchtabs a').length,
+            tabs: row ? [...row.querySelectorAll('.tab')].map(t => t.textContent) : [], on: on ? on.textContent : null,
+            under: !!(row && h1) && r.top >= h1.getBoundingClientRect().bottom, inView: !!o && o.left >= r.left - 1 && o.right <= r.right + 1,
+            sideways: document.documentElement.scrollWidth - innerWidth }; }"""
+        want = ["Purchase lines", "Purchase files", "Fab library", "Fab groups", "Samples vs bulk", "Supplier list", "Plan purchases"]
+        got = {}
+        for size, look in ((DESK, "computer"), (PHONE, "phone")):
+            for addr, lit in (("purchase-lines", "Purchase lines"), ("samples", "Samples vs bulk"), ("plan", "Plan purchases"),
+                              (f"group/{rich['group']}" if rich else "groups", "Fab groups")):
+                page = tab("light", size)
+                open_at(page, addr, None)
+                page.wait_for_selector(".main .purchtabs .tab.on")
+                page.wait_for_timeout(600)          # the tab row settles the tab picked into view after a frame
+                t = page.evaluate(TABS)
+                got[f"{addr} {look}"] = [t["rows"] == 1 and t["pills"] == 0 and t["tabs"] == want and t["on"] == lit and t["under"] and t["inView"] and t["sideways"] <= 1, t, page.errors[:2]]
+                page.context.close()
+        check("Look v2 frame pass: Purchases has one tab row under the title (Purchase lines · Purchase files · Fab library · Fab groups · "
+              "Samples vs bulk · Supplier list · Plan purchases), no row of pills; the page shown is lit (a Fab group's page lights Fab groups), "
+              "in view on a phone, nothing sideways",
+              all(v[0] and not v[2] for v in got.values()), f"{ {k: v for k, v in got.items() if not v[0] or v[2]} }")
+
+        # a table asked for while the browser is offline
+        page = tab("light", DESK)
+        open_at(page, "purchase-lines", None)
+        page.wait_for_selector(".main .rpt .grid tbody tr")
+        page.context.set_offline(True)
+        page.fill(".main .rpt .rctool input.search", "MU")
+        page.keyboard.press("Enter")
+        try:
+            page.wait_for_selector(".main .rpt .estate.err", timeout=15000)
+        except Exception:  # noqa: BLE001 - said by the check
+            pass
+        said = page.evaluate("(document.querySelector('.main .rpt .estate.err .eline') || {}).textContent || ''")
+        clear = page.locator(".main .rpt .rpt-clear").count()
+        page.context.set_offline(False)
+        try:
+            page.wait_for_selector(".main .rpt .grid tbody tr", timeout=20000)
+        except Exception:  # noqa: BLE001 - said by the check
+            pass
+        back = page.locator(".main .rpt .grid tbody tr").count()
+        check("Look v2 frame pass: a table asked for while offline says \"You're offline: this list shows when you're back online\" (not that the "
+              "server refused a filter, no Clear filters), and shows its rows by itself once back online",
+              said == "You're offline: this list shows when you're back online" and clear == 0 and back > 0,
+              f"said {said!r} clear {clear} rows back {back} {[e for e in page.errors if 'Failed to load resource' not in e and 'ERR_INTERNET' not in e][:3]}")
+        page.context.close()
 
 
 def package_d(browser, p, app, check):
@@ -1225,15 +1301,18 @@ def package_d(browser, p, app, check):
     # the Dashboard: one plain line a panel, the method folded; labels at 4.5:1; panel 1's headers stay in view
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
     folds = page.evaluate("[...document.querySelectorAll('.pg .howfold')].map(d => d.open)")
-    lead = page.evaluate("document.querySelector('.pg .leadbox .lead').textContent")
+    lead = page.evaluate("document.querySelector('.pg .db-lead').textContent")          # look v2 (10 Dec 2026): one line; the rest behind the ⓘ
     ratios = page.evaluate("""() => { const lum = c => { const m = c.match(/[\\d.]+/g).map(Number); const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
         return [...document.querySelectorAll('.pg .stack-seg span')].map(e => { const a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(e.parentElement).backgroundColor); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); }); }""")
     page.evaluate("document.querySelector('.pgbox').scrollTop = document.querySelector('.pg table.sticky').getBoundingClientRect().top - document.querySelector('.pgbox').getBoundingClientRect().top + 60"); page.wait_for_timeout(300)      # (part F1: the made-up data's table is short)
     stuck = page.evaluate("(() => { const th = document.querySelector('.pg table.sticky thead th'), box = document.querySelector('.pgbox'); return Math.abs(th.getBoundingClientRect().top - box.getBoundingClientRect().top) < 3; })()")
-    check("Package D: the Dashboard opens with one plain line, each panel's method folded under \"How this is worked out\"; panel 2's labels at 4.5:1 or more; "
-          "panel 1's headers stay in view as the page scrolls",
-          lead.startswith("What you pay against what it should cost") and len(lead) < 140 and len(folds) >= 4 and not any(folds) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
-          f"{lead!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
+    page.click(".framehead .pginfo-btn"); page.wait_for_timeout(200)
+    info = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
+    page.keyboard.press("Escape")
+    check("Package D: the Dashboard opens with one plain line (80 characters at most; the lead in full and the method behind the ⓘ), each panel's method folded "
+          "under \"How this is worked out\"; panel 2's labels at 4.5:1 or more; panel 1's headers stay in view as the page scrolls",
+          lead.startswith("What you pay against what it should cost") and len(lead) <= 80 and "where the money goes" in info and "Panels 1, 2 and 4" in info and len(folds) >= 4 and not any(folds) and ratios and min(ratios) >= 4.5 and stuck and not page.errors,
+          f"{lead!r} {info[:80]!r} folds {folds} ratios {[round(r, 2) for r in ratios][:8]} stuck {stuck} {page.errors[:3]}")
     # Budget asked for with nothing chosen: said on the page, nothing refused in the console
     page.goto(f"{app.base}/#budget"); page.wait_for_selector("#bg-codes")
     page.click(".pg button:has-text('Work out')")
@@ -1242,14 +1321,14 @@ def package_d(browser, p, app, check):
     check("Package D: Budget asked for with no fabric chosen says so on the page, with no refusal in the console", "Choose the fabrics first" in said and not page.errors, f"{said!r} {page.errors[:3]}")
     page.context.close()
 
-    # phones: the lead and the method fold behind "About this page", as package C's pages do
+    # phones: the lead in full and the method behind the ⓘ beside the title (look v2, 10 Dec 2026; was "About this page")
     page = page_at(device="iPhone SE")
     page.goto(f"{app.base}/#dashboard"); page.wait_for_selector(".pg .stack-seg")
-    hid = page.evaluate("getComputedStyle(document.querySelector('.pg .leadbox')).display === 'none' && !!document.querySelector('.pg .about-btn')")
-    page.tap(".pg .about-btn"); page.wait_for_timeout(300)
-    opened = page.evaluate("getComputedStyle(document.querySelector('.pg .leadbox')).display !== 'none' && !!document.querySelector('.pg .leadbox .howfold')")
+    hid = page.evaluate("!document.querySelector('.pg .leadbox') && !document.querySelector('.pg .about-btn') && !!document.querySelector('.framehead .pginfo-btn')")
+    page.tap(".framehead .pginfo-btn"); page.wait_for_timeout(300)
+    opened = page.evaluate("(document.querySelector('.framehead .pginfo-pop:not([hidden])') || {}).textContent || ''")
     wide = page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    check("Package D: on a phone the Dashboard's lead and method fold behind \"About this page\", nothing sideways", hid and opened and wide and not page.errors, f"{hid} {opened} {wide} {page.errors[:3]}")
+    check("Package D: on a phone the Dashboard's lead and method are behind the ⓘ beside the title, nothing sideways", hid and "Panels 1, 2 and 4" in opened and wide and not page.errors, f"{hid} {opened[:80]!r} {wide} {page.errors[:3]}")
 
 
 def package_e(browser, p, app, check):
@@ -1281,7 +1360,15 @@ def package_e(browser, p, app, check):
         line: (a => a ? getComputedStyle(a, '::before').height : '')(document.querySelector('#rail .item.active')),
         margin: parseFloat(getComputedStyle(document.querySelector('.main')).marginLeft),
         sideways: document.documentElement.scrollWidth - innerWidth,
-        fit: document.querySelector('meta[name=viewport]').content.includes('viewport-fit=cover') } }"""
+        fit: document.querySelector('meta[name=viewport]').content.includes('viewport-fit=cover'),
+        // GP, 10 Dec 2026: the raised centre 44 px, about 8 px over the bar; the names 12/16 at 500; room for the iPhone's home bar
+        // (the bar's own padding and height take env(safe-area-inset-bottom): read from the style sheet, as an emulated phone has no inset)
+        circle: (c => [Math.round(c.width), Math.round(r.top - c.top)])(document.querySelector('#rail .item[data-id="costs"] .ico').getBoundingClientRect()),
+        names: [...new Set(tabs.filter(t => !t.classList.contains('active')).map(t => getComputedStyle(t.querySelector('.lbl')).lineHeight + ' ' + getComputedStyle(t.querySelector('.lbl')).fontWeight))],
+        safe: (() => { const all = []; const walk = rules => { for (const x of rules) { if (x.cssRules) walk(x.cssRules); if (x.selectorText) all.push(x); } };
+          for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} }
+          return [all.some(x => x.selectorText.split(',').map(t => t.trim()).includes('.rail') && /safe-area-inset-bottom/.test(x.style.paddingBottom || x.style.padding || '')),
+                  all.some(x => /safe-area-inset-bottom/.test(x.style.getPropertyValue('--tabbar')))]; })() } }"""
     # 1. the bottom bar on four phones; the page's end clear of it
     for dev in ("iPhone SE", "iPhone 13", "Pixel 7", "iPhone 13 landscape"):
         page = ctx_page(dev)
@@ -1299,24 +1386,33 @@ def package_e(browser, p, app, check):
         purch_lit = page.evaluate("[...document.querySelectorAll('#rail .item.active')].filter(t => t.offsetParent).map(t => t.dataset.id)")
         av = page.evaluate("(() => { const a = document.querySelector('#avatar').getBoundingClientRect(); return [a.top < 80, a.right >= innerWidth - 24, Math.round(a.width) >= 44]; })()")
         page.evaluate("location.hash = '#rightcost'"); page.wait_for_selector(".crows .crow")
+        # a toast sits 16 px or more above the bar (GP, 10 Dec 2026)
+        page.evaluate("RP.shell.toast('Saved')"); page.wait_for_timeout(300)
+        lifted = page.evaluate("(t => t ? Math.round(document.querySelector('#rail').getBoundingClientRect().top - t.getBoundingClientRect().bottom) : null)(document.querySelector('#toast:not([hidden]), .toast'))")
         page.tap(".main .fab")          # IA v3 (Q4): New cost stays on Right cost's page on a phone
         page.wait_for_timeout(800)
         popup = page.get_attribute(".scrim[data-popup]", "data-tab") if page.locator(".scrim[data-popup]").count() else None
         page.go_back(); page.wait_for_timeout(600)
         gone = page.locator(".scrim[data-popup]").count() == 0
         check(f"IA v3, the bottom bar on {dev}: Home, Prices, Right cost, Rates and Purchases across the foot (GP, 9 Dec 2026), each "
-              f"56 px with its 12 px name under its icon, Right cost then Home marked, a purchase page lighting Purchases; the account is the avatar at the "
+              f"56 px with its 12 px name (16 px line, 500) under its icon, never cut; Right cost raised in a 44 px circle about 8 px over the bar; the bar's "
+              f"padding and height take the iPhone's home bar (safe area); a toast 16 px or more above the bar (GP, 10 Dec 2026); Right cost then Home marked, "
+              f"a purchase page lighting Purchases; the account is the avatar at the "
               f"top right (44 px); the page takes the whole width and its end stays above the bar; New cost (on Right cost's page) opens the popup and Back closes it",
               b["ids"] == ["home", "market", "costs", "rates", "purchases"] and purch_lit == ["purchases"] and av == [True, True, True] and b["rail"][0] == 0 and b["rail"][1] == b["w"] and b["rail"][3] == b["h"]
               and b["tall"] >= 56 and b["wide"] >= 44 and b["font"] >= 12 and not b["cut"] and b["under"] and b["active"] == ["costs"] and b["line"] == "3px"
               and b["margin"] == 0 and b["sideways"] <= 0 and b["fit"] and end[0] <= end[1] and end2[0] <= end2[1] and home == ["home"] and popup == "cost" and gone
-              and not page.errors, f"{b} end {end} {end2} home {home} purchases {purch_lit} avatar {av} popup {popup} gone {gone} {page.errors[:3]}")
+              and b["circle"][0] == 44 and 6 <= b["circle"][1] <= 10 and b["names"] == ["16px 500"] and b["safe"] == [True, True] and lifted is not None and lifted >= 16
+              and not page.errors, f"{b} end {end} {end2} home {home} purchases {purch_lit} avatar {av} popup {popup} gone {gone} toast {lifted} {page.errors[:3]}")
         page.context.close()
     # an iPad Mini is not a phone: the side panel as on a computer, nothing sideways
     page = ctx_page("iPad Mini")
     page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
     ipad = page.evaluate("[getComputedStyle(document.querySelector('#rail')).flexDirection, !!document.querySelector('#avatar').offsetParent, [...document.querySelectorAll('#rail .item.ponly')].some(t => t.offsetParent), document.documentElement.scrollWidth - innerWidth]")
-    check("Package E: on an iPad Mini the side panel is the computer's (no bottom bar), nothing sideways", ipad == ["column", True, False, 0] and not page.errors, f"{ipad} {page.errors[:3]}")
+    # GP, 10 Dec 2026: a tablet's side panel items 44 px to tap, the panel still 48 px
+    ipad_items = page.evaluate("[Math.round(document.querySelector('#rail').getBoundingClientRect().width), Math.min(...[...document.querySelectorAll('#rail .item')].filter(t => t.offsetParent).map(t => Math.round(t.getBoundingClientRect().height)))]")
+    check("Package E: on an iPad Mini the side panel is the computer's (no bottom bar), nothing sideways; its items 44 px to tap, the panel 48 px (GP, 10 Dec 2026)",
+          ipad == ["column", True, False, 0] and ipad_items == [48, 44] and not page.errors, f"{ipad} {ipad_items} {page.errors[:3]}")
     page.context.close()
 
     # 2. compact rows on an iPhone 13: four or more in view, a tap opens the fabric, the tick its own 44 px; the switch kept
@@ -1682,14 +1778,19 @@ def package_e(browser, p, app, check):
           f"{es} again {again} none {none} {page.errors[:3]}")
     page.context.close()
 
-    # 8. the side panel (IA v3 C10, GP 9 Dec 2026): ink navy, 56 px folded, opens over the page on hover and by keyboard, no
-    # toggle; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; no "Soon" until hovered or clicked; no
-    # request to Google's fonts (Poppins is the app's own); pictures of it folded, open and on a phone, light and dark
+    # 8. the side panel (IA v3 C10, GP 9 Dec 2026; GP 10 Dec 2026): ink navy, flush to the screen's edge, 48 px folded, opens
+    # over the page to 232 px after a short pause on hover (never on a quick pass) and by keyboard, no toggle; the page starts
+    # at 72 px; Downloads' note to the right of the open panel; words on the navy, on aqua and on the page 4.5:1 or more, light
+    # and dark; no "Soon" until hovered or clicked; no request to Google's fonts (Poppins is the app's own); Look v2: no 800
+    # weight on Home or Right cost, nothing under 12 px on Home; pictures of it folded, open and on a phone, light and dark
     shots = os.environ.get("RIGHTPRICE_SHOTS") or tempfile.mkdtemp(prefix="rightprice-panel-")
     os.makedirs(shots, exist_ok=True)
     PANEL = """() => { const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; };
       const fly = document.querySelector('#flyout');
       return { rail: box('#rail'), open: document.body.classList.contains('rail-open'), main: Math.round(parseFloat(getComputedStyle(document.querySelector('.main')).marginLeft)),
+        left: Math.round(Math.min(...[...document.querySelector('.main').children].filter(e => e.getBoundingClientRect().height).map(e => e.getBoundingClientRect().left))),
+        item: (b => b ? [Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height), Math.round(b.querySelector('svg').getBoundingClientRect().width)] : null)(document.querySelector('#rail .grp.menus .item')),
+        edge: getComputedStyle(document.querySelector('#rail')).borderRightWidth, logo: Math.round(document.querySelector('#rail .logo').getBoundingClientRect().width),
         items: [...document.querySelectorAll('#rail .grp.menus .item')].filter(t => !t.hidden).map(t => t.dataset.id),
         foot: [...document.querySelectorAll('#rail .item.foot')].map(t => t.dataset.id),
         names: [...document.querySelectorAll('#rail .grp.menus .item .lbl')].map(l => +getComputedStyle(l).opacity),
@@ -1710,6 +1811,14 @@ def package_e(browser, p, app, check):
         page.goto(f"{app.base}/#yarn"); page.wait_for_function(DRAWN, arg=".pgbox > .pg")
         page.mouse.move(900, 600); page.wait_for_timeout(400)
         folded = page.evaluate(PANEL)
+        # the pause (GP, 10 Dec 2026): a quick pass over the folded panel opens nothing; resting on it opens it after about 180 ms
+        page.mouse.move(24, 300); page.wait_for_timeout(60); page.mouse.move(900, 300); page.wait_for_timeout(400)
+        passed = page.evaluate(PANEL)["open"]
+        page.mouse.move(24, 300); page.wait_for_timeout(90)
+        early = page.evaluate(PANEL)["open"]
+        page.wait_for_timeout(300)
+        rested = page.evaluate(PANEL)["open"]
+        page.mouse.move(900, 600); page.wait_for_timeout(600)
         page.screenshot(path=os.path.join(shots, f"desktop-{theme}-folded.png"))
         page.hover('#rail .item[data-id="market"]'); page.wait_for_timeout(500)
         hovered = page.evaluate(PANEL)
@@ -1733,9 +1842,11 @@ def package_e(browser, p, app, check):
         page.hover('.main .tabs .tab[data-tab="groups"]'); page.wait_for_timeout(300)
         tip = page.evaluate("(t => t && !t.hidden ? t.textContent : '')(document.querySelector('#tip'))")
         page.mouse.move(900, 600); page.wait_for_timeout(300)
-        page.hover("#rail"); page.wait_for_timeout(300)
+        page.hover("#rail"); page.wait_for_timeout(400)
         page.click('#rail .item.foot[data-id="downloads"]'); page.wait_for_timeout(300)
         note = page.evaluate("(n => n ? n.textContent : '')(document.querySelector('.footnote'))")
+        # the note to the right of the open panel: it covers neither the panel's names nor Notifications
+        note_at = page.evaluate("(n => n ? [Math.round(n.getBoundingClientRect().left), Math.round(document.querySelector('#rail').getBoundingClientRect().left) + 232] : null)(document.querySelector('.footnote'))")
         page.mouse.move(900, 600); page.mouse.click(900, 600); page.wait_for_timeout(400)
         page.click("#avatar"); page.wait_for_timeout(400)
         page.screenshot(path=os.path.join(shots, f"desktop-{theme}-account-menu.png"))
@@ -1754,7 +1865,17 @@ def package_e(browser, p, app, check):
         moved = page.evaluate(PANEL)["open"]
         page.mouse.move(900, 600); page.wait_for_timeout(600)
         mouse = [home_shut, clicked, moved, page.evaluate(PANEL)["open"]]
+        # Look v2 (GP, 10 Dec 2026): no 800 weight on Home or Right cost (the shell and the shared look), nothing under 12 px on Home
+        HEAVY = "[...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && +getComputedStyle(e).fontWeight >= 800).map(e => e.tagName + '.' + e.className).slice(0, 5)"
+        SMALL = """[...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'
+          && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.tagName + '.' + e.className + ' ' + e.textContent.trim().slice(0, 20)).slice(0, 5)"""
+        page.keyboard.press("Escape"); page.mouse.move(900, 600)
+        page.goto(f"{app.base}/#dashboard"); page.wait_for_function(DRAWN, arg=".pgbox > .pg"); page.wait_for_timeout(600)
+        look = [page.evaluate(HEAVY), page.evaluate(SMALL)]
+        page.goto(f"{app.base}/#rightcost"); page.wait_for_selector('.main .tabs .tab.on'); page.wait_for_timeout(600)
+        look.append(page.evaluate(HEAVY))
         panel[theme] = dict(folded=folded, hovered=hovered, left=left, keyed=keyed, escaped=escaped, acct=acct, before=before, tip=tip, note=note, mouse=mouse,
+                            pause=[passed, early, rested], note_at=note_at, look=look,
                             contrast=on_navy + on_aqua + on_page, google=google, poppins=poppins, errors=page.errors[:3])
         page.context.close()
         # a phone: the bar Home · Prices · Right cost (raised, in the centre) · Rates · Purchases
@@ -1768,10 +1889,12 @@ def package_e(browser, p, app, check):
         page.context.close()
     bad = {t: [(s, c) for s, c in v["contrast"] if c < 4.5] for t, v in panel.items()}
     ok_ = all(
-        v["folded"]["rail"] == [10, 10, 56, 880] and not v["folded"]["open"] and v["folded"]["main"] == 76 and v["folded"]["toggle"] == 0
+        v["folded"]["rail"] == [0, 0, 48, 900] and not v["folded"]["open"] and v["folded"]["main"] == 48 and v["folded"]["left"] >= 72 and v["folded"]["toggle"] == 0
+        and v["folded"]["item"] == [36, 36, 18] and v["folded"]["edge"] == "1px" and v["folded"]["logo"] == 32
+        and v["pause"] == [False, False, True] and v["note_at"] and v["note_at"][0] >= v["note_at"][1] and v["look"] == [[], [], []]
         and v["folded"]["items"] == ["home", "costs", "market", "rates", "purchases"] and v["folded"]["foot"] == ["uploads", "downloads", "notifications"]
         and max(v["folded"]["names"]) == 0
-        and v["hovered"]["open"] and v["hovered"]["rail"] == [10, 10, 224, 880] and v["hovered"]["main"] == 76 and min(v["hovered"]["names"]) == 1
+        and v["hovered"]["open"] and v["hovered"]["rail"] == [0, 0, 232, 900] and v["hovered"]["main"] == 48 and min(v["hovered"]["names"]) == 1
         and v["hovered"]["fly"] == ["Market prices", ["Yarn prices", "Cotton prices", "Exchange rates"], 0]
         and not v["left"]["open"] and v["keyed"]["open"] and not v["escaped"]["open"]
         and v["acct"]["fly"] and "Log out" in v["acct"]["fly"][1] and v["mouse"] == [True, False, True, False]
@@ -1779,7 +1902,10 @@ def package_e(browser, p, app, check):
         and not v["google"] and v["poppins"] and not v["errors"]
         and re.sub(r"\n\d+", "", v["bar"][0]) == "Home · Prices · Right cost · Rates · Purchases" and v["bar"][1] and abs(v["bar"][2]) <= 2 and v["bar"][3]
         for v in panel.values()) and not any(bad.values())
-    check("IA v3 C10: the side panel is ink navy, 56 px folded, opens to 224 px over the page on hover and by keyboard (Escape folds it), no toggle; "
+    check("IA v3 C10 and GP's side panel of 10 Dec 2026: the side panel is ink navy, flush to the screen's edge (x 0, full height, a 1 px line on its right), "
+          "48 px folded with 36 px items, 18 px icons and a 32 px logo; it opens to 232 px over the page after a short pause on hover (not at 90 ms, "
+          "open by 390 ms, never on a quick pass) and by keyboard (Escape folds it), no toggle; the page starts at 72 px or more; Downloads' note to the right "
+          "of the open panel; no 800 weight on Home or Right cost, nothing under 12 px on Home (Look v2); "
           "hovering Home closes an open pop-up, a click folds it, moving on it opens it again and leaving folds it; "
           "Market prices' pop-up has its three links and no heading; words on the navy, on aqua and on the page 4.5:1 or more, light and dark; "
           "no Soon until Group items or Downloads is hovered or clicked; Poppins, no request to Google's fonts; the phone's bar Home · Prices · "
@@ -2009,7 +2135,8 @@ CHECK_TAGS = {
           "FE-RightCost-Uploads", "FE-Purchases-Plan", "FE-Compare", "FE-Pack", "FE-Market-Shared", "FE-Market-Yarn", "FE-Market-Cotton",
           "FE-Market-FX", "FE-Market-BringIn", "FE-Market-CottonIn", "FE-Market-FXIn", "FE-Rates-Shared", "FE-Rates-RateCard", "FE-Rates-CostSheets", "FE-Rates-Settings",
           "FE-Market-YarnForecast", "FE-Market-CostAhead", "FE-Purchases-Shared", "FE-Purchases-PricePopup", "FE-Purchases-FabGroup", "FE-Purchases-FabGroups",
-          "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-BulkUpload", "FE-Uploads"],
+          "FE-Purchases-Files", "FE-Purchases-Lines", "FE-Purchases-FabLibrary", "FE-BulkUpload", "FE-Uploads", "FE-Rates-Freight",
+          "FE-Purchases-SamplesBulk"],
     "1b": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-RightCost-Shared", "FE-Purchases-Shared"],
     "1c": ["FE-Shell", "FE-Kit", "FE-RightCost-List", "FE-Suppliers", "FE-Supplier-Page", "FE-Fabric-Page", "FE-RightCost-Shared",
            "FE-Purchases-Shared", "FE-Purchases-FabGroup", "FE-Purchases-SamplesBulk"],
@@ -2536,6 +2663,7 @@ def main():
                                      else page.locator(".main .grid .upst.done").count() >= 1))
                         check(f"Stage 2: {title} opens ({look})", good, "" if good else f"{page.title()!r}, sideways {wide}, colours {got}, console {page.errors[:3]}")
                         page.context.close()
+                frame_pass(tab, open_at, app, rich, check)          # Look v2 frame pass (10 Dec 2026): one left edge, Purchases' tab row, offline
 
             # ---------------------------------------------------------------- 1b. Right cost made readable (GP's UI review, 30 Nov 2026)
             if run_section("1b"):

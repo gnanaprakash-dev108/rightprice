@@ -37,7 +37,6 @@
           stat("With the mill cost sheets", t.with_sheets ? rs(t.with_sheets) : "—", t.with_sheets ? `${sgn(t.with_sheets_pct)}% from today` : !(r.sheets && r.sheets.length) ? "no mill cost sheet changes a mill cost input" : none ? "no forecast yet: this figure is the month ahead's, with the mill cost sheets' inputs" : "no mill input changed")),
           r.previous_note ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.previous_label}: `), r.previous_note + ". Add dated yarn rates (Market prices > Yarn prices) or keep a price series reaching back to it to tell the two apart.") : null,
           !none && t.flat ? h("div", { class: "notice warn", role: "note" }, h("b", {}, `${r.flat_label}: `), allFlat ? `no model beat "price stays as today" for the yarns of these fabrics, so the predicted cost is today's cost. It is not a prediction that prices will hold.` : `${t.flat} of these ${r.rows.length} fabrics rest only on yarns for which no model beat "price stays as today"; their predicted cost is today's (marked flat in the table).`) : null,
-          note(r.note, "info"), note(r.sheets_note, "info"),
           h("div", { class: "card" }, h("h2", {}, `${r.rows.length} fabrics`),
             none ? dataGrid({ columns: ["Code", "Source", "Supplier", "Warp", "Weft", "Metres", `Previous (${r.previous_label})`, "Current", "Change from previous %"],
               rows: r.rows.map(x => [x.code, x.source, x.supplier, x.warp, x.weft, x.metres, x.previous, x.current, x.previous_is_today ? "the same: no dated rate" : x.from_previous_pct]) }, { id: none ? "budget-untrained" : "budget", label: "Budget", unit: ["fabric", "fabrics"], export: exp("Budget"), filter: r.rows.length > 12, onRow: row => { const x = r.rows.find(y => y.code === row[0]); if (x) fill(rests, restsOn(x, r)); rests.scrollIntoView({ block: "nearest" }); } }) :
@@ -47,14 +46,16 @@
             h("p", { class: "sub", style: "margin:8px 0 0" }, "Click a fabric to see the yarn prices each of its figures rests on."), rests),
           r.skipped.length ? h("details", { class: "card" }, h("summary", {}, `${r.skipped.length} not costed`), dataGrid({ columns: ["Code", "Why"], rows: r.skipped.map(s => [s.code, s.why]) }, { id: "budget-not-costed", label: "Not costed", unit: ["fabric", "fabrics"], export: exp("Not costed") })) : null);
         if (r.rows[0]) fill(rests, restsOn(r.rows[0], r));
+        info(r.note, r.sheets_note);          // look v2 (10 Dec 2026): the result's two method notes behind the ⓘ, not on the page
       } catch (e) { err(out, e); }
     };
     const rests = h("div", { class: "yf-rests" });
     const restsOn = (x, r) => h("div", { class: "notice info" }, h("b", {}, `${x.code}: what each figure rests on`),
       [["previous", `Previous (${r.previous_label})`], ["current", "Current"], ["predicted", `Predicted (${r.month_label})`]].map(([k, lbl]) => h("div", { style: "margin-top:6px" }, h("b", {}, lbl + ": "), x.rests_on[k].join("; "))));
     // no paragraph on the page: what it does is behind the ⓘ beside the title (CLAUDE.md rule 5, IA v3)
-    if (ctx.info) ctx.info("What a fabric, or a set of fabrics, would cost on last month's, today's and a coming month's yarn prices.",
-      "A fabric or a set of fabrics on a previous month's yarn prices, today's, and a month ahead's from the yarn forecast; and with the latest mill cost sheets' inputs. Every figure says which yarn prices it rests on.");
+    const info = (...extra) => { if (ctx.info) ctx.info("What a fabric, or a set of fabrics, would cost on last month's, today's and a coming month's yarn prices.",
+      "A fabric or a set of fabrics on a previous month's yarn prices, today's, and a month ahead's from the yarn forecast; and with the latest mill cost sheets' inputs. Every figure says which yarn prices it rests on.", ...extra); };
+    info();
     return [
       h("div", { class: "card" }, h("div", { class: "fields bg-fields" },
         h("div", { class: "field wide" }, h("label", { for: "bg-codes" }, "Fabric codes (Right cost rows)"), codes),

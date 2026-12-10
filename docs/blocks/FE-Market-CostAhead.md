@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2: Market prices (10 Dec 2026, branch look-g2; GP's approval after the cold UI/UX review; not merged)
+
+The result's two method notes (only the yarn moves; the mill cost sheets' inputs) moved from the page to the ⓘ beside the title. On a phone the fields' selects and button at 44 px. Checked: blocks_check ALL OK, ruff, node --check, check_browser for the Market blocks; screenshots before and after at 1440 and on an iPhone 13 (made-up data).
+
 ## IA v3 part D, Market prices (9 Dec 2026, branch claude/peaceful-gates-22pf80-t2-market; docs/specs/ia-v3.md D1-D11, picture 02, check round 36; not merged)
 
 Fabric cost ahead: the Budget page drawn as it is under the Yarn forecast's chips (`#forecast/ahead`; `#budget` opens there). Its explanation moved behind the ⓘ beside the title; nothing else changed. Checked: check_browser market (the same request and answer as the Budget's), 2-forecast.

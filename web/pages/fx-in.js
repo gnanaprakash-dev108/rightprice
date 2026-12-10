@@ -32,7 +32,7 @@
       } catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
     } }, h("h3", {}, "Bring in a table of rates"),
       h("p", { class: "sub" }, "A .csv or .xlsx, one rate per row; nothing is entered unless every row reads."),
-      h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end" }, input, h("button", { class: "btn primary", type: "submit" }, "Bring in the rates")), msg);
+      h("div", { class: "fields fx-in-file" }, input, h("button", { class: "btn primary", type: "submit" }, "Bring in the rates")), msg);
   }
 
   function rateForm(d) {
@@ -46,7 +46,7 @@
         toast(`Rate entered: ${r.currency} ${monthWords(r.month)} Rs ${fmt(r.rate, 4)}` + (r.in_force ? "" : " (kept: the rate paid holds for that month)")); location.hash = "#fx";
       } catch (err) { msg.replaceChildren(h("div", { class: "notice err", role: "alert" }, err.message)); }
     } }, h("h3", {}, "Enter a rate"),
-      h("div", { class: "fields", style: "grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end" },
+      h("div", { class: "fields fx-in-fields" },
         f("fx-cur", "Currency", h("input", { id: "fx-cur", type: "text", maxlength: "3", required: true, placeholder: "USD" })),
         f("fx-month", "Month", h("input", { id: "fx-month", type: "month", required: true })),
         f("fx-rate", "Rupees per unit", h("input", { id: "fx-rate", type: "number", min: "0.01", step: "any", required: true })),

@@ -1,0 +1,4 @@
+/* FE-Market-FXIn: Market prices > Exchange rates > Bring in exchange rates' own look (web/pages/fx-in.js). Its own file since
+   the Look v2 frame pass (10 Dec 2026): the styles it set inline moved here. */
+.pg .fx-in-file { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
+.pg .fx-in-fields { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; }

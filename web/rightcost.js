@@ -53,8 +53,8 @@ function soonOn(el, words) {
 }
 
 /* ------------------------------------------------------------------ the side panel
-   A computer (IA v3 part C): a navy card floating 10 px from the edges, folded 56 px (icons), open 224 px (icon and name),
-   lying over the page (the page never moves). No toggle: the pointer over the folded panel opens it, leaving folds it; Tab
+   A computer (IA v3 part C; GP, 10 Dec 2026): a navy panel flush to the screen's edge, folded 48 px (icons), open 232 px (icon and name),
+   lying over the page (the page never moves). No toggle: the pointer resting on the folded panel opens it, leaving folds it; Tab
    into it opens it, Escape folds it; on a touch screen a first tap opens it, the next tap opens the page. The page you are
    on: an aqua pill. A phone: the bar at the foot (web/phone.css), Home · Prices · Right cost (raised centre) · Rates ·
    Purchases; the initials at the top right open the account sheet. */
@@ -127,6 +127,7 @@ function railTapOpens(e) {
 function railUnfold() { if (!onPhone()) document.body.classList.add("rail-open"); }
 function railFold() { railFold.at = Date.now(); document.body.classList.remove("rail-open"); const f = $("#flyout"); if (f && !f.hidden && !onPhone()) { f.hidden = true; railActive(); } footNoteGone(); }
 // the panel and its pop-up are one place for the pointer and the keyboard: it folds once both are left
+const RAIL_PAUSE = 180;          // ms the pointer rests on the folded panel before it opens
 function railWire() {
   const rail = $("#rail"), fly = $("#flyout");
   if (rail.dataset.wired) return; rail.dataset.wired = "1";
@@ -134,12 +135,24 @@ function railWire() {
   const ae = () => document.activeElement, within = () => rail.contains(ae()) || fly.contains(ae());
   const inside = () => rail.matches(":hover") || fly.matches(":hover") || (within() && ae().matches(":focus-visible")) || !!document.querySelector(".footnote:hover");
   const later = () => { clearTimeout(railWire.t); railWire.t = setTimeout(() => { if (!onPhone() && !inside()) { if (within()) ae().blur(); railFold(); } }, 180); };
-  rail.addEventListener("mouseenter", () => { if (!NO_HOVER.matches) { clearTimeout(railWire.t); railUnfold(); } });
+  // the pointer opens it after a short pause on it (GP, 10 Dec 2026), never on a quick pass over it; the menu under the
+  // pointer then opens its pop-up, as if just hovered
+  const soon = () => {
+    if (railWire.o) return;
+    railWire.o = setTimeout(() => {
+      railWire.o = null;
+      if (onPhone() || !rail.matches(":hover") || document.body.classList.contains("rail-open")) return;
+      railUnfold();
+      const b = rail.querySelector(".item.hasfly:hover"); if (b) b.dispatchEvent(new MouseEvent("mouseenter"));
+    }, RAIL_PAUSE);
+  };
+  const notSoon = () => { clearTimeout(railWire.o); railWire.o = null; };
+  rail.addEventListener("mouseenter", () => { if (!NO_HOVER.matches) { clearTimeout(railWire.t); soon(); } });
   // folded by a click with the pointer still on it: moving the pointer opens it again, with no need to leave and come back
-  rail.addEventListener("mousemove", () => { if (!NO_HOVER.matches && !onPhone() && !document.body.classList.contains("rail-open") && Date.now() - (railFold.at || 0) > 300) { clearTimeout(railWire.t); railUnfold(); } });
+  rail.addEventListener("mousemove", () => { if (!NO_HOVER.matches && !onPhone() && !document.body.classList.contains("rail-open") && Date.now() - (railFold.at || 0) > 300) { clearTimeout(railWire.t); soon(); } });
   // an item with no pop-up of its own, hovered, closes the pop-up that is open
   rail.addEventListener("mouseover", e => { const b = e.target.closest(".item"); if (b && !b.classList.contains("hasfly") && !fly.hidden && !onPhone()) { fly.hidden = true; railActive(); } });
-  rail.addEventListener("mouseleave", later);
+  rail.addEventListener("mouseleave", () => { notSoon(); later(); });
   fly.addEventListener("mouseenter", () => clearTimeout(railWire.t));
   fly.addEventListener("mouseleave", () => { if (!onPhone()) later(); });
   // a touch screen focuses on the tap itself (Android Chrome): there only the keyboard's focus opens it, so the first tap does
@@ -151,14 +164,16 @@ function railWire() {
   // a tap anywhere else on a touch screen folds it
   document.addEventListener("pointerdown", e => { if (!onPhone() && document.body.classList.contains("rail-open") && !rail.contains(e.target) && !fly.contains(e.target) && !e.target.closest(".footnote")) railFold(); }, true);
 }
-// Downloads (not built): one line, shown when clicked, beside the panel
+// Downloads (not built): one line, shown when clicked, to the right of the panel (open or folded), so it never covers the
+// panel's names nor the Notifications under it
 function footNote(anchor, title, words) {
   footNoteGone();
   const n = h("div", { class: "footnote", role: "status" }, h("b", {}, title), h("p", {}, words));
   if (onPhone()) { closeLayers(true); return bottomSheet(title, h("p", { class: "footnote-words" }, words)); }
   document.body.append(n);
-  const r = anchor.getBoundingClientRect();
-  n.style.left = (r.right + 14) + "px"; n.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - n.offsetHeight - 8)) + "px";
+  const r = anchor.getBoundingClientRect(), rail = $("#rail").getBoundingClientRect();
+  const open = parseFloat(getComputedStyle(document.body).getPropertyValue("--rail-open")) || rail.width;
+  n.style.left = (Math.max(rail.right, rail.left + open) + 8) + "px"; n.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - n.offsetHeight - 8)) + "px";
   setTimeout(() => addEventListener("pointerdown", function off(e) { if (!n.contains(e.target) && !anchor.contains(e.target)) { n.remove(); removeEventListener("pointerdown", off, true); } }, true), 0);
   return n;
 }
@@ -389,12 +404,12 @@ function rcTabStrip() {
   }
   const cur = tabs.find(x => x[0] === state.tab);
   if (!cur || (cur[2] && cur[2].soon) || !rcTabShown(cur)) state.tab = "items";
-  return h("div", { class: "tabs", role: "tablist", "aria-label": "Right cost" }, tabs.filter(rcTabShown).map(([k, label, o]) => {
+  return RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Right cost" }, tabs.filter(rcTabShown).map(([k, label, o]) => {
     const soon = !!(o && o.soon);
     const b = h("button", { type: "button", role: "tab", class: "tab" + (state.tab === k ? " on" : "") + (soon ? " soon" : ""), "aria-selected": String(state.tab === k), "data-tab": k,
       onclick: soon ? null : () => { state.tab = k; if (k === "desk") deskLoad(); render(); } }, label);
     return soon ? soonOn(b) : b;
-  }));
+  })));          // the one tab row (FE-Kit): on a phone it slides sideways, the tab picked kept in view
 }
 /* The Compare box is built once per visit to the tab and kept across renders (the costing poll, the alerts, the catch-up),
    so a choice being made is not lost; it is built again when the tab is entered again (the old box has left the page). */
@@ -432,11 +447,11 @@ function renderPage(main) {
   })) : null;
   const menuName = MENU_NAME[place.menu];
   const firstTab = tabsOf.length && tabsOf[0][0] === place.tab && id === place.tab;          // a page under a tab (Create cost checks) names itself
-  const crumb = h("div", { class: "crumb" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
-    place.menu && place.menu !== "home" && menuName ? [" › ", h("span", {}, menuName)] : null,
-    " › ", place.key && !firstTab ? [h("a", { href: sectionHref(place.key) || "#" + id }, title), " › ", h("span", {}, place.label)] : h("span", {}, title));
+  // the frame's pieces are FE-Kit's (Look v2): one breadcrumb, one title row (its ⓘ put in by placeInfo), one tab row
+  const crumb = RP.kit.crumb(place.menu && place.menu !== "home" && menuName ? menuName : null,
+    ...(place.key && !firstTab ? [[title, sectionHref(place.key) || "#" + id], place.label] : [title]));
   const head = h("div", { class: "framehead" }, crumb,
-    h("div", { class: "tabsrow" }, h("div", {}, h("div", { class: "headrow" }, h("h1", { class: "title", style: "cursor:default" }, title)), tabs)));
+    h("div", { class: "tabsrow" }, h("div", {}, RP.kit.titleRow(title), tabs)));
   const old = main.querySelector(":scope > .pgbox");
   $("#selbar").hidden = true;
   if (old && old.dataset.address === state.frame && main.firstElementChild && main.firstElementChild.classList.contains("framehead")) { main.firstElementChild.replaceWith(head); RP.kit.placeInfo(old); }      // the page's ⓘ kept (FE-Kit)
@@ -446,7 +461,7 @@ function renderPage(main) {
     if (RP.pages[id]) RP.show(id, rest.join("/"), box, { freshMeta: true });
     else fill(box, h("div", { class: "empty" }, "This page could not be loaded: its file is missing from web/pages/."));
   }
-  const on = main.querySelector(".tab.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
+  main.querySelectorAll(".framehead .tabs").forEach(t => RP.kit.tabRow(t));          // the tab picked kept in view (FE-Kit)
 }
 // what a page may ask of the shell
 RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), alerts: () => !alertsAsk || alertsAsk.failed ? (loadAlerts(), alertsAsk) : alertsAsk, listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r),

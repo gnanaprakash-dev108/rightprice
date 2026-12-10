@@ -5,7 +5,7 @@
 /* the line on top of a mill's chip and its Edit */
 .pg .rc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 8px; }
 .pg .rc-top .rs-chiphead { float: none; margin: 0; }
-.pg .rc-line { margin: 0; color: var(--rp-link); font-size: 13px; font-weight: 500; }
+.pg .rc-line { margin: 0; color: var(--rp-link); font-weight: 500; }
 .pg .rc-right { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .pg .rc-remove { min-height: 36px; }
 .pg .rc-count { color: var(--rp-text2); font-size: 12px; font-weight: 400; margin-left: 6px; }
@@ -19,7 +19,7 @@
 .pg table.rc-compare td.rc-diff.down { color: var(--rp-link); }
 
 /* Edit on a mill's chip */
-.pg .rc-sourcel { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; font-size: 13px; color: var(--rp-text2); max-width: 520px; }
+.pg .rc-sourcel { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; color: var(--rp-text2); max-width: 520px; }
 .pg .rc-source { min-height: 36px; }
 .pg table.rc-edit td.rc-std { color: var(--rp-text2); }
 .pg table.rc-edit td.rc-off input { background: var(--rp-aqua-band); font-weight: 600; }

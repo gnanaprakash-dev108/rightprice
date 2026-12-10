@@ -539,7 +539,14 @@
     function paint() {
       const open = g.el.querySelector(".colpanel");
       let body;
-      if (g.error) {
+      if (g.error && navigator.onLine === false) {
+        // no connection: not the server's refusal nor a filter's fault; the list asks again by itself once the browser is
+        // back online (Look v2 frame pass, 10 Dec 2026)
+        if (!g.onlineAgain) { g.onlineAgain = true; addEventListener("online", () => { g.onlineAgain = false; if (g.error && g.el.isConnected) g.reload(); }, { once: true }); }
+        body = RP.kit.emptyState({ error: true, icon: "offline", title: "The list could not be loaded", line: "You're offline: this list shows when you're back online",
+          button: ["Try again", () => g.reload()], detail: g.error });
+      }
+      else if (g.error) {
         // the server refused what was asked (a filter or a search it does not take): the way back is one click
         const asked = g.q || g.filtersOn() || (o.filtered && o.filtered(g));
         const clear = () => { if (o.clear) return o.clear(g); g.q = ""; if (g.input) g.input.value = ""; g.setFilters({}); };

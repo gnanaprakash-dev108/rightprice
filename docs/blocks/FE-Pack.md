@@ -6,6 +6,10 @@ Write a new entry at the top when a change is made in this block: the date, the 
 
 No section of the old PROGRESS.md was about this block alone. Its history is in the sections listed below (they mention its files).
 
+## Look v2, step 2, group "home" (10 Dec 2026, branch look-g1 from claude/look-1796912143; GP approved after the cold UI/UX review; not merged)
+
+Type on screen only: the title 600 (was 700), the questions 14 px (were 13.5). The printed pack is unchanged.
+
 ## Also in other notes and the history
 
 Sections that mention this block's files (`pack.js`, `pack.css`):

@@ -4,6 +4,49 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2 frame pass: the leftovers between the shared files and the pages (10 Dec 2026, branch look-frame; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+- **Purchases' one tab row** (`purchTabs`): the segmented Order/Fabric/Supplier/Plan bar and its row of pills are one tab row, a tab a
+  page (Purchase lines · Purchase files · Fab library · Fab groups · Samples vs bulk · Supplier list · Plan purchases, the side panel's order),
+  under the page's title as on every page; a Fab group's page lights Fab groups, a supplier's page Supplier list. FE-Kit's tab row: on a
+  phone it slides sideways with the tab picked in view.
+- The crumb's home icon on a phone (44 px to tap) is drawn where it sits on a computer, " › " a space away (it stood off by 6 px).
+- `rightcost.html` links the six new page style files; the Coming soon tab's cursor moved to FE-Kit's one rule.
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards), with section 1's new checks "Look v2 frame pass:" (one left edge, Purchases' one tab row, the offline wording).
+
+## Look v2, step 1: GP's side panel of 10 Dec 2026, the phone bar, the frame on FE-Kit's scale (10 Dec 2026, branch look-step1; GP's "Side panel (GP, 10 Dec 2026)" and "Look v2" in CLAUDE.md rule 5; not merged)
+
+The side panel on a computer (`web/rightcost.css`, `web/rightcost.js` railWire): flush to the screen's edge (x 0, the full
+height, no gap, no rounded corners), 48 px folded, items 36 x 36 with 18 px icons 4 px apart, a 32 px logo, a 1 px line on its
+right instead of a shadow (a shadow only while it lies open over the page); it opens to 232 px after the pointer rests on it
+180 ms (`RAIL_PAUSE`; a quick pass opens nothing; the menu under the pointer then opens its pop-up); the keyboard opens it at
+once, as before. The page starts at 72 px (48 + a 24 px gutter); the selection bar and toasts line up with it. In dark the
+panel is one step lighter than the page (`--rp-rail`, FE-Kit). Downloads' "Coming soon" note opens to the right of the open
+panel, so it covers neither the panel's names nor Notifications. On a tablet (a touch screen 700 px or wider) the items are
+44 px to tap, the panel still 48 px.
+
+The phone's bar (`web/phone.css`): names 12 px on a 16 px line at 500, never cut (Right cost's was clipped at the bottom);
+the raised centre 44 px (was 54), 8 px over the bar (was 19); the bar's padding and height keep the iPhone's home bar
+(`env(safe-area-inset-bottom)`, viewport-fit=cover, as before). Toasts, the offline line and Create cost's "See the cost" sit
+16 px above the bar.
+
+The frame: the breadcrumb, the title and the tab rows are FE-Kit's pieces (`RP.kit.crumb`, `RP.kit.titleRow`,
+`RP.kit.tabRow`): " › " keeps a space each side (the crumb was a flex row that dropped them, on every page that wrote its
+own); Right cost's, the sections' and Purchases' tab rows keep the tab picked in view on a phone with an edge fade. The
+shell's look (`web/rightcost.css`, `web/phone.css`, `web/pages/grid.css`) on FE-Kit's type scale and shapes: titles 24/600
+(22 on a phone), table headers 12/500 in sentence case (were 11 px, 800, capitals), cells 14 px, no 800 weight, nothing
+under 12 px (the sort mark, the route tag, the alert badge, the pop-up's group names), buttons 36 / 32 px with 8 px corners,
+cards and the toolbar 12 px corners, aqua ticks and sliders, menus and pop-ups with the one popup shadow. No page's own style
+file was restyled here (step 2 does the pages), except Home's money tiles, whose figures are the key figure (FE-Home).
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards):
+the side panel's check (section package_e) now measures the panel at x 0, 48 px, 36 px items, 18 px icons, a 32 px logo, a
+1 px line, 232 px open, the page at 72 px or more, the pause (nothing at 90 ms nor on a quick pass, open by 390 ms), the
+Downloads note right of the open panel, no 800 weight on Home or Right cost and nothing under 12 px on Home; the bottom bar's
+check on four phones the 44 px circle 6-10 px over the bar, the names 16 px at 500, the safe area in the bar's padding and
+height, a toast 16 px or more above the bar; an iPad Mini's items 44 px.
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 The costings list (`/api/costs`, the whole list) was asked every 8 s on every page while the costings were being

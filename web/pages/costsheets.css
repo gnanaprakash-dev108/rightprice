@@ -1,0 +1,22 @@
+/* FE-Rates-CostSheets: Rates and settings > Mill rate card > Mill cost sheets' own look (web/pages/costsheets.js). Its own
+   file since the Look v2 frame pass (10 Dec 2026): its rules moved as they were from FE-Rates-Shared (web/pages/rates-shared.css).
+   Colours: FE-Kit's --rp-* only. */
+@media (max-width: 699.98px), (max-height: 499.98px) {
+  /* on a phone: one card a draft (each figure under its heading's name), the tick box a 44 px target, a row's summary as
+     lines of text */
+  .pg .table-wrap:has(> table.cs-drafts) { overflow: visible; max-height: none; border: 0; border-radius: 0; }
+  .pg table.cs-drafts thead { display: none; }
+  .pg table.cs-drafts, .pg table.cs-drafts tbody { display: block; min-width: 0; }
+  .pg table.cs-drafts tr { display: grid; grid-template-columns: 44px repeat(3, 1fr); gap: 6px 12px; padding: 12px 0; border-bottom: 1px solid var(--rp-line); }
+  .pg table.cs-drafts td { display: block; border: 0; padding: 0; text-align: left; white-space: normal; min-width: 0; }
+  .pg table.cs-drafts td.cs-tick { grid-row: 1; grid-column: 1; }
+  .pg table.cs-drafts td.cs-what { grid-row: 1; grid-column: 2 / -1; }
+  .pg table.cs-drafts td[data-label] { grid-column: 2 / -1; }
+  .pg table.cs-drafts td[data-label="Now"] { grid-column: 2; }
+  .pg table.cs-drafts td[data-label="Draft"] { grid-column: 3; }
+  .pg table.cs-drafts td[data-label="Change"] { grid-column: 4; }
+  .pg table.cs-drafts td[data-label]::before { content: attr(data-label); display: block; color: var(--rp-text2); font-size: 12px; }
+  .pg table.cs-drafts td.cs-tick input { width: 22px; height: 22px; margin: 11px; }
+  .pg details.cs-row > summary { display: block; }
+  .pg details.cs-row > summary .tag { display: inline-block; margin: 6px 0 0 !important; }
+}
