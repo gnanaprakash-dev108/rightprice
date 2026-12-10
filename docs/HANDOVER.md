@@ -21,6 +21,21 @@ standing instructions), then this file, then
 
 ## State: everything built is merged and live (7 Dec 2026)
 
+- **Look v2 live (10 Dec 2026, PR 86, build 4c9a145):**
+  - Background: GP asked for a UI/UX review, then approved all six packages.
+  - What changed:
+    - one type scale (title 24/600, body 14, 15 on a phone; no 800 weight; nothing under 12 px);
+    - the side panel flush at 48 px, opening after a 180 ms pause, with the page starting at 72 px;
+    - the phone bar's safe area and a 44 px centre;
+    - one line under each title, with the rest behind the ⓘ;
+    - one page frame and left edge, and no card inside a card;
+    - Purchases on one tab row;
+    - Freight as a read table with an Edit form per row.
+  - Each page with no style file of its own got one.
+  - How it was built: step 1 (shared files) and four page groups ran in parallel, then a frame pass.
+  - The cold code review found no figure changed.
+  - CI lesson: the 14 px body font cut two narrow columns on GitHub's runner (Gap % and Suppliers' Not costed), so they were widened.
+  - Left for later: small phone buttons 35-41 px wide; the rate card's "Last saved" line wraps; Create cost checks has some 13 px text; Fab group has no style file.
 - **Improvement round live (10 Dec 2026, PR 85, build ff0f357):** GP picked five areas from the 34-item improvement
   list and waived further input. Seven tracks, each with a cold review:
   - rate saves refuse a stale version (409);
