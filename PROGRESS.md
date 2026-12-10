@@ -58,6 +58,9 @@ Proposed order, 7 Dec 2026; GP to confirm or reorder. One item at a time.
 
 0a. **IA v3 follow-up:** GP looks at the live site, answers the 68 questions, confirms Azure "Always on" and runs the
    iPhone notification test; then the changes GP picks, as one track.
+0b. **Improvement round (10 Dec 2026, live):** rate edits, India date and time, speed, bulk upload and checks are done.
+   Still on the 34-item list: the meeting sheet (A1) and the rest, in GP's order. GP's question: refuse a rate save only
+   when the same table changed?
 0. **Page-by-page rebuild (GP, 7 Dec 2026; in progress):** look, ease of use and some logic, one page at a time, GP
    names the next page from docs/PAGES.md. Done and live: Fab groups, Negotiation desk, Uploads (PR 72).
 

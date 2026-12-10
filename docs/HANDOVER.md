@@ -21,6 +21,19 @@ standing instructions), then this file, then
 
 ## State: everything built is merged and live (7 Dec 2026)
 
+- **Improvement round live (10 Dec 2026, PR 85, build ff0f357):** GP picked five areas from the 34-item improvement
+  list and waived further input. Seven tracks, each with a cold review:
+  - rate saves refuse a stale version (409);
+  - one India clock (foundation/clock.py; RP.kit.day/when);
+  - costing lookups kept (Qlty-1 10 ms to 0.2 ms);
+  - a DB connection pool (RIGHTPRICE_DB_POOL, default 4);
+  - lighter pages (gzip, content-stamped files);
+  - Bulk upload imports only passed rows (failed rows downloadable, migration 170);
+  - steadier checks (rate put-back guard, forecast server job, rebalanced shards, deploy cache).
+
+  Live check: deep health OK, 0 errors, brain 78 s. The builders' choices were reported to GP. Open question: refuse a
+  rate save only when the same table changed? Lesson: two CI failures were a What-if check racing a re-render, and a
+  client export text changed by the date work while the server file kept ISO.
 - PR 70 merged: Fab library, Purchase lines and Suppliers use Right cost's table (WFX toolbar, item column header,
   Columns panel), each page with its own data; per-page checks; CLAUDE.md.
 - PR 72 merged and live (7 Dec 2026): Fab groups, the Negotiation desk and Uploads on Right cost's table; the
