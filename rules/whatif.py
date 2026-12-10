@@ -102,37 +102,40 @@ def unmoved(key, rate, moves, today):
     return bool(asked) and rs_delta(key, rate, moves, today) == 0.0
 
 
-def costed(r, m, table=None, keep=None):
+def costed(r, m, table=None):
     """(choices, the costing now) of a Right cost row, exactly as its should-cost was costed: the brain's own choices and
-    order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026).
-    keep: what the costings rest on besides the rates object and the choices (memo_key()); with it the costing is kept
-    and given again while none of them moves (track 3: What-if costs every row again on each move asked). The costing
-    kept is shared: read it, never change it."""
+    order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026)."""
     from rules import mill_cards
     ch = r.get("cost_choices") or r.get("choices")
     month = r.get("cost_month")
     m = mill_cards.masters_for_row(r, m)        # IA v3 F5: on the row's mill's card, as its should-cost (Standard without one)
-    k = None
-    if keep is not None:
-        k = (id(m), json.dumps(ch, sort_keys=True, default=str), month or None) + keep
-        hit = _now_memo["costings"].get(k)
-        if hit is not None and hit[0] is m:
-            return ch, hit[1]
     if month:
-        res = masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
-    else:
-        res = masters.cost(dict(ch), m)
-    if k is not None:
-        if len(_now_memo["costings"]) >= NOW_KEEP:
-            _now_memo["costings"].clear()
-        _now_memo["costings"][k] = (m, res)
-    return ch, res
+        return ch, masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
+    return ch, masters.cost(dict(ch), m)
 
 
-# the costings now of What-if's rows (costed(keep=...)): kept for the Standard rates object and what memo_key() names, all
-# forgotten when either moves (a new rate master, a card, dated rates or today's scope prices)
-_now_memo = {"key": None, "costings": {}}
+# the costings now of What-if's rows (kept_costed): kept for the rates object each was costed on and what memo_key() names,
+# all forgotten when the Standard rates object or either of those moves (a new rate master, a card, dated rates, today's prices)
+_now_memo = {"key": None, "m": None, "costings": {}}
 NOW_KEEP = 20000
+
+
+def kept_costed(r, m, table, keep):
+    """costed(r, m, table), kept (track 3: What-if costs every row again on each move asked) per the rates object the row is
+    costed on (Standard or its mill's card), its choices and month, and keep (memo_key(m)). The costing kept is shared: read
+    it, never change it."""
+    from rules import mill_cards
+    mm = mill_cards.masters_for_row(r, m)
+    ch = r.get("cost_choices") or r.get("choices")
+    k = (id(mm), json.dumps(ch, sort_keys=True, default=str), r.get("cost_month") or None) + keep
+    hit = _now_memo["costings"].get(k)
+    if hit is not None and hit[0] is mm:
+        return hit[1]
+    got = costed(r, m, table)
+    if len(_now_memo["costings"]) >= NOW_KEEP:
+        _now_memo["costings"].clear()
+    _now_memo["costings"][k] = (mm, got)
+    return got
 
 
 def memo_key(m):
@@ -182,13 +185,13 @@ def compute(p, rows, today, m=None):
     claim_pct = _check(_num(p, "claim_pct", what="The mill's claim (%)"), "mill's claim", "claim")
     moves = moves_of(p, today)
     table = None                # (the dated rates read by costed() only for a row costed on its order month)
-    keep = memo_key(m)          # each row's costing now kept while its rates, dated rates and today's yarn prices stay (track 3)
+    kept = memo_key(m)          # each row's costing now kept while its rates, dated rates and today's yarn prices stay (track 3)
     out, not_moved = [], {}
     for r in rows:
         if not (r.get("cost_choices") or r.get("choices")) or r.get("should") is None:
             continue
         try:
-            ch, now = costed(r, m, table, keep)
+            ch, now = kept_costed(r, m, table, kept)
         except Exception:          # a costing the engine refuses today: left out of the What-if, as before
             continue
         moved = moved_costing(now, ch, moves, today, cv) if (moves or cv) else now

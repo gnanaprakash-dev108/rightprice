@@ -52,7 +52,7 @@ iPhone 13, every GET address asked once, the example fabric costed). On GitHub a
 parts of `check_server.py` and `check_browser.py` call it (directly, or through another check file that imports it) and
 takes those parts' blocks from `CHECK_TAGS`. So a change to a page and its check file runs that page's checks. Nothing is
 kept by hand: a check file no part calls fails `tools/blocks_check.py`. Still every check: `checks/fixtures/`,
-`checks/golden_costing.py`, a check file used outside any part, a check file whose parts cover more than six blocks
+`checks/golden_costing.py`, `checks/fast_resolve.py`, a check file used outside any part, a check file whose parts cover more than six blocks
 (the AI assistant's part is left out when another part already runs it), and `check_server.py`, `check_browser.py`,
 `check_engine.py`, `tools/`, the workflow. One exception: a change to `check_server.py` or `check_browser.py` that only
 changes their tables `SECTIONS`, `CHECK_TAGS`, `CHECK_NEEDS` or `DEALT_LAST` (the rest of the file the same, as Python

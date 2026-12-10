@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+The fabric list with yarn moves (`list_view` with `yarn_pct`: What-if's, the pack's, Claude's) was costed again for
+every row on each ask. The last eight moves asked are kept, each while what the list rests on (`_memo_key`: the list, the
+rates and cards, today's yarn prices, the brain, freight, Fab groups, the calculator's settings) stays, as the list without
+moves already was. A move over 50% is refused before anything kept is looked at. Checked: check_server suite for BE-RightCost.
+
 ## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
 
 `GET /api/costs/template` (`rules/fabric_detail.py`, page:rightcost, GP's answer 17): each fabric-list row's quote template values as kept with it, for Right cost's List view; read only, no figure worked out; not a tool of Claude's connector (NOT_MIRRORED: fabric_list and find_fabrics give the same). Checked: check_browser g-rc.

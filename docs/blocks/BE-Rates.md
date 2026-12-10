@@ -4,6 +4,26 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+`masters.resolve` read its rate tables with pandas on every costing (`set_index` on eight tables, `setting()` filtering
+Settings six times, `lists()` rebuilt each call): 98% of a costing's time. Each lookup is now the very same pandas
+expression, worked out once per table object and kept (`masters._once`, `_loc`, `setting`, `_lists`). A table is never
+changed in place (every change copies it and puts the copy in: mill cards, what-if copies, drafts, saves), so a table
+object kept is the table as read; a new rate master, a mill's card (`rules/mill_cards.py` makes new tables for the ones
+it changes) or a what-if copy brings new table objects and new lookups, and the tables a copy shares keep theirs.
+`masters.lists()` now gives a copy (its callers may change it); `masters.FAST = False` works everything out each time
+as before; `masters.forget()` drops what is kept. No figure moves: every answer is the same to the last digit.
+Measured on the made-up rate master: Qlty-1 10.1 ms a costing before, 0.16 ms now; the made-up mix (golden set, the
+made-up PLM fabrics, 400 variations, Standard, a card, a what-if copy, dated rates; 2,301 costings) 8.7 ms before,
+0.66 ms now; a synthetic load of 10,000 constructions as the brain's costing step runs them (cost, shown, compact, JSON;
+a quarter on a mill's card, half on a month's dated rates) 148.4 s before, 3.9 s now (14.8 ms to 0.39 ms each).
+The brain's whole run on the full-size database was not timed here (made-up data only, rule 3): its costing step is what the synthetic load measures; the live run (about 57 s for 10,828 codes, 98% of it in resolve) should drop to a few seconds.
+Checked: check_engine.py ALL OK (Qlty-1 on GP's method, the golden set) with the new `checks/fast_resolve.py` (824
+costings both ways, each repr the same; a table put in place of another is followed at once; a broken memo key fails
+it); the 2,301 costings above compared with origin/main's code: none differs; ruff; blocks_check; check_server suite for
+BE-Rates, BE-Engine, BE-RightCost, BE-Calculator.
+
 ## IA v3 part F: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-millcards; GP's spec part F and answers 24 to 40; not merged)
 
 `rules/mill_cards.py`, the one rule: a costing for a mill uses its card (Standard's tables with the card's changed figures

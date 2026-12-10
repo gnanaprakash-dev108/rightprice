@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+What-if (`rules/whatif.py` compute): each row's costing now was worked out again on every move asked. It is kept
+(`costed(keep=...)`) per the rates object it was costed on (Standard or its mill's card), its choices and month, the
+dated rates' version and today's yarn prices from the Settings' scope (`memo_key`); a new rate master, a card's change,
+dated rates or today's prices forget all of it. The costing kept is shared and read only. The move itself is costed each
+time (it is the engine alone, `moved_costing`). Checked: check_server suite for BE-Calculator (its What-if checks).
+
 ## The feature switch for Claude's tools (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `FEATURE_ROUTES` names the addresses the switch holds back (each calls `feature_or_403`; a connector check holds the list

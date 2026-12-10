@@ -4,6 +4,14 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+`checks/fast_resolve.py`, run by check_engine.py: the same fabrics costed with masters' lookups kept and worked out each
+time, every answer's repr the same (the golden set, Qlty-1, the made-up PLM fabrics through the purchase history's own
+choices, 400 made-up variations of every route, weave, shade, rate card choice, count system, override and blend, wrong
+choices too; on Standard, a made-up mill card, a what-if copy, and dated rates); and a table put in place of another on the
+same masters dict is followed at once. Prints the time a costing takes both ways.
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk
