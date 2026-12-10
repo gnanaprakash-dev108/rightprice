@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+New `foundation/clock.py`: the app's one clock: `today_india`, `today_iso`, `now_utc`, `utc_naive`, `stamp` (UTC, as kept), `now_india`, `instant` (a kept time without a zone is UTC), `india`, `day`, `when`, `day_iso`, and `use(clock)` for a made-up clock in the checks. IST is defined once here (it was in four files). `foundation/errors.py` counts back from UTC. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Claude's own sign-in: its rate limit (8 Dec 2026, branch claude/claude-connector-179670146619623; not merged)
 
 RateLimit has a bucket for Claude's sign-in (`/oauth/`: OAUTH_PER_MIN, 120 a minute per caller, RIGHTPRICE_OAUTH_PER_MIN),

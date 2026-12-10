@@ -259,13 +259,12 @@ async function negotiationTab(r, box) {
 /* Each step with the mill, in order: its quote, our counter, a revised quote, the agreed price. What was
    won is the first quote less the agreed price, times the metres. Kept on the server for everyone. */
 const briefShould = {}, drafts = {};
-const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const today = () => RP.kit.todayIso();          // India's today
 // "3 Sep 2026": the month written the same way everywhere (the browser's en-IN writes "Sept"; the server writes "Sep")
-const MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // "30 Nov 2026 at 06:13", as the app writes a time: the server's times as they are kept (its own clock), a browser's (UTC, "Z") in local time
-const whenOf = iso => { const t = String(iso || ""); if (/(Z|[+-]\d\d:\d\d)$/.test(t)) { const d = new Date(t); if (!isNaN(d)) return `${d.getDate()} ${MONTHS3[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; } return t.length >= 16 ? `${dayOf(t)} at ${t.slice(11, 16)}` : dayOf(t); };
+const whenOf = iso => RP.kit.when(iso || "");          // "09 Dec 26 9:05 PM", India time (FE-Kit)
 const dayTime = whenOf;          // package D's name for it
-const dayOf = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${+m[3]} ${MONTHS3[+m[2] - 1]} ${m[1]}` : String(iso || ""); };
+const dayOf = iso => iso ? RP.kit.day(iso) : "";          // "09 Dec 26", India time (FE-Kit)
 function negoWords(rec, should, label) {
   const basis = label || "should-cost";          // part P1: the one basis of the fabric, said (should-cost + freight)
   const s_ = rec.summary, ref = s_.status === "Agreed" ? s_.agreed : s_.latest, out = [];
@@ -289,7 +288,7 @@ function trackerCard(r) {
   const lastKind = steps.length ? steps[steps.length - 1].kind : null, dr = drafts[k] || {};
   const kind = h("select", { "aria-label": "What happened" }, state.negoKinds.map(x => h("option", {}, x)));
   kind.value = dr.kind || (!lastKind ? "Mill's quote" : lastKind === "Our counter" || lastKind === "Agreed" ? "Mill's revised quote" : "Our counter");
-  const minDay = (() => { const d = new Date(); d.setDate(d.getDate() - 730); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); })();
+  const minDay = (() => { const d = new Date(today() + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() - 730); return d.toISOString().slice(0, 10); })();
   const price = h("input", { type: "number", step: "0.01", min: "0", inputmode: "decimal", placeholder: "Rs per metre", "aria-label": "Price, Rs per metre", value: dr.price ?? (!rec && r.price ? r.price : "") });
   const date = RP.kit.dateBox({ value: dr.date || today(), max: today(), min: minDay, label: "Date (dd/mm/yyyy)" });          // dd/mm/yyyy whatever the browser's language
   const note = h("input", { type: "text", maxlength: "500", placeholder: "Note (optional): what was said", "aria-label": "Note", value: dr.note || "" });
@@ -422,7 +421,7 @@ function calcBreakup(r) {
       h("p", { class: "muted" }, `${v.mill || "The mill"}'s quote` + (v.quote != null ? ` Rs ${n2(v.quote)} a metre` : "") + ": its cost lines as the mill gives them, against the should-cost's (Rs a metre)."),
       phone() ? h("div", { class: "calc-bulist" }, rows) : h("div", { class: "calc-tablebox" }, h("table", { class: "grid rc calc-butable" }, h("thead", {}, h("tr", {}, ["Cost line", "Should-cost Rs/m", "Mill Rs/m", "Gap Rs/m"].map((c, i) => h("th", { class: i ? "n" : null }, c)))), h("tbody", {}, rows))),
       h("p", { class: "calc-butot" + (given.length && tm - ts > 0.004 ? " red" : "") }, tot), save,
-      v.saved.length ? h("p", { class: "muted" }, `Saved ${v.saved.length} ${v.saved.length === 1 ? "time" : "times"}; last by ${v.saved[0].by_whom || "someone"} on ${calcDay(String(v.saved[0].at).slice(0, 10))}.`) : null];
+      v.saved.length ? h("p", { class: "muted" }, `Saved ${v.saved.length} ${v.saved.length === 1 ? "time" : "times"}; last by ${v.saved[0].by_whom || "someone"} on ${calcDay(v.saved[0].at)}.`) : null];
   };
   calcJSON("/api/calculator/breakup?key=" + encodeURIComponent(k)).then(v => fill(box, ...draw(v))).catch(e => fill(box, h("h3", {}, "Mill's own cost break-up"), h("p", { class: "muted" }, e.message)));
   return box;

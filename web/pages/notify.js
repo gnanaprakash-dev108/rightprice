@@ -169,8 +169,8 @@
   const valueWords = c => c.kind === "cotton" ? `Rs ${fmt(c.value, 0)} a candy` : c.kind === "fx" ? `Rs ${fmt(c.value, 2)}` : `Rs ${fmt(c.value, 0)}`;
   const when = v => {
     if (v === null || v === undefined || v === "") return "";
-    const d = typeof v === "number" ? new Date(v * 1000) : new Date(v);
-    return isNaN(d) ? String(v) : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+    const d = typeof v === "number" ? new Date(v * 1000) : v;
+    return isNaN(new Date(d)) ? String(v) : RP.kit.when(d);          // India time, the app's one style
   };
   const btn = (label, cls, run, extra) => h("button", Object.assign({ type: "button", class: "btn " + cls, onclick: run }, extra || {}), label);
 

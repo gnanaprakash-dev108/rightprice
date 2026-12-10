@@ -4,6 +4,7 @@
     GET  /api/uploads                     the list (anyone let in: each person their own uploads, an admin everyone's)
     GET  /api/uploads/working             whether one of yours is In Progress (the Uploads icon's ring)
     GET  /api/uploads/{batch}             one batch, line by line (the side panel)
+    GET  /api/uploads/{batch}/failed-rows a quote batch's failed rows, an Excel in the file's layout with a Reason column
     POST /api/uploads/quotes/read         Bulk upload: the file read when dropped (layout, mill, the column form); keeps nothing
     POST /api/uploads/quotes              Bulk upload's Check the file: the batch, costed in the background
     POST /api/uploads/{batch}/import      Import (the uploader or an admin)
@@ -59,6 +60,12 @@ def uploads_working(request: Request = None):
 def uploads_batch(batch: str, offset: int = 0, limit: int = 500, request: Request = None):
     quote_job.tend()
     return uploads.batch(batch, _headers(request), offset=offset, limit=limit)
+
+
+@router.get("/api/uploads/{batch}/failed-rows", MEMBER)
+def uploads_failed_rows(batch: str, request: Request = None):
+    from rules import table_tool
+    return table_tool.respond(quote_job.failed_download(batch, _headers(request)))
 
 
 @router.post("/api/uploads/quotes/read", "do:upload")

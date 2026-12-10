@@ -12,8 +12,11 @@ opening the fabric. The 1366 x 900 fit and the List view are section 1b's (check
 import io
 import time
 
-QLTY1 = [74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00]
-SHOULD = 177.16
+# Qlty-1's 8 cost groups and should-cost as /api/cost gives them when the section starts (setup() sets them: the database is the
+# shard's, so never fixed figures; on a fresh made-up master 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00 and 177.16)
+QLTY1 = []
+SHOULD = None
+FRESH = None        # whether the rates in use are the made-up master the database began with (then the golden figures hold too)
 
 
 def setup(app):
@@ -21,6 +24,11 @@ def setup(app):
     mill and price; its row once costed."""
     import masters
     import made_up
+    global QLTY1, SHOULD, FRESH
+    live = app.api("/api/cost", masters.EXAMPLE_ROW)
+    amount = {b["name"]: b["amount"] for b in live["buckets"]}
+    QLTY1 = [round(amount.get(n, 0.0) + 0.0, 2) for n in app.api("/api/costs/groups")["groups"]]
+    SHOULD = round(live["total_per_m"], 2)
     row = dict(masters.EXAMPLE_ROW, Supplier=made_up.MILLS[0], **{"Quoted price (Rs/m)": 191.23, "Order quantity (m)": 4500})
     app.api("/api/list/add", row)
     for _ in range(300):
@@ -32,15 +40,17 @@ def setup(app):
 
 
 def server_side(app, q1, check):
-    rows = [r for r in app.costs() if r.get("should") is not None]
+    import made_up
+    rows =[r for r in app.costs() if r.get("should") is not None]
     g = app.api("/api/costs/groups")
     key = f"Fabric list|{q1['id']}"
     mine = g["rows"].get(key)
     off = [(r["code"], round(sum(g["rows"][k]), 2), r["should"]) for r in rows for k in [f"{r['source']}|{r.get('id') or r['code']}"] if k in g["rows"] and abs(sum(g["rows"][k]) - r["should"]) > 0.05]
-    check("Right cost (IA v3 part G14): Qlty-1's 8 cost groups are 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59 and 0.00, its should-cost 177.16; "
+    check(f"Right cost (IA v3 part G14): Qlty-1's 8 cost groups are {', '.join(f'{x:.2f}' for x in QLTY1)} as Create cost gives them, its should-cost {SHOULD:.2f}; "
           "every row's 8 groups add up to its should-cost (± 0.05)",
-          mine is not None and all(abs(a - b) <= 0.005 for a, b in zip(mine, QLTY1)) and abs(q1["should"] - SHOULD) <= 0.01 and not off,
-          f"{mine} {q1['should']} off {off[:5]}")
+          mine is not None and all(abs(a - b) <= 0.005 for a, b in zip(mine, QLTY1)) and abs(q1["should"] - SHOULD) <= 0.01 and not off
+          and (not FRESH or (QLTY1 == list(made_up.QLTY1_GROUPS) and SHOULD == made_up.QLTY1)),
+          f"{mine} {q1['should']} off {off[:5]}; the made-up master as begun in use {FRESH} (then {made_up.QLTY1_GROUPS} and {made_up.QLTY1})")
     t = app.api("/api/costs/template")
     import masters
     want = {c: masters.EXAMPLE_ROW[c] for c in t["columns"] if c in masters.EXAMPLE_ROW and masters.EXAMPLE_ROW[c] not in (None, "")}
@@ -57,7 +67,7 @@ def server_side(app, q1, check):
             if r and any(str(v).strip() == "Qlty-1" for v in r if v is not None):
                 found.append([v for v in r if isinstance(v, (int, float))])
     hit = any(all(any(abs(v - x) <= 0.005 for v in nums) for x in QLTY1 + [SHOULD]) for nums in found)
-    check("Download Excel, the range table: Qlty-1's row holds the same figures (its 8 cost groups and should-cost 177.16)", hit, str(found[:2])[:300])
+    check(f"Download Excel, the range table: Qlty-1's row holds the same figures (its 8 cost groups and should-cost {SHOULD:.2f})", hit, str(found[:2])[:300])
 
 
 def desktop(page, app, theme, check, cb):
@@ -70,9 +80,10 @@ def desktop(page, app, theme, check, cb):
         const at = id => [...document.querySelectorAll('.grid thead th')].findIndex(t => t.dataset.col === id);          // a cell has no data-col: its header's place
         if (!tr) return null; return [...[0, 1, 2, 3, 4, 5, 6, 7].map(i => (tr.children[at('cg' + i)] || {}).textContent.trim()), tr.querySelector('td.rc-should b').textContent.trim()]; }""")
     head = page.evaluate("() => [(document.querySelector('.main h1') || {}).textContent, document.querySelectorAll('.main .stile, .main .calc-head, .main .crumb').length]")
-    check(f"Right cost's Costing view ({theme}): Qlty-1's row reads 74.10, 30.95, 33.84, 8.28, 9.57, 8.83, 11.59, 0.00 and should-cost 177.16; "
+    want = [f"{x:.2f}" for x in QLTY1 + [SHOULD]]
+    check(f"Right cost's Costing view ({theme}): Qlty-1's row reads {', '.join(want[:8])} and should-cost {want[8]} (Create cost's figures); "
           "the plain heading \"Right cost\", no tiles, path or buttons over the list (part G3)",
-          row == ["74.10", "30.95", "33.84", "8.28", "9.57", "8.83", "11.59", "0.00", "177.16"] and head == ["Right cost", 0] and not page.errors,
+          row == want and head == ["Right cost", 0] and not page.errors,
           f"{row} {head} {page.errors[:3]}")
     if theme != "light":
         return
@@ -153,8 +164,8 @@ def phone(page, app, check):
           unsure: cards.filter(c => /Ask break-up/.test(c.textContent)).every(c => /Tool unsure: /.test(c.textContent)) }; }""")
     n = sum(1 for r in app.costs() if r["source"] == "Fabric list")
     check("Right cost at 390 x 844 (part G12, GP's answer 11): one card per fabric with no sideways scroll; the colour key of the 8 groups once above "
-          "the cards; Qlty-1's card with should-cost 177.16, its verdict and the bar of its cost groups; \"Tool unsure: why\" on every unsure card",
-          got["n"] == n and got["side"] <= 0 and not got["out"] and got["key"] == 8 and got["keys"] == 1 and got["q"] and got["q"][0] == "177.16"
+          f"the cards; Qlty-1's card with should-cost {SHOULD:.2f}, its verdict and the bar of its cost groups; \"Tool unsure: why\" on every unsure card",
+          got["n"] == n and got["side"] <= 0 and not got["out"] and got["key"] == 8 and got["keys"] == 1 and got["q"] and got["q"][0] == f"{SHOULD:.2f}"
           and got["q"][1] >= 5 and got["q"][2] and got["unsure"] and not page.errors, f"{got} of {n} {page.errors[:3]}")
     page.locator(".rc-card").first.tap()
     page.wait_for_function("() => !/^#rightcost$/.test(location.hash)", timeout=30000)
@@ -165,6 +176,8 @@ def run(data, check, cb):
     from playwright.sync_api import sync_playwright
     app = cb.App(data)
     try:
+        global FRESH
+        FRESH = cb.made_up_master_in_use()
         q1 = setup(app)
         server_side(app, q1, check)
         with sync_playwright() as p:

@@ -3,7 +3,7 @@
    the screens and through the Claude connector (BE-Uploads: GET /api/uploads), each person their own and an admin everyone's,
    on Right cost's table (RP.table, a page at a time from the server): the status icon, Batch ID, Status, File Name, Object,
    Imported On, Completed On (India time, 12-hour, as the server writes them), Records Processed ("done | total", a thin bar
-   while In Progress) and Summary ("failed | passed"); search by ID or name, "Showing X of Y records", the sort (Imported On,
+   while In Progress) and Summary ("1 failed · 3 passed"); search by ID or name, "Showing X of Y records", the sort (Imported On,
    newest first), the filters Object and Status, Columns and the tick boxes.
    A batch clicked opens its side panel, "<Batch ID> · line by line" (GET /api/uploads/{batch}): the file and the object,
    the count over a bar, and one row per line (Line, Fabric, Should-cost Rs/m, Status; GP's answer 48: nothing more). At
@@ -14,7 +14,7 @@
    not let in or who may not see the page. New cost > Bulk upload calls RP_UPLOADS.ring() when it starts a batch. */
 (function () {
   "use strict";
-  const { h, fill, fmt, getJSON, api, toast, can } = RP.kit;
+  const { h, fill, fmt, getJSON, api, toast, can, download } = RP.kit;
   const n0 = v => fmt(v || 0, 0);
   const RING_EVERY = 10000, ROWS_EVERY = 3000, PANEL_EVERY = 1500;
   const busy = s => s === "queued" || s === "working";
@@ -58,7 +58,8 @@
   const records = r => h("span", { class: "upl-rec" }, h("span", {}, r.records_shown),
     r.status === "working" ? h("i", { class: "upl-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(r.lines_total || 0), "aria-valuenow": String(r.lines_done || 0), "aria-label": `${r.batch}: ${r.records_shown} lines` },
       h("i", { style: `width:${pctOf(r.lines_done, r.lines_total)}%` })) : null);
-  const summary = r => r.summary_shown ? h("span", { class: "upl-sum" }, h("b", { class: "upl-fail", title: "failed" }, n0(r.failed)), h("span", { class: "upl-pipe" }, " | "), h("b", { class: "upl-pass", title: "passed" }, n0(r.passed))) : "";
+  // "1 failed · 3 passed" (the columns Failed and Passed; Bulk upload's pop-up says it the same way)
+  const summary = r => r.summary_shown ? h("span", { class: "upl-sum" }, h("span", { class: "upl-fail" }, `${n0(r.failed)} failed`), h("span", { class: "upl-pipe" }, " · "), h("span", { class: "upl-pass" }, `${n0(r.passed)} passed`)) : "";
   const batchLink = r => h("button", { type: "button", class: "code upl-id", onclick: e => { e.stopPropagation(); openBatch(r.batch); } }, r.batch);
 
   // ---------------------------------------------------------------- the list (Right cost's table, from the server)
@@ -75,7 +76,7 @@
       { id: "imported_on", header: "Imported On", width: 140, sort: true, firstDir: "desc", cell: r => r.imported_on_shown || "—", value: r => r.imported_on_shown || null },
       { id: "completed_on", header: "Completed On", width: 140, sort: true, firstDir: "desc", cell: r => r.completed_on_shown || "—", value: r => r.completed_on_shown || null },
       { id: "records", header: "Records Processed", width: 136, num: true, sort: true, cell: records, value: r => r.records_shown },
-      { id: "summary", header: "Summary", width: 90, num: true, sort: false, cell: summary, value: r => r.summary_shown || null },
+      { id: "summary", header: "Summary", width: 150, num: true, sort: false, cell: summary, value: r => r.summary_shown || null },
       { id: "uploaded_by", header: "Uploaded by", width: 160, sort: true, firstDir: "asc", hidden: true, value: r => r.uploaded_by || null },
     ],
     source: RP.grid.server("/api/uploads"),
@@ -180,6 +181,7 @@
     const said = d.status === "failed" ? h("p", { class: "upl-state upl-fail", role: "alert" }, "Validation Failed" + (d.error ? `: ${d.error}` : ""))
       : ["expired", "discarded"].includes(d.status) ? h("p", { class: "upl-state upl-quiet" }, d.status === "expired" ? `Expired: not imported in 30 days${d.held_until_shown ? ` (held until ${d.held_until_shown})` : ""}. Nothing was kept.` : "Discarded. Nothing was kept.")
       : d.imported_words ? h("p", { class: "upl-state upl-pass" }, d.imported_words + (d.imported_at_shown ? ` · ${d.imported_at_shown}` : ""))
+      : d.no_import_words ? h("p", { class: "upl-state upl-fail" }, d.no_import_words)
       : d.status === "completed" && d.object === "Right cost quotes" && d.importable === 0 ? h("p", { class: "upl-state upl-quiet" }, "Nothing to import.") : null;
     const bar = total ? h("div", { class: "upl-bar upl-bar-big", role: "progressbar", "aria-label": "Lines done", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done || 0) }, h("i", { style: `width:${pctOf(done, total)}%` })) : null;
     const rows = P.lines.map(x => h("tr", { "data-n": String(x.n) }, h("td", { class: "n" }, String(x.n)), h("td", {}, x.fabric || ""),
@@ -189,16 +191,24 @@
       h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", { class: "n" }, "Should-cost Rs/m"), h("th", {}, "Status"))), h("tbody", {}, rows)),
       left > 0 ? h("button", { type: "button", class: "btn line upl-more", onclick: () => loadPanel(false, true) }, `Show the next ${n0(Math.min(LINES(), left))}`) : null) : null;
     const may = can("do:upload");
-    const foot = (d.can_import && may) || d.nothing_kept || (d.can_discard && may) ? h("div", { class: "upl-foot" },
+    const dl = d.failed_rows_url ? h("button", { type: "button", class: "btn line upl-fdl", onclick: e => saveFailed(e.currentTarget, d) }, "Download the failed rows") : null;
+    const foot = (d.can_import && may) || d.nothing_kept || (d.can_discard && may) || dl ? h("div", { class: "upl-foot" },
       d.can_import && may ? h("button", { type: "button", class: "btn fill upl-import", onclick: e => importBatch(e.currentTarget) }, d.import_words) : null,
       d.nothing_kept ? h("span", { class: "upl-quiet" }, d.nothing_kept) : null,
-      d.can_discard && may ? h("button", { type: "button", class: "btn line upl-discard", onclick: e => discardBatch(e.currentTarget) }, "Discard") : null) : null;
+      d.can_discard && may ? h("button", { type: "button", class: "btn line upl-discard", onclick: e => discardBatch(e.currentTarget) }, "Discard") : null, dl) : null;
     const box = P.el.querySelector(".upl-lines"), top = box ? box.scrollTop : 0;
     fill(P.el, h("div", { class: "upl-side-head" }, h("h2", {}, `${d.batch} · line by line`), closeBtn()),
       h("p", { class: "upl-file" }, `${d.filename} · ${d.object}`), said, counts(d), bar, table, foot);
     const box2 = P.el.querySelector(".upl-lines"); if (box2 && top) box2.scrollTop = top;
   }
   const afterChange = () => { loadPanel(false); if (T.L && T.L.el.isConnected) T.L.refresh(); ringCheck(); };
+  // the failed rows in the file's own layout with a Reason column (the same download as Bulk upload's pop-up)
+  async function saveFailed(btn, d) {
+    btn.disabled = true;
+    try { await download(await api(d.failed_rows_url), `${d.batch} failed rows.xlsx`); }
+    catch (e) { toast(e.message, false); }
+    finally { btn.disabled = false; }
+  }
   async function importBatch(btn) {
     btn.disabled = true;
     try {

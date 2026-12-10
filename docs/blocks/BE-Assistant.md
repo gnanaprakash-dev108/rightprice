@@ -4,6 +4,18 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+rate_table gives `rate_version`; edit_rate_table, add_cotton_price, intake_add_rows and apply_cost_sheet_drafts take an optional `base_version` (refused with 409 if anyone saved the rates since). Without it they work as before: the tool reads and writes at once, and edit_rate_table's save is tied to the version its own read checked the old figures on.
+
+After the cold review: without base_version, edit_rate_table passes the version it read as its own base, so a save made meanwhile is told "The rates changed while this was being saved: try again."
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Claude sign-in: the Calculator switch, and "mine" by address (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 The tools mirroring an address held back by the Calculator's "shown to admins first" switch are refused, and left out of

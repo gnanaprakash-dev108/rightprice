@@ -234,10 +234,10 @@ def side_by_side_checks(check, k):
     finally:
         rightcost.costs = keep_costs
     a3, s3 = {x["id"]: x for x in q3["quotes"]}["901"], {x["id"]: x for x in q3["quotes"]}["903"]
-    check(f"{k} quotes side by side, made up: a sure quote older than the re-quote days (Rs 190 of 1 Jan 2026) is not the lowest and not "
+    check(f"{k} quotes side by side, made up: a sure quote older than the re-quote days (Rs 190 of 01 Jan 26) is not the lowest and not "
           "set against it, as the walk-away leaves it out: \"Not compared: stale: ...\"; the recent Rs 199, the only one that counts, is no \"lowest\" (part P1)",
           not a3["lowest"] and not s3["lowest"] and s3["sure"] and not s3["counts"] and s3["stale"] and s3["above_lowest"] is None
-          and (s3["not_compared"] or "").startswith("Not compared: stale: quoted 1 Jan 2026") and "older than" in s3["not_compared"]
+          and (s3["not_compared"] or "").startswith("Not compared: stale: quoted 01 Jan 26") and "older than" in s3["not_compared"]
           and q3["lowest"] is None, json.dumps([a3, s3], default=str)[:500])
     check(f"{k} the quote as the mill wrote it carries its unit and terms (Rs 410 a kg, GST of 5% included; Rs 195 a metre, freight excluded)",
           a["written_words"] == "Rs 410 a kg, GST of 5% included, freight included" and b["written_words"] == "Rs 195 a metre, without GST, freight excluded",
@@ -264,7 +264,7 @@ def restore_checks(c, check, k):
     for r in rows:
         if r[0] == masters.EXAMPLE_ROW["Warp yarn"]:
             r[i] = float(r[i]) + 10
-    assert c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows}, headers=GP).status_code == 200
+    assert c.put("/api/table/Yarn_Rates", json={"columns": yr["columns"], "rows": rows, "base_version": yr["rate_version"]}, headers=GP).status_code == 200
     t1 = ex()
 
     def on():

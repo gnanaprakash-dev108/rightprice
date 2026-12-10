@@ -3,7 +3,6 @@ layer. A costing on a date with no dated rate uses today's yarn rates and says s
 
 What the rate of a month is, and who may enter one, is decided in rules/dated.py; this module only keeps the rows.
 """
-import datetime as dt
 import json
 import threading
 
@@ -21,7 +20,7 @@ def version():
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def _row(r):

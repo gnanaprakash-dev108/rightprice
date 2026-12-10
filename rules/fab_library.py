@@ -38,6 +38,7 @@ from rules import common, fab_groups
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import data_fab_library as dl
 import store
+from foundation import clock
 
 with warnings.catch_warnings():         # pilot.py turns warnings off for its own run; not for the app
     import pilot
@@ -571,7 +572,7 @@ def resume():
             waiting = dl.waiting(c)
     except store.StoreUnavailable:
         return
-    host, now = socket.gethostname(), dt.datetime.now()
+    host, now = socket.gethostname(), clock.utc_naive()
     again = []
     for i, status, alive, runner in waiting:
         if status != "working" or i in _running:

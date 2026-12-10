@@ -9,13 +9,8 @@
 "use strict";
 window.RPOffline = (function () {
   const bar = () => document.getElementById("offline");
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const when = iso => {
-    const d = new Date(iso); if (isNaN(d)) return "your last visit";
-    const today = new Date().toDateString() === d.toDateString();
-    const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
-    return today ? `today, ${time}` : `${d.getDate()} ${MON[d.getMonth()]}, ${time}`;
-  };
+  // "09 Dec 26 9:05 PM", India time, as every page writes a time (FE-Kit's when)
+  const when = iso => { const k = window.RP && window.RP.kit; return !k || isNaN(new Date(iso)) ? "your last visit" : k.when(iso); };
   let oldest = null;          // the oldest kept answer on the screen now: what "showing data from" names
 
   let missing = false;          // a request of this page found nothing kept: the bar names no time

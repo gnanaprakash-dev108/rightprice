@@ -21,7 +21,6 @@ RATE_CARD = [("Yarn dyeing", ["Yarn_Dyeing"]), ("Sizing", ["Sizing_Rates"]),
 CALC = [("General", ["Settings"]), ("Supplier cost ratios", ["Supplier_Benchmarks"]), ("Weave list", ["Weaves"]),
         ("Content groups", ["Content_Groups"]), ("Create cost checks", []), ("Tool unsure", [])]
 MARKET = ["Yarn_Rates", "Market_Yarn", "Cotton_Prices", "Fibre_Factors"]          # Market prices' (track 2): Fibre_Factors in the blend Edit
-QLTY1 = 177.16
 
 
 def run(data, check, cb):
@@ -162,6 +161,7 @@ def run(data, check, cb):
                   "(that table's), putting it back another, and the example fabric costs what it did",
                   tables == 4 and v1["in_use"]["id"] == v0 + 1 and "Dobby" in (v1["in_use"]["reason"] or "") + str(v1["in_use"].get("reason_words", ""))
                   and v2 == v0 + 2 and abs(t1 - t0) < 0.005 and not page.errors, f"{tables} {v0} {v1['in_use']} {v2} {t0} {t1} {page.errors[:3]}")
+            __import__("checks.rate_conflict_browser").rate_conflict_browser.run(page, api, at, check)     # someone saved meanwhile: 409, typing kept
             page.context.close()
 
             # ------------------------------------------------------------ the roles
@@ -218,9 +218,8 @@ def run(data, check, cb):
             page.context.close()
             browser.close()
         t2 = api("/api/cost", meta["example"])["total_per_m"]
-        # the same before and after this section (Rs 177.16 on the fresh made-up master; an earlier section in the same run
-        # may have changed the made-up rates, so the figure itself is not fixed)
-        check(f"IA v3 E9: the example fabric (Qlty-1; Rs {QLTY1} on the fresh made-up master) costs the same ± 0.01 before and after (screens only, no rate changes)",
+        # the same before and after this section, as /api/cost gives it (the shard's database: never a fixed figure)
+        check(f"IA v3 E9: the example fabric (Qlty-1, Rs {t0:.2f}) costs the same ± 0.01 before and after (screens only, no rate changes)",
               abs(t0 - t2) <= 0.01, f"{t0} {t2}")
     finally:
         app.stop()

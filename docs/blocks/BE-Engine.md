@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+`blends.py`: a blend's lookups (the fibre factors, the blended yarns, the cotton singles, each family's yarns, the
+tolerance) worked out once per table through `masters._once` (see BE-Rates' entry of today), read only by every caller.
+A blend costing 5.6 ms before, 1.0 ms now on the made-up rate master; every figure the same (checks/fast_resolve.py,
+and 2,301 costings compared with origin/main's code).
+
 ## GP's costing method (8 Dec 2026, branch builder-a-method-v2 for claude/method-v2; not merged)
 
 GP: EPI and PPI are finished-fabric counts; finishing shrinkage was applied to the whole base (a "Losses" line) and process

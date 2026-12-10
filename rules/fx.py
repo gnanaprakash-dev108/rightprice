@@ -16,6 +16,7 @@ import re
 from rules import common
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import store
+from foundation import clock
 
 KIND = "fx"
 RBI, PAID, PLACEHOLDER = "RBI reference rate", "rate paid", "Placeholder"
@@ -119,7 +120,7 @@ def add(payload, who=""):
         month = dt.date.fromisoformat(m + "-01")
     except ValueError:
         raise common.Refused(400, f"{m} is not a month.")
-    if month > dt.date.today().replace(day=1):
+    if month > clock.today_india().replace(day=1):
         raise common.Refused(400, f"{m} is still to come: a rate is for a month that has begun.")
     try:
         rate = float(p.get("rate"))

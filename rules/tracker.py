@@ -3,6 +3,7 @@ where it stands, and what negotiation has won."""
 import datetime as dt
 from rules import common, mills, rightcost
 import store
+from foundation import clock
 
 
 NEGO_KINDS = ["Mill's quote", "Our counter", "Mill's revised quote", "Agreed"]
@@ -109,12 +110,12 @@ def negotiation_event(payload: dict, who: str = "", by_email: str = ""):
     if round(price, 2) < 1 or price > 50000:
         raise common.Refused(400, "A price per metre is between Rs 1 and Rs 50,000: check what was typed")
     try:
-        day_ = dt.date.fromisoformat(str(payload.get("date") or dt.date.today().isoformat()))
+        day_ = dt.date.fromisoformat(str(payload.get("date") or clock.today_iso()))
     except ValueError:
         raise common.Refused(400, "The date is not a date")
-    if day_ > dt.date.today():
+    if day_ > clock.today_india():
         raise common.Refused(400, "The date is in the future")
-    if day_ < dt.date.today() - dt.timedelta(days=730):
+    if day_ < clock.today_india() - dt.timedelta(days=730):
         raise common.Refused(400, f"The date is {common._day(day_.isoformat())}, more than two years ago: check the year")
     if key.startswith("Fabric list|") and not _negos().get(key, {}).get("events"):
         dup = _list_duplicates().get(key)           # a row with steps already (agreed before a re-quote came in) keeps its negotiation
@@ -126,7 +127,7 @@ def negotiation_event(payload: dict, who: str = "", by_email: str = ""):
         v = common._num_or_none(payload.get(f))
         if v is not None:
             fields[f] = v
-    event = {"id": f"{dt.datetime.now():%Y%m%d%H%M%S%f}", "at": dt.datetime.now().isoformat(timespec="seconds"),
+    event = {"id": f"{clock.utc_naive():%Y%m%d%H%M%S%f}", "at": clock.stamp(),
              "date": day_.isoformat(), "kind": kind, "price": round(price, 2), "note": str(payload.get("note") or "")[:500],
              "by": who}         # the signed-in person (the web layer reads it from Azure's sign-in), or "AI assistant"
     if by_email:
@@ -142,7 +143,7 @@ def negotiation_event(payload: dict, who: str = "", by_email: str = ""):
 def negotiation_remove(payload: dict, who: str = ""):
     """Take a step out. It is kept, marked removed, so the fabric's log still shows it was there."""
     key, eid = str(payload.get("key") or ""), str(payload.get("id") or "")
-    if not store.get().remove_step(key, eid, dt.datetime.now().isoformat(timespec="seconds"), who):
+    if not store.get().remove_step(key, eid, clock.stamp(), who):
         raise common.Refused(404, "That step is no longer there: someone has already removed it")
     return {"removed": True}
 

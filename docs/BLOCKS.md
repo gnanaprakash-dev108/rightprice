@@ -52,7 +52,7 @@ iPhone 13, every GET address asked once, the example fabric costed). On GitHub a
 parts of `check_server.py` and `check_browser.py` call it (directly, or through another check file that imports it) and
 takes those parts' blocks from `CHECK_TAGS`. So a change to a page and its check file runs that page's checks. Nothing is
 kept by hand: a check file no part calls fails `tools/blocks_check.py`. Still every check: `checks/fixtures/`,
-`checks/golden_costing.py`, a check file used outside any part, a check file whose parts cover more than six blocks
+`checks/golden_costing.py`, `checks/fast_resolve.py`, a check file used outside any part, a check file whose parts cover more than six blocks
 (the AI assistant's part is left out when another part already runs it), and `check_server.py`, `check_browser.py`,
 `check_engine.py`, `tools/`, the workflow. One exception: a change to `check_server.py` or `check_browser.py` that only
 changes their tables `SECTIONS`, `CHECK_TAGS`, `CHECK_NEEDS` or `DEALT_LAST` (the rest of the file the same, as Python
@@ -132,7 +132,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 - `web/access.js` (who this person is and what they may do: `/api/me`, `can`, the menus hidden by role, the account menu's entries; the Users and roles page itself is FE-Users, 7 Dec 2026)
 - `web/access.css` (a page this person may not open)
 
-**Requests:** calls `GET /api/costs`, `GET /api/negotiations`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/me` (offline.js); the service worker keeps `GET /api/...` answers.
+**Requests:** calls `GET /api/costs` (polled only while Right cost's own views are on screen), `GET /api/costs/status` (elsewhere, while the costings are worked out), `GET /api/negotiations`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/me` (offline.js); the service worker keeps `GET /api/...` answers (the newest 200; never the page's own timed looks, header X-RP-Poll).
 
 **Tables:** none.
 
@@ -140,7 +140,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Kit
 
@@ -150,7 +150,7 @@ FE-Purchases-Shared), tables, buttons, the empty and error state, the grey outli
 requests to the server, the font.
 
 **Files:**
-- `web/pages/common.js` (RP.page, RP.kit; `lakh`, `rsShort`, `isFirm`, `paisa`, global and in RP.kit)
+- `web/pages/common.js` (RP.page, RP.kit; `lakh`, `rsShort`, `isFirm`, `paisa`, global and in RP.kit; since 10 Dec 2026 the one copy of how a date and a time are written, India time: `day` "09 Dec 26", `when` "09 Dec 26 9:05 PM", `todayIso` India's today for date boxes, `dayIso`)
 - `web/pages/common.css`
 - `web/pages/rightcost-table.js` (RP.table, Right cost's table, the one table design of every list page; in FE-RightCost-List until 7 Dec 2026)
 - `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
@@ -166,7 +166,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Home
 
@@ -180,7 +180,7 @@ on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard unti
 - `web/pages/home-money.js` (the money row and Negotiate first, part Home money)
 - `web/pages/home-money.css`
 
-**Requests:** calls `GET /api/insights`, `GET /api/home/money`, `GET /api/suppliers`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`.
+**Requests:** calls `GET /api/insights`, `GET /api/home/money`, `GET /api/suppliers`, `GET /api/alerts` (the shell's answer, RP.shell.alerts: no ask of its own), `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`.
 
 **Tables:** none.
 
@@ -188,7 +188,7 @@ on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard unti
 
 **Checks:** check_browser 1 ("Dashboard opens"), 2 ("Dashboard: a mill's name opens its supplier page"), package_d, package_e; check_server brain ("Part F1, the brain: the fit by fabric type").
 
-**Check tags:** check_server: rightcost, alerts, package_d, brain, home_money, p1, access; check_browser: 1, 2-supplier, 2-pilot, phones, package_d, package_e, home_money, p2
+**Check tags:** check_server: rightcost, alerts, package_d, brain, home_money, p1, access; check_browser: 1, 2-supplier, 2-pilot, phones, package_d, package_e, home_money, p2, speed
 
 ### FE-RightCost-List
 
@@ -212,7 +212,7 @@ fabric with the colour key of the 8 groups; the ⋮ with Quote uploads and Downl
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b ("Right cost's Costing view at 1366 x 900", "List view"), 1c ("Right cost on {dev}"), g-rc (`checks/rcviews_browser.py`: Qlty-1's row, the ⋮ menus, the phone's cards), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc, speed
 
 ### FE-Suppliers
 
@@ -1053,14 +1053,16 @@ plain-words page when Claude cannot be allowed. No script; filled by BE-Connect.
 Mill and Plant shown when Freight included is ticked or when the dropped file's rows name no mill (the file is read on
 drop); a layout RightPrice does not know shows the column form (FE-RightCost-Shared's `calcColumnsForm`) and the check
 starts once the columns are chosen; Check the file hands the file to the server, which costs each line in the background
-(see Uploads); left open, the pop-up shows the count and, once ready, "Import N rows" with "Nothing is kept until you
-import." Each row keeps its own Supplier (the server's rule). Right cost's Upload quotes opens this tab.
+(see Uploads); left open, the pop-up shows the count ("1 failed · 3 passed") and, once ready, "Import N rows" (only the rows
+that passed; none: "No row passed the check") with "Nothing is kept until you import."; under the result line the failed rows
+(line, fabric, why; the first 10, "and N more on Uploads") and "Download the failed rows" (10 Dec 2026). Each row keeps its own
+Supplier (the server's rule). Right cost's Upload quotes opens this tab.
 
 **Files:**
 - `web/pages/bulk-upload.js`
 - `web/pages/bulk-upload.css` (the tab's own look)
 
-**Requests:** calls `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `GET /api/uploads/{batch}`, `POST /api/uploads/{batch}/import`; the template link is FE-RightCost-Shared's (`GET /api/calculator/template`).
+**Requests:** calls `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `GET /api/uploads/{batch}`, `GET /api/uploads/{batch}/failed-rows`, `POST /api/uploads/{batch}/import`; the template link is FE-RightCost-Shared's (`GET /api/calculator/template`).
 
 **Tables:** none.
 
@@ -1074,10 +1076,11 @@ import." Each row keeps its own Supplier (the server's rule). Right cost's Uploa
 
 **Purpose:** the Uploads page (`#all-uploads`, the Uploads icon at the side panel's foot; IA v3 part H, picture 07): every
 upload's batch on Right cost's table (RP.table): the status icon, Batch ID, Status, File Name, Object, Imported On,
-Completed On (India time, 12-hour), Records Processed ("done | total", a thin bar while In Progress), Summary (failed in red
-| passed in green); search by ID or name, sort, the filters Object and Status, Columns, tick boxes. A batch's side panel
+Completed On (India time, 12-hour), Records Processed ("done | total", a thin bar while In Progress), Summary ("1 failed" in
+red · "3 passed" in green); search by ID or name, sort, the filters Object and Status, Columns, tick boxes. A batch's side panel
 ("<Batch ID> · line by line", `#all-uploads/<batch>`): the count over a bar and one row a line (Line, Fabric, Should-cost
-Rs/m, Status); at Ready, "Import N rows", "Nothing is kept until you import." and Discard; Expired and Discarded said there.
+Rs/m, Status; after Import a failed line is "Not imported: why"); at Ready, "Import N rows", "Nothing is kept until you
+import." and Discard; "Download the failed rows"; Expired and Discarded said there.
 The Uploads icon's ring (`RP.shell.uploadsBusy`) while one of the person's uploads is working, asked about every 10 s
 only then. Each person sees their own uploads, an admin everyone's (the server's rule).
 
@@ -1085,7 +1088,7 @@ only then. Each person sees their own uploads, an admin everyone's (the server's
 - `web/pages/all-uploads.js`
 - `web/pages/all-uploads.css` (the page's and the side panel's own look)
 
-**Requests:** calls `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}`, `POST /api/uploads/{batch}/import`, `POST /api/uploads/{batch}/discard`.
+**Requests:** calls `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}`, `GET /api/uploads/{batch}/failed-rows`, `POST /api/uploads/{batch}/import`, `POST /api/uploads/{batch}/discard`.
 
 **Tables:** none.
 
@@ -1110,7 +1113,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 - `rules/common.py`
 - `rules/table_tool.py` (part F3: the big lists' paging, sort, filters and downloads as shown, CSV or Excel with the formula guard; a part's Router: `GET /api/suppliers/download`, `GET /api/groups/download`, `GET /api/fab-library/download`; part F3-B: the small lists' downloads as shown, one per page, `POST /api/lists/rightcost/download`, `POST /api/lists/uploads/download`, `POST /api/lists/forecast/download`)
 
-**Requests:** serves `GET /` (the shell), `GET /rightcost` and `GET /classic` (old addresses), `GET /api/store` (from DB-Store), the static files of `web/`, and every `/api/...` below on behalf of its block (the gate before each: BE-Access).
+**Requests:** serves `GET /` (the shell), `GET /rightcost` and `GET /classic` (old addresses), `GET /api/store` (from DB-Store), `GET /api/costs/status` (whether the costings are being worked out: rules/brain.py busy, track 5), the static files of `web/` (gzip over 1 KB; a script or stylesheet at its content's stamp `?v=` kept a year, immutable), and every `/api/...` below on behalf of its block (the gate before each: BE-Access).
 
 **Tables:** none.
 
@@ -1118,7 +1121,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, speed
 
 ### BE-Engine
 
@@ -1413,9 +1416,9 @@ ahead) and the Budget view.
 
 **Depends on:** DB-Users, DB-Store, BE-Assistant (the tools' permissions).
 
-**Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
+**Checks:** check_server access part (access_checks, `front_end_calls`, `checks/pool_checks.py` people: "read from the database once per person for 30 s"); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3, rates, market
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, speed, access, assistant, connector; check_browser: 3, rates, market
 
 ### BE-Settings
 
@@ -1463,7 +1466,7 @@ database's own rules checked in the background, the deep health check, optional 
 assistant's tools for them. Kept apart from the business rules; `server.py` calls `foundation.install(app)` once.
 
 **Files:**
-- `foundation/` (`__init__.py`, `web.py`, `audit.py`, `flags.py`, `errors.py`, `integrity.py`, `health.py`, `telemetry.py`, `context.py`, `mcp_tools.py`, `parts.py`: how a later part plugs in with one line in server.py, mcp_server.py and each check file, docs/adr/0017)
+- `foundation/` (`__init__.py`, `web.py`, `audit.py`, `flags.py`, `errors.py`, `integrity.py`, `health.py`, `telemetry.py`, `context.py`, `mcp_tools.py`, `parts.py`: how a later part plugs in with one line in server.py, mcp_server.py and each check file, docs/adr/0017; `clock.py` (10 Dec 2026): the app's one clock, India's today, the time kept in UTC, every time shown in India time in one style, a made-up clock for the checks)
 
 **Requests:** serves `GET /api/admin/audit`, `GET /api/admin/errors`, `GET /api/admin/flags`, `POST /api/admin/flags`, `GET /api/flags`, `GET /api/health/deep`; the MCP tools `recent_errors`, `change_record`, `deep_health`, `feature_switches`, `set_feature_switch` (registered by `mcp_server.py`). Its addresses' permissions are added to rules/access.py ROUTES by `foundation.web.install`.
 
@@ -1471,7 +1474,7 @@ assistant's tools for them. Kept apart from the business rules; `server.py` call
 
 **Depends on:** DB-Platform, DB-Store, BE-Access (who is asking), BE-Assistant (`tool`), BE-Purchases (the brain's status).
 
-**Checks:** check_server foundation part ("F0:"), checks/foundation_checks.py; check_browser admin.
+**Checks:** check_server foundation part ("F0:", "One clock:"), checks/foundation_checks.py, checks/clock_checks.py; check_browser admin.
 
 **Check tags:** check_server: foundation, connector, layer; check_browser: admin
 
@@ -1538,15 +1541,17 @@ Add, dated rates too), Blend yarn template, Freight charges, Exchange rates. Eac
 `@upload_log.logs(...)` (its row Completed with its counts, or Validation Failed with why); a purchase file's and a Fab
 library list's row follows their own job. A quote file from Bulk upload is held on the server and costed line by line in
 the background with today's check and costing (`rules/calculator.py` `_check_rows`, `rules/brain.py` `quote_costings`),
-going on after a restart; Import is today's upload of the same file (SHA-256 checked), Discard lets it go, 30 days unused
-and it is Expired. Each person sees their own uploads, an admin everyone's. Nothing here changes a figure or a rate.
+going on after a restart; Import is today's upload of the same file (SHA-256 checked) keeping only the lines that passed
+(costed; 10 Dec 2026: a failed line is never written to the fabric list, and the assistant's calculator_upload follows the
+same rule), the failed lines kept as an Excel in the file's layout with a Reason column to download; Discard lets it go, 30
+days unused and it is Expired. Each person sees their own uploads, an admin everyone's. Nothing here changes a figure or a rate.
 
 **Files:**
 - `rules/uploads.py` (the log: the row each upload makes, who sees what, the list, one batch line by line, India time)
 - `rules/quote_job.py` (Bulk upload's quote file: read on drop, the background job, Import, Discard, Expired)
 - `rules/uploads_routes.py` (the addresses, put on the app with one line in `server.py`; the AI assistant's read-only tools, one line in `mcp_server.py`)
 
-**Requests:** serves `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}` (anyone let in: each sees
+**Requests:** serves `GET /api/uploads`, `GET /api/uploads/working`, `GET /api/uploads/{batch}`, `GET /api/uploads/{batch}/failed-rows` (anyone let in: each sees
 their own rows, an admin all), `POST /api/uploads/quotes/read`, `POST /api/uploads/quotes`, `POST /api/uploads/{batch}/import`,
 `POST /api/uploads/{batch}/discard` (do:upload). The upload points it logs keep their own addresses and blocks.
 
@@ -1586,7 +1591,7 @@ back to files, locks, and the store's own bookkeeping.
 
 **Depends on:** BE-Rates (`masters`, `rate_card`, `yarn_seed`), BE-RightCost (`mill_sheet`).
 
-**Checks:** check_server layer part (store_checks, background_lock_checks), move part ("Moved into {kind}:", "Written back out", "The files were only read").
+**Checks:** check_server layer part (store_checks, background_lock_checks, `checks/pool_checks.py` "Pool:"), move part ("Moved into {kind}:", "Written back out", "The files were only read").
 
 **Check tags:** check_server: move, layer; check_browser: setup; a change here runs every check
 
@@ -1804,6 +1809,7 @@ file held until Import (30 days at most), and each batch's lines (Line, Fabric, 
 
 **Files:**
 - `db/100_uploads.sql`
+- `db/170_upload_failed_rows.sql` (10 Dec 2026: upload_log.failed_file, a quote batch's failed rows as an Excel to download)
 - `data_uploads.py` (their SQL)
 
 **Tables:** upload_log, upload_log_line.
@@ -1855,7 +1861,9 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `tools/blocks_check.py` (every file in exactly one block of this map; every block has its note in `docs/blocks/`; every check tagged with blocks of it; which blocks a change touches; every check file of `checks/` called by a part; the CI lock made from requirements.txt as it is)
 - `tools/screens_compare.py` (every page's screenshot on main and on a change: only the blocks changed may differ)
 - `checks/golden_costing.py` (the golden costing set: 32 made-up constructions, no figure moves more than 0.5% unless `checks/fixtures/golden_costing.json` is updated with a reason; run by check_engine.py)
+- `checks/fast_resolve.py` (track 3, 10 Dec 2026: the lookups masters.resolve keeps give every costing exactly as worked out each time: the golden set, the made-up fabrics and 400 made-up variations on Standard, a mill's card, a what-if copy and dated rates; run by check_engine.py)
 - `checks/foundation_checks.py` (check_server.py's part "foundation", part F0)
+- `checks/clock_checks.py` (the app's one clock, foundation/clock.py: called from checks/foundation_checks.py, check_server.py's part "foundation")
 - `checks/foundation_browser.py` (check_browser.py's section "admin", part F0)
 - `checks/home_money_checks.py` (check_server.py's part "home_money", part Home money)
 - `checks/millcards_checks.py` (check_server.py's part "millcards", IA v3 part F: a rate card per mill, GP's F8 on made-up data)
@@ -1865,6 +1873,8 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/p2_checks.py` (check_server.py's part "p2" and its assistant part's P2 tools, part P2)
 - `checks/p2_browser.py` (check_browser.py's section "p2", part P2)
 - `checks/rates_browser.py` (check_browser.py's section "rates", IA v3 part E: Rates and settings)
+- `checks/rate_conflict_checks.py` (check_server.py's part "rates": two saves of the rates from the same version, one refused with 409, no change lost; 10 Dec 2026)
+- `checks/rate_conflict_browser.py` (check_browser.py's section "rates", from checks/rates_browser.py: the 409 shown on a Rate card chip, what was typed kept; 10 Dec 2026)
 - `checks/millcards_browser.py` (check_browser.py's section "millcards", IA v3 part F's screens: a rate card per mill, Freight charges' mills and default)
 - `checks/p1_checks.py` (check_server.py's part "p1", part P1)
 - `checks/p1_browser.py` (check_browser.py's section "p1", part P1)
@@ -1881,12 +1891,15 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/fabgroups_browser.py` (check_browser.py's section "fabgroups": the Fab groups on Right cost's table, a computer and an iPhone 13, part F3-C)
 - `checks/market_browser.py` (check_browser.py's section "market": IA v3 part D, Market prices: Yarn prices' rows and chips, a blend rate confirmed in Edit, Fabric cost ahead, what a Viewer sees, the old addresses)
 - `checks/connector_checks.py` (check_server.py's part "connector": Claude's own sign-in, made-up people and a fake client-document fetcher, 8 Dec 2026)
+- `checks/pool_checks.py` (check_server.py's parts "layer" and "access": the pages' pool of database connections, a connection killed while idle, the brain's watch on its own connection; the people's look-up kept 30 s, 10 Dec 2026)
 - `checks/notify_checks.py` (check_server.py's part "notifications": the yarn prices at 7 AM on a made-up clock and a fake push service, 9 Dec 2026)
 - `checks/connector_browser.py` (check_browser.py's section "connector": "Allow Claude?" and Claude connections, a computer and an iPhone 13)
 - `checks/notify_browser.py` (check_browser.py's section "notify": the Notifications sheet the bell opens, a fake Push API in the page and a fake push service)
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
+- `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)
+- `checks/speed_browser.py` (check_browser.py's section "speed", track 5: Home and Right cost's looks while the costings are worked out, the service worker's cap of 200 and its fonts)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)
@@ -2039,6 +2052,7 @@ FE-Market-Shared, FE-Purchases-Shared and FE-Admin-Shared. GP's own copy-ready l
 | `db/080_claude_connections.sql` | claude_request, claude_grant, claude_code, claude_token (DB-Connect) |
 | `db/110_notifications.sql` | notify_key, notify_device, notify_choice, notify_claim, notify_morning (DB-Notifications) |
 | `db/100_uploads.sql` | upload_log, upload_log_line (DB-Uploads) |
+| `db/170_upload_failed_rows.sql` | upload_log.failed_file (DB-Uploads) |
 | `db/101_quote_lane.sql` | calc_upload.lane_from_upload (DB-Calculator) |
 | `070_one_mill_key.py` (not a file in db/: `rules/mill_rekey.py`, run once at start by server.py and recorded here like the SQL files) | no new table: nego_desk, plan_purchase, calc_mapping, mill_rate_card and quote_history re-keyed, collisions merged (DB-Calculator) |
 

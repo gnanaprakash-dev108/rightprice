@@ -8,8 +8,7 @@
 (function () {
   "use strict";
   const { h, fill, getJSON, postJSON, toast, can, savedLine } = RP.kit;
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const when = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()} at ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const when = iso => RP.kit.when(iso);          // India time, the app's one style
   const LABEL = { trust_group_far: "Fab group always paid far more: times the should-cost", trust_group_orders: "... on at least this many orders",
     trust_gap_pct: "Few purchases behind a large gap: % above should-cost", trust_gap_purchases: "... with fewer than this many purchases",
     above_min_pct: "Priced well above its Fab group: at least this % above", above_min_rs: "... and at least this many rupees a metre above",

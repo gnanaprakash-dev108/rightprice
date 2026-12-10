@@ -2,6 +2,7 @@
 import json
 import re
 import pandas as pd
+from foundation import clock
 from rules import common, costing, mills, rates
 import masters
 
@@ -19,7 +20,7 @@ def dashboard():
         prev = cot[cot["Date"] <= last["Date"] - pd.Timedelta(days=30)]
         cotton = {"price": common.clean(last["Price"]), "date": common.clean(last["Date"]), "source": str(last["Source"]),
                   "change_30d": None if prev.empty else float(last["Price"]) / float(prev.iloc[-1]["Price"]) - 1,
-                  "age_days": int((pd.Timestamp.today() - last["Date"]).days)}
+                  "age_days": int((pd.Timestamp(clock.today_india()) - last["Date"]).days)}
     mk = m["Market_Yarn"]
     cc = mk[mk["Yarn"] == "Cotton combed compact"]
     yarns = []
@@ -211,10 +212,12 @@ def accuracy(p):
 
 
 def table(sheet: str):
-    m = common.get_masters()
+    """A rate table, with the rate version it was read at (rate_version): a page sends it back with its save, so a save
+    made by someone else since is refused, not overwritten (rules/rates.py save_table)."""
+    at, m = common.get_masters_at()
     if sheet not in rates.TABLES or sheet not in m:
         raise common.Refused(404, "No such table")
-    return {"label": rates.TABLES[sheet], **common.records(m[sheet])}
+    return {"label": rates.TABLES[sheet], **common.records(m[sheet]), "rate_version": at}
 
 
 def cotton():

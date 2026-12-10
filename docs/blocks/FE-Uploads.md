@@ -4,6 +4,15 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The Summary labelled; Download the failed rows in the side panel (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
+
+The Summary column reads "1 failed · 3 passed" (the words of the page's Failed and Passed columns, as Bulk upload's pop-up
+says it), wider to fit. A batch's side panel: after Import the failed lines say "Not imported: why"; a batch with failed rows
+has "Download the failed rows" in its foot (the same download as the pop-up's: where "and N more on Uploads" lands); a quote
+batch where none passed says "No row passed the check".
+
+Checked: check_browser uploads (`checks/all_uploads_browser.py`); node --check.
+
 ## IA v3 part H: the Uploads page (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 New block (picture 07). Every upload's batch on Right cost's table: the status icon, Batch ID, Status, File Name, Object,

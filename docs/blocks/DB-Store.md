@@ -4,6 +4,53 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## A pool of connections for the pages (10 Dec 2026, improvement round track 4; not merged)
+
+The review found every page sharing one database connection against 120 worker threads: one slow query held up the rest,
+which failed "busy" after 20 s (this fits the live StoreUnavailable of 3-4 Dec), and a save on a connection that had died
+while idle failed at once (only reads were tried again).
+- **`SqlStore` holds a small pool:** each `tx()` takes a connection for its length and gives it back. Size: the app setting
+  `RIGHTPRICE_DB_POOL` (1 to 20), default 4. The budget on B1ms (50 connections, ~35 for the app): the pages' 4 plus at most
+  12 background roles' own = 16 per process, 32 while a deploy overlaps the old process. Idle connections are closed: the
+  pages' after 60 s (`IDLE_CLOSE`, keeping 1 open), a background worker's own after 5 minutes (`IDLE_CLOSE_OWN`, keeping
+  none; made again at its next use; safe for every role, as an idle connection holds no transaction and no session state),
+  by a reaper thread every 30 s and at each checkout. A background worker's store (`own_connection`) keeps one connection
+  of its own, as before. In-house (`threading.Condition`), no new package.
+- **A liveness check on checkout:** before a write, and before a read after 5 s idle (`PING`), one `SELECT 1` outside a
+  transaction, sent and read without blocking and given up after 3 s (`PING_LIMIT`); skipped for a connection given back
+  under 1 s ago (`PING_FRESH`: a writer's SLICE retries). A dead connection is replaced before the save. A broken connection
+  found mid-transaction lets every idle one go (a restart or a network drop took them all); a read is still tried once more.
+- **A deadlock or a clash is not a broken connection:** DeadlockDetected and SerializationFailure (not any other TransactionRollback: 40003, a commit outcome unknown) answer
+  Busy (try again), and no connection is let go.
+- **A read's lock waits are bounded too:** `SET LOCAL lock_timeout` to what is left of its wait (at most WAIT) in the same
+  round trip as `SET TRANSACTION`; before, a read waited up to the session's 20 s for a locked table.
+- **Kept as it was:** writers of a kind wait for each other through the kind's advisory lock (`pg_advisory_xact_lock`), now
+  across the pool's connections as across processes; `SLICE` still gives the connection back while another writer holds
+  the kind; one transaction per change with its version moved; reads `REPEATABLE READ, READ ONLY`; `WAIT` bounds the wait
+  for a free connection too (Busy after).
+- **A `tx()` within a transaction of the same thread joins it** (same connection, committed with it): with one connection it
+  ran on the same connection and committed the outer one early; with a pool it would have waited on its own lock. A read
+  joins anything; a write joins only a write holding its kind's lock already (or one taking no lock); a write needing another
+  kind's lock is refused with an error (waiting for it while holding one could deadlock, and SLICE cannot give the connection
+  back mid-transaction). The marker carries the thread, the store and the connection, checked on joining. No nesting was
+  found in a full run of the checks; the join is a guard.
+- `store.after_write(kind, fn)`: run after a committed write of that kind in this process (BE-Access forgets its people).
+- `describe()` (`GET /api/store`, `store_status`) says how the pool stands: size, open, in use.
+
+Checked: check_server layer (`checks/pool_checks.py` "Pool:": 30 requests at once beside a long transaction answered at once
+on at most the pool; every connection in use: Busy at the wait, served when one is free; same-kind writers serialised,
+another kind not; a nested transaction committed and undone with its outer one, a nested write of another kind refused; the
+pool back to 0 in use after an error, a KeyboardInterrupt and a Busy in SLICE; a writer waiting for its kind while every
+connection is busy writes once both are free; a row deadlock answers Busy and lets no connection go; idle connections closed
+(pages' pool keeps 1, a worker's own 0, reopened at next use); every idle connection killed with `pg_terminate_backend`, the
+next save works with no failed attempt; the brain's watch on its own connection), the existing store_checks and
+background_lock_checks, and the access part's hung-database check, now hung on the database's side (the people's table
+locked by another connection) rather than on the pool's lock.
+
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`store._now()` writes UTC from `foundation/clock.py` (it wrote the server's local time, UTC on Azure; nothing stored rewritten). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Repo clean-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 GP: no real supplier or mill name, vendor number or business figure stays in the repository, so that a later history rewrite can scrub old commits with one fixed list; real mill names were replaced by made-up ones ("MU ...") throughout. `store.py`: `begin_rates(data, reason)`, the first rate version of an empty database only (inside one transaction,

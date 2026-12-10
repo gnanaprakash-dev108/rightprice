@@ -45,6 +45,8 @@ import json
 import os
 import re
 import sys
+import threading
+import time
 
 import data_users
 import store
@@ -181,6 +183,7 @@ ROUTES = {
     "GET /api/insights": "page:dashboard",
     "GET /api/negotiations/summary": "page:dashboard",
     "GET /api/costs": "page:rightcost",
+    "GET /api/costs/status": "page:rightcost",          # track 5: whether the costings are being brought up to date (the shell asks it off Right cost)
     "POST /api/costs/download": "page:rightcost",
     "GET /api/negotiations": "page:rightcost",
     "GET /api/item-status": "page:rightcost",           # each fabric's status and remarks, kept on the server
@@ -335,7 +338,7 @@ ROUTES = {
 # permission opens every address on its list, so unticking another page cannot break it.
 PAGE_USES = {
     "page:dashboard": ["GET /api/meta", "GET /api/insights", "POST /api/list", "GET /api/alerts", "GET /api/negotiations/summary", "GET /api/suppliers"],
-    "page:rightcost": ["GET /api/costs", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier", "GET /api/suppliers",
+    "page:rightcost": ["GET /api/costs", "GET /api/costs/status", "GET /api/negotiations", "GET /api/alerts", "POST /api/cost", "GET /api/supplier", "GET /api/suppliers",
                        "GET /api/item-status", "GET /api/item-status/log",
                        "POST /api/costs/download", "GET /api/purchases/history",
                        # part F2: the Calculator and the Negotiation desk (web/pages/calculator.js, web/pages/desk.js)
@@ -578,6 +581,40 @@ def person_by_email(email):
     return _person_of({"signed_in": bool(email), "email": email, "name": ""})
 
 
+# the people let in, as the database holds them, kept PEOPLE_TTL seconds per address (every request of someone not named in
+# the setting read the table before 10 Dec 2026): forgotten at once when Users and roles changes anyone (store.after_write)
+PEOPLE_TTL = 30
+_people, _people_lock, _people_gen = {}, threading.Lock(), [0]
+
+
+def forget_people():
+    """Forget every kept look-up (Users and roles changed someone, or a role's permissions)."""
+    with _people_lock:
+        _people.clear()
+        _people_gen[0] += 1
+
+
+store.after_write("users", forget_people)
+
+
+def _looked_up(email):
+    """(the person's record found, the roles' changed permissions) for this address, kept PEOPLE_TTL seconds; a failure is
+    never kept (raised as it is)."""
+    st, now = store.get(), time.monotonic()
+    with _people_lock:
+        hit = _people.get(email)
+        if hit is not None and hit[0] is st and hit[1] > now:
+            return hit[2]
+        gen = _people_gen[0]
+    got = st._read(lambda c: (data_users.find(c, [email]), data_users.overrides(c)))
+    with _people_lock:
+        if _people_gen[0] == gen:       # not when Users and roles changed someone while this was read
+            if len(_people) >= 1000:
+                _people.clear()
+            _people[email] = (st, now + PEOPLE_TTL, got)
+    return got
+
+
 def _person_of(me):
     setting = admins_setting()
     out = dict(me, on=setting is not None, role=None, from_setting=False, let_in=False, allowed=[], status=None, why=None,
@@ -591,7 +628,7 @@ def _person_of(me):
     if first is not None:
         return dict(out, status=first[0], why=first[1], why_kind=first[2])
     try:
-        found, changed = store.get()._read(lambda c: (data_users.find(c, [me["email"]]), data_users.overrides(c)))
+        found, changed = _looked_up(me["email"])
     except Exception:           # unreachable, busy, or no database named: never let in on a guess
         return dict(out, status=503, why=DB_DOWN_WORDS + hint, why_kind="database")
     if not found:

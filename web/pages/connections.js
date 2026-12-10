@@ -6,10 +6,8 @@
 (function () {
   "use strict";
   const { h, getJSON, postJSON, toast, pageHead } = RP.kit;
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   // "8 Dec 2026, 09:30" in this browser's time
-  const when = iso => { const d = new Date(iso || ""); if (!iso || isNaN(d)) return "never";
-    return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+  const when = iso => { const d = new Date(iso || ""); return !iso || isNaN(d) ? "never" : RP.kit.when(iso); };          // India time, the app's one style
   const LEAD = "The Claude apps you allowed to use RightPrice as you, with your role. Withdraw one and it stops at its next request; connect again from Claude to allow it again.";
 
   async function withdraw(row, ctx) {

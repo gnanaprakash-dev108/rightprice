@@ -49,6 +49,7 @@ def run(data, check, cb):
                 page.on("pageerror", lambda e: page.errors.append(str(e)))
                 page.on("console", lambda m: page.errors.append(m.text) if m.type == "error" and not any(x in (m.text + str(m.location)) for x in cb.IGNORE) else None)
                 page.on("request", lambda r: page.asked.append(r.url))
+                page.settle = lambda quiet=0.1, pg=cb.track_requests(page): cb.settle(pg, quiet)          # waits until its requests are in (10 Dec 2026)
                 if phone:
                     on_phone(page, app, check)
                 else:
@@ -454,7 +455,7 @@ def paging(page, app, look, phone, check):
     fresh(page, app, "purchase-lines/all", phone)
     errors0 = len(page.errors)
     total = server(app)["total"]
-    page.wait_for_timeout(2500)
+    page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     first = [len(asked(page)), page.evaluate(ROWS, phone)]
     rows_at = f"{T} " + (".crows .crow" if phone else "table.grid tbody tr")
     page.evaluate("s => { document.querySelector(s).dataset.mark = 'kept'; }", rows_at)          # the next page is added, nothing drawn again
@@ -468,13 +469,13 @@ def paging(page, app, look, phone, check):
         page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[rows_at, 2 * PAGE], timeout=30000)
     except Exception:  # noqa: BLE001 - said by the check
         pass
-    page.wait_for_timeout(2500)
+    page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     second = [len(asked(page)), page.evaluate(ROWS, phone)]
     kept = page.evaluate("s => (document.querySelector(s) || {dataset: {}}).dataset.mark === 'kept'", rows_at)
     q = last_query(page)
     # a scroll made by the page itself (as a redraw putting the scroll back does), not the reader: no page asked for
     page.evaluate(f"""ph => {{ const sc = document.querySelector("{T} .gridscroll"); if (ph || !sc) scrollTo(0, 1e9); else sc.scrollTop = 1e9; }}""", phone)
-    page.wait_for_timeout(2500)
+    page.settle(0.6)          # its requests in, then 0.6 s with none (was a fixed 2.5 s)
     third = len(asked(page))
     check(f"Purchase lines ({look}), pages of {PAGE}: opened and left alone, only the first page is asked for ({PAGE} of {total} lines); the reader's "
           f"own scroll to the end asks for the next page only (offset {PAGE}), added under the rows shown (the first row's element kept); a scroll "
@@ -511,7 +512,7 @@ def paging(page, app, look, phone, check):
             page.wait_for_function("([s, n]) => document.querySelectorAll(s).length >= n", arg=[rows_at, 3 * PAGE], timeout=30000)
         except Exception:  # noqa: BLE001 - said by the check
             pass
-    page.wait_for_timeout(1000)
+    page.settle(0.3)
     retried = [page.locator(rows_at).count(), len(asked(page)) - before_retry, last_query(page).get("offset")]
     page.unroute(at_lines)
     page.errors[errors0:] = [e for e in page.errors[errors0:] if "status of 500" not in e]          # the made-up failure's own console line

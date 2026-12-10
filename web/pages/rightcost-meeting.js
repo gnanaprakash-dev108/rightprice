@@ -18,7 +18,7 @@ function noMetres(n) {
 (function () {
   const { h, fill, fmt, day, getJSON, postJSON, toast, pageHead, can, dateBox, emptyState } = RP.kit;
   const rs = v => v === null || v === undefined ? "" : `Rs ${fmt(v)}`;
-  const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const today = () => RP.kit.todayIso();          // India's today
   const { shown, notYet } = RP_RC;
 
   async function mills() {

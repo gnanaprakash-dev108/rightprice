@@ -4,6 +4,29 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+`rules/common.py`: `get_masters_at()` gives the rate master with the rate_version id it was read at (both of one version: read again if a save came between). The re-read after a change is under a lock, so requests at the same moment wait for one read instead of each making its own. `get_masters()` is unchanged for its callers.
+
+After the cold review: `get_masters_at` reads through `masters.load_at` (id and workbook in one statement), and the lock is an RLock.
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+`GET /api/costs/status` ({ready, updating}, from rules/brain.py busy, as /api/costs says them): what the pages other
+than Right cost's ask while the costings are worked out. Compression: Starlette's GZipMiddleware (no new package), 1 KB
+and over, level 6, for the page, scripts, stylesheets, JSON and CSV; fonts, pictures, zip, Excel and PDF left alone, /mcp
+never touched (class Compressed). The `?v=` of each script and stylesheet is now its content's stamp (the first 12 hex
+of its SHA-256, kept per file until its time or size changes), so it changes exactly when the file does, whatever a
+deploy does to the files' times; a file asked with its own stamp is served `public, max-age=31536000, immutable`,
+anything else (no stamp, an old stamp, sw.js) stays no-cache. The service worker's version (`data-v`) also takes the
+build id (BUILD), so every deploy starts a new worker. Measured (empty made-up data, Home, Chromium, the worker off so the browser's own cache is what counts): first visit 1541 KB on the wire before, 618 KB after; a repeat visit 150 KB before (every file asked again, 304s), 32 KB after (the scripts and stylesheets not asked at all). Checked: checks/speed_checks.py (part "speed").
+
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Sign-in headers dropped where App Service skips its sign-in (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `NoSignInHeadersWhereSkipped`, the outermost layer: on /mcp*, /.well-known/oauth-*, /oauth/token* and /oauth/revoke*

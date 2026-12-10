@@ -5,7 +5,6 @@ table), with who changed it and when. A setting never changed holds its default.
 
 No costing number or rate rests on these: the trust thresholds decide only whether a verdict is shown as Firm or as Tool
 unsure, and so which rupees are counted in the firm totals. (Freight, GP 1 Dec 2026, is a table of rates by lane: rules/freight.py.)"""
-import datetime as dt
 from rules import common
 import store
 
@@ -64,12 +63,8 @@ def freight_line(kg_m, per_kg, older_from=None):
 
 
 def _day(iso):
-    """'2026-04-01' -> '1 Apr 2026', as the pages write a day."""
-    try:
-        d = dt.date.fromisoformat(str(iso)[:10])
-        return f"{d.day} {d:%b %Y}"
-    except ValueError:
-        return str(iso)
+    """'2026-04-01' -> '01 Apr 26', as the pages write a day (rules/common.py)."""
+    return common._day(iso)
 DEFAULTS = {k: d[0] for k, d in DEFS.items()}
 WHO_MAY = "do:edit_rates"       # an admin or a rates editor (rules/access.py)
 

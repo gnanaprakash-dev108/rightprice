@@ -45,7 +45,7 @@ function deskNotes(r) {
   if ((r.blend_unsure || []).length) out.push(`Blend: fibre rates not confirmed yet, no should-cost shown: ${r.blend_unsure.join(", ")}`);
   if (r.freight_not_set.length) out.push(`Freight not set: the difference includes freight (${r.freight_not_set.join(", ")})`);
   if (r.unsure.length) out.push(`Tool unsure: ${r.unsure.join(", ")}`);
-  if (!r.live) out.push(`Uploads cleared: the figures as last seen${r.seen_at ? " on " + RP.kit.day(r.seen_at.slice(0, 10)) : ""}`);
+  if (!r.live) out.push(`Uploads cleared: the figures as last seen${r.seen_at ? " on " + RP.kit.day(r.seen_at) : ""}`);
   return out;
 }
 // GP, 7 Dec 2026 (every list page on Right cost's table): the desk's rows in Right cost's own table (RP.table, the rows
@@ -63,12 +63,12 @@ function deskCard(r) {
     r.gap !== null ? h("div", { class: deskAbove(r) ? "calc-up" : "" }, `Gap Rs ${n2(r.gap)}/m` + (r.metres ? ` on ${n0(r.metres)} m` : "") + (r.stake ? ` · ${lakh(r.stake)} above should-cost + freight, sure` : "") + (r.stake_unsure ? ` · apart: ${lakh(r.stake_unsure)} unsure` : "")) : null,
     notes.length ? h("div", { class: "calc-why" }, notes.join(". ")) : null,
     h("div", { class: "desk-ctl" }, k.step, k.status), k.remarks, k.acts,
-    h("div", { class: "muted" }, `Changed by ${r.updated_by || "someone"} ${RP.kit.day(String(r.updated_at).slice(0, 10))}`));
+    h("div", { class: "muted" }, `Changed by ${r.updated_by || "someone"} ${RP.kit.day(r.updated_at)}`));
 }
 function deskGrid() {
   if (DESK_GRID.g) return DESK_GRID.g;
   const lad = r => typeof negoDeskLadders === "function" ? negoDeskLadders(r) : null;
-  const when = r => (r.updated_by || "someone") + ", " + RP.kit.day(String(r.updated_at).slice(0, 10));
+  const when = r => (r.updated_by || "someone") + ", " + RP.kit.day(r.updated_at);
   const g = RP.table({ id: "desk", label: "Negotiation desk", code: "items_group", key: r => r.id, tableClass: "desk-table", cardMin: 330,
     // GP, 7 Dec 2026: an exact search finds a row by its Items group or by any of its fabric codes ("N0003 MUS11")
     local: { rows: () => (DESK.data && DESK.data.rows) || [], exact: r => (r.codes || []).map(c => c && c.code) },
@@ -149,7 +149,7 @@ async function deskHistory(r) {
   try {
     const x = await calcJSON("/api/desk/log?id=" + encodeURIComponent(r.id));
     fill(box, x.changes.length ? h("ul", { class: "desk-log" }, x.changes.map(c => h("li", {}, h("b", {}, c.what), c.old || c.new ? `: ${c.old ? c.old + " → " : ""}${c.new}` : "",
-      h("div", { class: "muted" }, `${c.by_whom || "someone"}, ${RP.kit.day(String(c.at).slice(0, 10))} ${String(c.at).slice(11, 16)}`)))) : h("p", { class: "muted" }, "No change yet."));
+      h("div", { class: "muted" }, `${c.by_whom || "someone"}, ${RP.kit.when(c.at)}`)))) : h("p", { class: "muted" }, "No change yet."));
   } catch (e) { fill(box, h("p", { class: "note" }, e.message)); }
 }
 function deskAgree(r, undo) {

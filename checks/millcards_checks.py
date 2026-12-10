@@ -10,7 +10,7 @@ import io
 import json
 import time
 
-QLTY1 = 177.16
+from checks.fixtures.made_up import QLTY1         # Qlty-1 on the fresh made-up master: check_server's isolation keeps the suite's base on it
 
 
 def _ready(c, ready_costs, until):
@@ -118,7 +118,8 @@ def run(c, check, server, ready_costs):
     expect = masters.cost(dict(ex), mm)
     on_a, on_b, on_none = cost(Supplier="Mill A"), cost(Supplier="Mill B"), cost()
     bk = {b["name"]: round(b["amount"], 2) for b in on_a["buckets"]}
-    f8 = abs(std_total - QLTY1) > 0.005 or (round(on_a["total_per_m"], 2) == 180.19 and bk["Sizing and weaving"] == 36.36
+    # GP's F8 figures, on the clean made-up base (check_server's isolation: every part before this one left Qlty-1 as it began)
+    f8 = abs(std_total - QLTY1) <= 0.005 and (round(on_a["total_per_m"], 2) == 180.19 and bk["Sizing and weaving"] == 36.36
                                             and bk["Process wastage"] == 9.73 and bk["Overhead"] == 8.98 and bk["Margin"] == 11.79)
     check(f"{k} F8 (2): Mill A's weaving Dobby/Matt, Yarn Dyed {now:g} to {new:g}: Qlty-1 for Mill A costs as the rate master would "
           "with that one figure (180.19 on the made-up rates: Sizing and weaving 36.36, Process wastage 9.73, Overhead 8.98, Margin 11.79)",

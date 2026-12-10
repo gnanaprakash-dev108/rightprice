@@ -21,12 +21,12 @@
     };
     const tabs = typeof purchTabs === "function" ? purchTabs() : null;
     const hist = r => r.history.length ? h("details", { class: "plan-hist" }, h("summary", {}, `History (${r.history.length})`),
-      h("ul", {}, r.history.map(c => h("li", {}, `${c.what}: ${c.old ? c.old + " → " : ""}${c.new}`, h("span", { class: "muted" }, ` · ${c.by_whom || "someone"}, ${day(String(c.at).slice(0, 10))}`))))) : null;
+      h("ul", {}, r.history.map(c => h("li", {}, `${c.what}: ${c.old ? c.old + " → " : ""}${c.new}`, h("span", { class: "muted" }, ` · ${c.by_whom || "someone"}, ${day(c.at)}`))))) : null;
     const body = !d.rows.length ? RP.kit.emptyState({ icon: "inbox", title: "Nothing planned yet", line: "A row an admin marks Agreed on Right cost's Negotiation desk comes here, one row per fabric code and mill." })
       : h("div", { class: "plan-list" }, d.rows.map(r => h("div", { class: "upl" },
         h("div", { class: "upl-top" }, h("b", {}, r.fabric_code), " · ", r.mill, r.items_group ? h("span", { class: "muted" }, ` · ${r.items_group}`) : null),
         h("div", {}, r.price === null ? "No price" : `Rs ${fmt(r.price)} a metre`, r.metres ? ` · ${fmt(r.metres, 0)} m` : "", r.value ? ` · ${lakhs(r.value)}` : ""),
-        h("div", { class: "muted" }, `Agreed by ${r.added_by || "someone"}, ${day(String(r.added_at).slice(0, 10))}` + (r.updated_at !== r.added_at ? ` · changed by ${r.updated_by || "someone"}, ${day(String(r.updated_at).slice(0, 10))}` : "")),
+        h("div", { class: "muted" }, `Agreed by ${r.added_by || "someone"}, ${day(r.added_at)}` + (r.updated_at !== r.added_at ? ` · changed by ${r.updated_by || "someone"}, ${day(r.updated_at)}` : "")),
         hist(r))));
     return [tabs, ...pageHead("Plan purchases", `${fmt(d.count, 0)} ${d.count === 1 ? "fabric" : "fabrics"} agreed` + (d.total ? `, ${lakhs(d.total)} at the agreed prices` : "") + ". Prices are delivered, before GST.",
       "A row of the Negotiation desk (an Items group and a mill) that an admin marks Agreed brings each of its fabric codes here, one row per code and mill. Agreeing the same code from the same mill again changes that row; its history says from what."),
