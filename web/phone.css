@@ -348,3 +348,8 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .linkish, .supcard button.code, .supcard .ctop button { min-height: 44px; display: inline-flex; align-items: center; }
   a.btn, .btn { min-height: 44px; }
 }
+/* the narrowest phones (iPhone SE, 320 px): a tab is 64 px and "Purchases" fills it, a point or two over in some browsers'
+   fonts; the word then shows whole, a point past its tab, never cut to "Purc…" */
+@media (max-width: 340px) {
+  .rail .item .lbl, body.rail-open .rail .item .lbl { max-width: none; overflow: visible; text-overflow: clip; }
+}
