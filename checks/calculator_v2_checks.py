@@ -366,6 +366,24 @@ def server(cs, c, check):
         hk = c.post("/api/calculator/check", files={"file": ("held.xlsx", hb)}, data={"mill": cs.made_up.MILLS[1]}).json()
         hu = c.post("/api/calculator/upload", files={"file": ("held.xlsx", hb)}, data={"mill": cs.made_up.MILLS[1], "sha256": hk.get("sha256") or ""}).json()
         cs._ready_costs(c, until=lambda d_: any(r.get("upload_id") == hu.get("upload_id") for r in d_["rows"]))
+    # track 3: the fabric list with a yarn move is kept while what it rests on stays (the same answer as worked out again),
+    # and worked out again when that moves
+    import json as _json
+    from rules import fabric_list as fl_
+    ask = {"yarn_pct": {"*": 5}}
+    l1, l2 = fl_.list_view(ask), fl_.list_view(ask)
+    fl_._moved_memo.clear()
+    fresh = fl_.list_view(ask)
+    was_key = fl_._memo_key
+    fl_._memo_key = lambda: (was_key(), "the list's inputs moved")
+    try:
+        after = fl_.list_view(ask)
+    finally:
+        fl_._memo_key = was_key
+    same = lambda a, b: _json.dumps(a, sort_keys=True, default=str) == _json.dumps(b, sort_keys=True, default=str)     # noqa: E731
+    check(f"{k} the fabric list with a yarn move is kept while what it rests on stays (the same answer as worked out again), worked "
+          "out again when that moves", l1 is l2 and fresh is not l1 and same(l1, fresh) and after is not fresh and same(after, fresh)
+          and any(r.get("simulated") is not None for r in fresh["rows"]), str([r.get("simulated") for r in fresh["rows"]][:5]))
     w = c.post("/api/calculator/whatif", json={"yarn_pct": 5}).json()
     off = c.post("/api/calculator/whatif", json={"yarn_pct": 5, "keep": False}).json()
     rows, roff = w.get("rows") or [], {r["key"]: r for r in off.get("rows") or []}

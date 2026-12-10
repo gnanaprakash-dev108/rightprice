@@ -1,8 +1,11 @@
 """Rate master access, drop-down resolution, upload template and bulk costing."""
+import collections
 import io
 import os
 import re
 import sys
+import threading
+import weakref
 
 import pandas as pd
 from openpyxl import Workbook
@@ -166,35 +169,49 @@ def method_settings(m):
 # checks/fast_resolve.py costs both ways and compares every figure).
 FAST = True
 _MISS = object()
-_derived = {}           # (what, id of each table) -> (the tables, {args: value})
-_DERIVED_MAX, _ARGS_MAX = 256, 50000
+# (what, id of each table) -> (a weak reference to each table, {args: value}); the oldest set dropped first past
+# _DERIVED_MAX. Tables are held weakly: a superseded rate master (or a what-if copy) is freed as usual, and its lookups are
+# dropped with it (its key is put on _dead when a table goes, and taken out at the next lookup).
+_derived = collections.OrderedDict()
+_dead = []
+_lock = threading.Lock()        # the cache's own steps only; a weakref's callback never takes it
+_DERIVED_MAX, _ARGS_MAX = 1024, 50000
 
 
 def _once(tables, what, args, make):
-    """make()'s value for these table objects and args, worked out once and kept while the tables are the same objects."""
+    """make()'s value for these table objects and args, worked out once and kept while the tables are the same objects.
+    The cache's own steps are under _lock (requests and the brain's thread look up at once); make() runs outside it."""
     if not FAST:
         return make()
     k = (what,) + tuple(id(t) for t in tables)
-    hit = _derived.get(k)
-    if hit is None or any(a is not b for a, b in zip(hit[0], tables)):
-        if len(_derived) >= _DERIVED_MAX:
-            _derived.clear()
-        hit = _derived[k] = (tables, {})
     try:
-        got = hit[1].get(args, _MISS)
-    except TypeError:               # args that cannot be kept (a list): worked out each time
+        with _lock:
+            while _dead:
+                _derived.pop(_dead.pop(), None)
+            hit = _derived.get(k)
+            if hit is None or any(w() is not t for w, t in zip(hit[0], tables)):
+                gone = lambda _, k=k: _dead.append(k)        # noqa: E731 (a table freed: its lookups go at the next one)
+                hit = _derived[k] = (tuple(weakref.ref(t, gone) for t in tables), {})
+                while len(_derived) > _DERIVED_MAX:
+                    _derived.popitem(last=False)
+            else:
+                _derived.move_to_end(k)
+            got = hit[1].get(args, _MISS)
+    except TypeError:               # args that cannot be kept (a list), or a table that cannot be held weakly: worked out each time
         return make()
     if got is _MISS:
         got = make()                # an error is raised each time, never kept
-        if len(hit[1]) >= _ARGS_MAX:
-            hit[1].clear()
-        hit[1][args] = got
+        with _lock:
+            if len(hit[1]) >= _ARGS_MAX:
+                hit[1].clear()
+            hit[1][args] = got
     return got
 
 
 def forget():
     """Drop every lookup kept (a test that changes a table in place, which the app never does)."""
-    _derived.clear()
+    with _lock:
+        _derived.clear()
 
 
 def _loc(df, index, key, col=_MISS):

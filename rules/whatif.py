@@ -7,9 +7,11 @@ latest price, against the justified rise, the extra on the order, and the red li
 every construction (Yarn kg/m, Justified rise), downloadable. Step 4, a rise asked on one fabric (calculator.whatif's). Step
 5, an index-linked price clause on a reference index: a published one with its readings typed in, or RightPrice's own dated
 yarn rates for a count or a basket. The arithmetic is rules/yarn_claim.py; every costing is masters.cost's (the engine)."""
+import collections
 import datetime as dt
 import json
 import math
+import threading
 
 import data_dated
 import data_yarn_claim as dy
@@ -106,35 +108,63 @@ def costed(r, m, table=None):
     """(choices, the costing now) of a Right cost row, exactly as its should-cost was costed: the brain's own choices and
     order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026)."""
     from rules import mill_cards
+    # IA v3 F5: on the row's mill's card, as its should-cost (Standard without one)
+    return _cost_row(r, mill_cards.masters_for_row(r, m), table)
+
+
+def _cost_row(r, mm, table=None):
+    """costed() on the rates already found for the row (its mill's card or Standard)."""
     ch = r.get("cost_choices") or r.get("choices")
     month = r.get("cost_month")
-    m = mill_cards.masters_for_row(r, m)        # IA v3 F5: on the row's mill's card, as its should-cost (Standard without one)
     if month:
-        return ch, masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
-    return ch, masters.cost(dict(ch), m)
+        return ch, masters.cost(dict(ch), mm, on=month, dated=table if table is not None else data_dated.table())
+    return ch, masters.cost(dict(ch), mm)
 
 
-# the costings now of What-if's rows (kept_costed): kept for the rates object each was costed on and what memo_key() names,
-# all forgotten when the Standard rates object or either of those moves (a new rate master, a card, dated rates, today's prices)
-_now_memo = {"key": None, "m": None, "costings": {}}
-NOW_KEEP = 20000
+_COSTED = costed            # (the checks put a stand-in in costed's place: kept_costed then calls the stand-in)
+
+# the costings now of What-if's rows (kept_costed), the oldest dropped first past NOW_KEEP: kept for the rates object each
+# was costed on and what memo_key() names, all forgotten when the Standard rates object or either of those moves (a new rate
+# master, which a card's change also makes; dated rates; today's prices). Only the current Standard object is held.
+_now_memo = {"key": None, "m": None, "costings": collections.OrderedDict()}
+NOW_KEEP = 15000            # above the rows What-if has (a scan larger than the cap would never hit); ~5.4 KB each (_slim)
+_now_lock = threading.Lock()     # requests at once: a get, move, insert or drop never meets another's
+NOW_PARTS = ("inputs", "base", "total_per_m", "greige_kg", "process_wastage")
+NOW_LINES = ("Warp yarn", "Weft yarn", "Process wastage")      # the lines compute and yarn_claim.carry read by name
+
+
+def _slim(res):
+    """What compute (and yarn_claim's justified, bucket, carry) reads of a costing now: its inputs, base, total, greige kg,
+    process wastage, the cost groups (name, amount) and the lines read by name (NOW_LINES). The inputs keep every figure (moved_costing
+    costs them again) but not their words (labels, sources: only the cost lines' text, which What-if never reads)."""
+    out = {k: res[k] for k in NOW_PARTS if k in res}
+    out["inputs"] = {k: v for k, v in res["inputs"].items() if k not in ("labels", "sources")}
+    out["buckets"] = [{"name": b["name"], "amount": b["amount"], "lines": [{"name": ln["name"], "amount": ln["amount"]} for ln in b["lines"]
+                                                                           if ln["name"] in NOW_LINES]} for b in res["buckets"]]
+    return out
 
 
 def kept_costed(r, m, table, keep):
-    """costed(r, m, table), kept (track 3: What-if costs every row again on each move asked) per the rates object the row is
-    costed on (Standard or its mill's card), its choices and month, and keep (memo_key(m)). The costing kept is shared: read
-    it, never change it."""
+    """costed(r, m, table) cut to what compute reads (_slim), kept (track 3: What-if costs every row again on each move asked)
+    per the rates object the row is costed on (Standard or its mill's card), its choices and month, and keep (memo_key(m)).
+    The costing kept is shared: read it, never change it."""
     from rules import mill_cards
     mm = mill_cards.masters_for_row(r, m)
     ch = r.get("cost_choices") or r.get("choices")
     k = (id(mm), json.dumps(ch, sort_keys=True, default=str), r.get("cost_month") or None) + keep
-    hit = _now_memo["costings"].get(k)
-    if hit is not None and hit[0] is mm:
-        return hit[1]
-    got = costed(r, m, table)
-    if len(_now_memo["costings"]) >= NOW_KEEP:
-        _now_memo["costings"].clear()
-    _now_memo["costings"][k] = (mm, got)
+    with _now_lock:
+        memo = _now_memo["costings"]
+        hit = memo.get(k)
+        if hit is not None and hit[0] is mm:
+            memo.move_to_end(k)
+            return hit[1]
+    ch, res = _cost_row(r, mm, table) if costed is _COSTED else costed(r, m, table)
+    got = (ch, _slim(res))
+    with _now_lock:
+        memo = _now_memo["costings"]
+        memo[k] = (mm, got)
+        while len(memo) > NOW_KEEP:
+            memo.popitem(last=False)
     return got
 
 
@@ -143,8 +173,9 @@ def memo_key(m):
     from the Settings' scope (stage 6). A new Standard rates object or a change of either forgets every costing kept."""
     from rules import yarn_data
     keep = (data_dated.version(), yarn_data.today_digest())
-    if _now_memo["key"] != (id(m),) + keep or _now_memo.get("m") is not m:
-        _now_memo.update(key=(id(m),) + keep, m=m, costings={})
+    with _now_lock:
+        if _now_memo["key"] != (id(m),) + keep or _now_memo.get("m") is not m:
+            _now_memo.update(key=(id(m),) + keep, m=m, costings=collections.OrderedDict())
     return keep
 
 

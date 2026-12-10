@@ -142,6 +142,102 @@ def _variations(m, n):
     return out
 
 
+def whatif_kept(m, verbose=True):
+    """What-if's kept costings (rules/whatif.py kept_costed): What-if worked out twice with them, each time the same as with
+    every row costed again (whatif.costed, nothing kept), and still so after the dated rates move (a new version, a new
+    rate), after a mill's card moves (a new card version), and on a Standard whose "PPI is" setting is Greige under the card.
+    Offline: the store's versions, the dated rates, today's scope prices and the cards are stood in for here."""
+    import json
+    import data_dated
+    import masters
+    from rules import calculator, mill_cards, mills, whatif, yarn_data
+    keep = {"dv": data_dated.version, "dt": data_dated.table, "yd": yarn_data.today_digest, "cards": mill_cards.cards,
+            "sure": calculator.sure, "kc": whatif.kept_costed}
+    state = {"version": 1, "table": {}, "cards": {}}
+    mill = "Made-up mill A"
+    key = mills.mill_key(mill)
+
+    def card(cid, factor):
+        from rules import mill_cards as mc
+        rows = {}
+        for sheet in ("Weaving_Rates", "Class_Defaults", "Finishing_Rates", "Settings"):
+            df = mc._rows_of(sheet, m[sheet])
+            cols = [c for c in mc.figure_columns(sheet, df) if mc._num_col(m[sheet], c)] or (["Value"] if sheet == "Settings" else [])
+            got = {}
+            for _, r in df.iterrows():
+                vals = {}
+                for c in cols:
+                    try:
+                        vals[c] = round(float(r[c]) * factor, 4)
+                    except (TypeError, ValueError):
+                        continue
+                if vals:
+                    got[mc.row_key(sheet, r)] = {"values": vals, "basis": "Made-up mill card"}
+            rows[sheet] = got
+        return {key: {"id": cid, "figures": rows, "mill_name": mill, "mill_key": key, "removed": False}}
+
+    yarns = list(masters.lists(m)["Yarn"])
+    today = {y: {"rate": float(r)} for y, r in zip(m["Yarn_Rates"]["Yarn key"], m["Yarn_Rates"]["Rate Rs/kg"]) if float(r or 0)}
+    sels = [s for s in _made_up(m)][::4] + [dict(golden) for golden in __import__("golden_costing").CASES]
+    rows = []
+    for i, sel in enumerate(sels):
+        try:
+            should = masters.cost(dict(sel), m)["total_per_m"]
+        except Exception:
+            continue
+        rows.append({"id": str(i), "code": sel.get("Fabric code"), "should": should, "price": round(should * 1.07, 2), "quote_written": None,
+                     "freight": 0.0, "metres": 1000.0, "cost_choices": sel, "cost_month": "2026-09" if i % 2 else None,
+                     "supplier": mill if i % 3 else "Made-up mill B", "added": "2026-12-01", "terms": {}})
+
+    def both(mm, label):
+        """(What-if with nothing kept, with the kept costings: twice) the same, as JSON."""
+        asks = [{"yarn_pct": 5, "claim_pct": 8}, {"yarn_rs_kg": 20, "keep": False}]
+        whatif.kept_costed = lambda r, m_, t, k: whatif.costed(r, m_, t)
+        plain = [json.dumps(whatif.compute(p, rows, today, m=mm), sort_keys=True, default=str) for p in asks]
+        whatif.kept_costed = keep["kc"]
+        first = [json.dumps(whatif.compute(p, rows, today, m=mm), sort_keys=True, default=str) for p in asks]
+        again = [json.dumps(whatif.compute(p, rows, today, m=mm), sort_keys=True, default=str) for p in asks]
+        return plain == first == again, label, plain
+
+    results = []
+    try:
+        data_dated.version = lambda: state["version"]
+        data_dated.table = lambda: state["table"]
+        yarn_data.today_digest = lambda: ""
+        mill_cards.cards = lambda: state["cards"]
+        calculator.sure = lambda r: True
+        whatif._now_memo.update(key=None, m=None)
+        state["cards"] = card(1, 1.1)
+        results.append(both(m, "Standard and a mill's card"))
+        base = results[-1][2]
+        state["version"], state["table"] = 2, {y: {"2026-09": {"rate": 290.0 + i, "basis": "Made up"}} for i, y in enumerate(yarns)}
+        results.append(both(m, "after the dated rates moved"))
+        moved_dated = results[-1][2] != base
+        state["cards"] = card(2, 1.25)
+        results.append(both(m, "after the mill's card moved"))
+        moved_card = results[-1][2] != results[-2][2]
+        mg = dict(m)
+        st = m["Settings"].copy()
+        st["Value"] = st["Value"].astype(object)
+        st.loc[st["Setting"] == masters.PPI_SETTING, "Value"] = "Greige"
+        mg["Settings"] = st
+        results.append(both(mg, 'on Standard with "PPI is" Greige, under the card'))
+        greige = results[-1][2] != results[-2][2]
+    finally:
+        data_dated.version, data_dated.table, yarn_data.today_digest = keep["dv"], keep["dt"], keep["yd"]
+        mill_cards.cards, calculator.sure, whatif.kept_costed = keep["cards"], keep["sure"], keep["kc"]
+        whatif._now_memo.update(key=None, m=None)
+        mill_cards._memo.clear()
+    ok = all(r[0] for r in results) and moved_dated and moved_card and greige and len(rows) > 20
+    if verbose:
+        for good, label, _ in results:
+            print(f"  What-if's kept costings ({len(rows)} rows, a % move and a Rs a kilo move with the switch off), {label}: the same as "
+                  f"every row costed again: {'OK' if good else 'MISMATCH'}")
+        print(f"  ...and the answers did move with the dated rates ({moved_dated}), the card ({moved_card}) and Greige PPI ({greige}): "
+              f"{'OK' if moved_dated and moved_card and greige else 'MISMATCH'}")
+    return ok
+
+
 def run(verbose=True):
     import golden_costing
     import masters
@@ -191,6 +287,7 @@ def run(verbose=True):
     errors = sum(1 for a in slow if not a.startswith("{"))
     followed = repr(after_fast) == repr(after_slow) and after_fast["total_per_m"] > before and after_fast["inputs"]["shrinkage"] == 0.08
     ok = not bad and followed
+    ok &= whatif_kept(m, verbose)
     if verbose:
         print(f"  Fast lookups: {len(jobs)} costings ({len(cases)} fabrics; Standard, a mill's card, a what-if copy, {MONTH}'s dated rates; "
               f"{errors} refused with the same error both ways), each answer the same to the last digit: {'OK' if not bad else 'MISMATCH'}")

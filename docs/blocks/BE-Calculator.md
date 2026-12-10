@@ -11,6 +11,12 @@ What-if (`rules/whatif.py` compute): each row's costing now was worked out again
 dated rates' version and today's yarn prices from the Settings' scope (`memo_key`); a new rate master, a card's change,
 dated rates or today's prices forget all of it. The costing kept is shared and read only. The move itself is costed each
 time (it is the engine alone, `moved_costing`). Checked: check_server suite for BE-Calculator (its What-if checks).
+After the cold review: a kept costing is cut to what compute reads (`_slim`: the inputs' figures, base, total, greige
+kg, process wastage, the cost groups' amounts and the Warp yarn, Weft yarn and Process wastage lines): 5.4 KB a row instead of
+22.6 KB. At most 15,000 are kept (`NOW_KEEP`, about 80 MB; more than What-if's rows, so a scan in the same order still hits), the oldest
+dropped first, its steps under a lock (two requests at once never drop a row). The card or Standard is found once per row and passed to `_cost_row`. Checked: checks/fast_resolve.py's
+What-if part (What-if worked out twice the same as with nothing kept, after a dated-rates move, a card move, and on a Standard
+with "PPI is" Greige; a key that never forgets fails it); check_server suite for BE-Calculator.
 
 ## The feature switch for Claude's tools (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
