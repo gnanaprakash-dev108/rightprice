@@ -4,6 +4,38 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 1: one type scale, one shape, the frame's pieces (10 Dec 2026, branch look-step1; GP's "Look v2" in CLAUDE.md rule 5, after the cold UI/UX review; not merged)
+
+`web/pages/common.css`, the variables every page and the shell now take their look from (light and dark):
+- **Type scale:** `--rp-fs-title` 24 px (22 on a phone) / `--rp-lh-title` 32 px / `--rp-fw-title` 600 / `--rp-ls-title` -0.01em;
+  `--rp-fs-section` 16 px (18 on a phone), 600; `--rp-fs-body` 14/20 (15/22 on a phone); `--rp-fs-label` 12 px, 500, colour
+  `--rp-label` (muted ink), sentence case; `--rp-fs-caption` 12 px; `--rp-fs-key` (the key figure, money tiles) 28/34 at 600,
+  `clamp(22px, 7vw, 28px)` so it fits a narrow phone. Line heights are ratios, so text inside keeps its own. No 800 weight,
+  nothing under 12 px. Figures in tables, tiles and counts use tabular figures.
+- **Shape:** `--rp-radius-card` 12 px (cards, tables' boxes, the toolbar), `--rp-radius-ctl` 8 px (buttons, boxes, drop-downs,
+  tabs); `--rp-btn-h` 36 px (a primary or filled button, New cost), `--rp-btn-h2` 32 px (every other button). Cards have a 1 px
+  border and no shadow (`--rp-shadow` is none); popups and menus take `--rp-shadow-pop`.
+- **Colour:** `--rp-red` is the one red for money (#c8442c and #c02b2b were two; `--rp-above` now names it), `--rp-green` the
+  one green (#12703a, 5.4:1 on the page; dark #4ade80); `--rp-chart-1` aqua, `--rp-chart-2` navy (a light slate in dark),
+  `--rp-chart-3` a warm tone, for the charts; checkboxes, radios and sliders are aqua (`accent-color`) everywhere; the side
+  panel's own `--rp-rail` (one step lighter than the page in dark) and `--rp-rail-edge`.
+- The page box (`.pg`): body, headings, labels, table headers (sentence case, 12/500), tiles (`.stat`), fields, buttons,
+  notices and the line chart (`--rp-chart-1`, was browser blue) on these variables.
+
+`web/pages/common.js`, the frame's pieces, for step 2's builders to put on each page in place of the page's own copy:
+- `RP.kit.crumb(...parts)`: the one breadcrumb, Home's icon then each part (words, `[words, "#address"]` for a link, or a
+  node), " › " with a space each side (`.crumb-sep`). The shell's frame uses it.
+- `RP.kit.titleRow(title, ...info)`: the one title row (`.headrow` with `h1.title`), the ⓘ beside the title when `info` is
+  given (the words behind it; rule 5: one line on the page at most).
+- `RP.kit.tabRow(el)`: makes a `.tabs` element the one tab row: on a phone it slides sideways, keeps the tab picked (`.on` or
+  `aria-selected="true"`) in view, and fades the edge with more tabs beyond it (`.rp-tabrow.fade-l` / `.fade-r`).
+- `RP.kit.CHART` (the three variables' names) and `RP.kit.chartColor(i)` (their values now, light or dark), for a page's
+  chart drawn in script.
+
+Checked: blocks_check ALL OK, ruff, node --check; check_browser (RIGHTPRICE_CHECK_BLOCKS=FE-Shell,FE-Kit, three shards),
+with the side panel's check (section package_e, "IA v3 C10 ...": no 800 weight on Home or Right cost, nothing under 12 px on
+Home) and the phone bar's.
+
 ## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
 
 `editTable` sends `base_version` (the rate_version its table was read at) with its save; a 409 shows the server's words in the table's message (marked data-stale) and every typed figure stays in its box. In parts mode it gives `base` to the chip's one Save (FE-Rates-Shared).

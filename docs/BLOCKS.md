@@ -150,8 +150,8 @@ FE-Purchases-Shared), tables, buttons, the empty and error state, the grey outli
 requests to the server, the font.
 
 **Files:**
-- `web/pages/common.js` (RP.page, RP.kit; `lakh`, `rsShort`, `isFirm`, `paisa`, global and in RP.kit; since 10 Dec 2026 the one copy of how a date and a time are written, India time: `day` "09 Dec 26", `when` "09 Dec 26 9:05 PM", `todayIso` India's today for date boxes, `dayIso`)
-- `web/pages/common.css`
+- `web/pages/common.js` (RP.page, RP.kit; `lakh`, `rsShort`, `isFirm`, `paisa`, global and in RP.kit; since 10 Dec 2026 the one copy of how a date and a time are written, India time: `day` "09 Dec 26", `when` "09 Dec 26 9:05 PM", `todayIso` India's today for date boxes, `dayIso`; since Look v2 (10 Dec 2026) the page frame's pieces `crumb`, `titleRow`, `tabRow` and the charts' palette `CHART`, `chartColor`)
+- `web/pages/common.css` (every colour, and since Look v2 (10 Dec 2026) the type scale and shapes: `--rp-fs-*`, `--rp-radius-*`, `--rp-btn-h*`)
 - `web/pages/rightcost-table.js` (RP.table, Right cost's table, the one table design of every list page; in FE-RightCost-List until 7 Dec 2026)
 - `web/pages/grid.js` (part F3: RP.grid, the one table tool of the big lists: sort, filters, Columns…, Export as shown, a phone's cards, the view kept per page)
 - `web/pages/grid.css` (part F3: the table tool's look)

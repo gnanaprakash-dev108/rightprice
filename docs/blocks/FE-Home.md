@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 1: the money tiles' figures on the key figure (10 Dec 2026, branch look-step1; GP's "Look v2" in CLAUDE.md rule 5; not merged)
+
+`web/pages/home-money.css`: a tile's figure takes FE-Kit's key figure (`--rp-fs-key`: 28/34 at 600, `clamp(22px, 7vw, 28px)`
+so it is not cut on an iPhone SE; was 26 px at 800), and the tile's foot line and a phone's column names FE-Kit's caption
+(12 px; were 11.5 and 11 px). Nothing else on Home changed here (step 2 does the page). Checked: check_browser's side panel
+check (no 800 weight, nothing under 12 px on Home).
+
 ## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
 
 Home no longer asks for the quote alerts itself every 30 s: it shows the shell's answer (`RP.shell.alerts()`, the

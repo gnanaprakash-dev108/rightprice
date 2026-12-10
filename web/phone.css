@@ -9,7 +9,7 @@
 .offbar { position: fixed; bottom: 10px; right: 10px; z-index: 90; max-width: min(460px, calc(100vw - 84px)); display: flex; align-items: center; gap: 10px;
   background: var(--toast); color: #fff; border-radius: 12px; padding: 6px 6px 6px 14px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 22px rgba(0, 0, 0, .25); }
 .offbar span { min-width: 0; }
-.offbar button { flex: none; min-height: 34px; border: 0; border-radius: 9px; padding: 0 14px; background: var(--cta); color: var(--on-cta); font: inherit; font-weight: 800; cursor: pointer; }
+.offbar button { flex: none; min-height: 34px; border: 0; border-radius: 9px; padding: 0 14px; background: var(--cta); color: var(--on-cta); font: inherit; font-weight: 600; cursor: pointer; }
 @media (pointer: coarse) { .offbar button { min-height: 44px; } }
 
 /* ---------- money: "Rs" and its figure on one line, everywhere (web/phone.js marks them) */
@@ -18,7 +18,7 @@
 .figshort { cursor: pointer; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
 
 /* ---------- a chart's points that sit on one another: how many (web/pages/purchases-shared.js) */
-.pchart .pcount { fill: var(--text); font-size: 12px; font-weight: 800; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; pointer-events: none; }
+.pchart .pcount { fill: var(--text); font-size: 12px; font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; pointer-events: none; }
 .tip.tapped { white-space: normal; max-width: min(320px, calc(100vw - 16px)); line-height: 1.45; }
 
 /* ---------- the price popup: its heading with the close button stays in view while the popup scrolls */
@@ -34,7 +34,7 @@
 .howfold { margin: 6px 0 0; color: var(--muted, var(--text2)); font-size: 13px; }
 .howfold > summary { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 600; color: var(--accent, var(--text)); list-style: none; }
 .howfold > summary::-webkit-details-marker { display: none; }
-.howfold > summary::before { content: "▸"; font-size: 11px; }
+.howfold > summary::before { content: "▸"; font-size: 12px; }
 .howfold[open] > summary::before { content: "▾"; }
 .howfold > p, .howfold > ul { margin: 6px 0 0; max-width: 95ch; }
 .leadbox > p.lead { margin: 0; }
@@ -62,7 +62,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   max-height: min(90vh, calc(100vh - 16px)); max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top, 0px) - 16px));
   padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); animation: sheetup .2s ease-out; }
 .bshead { display: flex; align-items: center; gap: 8px; padding: 2px 8px 2px 18px; flex: none; }
-.bshead h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 17px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bshead h2 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--rp-fs-section); font-weight: var(--rp-fw-section); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bsx { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--text2); cursor: pointer; }
 .bsx svg { width: 20px; height: 20px; stroke-width: 2.2; }
 .bsbody { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 16px 14px; }
@@ -70,8 +70,8 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 .bsfoot .btn { flex: 1 1 0; min-height: 48px; font-size: 15px; }
 .menu.msheet { position: static; min-width: 0; max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .menu.msheet button { min-height: 52px; padding: 0 10px; font-size: 15px; justify-content: space-between; border-radius: 10px; }
-.menu.msheet .mon { color: var(--link); font-weight: 800; }
-.menu.msheet .mh { padding: 12px 10px 4px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--fly-group); }
+.menu.msheet .mon { color: var(--link); font-weight: 600; }
+.menu.msheet .mh { padding: 12px 10px 4px; font-size: var(--rp-fs-label); font-weight: var(--rp-fw-label); color: var(--rp-label); }
 .bsheet .sfsheet { gap: 14px; }
 .bsheet .sfrow, .bsheet label.row.sfrow { display: grid; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--text2); }
 .bsheet .sfrow select, .bsheet .sfrow > .btn { width: 100%; min-width: 0; min-height: 48px; font-size: 15px; font-weight: 600; color: var(--text); }
@@ -85,7 +85,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
 .crow .ck { width: 44px; height: 44px; display: grid; place-items: center; margin-top: 4px; cursor: pointer; }
 .crow .ctext { min-width: 0; display: grid; gap: 3px; padding: 9px 12px 9px 0; outline-offset: -3px; }
 .crow .c1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.crow .ccode { flex: none; font-size: 15px; font-weight: 800; color: var(--link); letter-spacing: -.005em; }
+.crow .ccode { flex: none; font-size: 15px; font-weight: 600; color: var(--link); letter-spacing: -.005em; }
 .crow .csup2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text2); }
 .crow .c2 { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13.5px; }
 .crow .cf { white-space: nowrap; }
@@ -129,7 +129,7 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .main input.search, .pg input.search, .main .search input { min-height: 44px; }
   .fab { min-height: 44px; }
   .pg select, .pg input.filter, .pg input[type=search], .pg input[type=text] { min-height: 44px; }
-  .crumb > a:first-child { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px 0 -14px -6px; }          /* the home icon: 44 px to tap */
+  .crumb > a:first-child { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -14px -10px -14px -14px; vertical-align: middle; }          /* the home icon: 44 px to tap */
   .main.listpage .title { position: relative; }
   .main.listpage .title::after { content: ""; position: absolute; inset: -8px -6px; }
   /* a chart's points: 44 px to tap, the same dot to see */
@@ -148,7 +148,6 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
      The page's own box no longer scrolls by itself: the screen does. (Right cost's list is package A's: untouched.) */
   .main.fixed.framepage { height: auto; min-height: 100%; min-height: 100dvh; display: block; overflow: visible; overflow-x: clip; padding-bottom: 70px; }
   .main.framepage > .pgbox { container-type: inline-size; overflow: visible; margin-top: 8px; }
-  .framehead .title { font-size: 22px; }
   .framehead .tabs { display: flex; flex-wrap: wrap; overflow: visible; }          /* IA v3 (picture 08): the section's tabs, wrapped */
   /* one compact heading: the title on its line, the section's tabs under it */
   .framehead .tabsrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; }
@@ -202,9 +201,9 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   body.scrolled .rail .grp.bottom { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, visibility 0s .15s; }
   .main .crumb, .main .headrow, .main .ptitle, .main .dhead { padding-right: 52px; }
   .rail .grp.menus { display: contents; }
-  .rail .item, body.rail-open .rail .item { flex: 1 1 0; min-width: 0; width: auto; height: 56px; padding: 7px 0 5px; flex-direction: column; justify-content: center; align-items: center; gap: 3px;
-    border-radius: 0; background: none; color: var(--rail-ink); font-size: 12px; font-weight: 600; letter-spacing: 0; }
-  .rail .item .lbl, body.rail-open .rail .item .lbl { display: block; opacity: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 15px; letter-spacing: -.02em; animation: none; }
+  .rail .item, body.rail-open .rail .item { flex: 1 1 0; min-width: 0; width: auto; height: 56px; padding: 0 0 4px; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px;
+    border-radius: 0; background: none; color: var(--rail-ink); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+  .rail .item .lbl, body.rail-open .rail .item .lbl { display: block; opacity: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 16px; letter-spacing: -.01em; animation: none; flex: none; }
   .rail .item .lbl .lng { display: none; }          /* Market prices reads Prices; Rates and settings reads Rates */
   .rail .item .lbl .sht { display: inline; }
   .rail .item .caret { display: none; }
@@ -222,11 +221,12 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .rail .item[data-id="rates"] { order: 4; }
   .rail .item[data-id="purchases"] { order: 5; }
   .rail .item[data-id="rates"][hidden], .rail .item[data-id="market"][hidden], .rail .item[data-id="purchases"][hidden] { display: flex; visibility: hidden; }
-  .rail .item[data-id="costs"] .ico { width: 54px; height: 54px; margin-top: -26px; border-radius: 50%; background: var(--rail-active); color: var(--rail-active-ink);
-    border: 4px solid var(--rail); box-shadow: 0 4px 12px rgba(15, 23, 42, .3); }
-  .rail .item[data-id="costs"] .ico svg { width: 24px; height: 24px; }
+  .rail .item[data-id="costs"] { gap: 0; }
+  .rail .item[data-id="costs"] .ico { width: 44px; height: 44px; border-radius: 50%; background: var(--rail-active); color: var(--rail-active-ink);
+    border: 3px solid var(--rail); box-shadow: 0 2px 8px rgba(15, 23, 42, .25); }          /* 44 px, its top 8 px over the bar's */
+  .rail .item[data-id="costs"] .ico svg { width: 20px; height: 20px; }
   .rail .item[data-id="costs"].active::before { display: none; }
-  .rail .item[data-id="costs"] .badge, body.rail-open .rail .item[data-id="costs"] .badge { top: -24px; left: auto; right: calc(50% - 34px); }          /* the quote alerts: on the circle's edge */
+  .rail .item[data-id="costs"] .badge, body.rail-open .rail .item[data-id="costs"] .badge { top: -10px; left: auto; right: calc(50% - 30px); }          /* the quote alerts: on the circle's edge */
   /* a fabric's page: its four tabs wrap to a second row rather than run off the screen (PR 43) */
   .tabs.dtabs { flex-wrap: wrap; }
   .tabs.dtabs .tab { min-height: 44px; }
@@ -235,9 +235,9 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .main::after { content: ""; display: block; height: var(--tabbar); }
   .selbar, body.rail-open .selbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 8px); }
   body.is-offline .selbar { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px) !important; }
-  .toast, body.rail-open .toast { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 10px); max-width: none; }
+  .toast, body.rail-open .toast { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
   body.is-offline .toast { bottom: calc(var(--tabbar) + var(--offbar-h, 56px) + 18px); }
-  .offbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 8px); max-width: none; }
+  .offbar { left: max(8px, env(safe-area-inset-left, 0px)); right: max(8px, env(safe-area-inset-right, 0px)); bottom: calc(var(--tabbar) + 16px); max-width: none; }
 
   /* ---------- the side panel's menus (Prices, Settings and account): the shared bottom sheet (package E) */
   .flyout { left: 0; right: 0; top: auto; bottom: 0; width: auto; z-index: 61; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
@@ -299,8 +299,8 @@ body.is-offline.selbar-on .main.listpage { padding-bottom: calc(var(--offbar-h, 
   .popup .ptabwrap::-webkit-scrollbar { display: none; }
 
   /* Create cost on a phone: "See the cost" once there is one (web/pages/cost.js) */
-  .pg .seecost:not(.near) { position: sticky; bottom: 10px; z-index: 5; display: flex; justify-content: center; margin-top: 10px; pointer-events: none; }
-  .pg .seecost button { pointer-events: auto; min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; background: var(--rp-aqua); color: var(--rp-on-aqua); font: inherit; font-weight: 800; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); cursor: pointer; }
+  .pg .seecost:not(.near) { position: sticky; bottom: calc(var(--tabbar) + 16px); z-index: 5; display: flex; justify-content: center; margin-top: 10px; pointer-events: none; }
+  .pg .seecost button { pointer-events: auto; min-height: 44px; border: 0; border-radius: 22px; padding: 0 20px; background: var(--rp-aqua); color: var(--rp-on-aqua); font: inherit; font-weight: 600; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); cursor: pointer; }
 
   /* the price popup on a phone: a sheet the height of the screen, its tables scrolling inside their own box */
   .dialog.pdialog { width: 100vw; max-width: 100vw; max-height: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; padding-left: 14px; padding-right: 14px; }

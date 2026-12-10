@@ -280,8 +280,8 @@ function purchTabs() {
   const on = tabs.find(t => t.pages.some(p => p[0] === first) || (t.also || []).includes(first));
   if (!tabs.length) return null;
   return h("div", { class: "purchtabs noprint" },
-    h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t.id,
-      onclick: () => { location.hash = "#" + t.pages[0][0]; } }, t.label))),
+    RP.kit.tabRow(h("div", { class: "tabs", role: "tablist", "aria-label": "Purchases" }, tabs.map(t => h("button", { type: "button", role: "tab", class: "tab" + (t === on ? " on" : ""), "aria-selected": String(t === on), "data-tab": t.id,
+      onclick: () => { location.hash = "#" + t.pages[0][0]; } }, t.label)))),          // the one tab row (FE-Kit)
     on && on.pages.length > 1 ? h("div", { class: "purchsub" }, on.pages.map(p => h("a", { href: "#" + p[0], class: p[0] === first ? "on" : null, "aria-current": p[0] === first ? "page" : null }, p[1]))) : null);
 }
 const negoOf = k => { const n = state.negos[k]; return n && n.events && n.events.length ? n : null; };      // a fabric whose steps were all removed keeps only its log
