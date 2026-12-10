@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Look v2, step 2: Market prices (10 Dec 2026, branch look-g2; GP's approval after the cold UI/UX review; not merged)
+
+No explanation paragraph on the page: the empty state's paragraph, the chart's caption, the backtest's rule, the months-ahead rule, the report's rule and Settings' note, scopes, today's-rates, price-sites and spinner paragraphs moved behind the ⓘ beside the title (the text unchanged; the four card paragraphs start with their card's name there). The forecast chart in the palette: history aqua (`--chart-1`, else `--rp-aqua`), forecast ink navy (`--chart-2`, else the text colour, so it reads in dark). One left edge with the title. Add as a price site's data is no card inside Bring in prices' review card. On a phone: the source switches and a price site's remove at 44 px, Price sites one card per site. Checked: blocks_check ALL OK, ruff, node --check, check_browser for the Market blocks; screenshots before and after at 1440 and on an iPhone 13 (made-up data).
+
 ## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
 
 Every date and time on this page now goes through FE-Kit's `RP.kit.day` ("09 Dec 26") or `RP.kit.when` ("09 Dec 26 9:05 PM"), India time whatever the device's zone; a time kept without a zone is UTC. The month box stops at India's month. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
