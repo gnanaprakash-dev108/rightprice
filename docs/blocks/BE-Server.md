@@ -23,6 +23,10 @@ deploy does to the files' times; a file asked with its own stamp is served `publ
 anything else (no stamp, an old stamp, sw.js) stays no-cache. The service worker's version (`data-v`) also takes the
 build id (BUILD), so every deploy starts a new worker. Measured (empty made-up data, Home, Chromium, the worker off so the browser's own cache is what counts): first visit 1541 KB on the wire before, 618 KB after; a repeat visit 150 KB before (every file asked again, 304s), 32 KB after (the scripts and stylesheets not asked at all). Checked: checks/speed_checks.py (part "speed").
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Sign-in headers dropped where App Service skips its sign-in (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `NoSignInHeadersWhereSkipped`, the outermost layer: on /mcp*, /.well-known/oauth-*, /oauth/token* and /oauth/revoke*

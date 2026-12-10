@@ -377,7 +377,7 @@ def quote_history(c, cs, check):
     rq = {x["key"]: x for x in c.get("/api/quotes/requote").json()["rows"]}
     old_b = [_key(by[("MU25A1", MILL_B)]), _key(by[("MU25B1", MILL_B)])]
     ages = {kk: [r for r in rq[kk]["reasons"] if r["kind"] == "age"] for kk in old_b}
-    check(f"{k} a quote older than 90 days (MILL_B's, quoted 1 Jul 2026: 150 days before 28 Nov) is to re-quote, in plain words; MILL_A's "
+    check(f"{k} a quote older than 90 days (MILL_B's, quoted 01 Jul 26: 150 days before 28 Nov) is to re-quote, in plain words; MILL_A's "
           "of 10 and 20 Nov are not, by age",
           all(rq[kk]["requote"] and ages[kk] and ages[kk][0]["days"] == 150 and "150 days ago: older than 90 days" in ages[kk][0]["words"] for kk in old_b)
           and not [r for r in rq[_key(by[("MU25A1", MILL_A)])]["reasons"] if r["kind"] == "age"], json.dumps({kk: rq[kk]["reasons"] for kk in old_b})[:500])
@@ -394,7 +394,7 @@ def quote_history(c, cs, check):
     check(f"{k} the index moved beyond the ±3% band since the quote (100 to 106: +6%): to re-quote, with the Rs a metre only the part beyond the "
           f"band is worth (Rs {want:.2f}: yarn x 3% x the line carry); 104 to 106 (+1.9%) is inside the band: no flag",
           bool(mine(old_b[0])) and mine(old_b[0])[0]["move_pct"] == 6.0 and mine(old_b[0])[0]["change"] == want and want > 0 and _exp("index_change", want)
-          and "moved +6.0% since it was quoted (1 Jul 2026), beyond the ±3% band" in mine(old_b[0])[0]["words"]
+          and "moved +6.0% since it was quoted (01 Jul 26), beyond the ±3% band" in mine(old_b[0])[0]["words"]
           and not mine(_key(by[("MU25A1", MILL_A)])) and not mine(_key(by[("MU25A2", MILL_A)])),
           json.dumps({"b": mine(old_b[0]), "a": mine(_key(by[("MU25A1", MILL_A)])), "want": want}))
     # the settings: 200 days and a 10% band: MILL_B's quotes are no longer to re-quote by age or by this index
@@ -429,7 +429,7 @@ def quote_history(c, cs, check):
     both = qh.own_move(mix, dict(dated, **{"MU F40": [("2026-01-01", 500.0)]}), "2026-02-10", "2026-11-28")
     check(f"{k} RightPrice's own index: a yarn of the mix with no dated rate on the quote's day is no move (whatif alone gave "
           f"{old_way[0]:.0f} then and {old_way[1]:.0f} now, +33%): no flag, and it says it can't tell; with every yarn rated on both days, its value",
-          old_way == (300.0, 400.0) and got == (None, None, "Can't tell whether its yarn rates moved: no rate for MU F40 on 10 Feb 2026.")
+          old_way == (300.0, 400.0) and got == (None, None, "Can't tell whether its yarn rates moved: no rate for MU F40 on 10 Feb 26.")
           and both == (400.0, 400.0, None), str([old_way, got, both]))
     # fix 7: the quotes from before quote history are kept once at start (idempotent); a quote Clear removes is kept in Clear's
     # own transaction, so a failure there refuses the Clear (nothing removed)

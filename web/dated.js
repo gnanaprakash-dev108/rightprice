@@ -24,13 +24,14 @@ window.RPDated = (() => {
   const money = (v, d = 0) => v === null || v === undefined ? "" : Number(v).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: 2 });
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const label = m => `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
-  const dayW = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}` : String(iso || ""); };          // "23 Nov 2026" (package D)
+  const dayW = iso => !iso ? "" : kit() ? kit().day(iso) : String(iso).slice(0, 10);          // "09 Dec 26", India time (FE-Kit)
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const SOURCE = { typed: "Typed here", "brought in": "Brought in", "market history": "Market history" };
   const say = (box, text, kind) => box.replaceChildren(text ? el("div", { class: "notice" + (kind ? " " + kind : ""), role: kind === "err" ? "alert" : "status" }, text) : "");
 
   // the one tooltip: the shell's pages' own (web/pages/common.js), else the page's #tip
   const kit = () => window.RP && window.RP.kit;
+  const monthNow = () => (kit() ? kit().todayIso() : new Date(Date.now() + 330 * 60000).toISOString()).slice(0, 7);          // India's month
   const tipEl = () => document.getElementById("tip") || document.body.appendChild(el("div", { id: "tip", class: "tip", role: "tooltip", hidden: true }));
   const tip = (html, x, y) => { if (kit()) return kit().showTip(html, x, y); const t = tipEl(); t.innerHTML = html; t.hidden = false; const r = t.getBoundingClientRect(); t.style.left = Math.max(8, Math.min(x + 14, innerWidth - r.width - 8)) + "px"; t.style.top = Math.max(8, Math.min(y + 14, innerHeight - r.height - 8)) + "px"; };
   const untip = () => { if (kit()) return kit().hideTip(); const t = document.getElementById("tip"); if (t) t.hidden = true; };
@@ -183,10 +184,10 @@ window.RPDated = (() => {
         el("td", {}, ln.r[0] || ""), ln.month, el("td", {}, el("label", { class: "dr-check" }, ln.gst, " GST")), el("td", {}, ln.sel));
     });
     // the month: the server's reading of the document, or one the person chooses
-    const one = el("input", { type: "month", id: "dr-in-month", max: new Date().toISOString().slice(0, 7), "aria-label": "The month these prices are for" });
+    const one = el("input", { type: "month", id: "dr-in-month", max: monthNow(), "aria-label": "The month these prices are for" });
     if (!info.date_read && info.month_suggested) one.value = info.month_suggested;
     const useOne = el("input", { type: "checkbox", id: "dr-in-one" }); useOne.checked = !info.date_read;
-    const undated = el("input", { type: "month", id: "dr-in-undated", max: new Date().toISOString().slice(0, 7), "aria-label": "Month for the rows without a date" });
+    const undated = el("input", { type: "month", id: "dr-in-undated", max: monthNow(), "aria-label": "Month for the rows without a date" });
     const undatedBox = el("div", { class: "field", hidden: true, style: "max-width:320px" }, el("label", { for: "dr-in-undated" }, "Month for the rows without a date of the document's"), undated);
     one.disabled = !useOne.checked;
     const gstAll = v => lines.forEach(ln => { ln.gst.checked = v; });

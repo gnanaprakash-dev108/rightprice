@@ -24,6 +24,7 @@ import re
 
 import data_uploads as du
 import store
+from foundation import clock
 from rules import common
 
 OBJECTS = ["Right cost quotes", "Fabric list", "Cost template", "Purchase file", "Fab library", "Mill cost sheet", "Yarn prices",
@@ -34,24 +35,17 @@ STATUS_WORDS = {"queued": "Queued", "working": "In Progress", "ready": "Ready to
 LINE_WORDS = {"costed": "Costed", "not_costed": "Not costed", "left_out": "Left out", "already": "Already kept: not added twice",
               "waiting": "Waiting"}
 WORKING_LINE = "Working out…"
-IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
 _inside = contextvars.ContextVar("rightprice_upload_logged", default=False)
 
 
 def now():
     """The time now, UTC, as the log keeps it."""
-    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    return clock.now_utc().isoformat(timespec="seconds")
 
 
 def _instant(text):
-    """A time as kept (this log's UTC, or another table's server-local time without a zone) as an aware datetime, or None."""
-    if not text:
-        return None
-    try:
-        t = dt.datetime.fromisoformat(str(text))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.astimezone()           # no zone: the server's own clock (store._now)
+    """A time as kept (with its zone, or without one: UTC, as every table keeps it) as an aware datetime, or None."""
+    return clock.instant(text)
 
 
 def utc(text):
@@ -60,12 +54,8 @@ def utc(text):
 
 
 def india(text):
-    """'09 Dec 26 10:22 PM' in India time, as picture 07 writes it."""
-    t = _instant(text)
-    if t is None:
-        return ""
-    t = t.astimezone(IST)
-    return t.strftime("%d %b %y ") + t.strftime("%I:%M %p").lstrip("0")
+    """'09 Dec 26 10:22 PM' in India time, as picture 07 writes it (the app's one style, foundation/clock.py)."""
+    return clock.when(text) if _instant(text) else ""
 
 
 def batch_id(i):

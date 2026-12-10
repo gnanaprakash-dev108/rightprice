@@ -32,6 +32,10 @@ stamped file only, GET /api/costs/status) and `checks/speed_browser.py` (check_b
 the looks while the costings are held "being worked out" by page.route, the service worker's cap of 200, its fonts, a poll
 never kept, the offline answer). One line of wiring each, and the tag tables.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+New `checks/clock_checks.py` (called from checks/foundation_checks.py): at 00:30 India time on a made-up clock today is India's day, a meeting dated today is taken and tomorrow's refused, a tracker step dated tomorrow is refused, the new month's exchange rate is not "still to come"; every time shown is India time in one style; "last saved" is India time. check_server.py takes India's today (`clock.today_india()`) where it used the machine's date; the asserted date texts (check_server, check_browser's Log tab, negotiate_checks, p2_checks, f3b_browser's day cell) follow the new style. After the cold review: the made-up clock holds for the check's own thread only (checked), and two uploads of one file name in one minute keep two labels (the label is the upload's key, kept in its old form, to the second). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk

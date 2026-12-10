@@ -13,6 +13,10 @@ moves already was. A move over 50% is refused before anything kept is looked at.
 A check (checks/calculator_v2_checks.py, server): the moved list is kept (the same object asked twice), equal to the
 list worked out again, and worked out again when its key moves.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3, part G: Right cost (9 Dec 2026, branch claude/peaceful-gates-22pf80-t5-rightcost; GP's spec docs/specs/ia-v3.md part G and answers 2, 3, 6, 7, 11-14, 17, 18, 41; not merged)
 
 `GET /api/costs/template` (`rules/fabric_detail.py`, page:rightcost, GP's answer 17): each fabric-list row's quote template values as kept with it, for Right cost's List view; read only, no figure worked out; not a tool of Claude's connector (NOT_MIRRORED: fabric_list and find_fabrics give the same). Checked: check_browser g-rc.

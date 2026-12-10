@@ -1,7 +1,7 @@
 """The supplier page: one mill, for the meeting with it."""
-import datetime as dt
 import re
 from rules import common, costing, mills, pack, quote_totals, rightcost, tracker
+from foundation import clock
 import masters
 
 
@@ -428,7 +428,7 @@ def supplier(mill: str):
             "bought": dict(b_side, rows=[slim(r) for r in sorted(po, key=lambda r: (-r["above_range"], -(r["excess"] or 0)))],
                            rates=_bought_rates(po) if d["ready"] else {"of": len(po), "known": 0, "dated": 0, "by_month": {}, "text": ""}),
             "quoted": dict(q_side, rows=[slim(r) for r in sorted(fl, key=lambda r: (r.get("tracked") == "Agreed", -r["above_range"]))], not_costed=not_costed, sheets=sheets),
-            "sums": sums, "hint": hint, "today": common._day(dt.date.today().isoformat()),
+            "sums": sums, "hint": hint, "today": common._day(clock.today_iso()),
             "tracker": {"fabrics": len(track), "agreed": agreed, "open": open_, "won": round(won), "lost": round(lost), "items": track},
             "questions": {"quoted": quoted_q, "bought": bought_q, "general": general},
             "outliers": zl, "to_check": to_check, "imports": imports,

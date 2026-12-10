@@ -22,6 +22,7 @@ import pandas as pd
 
 import data_freight as df_
 import store
+from foundation import clock
 from foundation import audit        # part F0: the record of admin changes
 from rules import common, mills
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
@@ -36,7 +37,7 @@ TEMPLATE_COLUMNS = ["Mill", "Mill group", "Supplier code", "Factory location", "
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def split_supplier(supplier):
@@ -77,7 +78,7 @@ def _in_force(rows, day):
     `older` (it covers the invoices before it too, GP 2 Dec 2026). A rate of 0 is a rate (that lane's freight is nothing)."""
     if not rows:
         return None
-    day = str(day or dt.date.today().isoformat())[:10]
+    day = str(day or clock.today_iso())[:10]
     hit = [r for r in rows if r["valid_from"] <= day]
     if hit:
         return max(hit, key=lambda r: (r["valid_from"], r["id"]))
@@ -199,7 +200,7 @@ def add_default(payload, who=""):
         raise common.Refused(400, "Rs per kg is not a number.")
     if rate != rate or rate < 0 or rate > 500:
         raise common.Refused(400, "Rs per kg must be 0 or more (and under 500).")
-    vf = str(p.get("valid_from") or "").strip()[:10] or dt.date.today().isoformat()
+    vf = str(p.get("valid_from") or "").strip()[:10] or clock.today_iso()
     try:
         dt.date.fromisoformat(vf)
     except ValueError:
@@ -220,7 +221,7 @@ def _check(row, known):
         return None, "Rs per kg is not a number"
     if rate < 0 or rate > 500:
         return None, "Rs per kg must be 0 or more (and under 500)"
-    vf = str(row.get("valid_from") or "").strip()[:10] or dt.date.today().isoformat()
+    vf = str(row.get("valid_from") or "").strip()[:10] or clock.today_iso()
     try:
         dt.date.fromisoformat(vf)
     except ValueError:

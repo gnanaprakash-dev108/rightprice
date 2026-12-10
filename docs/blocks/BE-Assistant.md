@@ -12,6 +12,10 @@ After the cold review: without base_version, edit_rate_table passes the version 
 
 Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Claude sign-in: the Calculator switch, and "mine" by address (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 The tools mirroring an address held back by the Calculator's "shown to admins first" switch are refused, and left out of

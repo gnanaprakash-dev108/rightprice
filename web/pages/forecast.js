@@ -228,7 +228,7 @@
     const items = rows.filter(r => r[2] && r[3] !== null && r[3] !== "");
     if (!items.length) return fill(box, note("No row has a count and a rate to add.", "err"));
     const site = h("select", { "aria-label": "Price site" }, s.sites.map(x => h("option", { value: x.name }, x.name)));
-    const month = h("input", { type: "month", "aria-label": "Month of these prices", max: new Date().toISOString().slice(0, 7) });
+    const month = h("input", { type: "month", "aria-label": "Month of these prices", max: RP.kit.todayIso().slice(0, 7) });
     const norm = v => String(v || "").toLowerCase().replace(/[^a-z0-9/]/g, "");
     const lines = items.map((r, i) => {
       const sel = h("select", { "aria-label": `Yarn for row ${i + 1}` }, h("option", { value: "" }, "Leave out"), meta.yarns.map(y => h("option", { value: y.key }, y.key)));

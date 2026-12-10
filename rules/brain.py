@@ -35,6 +35,7 @@ import data_po_costing as dpc
 import data_purchases as dp
 import masters
 import store
+from foundation import clock
 from rules import common, mills
 
 RUNNER = f"{socket.gethostname()}:{os.getpid()}"
@@ -52,7 +53,7 @@ VENDOR_NO = mills.VENDOR_NO      # SAP's vendor number in front: the one rule (r
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def _sha(v):
@@ -263,7 +264,7 @@ def stop_stale_runs():
     run carries on from their work. How many."""
     try:
         with store.get().tx(write=dpc.STATUS) as c:
-            return dpc.stop_stale(c, (dt.datetime.now() - dt.timedelta(seconds=max(4 * BEAT, 60))).isoformat(timespec="seconds"), _now())
+            return dpc.stop_stale(c, (clock.utc_naive() - dt.timedelta(seconds=max(4 * BEAT, 60))).isoformat(timespec="seconds"), _now())
     except Exception:
         return 0
 

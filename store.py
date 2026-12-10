@@ -43,6 +43,8 @@ import time
 
 import pandas as pd
 
+from foundation import clock
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHIPPED_MASTER = os.path.join(HERE, "data", "Rate_Master.xlsx")
 DB_DIR = os.path.join(HERE, "db")
@@ -117,7 +119,8 @@ def data_dir():
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    """The time now as kept: UTC, no zone (foundation/clock.py)."""
+    return clock.stamp()
 
 
 def _mtime(path):

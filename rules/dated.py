@@ -12,6 +12,7 @@ import os
 import re
 import pandas as pd
 from rules import common, rates
+from foundation import clock
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import data_dated
 import masters
@@ -99,7 +100,7 @@ def _gst_keep(old, e):
 
 
 def _this_month():
-    return masters.month_of(dt.date.today())
+    return masters.month_of(clock.today_india())
 
 
 def _months(first, last):

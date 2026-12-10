@@ -18,6 +18,7 @@ import data_yarn_claim as dy
 import engine
 import masters
 import store
+from foundation import clock
 from rules import common, yarn_claim as yc
 
 # the conversion lines' rates (engine.compute's inputs): a conversion move scales them (yarn dyeing, sizing, weaving,
@@ -314,7 +315,7 @@ def clause(p, wi_rows):
     mode = c.get("mode") or _settings()["calc_index_band"]
     if mode not in ("beyond", "whole"):
         raise common.Refused(400, "The band rule is beyond or whole")
-    on = str(c.get("index_date") or dt.date.today().isoformat())[:10]
+    on = str(c.get("index_date") or clock.today_iso())[:10]
     idx, pts, dated = None, [], {}
     if c.get("index_id") not in (None, ""):
         with store.get().tx() as cur:
@@ -404,7 +405,7 @@ def index_add(payload, who=""):
     with store.get().tx(write=dy.KIND) as c:
         if dy.index_by_name(c, name) is not None:
             raise common.Refused(400, f"There is an index named {name} already")
-        iid = dy.add_index(c, name, kind, str(p.get("source") or ""), str(p.get("unit") or ""), basket, who, dt.datetime.now().isoformat(timespec="seconds"))
+        iid = dy.add_index(c, name, kind, str(p.get("source") or ""), str(p.get("unit") or ""), basket, who, clock.stamp())
         audit("add index", {"id": iid, "name": name, "kind": kind}, who, c)
     return indexes_view()
 
@@ -425,7 +426,7 @@ def reading_add(payload, who=""):
             raise common.Refused(404, "No such reference index")
         if idx["kind"] == "own":
             raise common.Refused(400, "RightPrice's own index reads the dated yarn rates: nothing to type")
-        dy.add_reading(c, idx["id"], day, float(v), str(p.get("source_note") or ""), who, dt.datetime.now().isoformat(timespec="seconds"))
+        dy.add_reading(c, idx["id"], day, float(v), str(p.get("source_note") or ""), who, clock.stamp())
         audit("add reading", {"index_id": idx["id"], "on_date": day, "value": v}, who, c)
     return indexes_view()
 
@@ -439,7 +440,7 @@ def reading_remove(payload, who=""):
         raise common.Refused(400, "Say which reading to remove (its id, from the index's readings)")
     with store.get().tx(write=dy.KIND) as c:
         was = next((r for r in dy.readings(c) if r["id"] == rid), None)
-        if was is None or not dy.remove_reading(c, rid, who, dt.datetime.now().isoformat(timespec="seconds")):
+        if was is None or not dy.remove_reading(c, rid, who, clock.stamp()):
             raise common.Refused(404, "That reading is not there (removed already?): reload the page")
         audit("remove reading", {"id": rid, "index_id": was["index_id"], "removed": True}, who, c,
               before=dict(was))
@@ -481,7 +482,7 @@ def breakup_save(payload, who=""):
     if not lines:
         raise common.Refused(400, "Type the mill's Rs a metre on at least one line")
     with store.get().tx(write=dy.KIND) as c:
-        dy.add_breakup(c, key, v["code"] or "", v["mill"] or "", lines, who, dt.datetime.now().isoformat(timespec="seconds"))
+        dy.add_breakup(c, key, v["code"] or "", v["mill"] or "", lines, who, clock.stamp())
         audit("save break-up", {"key": key, "lines": lines}, who, c)
     return breakup_view(key)
 

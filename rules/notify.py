@@ -31,13 +31,13 @@ import time
 
 import data_notify as dn
 import store
+from foundation import clock
 from rules import common, webpush
 
 TITLE = "Yarn prices today"
 YARN_URL = "/#yarn"             # Market prices > Yarn prices
 DEFAULTS = ["yarn:Cotton 30S", "yarn:Cotton 40S", "yarn:Cotton 60S", "cotton:Shankar-6", "fx:USD"]
 START, END = 7, 10              # India time: from 7:00, until 10:00 (that day's is dropped after)
-IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 EVERY = 300                     # the timer: every 5 minutes
 STALE = 600                     # a claim still 'claimed' after 10 minutes (stopped before sending) is freed; 'sending' never
 TEST_EVERY = 10                 # Send a test: one per 10 seconds per device
@@ -64,7 +64,7 @@ def now():
 
 
 def india(t):
-    return dt.datetime.fromtimestamp(t, IST)
+    return dt.datetime.fromtimestamp(t, clock.IST)
 
 
 def _st():

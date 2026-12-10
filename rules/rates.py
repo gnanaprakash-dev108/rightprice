@@ -5,6 +5,7 @@ import io
 import re
 import pandas as pd
 from rules import common
+from foundation import clock
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 import masters
 import price_import as pi
@@ -107,7 +108,7 @@ def save_masters(m, reason="Rate master edited", who="", base=None, seen=None):
     every version is kept, which is the dated copy."""
     import store
     if store.missing():
-        masters.save(m, reason=reason, who=who, backup=f" backup {dt.date.today():%Y%m%d}", backup_if_absent=True)
+        masters.save(m, reason=reason, who=who, backup=f" backup {clock.today_india():%Y%m%d}", backup_if_absent=True)
         common._cache.pop("#rates", None)
         return None
     st = store.get()
@@ -198,7 +199,7 @@ def add_cotton(payload: dict, who: str = ""):
         raise common.Refused(400, "A date and a price in rupees per candy are both needed")
     if price <= 0:
         raise common.Refused(400, "The price must be above zero")
-    if date > dt.date.today().isoformat():
+    if date > clock.today_iso():
         raise common.Refused(400, f"The date {date} is still to come: a cotton price is for a day that has been")
     last = cot.iloc[-1] if len(cot) else {"Variety": "Shankar-6", "Unit": "Rs per candy", "Source": ""}
     row = {"Date": date, "Variety": last["Variety"], "Price": price, "Unit": last["Unit"],
@@ -234,7 +235,7 @@ def _decide(*where):
     pick = pool[0]
     month = pick["value"][:7]
     sure = (len({c["value"][:7] for c in pool}) == 1 and all(_months_apart(c["value"], month) <= 12 for c in found)
-            and _months_apart(month, dt.date.today().isoformat()) <= 12)
+            and _months_apart(month, clock.today_iso()) <= 12)
     return {"sure": sure, "value": pick["value"], "month": month, "from": pick["where"], "suggest": max(c["value"][:7] for c in pool),
             "found": [f"{c['text']} ({c['where']})" for c in found]}
 

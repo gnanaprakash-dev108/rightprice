@@ -31,6 +31,10 @@ dropped first, its steps under a lock (two requests at once never drop a row). T
 What-if part (What-if worked out twice the same as with nothing kept, after a dated-rates move, a card move, and on a Standard
 with "PPI is" Greige; a key that never forgets fails it); check_server suite for BE-Calculator.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## The feature switch for Claude's tools (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `FEATURE_ROUTES` names the addresses the switch holds back (each calls `feature_or_403`; a connector check holds the list

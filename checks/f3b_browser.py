@@ -338,7 +338,7 @@ def review_b1(page, app, look, phone, check):
         check("F3-B review (1366 px): a list's figures said in words sort by their number (−3.2 below 1, 1,23,456.5 highest, a sign and a range read), words "
               "and blanks last either way; months and days said in words in time order",
               got["up"] == ["−3.2", "+0.5 [−1.0, 2.0]", "1", "1,23,456.5", "not clear", ""] and got["down"] == ["1,23,456.5", "1", "+0.5 [−1.0, 2.0]", "−3.2", "not clear", ""]
-              and got["when"] == ["Jan 2025", "4 Dec 2025", "Jan 2026", "1 Feb 2026", "Mar 2026", "—"] and len(page.errors) == errors0, f"{got} {page.errors[errors0:][:3]}")
+              and got["when"] == ["Jan 2025", "4 Dec 2025", "Jan 2026", "01 Feb 26", "Mar 2026", "—"] and len(page.errors) == errors0, f"{got} {page.errors[errors0:][:3]}")
     page.goto(f"{app.base}/?at={time.time()}#dashboard")
 
 

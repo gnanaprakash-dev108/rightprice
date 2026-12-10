@@ -68,6 +68,7 @@ import data_purchases as dp
 import grouping
 import masters
 import store
+from foundation import clock
 import yarn_seed
 
 with warnings.catch_warnings():         # pilot.py turns warnings off for its own run; not for the app
@@ -231,7 +232,7 @@ def _stamp(v):
     return d
 
 
-IST = dt.timedelta(hours=5, minutes=30)     # SAP's document dates are days in India; saved and upload times are UTC
+IST = clock.IST.utcoffset(None)     # SAP's document dates are days in India; saved and upload times are UTC
 
 
 def _iso(t):
@@ -253,12 +254,12 @@ def india_day(t):
 
 
 def utc_now():
-    return _iso(dt.datetime.now(dt.timezone.utc).replace(tzinfo=None))
+    return clock.stamp()
 
 
 def utc_of(local):
-    """A time this server wrote in its own clock's zone (store._now), in UTC."""
-    return _iso(dt.datetime.fromisoformat(local).astimezone(dt.timezone.utc).replace(tzinfo=None))
+    """A time this server wrote (store._now: UTC, no zone) or one with its zone, as naive UTC text."""
+    return _iso(clock.instant(local).astimezone(dt.timezone.utc).replace(tzinfo=None))
 
 
 def dating(latest, report, saved, at=None, future=0):
@@ -277,7 +278,7 @@ def dating(latest, report, saved, at=None, future=0):
     Each date not used is said in `notes`, with why."""
     at = at or utc_now()
     notes, saved_ok, report_ok = [], saved, None
-    shown = lambda t: t[:16].replace("T", " ") + " UTC"
+    shown = clock.when           # India time, as every time is shown
     if saved and saved > at:
         notes.append(f"saved {shown(saved)}, after it was uploaded ({shown(at)}): the workbook's clock was wrong, so that date is not used")
         saved_ok = None
@@ -1161,7 +1162,7 @@ def resume():
             waiting = dp.waiting_uploads(c)
     except store.StoreUnavailable:
         return
-    host, now = socket.gethostname(), dt.datetime.now()
+    host, now = socket.gethostname(), clock.utc_naive()
     again = []
     for i, status, alive, runner in waiting:
         if status != "working" or i in _running:
@@ -1721,7 +1722,7 @@ def purge_other_series(payload=None, who=""):
     if str(p.get("confirm") or "").strip() != PURGE_CONFIRM:
         return purge_plan()
     st = need_db()
-    name = f"RightPrice purchase lines deleted {dt.datetime.now():%Y-%m-%d %H%M}.zip"
+    name = f"RightPrice purchase lines deleted {clock.now_india():%Y-%m-%d %H%M}.zip"
     with st.tx() as c:
         plan = dp.other_series_counts(c)
     if str(p.get("plan") or "").strip() != _plan_hash(plan):

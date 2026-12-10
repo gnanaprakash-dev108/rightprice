@@ -184,6 +184,7 @@ sys.path.insert(0, os.path.join(HERE, "tools"))
 import blocks_check  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "checks", "fixtures"))
 import made_up  # noqa: E402     the made-up purchases and PLM list (part F1: GP's files are no longer the checks' data)
+from foundation import clock  # noqa: E402     India's today, as the app's (foundation/clock.py)
 
 # Purchases' pages, one file a page since the block split (GP, 7 Dec 2026; web/purchases.js and web/library.js until then):
 # the shared file first, as web/rightcost.html loads them
@@ -1310,7 +1311,7 @@ def package_b_checks(c, check, when):
         check(f"{k} a setting out of its limits, not a whole number where one is needed, unknown, or nothing is refused; a change is kept with who and when, "
               "logged, and the trust flag follows it at once (and back)",
               bad_s == [400, 400, 400, 400] and ch.status_code == 200 and after["trust_gap_pct"]["value"] == 50.0 and after["trust_gap_pct"]["by"] == "gp@example.com"
-              and after["trust_gap_pct"]["at"][:4] == str(_dt.date.today().year) and t31b["level"] == "firm" and t60["level"] == "unsure"
+              and clock.india(after["trust_gap_pct"]["at"]).year == clock.today_india().year and t31b["level"] == "firm" and t60["level"] == "unsure"
               and "more than 50% above" in t60["reasons"][0] and t_g14["level"] == "unsure" and "1.4 times" in t_g14["reasons"][0]
               and {(e["name"], e["old"], e["new"], e["by"]) for e in log_s} == {("trust_gap_pct", None, 50.0, "gp@example.com"), ("trust_group_far", None, 1.4, "gp@example.com")}
               and back.status_code == 200 and app_settings.values() == app_settings.DEFAULTS
@@ -1327,7 +1328,7 @@ def package_b_checks(c, check, when):
         log_b = c.get("/api/item-status/log", params={"key": b_}).json()["log"]
         check(f"{k} status and remarks are kept on the server for everyone: a field left out keeps its value, who and when are recorded, and every change is logged",
               r1.status_code == 200 and r2.status_code == 200 and now[a_]["status"] == "In negotiation" and now[a_]["remarks"] == "ask for the break-up"
-              and now[a_]["by"] == "buyer@example.com" and now[a_]["at"][:4] == str(_dt.date.today().year)
+              and now[a_]["by"] == "buyer@example.com" and clock.india(now[a_]["at"]).year == clock.today_india().year
               and [(e["status"], e["by"], e["how"]) for e in log_a] == [("In negotiation", "buyer@example.com", "typed"), ("To negotiate", "gp@example.com", "typed")],
               str([now.get(a_), log_a]))
         check(f"{k} a browser's own status and remarks are moved to the server once: a fabric the server holds nothing for takes them; one it holds keeps the server's (listed as kept); an empty one is not moved",
@@ -1712,11 +1713,11 @@ def brain_checks(c, check):
     zl, ol = app_settings.freight_line(0.15, 0.0), app_settings.freight_line(0.15, 8.0, "2025-01-01")
     fjs = open(os.path.join(HERE, "web", "pages", "freight.js"), encoding="utf8").read()
     check(f"{k} a freight rate of 0 is a rate: kept, found, a code's freight Rs 0.00 a kg with its break-up line (\"{zl and zl['text']}\"), not \"not set\"; "
-          "a line dated before its lane's first rate says so (\"rate from 1 Jan 2025, used for older invoices\"); the page takes an optional Valid from "
+          "a line dated before its lane's first rate says so (\"rate from 01 Jan 25, used for older invoices\"); the page takes an optional Valid from "
           "(blank: today), and the template has the column",
           z_.status_code == 200 and zr is not None and zr["rs_per_kg"] == 0.0 and zk == 0.0 and zold == "2026-01-01"
           and zl is not None and zl["amount"] == 0.0 and "Rs 0.00/kg" in zl["text"]
-          and ol["text"].endswith("(rate from 1 Jan 2025, used for older invoices)") and app_settings.freight_line(0.15, None) is None
+          and ol["text"].endswith("(rate from 01 Jan 25, used for older invoices)") and app_settings.freight_line(0.15, None) is None
           and 'type: "date"' in fjs and "valid_from: from.value" in fjs and "Valid from (YYYY-MM-DD)" in freight.TEMPLATE_COLUMNS,
           str((z_.status_code, zr, zk, zold, zl, ol)))
     t2 = time.time()
@@ -2225,7 +2226,7 @@ def _stage2_evidence(c, check, k, row, wait, a2, raj, b1, nile):
           counted(3319000086) == {"10": (150.0, "BO")} and held(3319000087) == {} and u_o86["covers_saved"] == "2026-11-20T08:00:00" and u_o86["rows_older"] == 2,
           f"{held(3319000086)} {({x: u_o86[x] for x in u_o86 if x.startswith(('rows', 'covers'))})}")
     # a mistyped document date a year on does not date the file: its saved date still puts it in order
-    ahead = (_dt.date.today() + _dt.timedelta(days=400)).isoformat()
+    ahead = (clock.today_india() + _dt.timedelta(days=400)).isoformat()
     up("saved last.xlsx", _stage2_file([tri(3319000082, 10, "2026-11-20", 150), tri(3319000082, 20, "2026-11-20", 160, **{"Deletion Indicator": "L"})], saved="2026-11-27T08:00:00"))
     u_ty = up("a date typed a year on.xlsx", _stage2_file([tri(3319000082, 10, "2026-11-20", 140), tri(3319000082, 20, "2026-11-20", 160),
                                                           tri(3319000082, 30, ahead, 170, **{"Deletion Indicator": "L"})], saved="2026-11-25T08:00:00"))
@@ -2492,7 +2493,7 @@ console.log(JSON.stringify({ first, kept, big: [files.uploadError, note.classNam
           "the date it was saved is only the latest it can have been taken)", u["status"] == "done" and u["rows_total"] == len(rows) and u["rows_loaded"] == 12
           and u["rows_new"] == 12 and u["rows_outliers"] == 1 and u["rows_skipped"] == 8 and u["fabrics_new"] == 5 and u["groups_new"] == 2 and u["mills_new"] == 3
           and u["file_date"] == "2026-10-20" and u["covers_from"] == "2026-10-19T18:30:00" and u["covers_to"] == "2026-11-20T10:00:00"
-          and u["saved_at"] == "2026-11-20T10:00:00" and u["file_date_from"].startswith("orders up to 2026-10-20; saved 2026-11-20 10:00"),
+          and u["saved_at"] == "2026-11-20T10:00:00" and u["file_date_from"].startswith("orders up to 2026-10-20; saved 20 Nov 26 3:30 PM"),
           str({x: u[x] for x in u if x.startswith("rows") or x.endswith("new") or x.startswith("file")}))
     check(f"{k} the rows left out say which and why (deleted, not bulk, not rupees, not metres, no price, repeated, a total line, a date that reads two ways)",
           why == {"Deleted or blocked in SAP", "Not a bulk order", "Not in rupees", "Not per metre", "No price", "Repeated in this file", "No order number", "Date not read"}
@@ -3311,7 +3312,7 @@ def period_checks(c, check):
           f"figures out again on its purchases ({len(in_sep)} of {len(g_all['lines'])}) and keeps every purchase on the chart, the others marked outside; "
           "it changes no verdict anywhere", pages[big][0]["months"] == fab_groups.months_held(first, last) and sep["purchases"] == len(in_sep)
           and sep["range"] == want and len(sep["lines"]) == len(g_all["lines"]) and sum(1 for l in sep["lines"] if l["inside"]) == len(in_sep)
-          and sep["period"] == {"from": "2026-09-01", "to": "2026-09-30", "default": False, "label": "the period chosen (1 Sep 2026 to 30 Sep 2026)"}
+          and sep["period"] == {"from": "2026-09-01", "to": "2026-09-30", "default": False, "label": "the period chosen (01 Sep 26 to 30 Sep 26)"}
           and {r["code"]: (r["band"], r["range"]) for r in _ready_costs(c)["rows"]} == rc_before, str(sep["range"]) + str(want))
     code = next(f["code"] for f in g_all["fabrics"] if f["lines"])
     pop, pop_sep = hist_ = (c.get("/api/purchases/history", params={"code": code}).json(),
@@ -3905,7 +3906,7 @@ def dated_checks(c, check):
     # from Bring in prices: the month of each row decided by the server from what it read of the document (its read
     # token), never today's and never a flag the page sends; GST said row by row; a rate with GST never replaces one without
     add_dated = lambda **b: c.post("/api/intake/add-dated", json=b)
-    today_ = _dt.date.today().isoformat()
+    today_ = clock.today_india().isoformat()
     flag = add_dated(rows=[[today_, "Combed", "40s", 350, 360, "", "Cotton 40S", False]], dates_read=True, date_from="the file name")
     prev = add_dated(rows=[[today_, "Combed", "40s", 350, 360, "", "Cotton 40S", False]], dates_read=True, preview=True).json()
     chk("Dated rates from Bring in prices: a row dated today with no document read is not taken as today's month, whatever the page says it read",
@@ -4643,7 +4644,7 @@ def access_checks():
               c.get("/api/me", headers=H("live.com#V@example.com")).json()["role"] == "Viewer")
         row = {"code": made_up.RETURNED[0], "price": 200.0}       # a purchase's key (part F1: no purchase file comes with the code)
         step = lambda headers, n: c.post("/api/negotiations/event", headers=headers, json={"key": f"Purchase orders|{row['code']}", "kind": "Mill's quote" if n == 0 else "Our counter",
-                                                                                      "price": row["price"] - n, "date": _dt.date.today().isoformat(), "code": row["code"], "seen": n})
+                                                                                      "price": row["price"] - n, "date": clock.today_india().isoformat(), "code": row["code"], "seen": n})
         by = [step(H("Live.com#B@Example.COM"), 0), step(P([{"typ": "preferred_username", "val": "B@Example.com"}]), 1)]
         check(tag + "A step is recorded as the person the permission check read (lower case, without live.com#, from the claims when "
                     "the name is absent)",
@@ -4878,7 +4879,7 @@ def assistant_checks():
     b64 = lambda data: base64.b64encode(data).decode()
     sql = lambda text, params=(): store.get()._read(lambda cur: cur.all(text, params))
     versions = lambda: [tuple(r) for r in sql("SELECT id, created_by, reason FROM rate_version ORDER BY id")]
-    today = _dt.date.today().isoformat()
+    today = clock.today_india().isoformat()
 
     def xlsx(df, sheet="Sheet1"):
         buf = io.BytesIO()
@@ -5187,12 +5188,12 @@ def assistant_checks():
         cot0 = len(cot_before["rows"])
         di, pi_ = cot_before["columns"].index("Date"), cot_before["columns"].index("Price")
         newest = max(range(cot0), key=lambda i: (str(cot_before["rows"][i][di] or ""), -i))       # the newest date (the first row of it)
-        day = (_dt.date.today() - _dt.timedelta(days=1)).isoformat()
+        day = (clock.today_india() - _dt.timedelta(days=1)).isoformat()
         cm = call("add_cotton_price", date=day, price_per_candy=55555, source="check")
         web("POST", "/api/cotton", json={"date": day, "price": 55555, "source": "check"})
         cot, vv = web("GET", "/api/table/Cotton_Prices").json()["rows"], versions()
         tenfold = call("add_cotton_price", date=day, price_per_candy=640000)
-        to_come = (_dt.date.today() + _dt.timedelta(days=30)).isoformat()
+        to_come = (clock.today_india() + _dt.timedelta(days=30)).isoformat()
         future = (call("add_cotton_price", date=to_come, price_per_candy=55000), web("POST", "/api/cotton", json={"date": to_come, "price": 55000}))
         check(tag + "add_cotton_price refuses a price more than twice the newest held until it is confirmed explicitly; a date still to come is "
                     "refused, on the screen too, in the same words",
@@ -5354,7 +5355,7 @@ def assistant_checks():
         dated = lambda: web("GET", "/api/dated-rates").json()
         bare = lambda e: {k: v for k, v in e.items() if k not in ("id", "entered_at", "entered_by", "removed_at", "removed_by", "removed_why")}
         at = lambda mo, key="Cotton 40S": next(e for e in dated()["entries"] if (e["yarn_key"], e["month"]) == (key, mo))
-        first = _dt.date.today().replace(day=1)
+        first = clock.today_india().replace(day=1)
         mon, later = (first - _dt.timedelta(days=1)).strftime("%Y-%m"), (first + _dt.timedelta(days=40)).strftime("%Y-%m")
         typed = {"yarn_key": "Cotton 40S", "month": mon, "rests_on": "quote", "rate": 352.5, "gst": False, "note": "a yarn quote"}
         dm = call("add_dated_rate", **typed)
@@ -5922,8 +5923,8 @@ def assistant_checks():
               and dc_m.get("discarded") == rd2_m["fetch_id"] and tr_m.get("run_id") and ad_m.get("added") == 1 and rm_m.get("removed") == 1
               and cs_m.get("changed") and same_refusal(key_m, key_w) and bys == {(AI,)}, str([off_m, kp_m, dc_m, tr_m, ad_m, rm_m, cs_m, key_m, bys])[:600])
         po_code = next(r["code"] for r in c.get("/api/costs", params={"source": "*"}, headers=gp).json()["rows"] if r["source"] == "Purchase orders" and r["choices"])
-        bud_m = call("budget_costing", month=f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", codes=[po_code])
-        bud_w = web("POST", "/api/budget", json={"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]}).json()
+        bud_m = call("budget_costing", month=f"{(clock.today_india().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", codes=[po_code])
+        bud_w = web("POST", "/api/budget", json={"month": f"{(clock.today_india().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]}).json()
         check(tag + "Stage 6: budget_costing gives the budget view's figures", bud_m.get("rows") == json.loads(json.dumps(bud_w["rows"])), str(bud_m)[:200])
 
         # part F1: the freight tools and the deletion of the series not kept, each beside its route
@@ -5973,7 +5974,7 @@ def assistant_checks():
                 "fab_library_code": {"code": "ZZAI0001"}, "find_in_fab_library": {"search": "zzai"},
                 "purchase_lines": {"sourcing": "Import", "size": 20}, "order_types": {}, "exchange_rates": {}, "create_cost_checks": {},
                 "yarn_forecast": {}, "yarn_forecast_status": {}, "yarn_forecast_series": {"key": "wb.cotton_a"}, "yarn_forecast_report": {},
-                "budget_choices": {}, "budget_costing": {"month": f"{(_dt.date.today().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
+                "budget_choices": {}, "budget_costing": {"month": f"{(clock.today_india().replace(day=1) + _dt.timedelta(days=40)):%Y-%m}", "codes": [po_code]},
                 "yarn_data_sources": {}, "yarn_forecast_settings": {}, "yarn_source_review": {"fetch_id": rd_m["fetch_id"]}, "yarn_scope_prices": {},
                 "calculator_overview": {}, "negotiation_desk": {}, "plan_purchases": {}, "calculator_settings": {},         # part F2
                 "yarn_indexes": {}, "mill_breakup": {"key": key3}, "conversion_by_construction": {},                          # part F2 stage two
@@ -6023,7 +6024,7 @@ def build(c):
     marked seen, a row removed, and mill cost sheets."""
     import pandas as pd
     import mill_sheet
-    today = _dt.date.today()
+    today = clock.today_india()
     day = lambda n: (today - _dt.timedelta(days=n)).isoformat()
     base = {"Brand": "AS", "Fab Code": "P-1", "YD/NYD": "YD", "Material Type": "100% Cotton", "Warp": 40, "Weft": 40,
             "EPI": 136, "PPI": 90, "Variety": "YDS", "Weave": "2/1 RHT", "F.W.": 145, "Finish": "Normal",

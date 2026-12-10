@@ -47,6 +47,8 @@ import anyio
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
+from foundation import clock
+
 TOKEN_ENV = "RIGHTPRICE_MCP_TOKEN"
 ASSISTANT = "AI assistant"          # how every change made through these tools is recorded (rules/access.py ASSISTANT)
 MAX_FILE_MB = 25
@@ -1076,7 +1078,7 @@ def add_cotton_price(date: str, price_per_candy: float, source: str = "", large_
     was = None if newest is None else _rows_as_dicts(s.common.records(cot.iloc[[newest]]), newest + 1)[0]
     x, y = _num((was or {}).get("Price")), _num(price_per_candy)
     try:            # a bad date, a date to come, or a price of 0 or below: the rule's own refusal comes first
-        sound = pd.Timestamp(date).date() <= dt.date.today() and x and y and x > 0 and y > 0
+        sound = pd.Timestamp(date).date() <= clock.today_india() and x and y and x > 0 and y > 0
     except Exception:
         sound = False
     if sound and _far(x, y) and not large_change_confirmed:

@@ -24,7 +24,7 @@
     return [h("div", { class: "grid g4" }, stat("Latest Shankar-6", "Rs " + fmt(last[1], 0), "per candy"), stat("As of", day(last[0]), age > 30 ? `${age} days old` : null), stat("Over 30 days", tag(chg(m1))), stat("Over 12 months", tag(chg(y1)))),
       age > 30 ? h("div", { class: "notice" }, `The latest cotton price is ${age} days old.`, can("do:edit_rates") ? [" ", h("a", { href: "#cotton-in" }, "Add a newer one")] : null) : null,
       h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Shankar-6, Rs per candy"), chips), box),
-      h("details", { class: "card" }, h("summary", {}, "Table of the last 60 prices"), dataTable({ columns: ["Date", "Rs per candy"], rows: pts.slice(-60).reverse().map(p => [p[0].toISOString().slice(0, 10), p[1]]) }, { label: "Cotton prices" }))];
+      h("details", { class: "card" }, h("summary", {}, "Table of the last 60 prices"), dataTable({ columns: ["Date", "Rs per candy"], rows: pts.slice(-60).reverse().map(p => [day(p[0].toISOString().slice(0, 10)), p[1]]) }, { label: "Cotton prices" }))];
   });
 
   function lineChart(pts, unit) {

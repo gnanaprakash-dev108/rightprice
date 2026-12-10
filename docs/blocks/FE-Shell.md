@@ -22,6 +22,10 @@ when the server calls it immutable, so a deploy-window mismatch is never pinned 
 asks /api/costs once and the alerts once in 20 s; Right cost's list at once and after 8 s; the worker's cap, fonts, a poll
 never kept, offline answer), sections smoke, phones (offline), f3b (the worker's lists) and home_money.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`web/offline.js`: "showing data from" says the time as `RP.kit.when` (India time). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3, track 7: the bell for page:prices only, and "push-check" when the app opens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t7-screen; part I4 and I7; not merged)
 
 The Notifications sheet itself is FE-Notifications. Here: the foot item may name a permission (`need` in

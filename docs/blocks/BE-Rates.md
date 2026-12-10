@@ -36,6 +36,10 @@ at 256), and each table is held weakly, so a superseded rate master or what-if c
 (checked: the tables of a loaded master and of a card, let go, are freed and their lookups dropped). The cache's steps run under a lock (checked: 8 threads on a 3-entry cache, every answer the same); a table that cannot be held weakly is worked out each time. The 10,000-construction
 load: 4.8 s with this (0.48 ms each); the 2,301 costings still all the same as origin/main's.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Cotton price, exchange rate, dated rates, blend rates, freight and the yarn sources take India's today; `rate_versions.when_words` ("last saved") is India time in the one style; `app_settings._day` is `common._day`. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3 part F: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-millcards; GP's spec part F and answers 24 to 40; not merged)
 
 `rules/mill_cards.py`, the one rule: a costing for a mill uses its card (Standard's tables with the card's changed figures

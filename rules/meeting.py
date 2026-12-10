@@ -21,6 +21,7 @@ import data_calculator as dc
 import data_yarn_claim as dy
 import masters
 import store
+from foundation import clock
 from rules import calculator, common, desk, mills, quote_totals, walkaway, yarn_claim as yc
 
 ASK_TOP = 3                 # without the mill's break-up: our largest cost lines, to ask for theirs
@@ -46,7 +47,7 @@ def _asks(r, saved, m):
         return ([{"line": x["name"], "ours": round(x["should"], 2), "theirs": round(x["mill"], 2), "more": round(x["gap"], 2),
                   "words": f"{x['name']}: theirs Rs {common._inr(x['mill'])} a metre, ours Rs {common._inr(x['should'])} (Rs {common._inr(x['gap'])} more). "
                            "Ask how they get it."} for x in over],
-                f"their break-up of {common._day(str(saved.get('at') or '')[:10])}")
+                f"their break-up of {clock.day(saved.get('at') or '')}")
     top = sorted(lines, key=lambda x: -x["should"])[:ASK_TOP]
     return ([{"line": x["name"], "ours": round(x["should"], 2), "theirs": None, "more": None,
               "words": f"{x['name']}: ours is Rs {common._inr(x['should'])} a metre. Ask for theirs."} for x in top],
@@ -140,7 +141,7 @@ def _sheet(mill, c=None, pre=None):
             "sure_no_metres": len(above[quote_totals.ABOVE_SURE]) - len(sure), "unsure_no_metres": len(above[quote_totals.ABOVE_UNSURE]) - len(unsure),
             "no_figures": [{"code": x["code"], "why": x["none"]} for x in out if x.get("none") is not None],
             "desk_ids": sorted({x["desk_id"] for x in out if x["desk_id"]}), "tracker_keys": sorted({x["tracker_key"] for x in out if x["tracker_key"]}),
-            "basis": pre["basis"], "how": walkaway.HOW, "today": dt.date.today().isoformat(),
+            "basis": pre["basis"], "how": walkaway.HOW, "today": clock.today_iso(),
             "rates_card": getattr(m, "card_label", masters.STANDARD_RATES)}         # IA v3 F5: the rates its break-up lines are on
 
 
@@ -177,12 +178,12 @@ STALE = ("Someone changed this mill's Negotiation desk rows or recorded a negoti
 
 def _date(v):
     try:
-        day_ = dt.date.fromisoformat(str(v or dt.date.today().isoformat())[:10])
+        day_ = dt.date.fromisoformat(str(v or clock.today_iso())[:10])
     except ValueError:
         raise common.Refused(400, "The meeting's date is not a date")
-    if day_ > dt.date.today():
+    if day_ > clock.today_india():
         raise common.Refused(400, "The meeting's date is in the future")
-    if day_ < dt.date.today() - dt.timedelta(days=730):
+    if day_ < clock.today_india() - dt.timedelta(days=730):
         raise common.Refused(400, f"The meeting's date is {common._day(day_.isoformat())}, more than two years ago: check the year")
     return day_.isoformat()
 
@@ -199,7 +200,7 @@ def agreed(payload, who=""):
         raise common.Refused(400, "The sheet's stamp is missing: reload the sheet, then type the agreed prices")
     day_ = _date(p.get("date"))
     note = str(p.get("note") or "").strip()[:300]
-    at = dt.datetime.now().isoformat(timespec="seconds")
+    at = clock.stamp()
     st = store.get()
     with desk._sync_lock:                       # the figures read under the desk's lock: no sync between them and the write
         s = _sheet(p["mill"])
@@ -239,7 +240,7 @@ def agreed(payload, who=""):
                 if rec is None:
                     c.run("INSERT INTO negotiation (key, fields) VALUES (%s, %s)", (tk, json.dumps(fields, default=str)))
                     rec = {"events": []}
-                stamp_id = dt.datetime.now().strftime("%Y%m%d%H%M%S%f")
+                stamp_id = clock.utc_naive().strftime("%Y%m%d%H%M%S%f")
                 added = []
                 quoted = any(e["kind"] in ("Mill's quote", "Mill's revised quote") for e in rec.get("events") or [])
                 if not quoted and x.get("quote") is not None:
@@ -293,5 +294,5 @@ def download(mill):
              f"unsure (kept apart): Rs {common._inr(s['above_range_unsure'])} on {s['unsure_fabrics']}"
              + (f" ({s['unsure_no_metres']} more without metres, not in the Rs)" if s["unsure_no_metres"] else ""), walkaway.HOW]
     data = calculator.excel_bytes({"Meeting sheet": pd.DataFrame(rows), "About": pd.DataFrame({"About this sheet": about})})
-    name = calculator.clean_name(f"RightPrice_meeting_{s['mill']}_{dt.date.today().isoformat()}.xlsx")
+    name = calculator.clean_name(f"RightPrice_meeting_{s['mill']}_{clock.today_iso()}.xlsx")
     return common.Download(data, name)

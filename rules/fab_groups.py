@@ -33,6 +33,7 @@ import data_purchases as dp
 import grouping
 import masters
 import store
+from foundation import clock
 
 with warnings.catch_warnings():         # pilot.py turns warnings off for its own run; not for the app
     import pilot
@@ -544,15 +545,12 @@ def benchmark(mills_, by_mill):
 # slider to choose another period (a view only: every verdict elsewhere stays on the default); older purchases always stay
 # on the price-over-time chart.
 TODAY_ENV = "RIGHTPRICE_TODAY"      # a fixed "today" (YYYY-MM-DD), for the checks only, so their figures do not move with the date
-IST = dt.timedelta(hours=5, minutes=30)
-
-
 def today():
     """Today, as a day in India (document dates are days in India)."""
     fixed = os.environ.get(TODAY_ENV, "").strip()
     if fixed:
         return dt.date.fromisoformat(fixed)
-    return (dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + IST).date()
+    return clock.today_india()
 
 
 def _year_before(d):
@@ -569,8 +567,7 @@ def default_period(day=None):
 
 
 def _words(day):
-    d = dt.date.fromisoformat(day)
-    return f"{d.day} {d:%b %Y}"
+    return clock.day(dt.date.fromisoformat(day))
 
 
 def period(frm=None, to=None):

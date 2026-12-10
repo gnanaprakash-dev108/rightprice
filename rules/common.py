@@ -11,6 +11,7 @@ import time
 import pandas as pd
 import masters
 import store
+from foundation import clock
 
 
 class Refused(Exception):
@@ -186,10 +187,8 @@ def _inr(v, d=2):
 
 
 def _day(iso):
-    try:
-        return f"{dt.date.fromisoformat(str(iso)[:10]):%d %b %Y}".lstrip("0")
-    except ValueError:
-        return str(iso)
+    """A day as the app writes it ('09 Dec 26', foundation/clock.py): the first ten characters are the day."""
+    return clock.day(str(iso)[:10]) if iso not in (None, "") else ""
 
 
 def _today_yarn():
