@@ -12,7 +12,7 @@ Write a new entry at the top when a change is made in this block: the date, the 
   compares Qlty-1 with the start and fails naming the part that leaked ("Isolation: the part X left ..."). check_browser
   does the same after each section (Qlty-1 costed from the database's newest rate master), naming the section; its
   `RATES_PUT_BACK` ("2-prices", which edits a rate table, applies a cost-sheet draft and adds a yarn) has the rates
-  brought back with Rates and settings' Go back (`/api/rates/restore`) when it ends.
+  written back as a new version when it ends (`put_rates_back`; Go back is refused while roles are off).
 - **One Qlty-1:** `QLTY1` lives once, in `checks/fixtures/made_up.py`, for golden checks on a fresh database only
   (smoke, check_engine, mill cards); every other check compares with `/api/cost`'s live figure at the same rounding.
   The mill cards' 180.19 assertions now always run (the base is clean, so they are strict). F2.5's expected figures

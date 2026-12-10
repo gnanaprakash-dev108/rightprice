@@ -2171,7 +2171,7 @@ def shard_sections(spec=None):
 
 
 # Isolation (10 Dec 2026): sections that change the made-up rates on purpose (2-prices edits a rate table, applies a cost-sheet
-# draft and adds a yarn); when one ends, the rates it found are brought back (Rates and settings' Go back, a new version).
+# draft and adds a yarn); when one ends, the rates it found are written back as a new version (put_rates_back).
 RATES_PUT_BACK = ("2-prices",)
 
 
@@ -2180,6 +2180,17 @@ def rates_in_use():
     import psycopg
     with psycopg.connect(DB["url"], connect_timeout=10) as conn:
         return conn.execute("SELECT id, sha256 FROM rate_version ORDER BY id DESC LIMIT 1").fetchone()
+
+
+def put_rates_back(version_id, section):
+    """The rate master of version version_id written again as the newest version, and the rates' store_state moved on, as
+    the app's own save does (store.write_rates), so every app on this database reads them afresh. Not Rates and settings' Go
+    back (/api/rates/restore): that is refused while user roles are off, as they are in these checks."""
+    import psycopg
+    with psycopg.connect(DB["url"], connect_timeout=10) as conn:
+        conn.execute("INSERT INTO rate_version (created_at, created_by, reason, workbook, sha256) SELECT now(), '', %s, workbook, sha256 "
+                     "FROM rate_version WHERE id = %s", (f"Checks: the rates put back as they were before the section {section}", version_id))
+        conn.execute("UPDATE store_state SET version = version + 1 WHERE kind = 'rates'")
 
 
 def qlty1_in_database(kept={}):
@@ -2241,7 +2252,7 @@ def main():
             try:
                 was, now_v = clock.get("rates"), rates_in_use()
                 if was is not None and now_v is not None and now_v[1] != was[1]:
-                    app.api("/api/rates/restore", {"version_id": was[0], "in_use_id": now_v[0]})
+                    put_rates_back(was[0], clock["name"])
                     print(f"   (the rates put back as they were before {clock['name']})")
             except Exception as e:  # noqa: BLE001 - reported by the comparison below
                 print(f"   (the rates not put back: {e})")
