@@ -12,6 +12,11 @@
      and never answered from a kept copy (an older page added under fresh rows would repeat or skip rows); of a list's
      first pages (asked with a search, a sort or a filter) only the latest MAX_LISTS are kept (part F3-B, the 4th review
      of F3-A)
+   - a request the page makes on its own on a timer (header X-RP-Poll, web/rightcost.js POLL: the costings looked at while
+     they are worked out, the alerts' count, Right cost's steps): network first, never kept (a copy of the whole list
+     written to the phone's storage every few seconds, track 5, 10 Dec 2026); offline, the kept answer as any other
+   - every kept API answer counts towards MAX_API: past it the oldest go (a fabric's or a mill's page asked once each is
+     no longer kept until the next deploy)
    Never touched: anything but GET (saving, uploads, sign-in), /mcp (the AI assistant), /.auth (Azure's sign-in),
    /classic and /rightcost (redirects), downloads, a request carrying an Authorization header, another site.
    An answer that is not a plain 200 from this site (a redirect to sign in, an error, a refusal) is never kept.
@@ -34,7 +39,8 @@ self.addEventListener("install", event => {
         const html = await res.clone().text();
         await cache.put("/", res);
         const assets = [...html.matchAll(/(?:src|href)="([^"#:]+\?v=[^"]+)"/g)].map(m => "/" + m[1].replace(/^\//, ""));
-        assets.push("/manifest.webmanifest", ...[400, 500, 600, 700].map(w => `/fonts/poppins-latin-${w}.woff2`), "/icons/icon-192.png");          // every weight the pages use
+        // every weight the pages use, Latin and Latin Extended (web/fonts.css: a name with ā, ś or ’ needs the second)
+        assets.push("/manifest.webmanifest", ...[400, 500, 600, 700].flatMap(w => [`/fonts/poppins-latin-${w}.woff2`, `/fonts/poppins-latin-ext-${w}.woff2`]), "/icons/icon-192.png");
         await Promise.all([...new Set(assets)].map(a => fetch(a, { credentials: "same-origin" }).then(r => r.ok && !r.redirected ? cache.put(a, r) : null).catch(() => null)));
       }
     } catch (e) { /* offline at install: the next visit fills the cache */ }
@@ -50,7 +56,7 @@ self.addEventListener("activate", event => {
   })());
 });
 
-const MAX_LISTS = 40;
+const MAX_LISTS = 40, MAX_API = 200;
 const offsetOf = url => Number(url.searchParams.get("offset") || 0);
 // the big lists' addresses (RP.grid.server in web/pages/purchases-*.js, web/pages/suppliers.js and web/pages/all-uploads.js;
 // a check keeps this in step): only their answers count as lists, kept the latest MAX_LISTS (another answer with a limit, the
@@ -68,19 +74,19 @@ function marked(res, savedAt) {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
-async function networkFirst(req, cacheName, key) {
+async function networkFirst(req, cacheName, key, keep = true) {
   const cache = await caches.open(cacheName);
   try {
     // an API answer that is a redirect is Azure's sign-in (the session lapsed): said as 401, never "offline" from the cache
     const res = await fetch(req, req.mode === "navigate" ? undefined : { redirect: "manual" });
     if (res.type === "opaqueredirect" && req.mode !== "navigate")
       return new Response("", { status: 401, statusText: "Sign in again", headers: { "X-RP-Signed-Out": "1" } });
-    if (keepable(res)) {
+    if (keep && keepable(res)) {
       const copy = res.clone(), headers = new Headers(copy.headers);
       headers.set("X-RP-Saved", new Date().toISOString());
       // kept with its time; a body read once here, so the page's answer is the network's own
       const put = cache.put(key || req, new Response(await copy.blob(), { status: 200, statusText: copy.statusText, headers })).catch(() => null);
-      if (isList(new URL(req.url))) put.then(trimLists);
+      if (cacheName === API) put.then(trimApi);
     }
     return res;
   } catch (err) {
@@ -97,12 +103,25 @@ async function networkOnly(req) {
   return res;
 }
 
-// the list answers kept: the latest MAX_LISTS (a cache's keys come oldest first)
-async function trimLists() {
-  try {
-    const cache = await caches.open(API), lists = (await cache.keys()).filter(r => isList(new URL(r.url)));
-    for (const r of lists.slice(0, Math.max(0, lists.length - MAX_LISTS))) await cache.delete(r);
-  } catch (e) { /* kept as they are */ }
+// the API answers kept: the latest MAX_LISTS of the lists, and the latest MAX_API in all (a cache's keys come oldest first; an
+// answer kept again moves to the end). One trim at a time; answers kept meanwhile are trimmed by one more pass
+let trimming = null, trimAgain = false;
+function trimApi() {
+  if (trimming) { trimAgain = true; return trimming; }          // one going: it trims once more when it ends
+  trimming = (async () => {
+    do {
+      trimAgain = false;
+      try {
+        const cache = await caches.open(API), keys = await cache.keys(), lists = keys.filter(r => isList(new URL(r.url)));
+        const gone = new Set(lists.slice(0, Math.max(0, lists.length - MAX_LISTS)));
+        const rest = keys.filter(r => !gone.has(r));
+        for (const r of rest.slice(0, Math.max(0, rest.length - MAX_API))) gone.add(r);
+        for (const r of gone) await cache.delete(r);
+      } catch (e) { /* kept as they are */ }
+    } while (trimAgain);
+    trimming = null;
+  })();
+  return trimming;
 }
 
 async function savedFirst(req) {
@@ -122,7 +141,10 @@ self.addEventListener("fetch", event => {
     if (url.pathname === "/" || url.pathname === "/index.html") event.respondWith(networkFirst(req, SHELL, "/"));
     return;
   }
-  if (url.pathname.startsWith("/api/")) { event.respondWith(offsetOf(url) > 0 ? networkOnly(req) : networkFirst(req, API)); return; }
+  if (url.pathname.startsWith("/api/")) {
+    event.respondWith(offsetOf(url) > 0 ? networkOnly(req) : networkFirst(req, API, undefined, !req.headers.has("X-RP-Poll")));
+    return;
+  }
   if (url.searchParams.has("v") || /^\/(fonts|icons)\//.test(url.pathname) || url.pathname === "/manifest.webmanifest") {
     event.respondWith(savedFirst(req)); return;
   }

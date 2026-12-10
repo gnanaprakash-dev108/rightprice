@@ -132,7 +132,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 - `web/access.js` (who this person is and what they may do: `/api/me`, `can`, the menus hidden by role, the account menu's entries; the Users and roles page itself is FE-Users, 7 Dec 2026)
 - `web/access.css` (a page this person may not open)
 
-**Requests:** calls `GET /api/costs`, `GET /api/negotiations`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/me` (offline.js); the service worker keeps `GET /api/...` answers.
+**Requests:** calls `GET /api/costs` (polled only while Right cost's own views are on screen), `GET /api/costs/status` (elsewhere, while the costings are worked out), `GET /api/negotiations`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/me` (offline.js); the service worker keeps `GET /api/...` answers (the newest 200; never the page's own timed looks, header X-RP-Poll).
 
 **Tables:** none.
 
@@ -140,7 +140,7 @@ which page an address opens, the New cost popup's frame, the quote alerts' count
 
 **Checks:** check_browser 1 ("{page} opens"), phones ("Phones", "Offline", "Signed out"), package_e ("Package E, the bottom bar", "the shared bottom sheet", "toasts", "colours"), 3 ("Roles: ... the menus agree"), blocks; check_server suite ("The shell is the home page and loads every page file", "Phone home-screen files are served", "The old Right cost address").
 
-**Check tags:** check_server: smoke, rightcost, alerts, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, alerts, speed, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Kit
 
@@ -166,7 +166,7 @@ requests to the server, the font.
 
 **Checks:** check_browser package_d (plain words, Indian grouping, the true minus, dates), package_e ("one empty and error state"); check_server suite (`front_end_calls`: every address a page calls exists and needs its page's permission).
 
-**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards; a change here runs every check
+**Check tags:** check_server: smoke, rightcost, package_d, f3, f3b, access; check_browser: smoke, 1, 1b, 1c, 2-create, 2-calc, 2-fabric, 2-supplier, 2-prices, 2-packageb, 2-forecast, 2-classic, 2-groups, 2-library, 2-pilot, 2-files, phones, package_d, package_e, 3, admin, home_money, f25, p2, p1, f3, f3b, blocks, fablib, suppliers, plines, localtable, fabgroups, connector, g-rc, notify, uploads, rates, market, millcards, speed; a change here runs every check
 
 ### FE-Home
 
@@ -180,7 +180,7 @@ on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard unti
 - `web/pages/home-money.js` (the money row and Negotiate first, part Home money)
 - `web/pages/home-money.css`
 
-**Requests:** calls `GET /api/insights`, `GET /api/home/money`, `GET /api/suppliers`, `GET /api/alerts`, `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`.
+**Requests:** calls `GET /api/insights`, `GET /api/home/money`, `GET /api/suppliers`, `GET /api/alerts` (the shell's answer, RP.shell.alerts: no ask of its own), `POST /api/alerts/seen`, `GET /api/negotiations/summary`, `POST /api/list`.
 
 **Tables:** none.
 
@@ -188,7 +188,7 @@ on top. Pilot results was retired on 1 Dec 2026 (part F1). Was FE-Dashboard unti
 
 **Checks:** check_browser 1 ("Dashboard opens"), 2 ("Dashboard: a mill's name opens its supplier page"), package_d, package_e; check_server brain ("Part F1, the brain: the fit by fabric type").
 
-**Check tags:** check_server: rightcost, alerts, package_d, brain, home_money, p1, access; check_browser: 1, 2-supplier, 2-pilot, phones, package_d, package_e, home_money, p2
+**Check tags:** check_server: rightcost, alerts, package_d, brain, home_money, p1, access; check_browser: 1, 2-supplier, 2-pilot, phones, package_d, package_e, home_money, p2, speed
 
 ### FE-RightCost-List
 
@@ -212,7 +212,7 @@ fabric with the colour key of the 8 groups; the ⋮ with Quote uploads and Downl
 
 **Checks:** check_browser 1 ("Right cost lists the costings"), 1b ("Right cost's Costing view at 1366 x 900", "List view"), 1c ("Right cost on {dev}"), g-rc (`checks/rcviews_browser.py`: Qlty-1's row, the ⋮ menus, the phone's cards), package_e ("compact rows"), package_b ("Package B"); check_server suite ("Right cost:", "[kind] Stage 2, Right cost").
 
-**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc
+**Check tags:** check_server: rightcost, package_b_before, package_d, p2, p1, f3, access; check_browser: 1, 1b, 1c, 2-fabric, 2-packageb, phones, package_d, package_e, p2, p1, f3, fablib, suppliers, plines, localtable, fabgroups, g-rc, speed
 
 ### FE-Suppliers
 
@@ -1110,7 +1110,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 - `rules/common.py`
 - `rules/table_tool.py` (part F3: the big lists' paging, sort, filters and downloads as shown, CSV or Excel with the formula guard; a part's Router: `GET /api/suppliers/download`, `GET /api/groups/download`, `GET /api/fab-library/download`; part F3-B: the small lists' downloads as shown, one per page, `POST /api/lists/rightcost/download`, `POST /api/lists/uploads/download`, `POST /api/lists/forecast/download`)
 
-**Requests:** serves `GET /` (the shell), `GET /rightcost` and `GET /classic` (old addresses), `GET /api/store` (from DB-Store), the static files of `web/`, and every `/api/...` below on behalf of its block (the gate before each: BE-Access).
+**Requests:** serves `GET /` (the shell), `GET /rightcost` and `GET /classic` (old addresses), `GET /api/store` (from DB-Store), `GET /api/costs/status` (whether the costings are being worked out: rules/brain.py busy, track 5), the static files of `web/` (gzip over 1 KB; a script or stylesheet at its content's stamp `?v=` kept a year, immutable), and every `/api/...` below on behalf of its block (the gate before each: BE-Access).
 
 **Tables:** none.
 
@@ -1118,7 +1118,7 @@ serves the front end; what every rule shares (the rate master in use, kept answe
 
 **Checks:** check_server suite ("An /api/ address opened as a page goes to the app", "Downloads opened as a page", "POST and /.auth are untouched", "GET {path}"), access part (every address has a permission), layer part.
 
-**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups
+**Check tags:** check_server: smoke, rightcost, tracker, foundation, f3, f3b, millcards, speed, smoke_gets, access, connector; check_browser: 2-classic, f3, f3b, fablib, suppliers, plines, localtable, fabgroups, speed
 
 ### BE-Engine
 
@@ -1415,7 +1415,7 @@ ahead) and the Budget view.
 
 **Checks:** check_server access part (access_checks, `front_end_calls`); check_browser 3.
 
-**Check tags:** check_server: calculator, p2, f3, f3b, notifications, access, assistant, connector; check_browser: 3, rates, market
+**Check tags:** check_server: calculator, p2, f3, f3b, notifications, speed, access, assistant, connector; check_browser: 3, rates, market
 
 ### BE-Settings
 
@@ -1887,6 +1887,8 @@ except a check file of `checks/` (it runs the blocks it checks) and a change to 
 - `checks/uploads_checks.py` (check_server.py's part "uploads" and its assistant part's Uploads tools: the Uploads page's log and Bulk upload's background check, IA v3 part H)
 - `checks/uploads_browser.py` (called from section "f3b": Uploads' three lists on Right cost's table, a computer and an iPhone 13, 7 Dec 2026)
 - `checks/all_uploads_browser.py` (check_browser.py's section "uploads": New cost > Bulk upload and the Uploads page with a batch's side panel, an admin and a Buyer, a computer and an iPhone 13, IA v3 part H)
+- `checks/speed_checks.py` (check_server.py's part "speed", track 5: gzip, the content-stamped files kept for a year, GET /api/costs/status)
+- `checks/speed_browser.py` (check_browser.py's section "speed", track 5: Home and Right cost's looks while the costings are worked out, the service worker's cap of 200 and its fonts)
 - `ruff.toml` (the lint gate: pyflakes-level rules, in GitHub's checks)
 - `checks/fixtures/` (public certificates for check_server's certificate check: eaindustry.nic.in's, Let's Encrypt YR1; `made_up.py`, the made-up PLM list and purchase file every purchase check runs on since part F1)
 - `.github/workflows/checks.yml` (GitHub's checks: the jobs side by side)

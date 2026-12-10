@@ -141,6 +141,7 @@ CHECK_TAGS = {
     # IA v3 part F (checks/millcards_checks.py): a rate card per mill, every costing on the mill's card, Standard's default freight
     "millcards": ["BE-Rates", "DB-Rates", "DB-RightCost", "BE-RightCost", "BE-Calculator", "BE-Purchases", "BE-FabGroups", "BE-Suppliers", "BE-Dashboard",
                   "BE-Assistant", "BE-NegoDesk", "BE-Forecast", "BE-Engine", "BE-Pack", "BE-Server"],
+    "speed": ["BE-Server", "BE-Access", "FE-Shell"],      # track 5: gzip, immutable stamped files, GET /api/costs/status (checks/speed_checks.py)
     "smoke_gets": ["SMOKE", "BE-Server"],
     # the other parts, each a process of its own (and the parent's check on the suite's)
     "suite": ["SMOKE", "CHECKS"],
@@ -1061,6 +1062,9 @@ def main():
             import millcards_checks
             millcards_checks.run(c, check, server, _ready_costs)
             lap = _lap("millcards_checks", lap)
+        if TAGS.unit("speed"):          # track 5 (10 Dec 2026): gzip, immutable stamped files, the costings' status (checks/speed_checks.py)
+            __import__("checks.speed_checks", fromlist=["*"]).run(c, check, server)
+            lap = _lap("speed_checks", lap)
         if TAGS.unit("smoke_gets"):     # the smoke test, last (so that it moves nothing the checks above rest on): every GET address once
             smoke_gets(c, check)
             _lap("smoke_gets", lap)

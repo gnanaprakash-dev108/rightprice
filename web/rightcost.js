@@ -305,6 +305,11 @@ function landing() {
   }
   return "dashboard";
 }
+// Right cost's own views, drawn from the costings the shell holds: the list (each tab), a fabric's page, a mill's page
+const rcOnScreen = () => !state.frame && !state.page && !state.users;
+// a request the page makes on its own on a timer, not one the person asked for: the service worker never keeps its answer
+// (web/sw.js), so a look every few seconds does not write a copy of the answer to the phone's storage each time (track 5)
+const POLL = { "X-RP-Poll": "1" };
 function route() {
   let full = decodeURIComponent(location.hash.slice(1)) || "dashboard";
   // Home closed to this role: its first menu instead
@@ -341,6 +346,10 @@ function route() {
     state.frame = "dashboard"; if (hsh !== "dashboard") history.replaceState(null, "", "#dashboard");
   }
   $("#main").className = "main" + (state.frame ? " fixed framepage" : !state.detail && !state.supplier && !state.users && !state.page ? " fixed listpage" : "");
+  // Right cost's views opened from another page: the rows read again if the costings moved meanwhile (or are moving: the
+  // looks then start again at 8 s), as the other pages only asked whether the work was done (track 5)
+  const wasRc = route.rc; route.rc = rcOnScreen();
+  if (route.rc && !wasRc && state.loaded && (state.costsStale || state.updating)) load();
   railActive(); render();
   if (id !== "rightcost") scrollTo(0, 0);          // a page opened (a fabric, a supplier...) starts at its top, wherever the list was
   if (state.supplier) loadSupplier();
@@ -440,7 +449,7 @@ function renderPage(main) {
   const on = main.querySelector(".tab.on"); if (on) on.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 // what a page may ask of the shell
-RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r),
+RP.shell = { toast, go: hash => { location.hash = "#" + hash; }, showAlerts, alertsChanged: () => loadAlerts(), alerts: () => alertsAsk || (loadAlerts(), alertsAsk), listChanged: () => { load(); loadAlerts(); }, popup: (tab, r) => openPopup(tab, r),
   uploadsBusy: on => { uploadsBusyNow = !!on; uploadsRing(); }, soon: soonOn, openNotifications };
 // the class of costings shown is in the address: #rightcost (purchase orders), #rightcost/fabric-list, #rightcost/all
 const CLS_SLUG = { "Fabric list": "" }, CLS_OF = { "fabric-list": "Fabric list", "all": "Fabric list", "purchase-orders": "Fabric list" };
@@ -469,13 +478,23 @@ function paintBadge() {
   b.setAttribute("aria-label", n ? `Right cost, ${n} quote ${n === 1 ? "alert" : "alerts"} to look at` : "Right cost");
   if (n) b.append(h("span", { class: "badge", title: `${n} newly quoted ${n === 1 ? "fabric needs" : "fabrics need"} a look: above the range against should-cost, sums off, a repeated order, or far below should-cost` }, n > 99 ? "99+" : String(n)));
 }
-async function loadAlerts() {
-  await RPA.ready; if (!canAny("page:rightcost", "page:dashboard")) return;
-  try {
-    const a = await (await fetch("/api/alerts")).json(), wasAll = JSON.stringify(state.alerts.all);
+// the latest ask of the alerts: Home shows the same answer (RP.shell.alerts, and the event "rp-alerts" for each new one) and
+// asks for none of its own (track 5, 10 Dec 2026)
+let alertsAsk = null;
+function loadAlerts(poll) {
+  const ask = alertsAsk = (async () => {
+    await RPA.ready; if (!canAny("page:rightcost", "page:dashboard")) return null;
+    const res = await fetch("/api/alerts", poll === true ? { headers: POLL } : undefined);
+    if (!res.ok) throw new Error(res.statusText || String(res.status));
+    return res.json();
+  })();
+  return ask.then(a => {
+    if (!a || ask !== alertsAsk) return;            // a newer ask is on its way: it paints
+    const wasAll = JSON.stringify(state.alerts.all);
     state.alerts = a; paintBadge();
+    dispatchEvent(new CustomEvent("rp-alerts", { detail: a }));
     if (wasAll !== JSON.stringify(a.all) && !state.frame && !state.supplier && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
-  } catch (e) { /* the next look will try again */ }
+  }, () => { /* the next look will try again */ });
 }
 async function markSeen(ids, undo) {
   try {
@@ -484,10 +503,10 @@ async function markSeen(ids, undo) {
     state.alerts = await res.json(); paintBadge(); toast(`${undo ? "Brought back" : "Marked seen"}: ${ids.length}`); state.selection.clear(); render();
   } catch (e) { toast(e.message, false); }
 }
-async function loadNegos(always) {
+async function loadNegos(always, poll) {
   await RPA.ready; if (!can("page:rightcost")) return;
   try {
-    const ng = await (await fetch("/api/negotiations")).json(), was = JSON.stringify(state.negos);
+    const ng = await (await fetch("/api/negotiations", poll === true ? { headers: POLL } : undefined)).json(), was = JSON.stringify(state.negos);
     state.negos = ng.items || {}; state.negoKinds = ng.kinds || state.negoKinds;
     if ((always || was !== JSON.stringify(state.negos)) && !state.frame && !document.querySelector(".grid td.edit select, .grid td.edit input")) render();
   } catch (e) { /* the next look will try again */ }
@@ -586,10 +605,12 @@ addEventListener("keydown", e => {
   if (sk) sk.addEventListener("click", e => { e.preventDefault(); const m = $("#main"); m.setAttribute("tabindex", "-1"); m.focus({ preventScroll: false }); m.scrollIntoView({ block: "start" }); }); }
 // the address follows the page: #item/<source|code> is a fabric's detail page; Back returns to the list
 addEventListener("hashchange", route);
-const catchUp = () => { if (!document.hidden && !state.frame && !state.supplier && state.rows.length && !document.querySelector(".scrim")) { loadNegos(); if (!Object.keys(state.pending).length) loadItems(); } };
-const alertsUp = () => { if (!document.hidden) loadAlerts(); };
-addEventListener("focus", alertsUp); setInterval(alertsUp, 30000);
-addEventListener("focus", catchUp); document.addEventListener("visibilitychange", catchUp); setInterval(catchUp, 30000);
+// Right cost's list and a fabric's page (drawn from the rows the shell holds): their steps and statuses looked at again on
+// coming back to the window and every 30 s, only while one of them is on screen (track 5); the alerts' count on every page
+const catchUp = poll => { if (!document.hidden && rcOnScreen() && !state.supplier && state.rows.length && !document.querySelector(".scrim")) { loadNegos(false, poll === true); if (!Object.keys(state.pending).length) loadItems(poll === true ? { headers: POLL } : undefined); } };
+const alertsUp = poll => { if (!document.hidden) loadAlerts(poll === true); };
+addEventListener("focus", alertsUp); setInterval(() => alertsUp(true), 30000);
+addEventListener("focus", catchUp); document.addEventListener("visibilitychange", catchUp); setInterval(() => catchUp(true), 30000);
 // a phone: the page scrolls as a whole, and brings in the next rows near its end; turning the phone or resizing past 600 px
 // draws the page for its new width (cards first on a phone, unless a view was chosen there)
 const onList = () => !state.detail && !state.frame && !state.supplier && !state.users && !state.page && state.tab === "items" && state.rows.length;
@@ -598,27 +619,54 @@ PHONE_Q.addEventListener("change", () => { state.view = viewFirst(); document.qu
 addEventListener("beforeunload", e => { if (Object.keys(state.pending).length) { e.preventDefault(); e.returnValue = ""; } });
 
 const LOAD_LIMIT = 20000;          // ms: Right cost's list answers in well under a second; past this, say so
-async function load() {
+/* While the costings are being worked out (rules/brain.py), the shell looks again after 8 s, then 30 s, then every 60 s
+   (track 5, 10 Dec 2026). With Right cost's own views on screen (rcOnScreen) it reads the rows themselves; on any other page
+   only whether the work is done (GET /api/costs/status, a few bytes), and the rows are read again once Right cost is opened.
+   These looks are the page's own (POLL): the service worker never keeps their answers (web/sw.js). */
+const COSTS_WAIT = [8000, 30000, 60000];
+function costsLater(ready) {
+  clearTimeout(load.t); load.t = 0;
+  if (ready) { load.n = 0; return; }
+  const n = load.n || 0; load.n = n + 1;
+  load.t = setTimeout(costsLook, COSTS_WAIT[Math.min(n, COSTS_WAIT.length - 1)]);
+}
+async function costsLook() {
+  load.t = 0;
+  if (document.hidden) { load.t = setTimeout(costsLook, COSTS_WAIT[COSTS_WAIT.length - 1]); return; }          // a tab out of sight: once a minute
+  if (rcOnScreen()) return load(true);
+  try {
+    const s = await (await fetch("/api/costs/status", { headers: POLL })).json();
+    state.updating = !!s.updating;
+    if (s.ready) { state.costsStale = true; return costsLater(true); }
+  } catch (e) { /* asked again later */ }
+  costsLater(false);
+}
+async function load(poll) {
   await RPA.ready; if (!can("page:rightcost")) return;           // a role without Right cost has no costings to load
+  poll = poll === true;
+  if (!poll) load.n = 0;          // asked by the person or after a change: the looks start again at 8 s
   try {
     // a page never waits for ever: after LOAD_LIMIT the error state with Try again (the cold review of 2 Dec 2026)
     const ctl = new AbortController(), cut = setTimeout(() => ctl.abort(), LOAD_LIMIT);
     let res;
-    try { res = await fetch("/api/costs", { signal: ctl.signal }); }
+    try { res = await fetch("/api/costs", { signal: ctl.signal, headers: poll ? POLL : {} }); }
     catch (e) { throw new Error(e.name === "AbortError" ? `the server took more than ${LOAD_LIMIT / 1000} seconds to answer` : e.message); }
     finally { clearTimeout(cut); }
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `the server answered ${res.status} ${res.statusText || ""}`.trim());
-    const [d, ng] = await Promise.all([res.json(), fetch("/api/negotiations").then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
+    const [d, ng] = await Promise.all([res.json(), fetch("/api/negotiations", poll ? { headers: POLL } : undefined).then(x => x.json()).catch(() => ({ items: {}, kinds: [] }))]);
     if (!d || !Array.isArray(d.rows)) throw new Error("the costings came back incomplete");
     state.loadError = null;
     state.negos = ng.items || {}; state.negoKinds = ng.kinds || [];
-    state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating; state.loaded = true;      // the rows last worked out, while new ones are
-    clearTimeout(load.t); if (!d.ready) load.t = setTimeout(load, 8000);       // the purchases are costed in the background (rules/brain.py)
+    state.rows = d.rows; state.counts = d.counts; state.updating = !!d.updating; state.loaded = true; state.costsStale = false;      // the rows last worked out, while new ones are
+    costsLater(d.ready);       // the purchases are costed in the background (rules/brain.py): looked at again until they are
     state.cls = "Fabric list";          // part F1: Right cost's own page lists the fabric list
     if (!state.frame) render();
     calcLoad(); if (state.tab === "desk") deskLoad();            // part F2: the tiles and the desk follow the rows
     if (state.supplier && !d.ready) loadSupplier();
-  } catch (err) { state.loadError = err.message || String(err); state.signedOut = err.name === "SignedOut"; if (shutOut() || !state.frame) render(); }
+  } catch (err) {
+    if (poll && state.rows.length && err.name !== "SignedOut") { costsLater(false); return; }         // a look of its own that failed: the rows shown stay, asked again later
+    state.loadError = err.message || String(err); state.signedOut = err.name === "SignedOut"; if (shutOut() || !state.frame) render();
+  }
 }
 if (new URLSearchParams(location.search).get("from") === "rightcost") history.replaceState(null, "", "/" + (location.hash || "#rightcost"));     // the earlier address /rightcost
 applyTheme(); renderRail(); route(); load(); loadAlerts(); whoAmI(); loadItems();

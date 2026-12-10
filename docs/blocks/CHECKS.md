@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+New: `checks/speed_checks.py` (check_server.py's part "speed": gzip on and off, the content stamp, immutable on a
+stamped file only, GET /api/costs/status) and `checks/speed_browser.py` (check_browser.py's section "speed", its own app:
+the looks while the costings are held "being worked out" by page.route, the service worker's cap of 200, its fonts, a poll
+never kept, the offline answer). One line of wiring each, and the tag tables.
+
 ## IA v3 part H's screens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t6-screens; GP's spec docs/specs/ia-v3.md part H; not merged)
 
 check_browser's new section "uploads" (`checks/all_uploads_browser.py`, an app of its own with an admin and a Buyer): Bulk
