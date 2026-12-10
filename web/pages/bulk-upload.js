@@ -8,10 +8,14 @@
      check starts once the columns are chosen. Each row keeps its own Supplier (answer 49: the server's rule);
    - Check the file (POST /api/uploads/quotes) starts the batch and says "Each line is costed in the background: see
      Uploads." The pop-up may be closed; left open it shows the same count as the Uploads page and, when ready, Import N
-     rows (POST /api/uploads/{batch}/import). Nothing is kept until Import. */
+     rows (POST /api/uploads/{batch}/import). Nothing is kept until Import.
+   - only the rows that passed are imported (10 Dec 2026): "Import 3 rows" (the costed ones), none passed: "No row passed
+     the check" and no Import. Under the result line, the rows that failed (line, fabric, why; the first 10, "and N more on
+     Uploads") and "Download the failed rows" (GET /api/uploads/{batch}/failed-rows: the file's own layout with a Reason
+     column, to fix and drop here again). */
 (function () {
   "use strict";
-  const { h, fill, fmt, getJSON, api, toast, can } = RP.kit;
+  const { h, fill, fmt, getJSON, api, toast, can, download } = RP.kit;
   const n0 = v => fmt(v || 0, 0);
   const EVERY = 1500;
   const UP = '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 3 4.5 11.5H9V20h6v-8.5h4.5z"/></svg>';
@@ -143,17 +147,29 @@
       const draw = () => {
         const total = d.lines_total, done = d.lines_done || 0, pct = total ? Math.round(100 * done / total) : 0;
         const working = d.status === "queued" || d.status === "working";
+        const open = (text, cls) => h("a", { class: cls, href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: e => { e.preventDefault(); leave(d.batch); } }, text);
+        // the rows that failed, under the result line: line (its place in the file, as on Uploads), fabric code, why; the rest on Uploads
+        const bad = !working && (d.failed_lines || []).length ? h("div", { class: "bulk-failed" },
+          h("table", { class: "bulk-ftable", "aria-label": "The rows that failed" },
+            h("thead", {}, h("tr", {}, h("th", { class: "n" }, "Line"), h("th", {}, "Fabric"), h("th", {}, "Why"))),
+            h("tbody", {}, d.failed_lines.map(x => h("tr", {}, h("td", { class: "n" }, String(x.n)),          // the line's place in the file, 1..N, as the Uploads panel numbers it
+              h("td", {}, x.fabric || "(no code)"), h("td", { class: "bulk-fail" }, x.status_words))))),
+          h("div", { class: "bulk-facts" },
+            d.failed_more ? open(`and ${n0(d.failed_more)} more on Uploads`, "bulk-more") : null,
+            d.failed_rows_url ? h("button", { type: "button", class: "btn line small bulk-fdl", onclick: e => saveFailed(e.currentTarget, d) }, "Download the failed rows") : null)) : null;
         fill(out, h("div", { class: "bulk-batch" },
           h("p", { class: "bulk-bline" }, h("b", {}, d.batch), ` · ${d.status_words} · `, h("span", { class: "bulk-rec" }, `${d.records_shown} lines`),
-            d.summary_shown ? [" · ", h("span", { class: "bulk-fail" }, `${n0(d.failed)} failed`), " | ", h("span", { class: "bulk-pass" }, `${n0(d.passed)} passed`)] : null),
+            d.summary_shown ? [" · ", h("span", { class: "bulk-fail" }, `${n0(d.failed)} failed`), " · ", h("span", { class: "bulk-pass" }, `${n0(d.passed)} passed`)] : null),
           working || d.status === "ready" ? h("div", { class: "bulk-bar", role: "progressbar", "aria-label": "Lines costed", "aria-valuemin": "0", "aria-valuemax": String(total || 0), "aria-valuenow": String(done) }, h("i", { style: `width:${pct}%` })) : null,
           d.status === "failed" ? h("p", { class: "bulk-err", role: "alert" }, "Validation Failed" + (d.error ? `: ${d.error}` : "")) : null,
+          bad,
           working ? h("p", { class: "bulk-quiet" }, "Each line is costed in the background: ", seeUploads(d.batch), ". This window may be closed.") : null,
           d.imported_words ? h("p", { class: "bulk-pass" }, d.imported_words) : null,
+          d.no_import_words ? h("p", { class: "bulk-none" }, d.no_import_words) : null,
           d.status === "ready" || working || d.can_import ? h("div", { class: "bulk-acts" },
-            d.can_import ? h("button", { type: "button", class: "btn primary bulk-import", onclick: e => importIt(e.currentTarget, d.batch) }, d.import_words || `Import ${n0(d.importable)} rows`) : null,
+            d.can_import ? h("button", { type: "button", class: "btn primary bulk-import", onclick: e => importIt(e.currentTarget, d.batch) }, d.import_words || `Import ${n0(d.importable)} ${d.importable === 1 ? "row" : "rows"}`) : null,
             h("span", { class: "bulk-quiet" }, "Nothing is kept until you import."),
-            !working ? h("a", { class: "bulk-open", href: "#all-uploads/" + encodeURIComponent(d.batch), onclick: e => { e.preventDefault(); leave(d.batch); } }, "Line by line") : null) : null));
+            !working ? open("Line by line", "bulk-open") : null) : null));
       };
       draw();
       while (alive() && my === S.seq && (d.status === "queued" || d.status === "working")) {
@@ -172,8 +188,17 @@
         const r = await (await api(`/api/uploads/${encodeURIComponent(batch)}/import`, { method: "POST" })).json();
         toast(r.words || "Imported");
         if (RP.shell && RP.shell.listChanged) RP.shell.listChanged();          // Right cost shows the rows costed, as today
-        if (alive()) follow(Object.assign({}, r, { imported_words: r.words }));
+        let now = Object.assign({}, r, { imported_words: r.words });
+        try { now = await getJSON(`/api/uploads/${encodeURIComponent(batch)}?limit=1`); } catch (e) { /* the answer of Import is shown */ }
+        if (alive()) follow(now);          // the rows that failed stay listed, now "Not imported: why"
       } catch (e) { toast(e.message, false); btn.disabled = false; }
+    }
+    // the failed rows in the file's own layout, a Reason column at the end: fixed, they are dropped here again
+    async function saveFailed(btn, d) {
+      btn.disabled = true;
+      try { await download(await api(d.failed_rows_url), `${d.batch} failed rows.xlsx`); }
+      catch (e) { toast(e.message, false); }
+      finally { btn.disabled = false; }
     }
 
     paint();

@@ -9,8 +9,9 @@
 # example fabric costed) and, for an FE- block, the screens compared with main's (a report, for now). Anything else runs everything, as
 # before: a DB- block, CHECKS, DEPLOY (requirements.txt is in it), DATA, TOOLS, the map itself, a file in no block, more
 # than six blocks, the label "full-checks" on the pull request, every push to main, the nightly run and a run by hand.
-# A full run: the server in three jobs side by side (the suite, the AI assistant, and users and roles with the move and
-# the data layer; the engine, the map and the front end's scripts with the suite) and the browser checks in six shards
+# A full run: the server in four jobs side by side (the suite, the yarn forecast's checks (its longest part, a job of its own
+# since 10 Dec 2026), the AI assistant, and users and roles with the move and the data layer; the engine, the map and the
+# front end's scripts with the suite; tools/blocks_check.py's plan() lists them) and the browser checks in six shards
 # (GP, 4 Dec 2026: six instead of three; check_browser.py's SHARDS, a fixed table that runs every section exactly once,
 # which tools/blocks_check.py proves; a run of a few blocks uses up to three shards, dealt by time).
 # A page's checks belong to that page (GP, 7 Dec 2026): a check file of checks/ counts toward the blocks of the parts that

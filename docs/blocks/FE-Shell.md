@@ -4,6 +4,28 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+The costings list (`/api/costs`, the whole list) was asked every 8 s on every page while the costings were being
+worked out, Home included, and the service worker wrote a copy of it each time. Now (`web/rightcost.js` costsLater /
+costsLook): the looks back off 8 s, 30 s, then every 60 s; with Right cost's own views on screen (the list, a fabric's
+page, a mill's page: rcOnScreen) they read the rows; on any other page only `GET /api/costs/status` (a few bytes), and the
+rows are read again when Right cost is opened (state.costsStale). A look that fails while rows are shown keeps them. The
+30 s look at steps and statuses (catchUp) runs only on Right cost's list and a fabric's page. The page's own timed looks
+carry the header X-RP-Poll; `web/sw.js` answers them from the network and never keeps them (offline, a kept copy still
+answers). The alerts: one ask for the shell and Home together (RP.shell.alerts, the event "rp-alerts").
+`web/sw.js`: every kept API answer counts towards MAX_API = 200 (the oldest go; the lists' own MAX_LISTS = 40 stays);
+install keeps the Latin Extended Poppins files too. Measured (empty made-up data, Home, Chromium, the worker off so the browser's own cache is what counts): first visit 1541 KB on the wire before, 618 KB after; a repeat visit 150 KB before (every file asked again, 304s), 32 KB after (the scripts and stylesheets not asked at all). After the cold review: marking alerts seen updates what Home is handed (RP.shell.alerts); a failed alerts ask is asked
+afresh; the status look stops on 401/403; the worker keeps a stamped script or stylesheet (install or first ask) only
+when the server calls it immutable, so a deploy-window mismatch is never pinned under the new stamp; Home holds one
+"rp-alerts" listener at most, added before its first answer. Checked: checks/speed_browser.py (section "speed": Home
+asks /api/costs once and the alerts once in 20 s; Right cost's list at once and after 8 s; the worker's cap, fonts, a poll
+never kept, offline answer), sections smoke, phones (offline), f3b (the worker's lists) and home_money.
+
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`web/offline.js`: "showing data from" says the time as `RP.kit.when` (India time). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3, track 7: the bell for page:prices only, and "push-check" when the app opens (9 Dec 2026, branch claude/peaceful-gates-22pf80-t7-screen; part I4 and I7; not merged)
 
 The Notifications sheet itself is FE-Notifications. Here: the foot item may name a permission (`need` in

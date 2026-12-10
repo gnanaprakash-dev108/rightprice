@@ -7,6 +7,9 @@ workbook's own seven to the paisa, so a change to the engine's arithmetic shows 
 section 12: EPI and PPI finished, shrinkage on the warp kg only, wastage and overhead on the base) moved every target; the
 figures below are that method's. Run: python check_engine.py
 """
+import os
+import sys
+
 import pandas as pd
 
 import engine
@@ -24,7 +27,8 @@ CASES = {  # made-up inputs (see above); target = the engine's figure on GP's me
     "Qlty-3":   ([41, 60, 600, 450, 140, 140, 168, 84, 58, 67, .05, .05, .03, .30, 28, 45, 0, 0, .05, .05, .08], 228.47),
     "Qlty-4":   ([40, 40, 380, 380, 80, 80, 96, 150, 58, 66, .05, .05, .03, .38, 28, 45, 0, 10, .05, .05, .08], 227.67),
 }
-QLTY1_MADE_UP = 177.16    # Qlty-1 through the drop-downs on the made-up rate master of tools/make_up_masters.py
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "checks", "fixtures"))
+from made_up import QLTY1 as QLTY1_MADE_UP  # noqa: E402     Qlty-1 through the drop-downs on the made-up rate master (the checks' one copy)
 
 # GP's Qlty-1 worked by hand (CLAUDE.md section 12, 8 Dec 2026): 100% cotton 40x40 / 132x84 dobby YD shirting, 58" finished,
 # 67" reed, the rates GP gave for the example (not a rate of the rate master)
@@ -359,6 +363,8 @@ def main():
     _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "checks"))
     import golden_costing
     ok &= golden_costing.run()
+    import fast_resolve         # track 3: the lookups kept give every answer as worked out each time (checks/fast_resolve.py)
+    ok &= fast_resolve.run()
     print("ALL OK" if ok else "SOMETHING FAILED")
     return 0 if ok else 1
 

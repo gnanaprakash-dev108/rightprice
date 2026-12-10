@@ -8,6 +8,7 @@ from rules import uploads as upload_log      # IA v3 part H: each file brought i
 import costsheet
 import masters
 import store
+from foundation import clock
 
 
 def _sheets():
@@ -84,8 +85,8 @@ def costsheet_upload(filename, data, who=""):
     new = [r for r in costsheet.read(sheet) if str(r.get("Mill") or "").strip() != "Example mill"]   # the template's example is not a mill
     if not new:
         raise common.Refused(400, "The sheet has the right headings but no rows (the template's example row is not counted)")
-    now = dt.datetime.now()
-    upload = f"{filename or 'sheet'}, {now:%d %b %H:%M}"
+    now = clock.now_india().replace(tzinfo=None)            # its day ("_added") is a day in India
+    upload = f"{filename or 'sheet'}, {clock.utc_naive():%d %b %H:%M}"          # stored with the rows: its form as before
     key = lambda r: (str(r.get("Mill") or "").strip().lower(), str(r.get("Fabric code") or "").strip().lower())
     fresh = {key(r) for r in new if str(r.get("Fabric code") or "").strip()}
     rows = _sheets()
@@ -114,7 +115,10 @@ def costsheet_apply(payload: dict, who: str = ""):
     if not chosen:
         raise common.Refused(400, "Tick the drafts to apply")
     rows = _sheets()
-    m = common.get_masters()
+    from rules import rates
+    seen = rates.base_seen(payload)        # optional: the page's own guard is the figures it showed (expect, below)
+    at, m = common.get_masters_at()
+    rates.check_base(seen, at)
     drafts = _analysed(rows, m)["drafts"]
     picked = [d for d in drafts if d["id"] in chosen]
     if not picked:
@@ -172,9 +176,14 @@ def costsheet_apply(payload: dict, who: str = ""):
     if std:
         # Standard first: the cards are then checked again on the new Standard rates and written on it
         # the copy is taken only once the change is known to be good, and to the second, so none is overwritten
-        store.get().keep_copy(f" backup {dt.date.today():%Y%m%d}", if_absent=True)       # the day's copy, as every rate save keeps
-        kept = masters.save(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
-                            backup=f" before mill cost sheet {dt.datetime.now():%Y%m%d-%H%M%S}")
+        # written only if the rates are still the version the drafts were checked on (a save since: 409, nothing applied)
+        if store.missing():
+            kept = masters.save(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
+                                backup=f" before mill cost sheet {dt.datetime.now():%Y%m%d-%H%M%S}")
+        else:
+            rates.save_masters(m2, reason="Mill cost sheet drafts applied: " + "; ".join(map(str, log))[:500], who=who,
+                               base=seen if seen is not None else at, seen=seen)
+            kept = f"rate version {at}, kept in the database" if at is not None else None
         common._cache.pop("#rates", None)
         from rules import brain
         brain.ensure("rates")           # every purchase costed again on the new rates, in the background (part F1)

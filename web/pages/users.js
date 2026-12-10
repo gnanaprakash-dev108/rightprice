@@ -7,7 +7,7 @@
 "use strict";
 
 // ------------------------------------------------------------------ the admin page
-const uaWhen = iso => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? String(iso) : d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const uaWhen = iso => iso ? RP.kit.when(iso) : "";          // India time, the app's one style (FE-Kit)
 async function uaPost(path, body) {
   const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await r.json().catch(() => ({}));

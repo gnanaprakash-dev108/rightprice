@@ -79,8 +79,24 @@ window.RP = (function () {
   const fmt = (v, d = 2) => tidy(v, d).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d }).replace("-", "−");
   const rs = (v, d = 2) => (tidy(v, d) < 0 ? "−" : "") + "Rs " + fmt(Math.abs(v), d);
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];    // "Sep", as the server writes it (en-IN writes "Sept")
-  const day = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? "")); if (m) return `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}`;
-    const d = new Date(iso); return isNaN(d) ? String(iso ?? "") : `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`; };
+  /* Dates and times, one style on every page (10 Dec 2026, the Uploads page's, GP-accepted): a day "09 Dec 26", a time
+     "09 Dec 26 9:05 PM", always India time whatever the device's zone. A time the server keeps without a zone is UTC
+     (foundation/clock.py); a day alone ("2026-12-09") is a day, never moved. todayIso(): India's today, for date boxes. */
+  const IST_MS = 330 * 60000, two = n => String(n).padStart(2, "0");
+  const india = v => {            // a Date whose UTC fields read India's wall clock, or null (blank, a day alone, not a time)
+    let d = null;
+    if (v instanceof Date) d = v;
+    else if (typeof v === "number") d = new Date(v);
+    else { const t = String(v ?? "").trim().replace(" ", "T"); if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(t)) return null; d = new Date(/(Z|[+-]\d\d:?\d\d)$/.test(t) ? t : t + "Z"); }
+    return isNaN(d) ? null : new Date(d.getTime() + IST_MS);
+  };
+  const dayOf = t => `${two(t.getUTCDate())} ${MON[t.getUTCMonth()]} ${two(t.getUTCFullYear() % 100)}`;
+  const day = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? "").trim()); if (m) return `${m[3]} ${MON[+m[2] - 1]} ${m[1].slice(2)}`;
+    const t = india(v); return t ? dayOf(t) : String(v ?? ""); };
+  const when = v => { const t = india(v); if (!t) return day(v); const hr = t.getUTCHours();
+    return `${dayOf(t)} ${hr % 12 || 12}:${two(t.getUTCMinutes())} ${hr < 12 ? "AM" : "PM"}`; };
+  const todayIso = () => new Date(Date.now() + IST_MS).toISOString().slice(0, 10);
+  const dayIso = v => { const t = india(v); return t ? t.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10); };      // a kept time's day in India
   const pct = (v, d = 1) => fmt(v * 100, d) + "%";
   const pctSigned = (v, d = 1) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%";
   const plural = (n, w) => `${fmt(n, 0)} ${w}${n === 1 ? "" : "s"}`;
@@ -243,7 +259,7 @@ window.RP = (function () {
   function words(t) {
     return sizeLabel(String(t)).replace(/\bthe V1 workbook\b/g, "the first costing workbook").replace(/\bthe V1 corrections\b/g, "the corrections to the first costing workbook")
       .replace(/Remove this row to add them again\.?/, "If this row is deleted, the app adds them again.")
-      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b(?![-\d])/g, (m, y, mo, d) => /year-month-day/.test(t) ? m : `${+d} ${MON[+mo - 1]} ${y}`);          // an ISO day inside a note
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b(?![-\d])/g, m => /year-month-day/.test(t) ? m : day(m));          // an ISO day inside a note
   }
   function basisTag(text) {
     const t = String(text);
@@ -282,7 +298,7 @@ window.RP = (function () {
      table (RP.grid, web/pages/grid.js) held in the browser: sort by a heading, the search, Columns…, Export as shown (to the
      page's own address, opts.export: {url, method: "POST", name}), a phone's cards, the view kept (opts.id). The cells as
      dataTable says them; a row's click (opts.onRow) as dataTable's; opts.hide: the columns (by place) hidden at first. */
-  // a cell's sort value (the 1st review of F3-B): a day or a month said in words ("4 Dec 2026", "Jan 2026") or written
+  // a cell's sort value (the 1st review of F3-B): a day, a time or a month said in words ("09 Dec 26", "09 Dec 26 9:05 PM", "4 Dec 2026", "Jan 2026") or written
   // as ISO, in time order; a figure said in words ("−3.2", "1,23,456", "+1.2 [−0.3, 2.1]", "12%") as its number; a
   // dash as a blank; else its text (after the numbers, whichever way: RP.grid)
   const MONTH_NO = Object.fromEntries(MON.map((m, i) => [m.toLowerCase(), i + 1]));
@@ -293,8 +309,9 @@ window.RP = (function () {
     if (!t || /^[—–-]$/.test(t)) return null;
     let m = /^(\d{4})-(\d{2})(?:-(\d{2}))?(?![\d])/.exec(t);
     if (m) return +m[1] * 10000 + +m[2] * 100 + (+m[3] || 0);
-    m = /^(?:(\d{1,2})\s+)?([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$/.exec(t);
-    if (m && MONTH_NO[m[2].toLowerCase()]) return +m[3] * 10000 + MONTH_NO[m[2].toLowerCase()] * 100 + (+m[1] || 0);
+    m = /^(?:(\d{1,2})\s+)?([A-Za-z]{3})[a-z]*\.?\s+(\d{4}|\d{2})(?:,?\s+(\d{1,2}):(\d{2})\s*([AP]M))?$/i.exec(t);          // "09 Dec 26 9:05 PM" too
+    if (m && MONTH_NO[m[2].toLowerCase()]) return (m[3].length === 2 ? 2000 + +m[3] : +m[3]) * 10000 + MONTH_NO[m[2].toLowerCase()] * 100 + (+m[1] || 0)
+      + (m[4] ? ((+m[4] % 12) + (/p/i.test(m[6]) ? 12 : 0) + +m[5] / 60) / 24 : 0);
     m = /^([+\-\u2212]?)\s?(\d[\d,]*(?:\.\d+)?)(?=$|%|\s)/.exec(t);
     if (m) { const n = Number(m[2].replace(/,/g, "")); if (Number.isFinite(n)) return m[1] && m[1] !== "+" ? -n : n; }
     return t;
@@ -350,13 +367,15 @@ window.RP = (function () {
     const addBtn = () => h("button", { class: "btn", type: "button", onclick: () => { addRow(null).querySelector("input").focus(); } }, "Add a row");
     if (opts.parts) {
       let first = JSON.stringify(collect());
-      return { node: h("div", {}, wrap(), h("div", { class: "row-actions" }, addBtn())), rows: collect, changed: () => JSON.stringify(collect()) !== first, saved: rows => { first = JSON.stringify(rows); }, columns: t.columns, label: t.label };
+      // base: the rate version the table was read at (GET /api/table), sent back with the save so a save by someone since is refused
+      return { node: h("div", {}, wrap(), h("div", { class: "row-actions" }, addBtn())), rows: collect, changed: () => JSON.stringify(collect()) !== first, saved: rows => { first = JSON.stringify(rows); }, columns: t.columns, label: t.label, base: t.rate_version };
     }
     const save = h("button", { class: "btn primary", type: "button", onclick: async () => {
       const rows = collect();
       save.disabled = true;
-      try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }
-      catch (e) { fill(msg, h("div", { class: "notice err", role: "alert" }, e.message)); save.disabled = false; }
+      // base_version: the rate version this table was read at; someone's save since is refused (409) and what was typed stays on screen
+      try { await api("/api/table/" + sheet, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ columns: t.columns, rows, base_version: t.rate_version }) }); state.meta = await getJSON("/api/meta"); state.dash = null; toast("Saved to the rate master"); done(); }
+      catch (e) { fill(msg, h("div", { class: "notice err", role: "alert", "data-stale": e.status === 409 ? "rates" : null }, e.message)); save.disabled = false; }
     } }, "Save");
     return h("div", {},
       wrap(),
@@ -502,7 +521,7 @@ window.RP = (function () {
   }
 
   return { pages, page, show, state, fresh, loadMeta, known, shell: null,
-    kit: { $, h, fill, svg, fmt, rs, day, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
+    kit: { $, h, fill, svg, fmt, rs, day, when, todayIso, dayIso, pct, pctSigned, plural, blank, api, getJSON, postJSON, download, toast, can: allowed, showTip, hideTip, withTip, pageHead, emptyState, signedOutState, skeleton, how, dateBox, plainBasis, sizeLabel, words,
       cellText, basisTag, dataTable, dataGrid, sortKey, editTable, tableCard, savedLine, allowanceHints, GROUP_COLOR, bandBar, infoBtn, placeInfo,
       paisa, isFirm, rsShort, lakh, sameFigure, signedFigure } };
 })();

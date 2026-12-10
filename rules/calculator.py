@@ -51,6 +51,7 @@ import data_purchases as dp
 import masters
 import mill_sheet
 import store
+from foundation import clock
 from rules import common, mills
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 
@@ -68,6 +69,7 @@ TEMPLATE_EXTRA = [("Order quantity (m)", "The metres the quote is for (the Rs at
                   ("Freight included", "Yes or No: No adds the lane's freight to the quote; blank: the upload's terms")]
 # a quote's own terms (the gap study of 3 Dec 2026, iFactory's quote form): per row, over the upload's ticks
 ROW_TERMS = ("Price unit", "GST included", "Freight included")
+REASON_COLUMN = "Reason"      # Bulk upload's "Download the failed rows" adds it last (rules/quote_job.py); read back, set aside
 TERM_WORDS = {"Price unit": ("per_kg", {"rs/kg": True, "kg": True, "per kg": True, "rs per kg": True, "/kg": True,
                                         "rs/m": False, "m": False, "per m": False, "rs per m": False, "/m": False, "mtr": False, "metre": False, "meter": False}),
               "GST included": ("gst_included", None), "Freight included": ("freight_included", None)}
@@ -97,7 +99,7 @@ def row_terms(sel):
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 # ------------------------------------------------------------------ the Calculator's settings (an admin's), kept in app_setting
@@ -354,7 +356,7 @@ def lane_rate(supplier, plant):
     from rules import freight
     h = freight.held()
     by = h[0]
-    day = dt.date.today().isoformat()
+    day = clock.today_iso()
     plant = str(plant or "").strip()
     if plant:
         r = freight.rate_for(supplier, plant, day, h)
@@ -729,6 +731,9 @@ def open_book(data):
         book = pd.read_excel(io.BytesIO(data), sheet_name=None)
     except Exception:
         raise common.Refused(400, "This file could not be read as an Excel workbook (.xlsx). Save the mill's sheet as Excel and upload that.")
+    # the failed rows downloaded from Bulk upload, fixed and uploaded again: their Reason column is not part of the quote
+    # (only when it is the sheet's last column, as that download writes it: a mill's own Reason column elsewhere stays)
+    book = {k: (df.iloc[:, :-1] if len(df.columns) and str(df.columns[-1]).strip() == REASON_COLUMN else df) for k, df in book.items()}
     size = sum(int(df.memory_usage(deep=True).sum()) for df in book.values())
     if size <= BOOK_MEMO_MB * 1024 * 1024:
         with _book_lock:
@@ -1065,18 +1070,21 @@ def start_placing(source="start"):
 
 @upload_log.logs(upload_log.QUOTES, counts=upload_log.quote_counts)        # Claude's calculator_upload and today's upload: kept at once (answer 47)
 @common.one_at_a_time
-def accept(filename, data, payload=None, who="", template_by=""):
+def accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None):
     """Keep a checked file (_accept); the book read is let go after, kept or refused (never held in memory past its use).
     A start-up placing that failed is tried again first. template_by: whose column template the file is read with and kept
-    under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it."""
+    under, when not `who`'s (Uploads' Import by an admin: the uploader's); `who` stays the one recorded as keeping it.
+    only: the rows (their Excel row numbers) that passed Bulk upload's check (rules/quote_job.py, 10 Dec 2026): only those
+    are kept, and only when costed; every other row is not imported and is said in "not_imported" (its why from reasons,
+    {row: why}, when the caller knows it); "already_rows" names the rows kept already."""
     start_placing("upload")
     try:
-        return _accept(filename, data, payload, who, template_by)
+        return _accept(filename, data, payload, who, template_by, only, reasons)
     finally:
         forget_book()
 
 
-def _accept(filename, data, payload=None, who="", template_by=""):  # noqa: C901
+def _accept(filename, data, payload=None, who="", template_by="", only=None, reasons=None):  # noqa: C901
     """Keep a checked file: its rows join Right cost (the ones left out stay out, and are said), the file and its terms are
     kept with them, each row placed in its Items group, the Negotiation desk given a row for each new group and mill."""
     from rules import alerts, desk, fabric_list
@@ -1101,15 +1109,23 @@ def _accept(filename, data, payload=None, who="", template_by=""):  # noqa: C901
     if want and want != hashlib.sha256(data).hexdigest():
         raise common.Refused(409, "This is not the file that was checked: check it again before keeping it")
     keep = [r for r in rows if r["status"] in ("kept", "not costed")]
+    not_imported = []
+    if only is not None:            # only the rows that passed the check, costed: a failed row is never written to the list
+        only = {int(n) for n in only}
+        not_imported = [r for r in keep if not (r["status"] == "kept" and r["n"] in only)]
+        keep = [r for r in keep if r["status"] == "kept" and r["n"] in only]
     mill = str(payload.get("mill") or "").strip()
     plant = str(payload.get("plant") or "").strip()
     out = {"kind": kind, "added": 0, "already": sum(1 for r in rows if r["status"] == "already"),
            "left_out": [{"n": r["n"], "code": r["code"] or "(no code)", "why": "; ".join(r["messages"])} for r in rows if r["status"] == "left out"],
-           "not_costed": sum(1 for r in keep if r["status"] == "not costed"), "alerts": [], "upload_id": None}
+           "not_costed": sum(1 for r in keep if r["status"] == "not costed"), "alerts": [], "upload_id": None,
+           "not_imported": [{"n": r["n"], "code": r["code"] or "(no code)",
+                             "why": (reasons or {}).get(r["n"]) or "; ".join(r["problems"]) or "did not pass the check"} for r in not_imported],
+           "already_rows": [r["n"] for r in rows if r["status"] == "already"]}
     if not keep:
         return out
     filename = clean_name(filename) or "sheet.xlsx"
-    label = f"{filename} · {dt.datetime.now():%d %b %H:%M:%S}"
+    label = upload_label(filename, clock.utc_naive())
     made = []
     for n, r in enumerate(keep):
         sel = dict(r["sel"])
@@ -1202,9 +1218,9 @@ def migrate(who="moved in at start (part F2)"):
     with st.tx(write=dc.LIST) as c:
         n = 0
         for qid, label, at, by in dc.unplaced_list_rows(c):
-            day_ = str(at or "")[:10]
+            day_ = clock.day_iso(at) if at else ""          # India's day, as add_one gives it
             try:
-                day_ = dt.date.fromisoformat(day_).strftime("%d %b %Y")
+                day_ = dt.date.fromisoformat(day_).strftime("%d %b %Y")          # a stored label: its form as before
             except ValueError:
                 day_ = "before F2"
             lab = label or f"{ONE_AT_A_TIME} · {day_}"          # the label a row added from Create cost that day is given
@@ -1224,10 +1240,16 @@ def migrate(who="moved in at start (part F2)"):
     return n
 
 
+def upload_label(filename, at):
+    """An upload's label, kept as it always was ("sheet.xlsx · 10 Dec 05:28:59", the server's UTC clock, to the second): it is
+    the upload's key (data_calculator.add_upload), so two sheets of the same name a few seconds apart stay two uploads."""
+    return f"{filename} · {at:%d %b %H:%M:%S}"
+
+
 def add_one(row_id, sel, who="", like=None):
     """A row added from Create cost (Add to list): kept with the day's upload of rows added one at a time, on the usual terms.
     like: the row it takes the place of (opened from the list and saved again): it stays in that row's upload."""
-    label = f"{ONE_AT_A_TIME} · {dt.date.today():%d %b %Y}"
+    label = f"{ONE_AT_A_TIME} · {clock.today_india():%d %b %Y}"          # the day's upload: stored, its form as before
     placed = place({row_id: (sel.get("Fabric code"), sel)})
     with store.get().tx(write=dc.LIST) as c:
         old = dc.rows(c).get(str(like)) if like else None
@@ -1604,7 +1626,7 @@ def clear(payload, who=""):
                 zf.writestr(f"files/{fid} {clean_name(fname) or 'upload.xlsx'}", data)
         which = [{"id": i, "label": by_id[i]["label"], "filename": by_id[i]["filename"], "rows": counts.get(i, 0),
                   "uploaded_by": by_id[i]["uploaded_by"], "uploaded_at": by_id[i]["uploaded_at"]} for i in ids]
-        name = f"RightPrice uploads cleared {dt.datetime.now():%Y-%m-%d %H%M%S}.zip"
+        name = f"RightPrice uploads cleared {clock.now_india():%Y-%m-%d %H%M%S}.zip"
         bid = dc.add_clear_backup(c, at, who, name, which, sum(counts.values()), buf.getvalue())
         u, n = dc.clear(c, ids)
         for w in which:

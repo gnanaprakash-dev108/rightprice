@@ -17,15 +17,15 @@ G1, G2, G3 = dict(EPI=136, PPI=80), dict(EPI=140, PPI=92), dict(EPI=120, PPI=70)
 INDEX = "MU25 made-up yarn index"
 _setup = {}
 
-# the exact figures on the sheets below (Rs a metre unless said), as the engine costs them on the rate master the checks
-# leave by then (the part "costsheets" applies a mill's cost sheet to it; CHECK_NEEDS runs it before these parts in a run of
-# some blocks only, so the figures are the same in every run)
+# the exact figures on the sheets below (Rs a metre unless said), as the engine costs them on the made-up rate master as it
+# starts (since 10 Dec 2026 check_server's part "costsheets" puts back the rates it changes, so every run has the same
+# figures whichever parts ran before: they moved then, from the master with that cost sheet applied, about Rs 1.5 down)
 # part P1 (4 Dec 2026): MILL_D's 245, the rival both ladders rest on, is itself above its own range (Push), so their walk-aways
 # stop at the top of their range (a1 was 245.0, ba1 240.0)
 # GP's costing method of 8 Dec 2026 (CLAUDE.md section 12: shrinkage on the warp kg only) moved every figure; these are its
-EXPECT = {"a1": (185.4, 201.02, 201.02), "ba1": (179.26, 194.36, 194.36), "c1": (192.76, 192.76, 192.76), "d1": (155.5, 168.6, 168.6),
-          "sheet_a": [("MU25A1", 32388), ("MU25A2", 24490), ("MU25C2", None)], "sheet_a_sure": (56878, 0),
-          "club_a": (185.4, 179.26, 6.13, 6743, 0), "index_change": 2.37}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
+EXPECT = {"a1": (183.84, 201.17, 201.17), "ba1": (177.7, 194.45, 194.45), "c1": (191.06, 191.06, 191.06), "d1": (154.13, 168.66, 168.66),
+          "sheet_a": [("MU25A1", 32298), ("MU25A2", 24415), ("MU25C2", None)], "sheet_a_sure": (56713, 0),
+          "club_a": (183.84, 177.7, 6.13, 6743, 0), "index_change": 2.37}       # on the made-up rate master (repo clean-up, 4 Dec 2026)
 
 
 def _rpc(c):
@@ -122,8 +122,11 @@ def explore(c, cs):
 
 
 def _exp(name, got):
-    """got as EXPECT holds it (any figure when EXPECT has none yet)."""
-    return EXPECT.get(name, got) == got
+    """got as EXPECT holds it (any figure when EXPECT has none yet); a figure that differs is printed, for setting EXPECT again."""
+    same = EXPECT.get(name, got) == got
+    if not same:
+        print(f"   (EXPECT[{name!r}] is {EXPECT[name]!r}; the pages gave {got!r})")
+    return same
 
 
 # ------------------------------------------------------------------ the walk-away price
@@ -377,7 +380,7 @@ def quote_history(c, cs, check):
     rq = {x["key"]: x for x in c.get("/api/quotes/requote").json()["rows"]}
     old_b = [_key(by[("MU25A1", MILL_B)]), _key(by[("MU25B1", MILL_B)])]
     ages = {kk: [r for r in rq[kk]["reasons"] if r["kind"] == "age"] for kk in old_b}
-    check(f"{k} a quote older than 90 days (MILL_B's, quoted 1 Jul 2026: 150 days before 28 Nov) is to re-quote, in plain words; MILL_A's "
+    check(f"{k} a quote older than 90 days (MILL_B's, quoted 01 Jul 26: 150 days before 28 Nov) is to re-quote, in plain words; MILL_A's "
           "of 10 and 20 Nov are not, by age",
           all(rq[kk]["requote"] and ages[kk] and ages[kk][0]["days"] == 150 and "150 days ago: older than 90 days" in ages[kk][0]["words"] for kk in old_b)
           and not [r for r in rq[_key(by[("MU25A1", MILL_A)])]["reasons"] if r["kind"] == "age"], json.dumps({kk: rq[kk]["reasons"] for kk in old_b})[:500])
@@ -394,7 +397,7 @@ def quote_history(c, cs, check):
     check(f"{k} the index moved beyond the ±3% band since the quote (100 to 106: +6%): to re-quote, with the Rs a metre only the part beyond the "
           f"band is worth (Rs {want:.2f}: yarn x 3% x the line carry); 104 to 106 (+1.9%) is inside the band: no flag",
           bool(mine(old_b[0])) and mine(old_b[0])[0]["move_pct"] == 6.0 and mine(old_b[0])[0]["change"] == want and want > 0 and _exp("index_change", want)
-          and "moved +6.0% since it was quoted (1 Jul 2026), beyond the ±3% band" in mine(old_b[0])[0]["words"]
+          and "moved +6.0% since it was quoted (01 Jul 26), beyond the ±3% band" in mine(old_b[0])[0]["words"]
           and not mine(_key(by[("MU25A1", MILL_A)])) and not mine(_key(by[("MU25A2", MILL_A)])),
           json.dumps({"b": mine(old_b[0]), "a": mine(_key(by[("MU25A1", MILL_A)])), "want": want}))
     # the settings: 200 days and a 10% band: MILL_B's quotes are no longer to re-quote by age or by this index
@@ -429,7 +432,7 @@ def quote_history(c, cs, check):
     both = qh.own_move(mix, dict(dated, **{"MU F40": [("2026-01-01", 500.0)]}), "2026-02-10", "2026-11-28")
     check(f"{k} RightPrice's own index: a yarn of the mix with no dated rate on the quote's day is no move (whatif alone gave "
           f"{old_way[0]:.0f} then and {old_way[1]:.0f} now, +33%): no flag, and it says it can't tell; with every yarn rated on both days, its value",
-          old_way == (300.0, 400.0) and got == (None, None, "Can't tell whether its yarn rates moved: no rate for MU F40 on 10 Feb 2026.")
+          old_way == (300.0, 400.0) and got == (None, None, "Can't tell whether its yarn rates moved: no rate for MU F40 on 10 Feb 26.")
           and both == (400.0, 400.0, None), str([old_way, got, both]))
     # fix 7: the quotes from before quote history are kept once at start (idempotent); a quote Clear removes is kept in Clear's
     # own transaction, so a failure there refuses the Clear (nothing removed)

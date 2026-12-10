@@ -7,7 +7,7 @@ WRITE = "uploads"           # store.LOCKS_WITH: a row of the log is one statemen
 ALIVE = "uploads_alive"     # a quote job's sign of life: no lock either (it must land while the job writes its lines)
 LOG = ("id, object, filename, status, uploaded_by, owner_email, uploaded_at, started_at, completed_at, alive_at, runner, step, "
        "lines_total, lines_done, failed, passed, error, summary, ref_kind, ref_id, sha256, payload, held_until, imported_at, imported_by, "
-       "file IS NOT NULL AS has_file")
+       "file IS NOT NULL AS has_file, failed_file IS NOT NULL AS has_failed_file")
 LINE = "n, line, fabric, should, status, why, seen_key"
 FIELDS = {"status", "started_at", "completed_at", "alive_at", "runner", "step", "lines_total", "lines_done", "failed", "passed", "error",
           "summary", "payload", "held_until", "imported_at", "imported_by", "sha256"}
@@ -43,12 +43,17 @@ def add(c, row):
 
 
 def set(c, log_id, when=None, **fields):
-    """Change some of a batch's fields (FIELDS; summary and payload as dicts), and file=None lets its file go. when: {field:
-    value} the batch must still have (else nothing changes). Answers how many batches changed (0 or 1)."""
+    """Change some of a batch's fields (FIELDS; summary and payload as dicts), and file=None lets its file go; failed_file: the
+    failed rows' Excel (bytes) or None. when: {field: value} the batch must still have (else nothing changes). Answers how
+    many batches changed (0 or 1)."""
     sets, vals = [], []
     for k, v in fields.items():
-        if k == "file" and v is None:
-            sets.append("file = NULL")
+        if k in ("file", "failed_file") and v is None:
+            sets.append(f"{k} = NULL")
+            continue
+        if k == "failed_file":
+            sets.append("failed_file = %s")
+            vals.append(v)
             continue
         if k not in FIELDS:
             raise ValueError(f"upload_log has no field {k}")
@@ -96,6 +101,20 @@ def waiting(c):
 def file(c, log_id):
     r = c.one("SELECT file FROM upload_log WHERE id = %s", (log_id,))
     return None if r is None or r[0] is None else bytes(r[0])
+
+
+def failed_file(c, log_id):
+    """The failed rows' Excel kept for a batch (bytes), or None."""
+    r = c.one("SELECT failed_file FROM upload_log WHERE id = %s", (log_id,))
+    return None if r is None or r[0] is None else bytes(r[0])
+
+
+def failed_lines(c, log_id, limit=None):
+    """A batch's lines that failed (not costed, left out), in the file's order (limit: the first ones only)."""
+    sql = f"SELECT {LINE} FROM upload_log_line WHERE log_id = %s AND status IN ('not_costed', 'left_out') ORDER BY n"
+    if limit is not None:
+        sql += f" LIMIT {int(limit)}"
+    return _dicts(c, sql, (log_id,))
 
 
 def open_count(c, owner, by):

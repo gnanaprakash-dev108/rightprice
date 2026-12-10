@@ -268,7 +268,9 @@ def _read(r, data, m):
 
 
 def _line_result(r, m):
-    """One line's status, why and should-cost: today's check on that line, then today's costing (the check's preview)."""
+    """One line's status, why and should-cost: today's check on that line, then today's costing (the check's preview).
+    The rule of what passes (10 Dec 2026): Costed and Already kept pass; Not costed and Left out fail, and are never
+    imported (Import, and the assistant's calculator_upload, keep the costed lines only)."""
     from rules import brain
     st = r["status"]
     if st == "left out":
@@ -281,6 +283,11 @@ def _line_result(r, m):
         got = brain.quote_costings({r["n"]: (r["code"], r["sel"])}, m).get(r["n"]) or {}
     except Exception as e:
         return "not_costed", f"could not be costed ({type(e).__name__})", None
+    return _verdict(got)
+
+
+def _verdict(got):
+    """A line's (status, why, should-cost) from its costing (brain.quote_costings' answer for it)."""
     sh = got.get("shown") or {}
     if got.get("error") or got.get("shown") is None:
         return "not_costed", str(got.get("error") or "not costed"), None
@@ -335,24 +342,103 @@ def _cost(i):
             _mine_now(c, i, lines_done=done, step=f"Costing line {k:,} of {len(rows):,}")
             du.set_line(c, i, k, status=status, why=why[:2000], should=should, seen_key=key, fabric=row["code"])
         time.sleep(GIVE_WAY)
-    _finish(i)
+    with st.tx() as c:
+        failed = du.failed_lines(c, i)
+    book = None
+    if failed:
+        try:
+            book = failed_book(data, sheet, kind, failed)
+        except Exception as e:              # the download is a help: a file it cannot be made from never stops the batch
+            uploads._note(e, uploads.batch_id(i))
+    _finish(i, book)
 
 
-def _finish(i):
-    """Every line done: Ready to import (held HOLD_DAYS), or Completed when nothing can be imported."""
+def _finish(i, failed_book_=None):
+    """Every line done: Ready to import (held HOLD_DAYS), or Completed when nothing can be imported. Only the costed lines
+    can be imported (10 Dec 2026): the lines that failed are kept as an Excel of their own (failed_book_) to download."""
     at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
         n = du.line_counts(c, i)
         r = du.one(c, i)
-        importable = n.get("costed", 0) + n.get("not_costed", 0)
+        importable = n.get("costed", 0)
         summ = dict(r["summary"] or {}, importable=importable, counts=n)
         fields = dict(failed=n.get("not_costed", 0) + n.get("left_out", 0), passed=n.get("costed", 0) + n.get("already", 0),
                       lines_done=sum(n.values()), completed_at=at, alive_at=at, step="", summary=summ)
+        if failed_book_ is not None:
+            fields["failed_file"] = failed_book_
         if importable:
             held = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=HOLD_DAYS)).isoformat(timespec="seconds")
             _mine_now(c, i, status="ready", held_until=held, **fields)
         else:
             _mine_now(c, i, status="completed", file=None, **fields)
+
+
+# ------------------------------------------------------------------ the failed rows, to fix and upload again (10 Dec 2026)
+def failed_book(data, sheet, kind, failed):
+    """The lines that failed, as an Excel in the file's own layout (the sheet read, its headings, only the failed rows, in
+    the file's order) with a Reason column at the end ("Not costed: why", "Left out: why"): the buyer fixes them and drops
+    the file on Bulk upload again (the Reason column is set aside when it is read back: calculator.REASON_COLUMN)."""
+    from rules import calculator
+    book = calculator.open_book(data)
+    df = book.get(sheet)
+    if df is None:
+        raise common.Refused(409, "The sheet read is no longer in the file.")
+    df = calculator._headed(df) if kind == "mapped sheet" else df.rename(columns=lambda c: str(c).strip())
+    why = {int(x["line"]) - 2: uploads.line_words(x) for x in failed if x.get("line") is not None}
+    pick = [k for k in df.index if k in why]
+    out = df.loc[pick].copy()
+    out = out[[c for c in out.columns if not str(c).startswith("Unnamed") and not str(c).startswith("Column ")]]
+    out[calculator.REASON_COLUMN] = [why[k] for k in pick]
+    return calculator.excel_bytes({str(sheet)[:31] or "Quotes": out})
+
+
+def failed_download(batch, headers=None):
+    """Download the failed rows: the batch's Excel of them (kept when its lines were all done)."""
+    i = uploads.id_of(batch)
+    _mine(i, headers)                           # the uploader's or an admin's only, as the batch itself
+    with store.get().tx() as c:
+        data = du.failed_file(c, i)
+    if data is None:
+        raise common.Refused(404, f"{uploads.batch_id(i)} has no failed rows to download.")
+    return common.Download(data, f"{uploads.batch_id(i)} failed rows.xlsx")
+
+
+@common.one_at_a_time          # the same lock as accept (re-entrant): the rows checked are the rows kept
+def keep_passed(filename, data, payload=None, who=""):
+    """The assistant's calculator_upload (10 Dec 2026): the quote file kept as Bulk upload's Import keeps one, only the rows
+    that pass the check (each line checked and costed as the background job does: _line_result); the rows that fail are not
+    kept, and are said with why in "not_imported" (and "left_out"), as "Not imported: why" (as Bulk upload says them)."""
+    from rules import calculator
+    try:
+        return _keep_passed(filename, data, payload, who)
+    finally:
+        calculator.forget_book()
+
+
+def _keep_passed(filename, data, payload=None, who=""):
+    from rules import calculator
+    m = common.get_masters()
+    p = dict(payload or {})
+    calculator._used_template.v = None
+    try:
+        calculator.terms_of(p)
+        kind, rows, _, _ = calculator.read_book(filename, data, m, p, who)
+    except (calculator.NeedsMapping, common.Refused):
+        rows = None
+    if not rows:            # a file it cannot read: accept refuses it in its own words (and the Uploads page has its row)
+        return calculator.accept(filename, data, p, who, only=set())
+    mill = str(p.get("mill") or "").strip()
+    if kind == "mill sheet":
+        calculator.rate_card_check(rows, m, mill)
+    calculator._check_rows(rows, m, calculator._known(), mill)
+    verdict = {r["n"]: _line_result(r, m) for r in rows}
+    passed = {n for n, v in verdict.items() if v[0] == "costed"}
+    out = calculator.accept(filename, data, p, who, only=passed, reasons={n: v[1] for n, v in verdict.items() if v[0] != "costed"})
+    for x in out.get("not_imported") or []:
+        x["why"] = uploads.line_words({"status": "not_costed", "why": x.get("why")}, imported=True)
+    for x in out.get("left_out") or []:
+        x["why"] = uploads.line_words({"status": "left_out", "why": x.get("why")}, imported=True)
+    return out
 
 
 # ------------------------------------------------------------------ Import, Discard, Expired (answer 43)
@@ -374,9 +460,11 @@ def import_batch(batch, headers=None, who=""):
     r = _mine(i, headers)
     if r["status"] != "ready":
         raise common.Refused(409, f"{uploads.batch_id(i)} is {uploads.STATUS_WORDS[r['status']]}: only a batch ready to import can be imported.")
-    imp = (r["summary"] or {}).get("importable") or 0
-    if not imp:
-        raise common.Refused(409, f"{uploads.batch_id(i)} has nothing to import.")
+    with store.get().tx() as c:
+        held = du.lines(c, i)
+    passed = {x["line"] for x in held if x["status"] == "costed" and x["line"] is not None}      # the lines that passed, costed
+    if not passed:
+        raise common.Refused(409, f"{uploads.batch_id(i)} has nothing to import: no row passed the check.")
     at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
         took = c.run("UPDATE upload_log SET step = 'Importing', alive_at = %s WHERE id = %s AND status = 'ready' "
@@ -393,20 +481,39 @@ def import_batch(batch, headers=None, who=""):
         p.update(sha256=r["sha256"], bulk=True)
         by, _ = uploads.uploader(who)
         with uploads.quiet():           # kept as the one who imports it; read with, and its columns kept under, the uploader's template
-            out = calculator.accept(r["filename"], data, p, by or who, template_by=(r["payload"] or {}).get("_who") or "")
+            out = calculator.accept(r["filename"], data, p, by or who, template_by=(r["payload"] or {}).get("_who") or "", only=passed)
     except BaseException:
         beat.stop.set()
         with store.get().tx(write=du.WRITE) as c:
             du.set(c, i, when={"status": "ready", "step": "Importing"}, step="")
         raise
     beat.stop.set()
+    # a line costed at the check that Import did not keep (kept already meanwhile, or no longer costed): never "Costed"
+    moved = {n: ("already", "") for n in out.get("already_rows") or [] if n in passed}
+    moved.update({x["n"]: ("not_costed", x.get("why") or "") for x in out.get("not_imported") or [] if x["n"] in passed})
+    moved.update({x["n"]: ("left_out", x.get("why") or "") for x in out.get("left_out") or [] if x["n"] in passed})
+    book = None
+    if any(st != "already" for st, _ in moved.values()):
+        try:
+            book = failed_book(data, (r["summary"] or {}).get("sheet"), (r["summary"] or {}).get("kind"),
+                               [dict(x, status=moved[x["line"]][0], why=moved[x["line"]][1]) if x["line"] in moved else x
+                                for x in held if x["status"] in ("not_costed", "left_out") or x["line"] in moved and moved[x["line"]][0] != "already"])
+        except Exception as e:
+            uploads._note(e, uploads.batch_id(i))
     at = uploads.now()
     with store.get().tx(write=du.WRITE) as c:
+        for x in held:
+            if x["line"] in moved:
+                du.set_line(c, i, x["n"], status=moved[x["line"]][0], why=str(moved[x["line"]][1])[:2000], should=None)
+        n = du.line_counts(c, i)
         cur = du.one(c, i)
         summ = dict(cur["summary"] or {}, imported_added=out.get("added", 0), imported_already=out.get("already", 0),
-                    imported_left_out=len(out.get("left_out") or []), upload_id=out.get("upload_id"))
+                    imported_left_out=len(out.get("left_out") or []), not_imported=len(out.get("not_imported") or []),
+                    upload_id=out.get("upload_id"), counts=n)
+        extra = {"failed_file": book} if book is not None else {}
         du.set(c, i, when={"status": "ready", "step": "Importing"}, status="completed", step="", imported_at=at, imported_by=by or who,
-               summary=summ, file=None)
+               summary=summ, file=None, failed=n.get("not_costed", 0) + n.get("left_out", 0),
+               passed=n.get("costed", 0) + n.get("already", 0), **extra)
     return dict(_shown(i), imported=out.get("added", 0), words=f"Imported: {out.get('added', 0):,} added", result=out)
 
 
@@ -418,7 +525,7 @@ def discard(batch, headers=None, who=""):
         raise common.Refused(409, f"{uploads.batch_id(i)} is {uploads.STATUS_WORDS[r['status']]}: only a batch ready to import can be discarded.")
     by, _ = uploads.uploader(who)
     with store.get().tx(write=du.WRITE) as c:
-        took = c.run("UPDATE upload_log SET status = 'discarded', step = '', file = NULL, summary = %s WHERE id = %s AND status = 'ready' "
+        took = c.run("UPDATE upload_log SET status = 'discarded', step = '', file = NULL, failed_file = NULL, summary = %s WHERE id = %s AND status = 'ready' "
                      "AND (step <> 'Importing' OR alive_at IS NULL OR alive_at < %s)",
                      (json.dumps(dict(r["summary"] or {}, discarded_by=by or who, discarded_at=uploads.now())), i, _ago(IMPORT_STALE))).rowcount
     if took != 1:
@@ -441,11 +548,14 @@ def expire():
             c.run("UPDATE upload_log SET step = '' WHERE status = 'ready' AND step = 'Importing' AND (alive_at IS NULL OR alive_at < %s)",
                   (_ago(IMPORT_STALE),))
             for i in du.ready_past(c, now):
-                c.run("UPDATE upload_log SET status = 'expired', file = NULL, step = '' WHERE id = %s AND status = 'ready' "
+                c.run("UPDATE upload_log SET status = 'expired', file = NULL, failed_file = NULL, step = '' WHERE id = %s AND status = 'ready' "
                       "AND step <> 'Importing'", (i,))
-            c.run("UPDATE upload_log SET status = 'expired', file = NULL, step = '', completed_at = %s WHERE status IN ('queued', 'working') "
+            c.run("UPDATE upload_log SET status = 'expired', file = NULL, failed_file = NULL, step = '', completed_at = %s WHERE status IN ('queued', 'working') "
                   "AND ref_kind IS NULL AND object = %s AND uploaded_at < %s AND (alive_at IS NULL OR alive_at < %s)",
                   (now, uploads.QUOTES, _ago(HOLD_DAYS * 86400), _ago(STALE)))
+            # the failed rows' Excel of a finished batch is kept HOLD_DAYS after it completed (or was imported), then let go
+            c.run("UPDATE upload_log SET failed_file = NULL WHERE failed_file IS NOT NULL AND status NOT IN ('queued', 'working', 'ready') "
+                  "AND coalesce(imported_at, completed_at, uploaded_at) < %s", (_ago(HOLD_DAYS * 86400),))
     except Exception:
         pass
 

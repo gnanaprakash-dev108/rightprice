@@ -658,7 +658,7 @@
   const FOOT = "font: 8pt Poppins, 'Segoe UI', system-ui, sans-serif; color: #6b7075; vertical-align: top; padding-top: 2.5mm; border-top: 0.5pt solid #d5d8dc;";
   function pageStyle() {
     const res = printed.res, now = new Date(), code = printed.sel["Fabric code"];
-    const foot = [blank(code) ? "Fabric" : code, `Should-cost ${rs(res.total_per_m)}/m`, `printed ${day(now)} ${now.toTimeString().slice(0, 5)}`].join(" · ");
+    const foot = [blank(code) ? "Fabric" : code, `Should-cost ${rs(res.total_per_m)}/m`, `printed ${RP.kit.when(now)}`].join(" · ");
     return h("style", { "data-print": "cost" }, `@page { size: A4 portrait; margin: 12mm;
       @bottom-left { content: ${cssString(foot)}; ${FOOT} }
       @bottom-right { content: "Page " counter(page) " of " counter(pages); text-align: right; ${FOOT} } }`);

@@ -4,6 +4,11 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## The checks' isolation and speed (10 Dec 2026, branch worktree-agent-af40b0108aad76da5; improvement round, Track 7; not merged)
+
+HANDOVER's CI section: four server jobs (the yarn forecast on its own), the isolation guard, and the condition waits.
+AZURE_DEPLOY: the deploy's package cache.
+
 ## Repo clean-up, follow-up (4 Dec 2026, branch claude/bold-goldberg-0v4g5t; GP's decision "Repo clean-up"; not merged)
 
 Real business figures went from the docs: per-mill rupee totals (BE-RightCost, BE-Purchases, FE-RightCost-List),

@@ -1,6 +1,5 @@
 """The fabric list: every fabric costed here, added from Cost a fabric or an upload (the RightPrice template or a
 mill's own price sheet), each row costed again on today's rates whenever the list is shown."""
-import datetime as dt
 import io
 import json
 import pandas as pd
@@ -9,6 +8,7 @@ from rules import uploads as upload_log      # IA v3 part H: each file brought i
 import masters
 import mill_sheet
 import store
+from foundation import clock
 
 
 # One list holds every fabric costed here: added one at a time from Cost a fabric, or many at once
@@ -27,7 +27,7 @@ def _then(res):
 
 def _list_row(sel, m, mill=None, problems=(), notes=(), n=0):
     """One list row. A fabric that cannot be costed yet is kept, with the reason, and no cost."""
-    now = dt.datetime.now()
+    now = clock.now_india().replace(tzinfo=None)            # "Saved on" is a day in India
     sel = {k: (v if isinstance(v, str) else common.clean(v)) for k, v in sel.items() if v not in ("", None)}
     problems, res = list(problems), None
     if not problems:
@@ -80,6 +80,10 @@ def list_upload(filename, data, who=""):
 
 
 _list_memo = {"key": None, "val": None}
+# the list costed with yarn moves (What-if's yarn_pct, the pack's, the assistant's): the last few moves asked, each kept while
+# what the list rests on (_memo_key) stays, as the list without moves is (track 3: every row was costed again on each ask)
+_moved_memo = {}
+MOVED_KEEP = 8
 
 
 def moved_masters(m, moves):
@@ -119,11 +123,14 @@ def list_view(options: dict = None):
     options = options or {}
     m = common.get_masters()
     moves = {k: float(v) for k, v in (options.get("yarn_pct") or {}).items() if v not in ("", None) and float(v) != 0}
+    if any(abs(v) > 50 for v in moves.values()):
+        raise common.Refused(400, "A yarn move is limited to 50% either way")
     memo = None if moves else _memo_key()
     if memo is not None and _list_memo["key"] == memo:
         return _list_memo["val"]
-    if any(abs(v) > 50 for v in moves.values()):
-        raise common.Refused(400, "A yarn move is limited to 50% either way")
+    moved_key = (_memo_key(), tuple(sorted(moves.items()))) if moves else None
+    if moved_key is not None and moved_key in _moved_memo:
+        return _moved_memo[moved_key]
     sim = None
     if moves:
         sim = moved_masters(m, moves)
@@ -157,6 +164,10 @@ def list_view(options: dict = None):
            "yarns_in_use": sorted({i["inputs"][k] for i in out if i["inputs"] for k in ("Warp yarn", "Weft yarn") if i["inputs"].get(k)})}
     if memo is not None:
         _list_memo.update(key=memo, val=val)
+    if moved_key is not None:
+        if len(_moved_memo) >= MOVED_KEEP:
+            _moved_memo.clear()
+        _moved_memo[moved_key] = val
     return val
 
 

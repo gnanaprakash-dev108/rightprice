@@ -24,7 +24,7 @@
     try { const r = await (await postJSON("/api/calculator/clear", body)).json(); toast(`Cleared ${fmt(r.uploads, 0)} ${r.uploads === 1 ? "upload" : "uploads"}, ${fmt(r.rows, 0)} rows`); P.ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
     catch (e) { toast(e.message, false); }
   };
-  const when = (at) => `${day(String(at).slice(0, 10))} ${String(at).slice(11, 16)}`;
+  const when = at => RP.kit.when(at);
   const exp = name => ({ url: "/api/lists/uploads/download", method: "POST", name });          // RP.table POSTs it; the method named for check_server's reading of the calls
   const search = (placeholder, label, what) => ({ placeholder, label, like: "Search: contains the words", exact: `Exact search: the ${what} is one of those typed`, exactWord: `Exact ${what}` });
   const sorted_ = key => L => [...new Set(L.all.map(key).filter(Boolean))].sort().map(x => [x, x]);
@@ -56,9 +56,9 @@
     columns: [{ id: "mill", header: "Mill", pin: true, width: 180, cell: c => h("b", {}, c.mill) }, { id: "upload", header: "From", width: 200, value: c => c.upload || "an upload" },
       { id: "words", header: "Rate card", width: 360, wrap: true, value: c => c.words || "no rate worked out" },
       { id: "rows_used", header: "Rows used", num: true, width: 90, cell: c => fmt(c.rows_used, 0) }, { id: "rows_off", header: "Rows off the card", num: true, width: 110, value: c => c.rows_off || 0, cell: c => fmt(c.rows_off || 0, 0) },
-      { id: "at", header: "Worked out", width: 120, value: c => String(c.at || "") || null, cell: c => day(String(c.at).slice(0, 10)) }],
+      { id: "at", header: "Worked out", width: 120, value: c => String(c.at || "") || null, cell: c => day(c.at) }],
     card: c => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, c.mill), h("span", { class: "muted" }, ` · ${c.upload || "an upload"}`)),
-      h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(String(c.at).slice(0, 10))}`)),
+      h("div", {}, c.words || "no rate worked out"), h("div", { class: "muted" }, `${fmt(c.rows_used, 0)} rows` + (c.rows_off ? `, ${fmt(c.rows_off, 0)} off the card or not adding up` : ", all adding up") + ` · ${day(c.at)}`)),
     empty: () => "No rate card yet." }));
   const mapWords = m => Object.entries(m.mapping).map(([f, v]) => `${f}: ${typeof v === "object" ? "every row " + v.value : v}`).join(" · ");
   const layoutsTable = () => T.layouts || (T.layouts = RP.table({ id: "layouts", label: "Layouts kept", code: "name", exactWhole: true, key: m => m.mill_key || m.name || m.mill, title: m => m.name || m.mill,
@@ -68,9 +68,9 @@
     columns: [{ id: "name", header: "Layout", pin: true, width: 200, value: m => m.name || m.mill, cell: m => h("b", {}, m.name || m.mill) },
       { id: "mill", header: "Mill", width: 160 }, { id: "whose", header: "Kept for", width: 150, value: m => m.whose === "uploader" ? `${m.mill}'s own` : `the mill` },
       { id: "mapping", header: "Columns read", width: 420, wrap: true, value: mapWords },
-      { id: "saved_by", header: "Saved by", width: 130, value: m => m.saved_by || "someone" }, { id: "saved_at", header: "Saved", width: 120, value: m => String(m.saved_at || "") || null, cell: m => day(String(m.saved_at).slice(0, 10)) }],
+      { id: "saved_by", header: "Saved by", width: 130, value: m => m.saved_by || "someone" }, { id: "saved_at", header: "Saved", width: 120, value: m => String(m.saved_at || "") || null, cell: m => day(m.saved_at) }],
     card: m => h("div", { class: "upl" }, h("div", { class: "upl-top" }, h("b", {}, m.name || m.mill), h("span", { class: "muted" }, m.whose === "uploader" ? ` · ${m.mill}'s own` : ` · for ${m.mill}`)),
-      h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(String(m.saved_at).slice(0, 10))}`)),
+      h("div", { class: "muted" }, mapWords(m)), h("div", { class: "muted" }, `by ${m.saved_by || "someone"}, ${day(m.saved_at)}`)),
     empty: () => "No layout kept yet." }));
 
   RP.page("uploads", { title: "Quote uploads", section: "Right cost", tab: false }, async (arg, ctx) => {
@@ -117,7 +117,7 @@
           try { await (await postJSON("/api/calculator/settings", { values: { calc_price_basis: basis.value, calc_c2fo_pct: pct.value, calc_feature: shown.value, calc_index_band: band.value } })).json(); toast("Settings saved: every gap is on the new basis"); ctx.reload(); if (RP.shell) RP.shell.listChanged(); }
           catch (e) { toast(e.message, false); go.disabled = false; }
         } }, "Save the settings");
-        const last = st.log.length ? h("p", { class: "muted" }, `Last changed: ${st.log[0].name} to ${st.log[0].new} by ${st.log[0].by || "someone"}, ${day(String(st.log[0].at).slice(0, 10))}`) : null;
+        const last = st.log.length ? h("p", { class: "muted" }, `Last changed: ${st.log[0].name} to ${st.log[0].new} by ${st.log[0].by || "someone"}, ${day(st.log[0].at)}`) : null;
         settingsCard = h("div", { class: "card" }, h("h2", {}, "Settings (an admin's)"),
           h("p", { class: "sub" }, st.basis.line),
           h("div", { class: "upl-set" }, h("label", { class: "calc-f" }, h("span", { class: "cl" }, "Price basis"), basis),

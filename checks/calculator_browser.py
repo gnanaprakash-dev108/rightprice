@@ -25,22 +25,22 @@ def section(ns):
     keep_label = page.inner_text(".popup .bulk-import")
     nothing_yet = not any((r.get("mill") or {}).get("Fab Code") == "B-1" for r in app.api("/api/list", {})["rows"])
     check("Upload quotes opens New cost > Bulk upload (IA v3 part H): the ticks start unticked; a mill's sheet that names its mill keeps Mill "
-          "hidden when dropped; Check the file costs it in the background and, left open, shows Import N rows (B-3, NYD, not costed but imported); "
-          "nothing is kept yet", on_bulk == "Bulk upload" and unticked == [False, False, False] and mill_hidden
-          and "3 | 3" in batch_txt and "1 failed" in batch_txt and "2 passed" in batch_txt and keep_label == "Import 3 rows"
+          "hidden when dropped; Check the file costs it in the background and, left open, shows Import N rows (only the rows that passed: B-3, "
+          "NYD, not costed, is not imported, 10 Dec 2026); nothing is kept yet", on_bulk == "Bulk upload" and unticked == [False, False, False] and mill_hidden
+          and "3 | 3" in batch_txt and "1 failed" in batch_txt and "2 passed" in batch_txt and keep_label == "Import 2 rows"
           and "Nothing is kept until you import." in batch_txt and nothing_yet, f"{on_bulk!r} {unticked} {mill_hidden} {batch_txt!r} {keep_label!r}")
     page.click(".popup .bulk-import")
     page.wait_for_selector(".popup .bulk-batch .bulk-pass:has-text('Imported')", timeout=60000)
     kept_toast = page.inner_text("#toast")
     page.keyboard.press("Escape")
     page.wait_for_function("() => !document.querySelector('.scrim[data-popup]')", timeout=30000)
-    page.wait_for_function("() => state.rows && ['B-1', 'B-2', 'B-3'].every(c => state.rows.some(r => r.code === c))", timeout=120000)
+    page.wait_for_function("() => state.rows && ['B-1', 'B-2'].every(c => state.rows.some(r => r.code === c))", timeout=120000)
     listed = {(r["mill"] or {}).get("Fab Code"): r for r in app.api("/api/list", {})["rows"]}
     costs_b = {r["code"]: r for r in app.costs() if r["source"] == "Fabric list" and r["code"] in ("B-1", "B-2", "B-3")}
     shown_g = page.evaluate("() => Object.fromEntries(state.rows.filter(r => /^B-/.test(r.code)).map(r => [r.code, r.items_group || null]))")
     head_g = page.evaluate("() => rcColumns('costing').filter(c => c.id === 'items_group').length")          # IA v3 (part G9): a column the Columns panel offers
-    check("Bulk upload: Import adds the three rows to Right cost, each with its Items group (the column beside the code)",
-          "Imported: 3 added" in kept_toast and set(shown_g) == {"B-1", "B-2", "B-3"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
+    check("Bulk upload: Import adds the two rows that passed to Right cost (not B-3, not costed), each with its Items group (the column beside the code)",
+          "Imported: 2 added" in kept_toast and set(shown_g) == {"B-1", "B-2"} and all(shown_g[c_] == costs_b[c_]["items_group"] for c_ in shown_g)
           and costs_b["B-1"]["items_group"] and head_g >= 1, f"{kept_toast!r} {shown_g} {head_g}")
     alerts = app.api("/api/alerts")["count"]
     page.wait_for_function(f"() => {{ const b = document.querySelector('.rail .badge'); return b && b.textContent === '{alerts}'; }}", timeout=40000)
@@ -74,6 +74,8 @@ def section(ns):
           yarn_default == "5" and n_counts >= 1 and not page.errors, f"{yarn_default!r} {n_counts} {page.errors[:3]}")
     page.evaluate("""() => { const s = document.querySelector(".calc-whatif input[aria-label='Yarn rates']"); s.value = '10'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }""")
     page.wait_for_selector(".calc-whatif .calc-grid tbody tr", timeout=60000)
+    # the +10% run answered (the rows above may be +5%'s): a render after it would put back the claim box typed in below
+    page.wait_for_function("() => !CALC.whatif.busy && CALC.whatif.res && CALC.whatif.res.yarn_pct === 10", timeout=60000)
     moved = page.locator(".calc-whatif .calc-grid tbody tr").count()
     check("What-if with yarn +10% works every costed row out again; Right cost has no Mills tab (IA v3)",
           moved >= 3 and page.locator(".main .tabs .tab:has-text('Mills')").count() == 0 and not page.errors, f"{moved} rows {page.errors[:3]}")

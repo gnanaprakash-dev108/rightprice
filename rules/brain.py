@@ -35,6 +35,7 @@ import data_po_costing as dpc
 import data_purchases as dp
 import masters
 import store
+from foundation import clock
 from rules import common, mills
 
 RUNNER = f"{socket.gethostname()}:{os.getpid()}"
@@ -52,7 +53,7 @@ VENDOR_NO = mills.VENDOR_NO      # SAP's vendor number in front: the one rule (r
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def _sha(v):
@@ -263,18 +264,20 @@ def stop_stale_runs():
     run carries on from their work. How many."""
     try:
         with store.get().tx(write=dpc.STATUS) as c:
-            return dpc.stop_stale(c, (dt.datetime.now() - dt.timedelta(seconds=max(4 * BEAT, 60))).isoformat(timespec="seconds"), _now())
+            return dpc.stop_stale(c, (clock.utc_naive() - dt.timedelta(seconds=max(4 * BEAT, 60))).isoformat(timespec="seconds"), _now())
     except Exception:
         return 0
 
 
 def watch():
     """At start: a run now (it carries on where a restart left it), and a look every WATCH seconds for a change made
-    elsewhere (another process, the 12 months moving on at midnight)."""
+    elsewhere (another process, the 12 months moving on at midnight). The look is on a connection of its own, never the
+    pages' (each time: before the database is in use, own_connection gives the store as it is)."""
     def loop():
         while True:
             try:
-                ensure()
+                with store.own_connection("brain-watch"):
+                    ensure()
             except Exception:
                 pass
             time.sleep(WATCH)

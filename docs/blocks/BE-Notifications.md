@@ -4,6 +4,10 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+`rules/notify.py` uses the clock's IST (its own made-up clock kept). The notification's short "24 Jun" form is unchanged. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## Yarn prices at 7 AM: the cold review's fixes (9 Dec 2026, same branch; not merged)
 
 The addresses' rules run in worker threads (never on the event loop); a morning's message is worked out before its claim,

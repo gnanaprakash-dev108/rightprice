@@ -69,7 +69,7 @@
     const lines = h("tbody");
     const addLine = () => {
       const yarn = h("select", { "aria-label": "Yarn" }, mill.yarns.map(y => h("option", { value: y.key }, y.key)));
-      const tr = h("tr", {}, h("td", {}, yarn), h("td", {}, h("input", { type: "month", "aria-label": "Month", max: new Date().toISOString().slice(0, 7) })),
+      const tr = h("tr", {}, h("td", {}, yarn), h("td", {}, h("input", { type: "month", "aria-label": "Month", max: RP.kit.todayIso().slice(0, 7) })),
         h("td", {}, h("input", { type: "number", min: "50", max: "5000", step: "any", class: "cell n", "aria-label": "Rs/kg" })),
         h("td", {}, h("input", { type: "text", class: "cell", "aria-label": "Mill", placeholder: "Mill" })), h("td", {}, h("input", { type: "checkbox", "aria-label": "Includes GST" })),
         h("td", {}, h("input", { type: "text", class: "cell", "aria-label": "Note" })), h("td", {}, h("button", { class: "icon-btn sm", type: "button", "aria-label": "Remove this line", onclick: () => tr.remove() }, "×")));

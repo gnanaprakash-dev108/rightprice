@@ -75,8 +75,7 @@ function calcColumnsForm(m, tplName, onGo, goLabel) {
 }
 
 // a date as "7 Dec 2026" (the What-if tab, a fabric's page)
-const CALC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const calcDay = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || "")); return m ? `${Number(m[3])} ${CALC_MONTHS[Number(m[2]) - 1]} ${m[1]}` : String(iso || ""); };
+const calcDay = iso => iso ? RP.kit.day(iso) : "";          // "09 Dec 26", India time (FE-Kit)
 // the What-if tab's sign and request body (web/pages/rightcost-whatif.js), also read by Download Excel and a fabric's break-up
 const calcSign = v => (v >= 0 ? "+" : "−") + "Rs " + n2(Math.abs(v));
 function calcWhatifBody(w) {

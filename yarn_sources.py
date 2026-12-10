@@ -20,6 +20,8 @@ import re
 
 import pandas as pd
 
+from foundation import clock
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAVED_DIR = os.path.join(HERE, "inputs", "public_sources")
 FIRST_MONTH = "2010-01"          # GP: monthly from 2010 onwards where it exists
@@ -333,7 +335,7 @@ CAI_FIRST = dt.date(2021, 10, 1)
 
 def cai_days(first=CAI_FIRST, last=None):
     """The days asked for: the 5th, 15th and 25th of each month (the next day when that is a Sunday)."""
-    last = last or dt.date.today()
+    last = last or clock.today_india()
     y, m = first.year, first.month
     while (y, m) <= (last.year, last.month):
         for d0 in (5, 15, 25):
@@ -483,7 +485,7 @@ def read_web(source, get, progress=lambda done, total: None):
             key = d.strftime("%d-%m-%Y")
             for extra in range(3):          # a holiday: the next day, twice at most
                 dd = d + dt.timedelta(days=extra)
-                if dd.weekday() == 6 or dd > dt.date.today():
+                if dd.weekday() == 6 or dd > clock.today_india():
                     continue
                 k = dd.strftime("%d-%m-%Y")
                 try:
@@ -498,4 +500,4 @@ def read_web(source, get, progress=lambda done, total: None):
         pts, meta = read_cai(replies)
     else:
         raise ValueError(f"{source} is not read from the web")
-    return pts, meta, {"how": "web", "files": [{"from": u, "taken": dt.date.today().isoformat()} for u in took]}
+    return pts, meta, {"how": "web", "files": [{"from": u, "taken": clock.today_iso()} for u in took]}

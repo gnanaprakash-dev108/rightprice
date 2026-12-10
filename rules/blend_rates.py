@@ -27,6 +27,7 @@ import store
 from rules import common
 from rules import uploads as upload_log      # IA v3 part H: each file brought in gets its row on the Uploads page
 from foundation import audit
+from foundation import clock
 
 TEMPLATE_COLUMNS = ["Yarn key", "Yarn family", "Count", "Count Ne", "Rate in use Rs/kg", "Confirmed", "Basis now",
                     "New rate Rs/kg", "Rate date (YYYY-MM-DD)", "Source"]
@@ -48,7 +49,7 @@ ASKED = [
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def _is_cotton(blend):
@@ -127,7 +128,7 @@ def _check(row, m, by_key, fams, today):
         return None, f"the rate must be above 0 and at most Rs {MAX_RATE:,.0f} a kg"
     day = str(row.get("date") or "").strip()[:10] or today
     try:
-        if dt.date.fromisoformat(day) > dt.date.today():
+        if dt.date.fromisoformat(day) > clock.today_india():
             return None, f"the date {day} is still to come"
     except ValueError:
         return None, f"the date {day!r} is not a date (YYYY-MM-DD)"
@@ -170,7 +171,7 @@ def _apply(changes, how, who, based_on, filename="", refused=()):
             _guard_stamp(m, based_on)
             yr = m["Yarn_Rates"].copy()
             for ch in changes:
-                basis = f"{ch['source']} (entered {how} by {who or 'unknown'}, {dt.date.today().isoformat()})"
+                basis = f"{ch['source']} (entered {how} by {who or 'unknown'}, {clock.today_iso()})"
                 hit = yr["Yarn key"] == ch["key"]
                 if hit.any():
                     yr.loc[hit, "Rate Rs/kg"] = ch["new"]
@@ -210,7 +211,7 @@ def set_rate(payload, who="", how="typed"):
     m = common.get_masters()
     _guard_stamp(m, p.get("based_on"))
     by_key = {r["key"]: r for r in rows(m)}
-    ch, why = _check(p, m, by_key, families(m), dt.date.today().isoformat())
+    ch, why = _check(p, m, by_key, families(m), clock.today_iso())
     if why:
         raise common.Refused(400, why[0].upper() + why[1:] + ". Nothing was saved.")
     large = _large([ch])
@@ -265,7 +266,7 @@ def upload(filename, data, who="", large_change_confirmed=False, how="template")
     hit = re.search(r"Stamp: ([0-9a-f]{16})", readme)
     stamp_now = hit.group(1) if hit else None
     _guard_stamp(m, stamp_now)
-    by_key, fams, today = {r["key"]: r for r in rows(m)}, families(m), dt.date.today().isoformat()
+    by_key, fams, today = {r["key"]: r for r in rows(m)}, families(m), clock.today_iso()
     good, refused, seen = [], [], set()
     for i, r in enumerate(t.to_dict("records"), start=2):
         if not str(r.get("New rate Rs/kg", "")).strip():

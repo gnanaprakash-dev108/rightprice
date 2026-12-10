@@ -7,14 +7,18 @@ latest price, against the justified rise, the extra on the order, and the red li
 every construction (Yarn kg/m, Justified rise), downloadable. Step 4, a rise asked on one fabric (calculator.whatif's). Step
 5, an index-linked price clause on a reference index: a published one with its readings typed in, or RightPrice's own dated
 yarn rates for a count or a basket. The arithmetic is rules/yarn_claim.py; every costing is masters.cost's (the engine)."""
+import collections
 import datetime as dt
+import json
 import math
+import threading
 
 import data_dated
 import data_yarn_claim as dy
 import engine
 import masters
 import store
+from foundation import clock
 from rules import common, yarn_claim as yc
 
 # the conversion lines' rates (engine.compute's inputs): a conversion move scales them (yarn dyeing, sizing, weaving,
@@ -105,12 +109,75 @@ def costed(r, m, table=None):
     """(choices, the costing now) of a Right cost row, exactly as its should-cost was costed: the brain's own choices and
     order month for a code it holds, else the row's own choices on today's rates (the calculation review of 3 Dec 2026)."""
     from rules import mill_cards
+    # IA v3 F5: on the row's mill's card, as its should-cost (Standard without one)
+    return _cost_row(r, mill_cards.masters_for_row(r, m), table)
+
+
+def _cost_row(r, mm, table=None):
+    """costed() on the rates already found for the row (its mill's card or Standard)."""
     ch = r.get("cost_choices") or r.get("choices")
     month = r.get("cost_month")
-    m = mill_cards.masters_for_row(r, m)        # IA v3 F5: on the row's mill's card, as its should-cost (Standard without one)
     if month:
-        return ch, masters.cost(dict(ch), m, on=month, dated=table if table is not None else data_dated.table())
-    return ch, masters.cost(dict(ch), m)
+        return ch, masters.cost(dict(ch), mm, on=month, dated=table if table is not None else data_dated.table())
+    return ch, masters.cost(dict(ch), mm)
+
+
+_COSTED = costed            # (the checks put a stand-in in costed's place: kept_costed then calls the stand-in)
+
+# the costings now of What-if's rows (kept_costed), the oldest dropped first past NOW_KEEP: kept for the rates object each
+# was costed on and what memo_key() names, all forgotten when the Standard rates object or either of those moves (a new rate
+# master, which a card's change also makes; dated rates; today's prices). Only the current Standard object is held.
+_now_memo = {"key": None, "m": None, "costings": collections.OrderedDict()}
+NOW_KEEP = 15000            # above the rows What-if has (a scan larger than the cap would never hit); ~5.4 KB each (_slim)
+_now_lock = threading.Lock()     # requests at once: a get, move, insert or drop never meets another's
+NOW_PARTS = ("inputs", "base", "total_per_m", "greige_kg", "process_wastage")
+NOW_LINES = ("Warp yarn", "Weft yarn", "Process wastage")      # the lines compute and yarn_claim.carry read by name
+
+
+def _slim(res):
+    """What compute (and yarn_claim's justified, bucket, carry) reads of a costing now: its inputs, base, total, greige kg,
+    process wastage, the cost groups (name, amount) and the lines read by name (NOW_LINES). The inputs keep every figure (moved_costing
+    costs them again) but not their words (labels, sources: only the cost lines' text, which What-if never reads)."""
+    out = {k: res[k] for k in NOW_PARTS if k in res}
+    out["inputs"] = {k: v for k, v in res["inputs"].items() if k not in ("labels", "sources")}
+    out["buckets"] = [{"name": b["name"], "amount": b["amount"], "lines": [{"name": ln["name"], "amount": ln["amount"]} for ln in b["lines"]
+                                                                           if ln["name"] in NOW_LINES]} for b in res["buckets"]]
+    return out
+
+
+def kept_costed(r, m, table, keep):
+    """costed(r, m, table) cut to what compute reads (_slim), kept (track 3: What-if costs every row again on each move asked)
+    per the rates object the row is costed on (Standard or its mill's card), its choices and month, and keep (memo_key(m)).
+    The costing kept is shared: read it, never change it."""
+    from rules import mill_cards
+    mm = mill_cards.masters_for_row(r, m)
+    ch = r.get("cost_choices") or r.get("choices")
+    k = (id(mm), json.dumps(ch, sort_keys=True, default=str), r.get("cost_month") or None) + keep
+    with _now_lock:
+        memo = _now_memo["costings"]
+        hit = memo.get(k)
+        if hit is not None and hit[0] is mm:
+            memo.move_to_end(k)
+            return hit[1]
+    ch, res = _cost_row(r, mm, table) if costed is _COSTED else costed(r, m, table)
+    got = (ch, _slim(res))
+    with _now_lock:
+        memo = _now_memo["costings"]
+        memo[k] = (mm, got)
+        while len(memo) > NOW_KEEP:
+            memo.popitem(last=False)
+    return got
+
+
+def memo_key(m):
+    """What a costing now rests on besides its rates object and its choices: the dated rates' version and today's yarn prices
+    from the Settings' scope (stage 6). A new Standard rates object or a change of either forgets every costing kept."""
+    from rules import yarn_data
+    keep = (data_dated.version(), yarn_data.today_digest())
+    with _now_lock:
+        if _now_memo["key"] != (id(m),) + keep or _now_memo.get("m") is not m:
+            _now_memo.update(key=(id(m),) + keep, m=m, costings=collections.OrderedDict())
+    return keep
 
 
 def moved_costing(now, ch, moves, today, conv_pct=0.0):
@@ -150,12 +217,13 @@ def compute(p, rows, today, m=None):
     claim_pct = _check(_num(p, "claim_pct", what="The mill's claim (%)"), "mill's claim", "claim")
     moves = moves_of(p, today)
     table = None                # (the dated rates read by costed() only for a row costed on its order month)
+    kept = memo_key(m)          # each row's costing now kept while its rates, dated rates and today's yarn prices stay (track 3)
     out, not_moved = [], {}
     for r in rows:
         if not (r.get("cost_choices") or r.get("choices")) or r.get("should") is None:
             continue
         try:
-            ch, now = costed(r, m, table)
+            ch, now = kept_costed(r, m, table, kept)
         except Exception:          # a costing the engine refuses today: left out of the What-if, as before
             continue
         moved = moved_costing(now, ch, moves, today, cv) if (moves or cv) else now
@@ -247,7 +315,7 @@ def clause(p, wi_rows):
     mode = c.get("mode") or _settings()["calc_index_band"]
     if mode not in ("beyond", "whole"):
         raise common.Refused(400, "The band rule is beyond or whole")
-    on = str(c.get("index_date") or dt.date.today().isoformat())[:10]
+    on = str(c.get("index_date") or clock.today_iso())[:10]
     idx, pts, dated = None, [], {}
     if c.get("index_id") not in (None, ""):
         with store.get().tx() as cur:
@@ -337,7 +405,7 @@ def index_add(payload, who=""):
     with store.get().tx(write=dy.KIND) as c:
         if dy.index_by_name(c, name) is not None:
             raise common.Refused(400, f"There is an index named {name} already")
-        iid = dy.add_index(c, name, kind, str(p.get("source") or ""), str(p.get("unit") or ""), basket, who, dt.datetime.now().isoformat(timespec="seconds"))
+        iid = dy.add_index(c, name, kind, str(p.get("source") or ""), str(p.get("unit") or ""), basket, who, clock.stamp())
         audit("add index", {"id": iid, "name": name, "kind": kind}, who, c)
     return indexes_view()
 
@@ -358,7 +426,7 @@ def reading_add(payload, who=""):
             raise common.Refused(404, "No such reference index")
         if idx["kind"] == "own":
             raise common.Refused(400, "RightPrice's own index reads the dated yarn rates: nothing to type")
-        dy.add_reading(c, idx["id"], day, float(v), str(p.get("source_note") or ""), who, dt.datetime.now().isoformat(timespec="seconds"))
+        dy.add_reading(c, idx["id"], day, float(v), str(p.get("source_note") or ""), who, clock.stamp())
         audit("add reading", {"index_id": idx["id"], "on_date": day, "value": v}, who, c)
     return indexes_view()
 
@@ -372,7 +440,7 @@ def reading_remove(payload, who=""):
         raise common.Refused(400, "Say which reading to remove (its id, from the index's readings)")
     with store.get().tx(write=dy.KIND) as c:
         was = next((r for r in dy.readings(c) if r["id"] == rid), None)
-        if was is None or not dy.remove_reading(c, rid, who, dt.datetime.now().isoformat(timespec="seconds")):
+        if was is None or not dy.remove_reading(c, rid, who, clock.stamp()):
             raise common.Refused(404, "That reading is not there (removed already?): reload the page")
         audit("remove reading", {"id": rid, "index_id": was["index_id"], "removed": True}, who, c,
               before=dict(was))
@@ -414,7 +482,7 @@ def breakup_save(payload, who=""):
     if not lines:
         raise common.Refused(400, "Type the mill's Rs a metre on at least one line")
     with store.get().tx(write=dy.KIND) as c:
-        dy.add_breakup(c, key, v["code"] or "", v["mill"] or "", lines, who, dt.datetime.now().isoformat(timespec="seconds"))
+        dy.add_breakup(c, key, v["code"] or "", v["mill"] or "", lines, who, clock.stamp())
         audit("save break-up", {"key": key, "lines": lines}, who, c)
     return breakup_view(key)
 

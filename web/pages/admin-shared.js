@@ -11,9 +11,8 @@
 (function () {
   "use strict";
   const { h, fmt, getJSON, postJSON, toast, dataTable, pageHead, can } = RP.kit;
-  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   // "3 Dec 2026, 17:24": the time matters on these pages (a list of changes and errors)
-  const when = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(iso || "")); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}${m[4] ? `, ${m[4]}:${m[5]}` : ""}` : String(iso || ""); };
+  const when = iso => RP.kit.when(iso || "");          // India time, the app's one style
   const failed = (title, lead, e) => [...pageHead(title, lead), h("div", { class: "notice err", role: "alert" }, e.message)];
   // permissions off: the server refuses these pages (anyone could read them), so the page says why without asking it
   const shut = async (title, lead) => {

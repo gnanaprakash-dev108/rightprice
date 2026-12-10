@@ -25,7 +25,7 @@ function returnedSection(x, whose) {
       h("thead", {}, h("tr", {}, ["Construction", "Codes", "Mill", "Lines", "Last"].map((t, i) => h("th", { class: i === 3 ? "n" : "" }, t)))),
       h("tbody", {}, x.constructions.map(c => h("tr", {},
         h("td", { class: "w" }, c.group ? h("a", { href: "#group/" + encodeURIComponent(c.group) }, c.group) : "Not in a Fab group", c.name ? h("div", { class: "muted" }, c.name) : null),
-        h("td", { class: "w" }, c.codes.join(", ")), h("td", { class: "w" }, c.mills.map(millName).join(", ")), h("td", { class: "n" }, n0(c.lines)), h("td", {}, c.last ? dayOf(String(c.last).slice(0, 10)) : "")))))));
+        h("td", { class: "w" }, c.codes.join(", ")), h("td", { class: "w" }, c.mills.map(millName).join(", ")), h("td", { class: "n" }, n0(c.lines)), h("td", {}, c.last ? RP.kit.day(c.last) : "")))))));
 }
 
 (function () {
@@ -42,7 +42,7 @@ function returnedSection(x, whose) {
     if (!r.ok) throw new Error((body && body.detail) || r.statusText || "Request failed");
     return body;
   };
-  const day = iso => iso ? dayOf(String(iso).slice(0, 10)) : "";
+  const day = iso => iso ? RP.kit.day(iso) : "";
   // the crumb: home › Purchases (the rail's entry these pages are under) › the page
   const crumbs = (...parts) => [h("div", { class: "crumb noprint" }, h("a", { href: "#dashboard", "aria-label": "Home", html: svg("home", 'width="12" height="12"') }),
     ["Purchases", ...parts].map(p => [" › ", typeof p === "string" ? h("span", {}, p) : h("button", { type: "button", onclick: () => { location.hash = p[1]; } }, p[0])])), purchTabs()];

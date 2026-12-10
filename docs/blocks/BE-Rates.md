@@ -4,6 +4,42 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Two saves of the rates at once: one refused, no change lost (10 Dec 2026, improvement round track 1; not merged)
+
+Two people saving the rates at nearly the same moment lost one change without a word: each save read the rate master, changed one sheet and wrote the whole master back as a new version. Now every save of the rate master (`rules/rates.py` save_table, add_cotton, intake_add; `rules/costsheets.py` costsheet_apply) goes through `save_masters(m, base=...)`, which writes inside the rates' write transaction only if the latest rate_version id is still the one `m` was read at (`common.get_masters_at`); otherwise 409 and nothing is written. A page may send `base_version` (the rate_version it read; GET /api/table/{sheet} gives it): a save since is refused at once with "Someone saved the rates since you opened this page. Reload to see their change, then enter yours again." Without it (cotton prices, Bring in prices, cost sheet drafts, older pages, the assistant) the save is still refused if the rates change between its own read and its write. Each save answers with its new `rate_version`. Blend yarn prices (stamp, checked in the transaction) and Go back (in_use_id) were already guarded; freight, exchange rates, dated yarn rates, the app settings and Create cost checks do not write the rate master.
+
+After the cold review: PUT /api/table/{sheet} (a page) without base_version is refused once the table is sound (409, "This page is out of date: reload it, then enter your change again."); a save with no base_version given (the assistant, cotton prices, Bring in prices, drafts) that meets a save made while it worked gets "The rates changed while this was being saved: try again." `masters.load_at()` reads the version id and the workbook in one statement (`load()` is its tables).
+
+Checked: check_server's part "rates" (checks/rate_conflict_checks.py: two saves from the same version give one success and one 409 with the first change kept, also inside the write itself; a stale cotton price refused; six requests after a change read the rate master once), check_browser's section "rates" (checks/rate_conflict_browser.py: the 409 shown on a Rate card chip, every typed figure kept, nothing saved).
+
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+`masters.resolve` read its rate tables with pandas on every costing (`set_index` on eight tables, `setting()` filtering
+Settings six times, `lists()` rebuilt each call): 98% of a costing's time. Each lookup is now the very same pandas
+expression, worked out once per table object and kept (`masters._once`, `_loc`, `setting`, `_lists`). A table is never
+changed in place (every change copies it and puts the copy in: mill cards, what-if copies, drafts, saves), so a table
+object kept is the table as read; a new rate master, a mill's card (`rules/mill_cards.py` makes new tables for the ones
+it changes) or a what-if copy brings new table objects and new lookups, and the tables a copy shares keep theirs.
+`masters.lists()` now gives a copy (its callers may change it); `masters.FAST = False` works everything out each time
+as before; `masters.forget()` drops what is kept. No figure moves: every answer is the same to the last digit.
+Measured on the made-up rate master: Qlty-1 10.1 ms a costing before, 0.16 ms now; the made-up mix (golden set, the
+made-up PLM fabrics, 400 variations, Standard, a card, a what-if copy, dated rates; 2,301 costings) 8.7 ms before,
+0.66 ms now; a synthetic load of 10,000 constructions as the brain's costing step runs them (cost, shown, compact, JSON;
+a quarter on a mill's card, half on a month's dated rates) 148.4 s before, 3.9 s now (14.8 ms to 0.39 ms each).
+The brain's whole run on the full-size database was not timed here (made-up data only, rule 3): its costing step is what the synthetic load measures; the live run (about 57 s for 10,828 codes, 98% of it in resolve) should drop to a few seconds.
+Checked: check_engine.py ALL OK (Qlty-1 on GP's method, the golden set) with the new `checks/fast_resolve.py` (824
+costings both ways, each repr the same; a table put in place of another is followed at once; a broken memo key fails
+it); the 2,301 costings above compared with origin/main's code: none differs; ruff; blocks_check; check_server suite for
+BE-Rates, BE-Engine, BE-RightCost, BE-Calculator.
+After the cold review: the lookups are kept for up to 1,024 table sets, the oldest dropped first (no more wiping all
+at 256), and each table is held weakly, so a superseded rate master or what-if copy is freed and its lookups go with it
+(checked: the tables of a loaded master and of a card, let go, are freed and their lookups dropped). The cache's steps run under a lock (checked: 8 threads on a 3-entry cache, every answer the same); a table that cannot be held weakly is worked out each time. The 10,000-construction
+load: 4.8 s with this (0.48 ms each); the 2,301 costings still all the same as origin/main's.
+
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Cotton price, exchange rate, dated rates, blend rates, freight and the yarn sources take India's today; `rate_versions.when_words` ("last saved") is India time in the one style; `app_settings._day` is `common._day`. Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## IA v3 part F: a rate card per mill (9 Dec 2026, branch claude/peaceful-gates-22pf80-t4-millcards; GP's spec part F and answers 24 to 40; not merged)
 
 `rules/mill_cards.py`, the one rule: a costing for a mill uses its card (Standard's tables with the card's changed figures

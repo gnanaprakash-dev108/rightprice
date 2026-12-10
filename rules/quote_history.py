@@ -49,7 +49,7 @@ def settings():
 
 
 def _now():
-    return dt.datetime.now().isoformat(timespec="seconds")
+    return store._now()
 
 
 def snapshot(r):

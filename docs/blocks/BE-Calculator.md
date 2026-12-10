@@ -4,6 +4,37 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## accept(only=...): Bulk upload keeps only the rows that passed (10 Dec 2026, improvement round track 6; GP's walk-through on made-up data: a failed row was imported as "Not costed" with no way to fix it)
+
+`calculator.accept` takes `only` (the Excel row numbers that passed Bulk upload's check, BE-Uploads' rule): only those rows are
+kept, and only when costed; every other row is said in `not_imported` and never written to the fabric list. Without `only`
+(Right cost's address, the Fabric list's upload and its tool) nothing changes. `reasons` ({row: why}) gives the why of a row
+not imported; `already_rows` names the rows kept already. `open_book` sets aside a column named `Reason` (`REASON_COLUMN`)
+when it is the sheet's last column (as the failed rows downloaded from Bulk upload carry it; a mill's own Reason column
+elsewhere stays), so they are read back as the template. The
+assistant's calculator_upload now keeps only the rows that pass, through `quote_job.keep_passed` (BE-Uploads), as Bulk
+upload's Import does; its address `POST /api/calculator/upload` is unchanged (no screen calls it).
+
+Checked: check_server uploads part (`checks/uploads_checks.py`), calculator part's assistant check (one row, unchanged); ruff.
+
+## Faster costing: lookups kept per table (10 Dec 2026, track 3 of the improvement round, branch worktree-agent-aaaea7718d749df23 for claude/improve-1796887453; not merged)
+
+What-if (`rules/whatif.py` compute): each row's costing now was worked out again on every move asked. It is kept
+(`kept_costed`, around `costed`, whose signature is unchanged) per the rates object it was costed on (Standard or its mill's card), its choices and month, the
+dated rates' version and today's yarn prices from the Settings' scope (`memo_key`); a new rate master, a card's change,
+dated rates or today's prices forget all of it. The costing kept is shared and read only. The move itself is costed each
+time (it is the engine alone, `moved_costing`). Checked: check_server suite for BE-Calculator (its What-if checks).
+After the cold review: a kept costing is cut to what compute reads (`_slim`: the inputs' figures, base, total, greige
+kg, process wastage, the cost groups' amounts and the Warp yarn, Weft yarn and Process wastage lines): 5.4 KB a row instead of
+22.6 KB. At most 15,000 are kept (`NOW_KEEP`, about 80 MB; more than What-if's rows, so a scan in the same order still hits), the oldest
+dropped first, its steps under a lock (two requests at once never drop a row). The card or Standard is found once per row and passed to `_cost_row`. Checked: checks/fast_resolve.py's
+What-if part (What-if worked out twice the same as with nothing kept, after a dated-rates move, a card move, and on a Standard
+with "PPI is" Greige; a key that never forgets fails it); check_server suite for BE-Calculator.
+
+## One clock: India's today, India time shown (10 Dec 2026, improvement round track 2; not merged)
+
+Every "today" here is India's (`foundation/clock.py` `today_india`/`today_iso`), times kept stay UTC (`store._now`, now `clock.stamp`), and a time or day said in words is in the one style (`clock.when`/`clock.day`, `common._day`). Why: the server runs in UTC (Azure), so from midnight to 05:30 India time "today" was still yesterday (today's price or step refused as "still to come"), and pages wrote times in UTC and dates four ways. Checked: blocks_check ALL OK, ruff, node --check; check_server part foundation (checks/clock_checks.py, "One clock:").
+
 ## The feature switch for Claude's tools (8 Dec 2026, branch claude/claude-connector-179670146619623; the cold security review, GP's answers; not merged)
 
 `FEATURE_ROUTES` names the addresses the switch holds back (each calls `feature_or_403`; a connector check holds the list

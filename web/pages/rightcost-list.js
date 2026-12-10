@@ -274,10 +274,10 @@ async function loadItemLog(k) {
   state.itemLog = state.itemLog || {}; state.itemLog[k] = log;
   if (state.detail && state.detail.key === k && state.detail.tab === "log") render();
 }
-async function loadItems() {
+async function loadItems(init) {          // init: the shell's own look every 30 s marks its request (web/rightcost.js POLL)
   await RPA.ready; if (!can("page:rightcost")) return;
   try {
-    const was = JSON.stringify(state.edits), d = await (await fetch("/api/item-status")).json(); state.edits = d.items || {};
+    const was = JSON.stringify(state.edits), d = await (await fetch("/api/item-status", init)).json(); state.edits = d.items || {};
     const mine = store.get("edits", null);
     if (mine && Object.keys(mine).length && can("do:record_steps")) {
       const changes = {};

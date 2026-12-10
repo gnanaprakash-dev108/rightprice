@@ -4,6 +4,13 @@ What changed in this block and why, newest first. The block itself (its files, r
 
 Write a new entry at the top when a change is made in this block: the date, the branch or pull request, GP's words or decision, what changed and why, what was checked.
 
+## Track 5, lighter pages: fewer looks, gzip, files kept a year (10 Dec 2026, improvement round, branch of track 5; GP: build without asking; not merged)
+
+Home no longer asks for the quote alerts itself every 30 s: it shows the shell's answer (`RP.shell.alerts()`, the
+same ask as the rail's count) and repaints on the shell's event "rp-alerts" when it changes (`web/pages/dashboard.js`). It
+also no longer gets the whole costings list every 8 s while they are worked out (FE-Shell). Checked: checks/speed_browser.py
+(Home: /api/alerts once and /api/costs once in 20 s), section home_money.
+
 ## IA v3 part E, Rates and settings (9 Dec 2026, branch claude/peaceful-gates-22pf80-t3-rates; GP's spec docs/specs/ia-v3.md part E and the check round's answers; not merged)
 
 The Dashboard's "Freight charges" link (when freight is not set) shows with page:rates, and is named after the page's new name (IA v3 E4, E7).

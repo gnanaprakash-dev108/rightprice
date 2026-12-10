@@ -24,6 +24,7 @@ import re
 
 import data_uploads as du
 import store
+from foundation import clock
 from rules import common
 
 OBJECTS = ["Right cost quotes", "Fabric list", "Cost template", "Purchase file", "Fab library", "Mill cost sheet", "Yarn prices",
@@ -34,24 +35,17 @@ STATUS_WORDS = {"queued": "Queued", "working": "In Progress", "ready": "Ready to
 LINE_WORDS = {"costed": "Costed", "not_costed": "Not costed", "left_out": "Left out", "already": "Already kept: not added twice",
               "waiting": "Waiting"}
 WORKING_LINE = "Working out…"
-IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
 _inside = contextvars.ContextVar("rightprice_upload_logged", default=False)
 
 
 def now():
     """The time now, UTC, as the log keeps it."""
-    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    return clock.now_utc().isoformat(timespec="seconds")
 
 
 def _instant(text):
-    """A time as kept (this log's UTC, or another table's server-local time without a zone) as an aware datetime, or None."""
-    if not text:
-        return None
-    try:
-        t = dt.datetime.fromisoformat(str(text))
-    except ValueError:
-        return None
-    return t if t.tzinfo else t.astimezone()           # no zone: the server's own clock (store._now)
+    """A time as kept (with its zone, or without one: UTC, as every table keeps it) as an aware datetime, or None."""
+    return clock.instant(text)
 
 
 def utc(text):
@@ -60,12 +54,8 @@ def utc(text):
 
 
 def india(text):
-    """'09 Dec 26 10:22 PM' in India time, as picture 07 writes it."""
-    t = _instant(text)
-    if t is None:
-        return ""
-    t = t.astimezone(IST)
-    return t.strftime("%d %b %y ") + t.strftime("%I:%M %p").lstrip("0")
+    """'09 Dec 26 10:22 PM' in India time, as picture 07 writes it (the app's one style, foundation/clock.py)."""
+    return clock.when(text) if _instant(text) else ""
 
 
 def batch_id(i):
@@ -208,15 +198,18 @@ class quiet:
 # ------------------------------------------------------------------ each object's counts (GP's answer 46)
 def quote_counts(out, args=None):
     """A quote file kept at once (Claude's calculator_upload, the Fabric list's upload; answer 47): lines = rows read,
-    failed = not costed + left out, passed = costed + already kept; nothing saved (every line refused) = Validation Failed."""
+    failed = not costed + left out (+ not imported: calculator_upload keeps only the rows that pass, 10 Dec 2026), passed =
+    costed + already kept; nothing saved (every line refused) = Validation Failed."""
     added, already, nc = int(out.get("added") or 0), int(out.get("already") or 0), int(out.get("not_costed") or 0)
-    left = out.get("left_out") or []
+    left, skipped = out.get("left_out") or [], out.get("not_imported") or []
     lines = [{"line": x.get("n"), "fabric": "" if x.get("code") == "(no code)" else x.get("code"), "status": "left_out", "why": x.get("why")}
              for x in left]
-    return {"total": added + already + len(left), "failed": nc + len(left), "passed": added - nc + already,
+    lines += [{"line": x.get("n"), "fabric": "" if x.get("code") == "(no code)" else x.get("code"), "status": "not_costed", "why": x.get("why")}
+              for x in skipped]
+    return {"total": added + already + len(left) + len(skipped), "failed": nc + len(left) + len(skipped), "passed": added - nc + already,
             "saved": added + already > 0, "lines": lines,
-            "summary": {"added": added, "already": already, "not_costed": nc, "left_out": len(left), "kind": out.get("kind"),
-                        "upload_id": out.get("upload_id")}}
+            "summary": {"added": added, "already": already, "not_costed": nc, "left_out": len(left), "not_imported": len(skipped),
+                        "kind": out.get("kind"), "upload_id": out.get("upload_id")}}
 
 
 def bulk_counts(out, args=None):
@@ -329,6 +322,8 @@ def shown(r, at=None):
         icon = "warn" if (failed or 0) > 0 else "done"
     s = r.get("summary") or {}
     importable = s.get("importable")
+    if r["object"] == QUOTES and isinstance(s.get("counts"), dict):
+        importable = int(s["counts"].get("costed") or 0)       # only the costed lines are imported (10 Dec 2026), a batch from before too
     return {"id": r["id"], "batch": batch_id(r["id"]), "status": status, "status_words": STATUS_WORDS[status], "icon": icon,
             "filename": r["filename"], "object": r["object"], "uploaded_by": r["uploaded_by"],
             "imported_on": utc(r["uploaded_at"]), "imported_on_shown": india(r["uploaded_at"]),
@@ -336,13 +331,24 @@ def shown(r, at=None):
             "lines_done": r.get("lines_done") or 0, "lines_total": r.get("lines_total"),
             "records_shown": f"{(r.get('lines_done') or 0):,} | " + (f"{r['lines_total']:,}" if r.get("lines_total") is not None else "—"),
             "failed": failed, "passed": passed,
-            "summary_shown": "" if failed is None and passed is None else f"{(failed or 0):,} | {(passed or 0):,}",
+            "summary_shown": "" if failed is None and passed is None else summary_words(failed, passed),
             "step": r.get("step") or "", "error": r.get("error"),
             "importable": importable, "can_import": status == "ready" and bool(importable) and bool(r.get("has_file")),
             "can_discard": status == "ready",
             "held_until": utc(r.get("held_until")), "held_until_shown": india(r.get("held_until")),
             "imported_at": utc(r.get("imported_at")), "imported_at_shown": india(r.get("imported_at")), "imported_by": r.get("imported_by"),
-            "imported_added": s.get("imported_added")}
+            "imported_added": s.get("imported_added"),
+            "has_failed_rows": bool(r.get("has_failed_file")),
+            "failed_rows_url": f"/api/uploads/{batch_id(r['id'])}/failed-rows" if r.get("has_failed_file") else None}
+
+
+def summary_words(failed, passed):
+    """The Summary as the page, the pop-up and the assistant say it: "1 failed · 3 passed" (the page's Failed and Passed)."""
+    return f"{(failed or 0):,} failed · {(passed or 0):,} passed"
+
+
+def import_words(n):
+    return f"Import {n:,} {'row' if n == 1 else 'rows'}"
 
 
 COLS = None
@@ -416,13 +422,20 @@ def _batch_row(log_id, headers=None):
     return r, lines, skipped
 
 
-def line_words(x, current=False):
+def line_words(x, current=False, imported=False):
+    """A line's Status: Costed; Not costed: why; Left out: why; Already kept; once the batch is imported, a line that failed
+    is "Not imported: <why>" (never written to the fabric list, 10 Dec 2026)."""
     st = x["status"]
     if st == "waiting":
         return WORKING_LINE if current else "Waiting"
     if st in ("not_costed", "left_out"):
+        if imported:
+            return f"Not imported: {x['why']}" if x.get("why") else f"Not imported: {LINE_WORDS[st].lower()}"
         return f"{LINE_WORDS[st]}: {x['why']}" if x.get("why") else LINE_WORDS[st]
     return LINE_WORDS[st]
+
+
+FAILED_SHOWN = 10           # the failed lines Bulk upload's pop-up lists; the rest are on the Uploads page
 
 
 def batch(log_id, headers=None, offset=0, limit=500):
@@ -452,13 +465,23 @@ def batch(log_id, headers=None, offset=0, limit=500):
         offset, limit = max(0, int(offset)), max(1, min(5000, int(limit)))
     except (TypeError, ValueError):
         raise common.Refused(400, "offset and limit are whole numbers.")
-    out_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "should": None if x["should"] is None else round(float(x["should"]), 2),
-                  "status": x["status"], "status_words": line_words(x, x["n"] == current)} for x in lines[offset:offset + limit]]
     summ = r.get("summary") or {}
+    job = r["object"] == QUOTES and isinstance(summ.get("counts"), dict)        # a quote batch Bulk upload's job costed
+    kept_at_once = "added" in summ and not job       # a quote file kept at once (calculator_upload, the Fabric list's upload)
+    imported = bool(r.get("imported_at")) or kept_at_once
+    out_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "should": None if x["should"] is None else round(float(x["should"]), 2),
+                  "status": x["status"], "status_words": line_words(x, x["n"] == current, imported)} for x in lines[offset:offset + limit]]
+    bad = [x for x in lines if x["status"] in ("not_costed", "left_out")] if r["object"] == QUOTES and s["status"] != "working" else []
+    failed_lines = [{"n": x["n"], "line": x["line"], "fabric": x["fabric"], "status": x["status"], "why": x["why"],
+                     "status_words": line_words(x, imported=imported)} for x in bad[:FAILED_SHOWN]]
+    no_pass = job and s["status"] == "completed" and not imported and bool(lines) and not s["importable"]
     return dict(s, words=" · ".join(words), counts={"done": done, "total": total, **{k: by.get(k, 0) for k in LINE_WORDS}},
                 lines=out_lines, lines_count=len(lines), offset=offset, limit=limit,
                 reading=summ.get("reading"), terms_words=summ.get("terms_words"),
-                import_words=(f"Import {s['importable']:,} rows" if s["can_import"] else None),
+                failed_lines=failed_lines, failed_count=len(bad), failed_more=max(0, len(bad) - FAILED_SHOWN),
+                no_import_words=(("No row passed the check" if not (s["passed"] or 0) else "Nothing new to import: every row that passed is kept already")
+                                 if no_pass else None),
+                import_words=(import_words(s["importable"]) if s["can_import"] else None),
                 nothing_kept=("Nothing is kept until you import." if s["status"] in ("queued", "working", "ready") and r["object"] == QUOTES else None),
                 imported_words=(f"Imported: {summ.get('imported_added', 0):,} added" if r.get("imported_at") else None))
 

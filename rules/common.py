@@ -11,6 +11,7 @@ import time
 import pandas as pd
 import masters
 import store
+from foundation import clock
 
 
 class Refused(Exception):
@@ -78,17 +79,34 @@ def cached(path, loader):
     return _cache[path][1]
 
 
-def get_masters():
-    """The rate master in use, read again only when it has changed (the classic screens can change it too)."""
+_masters_lock = threading.RLock()        # an RLock: a load that comes back here on the same thread does not hang
+
+
+def get_masters_at():
+    """(the rate_version id, the rate master in use): the master read again only when it has changed. The id is the one
+    its workbook was read at, so a save can be refused when someone saved since (rules/rates.py save_masters). One request
+    reads it again after a change, under a lock; the others at the same moment wait for that read instead of each making
+    their own."""
     st = store.get()
     key = st.version("rates")
-    if key is None:                 # no rate master yet: the first load makes one
-        masters.load()
-        key = st.version("rates")
     hit = _cache.get("#rates")
-    if not hit or hit[0] != key:
-        _cache["#rates"] = (key, masters.load())
-    return _cache["#rates"][1]
+    if hit and key is not None and hit[0] == key:
+        return hit[2], hit[1]
+    with _masters_lock:
+        key = st.version("rates")
+        if key is None:                 # no rate master yet: the first load makes one
+            masters.load_at()
+            key = st.version("rates")
+        hit = _cache.get("#rates")
+        if not hit or hit[0] != key:
+            at, m = masters.load_at()   # the id and the workbook of one version, in one statement
+            _cache["#rates"] = hit = (key, m, at)
+    return hit[2], hit[1]
+
+
+def get_masters():
+    """The rate master in use, read again only when it has changed (the classic screens can change it too)."""
+    return get_masters_at()[1]
 
 
 def clean(v):
@@ -169,10 +187,8 @@ def _inr(v, d=2):
 
 
 def _day(iso):
-    try:
-        return f"{dt.date.fromisoformat(str(iso)[:10]):%d %b %Y}".lstrip("0")
-    except ValueError:
-        return str(iso)
+    """A day as the app writes it ('09 Dec 26', foundation/clock.py): the first ten characters are the day."""
+    return clock.day(str(iso)[:10]) if iso not in (None, "") else ""
 
 
 def _today_yarn():
